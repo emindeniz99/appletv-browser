@@ -4,7 +4,7 @@
 #
 #   scripts/testflight.sh
 #
-# Needs the App Store Connect API key in ~/Downloads and a tvOS app with bundle ID
+# Needs ~/.webby-release, the App Store Connect API key it names, and a tvOS app with bundle ID
 # app.webby on App Store Connect. The app is archived unsigned and signed for the App Store
 # during export by Apple's cloud signing, so no certificates are needed on this Mac.
 #
@@ -13,10 +13,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-KEY_ID=<asc-key-id>
-ISSUER_ID=<asc-issuer-id>
-KEY_PATH="$HOME/Downloads/AuthKey_$KEY_ID.p8"
-TEAM_ID=<team-id>
+# Your App Store Connect API key and team, from ~/.webby-release (see scripts/asc.py).
+[ -f "$HOME/.webby-release" ] && source "$HOME/.webby-release"
+: "${ASC_KEY_ID:?Set ASC_KEY_ID in ~/.webby-release}" "${ASC_ISSUER_ID:?Set ASC_ISSUER_ID in ~/.webby-release}"
+: "${TEAM_ID:?Set TEAM_ID in ~/.webby-release}"
+KEY_ID=$ASC_KEY_ID
+ISSUER_ID=$ASC_ISSUER_ID
+KEY_PATH="${ASC_KEY_PATH:-$HOME/Downloads/AuthKey_$KEY_ID.p8}"
 [ -f "$KEY_PATH" ] || { echo "Missing $KEY_PATH"; exit 1; }
 
 BUILD=$(python3 scripts/asc.py next-build)
