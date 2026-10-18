@@ -25,6 +25,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "3"
         CLANG_ENABLE_OBJC_ARC: YES
         CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: <team-id>
         ENABLE_USER_SCRIPT_SANDBOXING: YES
 schemes:
   Webby:
