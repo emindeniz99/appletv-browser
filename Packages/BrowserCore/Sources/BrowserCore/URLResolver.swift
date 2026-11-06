@@ -18,7 +18,7 @@ public enum URLResolver {
         }
 
         if !text.contains(" "), looksLikeHost(text) {
-            let prefix = text.hasPrefix("localhost") || isIPAddress(text) ? "http://" : "https://"
+            let prefix = isLocalhost(text) || isIPAddress(text) ? "http://" : "https://"
             if let url = URL(string: prefix + text) { return url }
         }
         return engine.searchURL(for: text)
@@ -26,12 +26,19 @@ public enum URLResolver {
 
     private static func looksLikeHost(_ text: String) -> Bool {
         let hostPart = text.split(separator: "/", maxSplits: 1).first.map(String.init) ?? text
-        if hostPart.hasPrefix("localhost") { return true }
+        if isLocalhost(text) { return true }
         if isIPAddress(text) { return true }
         let host = hostPart.split(separator: ":").first.map(String.init) ?? hostPart
         let labels = host.split(separator: ".")
         guard labels.count >= 2, let tld = labels.last, tld.count >= 2 else { return false }
         return tld.allSatisfy { $0.isLetter } && labels.allSatisfy { !$0.isEmpty }
+    }
+
+    /// The host is exactly localhost, so "localhostbank.com" still gets https.
+    private static func isLocalhost(_ text: String) -> Bool {
+        let hostPart = text.split(separator: "/").first.map(String.init) ?? text
+        let host = hostPart.split(separator: ":").first.map(String.init) ?? hostPart
+        return host.lowercased() == "localhost"
     }
 
     private static func isIPAddress(_ text: String) -> Bool {

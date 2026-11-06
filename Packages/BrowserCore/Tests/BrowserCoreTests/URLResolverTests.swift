@@ -39,6 +39,23 @@ import Testing
         #expect(URLResolver.url(from: input, engine: .google).absoluteString == expected)
     }
 
+    @Test(
+        "Only localhost itself gets http; a public domain that merely starts with \"localhost\" keeps https",
+        arguments: [
+            ("localhost", "http://localhost"),
+            ("LOCALHOST:3000/a", "http://LOCALHOST:3000/a"),
+            ("localhost.example.com", "https://localhost.example.com"),
+            ("localhostbank.com/login", "https://localhostbank.com/login"),
+        ])
+    func onlyLocalhostGetsHTTP(input: String, expected: String) {
+        #expect(URLResolver.url(from: input, engine: .google).absoluteString == expected)
+    }
+
+    @Test("A word that starts with \"localhost\" is a search, not a plain-http address")
+    func localhostPrefixedWordIsSearched() {
+        #expect(URLResolver.url(from: "localhostfoo", engine: .google).host() == "www.google.com")
+    }
+
     @Test("Plain words search with the engine chosen in Settings", arguments: SearchEngine.allCases)
     func wordsSearchWithSelectedEngine(engine: SearchEngine) throws {
         let url = URLResolver.url(from: "apple tv browser", engine: engine)
