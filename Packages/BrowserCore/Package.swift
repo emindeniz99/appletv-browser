@@ -11,6 +11,7 @@ let package = Package(
         .library(name: "BrowserCore", targets: ["BrowserCore"])
     ],
     targets: [
-        .target(name: "BrowserCore")
+        .target(name: "BrowserCore"),
+        .testTarget(name: "BrowserCoreTests", dependencies: ["BrowserCore"]),
     ]
 )

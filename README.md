@@ -28,6 +28,15 @@ Without the TV, run it in a tvOS 27.2 simulator: build with
 `xcrun simctl install <sim-udid> <path/to/Browser.app>` and
 `xcrun simctl launch <sim-udid> local.appletvbrowser`.
 
+## Tests
+
+Logic that needs no UIKit lives in the local package `Packages/BrowserCore`,
+and its Swift Testing tests run on the Mac:
+
+```bash
+swift test --package-path Packages/BrowserCore
+```
+
 ## Names
 
 - The name shown on the TV is `APP_DISPLAY_NAME` in `Config/App.xcconfig`.
@@ -44,8 +53,8 @@ pull it into the catalog (Xcode does this itself when you build in the IDE).
 ## Formatting
 
 `.swift-format` (4-space indent, 120 columns) matches the existing code. Format
-with `xcrun swift-format format --in-place --recursive Browser Shared TopShelf scripts`
-and check with `xcrun swift-format lint --recursive Browser Shared TopShelf scripts`.
+with `xcrun swift-format format --in-place --recursive Browser Shared TopShelf Packages scripts`
+and check with `xcrun swift-format lint --recursive Browser Shared TopShelf Packages scripts`.
 
 ## Docs
 

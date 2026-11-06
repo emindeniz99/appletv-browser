@@ -1,0 +1,95 @@
+import BrowserCore
+import Foundation
+import Testing
+
+/// The address bar is the browser's main input: each case is something a person types with the Siri Remote
+/// or the iPhone keyboard, and the test says where it must take them.
+@Suite struct URLResolverTests {
+    @Test("A typed URL loads as written, not as a search for its text")
+    func typedURLLoads() {
+        let url = URLResolver.url(from: "https://example.com/a/b?x=1#top", engine: .google)
+        #expect(url.absoluteString == "https://example.com/a/b?x=1#top")
+    }
+
+    @Test("Surrounding whitespace from the keyboard does not turn a URL into a search")
+    func whitespaceIsTrimmed() {
+        let url = URLResolver.url(from: "  https://example.com \n", engine: .google)
+        #expect(url.absoluteString == "https://example.com")
+    }
+
+    @Test(
+        "A bare host gets https, so people do not have to type a scheme",
+        arguments: [
+            ("example.com", "https://example.com"),
+            ("news.ycombinator.com/item?id=1", "https://news.ycombinator.com/item?id=1"),
+            ("example.com:8443/path", "https://example.com:8443/path"),
+        ])
+    func bareHostGetsHTTPS(input: String, expected: String) {
+        #expect(URLResolver.url(from: input, engine: .google).absoluteString == expected)
+    }
+
+    @Test(
+        "Local and IP addresses get http, because LAN devices rarely serve https",
+        arguments: [
+            ("localhost:8080", "http://localhost:8080"),
+            ("192.168.1.10", "http://192.168.1.10"),
+            ("10.0.0.2:3000/status", "http://10.0.0.2:3000/status"),
+        ])
+    func localAddressGetsHTTP(input: String, expected: String) {
+        #expect(URLResolver.url(from: input, engine: .google).absoluteString == expected)
+    }
+
+    @Test("Plain words search with the engine chosen in Settings", arguments: SearchEngine.allCases)
+    func wordsSearchWithSelectedEngine(engine: SearchEngine) throws {
+        let url = URLResolver.url(from: "apple tv browser", engine: engine)
+        let expected = engine.searchURL(for: "apple tv browser")
+        #expect(url == expected)
+        #expect(url.host() == expected.host())
+        #expect(try query(of: url) == ["q": "apple tv browser"])
+    }
+
+    @Test(
+        "Input that only resembles a host is searched, not opened",
+        arguments: ["3.14", "999.1.1.1", "hello world.com", "readme.m", "javascript:alert(1)"])
+    func lookalikesAreSearched(input: String) throws {
+        let url = URLResolver.url(from: input, engine: .duckDuckGo)
+        #expect(url.host() == "duckduckgo.com")
+        #expect(try query(of: url) == ["q": input])
+    }
+
+    @Test("Search text cannot add parameters or a fragment to the engine's URL")
+    func searchQueryIsEncoded() throws {
+        let typed = "cats&safe=off?x=1#frag"
+        let url = URLResolver.url(from: typed, engine: .google)
+        #expect(try query(of: url) == ["q": typed])
+        #expect(url.fragment() == nil)
+    }
+
+    @Test("A plus sign is sent as %2B, since search engines read a bare + as a space")
+    func plusIsEncoded() {
+        let url = URLResolver.url(from: "c++ tutorial", engine: .bing)
+        #expect(url.query(percentEncoded: true) == "q=c%2B%2B%20tutorial")
+    }
+
+    @Test("Hosts are shown without www., the way people say them")
+    func displayHostDropsWWW() {
+        #expect(URLResolver.displayHost(URL(string: "https://www.example.com/a")) == "example.com")
+        #expect(URLResolver.displayHost(URL(string: "https://en.wikipedia.org")) == "en.wikipedia.org")
+        #expect(URLResolver.displayHost(nil) == "")
+    }
+
+    @Test("Bookmarks and history treat http, https, www. and a trailing slash as the same page")
+    func normalizedForComparison() throws {
+        let a = try #require(URL(string: "http://www.Example.com/"))
+        let b = try #require(URL(string: "https://example.com"))
+        let other = try #require(URL(string: "https://example.com/other"))
+        #expect(a.normalizedForComparison == b.normalizedForComparison)
+        #expect(a.normalizedForComparison != other.normalizedForComparison)
+    }
+
+    /// The decoded query items, so a test reads what the search engine will receive.
+    private func query(of url: URL) throws -> [String: String] {
+        let items = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+        return Dictionary(uniqueKeysWithValues: items.map { ($0.name, $0.value ?? "") })
+    }
+}
