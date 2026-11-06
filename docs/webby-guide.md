@@ -1,6 +1,13 @@
 > This is Webby's original README, kept as its guide to the code. Since then
 > the app folder `Webby/` became `Browser/`, the target and module became
 > `Browser`, and the page globals `__webby…` became `__wb…`.
+>
+> The engine changed in roadmap step 2: pages now render in WKWebView through
+> `BrowserWebView`, and `WBWebView`, the bridging header and the `URLProtocol`
+> blocker are gone. Read [`engine.md`](engine.md) for the engine, page
+> scripts, private data and ad blocking. The sections below on how Webby
+> renders pages, the engine and blocker rows, and the engine and private
+> browsing gotchas describe Webby's UIWebView engine.
 
 <p align="center"><img src="docs/icon.png" width="400" alt="Webby icon"></p>
 

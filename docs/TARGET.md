@@ -15,18 +15,18 @@ TV before we depend on it.
 | --- | --- | --- | --- | --- |
 | Web engine | `WebPage` + SwiftUI `WebView` (WWDC25) | new | not in the tvOS SDK; probe whether the runtime has the Swift symbols | experiment only |
 | | `WKWebView`, system WebKit loaded at runtime | current | works on 27.2 (both our builds run it) | **pick** |
-| | `UIWebView` (Webby, AeroTV) | old, deprecated since 2018 | still loads, weaker engine | no |
+| | `UIWebView` (Webby, AeroTV) | old, deprecated since 2018 | still loads, weaker engine | no; removed in step 2 |
 | | BrowserEngineKit (Blink/Gecko) | new | `API_UNAVAILABLE(tvos)` in the 27.0 SDK | impossible |
 | | Own engine (Servo, Ladybird) | n/a | no JIT on tvOS, so JavaScript runs slowly | no |
-| Engine bridge | Swift with typed `@objc` protocols that mirror the WebKit API, class found at runtime, object cast to the protocol | new | the compiler emits each call from the declared signature, so no hand-written casts | **pick**; prove one method on the TV first |
-| | Objective-C with hand-written `objc_msgSend` casts (today: `BrowserWebView.m` 1,878 lines, 91 casts in 4 files) | old | one wrong argument type crashes the app | replace |
+| Engine bridge | Swift with typed `@objc` protocols that mirror the WebKit API, class found at runtime, object cast to the protocol | new | the compiler emits each call from the declared signature, so no hand-written casts | **pick**, in use since step 2 ([`engine.md`](engine.md)); runs in the 27.2 simulator, TV run pending |
+| | Objective-C with hand-written `objc_msgSend` casts (Nebula's `BrowserWebView.m`: 1,878 lines, 91 casts in 4 files) | old | one wrong argument type crashes the app | not used |
 | UI | SwiftUI with Liquid Glass (`glassEffect`, `GlassEffectContainer`) | new | tvOS 26+, verified | **pick**, one screen at a time |
 | | UIKit in code | current | what Nebula does today | kept for the web page host until replaced |
 | | Storyboards | old | | no |
 | | TVML / TVMLKit | old | Apple has wound it down | no |
 | State | Observation (`@Observable`) | new | tvOS 17+ | **pick** |
 | | `ObservableObject` / Combine | current | | no |
-| | KVO and delegates | old | | only inside the Obj-C bridge |
+| | KVO and delegates | old | | only inside the engine bridge |
 | Concurrency | Swift 6 strict concurrency, async/await | new | | **pick** |
 | | GCD | old | | bridge only |
 | Settings, favorites, history | `NSUserDefaults` | current | persists; Apple staff once put the budget at ~500 KB | **pick**, keep it small |
@@ -40,9 +40,9 @@ TV before we depend on it.
 | | Game Controller (`GCController`, Siri Remote touch pad) | current | | probe for cursor input |
 | Text entry | Native `UITextField` with `textContentType` | current | Continuity keyboard and iPhone password AutoFill (tvOS 15+) | **pick**, probe AutoFill |
 | Video | AVKit `AVPlayerViewController` with Picture in Picture | current | PiP API on tvOS 14+ | **pick**, probe PiP |
-| | In-page HTML5 video | current | MSE support on tvOS WebKit is unproven | fallback |
-| Ad blocking | `WKContentRuleListStore` (compiled rules) | current | not listed for tvOS in Apple's docs | probe at runtime |
-| | Injected JavaScript blocker | old | works anywhere | fallback |
+| | In-page HTML5 video | current | inline playback works in the 27.2 simulator; WebKit's video full screen fails there and is blocked; MSE unproven | fallback |
+| Ad blocking | `WKContentRuleListStore` (compiled rules) | current | not listed for tvOS in Apple's docs; present and blocking in the 27.2 simulator | **pick**, in use; probe on the TV |
+| | Injected JavaScript blocker | old | works anywhere | not built; without the store there is no blocking |
 | Top Shelf | `TVTopShelfContentProvider` extension | current | needs an App Group, so an explicit App ID | **later** (owner, 2026-11-06); only Webby has one |
 | Phone remote | Nebula Remote on Network.framework | current | unauthenticated, cleartext | off by default; pairing code if we keep it |
 | Tests | Swift Testing (`@Test`) | new | runs in the tvOS 27.2 simulator; not yet tried on the TV | **pick** |
@@ -63,7 +63,7 @@ Each source must pass a line-by-line audit before anything comes over.
 | Favorites home grid, themes, 7 search engines | Nebula (code may be copied, with a provenance header) |
 | Native video player with scrubbing and WebVTT subtitles | Nebula (code may be copied) |
 | Cursor and scroll modes, user-agent switch, font size | Webby (have); Nebula for refinements |
-| Private tabs on a non-persistent data store | ours in nebula-browser `3d45067` (port after the WKWebView swap) |
+| Private tabs on a non-persistent data store | ours in nebula-browser `3d45067` (ported in step 2 for the Private Browsing setting) |
 | Privacy fixes: no capture hook, cookie-timeout guard, Clear Cookies clears the copy, https defaults | ours, port from `tvos-browser` |
 | Privacy fixes for Webby: no Google suggestions or favicons by default, AutoFill bound to the site | ours, from the Webby audit |
 | Content blocker | Webby (after audit) |

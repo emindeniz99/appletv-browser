@@ -1,0 +1,187 @@
+# Engine
+
+WB shows pages in the system `WKWebView`. The tvOS SDK has no WebKit headers,
+so the app loads WebKit at run time and calls it through Swift protocols. This
+page explains that bridge, what each part does, and what the simulator has and
+has not proven.
+
+## Loading WebKit
+
+`WebKitRuntime` (`Browser/Engine/WebKitBridge.swift`) checks for `WKWebView` by
+name. On tvOS 27.2 the class is missing at launch, so it calls `dlopen` on the
+first path that works:
+
+1. `/System/Library/Frameworks/WebKit.framework/WebKit` (the one that loads in
+   the tvOS 27.2 simulator; the binary lives in the dyld shared cache)
+2. `/System/Library/PrivateFrameworks/WebKit.framework/WebKit`
+
+Nebula and jvanakker also try `/System/Library/StagedFrameworks/Safari/...`;
+we dropped it because nothing on 27.2 uses it.
+
+For each class it needs, `WebKitRuntime` adds our protocol to the class with
+`class_addProtocol` and casts the class to the protocol's metatype with `as?`.
+A missing class gives `nil`, never a crash. Calls then go through the protocol,
+so the compiler emits each message send from the declared signature. The app
+has no hand-written `objc_msgSend`.
+
+## The protocols
+
+Each one restates the members we call, copied from the iOS 27.2 SDK headers,
+with the selector spelled out:
+
+| Protocol | WebKit type | Used for |
+| --- | --- | --- |
+| `WebKitWebView` | `WKWebView` | create, load, history, KVO state, `customUserAgent`, `evaluateJavaScript`, `takeSnapshot`, `scrollView` |
+| `WebKitWebViewConfiguration` | `WKWebViewConfiguration` | content controller, data store, inline media, autoplay |
+| `WebKitUserContentController` | `WKUserContentController` | user scripts, script message handler, content rule lists |
+| `WebKitUserScript` | `WKUserScript` | scripts at document start |
+| `WebKitWebsiteDataStore` | `WKWebsiteDataStore` | default and non-persistent stores, clearing data |
+| `WebKitContentRuleListStore`, `WebKitContentRuleList` | `WKContentRuleListStore`, `WKContentRuleList` | compiling the block list |
+| `WebKitSnapshotConfiguration` | `WKSnapshotConfiguration` | thumbnail width |
+| `WebKitNavigationAction`, `WebKitFrameInfo`, `WebKitScriptMessage` | `WKNavigationAction`, `WKFrameInfo`, `WKScriptMessage` | objects WebKit hands to delegates |
+| `WebKitContentRuleListAction` | `_WKContentRuleListAction` (private) | the blocked-load counter |
+| `WebKitNavigationDelegate`, `WebKitUIDelegate`, `WebKitScriptMessageHandler` | `WKNavigationDelegate`, `WKUIDelegate`, `WKScriptMessageHandler` | delegates we implement |
+
+WebKit calls delegates through `respondsToSelector:`, so our delegate objects
+only need the right selectors; they never claim Apple's protocols.
+
+## BrowserWebView
+
+`BrowserWebView` (`Browser/Engine/BrowserWebView.swift`) is the view a tab
+shows. It wraps one `WKWebView` and gives `BrowserTab` a small Swift API:
+
+- Loading, history, `stopLoading`, `reload`. Title, URL, loading state,
+  `estimatedProgress` and back/forward come from key-value observation.
+- Navigation policy: every navigation reaches `BrowserTab` as a
+  `NavigationKind` plus a main-frame flag. Schemes the TV cannot open (tel:,
+  mailto:, app links) are cancelled. A new-window request opens a new tab.
+- A crashed web content process reloads the page.
+- `customUserAgent` per view. Switching the user agent reloads the page.
+- `evaluate(_:) async -> String?` wraps `evaluateJavaScript`. Strings come back
+  as they are, numbers and booleans as text, anything else as `nil`.
+- `snapshot(maxWidth:) async` wraps `takeSnapshot` for tab thumbnails.
+
+The engine view has `isUserInteractionEnabled = false`. The browser moves its
+own pointer and sends clicks into the page with JavaScript, as Webby did.
+
+### Page scripts
+
+Two `WKUserScript`s run at document start:
+
+- `PageScripts.bootstrap`, main frame only: routes `window.open` and
+  `target=_blank` links to new tabs and adds the focus style. It posts
+  `{cmd, value}` to the `__wbBridge` script message handler. The app ignores
+  messages from subframes and opens only http(s) URLs.
+- `PageScripts.blockVideoFullscreen`, every frame (see Video).
+
+### Async JavaScript and the pointer
+
+Every script call is async. Nothing waits for the page on the main thread or
+runs the run loop, which tvOS 26 and 27 punish with re-entrant event delivery.
+
+The display link asks the page what is under the pointer at most about 8 times
+a second, and only after the previous answer came back. An answer for a tab
+that is no longer shown is dropped. Click, hover and form filling each take one
+round trip.
+
+The pointer position becomes page coordinates in Swift: convert the screen
+point into the scroll view, then divide by `scrollView.zoomScale`
+(`PageGeometry` in BrowserCore). The page script subtracts `scrollX/scrollY`
+before `elementFromPoint`.
+
+## Website data
+
+Normal tabs use WebKit's default persistent store.
+
+Private Browsing (a global setting inherited from Webby) uses one shared
+`nonPersistentDataStore` (`Browser/Engine/WebsiteData.swift`, after
+nebula-browser `3d45067`):
+
+- The store goes on the configuration before the web view exists, and every
+  private web view shares it, so a sign-in carries from one private tab to the
+  next.
+- When the last private web view goes away, the app drops the store. The next
+  private tab starts empty.
+- It fails closed. If WebKit has no non-persistent store, the configuration
+  cannot take one, or the new web view reports a persistent store, the tab gets
+  no web view and shows a message.
+- Turning Private Browsing on or off rebuilds every tab's web view in the
+  matching store.
+
+Clear Cookies & Website Data removes every data type from the persistent store
+(and from the private store while it exists) through `WKWebsiteDataStore`. It
+also clears the cookies and cache of the app's own requests (suggestions,
+favicons). The app keeps no copy of cookies in `UserDefaults`.
+
+## Content blocking
+
+`ContentBlocker` compiles Webby's 174-domain list into a content rule list at
+launch (JSON from `ContentRuleList` in BrowserCore). Each domain gets one rule:
+block loads from the domain and its subdomains when they are third-party. The
+page the user opened always loads. Normal and private web views attach the
+list while "Block Ads & Trackers" is on; the setting adds or removes it on live
+views.
+
+`WKContentRuleListStore` is not in the tvOS SDK. If the run-time lookup fails,
+there is no blocking and no fallback: the toggle is disabled and Settings says
+so.
+
+The blocked counter counts only loads WebKit reports through the private
+`_webView:contentRuleListWithIdentifier:performedAction:forURL:` delegate
+method. If WebKit stops calling it, the counter stays hidden.
+
+## Video
+
+Inline `<video>` plays, autoplay included. Element full screen is off
+(`requestFullscreen` is undefined). `webkitEnterFullscreen()` makes WebKit call
+`-[AVPlayerViewController enterFullScreenAnimated:completionHandler:]`, which
+fails with "the feature is not supported"; the page then thinks its video is
+full screen. `PageScripts.blockVideoFullscreen` makes `webkitEnterFullscreen`
+do nothing and `webkitSupportsFullscreen` return false, so players hide their
+full-screen button. "Play Video" in the menu plays the page's video in
+`AVPlayerViewController`. A native player with scrubbing and subtitles comes in
+roadmap step 4.
+
+## What the simulator proved
+
+On the `WebBrowser-Testbed` simulator (Apple TV 4K 2nd gen, tvOS 27.2, runtime
+24K150), Xcode 27.2:
+
+- WebKit loads from `/System/Library/Frameworks/WebKit.framework/WebKit`, and
+  a `WKWebView` built through the protocols renders Google, Wikipedia, a
+  w3schools video page and the GitHub sign-in page.
+- Clicks land on the element under the pointer before and after scrolling.
+  Every page tested laid out at 1760 CSS px with a zoom scale of 1, so only the
+  unit tests cover a zoom scale other than 1.
+- The bootstrap runs before page scripts: a `window.open` from an inline
+  `<head>` script opened a new tab.
+- Private pages got an ephemeral WebKit session (ID 9223372036854775810), never
+  saw normal cookies or storage, shared a cookie between two private tabs, and
+  started empty after a relaunch or after Private Browsing went off and on.
+  Clearing website data emptied the persistent store.
+- The block list compiled and blocked googletagmanager.com and
+  google-analytics.com loads from a local page, in normal and private tabs.
+  The counter showed 2 there and 28 on the w3schools page.
+- Inline video played; the full-screen request no longer reached
+  AVPlayerViewController.
+- WebKit's default user agent on tvOS is a Mac Safari string without a
+  version.
+
+## What still needs the Apple TV
+
+- The same `dlopen` path on hardware (tvOS 27.2 device build 24K122 ran
+  `WKWebView` in the earlier `tvos-browser` project, not this code).
+- `WKContentRuleListStore` and the private blocked-load callback on the
+  device.
+- The non-persistent store on the device, and what the persistent store keeps
+  across restarts and storage pressure.
+- Video full screen and the native player on the device.
+- Memory with four live web views, and web content process crashes.
+- Remote input timing: hover and click latency with real touches.
+- The tvOS 26 floor: no tvOS 26 device or simulator exists here.
+
+Everything here uses private API, and a tvOS update can remove or change any of
+it. If WebKit or `WKWebView` disappears, the app shows "Web Engine Unavailable".
+If a single method we call disappears, that call crashes: only the optional
+pieces (non-persistent store, rule list store, data store setter) are checked
+with `responds(to:)` first.

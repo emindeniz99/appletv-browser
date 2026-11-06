@@ -23,21 +23,22 @@ Every step ends with a launch on the Apple TV (tvOS 27.2) and its own commit.
   simulator launch and a signed Release device build pass), and tests for
   settings and the tab session, which wait until those leave UIKit and
   Combine in steps 2 and 5.
-
-## 2. Engine: UIWebView to WKWebView
-
-The biggest step. It also fixes the video full-screen crash in the old engine.
-
-- Prove one call on the TV first: a Swift `@objc` protocol for WKWebView, with
-  the class loaded at runtime.
-- Then the rest of the engine surface: async `evaluateJavaScript`,
-  `WKUserScript` at document start plus a script message handler (replacing
-  the `appbridge://` iframe), `estimatedProgress`, async snapshots,
-  `customUserAgent` per tab.
-- Data stores: the default store for normal tabs, one non-persistent store for
-  private tabs (port from nebula-browser `3d45067`).
-- Probe `WKContentRuleListStore` at runtime; ad blocking moves to it, with a
-  JavaScript blocker as the fallback.
+- Step 2, engine (details in [`engine.md`](engine.md)): WKWebView loaded at
+  run time through typed `@objc` protocols, proven in the simulator first
+  (`d4b42d4`); page scripts made async, with coalesced hover queries
+  (`95141ce`); tabs on `BrowserWebView` with KVO progress, async snapshots and
+  `customUserAgent` per view (`ff23977`); bootstrap as a document-start
+  `WKUserScript` with a script message handler instead of the `appbridge://`
+  iframe (`c18c4c5`); Private Browsing on one shared non-persistent data store
+  that fails closed, and data clearing through `WKWebsiteDataStore`
+  (`dbe52c1`); ad blocking with a compiled content rule list (`e785530`);
+  WebKit's broken video full screen blocked (`324867f`); UIWebView and the
+  bridging header deleted (`f575647`). All of it ran in the tvOS 27.2
+  simulator. Still open: the launch on the TV (off again), and on it the
+  checks listed in `engine.md`. Deferred: no JavaScript ad-blocking fallback
+  (none is needed while the rule list store exists); the private blocked-load
+  callback feeds the counter, so a WebKit without it hides the counter;
+  per-tab private mode stays a global setting as in Webby.
 
 ## 3. Privacy
 
@@ -82,8 +83,9 @@ The biggest step. It also fixes the video full-screen crash in the old engine.
 
 ## Open checks
 
-Each needs a probe on the TV before we rely on it: `WKContentRuleListStore`,
-Picture in Picture, site-bound AutoFill, Swift Testing on the TV itself (it
+Each needs a probe on the TV before we rely on it: `WKContentRuleListStore`
+and its blocked-load callback, the non-persistent data store, Picture in
+Picture, site-bound AutoFill, Swift Testing on the TV itself (it
 passes in the simulator), what storage survives. The tvOS 26 path has no
 device or simulator to run on.
 
