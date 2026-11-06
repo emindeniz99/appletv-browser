@@ -2,9 +2,9 @@
 //  PageScripts.swift
 //  Browser
 //
-//  JavaScript that the browser injects into pages. The legacy engine only offers
-//  synchronous string evaluation, so every script returns a string (often JSON),
-//  and the page talks back by loading `appbridge://` URLs in a hidden iframe.
+//  JavaScript that the browser injects into pages. Scripts the app runs return a string
+//  (often JSON); `bootstrap` runs in every page from the start and talks back through the
+//  script message handler named `bridgeName`.
 //
 
 import BrowserCore
@@ -12,20 +12,19 @@ import Foundation
 
 enum PageScripts {
 
-    static let bridgeScheme = "appbridge"
+    /// The script message handler the page posts `{cmd, value}` messages to.
+    static let bridgeName = "__wbBridge"
 
-    /// Installed after every load. Routes popups and target=_blank links to new tabs,
-    /// and adds TV-friendly focus styling.
+    /// Runs at document start in every main frame, before the page's own scripts. Routes popups
+    /// and target=_blank links to new tabs, and adds TV-friendly focus styling.
     static let bootstrap = #"""
         (function(){
-          if (window.__wbInstalled) { return 'ok'; }
+          if (window.__wbInstalled) { return; }
           window.__wbInstalled = true;
           function send(cmd, value) {
-            var f = document.createElement('iframe');
-            f.style.display = 'none';
-            f.src = 'appbridge://' + cmd + '?v=' + encodeURIComponent(value || '');
-            (document.body || document.documentElement).appendChild(f);
-            setTimeout(function(){ if (f.parentNode) { f.parentNode.removeChild(f); } }, 50);
+            try {
+              window.webkit.messageHandlers.__wbBridge.postMessage({cmd: cmd, value: String(value || '')});
+            } catch (err) {}
           }
           window.__wbSend = send;
           window.open = function(u) {
@@ -41,10 +40,13 @@ enum PageScripts {
               send('open', a.href);
             }
           }, true);
-          var style = document.createElement('style');
-          style.textContent = '.__wb-focus{outline:4px solid rgba(10,132,255,.9)!important;outline-offset:2px!important;border-radius:4px}';
-          (document.head || document.documentElement).appendChild(style);
-          return 'ok';
+          function addStyle() {
+            var style = document.createElement('style');
+            style.textContent = '.__wb-focus{outline:4px solid rgba(10,132,255,.9)!important;outline-offset:2px!important;border-radius:4px}';
+            (document.head || document.documentElement).appendChild(style);
+          }
+          // At document start there is no <head> yet.
+          if (document.head) { addStyle(); } else { document.addEventListener('DOMContentLoaded', addStyle); }
         })();
         """#
 

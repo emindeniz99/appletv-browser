@@ -77,7 +77,11 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebView
     @discardableResult
     func makeWebViewIfNeeded() -> BrowserWebView? {
         if let webView { return webView }
-        guard let view = BrowserWebView(userAgent: settings.userAgentMode.userAgent) else { return nil }
+        guard
+            let view = BrowserWebView(
+                userAgent: settings.userAgentMode.userAgent, startScript: PageScripts.bootstrap,
+                messageName: PageScripts.bridgeName)
+        else { return nil }
         view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.delegate = self
         webView = view
@@ -276,10 +280,6 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebView
         _ webView: BrowserWebView, shouldStartLoad request: URLRequest, kind: NavigationKind, isMainFrame: Bool
     ) -> Bool {
         guard let target = request.url else { return true }
-        if target.scheme == PageScripts.bridgeScheme {
-            handleBridge(target)
-            return false
-        }
         guard NavigationPolicy.allows(target) else { return false }
         if isMainFrame, let scheme = target.scheme?.lowercased(), scheme == "http" || scheme == "https" {
             if kind.isUserNavigation { isReaderActive = false }
@@ -297,7 +297,6 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebView
     }
 
     func webViewDidFinishLoad(_ webView: BrowserWebView) {
-        run(PageScripts.bootstrap)
         syncFromEngine()
         zoom = settings.zoom(for: url)
         if abs(zoom - 1.0) > 0.01 { run(PageScripts.setZoom(zoom)) }
@@ -329,18 +328,18 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebView
         }
     }
 
-    private func handleBridge(_ url: URL) {
-        let value =
-            URLComponents(url: url, resolvingAgainstBaseURL: false)?
-            .queryItems?.first(where: { $0.name == "v" })?.value ?? ""
-        switch url.host {
+    /// Messages from the page's bootstrap script: `{cmd: "open", value: url}` for popups and
+    /// target=_blank links.
+    func webView(_ webView: BrowserWebView, didReceiveMessage body: Any) {
+        guard let message = body as? [String: Any], let command = message["cmd"] as? String,
+            let value = message["value"] as? String
+        else { return }
+        switch command {
         case "open":
-            guard let target = URL(string: value) else { return }
-            if settings.openPopupsInNewTab {
-                delegate?.tab(self, requestsNewTabWith: target)
-            } else {
-                load(target)
-            }
+            guard let target = URL(string: value), let scheme = target.scheme?.lowercased(),
+                scheme == "http" || scheme == "https"
+            else { return }
+            self.webView(webView, requestsNewTabWith: target)
         default:
             break
         }

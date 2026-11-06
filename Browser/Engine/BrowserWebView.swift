@@ -22,6 +22,8 @@ protocol BrowserWebViewDelegate: AnyObject {
     /// The page asked for a new window (a `target=_blank` form, or a `window.open` the page
     /// scripts did not catch).
     func webView(_ webView: BrowserWebView, requestsNewTabWith url: URL)
+    /// The main frame posted `body` to the script message handler.
+    func webView(_ webView: BrowserWebView, didReceiveMessage body: Any)
 }
 
 final class BrowserWebView: UIView {
@@ -33,17 +35,25 @@ final class BrowserWebView: UIView {
 
     private let engine: WebKitWebView
     private let engineView: UIView
+    private let userContentController: WebKitUserContentController
+    private let messageName: String
     private let coordinator = Coordinator()
 
     /// Key paths of `WKWebView` whose changes the tab shows.
     private static let observedKeyPaths = ["title", "URL", "loading", "estimatedProgress", "canGoBack", "canGoForward"]
 
-    /// Returns nil when WebKit cannot be loaded.
-    init?(userAgent: String?) {
-        guard let configurationClass = WebKitRuntime.configuration, let webViewClass = WebKitRuntime.webView else {
-            return nil
-        }
+    /// `startScript` runs at document start in every main frame; the page posts to
+    /// `window.webkit.messageHandlers[messageName]`. Returns nil when WebKit cannot be loaded.
+    init?(userAgent: String?, startScript: String, messageName: String) {
+        guard let configurationClass = WebKitRuntime.configuration, let webViewClass = WebKitRuntime.webView,
+            let userScriptClass = WebKitRuntime.userScript
+        else { return nil }
         let configuration = configurationClass.init()
+        let userContentController = configuration.userContentController
+        // Injection time 0 is WKUserScriptInjectionTimeAtDocumentStart.
+        userContentController.addUserScript(
+            userScriptClass.init(source: startScript, injectionTime: 0, forMainFrameOnly: true))
+        userContentController.add(coordinator, name: messageName)
         configuration.allowsInlineMediaPlayback = true
         // Clicks are synthesised in the page, so they carry no user gesture; without this a
         // page's own play button could not start its video.
@@ -53,6 +63,8 @@ final class BrowserWebView: UIView {
         guard let engineView = engine as? UIView else { return nil }
         self.engine = engine
         self.engineView = engineView
+        self.userContentController = userContentController
+        self.messageName = messageName
         super.init(frame: .zero)
 
         backgroundColor = .black
@@ -90,6 +102,8 @@ final class BrowserWebView: UIView {
         }
         engine.navigationDelegate = nil
         engine.uiDelegate = nil
+        // The controller keeps its handler alive; remove it so the coordinator can go.
+        userContentController.removeScriptMessageHandler(forName: messageName)
         engine.stopLoading()
     }
 
@@ -162,7 +176,9 @@ final class BrowserWebView: UIView {
 
     /// Receives WebKit's delegate calls and key-value notifications. A separate object, so the
     /// view's own UIKit API never mixes with WebKit's delegate selectors.
-    private final class Coordinator: NSObject, WebKitNavigationDelegate, WebKitUIDelegate {
+    private final class Coordinator: NSObject, WebKitNavigationDelegate, WebKitUIDelegate,
+        WebKitScriptMessageHandler
+    {
         weak var owner: BrowserWebView?
 
         nonisolated override func observeValue(
@@ -227,6 +243,14 @@ final class BrowserWebView: UIView {
                 owner.delegate?.webView(owner, requestsNewTabWith: url)
             }
             return nil
+        }
+
+        /// Only the main frame runs the start script, so messages from subframes are dropped.
+        func userContentController(
+            _ userContentController: WebKitUserContentController, didReceive message: WebKitScriptMessage
+        ) {
+            guard let owner, message.frameInfo.isMainFrame else { return }
+            owner.delegate?.webView(owner, didReceiveMessage: message.body)
         }
     }
 }
