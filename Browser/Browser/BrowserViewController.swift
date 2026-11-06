@@ -17,7 +17,7 @@
 
 import AVKit
 import BrowserCore
-import Combine
+import Observation
 import SwiftUI
 import UIKit
 
@@ -47,8 +47,8 @@ final class BrowserViewController: UIViewController {
     private var startPageHost: UIHostingController<StartPageView>?
 
     private(set) var mode: InputMode = .cursor
-    private var cancellables = Set<AnyCancellable>()
-    private var tabCancellables = Set<AnyCancellable>()
+    /// Watches the selected tab's chrome state; replaced whenever another tab is shown.
+    private var tabObservation: Task<Void, Never>?
     private weak var observedTab: BrowserTab?
     private var lastHUDKey = ""
     private var lastShownError: String?
@@ -153,35 +153,24 @@ final class BrowserViewController: UIViewController {
         view.addGestureRecognizer(playPauseHold)
 
         tabManager.tabDelegate = self
-        tabManager.$selectedID
-            .removeDuplicates()
-            .receive(on: RunLoop.main)
-            .sink { [weak self] _ in self?.displaySelectedTab() }
-            .store(in: &cancellables)
-
-        settings.$userAgentMode
-            .dropFirst()
-            .removeDuplicates()
-            .receive(on: RunLoop.main)
-            .sink { [weak self] mode in
+        observe(
+            { [tabManager] in tabManager.selectedID },
+            onChange: { [weak self] _ in self?.displaySelectedTab() })
+        observe(
+            { [settings] in settings.userAgentMode }, skipFirst: true,
+            onChange: { [weak self] mode in
                 guard let self else { return }
                 for tab in self.tabManager.tabs { tab.applyUserAgent(mode.userAgent) }
                 self.toast.show("Requesting \(mode.shortName) sites")
-            }
-            .store(in: &cancellables)
-
-        settings.$darkPages
-            .dropFirst()
-            .removeDuplicates()
-            .receive(on: RunLoop.main)
-            .sink { [weak self] on in
+            })
+        observe(
+            { [settings] in settings.darkPages }, skipFirst: true,
+            onChange: { [weak self] on in
                 self?.tabManager.tabs.forEach { $0.applyDarkPages(on) }
-            }
-            .store(in: &cancellables)
-
-        NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
-            .sink { [weak self] _ in self?.applicationDidEnterBackground() }
-            .store(in: &cancellables)
+            })
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.applicationDidEnterBackground() } }
 
         tabManager.restoreSession()
 
@@ -211,6 +200,27 @@ final class BrowserViewController: UIViewController {
         return [surface]
     }
 
+    /// Calls `onChange` on the main actor each time `value` changes, once the change is complete
+    /// (Observation coalesces a burst of writes into one call). With `skipFirst` the current value
+    /// is not reported. The browser lives as long as the app, so these observations never end.
+    @discardableResult
+    private func observe<Value: Equatable & Sendable>(
+        _ value: @escaping @MainActor @Sendable () -> Value, skipFirst: Bool = false,
+        onChange: @escaping (Value) -> Void
+    ) -> Task<Void, Never> {
+        Task {
+            var last: Value?
+            var isFirst = true
+            for await current in Observations(value) {
+                defer { isFirst = false }
+                guard current != last else { continue }
+                last = current
+                if isFirst && skipFirst { continue }
+                onChange(current)
+            }
+        }
+    }
+
     private func applicationDidEnterBackground() {
         tabManager.saveSession()
         library.saveNow()
@@ -222,11 +232,9 @@ final class BrowserViewController: UIViewController {
         guard let tab = currentTab else { return }
         if observedTab !== tab {
             observedTab = tab
-            tabCancellables.removeAll()
-            tab.objectWillChange
-                .receive(on: RunLoop.main)
-                .sink { [weak self] _ in self?.syncContent() }
-                .store(in: &tabCancellables)
+            tabObservation?.cancel()
+            tabObservation = observe(
+                { [weak tab] in tab?.chromeState }, onChange: { [weak self] _ in self?.syncContent() })
             for subview in webContainer.subviews where subview !== tab.webView {
                 subview.removeFromSuperview()
             }

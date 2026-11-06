@@ -7,7 +7,7 @@
 //
 
 import BrowserCore
-import Combine
+import Observation
 import SwiftUI
 import TVServices
 
@@ -15,25 +15,31 @@ import TVServices
 final class TopShelfPublisher {
     static let shared = TopShelfPublisher()
 
-    private var cancellable: AnyCancellable?
+    private var observation: Task<Void, Never>?
     private var publishTask: Task<Void, Never>?
     private let maxItems = 12
 
+    /// Publishes the favourites a second after it starts, and again after every change once they
+    /// have been still for a second.
     func start(library: LibraryStore) {
-        cancellable = library.$bookmarks
-            .map { [maxItems] bookmarks in
-                bookmarks.filter(\.isFavorite).prefix(maxItems).map {
-                    ShelfFavorites.Item(title: $0.title, url: $0.url)
-                }
+        observation?.cancel()
+        observation = Task { [weak self, maxItems] in
+            var last: [ShelfFavorites.Item]?
+            let favorites = Observations {
+                library.favorites.prefix(maxItems).map { ShelfFavorites.Item(title: $0.title, url: $0.url) }
             }
-            .removeDuplicates()
-            .debounce(for: .seconds(1), scheduler: RunLoop.main)
-            .sink { [weak self] items in self?.publish(items) }
+            for await items in favorites where items != last {
+                last = items
+                self?.publish(items)
+            }
+        }
     }
 
     private func publish(_ items: [ShelfFavorites.Item]) {
         publishTask?.cancel()
         publishTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
             guard let folder = ShelfFavorites.imageFolder else { return }
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             var published: [ShelfFavorites.Item] = []

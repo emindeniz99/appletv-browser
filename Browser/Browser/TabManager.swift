@@ -4,15 +4,16 @@
 //
 
 import BrowserCore
-import Combine
 import Foundation
+import Observation
 
-final class TabManager: ObservableObject {
+@Observable
+final class TabManager {
 
-    @Published private(set) var tabs: [BrowserTab] = []
-    @Published private(set) var selectedID: UUID?
+    private(set) var tabs: [BrowserTab] = []
+    private(set) var selectedID: UUID?
     /// Most recent first; kept for this session only, and never for private tabs.
-    @Published private(set) var recentlyClosed: [ClosedTab] = []
+    private(set) var recentlyClosed: [ClosedTab] = []
 
     struct ClosedTab: Identifiable {
         let id = UUID()
@@ -24,9 +25,9 @@ final class TabManager: ObservableObject {
     let maxLiveEngines = 4
     let maxTabs = 24
 
-    private let defaults: UserDefaults
-    private let settings = BrowserSettings.shared
-    private var lruOrder: [UUID] = []
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let settings = BrowserSettings.shared
+    @ObservationIgnored private var lruOrder: [UUID] = []
 
     private struct SavedTab: Codable {
         var id: UUID
@@ -39,7 +40,7 @@ final class TabManager: ObservableObject {
     }
     private static let sessionKey = "tabs.session"
 
-    weak var tabDelegate: BrowserTabDelegate? {
+    @ObservationIgnored weak var tabDelegate: BrowserTabDelegate? {
         didSet { tabs.forEach { $0.delegate = tabDelegate } }
     }
 

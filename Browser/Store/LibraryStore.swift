@@ -9,8 +9,8 @@
 //
 
 import BrowserCore
-import Combine
 import Foundation
+import Observation
 
 struct Bookmark: Codable, Identifiable, Hashable {
     var id = UUID()
@@ -28,17 +28,18 @@ struct HistoryEntry: Codable, Identifiable, Hashable {
     var visitCount: Int
 }
 
-final class LibraryStore: ObservableObject {
+@Observable
+final class LibraryStore {
     static let shared = LibraryStore()
 
-    @Published private(set) var bookmarks: [Bookmark] = []
-    @Published private(set) var history: [HistoryEntry] = []
+    private(set) var bookmarks: [Bookmark] = []
+    private(set) var history: [HistoryEntry] = []
 
-    private let defaults: UserDefaults
-    private let cloud = NSUbiquitousKeyValueStore.default
-    private var cloudObserver: NSObjectProtocol?
-    private let maxHistory = 400
-    private var saveWorkItem: DispatchWorkItem?
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let cloud = NSUbiquitousKeyValueStore.default
+    @ObservationIgnored private var cloudObserver: NSObjectProtocol?
+    @ObservationIgnored private let maxHistory = 400
+    @ObservationIgnored private var saveWorkItem: DispatchWorkItem?
 
     private enum Keys {
         static let bookmarks = "library.bookmarks"

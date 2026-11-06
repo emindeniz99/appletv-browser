@@ -4,7 +4,7 @@
 //
 
 import BrowserCore
-import Combine
+import Observation
 import UIKit
 
 protocol BrowserTabDelegate: AnyObject {
@@ -14,37 +14,38 @@ protocol BrowserTabDelegate: AnyObject {
     func tab(_ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo)
 }
 
-final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebViewDelegate {
+@Observable
+final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     let id: UUID
     /// A private tab keeps cookies and storage in memory only (see WebsiteData), writes no
     /// history, zoom or site icon, and is left out of the saved session.
     let isPrivate: Bool
-    @Published private(set) var title: String = ""
-    @Published private(set) var url: URL?
-    @Published private(set) var isLoading = false
-    @Published private(set) var progress: Double = 0
-    @Published private(set) var canGoBack = false
-    @Published private(set) var canGoForward = false
-    @Published private(set) var blockedCount = 0
-    @Published private(set) var isReaderActive = false
-    @Published private(set) var lastError: String?
-    @Published var snapshot: UIImage?
+    private(set) var title: String = ""
+    private(set) var url: URL?
+    private(set) var isLoading = false
+    private(set) var progress: Double = 0
+    private(set) var canGoBack = false
+    private(set) var canGoForward = false
+    private(set) var blockedCount = 0
+    private(set) var isReaderActive = false
+    private(set) var lastError: String?
+    var snapshot: UIImage?
 
     /// Page zoom applied with CSS after every load.
     var zoom: Double
 
-    weak var delegate: BrowserTabDelegate?
+    @ObservationIgnored weak var delegate: BrowserTabDelegate?
 
-    private(set) var webView: BrowserWebView?
+    @ObservationIgnored private(set) var webView: BrowserWebView?
     private var pendingURL: URL?
-    private var readerSourceURL: URL?
+    @ObservationIgnored private var readerSourceURL: URL?
     /// When the browser last clicked into the page. A page may open the native player only
     /// shortly after (see `NativePlayback.acceptsPageRequest`).
-    private var lastPageClick: Date?
+    @ObservationIgnored private var lastPageClick: Date?
 
-    private let settings = BrowserSettings.shared
-    private let library = LibraryStore.shared
+    @ObservationIgnored private let settings = BrowserSettings.shared
+    @ObservationIgnored private let library = LibraryStore.shared
 
     init(id: UUID = UUID(), url: URL? = nil, title: String = "", isPrivate: Bool = false) {
         self.id = id
@@ -57,6 +58,23 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebView
     }
 
     var isStartPage: Bool { url == nil && pendingURL == nil && !isLoading }
+
+    /// What the browser's chrome (progress bar, status capsule, error toast) shows for this tab.
+    /// Observing it tracks exactly the properties the chrome reads.
+    nonisolated struct ChromeState: Equatable, Sendable {
+        var url: URL?
+        var isStartPage: Bool
+        var isLoading: Bool
+        var progress: Double
+        var blockedCount: Int
+        var lastError: String?
+    }
+
+    var chromeState: ChromeState {
+        ChromeState(
+            url: url, isStartPage: isStartPage, isLoading: isLoading, progress: progress, blockedCount: blockedCount,
+            lastError: lastError)
+    }
 
     var displayTitle: String {
         if !title.isEmpty { return title }

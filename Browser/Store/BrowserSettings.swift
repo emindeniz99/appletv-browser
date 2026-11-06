@@ -4,8 +4,8 @@
 //
 
 import BrowserCore
-import Combine
 import Foundation
+import Observation
 
 enum UserAgentMode: String, CaseIterable, Identifiable, Codable {
     case desktop, iPad, iPhone, appleTV
@@ -47,42 +47,43 @@ enum UserAgentMode: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-final class BrowserSettings: ObservableObject {
+@Observable
+final class BrowserSettings {
     static let shared = BrowserSettings()
 
-    private let defaults: UserDefaults
+    @ObservationIgnored private let defaults: UserDefaults
 
-    @Published var searchEngine: SearchEngine {
+    var searchEngine: SearchEngine {
         didSet { defaults.set(searchEngine.rawValue, forKey: Keys.searchEngine) }
     }
-    @Published var userAgentMode: UserAgentMode {
+    var userAgentMode: UserAgentMode {
         didSet { defaults.set(userAgentMode.rawValue, forKey: Keys.userAgent) }
     }
-    @Published var homePage: String { didSet { defaults.set(homePage, forKey: Keys.homePage) } }
+    var homePage: String { didSet { defaults.set(homePage, forKey: Keys.homePage) } }
     /// Off until the user opts in; then only the chosen engine is asked (see SearchSuggestions).
-    @Published var searchSuggestions: Bool {
+    var searchSuggestions: Bool {
         didSet { defaults.set(searchSuggestions, forKey: Keys.searchSuggestions) }
     }
-    @Published var blockAds: Bool {
+    var blockAds: Bool {
         didSet {
             defaults.set(blockAds, forKey: Keys.blockAds)
             ContentBlocker.isEnabled = blockAds
         }
     }
-    @Published var restoreTabs: Bool { didSet { defaults.set(restoreTabs, forKey: Keys.restoreTabs) } }
-    @Published var openPopupsInNewTab: Bool { didSet { defaults.set(openPopupsInNewTab, forKey: Keys.popups) } }
-    @Published var cursorSpeed: Double { didSet { defaults.set(cursorSpeed, forKey: Keys.cursorSpeed) } }
-    @Published var scrollSpeed: Double { didSet { defaults.set(scrollSpeed, forKey: Keys.scrollSpeed) } }
-    @Published var edgeScrolling: Bool { didSet { defaults.set(edgeScrolling, forKey: Keys.edgeScrolling) } }
-    @Published var defaultZoom: Double { didSet { defaults.set(defaultZoom, forKey: Keys.defaultZoom) } }
-    @Published var showHints: Bool { didSet { defaults.set(showHints, forKey: Keys.showHints) } }
-    @Published var darkPages: Bool { didSet { defaults.set(darkPages, forKey: Keys.darkPages) } }
-    @Published var iCloudSync: Bool { didSet { defaults.set(iCloudSync, forKey: Keys.iCloudSync) } }
+    var restoreTabs: Bool { didSet { defaults.set(restoreTabs, forKey: Keys.restoreTabs) } }
+    var openPopupsInNewTab: Bool { didSet { defaults.set(openPopupsInNewTab, forKey: Keys.popups) } }
+    var cursorSpeed: Double { didSet { defaults.set(cursorSpeed, forKey: Keys.cursorSpeed) } }
+    var scrollSpeed: Double { didSet { defaults.set(scrollSpeed, forKey: Keys.scrollSpeed) } }
+    var edgeScrolling: Bool { didSet { defaults.set(edgeScrolling, forKey: Keys.edgeScrolling) } }
+    var defaultZoom: Double { didSet { defaults.set(defaultZoom, forKey: Keys.defaultZoom) } }
+    var showHints: Bool { didSet { defaults.set(showHints, forKey: Keys.showHints) } }
+    var darkPages: Bool { didSet { defaults.set(darkPages, forKey: Keys.darkPages) } }
+    var iCloudSync: Bool { didSet { defaults.set(iCloudSync, forKey: Keys.iCloudSync) } }
     /// True on the first launch after an update when the old global Private Browsing setting was
     /// on. That setting kept no session, so the browser opens its first tab as a private one.
     let openedWithLegacyPrivateBrowsing: Bool
     /// Zoom chosen for each site (keyed by display host), applied whenever that site loads.
-    @Published private(set) var siteZooms: [String: Double] {
+    private(set) var siteZooms: [String: Double] {
         didSet { defaults.set(siteZooms, forKey: Keys.siteZooms) }
     }
 

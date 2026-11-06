@@ -7,8 +7,8 @@ import BrowserCore
 import SwiftUI
 
 struct SettingsView: View {
-    @ObservedObject var settings: BrowserSettings
-    @ObservedObject var library: LibraryStore
+    @Bindable var settings: BrowserSettings
+    let library: LibraryStore
     let onClearData: () -> Void
     let onShowControls: () -> Void
     let dismiss: () -> Void

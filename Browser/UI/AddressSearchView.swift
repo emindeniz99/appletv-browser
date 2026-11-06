@@ -10,8 +10,8 @@ import BrowserCore
 import SwiftUI
 
 struct AddressSearchView: View {
-    @ObservedObject var library: LibraryStore
-    @ObservedObject var settings: BrowserSettings
+    let library: LibraryStore
+    let settings: BrowserSettings
     /// A private tab never sends what is typed to the search engine.
     let isPrivate: Bool
     let onSubmit: (String) -> Void

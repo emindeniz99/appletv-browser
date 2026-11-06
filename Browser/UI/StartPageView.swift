@@ -9,8 +9,8 @@ import BrowserCore
 import SwiftUI
 
 struct StartPageView: View {
-    @ObservedObject var library: LibraryStore
-    @ObservedObject var settings: BrowserSettings
+    let library: LibraryStore
+    let settings: BrowserSettings
     /// The start page of a private tab: purple, no Frequently Visited, no icon requests.
     let isPrivate: Bool
     let tabCount: Int

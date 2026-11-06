@@ -11,7 +11,7 @@ import SwiftUI
 // MARK: - Tabs
 
 struct TabSwitcherView: View {
-    @ObservedObject var tabManager: TabManager
+    let tabManager: TabManager
     let onSelect: (BrowserTab) -> Void
     let onNewTab: () -> Void
     let onNewPrivateTab: () -> Void
@@ -74,7 +74,7 @@ struct TabSwitcherView: View {
 }
 
 private struct TabCard: View {
-    @ObservedObject var tab: BrowserTab
+    let tab: BrowserTab
     let isSelected: Bool
     let action: () -> Void
 
@@ -119,7 +119,7 @@ private struct TabCard: View {
 // MARK: - Bookmarks
 
 struct BookmarksView: View {
-    @ObservedObject var library: LibraryStore
+    let library: LibraryStore
     let onOpen: (URL) -> Void
     let dismiss: () -> Void
 
@@ -173,7 +173,7 @@ struct BookmarksView: View {
 // MARK: - History
 
 struct HistoryView: View {
-    @ObservedObject var library: LibraryStore
+    let library: LibraryStore
     let onOpen: (URL) -> Void
     let dismiss: () -> Void
 
