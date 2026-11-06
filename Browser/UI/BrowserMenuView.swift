@@ -12,7 +12,7 @@ enum BrowserAction {
     case find, toggleDarkPages
     case toggleBookmark, bookmarks, history, settings
     case reader, playVideo, zoomIn, zoomOut, zoomReset
-    case toggleMode, toggleDesktop, togglePrivate, controls
+    case toggleMode, toggleDesktop, newPrivateTab, controls
     case nextTab, previousTab
 }
 
@@ -65,11 +65,7 @@ struct BrowserMenuView: View {
             Text(AppInfo.displayName)
                 .font(.system(size: 30, weight: .heavy, design: .rounded))
                 .foregroundStyle(Theme.accent)
-            if state.isPrivate {
-                Label("Private", systemImage: "eye.slash.fill")
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(.purple)
-            }
+            if state.isPrivate { PrivatePill() }
             Spacer()
             if state.blockedCount > 0 {
                 Label("\(state.blockedCount) blocked", systemImage: "shield.fill")
@@ -143,6 +139,10 @@ struct BrowserMenuView: View {
             AnyView(ChromeButton(title: "Tabs", systemImage: "square.on.square") { onAction(.tabs) }),
             AnyView(ChromeButton(title: "New Tab", systemImage: "plus.square.on.square") { onAction(.newTab) }),
             AnyView(
+                ChromeButton(title: "Private Tab", systemImage: "eye.slash.fill", tint: .purple) {
+                    onAction(.newPrivateTab)
+                }),
+            AnyView(
                 ChromeButton(
                     title: state.isBookmarked ? "Favorited" : "Favorite",
                     systemImage: state.isBookmarked ? "star.fill" : "star",
@@ -198,11 +198,6 @@ struct BrowserMenuView: View {
                     title: state.userAgent == .desktop ? "Mobile Site" : "Desktop Site",
                     systemImage: state.userAgent == .desktop ? "ipad" : "desktopcomputer"
                 ) { onAction(.toggleDesktop) }),
-            AnyView(
-                ChromeButton(
-                    title: "Private", systemImage: "eye.slash.fill", tint: .purple,
-                    isOn: state.isPrivate
-                ) { onAction(.togglePrivate) }),
             AnyView(ChromeButton(title: "Controls", systemImage: "appletvremote.gen4.fill") { onAction(.controls) }),
             AnyView(ChromeButton(title: "Settings", systemImage: "gearshape.fill") { onAction(.settings) }),
         ]

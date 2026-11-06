@@ -69,7 +69,6 @@ final class BrowserSettings: ObservableObject {
             ContentBlocker.isEnabled = blockAds
         }
     }
-    @Published var privateBrowsing: Bool { didSet { defaults.set(privateBrowsing, forKey: Keys.privateBrowsing) } }
     @Published var restoreTabs: Bool { didSet { defaults.set(restoreTabs, forKey: Keys.restoreTabs) } }
     @Published var openPopupsInNewTab: Bool { didSet { defaults.set(openPopupsInNewTab, forKey: Keys.popups) } }
     @Published var cursorSpeed: Double { didSet { defaults.set(cursorSpeed, forKey: Keys.cursorSpeed) } }
@@ -79,6 +78,9 @@ final class BrowserSettings: ObservableObject {
     @Published var showHints: Bool { didSet { defaults.set(showHints, forKey: Keys.showHints) } }
     @Published var darkPages: Bool { didSet { defaults.set(darkPages, forKey: Keys.darkPages) } }
     @Published var iCloudSync: Bool { didSet { defaults.set(iCloudSync, forKey: Keys.iCloudSync) } }
+    /// True on the first launch after an update when the old global Private Browsing setting was
+    /// on. That setting kept no session, so the browser opens its first tab as a private one.
+    let openedWithLegacyPrivateBrowsing: Bool
     /// Zoom chosen for each site (keyed by display host), applied whenever that site loads.
     @Published private(set) var siteZooms: [String: Double] {
         didSet { defaults.set(siteZooms, forKey: Keys.siteZooms) }
@@ -90,7 +92,8 @@ final class BrowserSettings: ObservableObject {
         static let homePage = "settings.homePage"
         static let searchSuggestions = "settings.searchSuggestions"
         static let blockAds = "settings.blockAds"
-        static let privateBrowsing = "settings.privateBrowsing"
+        /// Webby's global Private Browsing switch, replaced by private tabs. Read once, then removed.
+        static let legacyPrivateBrowsing = "settings.privateBrowsing"
         static let restoreTabs = "settings.restoreTabs"
         static let popups = "settings.popups"
         static let cursorSpeed = "settings.cursorSpeed"
@@ -111,7 +114,6 @@ final class BrowserSettings: ObservableObject {
             Keys.homePage: "",
             Keys.searchSuggestions: SearchSuggestions.enabledByDefault,
             Keys.blockAds: true,
-            Keys.privateBrowsing: false,
             Keys.restoreTabs: true,
             Keys.popups: true,
             Keys.cursorSpeed: 1.6,
@@ -127,7 +129,8 @@ final class BrowserSettings: ObservableObject {
         homePage = defaults.string(forKey: Keys.homePage) ?? ""
         searchSuggestions = defaults.bool(forKey: Keys.searchSuggestions)
         blockAds = defaults.bool(forKey: Keys.blockAds)
-        privateBrowsing = defaults.bool(forKey: Keys.privateBrowsing)
+        openedWithLegacyPrivateBrowsing = defaults.bool(forKey: Keys.legacyPrivateBrowsing)
+        defaults.removeObject(forKey: Keys.legacyPrivateBrowsing)
         restoreTabs = defaults.bool(forKey: Keys.restoreTabs)
         openPopupsInNewTab = defaults.bool(forKey: Keys.popups)
         cursorSpeed = defaults.double(forKey: Keys.cursorSpeed)
@@ -145,9 +148,9 @@ final class BrowserSettings: ObservableObject {
         return siteZooms[URLResolver.displayHost(url)] ?? defaultZoom
     }
 
-    /// Remembers a site's zoom; going back to the default forgets it. Nothing is kept in Private Browsing.
+    /// Remembers a site's zoom; going back to the default forgets it. Private tabs never call it.
     func setZoom(_ zoom: Double, for url: URL?) {
-        guard !privateBrowsing, let url, url.host != nil else { return }
+        guard let url, url.host != nil else { return }
         let host = URLResolver.displayHost(url)
         if abs(zoom - defaultZoom) < 0.01 { siteZooms[host] = nil } else { siteZooms[host] = zoom }
     }

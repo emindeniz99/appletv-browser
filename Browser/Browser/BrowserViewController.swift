@@ -159,19 +159,6 @@ final class BrowserViewController: UIViewController {
             }
             .store(in: &cancellables)
 
-        // A web view's data store is fixed when it is made, so every tab gets a new one in the
-        // other store when Private Browsing changes.
-        settings.$privateBrowsing
-            .dropFirst()
-            .removeDuplicates()
-            .receive(on: RunLoop.main)
-            .sink { [weak self] _ in
-                guard let self else { return }
-                self.tabManager.rebuildAllEngines()
-                self.displaySelectedTab()
-            }
-            .store(in: &cancellables)
-
         settings.$darkPages
             .dropFirst()
             .removeDuplicates()
@@ -233,6 +220,8 @@ final class BrowserViewController: UIViewController {
                 subview.removeFromSuperview()
             }
             lastHUDKey = ""
+            // Moving between two start pages keeps the host; give it the new tab's look.
+            startPageHost?.rootView = makeStartPage(for: tab)
         }
         syncContent()
     }
@@ -266,7 +255,9 @@ final class BrowserViewController: UIViewController {
         }
 
         // HUD
-        hud.update(url: tab.url, isLoading: tab.isLoading, blocked: tab.blockedCount, mode: mode.label)
+        hud.update(
+            url: tab.url, isPrivate: tab.isPrivate, isLoading: tab.isLoading, blocked: tab.blockedCount,
+            mode: mode.label)
         let key = "\(tab.url?.host ?? "")|\(tab.isLoading)|\(mode)"
         if key != lastHUDKey, !isStartPageVisible {
             lastHUDKey = key
@@ -282,18 +273,22 @@ final class BrowserViewController: UIViewController {
         }
     }
 
+    private func makeStartPage(for tab: BrowserTab?) -> StartPageView {
+        StartPageView(
+            library: library,
+            settings: settings,
+            isPrivate: tab?.isPrivate ?? false,
+            tabCount: tabManager.tabs.count,
+            onOpen: { [weak self] url in self?.currentTab?.load(url) },
+            onSearch: { [weak self] in self?.presentSearch() },
+            onAction: { [weak self] action in self?.run(action) }
+        )
+    }
+
     private func setStartPageVisible(_ visible: Bool) {
         guard visible != isStartPageVisible else { return }
         if visible {
-            let host = UIHostingController(
-                rootView: StartPageView(
-                    library: library,
-                    settings: settings,
-                    tabCount: tabManager.tabs.count,
-                    onOpen: { [weak self] url in self?.currentTab?.load(url) },
-                    onSearch: { [weak self] in self?.presentSearch() },
-                    onAction: { [weak self] action in self?.run(action) }
-                ))
+            let host = UIHostingController(rootView: makeStartPage(for: currentTab))
             host.view.backgroundColor = .clear
             host.view.frame = view.bounds
             host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -734,7 +729,7 @@ final class BrowserViewController: UIViewController {
             mode: mode,
             userAgent: settings.userAgentMode,
             tabCount: tabManager.tabs.count,
-            isPrivate: settings.privateBrowsing,
+            isPrivate: tab.isPrivate,
             canReopenTab: !tabManager.recentlyClosed.isEmpty,
             isDarkPages: settings.darkPages
         )
@@ -759,7 +754,7 @@ final class BrowserViewController: UIViewController {
         let search = AddressSearchView(
             library: library,
             settings: settings,
-            isPrivate: settings.privateBrowsing,
+            isPrivate: currentTab?.isPrivate ?? false,
             onSubmit: { [weak self] text in
                 self?.dismiss(animated: true) { self?.currentTab?.load(input: text) }
             },
@@ -772,11 +767,11 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Opens a site from outside the browser (a Top Shelf favourite): in the current tab if it's
-    /// showing the start page, otherwise in a new tab.
+    /// a normal tab showing the start page, otherwise in a new normal tab.
     func open(_ url: URL) {
         let load = { [weak self] in
             guard let self else { return }
-            if let tab = self.currentTab, tab.isStartPage {
+            if let tab = self.currentTab, tab.isStartPage, !tab.isPrivate {
                 tab.load(url)
             } else {
                 self.tabManager.newTab(url: url, select: true)
@@ -821,6 +816,11 @@ final class BrowserViewController: UIViewController {
                         self.tabManager.newTab(url: self.settings.homePageURL, select: true)
                         self.dismiss(animated: true)
                     },
+                    onNewPrivateTab: { [weak self] in
+                        guard let self else { return }
+                        self.tabManager.newTab(url: self.settings.homePageURL, select: true, isPrivate: true)
+                        self.dismiss(animated: true)
+                    },
                     onReopen: { [weak self] in
                         self?.tabManager.reopenClosedTab()
                         self?.dismiss(animated: true)
@@ -852,7 +852,7 @@ final class BrowserViewController: UIViewController {
                     settings: settings,
                     library: library,
                     onClearData: { [weak self] in
-                        self?.tabManager.rebuildAllEngines()
+                        self?.tabManager.rebuildNormalEngines()
                         self?.displaySelectedTab()
                     },
                     onShowControls: { [weak self] in
@@ -888,11 +888,9 @@ final class BrowserViewController: UIViewController {
             setMode(mode == .cursor ? .scroll : .cursor)
         case .toggleDesktop:
             settings.userAgentMode = settings.userAgentMode == .desktop ? .iPad : .desktop
-        case .togglePrivate:
-            settings.privateBrowsing.toggle()
-            if settings.privateBrowsing { tabManager.saveSession() }
-            toast.show(
-                settings.privateBrowsing ? "Private Browsing On — nothing will be saved" : "Private Browsing Off")
+        case .newPrivateTab:
+            let newTab = tabManager.newTab(url: settings.homePageURL, select: true, after: tab, isPrivate: true)
+            if newTab.url == nil { presentSearch() }
         case .controls:
             presentPanel(ControlsGuideView(dismiss: { [weak self] in self?.dismiss(animated: true) }))
         case .nextTab:
@@ -964,8 +962,9 @@ extension BrowserViewController: AVPlayerViewControllerDelegate {
 // MARK: - BrowserTabDelegate
 
 extension BrowserViewController: BrowserTabDelegate {
+    /// A link a private tab opens in a new tab stays private.
     func tab(_ tab: BrowserTab, requestsNewTabWith url: URL) {
-        tabManager.newTab(url: url, select: true, after: tab)
+        tabManager.newTab(url: url, select: true, after: tab, isPrivate: tab.isPrivate)
         toast.show("Opened in New Tab")
     }
 

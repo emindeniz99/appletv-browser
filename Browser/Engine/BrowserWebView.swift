@@ -64,13 +64,10 @@ final class BrowserWebView: UIView {
             guard
                 (configuration as AnyObject).responds(
                     to: #selector(setter: WebKitWebViewConfiguration.websiteDataStore)),
-                let store = WebsiteData.acquirePrivateStore()
+                let store = WebsiteData.currentPrivateStore()
             else { return nil }
             configuration.websiteDataStore = store
-            guard !configuration.websiteDataStore.isPersistent else {
-                WebsiteData.releasePrivateStore()
-                return nil
-            }
+            guard !configuration.websiteDataStore.isPersistent else { return nil }
         }
         let userContentController = configuration.userContentController
         // Injection time 0 is WKUserScriptInjectionTimeAtDocumentStart.
@@ -86,10 +83,7 @@ final class BrowserWebView: UIView {
 
         let engine = webViewClass.init(frame: .zero, configuration: configuration)
         guard let engineView = engine as? UIView, !isPrivate || !engine.configuration.websiteDataStore.isPersistent
-        else {
-            if isPrivate { WebsiteData.releasePrivateStore() }
-            return nil
-        }
+        else { return nil }
         self.isPrivate = isPrivate
         self.engine = engine
         self.engineView = engineView
@@ -138,7 +132,6 @@ final class BrowserWebView: UIView {
         // The controller keeps its handler alive; remove it so the coordinator can go.
         userContentController.removeScriptMessageHandler(forName: messageName)
         engine.stopLoading()
-        if isPrivate { WebsiteData.releasePrivateStore() }
     }
 
     // MARK: State

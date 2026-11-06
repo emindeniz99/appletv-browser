@@ -89,10 +89,13 @@ final class CursorView: UIView {
     }
 }
 
-/// Floating capsule at the top of the screen: security, host, blocked count and input mode.
+/// Floating capsule at the top of the screen: private pill, security, host, blocked count and
+/// input mode. A private tab also tints the capsule purple.
 final class StatusHUDView: UIView {
 
     private let blur = UIVisualEffectView(effect: UIBlurEffect(style: .dark))
+    private let privateTint = UIView()
+    private let privatePill = PrivatePillView()
     private let stack = UIStackView()
     private let lockIcon = UIImageView()
     private let hostLabel = UILabel()
@@ -111,6 +114,11 @@ final class StatusHUDView: UIView {
 
         blur.translatesAutoresizingMaskIntoConstraints = false
         addSubview(blur)
+        privateTint.translatesAutoresizingMaskIntoConstraints = false
+        privateTint.backgroundColor = UIColor.systemPurple.withAlphaComponent(0.28)
+        privateTint.isHidden = true
+        addSubview(privateTint)
+        privatePill.isHidden = true
 
         let symbolConfig = UIImage.SymbolConfiguration(pointSize: 22, weight: .semibold)
         lockIcon.preferredSymbolConfiguration = symbolConfig
@@ -132,7 +140,9 @@ final class StatusHUDView: UIView {
         stack.alignment = .center
         stack.spacing = 14
         stack.translatesAutoresizingMaskIntoConstraints = false
-        [lockIcon, hostLabel, spinner, shieldIcon, blockedLabel, modeLabel].forEach(stack.addArrangedSubview)
+        for view in [privatePill, lockIcon, hostLabel, spinner, shieldIcon, blockedLabel, modeLabel] {
+            stack.addArrangedSubview(view)
+        }
         stack.setCustomSpacing(26, after: spinner)
         stack.setCustomSpacing(6, after: shieldIcon)
         stack.setCustomSpacing(26, after: blockedLabel)
@@ -143,6 +153,10 @@ final class StatusHUDView: UIView {
             blur.trailingAnchor.constraint(equalTo: trailingAnchor),
             blur.topAnchor.constraint(equalTo: topAnchor),
             blur.bottomAnchor.constraint(equalTo: bottomAnchor),
+            privateTint.leadingAnchor.constraint(equalTo: leadingAnchor),
+            privateTint.trailingAnchor.constraint(equalTo: trailingAnchor),
+            privateTint.topAnchor.constraint(equalTo: topAnchor),
+            privateTint.bottomAnchor.constraint(equalTo: bottomAnchor),
             stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 28),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -28),
             stack.topAnchor.constraint(equalTo: topAnchor, constant: 12),
@@ -153,7 +167,9 @@ final class StatusHUDView: UIView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    func update(url: URL?, isLoading: Bool, blocked: Int, mode: String) {
+    func update(url: URL?, isPrivate: Bool, isLoading: Bool, blocked: Int, mode: String) {
+        privatePill.isHidden = !isPrivate
+        privateTint.isHidden = !isPrivate
         let secure = url?.scheme == "https"
         lockIcon.image = UIImage(systemName: secure ? "lock.fill" : "globe")
         lockIcon.tintColor = secure ? .white : UIColor(white: 1, alpha: 0.7)
@@ -175,6 +191,42 @@ final class StatusHUDView: UIView {
         hideWorkItem = item
         DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: item)
     }
+}
+
+/// "Private" in white on a purple capsule, shown wherever a private tab is on screen.
+final class PrivatePillView: UIView {
+    private let label = UILabel()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .systemPurple
+        layer.cornerCurve = .continuous
+        layer.cornerRadius = 18
+        let icon = UIImageView(
+            image: UIImage(
+                systemName: "eye.slash.fill",
+                withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .bold))
+        )
+        icon.tintColor = .white
+        label.text = String(localized: "Private")
+        label.textColor = .white
+        label.font = .systemFont(ofSize: 22, weight: .bold)
+        let row = UIStackView(arrangedSubviews: [icon, label])
+        row.spacing = 8
+        row.alignment = .center
+        row.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(row)
+        NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
+            row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
+            row.topAnchor.constraint(equalTo: topAnchor, constant: 5),
+            row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -5),
+        ])
+        isAccessibilityElement = true
+        accessibilityLabel = String(localized: "Private Tab")
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 }
 
 /// Transient centered message ("Scroll mode", "Bookmarked", …).

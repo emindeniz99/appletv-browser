@@ -11,6 +11,8 @@ import SwiftUI
 struct StartPageView: View {
     @ObservedObject var library: LibraryStore
     @ObservedObject var settings: BrowserSettings
+    /// The start page of a private tab: purple, no Frequently Visited, no icon requests.
+    let isPrivate: Bool
     let tabCount: Int
     let onOpen: (URL) -> Void
     let onSearch: () -> Void
@@ -20,7 +22,7 @@ struct StartPageView: View {
         ZStack {
             Theme.backdrop.ignoresSafeArea()
             RadialGradient(
-                colors: [Theme.accent.opacity(0.28), .clear], center: .topTrailing,
+                colors: [(isPrivate ? Color.purple : Theme.accent).opacity(0.28), .clear], center: .topTrailing,
                 startRadius: 40, endRadius: 1100
             )
             .ignoresSafeArea()
@@ -34,7 +36,7 @@ struct StartPageView: View {
                             title: "Favorites",
                             items: library.favorites.map { SiteItem(id: $0.id, title: $0.title, url: $0.url) })
                     }
-                    if !library.topSites.isEmpty && !settings.privateBrowsing {
+                    if !library.topSites.isEmpty && !isPrivate {
                         tileRow(
                             title: "Frequently Visited",
                             items: library.topSites.map {
@@ -58,9 +60,18 @@ struct StartPageView: View {
                     .font(.system(size: 76, weight: .heavy, design: .rounded))
                     .foregroundStyle(
                         LinearGradient(colors: [.white, Theme.accent], startPoint: .leading, endPoint: .trailing))
-                Text(settings.privateBrowsing ? "Private Browsing — history and data won't be kept" : greeting)
-                    .font(.system(size: 28, weight: .medium))
-                    .foregroundStyle(settings.privateBrowsing ? Color.purple : Color.secondary)
+                if isPrivate {
+                    HStack(spacing: 16) {
+                        PrivatePill(fontSize: 24)
+                        Text("Pages in this tab leave no history, cookies or saved tabs.")
+                            .font(.system(size: 26, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
+                } else {
+                    Text(greeting)
+                        .font(.system(size: 28, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
             }
             Spacer()
             TimelineView(.periodic(from: .now, by: 15)) { context in
@@ -102,7 +113,7 @@ struct StartPageView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 40) {
                     ForEach(items) { item in
-                        SiteTile(title: item.title, url: item.url, allowsNetwork: !settings.privateBrowsing) {
+                        SiteTile(title: item.title, url: item.url, allowsNetwork: !isPrivate) {
                             onOpen(item.url)
                         }
                     }
@@ -120,10 +131,9 @@ struct StartPageView: View {
                 ChromeButton(title: "Tabs (\(tabCount))", systemImage: "square.on.square") { onAction(.tabs) }
                 ChromeButton(title: "Bookmarks", systemImage: "book.fill") { onAction(.bookmarks) }
                 ChromeButton(title: "History", systemImage: "clock.fill") { onAction(.history) }
-                ChromeButton(
-                    title: "Private", systemImage: "eye.slash.fill", tint: .purple,
-                    isOn: settings.privateBrowsing
-                ) { onAction(.togglePrivate) }
+                ChromeButton(title: "Private Tab", systemImage: "eye.slash.fill", tint: .purple) {
+                    onAction(.newPrivateTab)
+                }
                 ChromeButton(title: "Controls", systemImage: "appletvremote.gen4.fill") { onAction(.controls) }
                 ChromeButton(title: "Settings", systemImage: "gearshape.fill") { onAction(.settings) }
             }

@@ -47,7 +47,6 @@ struct SettingsView: View {
                     Toggle("Block Ads & Trackers", isOn: $settings.blockAds)
                         .disabled(!ContentBlocker.isSupported)
                     Toggle("Dark Pages", isOn: $settings.darkPages)
-                    Toggle("Private Browsing", isOn: $settings.privateBrowsing)
                     Toggle("Open Pop-ups in New Tabs", isOn: $settings.openPopupsInNewTab)
                     Toggle("Restore Tabs on Launch", isOn: $settings.restoreTabs)
                     Toggle("Sync Bookmarks with iCloud", isOn: $settings.iCloudSync)

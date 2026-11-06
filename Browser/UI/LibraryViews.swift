@@ -14,6 +14,7 @@ struct TabSwitcherView: View {
     @ObservedObject var tabManager: TabManager
     let onSelect: (BrowserTab) -> Void
     let onNewTab: () -> Void
+    let onNewPrivateTab: () -> Void
     let onReopen: () -> Void
     let dismiss: () -> Void
 
@@ -26,6 +27,15 @@ struct TabSwitcherView: View {
                     onNewTab()
                 } label: {
                     Label("New Tab", systemImage: "plus")
+                }
+                Button {
+                    onNewPrivateTab()
+                } label: {
+                    Label {
+                        Text("New Private Tab")
+                    } icon: {
+                        Image(systemName: "eye.slash.fill").foregroundStyle(.purple)
+                    }
                 }
                 if !tabManager.recentlyClosed.isEmpty {
                     Button {
@@ -76,10 +86,20 @@ private struct TabCard: View {
                     if let snapshot = tab.snapshot, tab.url != nil {
                         Image(uiImage: snapshot).resizable().scaledToFill()
                     } else if let url = tab.url {
-                        FaviconView(url: url, size: 90, allowsNetwork: !BrowserSettings.shared.privateBrowsing)
+                        FaviconView(url: url, size: 90, allowsNetwork: !tab.isPrivate)
                     } else {
-                        Image(systemName: "house.fill").font(.system(size: 60)).foregroundStyle(.secondary)
+                        Image(systemName: tab.isPrivate ? "eye.slash.fill" : "house.fill")
+                            .font(.system(size: 60)).foregroundStyle(.secondary)
                     }
+                    // Private cards sit a few shades darker, with a purple wash.
+                    if tab.isPrivate {
+                        LinearGradient(
+                            colors: [Color.purple.opacity(0.45), Color.black.opacity(0.35)],
+                            startPoint: .topLeading, endPoint: .bottomTrailing)
+                    }
+                }
+                .overlay(alignment: .topLeading) {
+                    if tab.isPrivate { PrivatePill(fontSize: 18).padding(12) }
                 }
                 .frame(width: 380, height: 214)
                 .clipped()

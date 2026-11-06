@@ -226,6 +226,22 @@ extension PanelContainer where Accessory == EmptyView {
     }
 }
 
+/// "Private" in white on a purple capsule, shown wherever a private tab is on screen (the HUD
+/// draws the same pill in UIKit).
+struct PrivatePill: View {
+    var fontSize: CGFloat = 22
+
+    var body: some View {
+        Label("Private", systemImage: "eye.slash.fill")
+            .font(.system(size: fontSize, weight: .bold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, fontSize * 0.65)
+            .padding(.vertical, fontSize * 0.25)
+            .background(Color.purple, in: Capsule())
+            .accessibilityLabel("Private Tab")
+    }
+}
+
 struct SectionHeader: View {
     let title: String
     var body: some View {

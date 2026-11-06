@@ -3,6 +3,7 @@
 //  Browser
 //
 
+import BrowserCore
 import Combine
 import Foundation
 
@@ -10,7 +11,7 @@ final class TabManager: ObservableObject {
 
     @Published private(set) var tabs: [BrowserTab] = []
     @Published private(set) var selectedID: UUID?
-    /// Most recent first; kept for this session only, and never in Private Browsing.
+    /// Most recent first; kept for this session only, and never for private tabs.
     @Published private(set) var recentlyClosed: [ClosedTab] = []
 
     struct ClosedTab: Identifiable {
@@ -58,7 +59,7 @@ final class TabManager: ObservableObject {
     // MARK: Session
 
     func restoreSession() {
-        if settings.restoreTabs, !settings.privateBrowsing,
+        if settings.restoreTabs,
             let data = defaults.data(forKey: Self.sessionKey),
             let session = try? JSONDecoder().decode(SavedSession.self, from: data), !session.tabs.isEmpty
         {
@@ -67,18 +68,16 @@ final class TabManager: ObservableObject {
             selectedID = session.selected.flatMap { id in tabs.contains { $0.id == id } ? id : nil } ?? tabs.first?.id
         }
         if tabs.isEmpty {
-            _ = newTab(url: settings.homePageURL, select: true)
+            _ = newTab(url: settings.homePageURL, select: true, isPrivate: settings.openedWithLegacyPrivateBrowsing)
         }
     }
 
+    /// Writes the normal tabs; private tabs never reach the disk (PrivateTabs in BrowserCore).
     func saveSession() {
-        guard !settings.privateBrowsing else {
-            defaults.removeObject(forKey: Self.sessionKey)
-            return
-        }
+        let saved = PrivateTabs.savedSession(tabs: tabs.map { ($0.id, $0.isPrivate) }, selected: selectedID)
         let session = SavedSession(
-            tabs: tabs.map { SavedTab(id: $0.id, url: $0.url, title: $0.title) },
-            selected: selectedID)
+            tabs: tabs.filter { saved.ids.contains($0.id) }.map { SavedTab(id: $0.id, url: $0.url, title: $0.title) },
+            selected: saved.selected)
         if let data = try? JSONEncoder().encode(session) {
             defaults.set(data, forKey: Self.sessionKey)
         }
@@ -86,12 +85,15 @@ final class TabManager: ObservableObject {
 
     // MARK: Tabs
 
+    /// Opens a tab; `isPrivate` makes it a private tab that shares the in-memory data store.
     @discardableResult
-    func newTab(url: URL? = nil, select: Bool = true, after anchor: BrowserTab? = nil) -> BrowserTab {
+    func newTab(url: URL? = nil, select: Bool = true, after anchor: BrowserTab? = nil, isPrivate: Bool = false)
+        -> BrowserTab
+    {
         if tabs.count >= maxTabs, let oldest = tabs.first(where: { $0 !== selectedTab }) {
             close(oldest)
         }
-        let tab = BrowserTab(url: url)
+        let tab = BrowserTab(url: url, isPrivate: isPrivate)
         tab.delegate = tabDelegate
         if let anchor, let index = tabs.firstIndex(where: { $0 === anchor }) {
             tabs.insert(tab, at: index + 1)
@@ -118,6 +120,7 @@ final class TabManager: ObservableObject {
         tab.webView?.removeFromSuperview()
         tabs.remove(at: index)
         lruOrder.removeAll { $0 == tab.id }
+        discardPrivateStoreIfUnused()
         if tabs.isEmpty {
             newTab(url: nil, select: true)
             return
@@ -137,6 +140,7 @@ final class TabManager: ObservableObject {
         }
         tabs.removeAll()
         lruOrder.removeAll()
+        discardPrivateStoreIfUnused()
         newTab(url: nil, select: true)
     }
 
@@ -151,13 +155,19 @@ final class TabManager: ObservableObject {
         if let blank, let index = tabs.firstIndex(where: { $0 === blank }) {
             tabs.remove(at: index)
             lruOrder.removeAll { $0 == blank.id }
+            discardPrivateStoreIfUnused()
             saveSession()
         }
         return tab
     }
 
+    /// After the last private tab closes, its cookies and storage go with it.
+    private func discardPrivateStoreIfUnused() {
+        if !tabs.contains(where: \.isPrivate) { WebsiteData.discardPrivateStore() }
+    }
+
     private func remember(_ tab: BrowserTab) {
-        guard !settings.privateBrowsing, let url = tab.url else { return }
+        guard !tab.isPrivate, let url = tab.url else { return }
         recentlyClosed.removeAll { $0.url == url }
         recentlyClosed.insert(ClosedTab(url: url, title: tab.displayTitle), at: 0)
         if recentlyClosed.count > 10 { recentlyClosed.removeLast(recentlyClosed.count - 10) }
@@ -169,8 +179,10 @@ final class TabManager: ObservableObject {
         select(tabs[next])
     }
 
-    func rebuildAllEngines() {
-        tabs.forEach { $0.rebuildWebView() }
+    /// Gives every normal tab a new web view, e.g. after its website data was cleared. Private
+    /// tabs keep theirs: their data was never on disk.
+    func rebuildNormalEngines() {
+        for tab in tabs where !tab.isPrivate { tab.rebuildWebView() }
     }
 
     /// Keeps only the most recently used tabs' engines alive.

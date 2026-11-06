@@ -15,6 +15,9 @@ protocol BrowserTabDelegate: AnyObject {
 final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebViewDelegate {
 
     let id: UUID
+    /// A private tab keeps cookies and storage in memory only (see WebsiteData), writes no
+    /// history, zoom or site icon, and is left out of the saved session.
+    let isPrivate: Bool
     @Published private(set) var title: String = ""
     @Published private(set) var url: URL?
     @Published private(set) var isLoading = false
@@ -38,8 +41,9 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebView
     private let settings = BrowserSettings.shared
     private let library = LibraryStore.shared
 
-    init(id: UUID = UUID(), url: URL? = nil, title: String = "") {
+    init(id: UUID = UUID(), url: URL? = nil, title: String = "", isPrivate: Bool = false) {
         self.id = id
+        self.isPrivate = isPrivate
         self.zoom = BrowserSettings.shared.defaultZoom
         super.init()
         self.url = url
@@ -62,7 +66,6 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebView
     @discardableResult
     func makeWebViewIfNeeded() -> BrowserWebView? {
         if let webView { return webView }
-        let isPrivate = settings.privateBrowsing
         guard
             let view = BrowserWebView(
                 userAgent: settings.userAgentMode.userAgent, mainFrameScript: PageScripts.bootstrap,
@@ -71,7 +74,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebView
         else {
             let message =
                 isPrivate
-                ? String(localized: "Private Browsing isn't available on this version of tvOS.")
+                ? String(localized: "Private tabs aren't available on this version of tvOS.")
                 : String(localized: "The web engine couldn't start.")
             if lastError != message { lastError = message }
             return nil
@@ -197,7 +200,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebView
     func applyZoom(_ value: Double) {
         zoom = min(3.0, max(0.5, value))
         run(PageScripts.setZoom(zoom))
-        settings.setZoom(zoom, for: url)
+        if !isPrivate { settings.setZoom(zoom, for: url) }
     }
 
     /// Turns Dark Pages on or off for this page. The engine's own background (seen around the
@@ -305,10 +308,10 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebView
         zoom = settings.zoom(for: url)
         if abs(zoom - 1.0) > 0.01 { run(PageScripts.setZoom(zoom)) }
         if settings.darkPages { applyDarkPages(true) }
-        if !settings.privateBrowsing, !isReaderActive, let url {
+        if !isPrivate, !webView.isPrivate, !isReaderActive, let url {
             library.recordVisit(title: title, url: url)
+            fetchSiteIcon(for: url)
         }
-        if !webView.isPrivate, !isReaderActive, let url { fetchSiteIcon(for: url) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.captureSnapshot() }
     }
 
