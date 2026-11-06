@@ -42,6 +42,8 @@ The biggest step. It also fixes the video full-screen crash in the old engine.
 
 ## 3. Privacy
 
+- Google stays the default search engine (owner's choice); the other engines
+  remain in Settings.
 - Search suggestions off by default (opt-in) and sent only to the chosen
   engine; no requests in private tabs.
 - Favicons from the site itself instead of Google.
@@ -62,8 +64,10 @@ The biggest step. It also fixes the video full-screen crash in the old engine.
 - SwiftUI screens with Liquid Glass from system components only.
 - From Nebula: favorites home grid, themes, more search engines.
 - System text fields everywhere, so dictation and the iPhone keyboard work.
-- Strings in a String Catalog; VoiceOver labels and larger text checked on the
-  TV.
+- Strings in a String Catalog (`Localizable.xcstrings`), English as the
+  development language. Set it up early so every new string lands in it;
+  Turkish translations come last.
+- VoiceOver labels and larger text checked on the TV.
 
 ## 6. Storage
 
