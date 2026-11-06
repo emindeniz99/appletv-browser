@@ -9,7 +9,9 @@ Build with the Xcode named in `.xcode-version` (27.2, tvOS 27.2 SDK).
 
 1. Copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` and set your
    team ID. Git ignores that file.
-2. Generate the Xcode project: `xcodegen generate`.
+2. Open `Browser.xcodeproj`, or build it with `xcodebuild` as below. The
+   project uses synchronized folders for `Browser/`, `Shared/` and `TopShelf/`,
+   so a file added to one of them is in the build without editing the project.
 3. Pair the Apple TV with Xcode (Window > Devices and Simulators), then build
    and install:
 
