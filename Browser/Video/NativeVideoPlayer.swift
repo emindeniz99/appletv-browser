@@ -5,7 +5,8 @@
 //  Plays a page's video in AVPlayerViewController. WebKit's own video full screen fails on
 //  tvOS, so the browser reads the video's source and position from the page, pauses it, plays
 //  the source here with the system transport bar (scrubbing, skip, info panel, Picture in
-//  Picture), and gives the position back to the page when the player closes.
+//  Picture), and gives the position back to the page when the player closes. The page's
+//  WebVTT subtitles are drawn over the video, with a Subtitles menu in the transport bar.
 //
 //  Rewritten in Swift after nebula-browser (alan-maldonado/appletv-nebula-browser, at
 //  30809e0): _Project/Browser/BrowserNativeVideoPlayerViewController.m and
@@ -30,6 +31,17 @@ final class NativeVideoPlayer: NSObject {
         var cookies: [HTTPCookie]
         /// The tab's user agent; nil keeps AVFoundation's.
         var userAgent: String?
+        /// The video's subtitle tracks, in menu order.
+        var subtitles: [Subtitles] = []
+        /// The track to start with; nil starts with subtitles off.
+        var initialSubtitles: Int?
+    }
+
+    /// One subtitle track: a WebVTT file to fetch, or cues the page already had.
+    struct Subtitles {
+        var name: String
+        var request: URLRequest?
+        var cues: SubtitleTimeline?
     }
 
     let controller = AVPlayerViewController()
@@ -37,6 +49,15 @@ final class NativeVideoPlayer: NSObject {
     private var statusObservation: NSKeyValueObservation?
     private var isInPictureInPicture = false
     private var hasFinished = false
+    private var timeObserver: Any?
+    private var subtitles: [Subtitles]
+    private var selectedSubtitles: Int?
+    private var subtitleTask: Task<Void, Never>?
+    private let subtitleBackground = UIView()
+    private let subtitleLabel = UILabel()
+    /// Subtitle files come from an ephemeral session: no cookie jar, cache or credentials,
+    /// so the only cookies sent are the page's own, set on the request.
+    private static let subtitleSession = URLSession(configuration: .browserEphemeral)
     /// Presents the player again when Picture in Picture hands it back.
     var restoreUserInterface: ((AVPlayerViewController, @escaping (Bool) -> Void) -> Void)?
     /// Called once, when the player is closed for good, with the position to hand back.
@@ -58,11 +79,19 @@ final class NativeVideoPlayer: NSObject {
         title.extendedLanguageTag = "und"
         item.externalMetadata = [title]
         player = AVPlayer(playerItem: item)
+        subtitles = source.subtitles
         super.init()
 
         controller.player = player
         controller.allowsPictureInPicturePlayback = true
         controller.delegate = self
+        installSubtitleView()
+        selectSubtitles(source.initialSubtitles)
+        timeObserver = player.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main
+        ) { [weak self] time in
+            MainActor.assumeIsolated { self?.showSubtitles(at: time.seconds) }
+        }
 
         // Seek before the first frame, so playback starts where the page was.
         let start = source.startTime
@@ -95,12 +124,110 @@ final class NativeVideoPlayer: NSObject {
         guard !hasFinished else { return }
         hasFinished = true
         statusObservation = nil
+        subtitleTask?.cancel()
+        if let timeObserver { player.removeTimeObserver(timeObserver) }
+        timeObserver = nil
         let time = player.currentTime().seconds
         let duration = player.currentItem?.duration.seconds
         player.pause()
         onFinish?(NativePlayback.handbackTime(nativeTime: time, duration: duration))
         onFinish = nil
         restoreUserInterface = nil
+    }
+}
+
+// MARK: - Subtitles
+
+extension NativeVideoPlayer {
+    /// A white line on a dark box at the bottom of the picture, sized for reading across a
+    /// room and scaled with the system text size. It sits in the content overlay, under the
+    /// transport bar.
+    private func installSubtitleView() {
+        guard let overlay = controller.contentOverlayView else { return }
+        subtitleBackground.translatesAutoresizingMaskIntoConstraints = false
+        subtitleBackground.backgroundColor = UIColor(white: 0, alpha: 0.65)
+        subtitleBackground.layer.cornerRadius = 12
+        subtitleBackground.isHidden = true
+        subtitleLabel.translatesAutoresizingMaskIntoConstraints = false
+        subtitleLabel.numberOfLines = 0
+        subtitleLabel.textAlignment = .center
+        subtitleLabel.textColor = .white
+        subtitleLabel.font = UIFontMetrics(forTextStyle: .title2).scaledFont(
+            for: .systemFont(ofSize: 48, weight: .semibold))
+        subtitleLabel.adjustsFontForContentSizeCategory = true
+        subtitleBackground.addSubview(subtitleLabel)
+        overlay.addSubview(subtitleBackground)
+        NSLayoutConstraint.activate([
+            subtitleLabel.topAnchor.constraint(equalTo: subtitleBackground.topAnchor, constant: 12),
+            subtitleLabel.bottomAnchor.constraint(equalTo: subtitleBackground.bottomAnchor, constant: -12),
+            subtitleLabel.leadingAnchor.constraint(equalTo: subtitleBackground.leadingAnchor, constant: 28),
+            subtitleLabel.trailingAnchor.constraint(equalTo: subtitleBackground.trailingAnchor, constant: -28),
+            subtitleBackground.centerXAnchor.constraint(equalTo: overlay.centerXAnchor),
+            subtitleBackground.bottomAnchor.constraint(equalTo: overlay.bottomAnchor, constant: -90),
+            subtitleBackground.widthAnchor.constraint(lessThanOrEqualTo: overlay.widthAnchor, multiplier: 0.8),
+        ])
+    }
+
+    /// Shows track `index` (nil for off), fetching its file the first time, and rebuilds the
+    /// transport bar's Subtitles menu to mark it.
+    private func selectSubtitles(_ index: Int?) {
+        let index = index.flatMap { subtitles.indices.contains($0) ? $0 : nil }
+        selectedSubtitles = index
+        subtitleTask?.cancel()
+        if let index, subtitles[index].cues == nil, let request = subtitles[index].request {
+            subtitleTask = Task { [weak self] in
+                let cues = await Self.fetchCues(request)
+                guard let self, !Task.isCancelled else { return }
+                // An unreadable file leaves an empty timeline, so it is not fetched again.
+                self.subtitles[index].cues = SubtitleTimeline(cues: cues ?? [])
+                if cues == nil { self.flash(String(localized: "Subtitles could not be loaded")) }
+                self.showSubtitles(at: self.player.currentTime().seconds)
+            }
+        }
+        controller.transportBarCustomMenuItems = subtitles.isEmpty ? [] : [subtitleMenu()]
+        showSubtitles(at: player.currentTime().seconds)
+    }
+
+    private func subtitleMenu() -> UIMenu {
+        let off = UIAction(title: String(localized: "Off"), state: selectedSubtitles == nil ? .on : .off) {
+            [weak self] _ in self?.selectSubtitles(nil)
+        }
+        let tracks = subtitles.indices.map { index in
+            UIAction(title: subtitles[index].name, state: selectedSubtitles == index ? .on : .off) { [weak self] _ in
+                self?.selectSubtitles(index)
+            }
+        }
+        return UIMenu(
+            title: String(localized: "Subtitles"), image: UIImage(systemName: "captions.bubble"),
+            options: .singleSelection, children: [off] + tracks)
+    }
+
+    private func showSubtitles(at time: Double) {
+        guard let index = selectedSubtitles, let text = subtitles[index].cues?.text(at: time) else {
+            subtitleBackground.isHidden = true
+            return
+        }
+        subtitleLabel.text = text
+        subtitleBackground.isHidden = false
+    }
+
+    /// Shows `message` in the subtitle box for a few seconds.
+    private func flash(_ message: String) {
+        subtitleLabel.text = message
+        subtitleBackground.isHidden = false
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard let self, self.subtitleLabel.text == message else { return }
+            self.subtitleBackground.isHidden = true
+        }
+    }
+
+    /// The cues of a WebVTT file, or nil when it cannot be fetched or is not WebVTT.
+    private static func fetchCues(_ request: URLRequest) async -> [SubtitleCue]? {
+        guard let (data, response) = try? await subtitleSession.data(for: request),
+            (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true
+        else { return nil }
+        return WebVTT.parse(String(decoding: data, as: UTF8.self))
     }
 }
 

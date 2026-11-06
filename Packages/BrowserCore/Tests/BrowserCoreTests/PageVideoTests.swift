@@ -83,3 +83,49 @@ import Testing
         #expect(NativePlayback.handbackTime(nativeTime: -1, duration: 180) == nil)
     }
 }
+
+/// A page's `<track>` elements become the native player's subtitle menu. Only tracks meant to be read on
+/// screen belong there, and captions the viewer turned on in the page should stay on.
+@Suite struct PageTextTrackTests {
+    private let json = #"""
+        {"id":"1","src":"https://e.com/a.mp4","tracks":[
+          {"kind":"chapters","label":"Chapters","language":"en","src":"https://e.com/ch.vtt","showing":false},
+          {"kind":"subtitles","label":"English","language":"en","src":"https://e.com/en.vtt","showing":false},
+          {"kind":"captions","label":"","language":"tr","src":"https://e.com/tr.vtt","showing":true},
+          {"kind":"metadata","label":"","language":"","src":"https://e.com/ads.vtt","showing":false},
+          {"kind":"subtitles","label":"Empty","language":"","src":null,"showing":false},
+          {"kind":"subtitles","label":"Script","language":"","src":null,"showing":false,
+           "cues":[{"start":1,"end":2,"text":"<i>Built</i> in script"},{"start":3,"end":3,"text":"zero length"}]}
+        ]}
+        """#
+
+    private func video() throws -> PageVideo {
+        try JSONDecoder().decode(PageVideo.self, from: Data(json.utf8))
+    }
+
+    @Test("Subtitles and captions with a file or loaded cues are offered; chapters, metadata and empty tracks are not")
+    func menuTracks() throws {
+        #expect(try video().subtitleTracks.map(\.label) == ["English", "", "Script"])
+    }
+
+    @Test("The track the page is showing starts on in the native player")
+    func initialTrack() throws {
+        #expect(try video().initialSubtitleIndex == 1)
+        #expect(PageVideo(id: "1", src: "https://e.com/a.mp4").initialSubtitleIndex == nil)
+    }
+
+    @Test("A track without a label is named after its language, then its kind")
+    func names() {
+        #expect(PageTextTrack(kind: "subtitles", label: "Deutsch", language: "fr").displayName == "Deutsch")
+        #expect(!PageTextTrack(kind: "captions", language: "tr").displayName.isEmpty)
+        #expect(PageTextTrack(kind: "captions", language: "tr").displayName != "Captions")
+        #expect(PageTextTrack(kind: "captions").displayName == "Captions")
+    }
+
+    @Test("Cues a page built in script show as plain text, and empty or zero-length ones are dropped")
+    func inlineCues() throws {
+        let track = try #require(try video().subtitleTracks.last)
+        let timeline = try #require(track.inlineTimeline)
+        #expect(timeline.cues == [SubtitleCue(start: 1, end: 2, text: "Built in script")])
+    }
+}

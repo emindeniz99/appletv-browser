@@ -943,13 +943,21 @@ final class BrowserViewController: UIViewController {
             return
         }
         let pageURL = tab.webView?.url ?? tab.url
+        let storedCookies = await tab.storedCookies()
         // Only the cookies the page's own site would send with this URL; none for other sites.
-        let cookies = MediaRequest.cookies(await tab.storedCookies(), for: url, pageURL: pageURL)
+        let cookies = MediaRequest.cookies(storedCookies, for: url, pageURL: pageURL)
+        let subtitles = video.subtitleTracks.map { track in
+            NativeVideoPlayer.Subtitles(
+                name: track.displayName,
+                request: track.url.map { subtitleRequest(for: $0, pageURL: pageURL, cookies: storedCookies) },
+                cues: track.inlineTimeline)
+        }
         let source = NativeVideoPlayer.Source(
             url: url, title: video.title.isEmpty ? tab.displayTitle : video.title, startTime: video.startTime,
             autoplays: NativePlayback.autoplays(trigger: trigger, pageWasPaused: video.paused),
             headers: MediaRequest.headers(mediaURL: url, pageURL: pageURL), cookies: cookies,
-            userAgent: tab.webView?.customUserAgent)
+            userAgent: tab.webView?.customUserAgent, subtitles: subtitles,
+            initialSubtitles: video.initialSubtitleIndex)
         guard tab === currentTab, presentedViewController == nil, nativePlayer == nil else { return }
         await tab.pauseVideo(video, in: frame)
 
@@ -969,6 +977,20 @@ final class BrowserViewController: UIViewController {
         }
         nativePlayer = player
         present(player.controller, animated: true)
+    }
+
+    /// A request for a WebVTT file, with the page's Referer and cookies on the same rules as
+    /// the video itself.
+    private func subtitleRequest(for url: URL, pageURL: URL?, cookies: [HTTPCookie]) -> URLRequest {
+        var request = URLRequest(url: url)
+        for (field, value) in MediaRequest.headers(mediaURL: url, pageURL: pageURL) {
+            request.setValue(value, forHTTPHeaderField: field)
+        }
+        let matching = MediaRequest.cookies(cookies, for: url, pageURL: pageURL)
+        for (field, value) in HTTPCookie.requestHeaderFields(with: matching) {
+            request.setValue(value, forHTTPHeaderField: field)
+        }
+        return request
     }
 
     private func presentEngineUnavailableAlert() {

@@ -24,10 +24,12 @@ public struct PageVideo: Decodable, Equatable, Sendable {
     public var paused: Bool
     /// The page's title, shown in the player's info panel.
     public var title: String
+    /// The element's text tracks: `<track>` children and tracks the page added from script.
+    public var tracks: [PageTextTrack]
 
     public init(
         id: String, src: String, sources: [String] = [], time: Double = 0, duration: Double? = nil,
-        paused: Bool = true, title: String = ""
+        paused: Bool = true, title: String = "", tracks: [PageTextTrack] = []
     ) {
         self.id = id
         self.src = src
@@ -36,6 +38,7 @@ public struct PageVideo: Decodable, Equatable, Sendable {
         self.duration = duration
         self.paused = paused
         self.title = title
+        self.tracks = tracks
     }
 
     public init(from decoder: any Decoder) throws {
@@ -49,10 +52,11 @@ public struct PageVideo: Decodable, Equatable, Sendable {
         self.duration = duration.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
         paused = try container.decodeIfPresent(Bool.self, forKey: .paused) ?? true
         title = try container.decodeIfPresent(String.self, forKey: .title) ?? ""
+        tracks = try container.decodeIfPresent([PageTextTrack].self, forKey: .tracks) ?? []
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, src, sources, time, duration, paused, title
+        case id, src, sources, time, duration, paused, title, tracks
     }
 
     /// The first source AVPlayer can open. Only http(s) URLs qualify: a `blob:` source is a
@@ -69,12 +73,80 @@ public struct PageVideo: Decodable, Equatable, Sendable {
         return url
     }
 
+    /// The text tracks the native player can show: subtitles and captions with a WebVTT
+    /// file to fetch or cues the page has already loaded. Chapters, descriptions and
+    /// metadata tracks are not for reading on screen.
+    public var subtitleTracks: [PageTextTrack] {
+        tracks.filter { track in
+            let kind = track.kind.lowercased()
+            guard kind == "subtitles" || kind == "captions" else { return false }
+            return track.url != nil || !(track.cues ?? []).isEmpty
+        }
+    }
+
+    /// The subtitle track to start with: the one the page is showing, so captions the user
+    /// turned on in the page stay on. Nil starts with subtitles off.
+    public var initialSubtitleIndex: Int? {
+        subtitleTracks.firstIndex { $0.showing }
+    }
+
     /// Where the native player starts: where the page video is, except that a video that
     /// played to its end starts over, as a play button on an ended video does.
     public var startTime: Double {
         guard time.isFinite, time > 0 else { return 0 }
         if let duration, time >= duration - 1 { return 0 }
         return time
+    }
+}
+
+/// One text track of a page video.
+public struct PageTextTrack: Decodable, Equatable, Sendable {
+    /// `subtitles`, `captions`, `chapters`, `descriptions` or `metadata`.
+    public var kind: String
+    public var label: String
+    /// The BCP 47 language (`srclang`).
+    public var language: String
+    /// The `<track>` element's resolved `src`, for tracks that have one.
+    public var src: String?
+    /// True when the page shows this track (`mode == "showing"`).
+    public var showing: Bool
+    /// Cues the page already loaded, for tracks the page built in script without a file.
+    public var cues: [SubtitleCue]?
+
+    public init(
+        kind: String, label: String = "", language: String = "", src: String? = nil, showing: Bool = false,
+        cues: [SubtitleCue]? = nil
+    ) {
+        self.kind = kind
+        self.label = label
+        self.language = language
+        self.src = src
+        self.showing = showing
+        self.cues = cues
+    }
+
+    /// The WebVTT file to fetch, when it is an http(s) URL.
+    public var url: URL? { src.flatMap(PageVideo.playable) }
+
+    /// The cues the page already holds, as plain text, for a track built in script. WebVTT
+    /// markup in cue text is removed as for a fetched file.
+    public var inlineTimeline: SubtitleTimeline? {
+        guard let cues, !cues.isEmpty else { return nil }
+        return SubtitleTimeline(
+            cues: cues.compactMap { cue in
+                let text = WebVTT.plainText(cue.text)
+                guard cue.end > cue.start, !text.isEmpty else { return nil }
+                return SubtitleCue(start: cue.start, end: cue.end, text: text)
+            })
+    }
+
+    /// The name shown in the player's subtitle menu.
+    public var displayName: String {
+        if !label.isEmpty { return label }
+        if !language.isEmpty {
+            return Locale.current.localizedString(forIdentifier: language) ?? language
+        }
+        return kind.capitalized
     }
 }
 

@@ -101,6 +101,9 @@
     "Not supported on this tvOS" : {
 
     },
+    "Off" : {
+
+    },
     "Open Pop-ups in New Tabs" : {
 
     },
@@ -186,6 +189,12 @@
 
     },
     "Start Browsing" : {
+
+    },
+    "Subtitles" : {
+
+    },
+    "Subtitles could not be loaded" : {
 
     },
     "Suggestions send what you type to %@ as you type. Private tabs never send them." : {

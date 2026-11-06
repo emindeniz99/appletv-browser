@@ -72,12 +72,31 @@ enum PageScripts {
             return null;
           }
           function fire(v, name) { try { v.dispatchEvent(new Event(name, {bubbles: true})); } catch (err) {} }
+          // Text tracks: a <track> element's file, or the cues of a track built in script.
+          function tracks(v) {
+            var out = [], elements = v.querySelectorAll('track'), list = v.textTracks || [];
+            for (var i = 0; i < list.length; i++) {
+              var t = list[i], src = null;
+              for (var j = 0; j < elements.length; j++) { if (elements[j].track === t) { src = elements[j].src || null; } }
+              var item = {kind: t.kind || '', label: t.label || '', language: t.language || '', src: src,
+                          showing: t.mode === 'showing'};
+              if (!src && t.cues && t.cues.length) {
+                item.cues = [];
+                for (var k = 0; k < t.cues.length && k < 5000; k++) {
+                  var c = t.cues[k];
+                  item.cues.push({start: c.startTime, end: c.endTime, text: c.text || ''});
+                }
+              }
+              out.push(item);
+            }
+            return out;
+          }
           function info(v) {
             var sources = [], list = v.querySelectorAll('source');
             for (var i = 0; i < list.length; i++) { if (list[i].src) { sources.push(list[i].src); } }
             return {id: idOf(v), src: v.currentSrc || v.src || '', sources: sources, time: v.currentTime || 0,
                     duration: isFinite(v.duration) ? v.duration : -1, paused: v.paused || v.ended,
-                    title: document.title || ''};
+                    title: document.title || '', tracks: tracks(v)};
           }
           function area(v) { var r = v.getBoundingClientRect(); return r.width * r.height; }
           window.__wbVideo = {
