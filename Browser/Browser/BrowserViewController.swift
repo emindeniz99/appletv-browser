@@ -160,7 +160,7 @@ final class BrowserViewController: UIViewController {
             { [settings] in settings.userAgentMode }, skipFirst: true,
             onChange: { [weak self] mode in
                 guard let self else { return }
-                for tab in self.tabManager.tabs { tab.applyUserAgent(mode.userAgent) }
+                for tab in self.tabManager.tabs { tab.refreshUserAgent() }
                 self.toast.show("Requesting \(mode.shortName) sites")
             })
         observe(

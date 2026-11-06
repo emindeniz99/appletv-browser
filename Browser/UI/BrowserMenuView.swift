@@ -5,6 +5,7 @@
 //  The Play/Pause menu: page info plus every browser action, laid out for the focus engine.
 //
 
+import BrowserCore
 import SwiftUI
 
 enum BrowserAction {

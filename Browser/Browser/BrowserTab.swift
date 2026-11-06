@@ -91,7 +91,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         if let webView { return webView }
         guard
             let view = BrowserWebView(
-                userAgent: settings.userAgentMode.userAgent, mainFrameScript: PageScripts.bootstrap,
+                userAgent: userAgent(for: pendingURL ?? url), mainFrameScript: PageScripts.bootstrap,
                 allFramesScript: PageScripts.videoBridge, messageName: PageScripts.bridgeName,
                 videoMessageName: PageScripts.videoBridgeName, isPrivate: isPrivate)
         else {
@@ -130,10 +130,18 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         rebuildWebView()
     }
 
-    /// Sends `userAgent` (nil for the system's) from now on and reloads the page with it.
-    func applyUserAgent(_ userAgent: String?) {
-        guard let webView, webView.customUserAgent != userAgent else { return }
-        webView.customUserAgent = userAgent
+    /// The agent to send to `url`: the one chosen in Settings, or a mobile one on sites whose
+    /// desktop page cannot play video here (`UserAgentMode.effective(for:)`).
+    private func userAgent(for url: URL?) -> String? {
+        settings.userAgentMode.effective(for: url).userAgent
+    }
+
+    /// Sends the agent Settings now want for this page and reloads the page when it changed.
+    func refreshUserAgent() {
+        guard let webView else { return }
+        let wanted = userAgent(for: url ?? webView.url)
+        guard webView.customUserAgent != wanted else { return }
+        webView.customUserAgent = wanted
         if url != nil { webView.reload() }
     }
 
@@ -144,6 +152,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         isReaderActive = false
         self.url = url
         if let webView {
+            webView.customUserAgent = userAgent(for: url)
             webView.load(URLRequest(url: url))
         } else {
             pendingURL = url
@@ -332,6 +341,24 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     ) -> Bool {
         guard let target = request.url else { return true }
         guard NavigationPolicy.allows(target) else { return false }
+        if isMainFrame, !isReaderActive, let scheme = target.scheme?.lowercased(), scheme == "http" || scheme == "https"
+        {
+            let wanted = userAgent(for: target)
+            switch SiteUserAgent.decide(
+                current: webView.customUserAgent, wanted: wanted, kind: kind, httpMethod: request.httpMethod)
+            {
+            case .keep:
+                break
+            case .change:
+                webView.customUserAgent = wanted
+            case .changeAndRestart:
+                // A link from another site into YouTube, say: send the request again with the
+                // mobile agent, so the server answers with the page that plays.
+                webView.customUserAgent = wanted
+                DispatchQueue.main.async { [weak webView] in webView?.load(request) }
+                return false
+            }
+        }
         if isMainFrame, let scheme = target.scheme?.lowercased(), scheme == "http" || scheme == "https" {
             if kind.isUserNavigation { isReaderActive = false }
             if !isReaderActive {

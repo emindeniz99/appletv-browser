@@ -58,7 +58,8 @@ shows. It wraps one `WKWebView` and gives `BrowserTab` a small Swift API:
   `NavigationKind` plus a main-frame flag. Schemes the TV cannot open (tel:,
   mailto:, app links) are cancelled. A new-window request opens a new tab.
 - A crashed web content process reloads the page.
-- `customUserAgent` per view. Switching the user agent reloads the page.
+- `customUserAgent` per view, chosen per page (see YouTube under Video).
+  Switching the user agent reloads the page.
 - `evaluate(_:) async -> String?` wraps `evaluateJavaScript`. Strings come back
   as they are, numbers and booleans as text, anything else as `nil`.
 - `snapshot(maxWidth:) async` wraps `takeSnapshot` for tab thumbnails.
@@ -189,6 +190,14 @@ mobile site plays inline, from a progressive 360p MP4 (`itag=18` on
 googlevideo.com), and Play Video or holding Play/Pause plays that file in
 the native player. Nothing higher than 360p plays,
 since every other YouTube format needs Media Source.
+
+So youtube.com and its subdomains get the iPhone agent whenever the
+setting is Desktop or Apple TV (`SiteUserAgent` in BrowserCore); an iPad
+or iPhone choice stands. A load the browser starts sets the agent first.
+A link or redirect into YouTube from another agent is cancelled and sent
+again with the new one, so the server answers with the mobile page; going
+back or forward, reloading and requests with a body change the agent
+without a restart.
 
 Picture in Picture is allowed on the player (`allowsPictureInPicturePlayback`,
 audio session `.playback` with `.moviePlayback`, `audio` background mode in

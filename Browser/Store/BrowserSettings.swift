@@ -7,46 +7,6 @@ import BrowserCore
 import Foundation
 import Observation
 
-enum UserAgentMode: String, CaseIterable, Identifiable, Codable {
-    case desktop, iPad, iPhone, appleTV
-
-    var id: String { rawValue }
-
-    var name: String {
-        switch self {
-        case .desktop: return "Desktop (Mac Safari)"
-        case .iPad: return "iPad"
-        case .iPhone: return "iPhone"
-        case .appleTV: return "Apple TV (default)"
-        }
-    }
-
-    var shortName: String {
-        switch self {
-        case .desktop: return "Desktop"
-        case .iPad: return "iPad"
-        case .iPhone: return "Mobile"
-        case .appleTV: return "Apple TV"
-        }
-    }
-
-    var userAgent: String? {
-        switch self {
-        case .desktop:
-            return
-                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
-        case .iPad:
-            return
-                "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
-        case .iPhone:
-            return
-                "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
-        case .appleTV:
-            return nil
-        }
-    }
-}
-
 @Observable
 final class BrowserSettings {
     static let shared = BrowserSettings()
