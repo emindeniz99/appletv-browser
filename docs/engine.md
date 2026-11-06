@@ -31,11 +31,13 @@ with the selector spelled out:
 
 | Protocol | WebKit type | Used for |
 | --- | --- | --- |
-| `WebKitWebView` | `WKWebView` | create, load, history, KVO state, `customUserAgent`, `evaluateJavaScript`, `takeSnapshot`, `scrollView` |
+| `WebKitWebView` | `WKWebView` | create, load, history, KVO state, `customUserAgent`, `evaluateJavaScript` (also in one frame), `takeSnapshot`, `scrollView` |
 | `WebKitWebViewConfiguration` | `WKWebViewConfiguration` | content controller, data store, inline media, autoplay |
 | `WebKitUserContentController` | `WKUserContentController` | user scripts, script message handler, content rule lists |
 | `WebKitUserScript` | `WKUserScript` | scripts at document start |
 | `WebKitWebsiteDataStore` | `WKWebsiteDataStore` | default and non-persistent stores, clearing data |
+| `WebKitHTTPCookieStore` | `WKHTTPCookieStore` | the tab's cookies for the native video player |
+| `WebKitContentWorld` | `WKContentWorld` | the page world, for scripts run in one frame |
 | `WebKitContentRuleListStore`, `WebKitContentRuleList` | `WKContentRuleListStore`, `WKContentRuleList` | compiling the block list |
 | `WebKitSnapshotConfiguration` | `WKSnapshotConfiguration` | thumbnail width |
 | `WebKitNavigationAction`, `WebKitFrameInfo`, `WebKitScriptMessage` | `WKNavigationAction`, `WKFrameInfo`, `WKScriptMessage` | objects WebKit hands to delegates |
@@ -72,7 +74,8 @@ Two `WKUserScript`s run at document start:
   `target=_blank` links to new tabs and adds the focus style. It posts
   `{cmd, value}` to the `__wbBridge` script message handler. The app ignores
   messages from subframes and opens only http(s) URLs.
-- `PageScripts.blockVideoFullscreen`, every frame (see Video).
+- `PageScripts.videoBridge`, every frame (see Video). It posts to its own
+  `__wbVideo` handler, which takes messages from subframes too.
 
 ### Async JavaScript and the pointer
 
@@ -133,15 +136,65 @@ method. If WebKit stops calling it, the counter stays hidden.
 
 ## Video
 
-Inline `<video>` plays, autoplay included. Element full screen is off
-(`requestFullscreen` is undefined). `webkitEnterFullscreen()` makes WebKit call
-`-[AVPlayerViewController enterFullScreenAnimated:completionHandler:]`, which
-fails with "the feature is not supported"; the page then thinks its video is
-full screen. `PageScripts.blockVideoFullscreen` makes `webkitEnterFullscreen`
-do nothing and `webkitSupportsFullscreen` return false, so players hide their
-full-screen button. "Play Video" in the menu plays the page's video in
-`AVPlayerViewController`. A native player with scrubbing and subtitles comes in
-roadmap step 4.
+WebKit's own video full screen fails on tvOS 27.2: `webkitEnterFullscreen()`
+makes WebKit call `-[AVPlayerViewController enterFullScreenAnimated:completionHandler:]`,
+which answers "the feature is not supported", and the page then believes its
+video is full screen. Element full screen is off (`requestFullscreen` is
+undefined). So the browser plays videos in its own AVPlayerViewController
+(`Browser/Video/NativeVideoPlayer.swift`, after Nebula's native player):
+
+- `PageScripts.videoBridge` runs in every frame. It replaces
+  `webkitEnterFullscreen` with a message to the browser carrying the video's
+  source (`currentSrc`, then its `<source>` children), time, duration, play
+  state and text tracks, and reports `webkitSupportsFullscreen` as true, so
+  players show their full-screen button. Each video gets an id in a WeakMap
+  so the browser can find it again.
+- Three ways in: the page's full-screen button, Play Video in the menu, and
+  holding Play/Pause (the video under the pointer, else the playing one,
+  else the largest). A page's request counts only within 5 s of a click the
+  browser sent (`NativePlayback` in BrowserCore).
+- The browser pauses the page video, fires `webkitbeginfullscreen`, and
+  starts the native player at the page's time; it plays unless the page's
+  own button asked for a paused video. AVKit's transport bar gives play,
+  pause, skip and scrubbing with the Siri Remote.
+- When the player closes (or Picture in Picture ends without coming back),
+  the page video moves to the native position and gets
+  `webkitendfullscreen`. For a video in a subframe this runs in that frame
+  through `evaluateJavaScript:inFrame:inContentWorld:completionHandler:`.
+- `<track kind=subtitles|captions>` files are fetched from an ephemeral
+  session and parsed by `WebVTT` in BrowserCore; tracks a page built in
+  script send their cues. The player draws the current cue over the video
+  and adds a Subtitles menu (Off and each track) to the transport bar.
+- Requests: on the page's own site (registrable domain, approximated in
+  `MediaRequest`) and without an https to http drop, the video and subtitle
+  requests carry the page as Referer and the tab's cookies for that URL. The
+  Referer goes through `AVURLAssetHTTPHeaderFieldsKey`, an undocumented
+  AVFoundation key; cookies through `AVURLAssetHTTPCookiesKey`. Another site
+  gets neither.
+- Only http(s) sources open natively. A `blob:` source is a Media Source
+  stream inside the page, so the browser shows a toast and leaves it there.
+
+Media Source Extensions are not available. `MediaSource`,
+`ManagedMediaSource` and `WebKitMediaSource` are all undefined in the 27.2
+simulator. WKPreferences answers `_mediaSourceEnabled` and
+`_managedMediaSourceEnabled` with NO; setting both to YES and turning on the
+`MediaSourceEnabled` feature through `_setEnabled:forFeature:` (what Nebula
+does) left all three undefined, so the browser sets none of them. HLS
+(`canPlayType` "maybe") and MP4 ("probably") play inline.
+
+YouTube: the desktop site (the default Mac user agent, and the Apple TV
+setting's system agent) shows "Your browser can't play this video" and
+leaves `<video>` without a source. With the iPhone or iPad user agent the
+mobile site plays inline, from a progressive 360p MP4 (`itag=18` on
+googlevideo.com), and Play Video or holding Play/Pause plays that file in
+the native player. Nothing higher than 360p plays,
+since every other YouTube format needs Media Source.
+
+Picture in Picture is allowed on the player (`allowsPictureInPicturePlayback`,
+audio session `.playback` with `.moviePlayback`, `audio` background mode in
+Info.plist). The 27.2 simulator reports
+`AVPictureInPictureController.isPictureInPictureSupported()` as false and the
+transport bar shows no Picture in Picture button, so it has not started yet.
 
 ## What the simulator proved
 
@@ -163,8 +216,11 @@ On the `WebBrowser-Testbed` simulator (Apple TV 4K 2nd gen, tvOS 27.2, runtime
 - The block list compiled and blocked googletagmanager.com and
   google-analytics.com loads from a local page, in normal and private tabs.
   The counter showed 2 there and 28 on the w3schools page.
-- Inline video played; the full-screen request no longer reached
-  AVPlayerViewController.
+- Inline video played. The native player took over from the page's
+  full-screen button, Play Video and a held Play/Pause, for a local MP4,
+  Apple's HLS sample, the w3schools video and mobile YouTube, and gave the
+  position back (page 8.1 s in, native closed near 47 s, page at 47.2 s).
+  WebVTT subtitles showed and switched from the transport bar.
 - WebKit's default user agent on tvOS is a Mac Safari string without a
   version.
 
@@ -176,7 +232,9 @@ On the `WebBrowser-Testbed` simulator (Apple TV 4K 2nd gen, tvOS 27.2, runtime
   device.
 - The non-persistent store on the device, and what the persistent store keeps
   across restarts and storage pressure.
-- Video full screen and the native player on the device.
+- The native player on the device: touch-surface scrubbing (the simulator
+  was driven with arrow presses), subtitles at TV distance, and whether
+  Picture in Picture starts.
 - Memory with four live web views, and web content process crashes.
 - Remote input timing: hover and click latency with real touches.
 - The tvOS 26 floor: no tvOS 26 device or simulator exists here.

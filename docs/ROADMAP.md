@@ -57,14 +57,29 @@ Every step ends with a launch on the Apple TV (tvOS 27.2) and its own commit.
   has no backdrop and is hard to read over a bright page; `.local` hosts get
   https like any domain; WebKit's fraudulent-website warning keeps its
   default and is unmeasured.
-
-## 4. Video and input
-
-- Native player from Nebula: scrubbing, WebVTT subtitles; probe Picture in
-  Picture.
-- Hold Play/Pause to open the native player; "Send Enter" for search fields.
-- Keep remote input on UIKit presses and touches, with no `sendEvent:`
-  swizzling.
+- Step 4, video and input (details in [`engine.md`](engine.md#video)):
+  page videos play in AVPlayerViewController from the page's full-screen
+  button, Play Video, or a held Play/Pause, start at the page's time and
+  hand the time back, with the page's Referer and cookies only on its own
+  site (`024e93e`); WebVTT subtitles over the native player with a track
+  menu in the transport bar (`49b3a5b`); Send Enter in the menu, and sign-in
+  detection for fields that are `position: fixed` (`01eeb28`); a clearer
+  toast for videos without a source (`57a7751`). Remote input stays on
+  UIKit presses, touches and gesture recognizers, with no `sendEvent:`
+  swizzling. Media Source is absent on this WebKit even with Nebula's
+  private preferences, so no MSE switch was added; YouTube plays only from
+  its mobile site (iPhone or iPad user agent) at 360p. All of it ran in the
+  tvOS 27.2 simulator. Still open: the launch on the TV, and on it Picture
+  in Picture (the simulator reports it unsupported), touch-surface
+  scrubbing, and subtitle size at TV distance. Deferred: the transport bar
+  covers the subtitle line while it shows; Play Video and holding
+  Play/Pause reach only the main frame's videos (framed players use their
+  own full-screen button); a `blob:` video gets a toast, not Nebula's CSS
+  full-screen fallback; Send Enter submits any form, without the browser
+  rule that skips forms with several fields and no submit button; Find on
+  Page still skips `position: fixed` text (it tests `offsetParent`); the
+  same-site test approximates the Public Suffix List; no resume positions
+  are kept between sessions; a video in a background tab keeps playing.
 
 ## 5. Interface
 
@@ -93,9 +108,11 @@ Every step ends with a launch on the Apple TV (tvOS 27.2) and its own commit.
 
 Each needs a probe on the TV before we rely on it: `WKContentRuleListStore`
 and its blocked-load callback, the non-persistent data store, Picture in
-Picture, site-bound AutoFill (UIKit reads the context in the simulator; the
-TV must show the site's saved logins), Swift Testing on the TV itself (it
-passes in the simulator), what storage survives. The tvOS 26 path has no
+Picture (the 27.2 simulator reports it unsupported), the Referer sent through
+the undocumented `AVURLAssetHTTPHeaderFieldsKey`, site-bound AutoFill (UIKit
+reads the context in the simulator; the TV must show the site's saved
+logins), Swift Testing on the TV itself (it passes in the simulator), what
+storage survives. The tvOS 26 path has no
 device or simulator to run on.
 
 ## Ongoing

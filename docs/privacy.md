@@ -105,3 +105,9 @@ requests:
   the first one's, and after both closed a new one saw none.
 - After Clear Cookies & Website Data, a reloaded page sent no cookie and
   the app fetched the site's icon again.
+- The native player sent the page as Referer and the tab's cookies with a
+  video on the page's own host, and neither with a video on 127.0.0.1 from
+  a localhost page. In a private tab it sent the private store's cookie;
+  after quitting the app no file in the simulator contained that cookie,
+  and a cookie a video response set during native playback reached neither
+  WebKit's cookie file nor the app's own cookie storage.

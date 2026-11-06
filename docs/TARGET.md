@@ -39,8 +39,8 @@ TV before we depend on it.
 | Remote input | UIKit presses and gestures, no `sendEvent:` swizzling | current | the tvOS 26/27 re-entrancy trap lives in swizzled `sendEvent:` | **pick**, remove swizzling where we can |
 | | Game Controller (`GCController`, Siri Remote touch pad) | current | | probe for cursor input |
 | Text entry | Native `UITextField` with `textContentType` | current | Continuity keyboard and iPhone password AutoFill (tvOS 15+); sign-in fields also pass the page's origin through UIKit's private `_autofillContext`, which the 27.2 runtime reads ([`privacy.md`](privacy.md)) | **pick**, in use; probe site matching on the TV |
-| Video | AVKit `AVPlayerViewController` with Picture in Picture | current | PiP API on tvOS 14+ | **pick**, probe PiP |
-| | In-page HTML5 video | current | inline playback works in the 27.2 simulator; WebKit's video full screen fails there and is blocked; MSE unproven | fallback |
+| Video | AVKit `AVPlayerViewController` with Picture in Picture | current | PiP API on tvOS 14+; the 27.2 simulator reports PiP unsupported | **pick**, in use since step 4; probe PiP on the TV |
+| | In-page HTML5 video | current | inline playback works in the 27.2 simulator; WebKit's video full screen fails there and goes to the native player; Media Source and ManagedMediaSource are absent, even with WebKit's private preferences on | inline only |
 | Ad blocking | `WKContentRuleListStore` (compiled rules) | current | not listed for tvOS in Apple's docs; present and blocking in the 27.2 simulator | **pick**, in use; probe on the TV |
 | | Injected JavaScript blocker | old | works anywhere | not built; without the store there is no blocking |
 | Top Shelf | `TVTopShelfContentProvider` extension | current | needs an App Group, so an explicit App ID | **later** (owner, 2026-11-06); only Webby has one |
