@@ -11,6 +11,9 @@ Every step ends with a launch on the Apple TV (tvOS 27.2) and its own commit.
 - UIScene lifecycle, so it launches on tvOS 26+ SDK builds.
 - Renamed to Web Browser, with the name only in `Config/App.xcconfig`; new
   globe-and-pointer icon from `scripts/icon/render.swift`.
+- Step 1, part one: tvOS 26 floor, Swift 6 mode with MainActor defaults
+  (`5a6bbaa`), English String Catalog with `scripts/strings-sync.sh`
+  (`a06d94a`), swift-format config and one formatting pass (`afe5318`).
 
 ## 1. Toolchain
 
