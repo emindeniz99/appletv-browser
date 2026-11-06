@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ offers no suggestions, so nothing is sent while you type." : {
+
+    },
     "%@ — Not Secure" : {
 
     },
@@ -17,10 +20,13 @@
     "%lld blocked" : {
 
     },
-    "%lld%%" : {
+    "About" : {
 
     },
-    "About" : {
+    "Accent Color" : {
+
+    },
+    "Appearance" : {
 
     },
     "Block Ads & Trackers" : {

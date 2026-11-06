@@ -9,7 +9,9 @@ import BrowserCore
 import SwiftUI
 
 enum Theme {
-    static let accent = Color(red: 0.04, green: 0.52, blue: 1.0)
+    /// The accent the user picked in Settings. Reading it in a view's body subscribes the view to
+    /// changes, so a new theme repaints every open screen.
+    static var accent: Color { BrowserSettings.shared.accentTheme.color }
     static let backdrop = LinearGradient(
         colors: [Color(red: 0.05, green: 0.06, blue: 0.11), Color(red: 0.02, green: 0.02, blue: 0.04)],
         startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -25,6 +27,11 @@ enum Theme {
         let hash = seed.unicodeScalars.reduce(5381) { ($0 << 5) &+ $0 &+ Int($1.value) }
         return palette[abs(hash) % palette.count]
     }
+}
+
+extension AccentTheme {
+    var color: Color { Color(red: rgb.red, green: rgb.green, blue: rgb.blue) }
+    var uiColor: UIColor { UIColor(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1) }
 }
 
 /// A site's icon (from FaviconStore) on white, over a coloured monogram that shows until the
@@ -66,6 +73,8 @@ struct FaviconView: View {
 struct SiteTile: View {
     let title: String
     let url: URL
+    /// A second, quieter line under the title (the favorites grid shows the site's domain).
+    var subtitle: String? = nil
     var badge: String? = nil
     var allowsNetwork = true
     let action: () -> Void
@@ -84,14 +93,22 @@ struct SiteTile: View {
                                 .offset(x: 10, y: -10)
                         }
                     }
-                Text(title)
-                    .font(.system(size: 24, weight: .semibold))
-                    .lineLimit(1)
-                    .frame(maxWidth: 200)
+                VStack(spacing: 4) {
+                    Text(title)
+                        .font(.system(size: 24, weight: .semibold))
+                        .lineLimit(1)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.system(size: 18))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: 200)
             }
             .padding(.vertical, 26)
             .padding(.horizontal, 20)
-            .frame(width: 250, height: 240)
+            .frame(width: 250, height: subtitle == nil ? 240 : 264)
         }
         .buttonStyle(.card)
     }

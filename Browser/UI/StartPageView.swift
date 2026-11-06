@@ -32,9 +32,7 @@ struct StartPageView: View {
                     header
                     searchButton
                     if !library.favorites.isEmpty {
-                        tileRow(
-                            title: "Favorites",
-                            items: library.favorites.map { SiteItem(id: $0.id, title: $0.title, url: $0.url) })
+                        favoritesGrid
                     }
                     if !library.topSites.isEmpty && !isPrivate {
                         tileRow(
@@ -106,6 +104,32 @@ struct StartPageView: View {
         }
         .buttonStyle(.card)
     }
+
+    /// Every favorite at once, five to a row, so the focus engine moves in both directions and
+    /// nothing hides off screen. Laid out after Nebula's favorites home grid (nebula-browser at
+    /// 30809e0, _Project/Browser/BrowserFavoritesHomeController.m): icon, title and the site's
+    /// domain on each card. It replaces Webby's sideways Favorites row; the start page stays the
+    /// only home screen.
+    private var favoritesGrid: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: "Favorites")
+            LazyVGrid(columns: favoriteColumns, alignment: .leading, spacing: 50) {
+                ForEach(library.favorites) { favorite in
+                    SiteTile(
+                        title: favorite.title, url: favorite.url, subtitle: URLResolver.displayHost(favorite.url),
+                        allowsNetwork: !isPrivate
+                    ) {
+                        onOpen(favorite.url)
+                    }
+                }
+            }
+            .padding(.vertical, 30)
+            .padding(.horizontal, 6)
+        }
+    }
+
+    /// Five 250-point tiles fit inside the TV's safe area with room for the focus lift.
+    private let favoriteColumns = Array(repeating: GridItem(.fixed(250), spacing: 50), count: 5)
 
     private func tileRow(title: String, items: [SiteItem]) -> some View {
         VStack(alignment: .leading, spacing: 10) {

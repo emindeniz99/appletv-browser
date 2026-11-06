@@ -23,7 +23,7 @@ import Testing
 
     @Test(
         "Each engine's suggestions come from that engine's own domain, not from Google for every engine",
-        arguments: SearchEngine.allCases)
+        arguments: SearchEngine.allCases.filter(\.offersSuggestions))
     func onlyTheChosenEngineIsAsked(engine: SearchEngine) throws {
         let request = try #require(
             SearchSuggestions.request(for: "apple tv", engine: engine, enabled: true, isPrivate: false))
@@ -32,6 +32,12 @@ import Testing
         #expect(registrableDomain(suggestHost) == registrableDomain(searchHost))
         #expect(request.url?.scheme == "https")
         if engine != .google { #expect(!suggestHost.contains("google")) }
+    }
+
+    @Test("An engine without a suggestion endpoint (Startpage) is never sent anything, even with the setting on")
+    func engineWithoutEndpointSendsNothing() {
+        #expect(!SearchEngine.startpage.offersSuggestions)
+        #expect(SearchSuggestions.request(for: "apple tv", engine: .startpage, enabled: true, isPrivate: false) == nil)
     }
 
     @Test(

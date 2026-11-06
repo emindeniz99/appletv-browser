@@ -62,7 +62,8 @@ import Testing
         let expected = engine.searchURL(for: "apple tv browser")
         #expect(url == expected)
         #expect(url.host() == expected.host())
-        #expect(try query(of: url) == ["q": "apple tv browser"])
+        // Engines name the parameter differently (q, p, query); the words are its only value.
+        #expect(try Array(query(of: url).values) == ["apple tv browser"])
     }
 
     @Test(

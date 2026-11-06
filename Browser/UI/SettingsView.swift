@@ -46,10 +46,11 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Search Engine", selection: $settings.searchEngine) {
-                        ForEach(SearchEngine.allCases) { Text($0.name).tag($0) }
-                    }
+                    ChoiceRow(
+                        "Search Engine", selection: $settings.searchEngine,
+                        choices: SearchEngine.allCases.map { ($0.name, $0) })
                     Toggle("Search Suggestions", isOn: $settings.searchSuggestions)
+                        .disabled(!settings.searchEngine.offersSuggestions)
                     TextField("Home Page (blank = Start Page)", text: $settings.homePage)
                         .textContentType(.URL)
                         .keyboardType(.URL)
@@ -58,15 +59,25 @@ struct SettingsView: View {
                 } header: {
                     Text("Search")
                 } footer: {
-                    Text(
-                        "Suggestions send what you type to \(settings.searchEngine.name) as you type. Private tabs never send them."
-                    )
+                    if settings.searchEngine.offersSuggestions {
+                        Text(
+                            "Suggestions send what you type to \(settings.searchEngine.name) as you type. Private tabs never send them."
+                        )
+                    } else {
+                        Text("\(settings.searchEngine.name) offers no suggestions, so nothing is sent while you type.")
+                    }
+                }
+
+                Section("Appearance") {
+                    ChoiceRow(
+                        "Accent Color", selection: $settings.accentTheme,
+                        choices: AccentTheme.allCases.map { ($0.name, $0) }, swatch: settings.accentTheme.color)
                 }
 
                 Section("Browsing") {
-                    Picker("Request Websites As", selection: $settings.userAgentMode) {
-                        ForEach(UserAgentMode.allCases) { Text($0.name).tag($0) }
-                    }
+                    ChoiceRow(
+                        "Request Websites As", selection: $settings.userAgentMode,
+                        choices: UserAgentMode.allCases.map { ($0.name, $0) })
                     Toggle("Block Ads & Trackers", isOn: $settings.blockAds)
                         .disabled(!ContentBlocker.isSupported)
                     Toggle("Dark Pages", isOn: $settings.darkPages)
@@ -74,18 +85,14 @@ struct SettingsView: View {
                     Toggle("Restore Tabs on Launch", isOn: $settings.restoreTabs)
                     Toggle("Sync Bookmarks with iCloud", isOn: $settings.iCloudSync)
                         .onChange(of: settings.iCloudSync) { _, on in if on { library.syncWithCloud() } }
-                    Picker("Default Page Zoom", selection: $settings.defaultZoom) {
-                        ForEach(zooms, id: \.self) { Text("\(Int(($0 * 100).rounded()))%").tag($0) }
-                    }
+                    ChoiceRow(
+                        "Default Page Zoom", selection: $settings.defaultZoom,
+                        choices: zooms.map { ("\(Int(($0 * 100).rounded()))%", $0) })
                 }
 
                 Section("Siri Remote") {
-                    Picker("Cursor Speed", selection: $settings.cursorSpeed) {
-                        ForEach(speeds.indices, id: \.self) { Text(speeds[$0].0).tag(speeds[$0].1) }
-                    }
-                    Picker("Scroll Speed", selection: $settings.scrollSpeed) {
-                        ForEach(speeds.indices, id: \.self) { Text(speeds[$0].0).tag(speeds[$0].1) }
-                    }
+                    ChoiceRow("Cursor Speed", selection: $settings.cursorSpeed, choices: speeds)
+                    ChoiceRow("Scroll Speed", selection: $settings.scrollSpeed, choices: speeds)
                     Toggle("Scroll at Screen Edges", isOn: $settings.edgeScrolling)
                     Button("Remote Controls Guide", action: onShowControls)
                 }
@@ -129,6 +136,44 @@ struct SettingsView: View {
         let short = info?["CFBundleShortVersionString"] as? String ?? "1.0"
         let build = info?["CFBundleVersion"] as? String ?? "1"
         return "\(short) (\(build))"
+    }
+}
+
+/// A Settings row that opens its choices in a menu over the form, with a checkmark on the current
+/// one. A picker's pushed list shows a blank screen in this presented Settings on tvOS 27.2 (the
+/// row's whole screen fades out and nothing replaces it), so no row pushes one.
+private struct ChoiceRow<Value: Hashable>: View {
+    let title: LocalizedStringKey
+    @Binding var selection: Value
+    let choices: [(String, Value)]
+    /// A colour dot before the current value (the accent colour row).
+    var swatch: Color?
+
+    init(_ title: LocalizedStringKey, selection: Binding<Value>, choices: [(String, Value)], swatch: Color? = nil) {
+        self.title = title
+        self._selection = selection
+        self.choices = choices
+        self.swatch = swatch
+    }
+
+    private var currentName: String { choices.first { $0.1 == selection }?.0 ?? "" }
+
+    var body: some View {
+        Menu {
+            Picker(title, selection: $selection) {
+                ForEach(choices.indices, id: \.self) { Text(choices[$0].0).tag(choices[$0].1) }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            HStack(spacing: 14) {
+                Text(title)
+                Spacer()
+                if let swatch {
+                    Circle().fill(swatch).frame(width: 24, height: 24).accessibilityHidden(true)
+                }
+                Text(currentName).foregroundStyle(.secondary)
+            }
+        }
     }
 }
 

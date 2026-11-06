@@ -60,6 +60,8 @@ final class BrowserSettings {
         didSet { defaults.set(userAgentMode.rawValue, forKey: Keys.userAgent) }
     }
     var homePage: String { didSet { defaults.set(homePage, forKey: Keys.homePage) } }
+    /// The colour of focus accents, the progress bar and the pointer's hover ring.
+    var accentTheme: AccentTheme { didSet { defaults.set(accentTheme.rawValue, forKey: Keys.accentTheme) } }
     /// Off until the user opts in; then only the chosen engine is asked (see SearchSuggestions).
     var searchSuggestions: Bool {
         didSet { defaults.set(searchSuggestions, forKey: Keys.searchSuggestions) }
@@ -91,6 +93,7 @@ final class BrowserSettings {
         static let searchEngine = "settings.searchEngine"
         static let userAgent = "settings.userAgent"
         static let homePage = "settings.homePage"
+        static let accentTheme = "settings.accentTheme"
         static let searchSuggestions = "settings.searchSuggestions"
         static let blockAds = "settings.blockAds"
         /// Webby's global Private Browsing switch, replaced by private tabs. Read once, then removed.
@@ -110,7 +113,7 @@ final class BrowserSettings {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         defaults.register(defaults: [
-            Keys.searchEngine: SearchEngine.google.rawValue,
+            Keys.searchEngine: SearchEngine.default.rawValue,
             Keys.userAgent: UserAgentMode.desktop.rawValue,
             Keys.homePage: "",
             Keys.searchSuggestions: SearchSuggestions.enabledByDefault,
@@ -125,9 +128,10 @@ final class BrowserSettings {
             Keys.darkPages: false,
             Keys.iCloudSync: true,
         ])
-        searchEngine = SearchEngine(rawValue: defaults.string(forKey: Keys.searchEngine) ?? "") ?? .google
+        searchEngine = SearchEngine(rawValue: defaults.string(forKey: Keys.searchEngine) ?? "") ?? .default
         userAgentMode = UserAgentMode(rawValue: defaults.string(forKey: Keys.userAgent) ?? "") ?? .desktop
         homePage = defaults.string(forKey: Keys.homePage) ?? ""
+        accentTheme = AccentTheme(stored: defaults.string(forKey: Keys.accentTheme))
         searchSuggestions = defaults.bool(forKey: Keys.searchSuggestions)
         blockAds = defaults.bool(forKey: Keys.blockAds)
         openedWithLegacyPrivateBrowsing = defaults.bool(forKey: Keys.legacyPrivateBrowsing)

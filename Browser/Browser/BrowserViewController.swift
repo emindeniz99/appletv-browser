@@ -164,6 +164,12 @@ final class BrowserViewController: UIViewController {
                 self.toast.show("Requesting \(mode.shortName) sites")
             })
         observe(
+            { [settings] in settings.accentTheme },
+            onChange: { [weak self] theme in
+                self?.progressBar.progressTintColor = theme.uiColor
+                self?.cursor.accentColor = theme.uiColor
+            })
+        observe(
             { [settings] in settings.darkPages }, skipFirst: true,
             onChange: { [weak self] on in
                 self?.tabManager.tabs.forEach { $0.applyDarkPages(on) }

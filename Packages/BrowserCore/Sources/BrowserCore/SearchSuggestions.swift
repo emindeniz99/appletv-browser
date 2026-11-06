@@ -16,14 +16,21 @@ extension SearchEngine {
         let q = query.addingPercentEncoding(withAllowedCharacters: .browserQueryAllowed) ?? query
         let string: String
         switch self {
+        // Startpage has no public OpenSearch suggestion endpoint (osuggestions answered empty,
+        // 2026-11-07), so it gets none.
+        case .startpage: return nil
         case .google: string = "https://suggestqueries.google.com/complete/search?client=firefox&q=\(q)"
         case .duckDuckGo: string = "https://duckduckgo.com/ac/?q=\(q)&type=list"
         case .bing: string = "https://www.bing.com/osjson.aspx?query=\(q)"
         case .brave: string = "https://search.brave.com/api/suggest?q=\(q)"
         case .ecosia: string = "https://ac.ecosia.org/autocomplete?q=\(q)&type=list"
+        case .yahoo: string = "https://search.yahoo.com/sugg/os?command=\(q)&output=fxjson"
         }
         return URL(string: string)
     }
+
+    /// Whether the engine has a suggestion endpoint at all; Settings says so when it has none.
+    public var offersSuggestions: Bool { suggestionURL(for: "a") != nil }
 }
 
 public enum SearchSuggestions {

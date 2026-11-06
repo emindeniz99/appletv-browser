@@ -16,6 +16,14 @@ final class CursorView: UIView {
     private let disc = UIView()
     private let ring = UIView()
 
+    /// The theme's accent, used for the hover ring and tint.
+    var accentColor: UIColor = .systemBlue {
+        didSet {
+            ring.layer.borderColor = accentColor.cgColor
+            applyState()
+        }
+    }
+
     var isHoveringInteractive = false {
         didSet {
             guard oldValue != isHoveringInteractive else { return }
@@ -32,7 +40,7 @@ final class CursorView: UIView {
         ring.frame = bounds
         ring.layer.cornerRadius = bounds.width / 2
         ring.layer.borderWidth = 3
-        ring.layer.borderColor = UIColor.systemBlue.cgColor
+        ring.layer.borderColor = accentColor.cgColor
         ring.alpha = 0
         addSubview(ring)
 
@@ -77,7 +85,7 @@ final class CursorView: UIView {
     private func applyState() {
         if isHoveringInteractive {
             disc.transform = CGAffineTransform(scaleX: 1.35, y: 1.35)
-            disc.backgroundColor = UIColor.systemBlue.withAlphaComponent(0.55)
+            disc.backgroundColor = accentColor.withAlphaComponent(0.55)
             ring.alpha = 0.9
             ring.transform = CGAffineTransform(scaleX: 0.9, y: 0.9)
         } else {
