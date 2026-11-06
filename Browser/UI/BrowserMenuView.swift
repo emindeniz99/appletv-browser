@@ -44,7 +44,7 @@ struct BrowserMenuView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            OverlayBackdrop()
+            MenuScrim()
 
             VStack(alignment: .leading, spacing: 34) {
                 header
@@ -111,12 +111,15 @@ struct BrowserMenuView: View {
 
     private func row(_ buttons: [AnyView]) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 26) {
-                ForEach(buttons.indices, id: \.self) { buttons[$0] }
+            GlassEffectContainer(spacing: 26) {
+                HStack(spacing: 26) {
+                    ForEach(buttons.indices, id: \.self) { buttons[$0] }
+                }
             }
             .padding(.vertical, 24)
             .padding(.horizontal, 10)
         }
+        .scrollClipDisabled()
     }
 
     private var navigationButtons: [AnyView] {

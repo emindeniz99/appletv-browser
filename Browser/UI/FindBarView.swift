@@ -51,12 +51,11 @@ struct FindBarView: View {
             }
             .padding(.horizontal, 40)
             .padding(.vertical, 26)
-            // Opaque enough to read over any page, light or dark, with an edge to set it apart.
-            .background(Color(white: 0.14).opacity(0.94), in: RoundedRectangle(cornerRadius: 40, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 40, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 2)
+            // A control bar over the page, so it takes the system's glass, tinted dark enough to
+            // read over a bright page. Reduce Transparency makes it opaque.
+            .glassEffect(
+                .regular.tint(.black.opacity(0.75)), in: RoundedRectangle(cornerRadius: 40, style: .continuous)
             )
-            .shadow(color: .black.opacity(0.5), radius: 30, y: 10)
             .padding(.horizontal, 80)
             .padding(.bottom, 50)
         }

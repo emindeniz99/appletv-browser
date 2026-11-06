@@ -93,7 +93,7 @@ final class CursorView: UIView {
 /// input mode. A private tab also tints the capsule purple.
 final class StatusHUDView: UIView {
 
-    private let blur = UIVisualEffectView(effect: UIBlurEffect(style: .dark))
+    private let blur = UIVisualEffectView(effect: ChromeGlass.effect())
     private let privateTint = UIView()
     private let privatePill = PrivatePillView()
     private let stack = UIStackView()
@@ -232,7 +232,7 @@ final class PrivatePillView: UIView {
 /// Transient centered message ("Scroll mode", "Bookmarked", …).
 final class ToastView: UIView {
     private let label = UILabel()
-    private let blur = UIVisualEffectView(effect: UIBlurEffect(style: .dark))
+    private let blur = UIVisualEffectView(effect: ChromeGlass.effect())
     private var hideWorkItem: DispatchWorkItem?
 
     override init(frame: CGRect) {
@@ -278,5 +278,16 @@ final class ToastView: UIView {
         }
         hideWorkItem = item
         DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: item)
+    }
+}
+
+/// The system's Liquid Glass for chrome that floats over the page (the status capsule and
+/// toasts). Tinted dark, so their white text stays readable over a bright page; with Reduce
+/// Transparency on, the system draws it opaque.
+enum ChromeGlass {
+    static func effect() -> UIVisualEffect {
+        let glass = UIGlassEffect(style: .regular)
+        glass.tintColor = UIColor(white: 0, alpha: 0.75)
+        return glass
     }
 }

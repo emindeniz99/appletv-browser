@@ -97,7 +97,8 @@ struct SiteTile: View {
     }
 }
 
-/// Icon + label pill used throughout the menus.
+/// Icon + label button used in the menu and on the start page. These are controls, so they
+/// take the system's Liquid Glass button style; the focus lift and highlight are the system's.
 struct ChromeButton: View {
     let title: String
     let systemImage: String
@@ -108,23 +109,27 @@ struct ChromeButton: View {
 
     var body: some View {
         Button(action: action) {
-            ChromeButtonLabel(title: title, systemImage: systemImage, tint: tint, isOn: isOn)
+            ChromeButtonLabel(title: title, systemImage: systemImage, tint: tint, isOn: isOn, isEnabled: isEnabled)
         }
-        .buttonStyle(ChromeButtonStyle())
+        .buttonStyle(.glass)
+        .buttonBorderShape(.roundedRectangle(radius: 24))
         .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.35)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
+/// The glass turns light when focused, so the label turns dark with it.
 private struct ChromeButtonLabel: View {
     let title: String
     let systemImage: String
     let tint: Color
     let isOn: Bool
+    let isEnabled: Bool
     @Environment(\.isFocused) private var isFocused
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 10) {
             Image(systemName: systemImage)
                 .font(.system(size: 38, weight: .semibold))
                 .foregroundStyle(isFocused ? Color.black : (isOn ? Theme.accent : tint))
@@ -135,36 +140,27 @@ private struct ChromeButtonLabel: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
-        .frame(width: 150, height: 130)
-        .background(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(isFocused ? AnyShapeStyle(Color.white) : AnyShapeStyle(Color.white.opacity(isOn ? 0.18 : 0.08)))
-        )
-        .scaleEffect(isFocused ? 1.1 : 1)
-        .shadow(color: .black.opacity(isFocused ? 0.45 : 0), radius: 18, y: 10)
-        .animation(.spring(response: 0.28, dampingFraction: 0.75), value: isFocused)
+        .frame(width: 124, height: 100)
+        .opacity(isEnabled ? 1 : 0.35)
     }
 }
 
-struct ChromeButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.94 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
-    }
-}
-
-/// Heavy blur plus a dark tint, so whatever is underneath (a bright web page, the
-/// start page's own title and search bar) reads as soft colour, never as content.
-struct OverlayBackdrop: View {
+/// The solid background of a content panel (settings, tabs, bookmarks, history). Content
+/// surfaces stay opaque, so text reads the same over any page and with any accessibility
+/// setting.
+struct PanelBackground: View {
     var body: some View {
-        ZStack {
-            Rectangle().fill(.thickMaterial)
-            LinearGradient(
-                colors: [.black.opacity(0.78), .black.opacity(0.62)],
-                startPoint: .top, endPoint: .bottom)
-        }
-        .ignoresSafeArea()
+        Theme.backdrop.ignoresSafeArea()
+    }
+}
+
+/// Dims the page behind the menu. It is not glass: the menu's buttons are. With Reduce
+/// Transparency on it hides the page entirely.
+struct MenuScrim: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        Color.black.opacity(reduceTransparency ? 1 : 0.9).ignoresSafeArea()
     }
 }
 
@@ -188,7 +184,7 @@ struct DestructiveLabel: View {
     }
 }
 
-/// Full-screen frosted panel with a title row; Menu closes it.
+/// Full-screen panel on a solid background with a title row; Menu closes it.
 struct PanelContainer<Content: View, Accessory: View>: View {
     let title: String
     let dismiss: () -> Void
@@ -197,7 +193,7 @@ struct PanelContainer<Content: View, Accessory: View>: View {
 
     var body: some View {
         ZStack {
-            OverlayBackdrop()
+            PanelBackground()
             VStack(alignment: .leading, spacing: 30) {
                 HStack(alignment: .center) {
                     Text(title)

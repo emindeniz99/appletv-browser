@@ -20,6 +20,29 @@ struct SettingsView: View {
     private let zooms: [Double] = [0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0]
 
     var body: some View {
+        ZStack {
+            // Settings is a content panel: an opaque background, so its rows read the same over
+            // a bright page as over the start page.
+            PanelBackground()
+            form
+        }
+        .onExitCommand(perform: dismiss)
+        .alert("Reset \(AppInfo.displayName)?", isPresented: $confirmClearAll) {
+            Button("Reset", role: .destructive) {
+                Task {
+                    await DataCleaner.clearWebsiteData()
+                    library.clearHistory()
+                    onClearData()
+                    status = "\(AppInfo.displayName) has been reset."
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Clears cookies, caches, website data and history. Bookmarks are kept.")
+        }
+    }
+
+    private var form: some View {
         NavigationStack {
             Form {
                 Section {
@@ -98,20 +121,6 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
-        }
-        .onExitCommand(perform: dismiss)
-        .alert("Reset \(AppInfo.displayName)?", isPresented: $confirmClearAll) {
-            Button("Reset", role: .destructive) {
-                Task {
-                    await DataCleaner.clearWebsiteData()
-                    library.clearHistory()
-                    onClearData()
-                    status = "\(AppInfo.displayName) has been reset."
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Clears cookies, caches, website data and history. Bookmarks are kept.")
         }
     }
 
