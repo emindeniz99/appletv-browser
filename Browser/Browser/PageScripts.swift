@@ -189,7 +189,7 @@ enum PageScripts {
           // A sign-in form: the clicked field is its only visible password field, or the
           // text field just before it. Returns the username (may be null) and password inputs.
           function __wbLoginFields(field) {
-            function visible(el) { return el.offsetParent !== null && !el.disabled && !el.readOnly; }
+            var visible = \(PageFunctions.isUsableField);
             var scope = field.form || document;
             var inputs = Array.prototype.filter.call(scope.querySelectorAll('input'), visible);
             var passwords = inputs.filter(function(el) { return (el.type || '').toLowerCase() === 'password'; });
@@ -279,6 +279,22 @@ enum PageScripts {
         })(\(JavaScript.stringLiteral(value)), \(submit ? "true" : "false"));
         """
     }
+
+    /// Presses Enter in the field the user last clicked (or the page's focused field, or the
+    /// sign-in form's password field). Returns "submitted", "sent", or "none" without a field.
+    static let sendEnter = """
+        (function(){
+          var press = \(PageFunctions.pressEnter);
+          var candidates = [window.__wbFocused, document.activeElement, window.__wbLogin && window.__wbLogin.pass];
+          for (var i = 0; i < candidates.length; i++) {
+            var f = candidates[i];
+            if (!f || !f.isConnected || !f.tagName) { continue; }
+            var tag = f.tagName.toLowerCase();
+            if (tag === 'input' || tag === 'textarea' || f.isContentEditable) { return press(f); }
+          }
+          return 'none';
+        })();
+        """
 
     /// Fills the sign-in form found by `click`, then optionally submits it.
     static func setLogin(username: String?, password: String, submit: Bool) -> String {

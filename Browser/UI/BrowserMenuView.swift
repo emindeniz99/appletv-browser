@@ -11,7 +11,7 @@ enum BrowserAction {
     case back, forward, reload, stop, home, search, newTab, closeTab, reopenTab, tabs
     case find, toggleDarkPages
     case toggleBookmark, bookmarks, history, settings
-    case reader, playVideo, zoomIn, zoomOut, zoomReset
+    case reader, playVideo, sendEnter, zoomIn, zoomOut, zoomReset
     case toggleMode, toggleDesktop, newPrivateTab, controls
     case nextTab, previousTab
 }
@@ -182,6 +182,10 @@ struct BrowserMenuView: View {
                     title: "Play Video", systemImage: "play.rectangle.fill",
                     isEnabled: !state.isStartPage
                 ) { onAction(.playVideo) }),
+            AnyView(
+                ChromeButton(title: "Send Enter", systemImage: "return", isEnabled: !state.isStartPage) {
+                    onAction(.sendEnter)
+                }),
             AnyView(ChromeButton(title: "Zoom Out", systemImage: "minus.magnifyingglass") { onAction(.zoomOut) }),
             AnyView(
                 ChromeButton(title: "\(Int((state.zoom * 100).rounded()))%", systemImage: "textformat.size") {

@@ -875,6 +875,14 @@ final class BrowserViewController: UIViewController {
             }
         case .playVideo:
             playPageVideo(in: tab, at: nil)
+        case .sendEnter:
+            Task {
+                switch await tab.evaluate(PageScripts.sendEnter) {
+                case "submitted": toast.show("Submitted")
+                case "sent": toast.show("Sent Enter")
+                default: toast.show("Click a text field first", duration: 2.4)
+                }
+            }
         case .zoomIn:
             tab.applyZoom(tab.zoom + 0.15)
             toast.show("Zoom \(Int((tab.zoom * 100).rounded()))%")

@@ -1,0 +1,101 @@
+import BrowserCore
+import Foundation
+import JavaScriptCore
+import Testing
+
+/// The page functions run in WebKit, but their rules are plain JavaScript. These tests run them in
+/// JavaScriptCore against stand-in elements that behave like the DOM in the ways each rule depends on.
+private func context() throws -> JSContext {
+    let context = try #require(JSContext())
+    context.evaluateScript(
+        """
+        var window = this;
+        function KeyboardEvent(type, init) { this.type = type; this.key = init.key; this.keyCode = init.keyCode; }
+        window.getComputedStyle = function(el) { return el.style || {visibility: 'visible'}; };
+        function field(tag, props) {
+          var el = {tagName: tag, events: [], cancel: {}, rects: 1, style: {visibility: 'visible'},
+                    getClientRects: function() { return new Array(this.rects); },
+                    dispatchEvent: function(e) { this.events.push(e.type); return !this.cancel[e.type]; }};
+          for (var k in props) { el[k] = props[k]; }
+          return el;
+        }
+        function form(modern) {
+          var f = {submitted: 0, requested: 0, submit: function() { this.submitted++; }};
+          if (modern) { f.requestSubmit = function() { this.requested++; }; }
+          return f;
+        }
+        """)
+    return context
+}
+
+private func run(_ script: String) throws -> JSValue {
+    let context = try context()
+    let value = try #require(context.evaluateScript(script))
+    #expect(context.exception == nil, "script threw: \(String(describing: context.exception))")
+    return value
+}
+
+@Suite struct UsableFieldTests {
+    private func usable(_ setup: String) throws -> Bool {
+        try run("(function(){ var el = \(setup); return (\(PageFunctions.isUsableField))(el); })()").toBool()
+    }
+
+    @Test("A field in a position: fixed sign-in dialog counts, although its offsetParent is null")
+    func fixedPosition() throws {
+        #expect(try usable("field('INPUT', {offsetParent: null})"))
+    }
+
+    @Test("A field that is not rendered (display: none, or inside a hidden parent) has no box and does not count")
+    func notRendered() throws {
+        #expect(try !usable("field('INPUT', {rects: 0})"))
+    }
+
+    @Test("Hidden, disabled and read-only fields do not count")
+    func notUsable() throws {
+        #expect(try !usable("field('INPUT', {style: {visibility: 'hidden'}})"))
+        #expect(try !usable("field('INPUT', {disabled: true})"))
+        #expect(try !usable("field('INPUT', {readOnly: true})"))
+        #expect(try !usable("null"))
+    }
+}
+
+@Suite struct PressEnterTests {
+    private func press(_ setup: String, report: String) throws -> [String] {
+        let value = try run(
+            "(function(){ \(setup); var result = (\(PageFunctions.pressEnter))(el); return [result, \(report)]; })()")
+        return (value.toArray() ?? []).map { "\($0)" }
+    }
+
+    @Test("Enter in a single-line field submits its form once, after keydown, keypress and keyup")
+    func submitsForm() throws {
+        let result = try press(
+            "var f = form(true); var el = field('INPUT', {form: f})", report: "f.requested + ':' + el.events.join(',')")
+        #expect(result == ["submitted", "1:keydown,keypress,keyup"])
+    }
+
+    @Test("A page that handles Enter itself (cancels keydown) is not submitted behind its back")
+    func pageCancels() throws {
+        let result = try press(
+            "var f = form(true); var el = field('INPUT', {form: f}); el.cancel.keydown = true",
+            report: "f.requested + ':' + el.events.join(',')")
+        #expect(result == ["sent", "0:keydown,keyup"])
+    }
+
+    @Test("Enter in a textarea is a new line, never a submit")
+    func textareaDoesNotSubmit() throws {
+        let result = try press("var f = form(true); var el = field('TEXTAREA', {form: f})", report: "f.requested")
+        #expect(result == ["sent", "0"])
+    }
+
+    @Test("A search box without a form still gets the key, so its own Enter handler runs")
+    func noForm() throws {
+        let result = try press("var el = field('INPUT', {})", report: "el.events.join(',')")
+        #expect(result == ["sent", "keydown,keypress,keyup"])
+    }
+
+    @Test("A browser without requestSubmit falls back to submit()")
+    func oldForm() throws {
+        let result = try press("var f = form(false); var el = field('INPUT', {form: f})", report: "f.submitted")
+        #expect(result == ["submitted", "1"])
+    }
+}
