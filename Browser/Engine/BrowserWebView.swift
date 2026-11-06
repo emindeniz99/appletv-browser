@@ -33,6 +33,9 @@ final class BrowserWebView: UIView {
 
     weak var delegate: BrowserWebViewDelegate?
 
+    /// Private web views keep cookies and storage in memory only (see WebsiteData).
+    let isPrivate: Bool
+
     private let engine: WebKitWebView
     private let engineView: UIView
     private let userContentController: WebKitUserContentController
@@ -43,12 +46,27 @@ final class BrowserWebView: UIView {
     private static let observedKeyPaths = ["title", "URL", "loading", "estimatedProgress", "canGoBack", "canGoForward"]
 
     /// `startScript` runs at document start in every main frame; the page posts to
-    /// `window.webkit.messageHandlers[messageName]`. Returns nil when WebKit cannot be loaded.
-    init?(userAgent: String?, startScript: String, messageName: String) {
+    /// `window.webkit.messageHandlers[messageName]`. Returns nil when WebKit cannot be loaded,
+    /// and, for a private view, when it cannot get a non-persistent data store: a private page
+    /// never falls back to the persistent one.
+    init?(userAgent: String?, startScript: String, messageName: String, isPrivate: Bool) {
         guard let configurationClass = WebKitRuntime.configuration, let webViewClass = WebKitRuntime.webView,
             let userScriptClass = WebKitRuntime.userScript
         else { return nil }
         let configuration = configurationClass.init()
+        if isPrivate {
+            // The store must be on the configuration before the web view exists.
+            guard
+                (configuration as AnyObject).responds(
+                    to: #selector(setter: WebKitWebViewConfiguration.websiteDataStore)),
+                let store = WebsiteData.acquirePrivateStore()
+            else { return nil }
+            configuration.websiteDataStore = store
+            guard !configuration.websiteDataStore.isPersistent else {
+                WebsiteData.releasePrivateStore()
+                return nil
+            }
+        }
         let userContentController = configuration.userContentController
         // Injection time 0 is WKUserScriptInjectionTimeAtDocumentStart.
         userContentController.addUserScript(
@@ -60,7 +78,12 @@ final class BrowserWebView: UIView {
         configuration.mediaTypesRequiringUserActionForPlayback = 0
 
         let engine = webViewClass.init(frame: .zero, configuration: configuration)
-        guard let engineView = engine as? UIView else { return nil }
+        guard let engineView = engine as? UIView, !isPrivate || !engine.configuration.websiteDataStore.isPersistent
+        else {
+            if isPrivate { WebsiteData.releasePrivateStore() }
+            return nil
+        }
+        self.isPrivate = isPrivate
         self.engine = engine
         self.engineView = engineView
         self.userContentController = userContentController
@@ -105,6 +128,7 @@ final class BrowserWebView: UIView {
         // The controller keeps its handler alive; remove it so the coordinator can go.
         userContentController.removeScriptMessageHandler(forName: messageName)
         engine.stopLoading()
+        if isPrivate { WebsiteData.releasePrivateStore() }
     }
 
     // MARK: State

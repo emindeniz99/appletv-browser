@@ -14,10 +14,6 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     ) -> Bool {
         let settings = BrowserSettings.shared
 
-        // A roomy shared cache makes repeat visits and back/forward near-instant.
-        URLCache.shared = URLCache(
-            memoryCapacity: 64 * 1024 * 1024, diskCapacity: 256 * 1024 * 1024, diskPath: "BrowserCache")
-        HTTPCookieStorage.shared.cookieAcceptPolicy = .onlyFromMainDocumentDomain
         ContentBlocker.install(enabled: settings.blockAds)
         LibraryStore.shared.startCloudSync()
         TopShelfPublisher.shared.start(library: LibraryStore.shared)

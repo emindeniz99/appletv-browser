@@ -62,9 +62,11 @@ struct SettingsView: View {
 
                 Section {
                     Button("Clear Cookies & Website Data") {
-                        DataCleaner.clearWebsiteData()
-                        onClearData()
-                        status = "Website data cleared."
+                        Task {
+                            await DataCleaner.clearWebsiteData()
+                            onClearData()
+                            status = "Website data cleared."
+                        }
                     }
                     Button("Clear History") {
                         library.clearHistory()
@@ -89,10 +91,12 @@ struct SettingsView: View {
         .onExitCommand(perform: dismiss)
         .alert("Reset \(AppInfo.displayName)?", isPresented: $confirmClearAll) {
             Button("Reset", role: .destructive) {
-                DataCleaner.clearWebsiteData()
-                library.clearHistory()
-                onClearData()
-                status = "\(AppInfo.displayName) has been reset."
+                Task {
+                    await DataCleaner.clearWebsiteData()
+                    library.clearHistory()
+                    onClearData()
+                    status = "\(AppInfo.displayName) has been reset."
+                }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -157,23 +161,10 @@ struct ControlsGuideView: View {
 // MARK: - Data cleaning
 
 enum DataCleaner {
-    static func clearWebsiteData() {
-        let storage = HTTPCookieStorage.shared
-        storage.cookies?.forEach(storage.deleteCookie)
+    static func clearWebsiteData() async {
+        await WebsiteData.clearAll()
+        // The app's own requests (search suggestions, favicons) use the shared URL session.
+        HTTPCookieStorage.shared.removeCookies(since: .distantPast)
         URLCache.shared.removeAllCachedResponses()
-
-        let fm = FileManager.default
-        var targets: [URL] = []
-        if let library = fm.urls(for: .libraryDirectory, in: .userDomainMask).first {
-            targets.append(library.appendingPathComponent("WebKit"))
-            targets.append(library.appendingPathComponent("Cookies"))
-        }
-        if let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask).first {
-            targets.append(caches.appendingPathComponent("WebKit"))
-            if let bundleID = Bundle.main.bundleIdentifier {
-                targets.append(caches.appendingPathComponent(bundleID))
-            }
-        }
-        targets.forEach { try? fm.removeItem(at: $0) }
     }
 }

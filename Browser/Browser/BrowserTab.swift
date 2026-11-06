@@ -77,11 +77,19 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebView
     @discardableResult
     func makeWebViewIfNeeded() -> BrowserWebView? {
         if let webView { return webView }
+        let isPrivate = settings.privateBrowsing
         guard
             let view = BrowserWebView(
                 userAgent: settings.userAgentMode.userAgent, startScript: PageScripts.bootstrap,
-                messageName: PageScripts.bridgeName)
-        else { return nil }
+                messageName: PageScripts.bridgeName, isPrivate: isPrivate)
+        else {
+            let message =
+                isPrivate
+                ? String(localized: "Private Browsing isn't available on this version of tvOS.")
+                : String(localized: "The web engine couldn't start.")
+            if lastError != message { lastError = message }
+            return nil
+        }
         view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.delegate = self
         webView = view

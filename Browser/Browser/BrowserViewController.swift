@@ -159,6 +159,19 @@ final class BrowserViewController: UIViewController {
             }
             .store(in: &cancellables)
 
+        // A web view's data store is fixed when it is made, so every tab gets a new one in the
+        // other store when Private Browsing changes.
+        settings.$privateBrowsing
+            .dropFirst()
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.tabManager.rebuildAllEngines()
+                self.displaySelectedTab()
+            }
+            .store(in: &cancellables)
+
         settings.$darkPages
             .dropFirst()
             .removeDuplicates()
@@ -203,7 +216,6 @@ final class BrowserViewController: UIViewController {
     private func applicationDidEnterBackground() {
         tabManager.saveSession()
         library.saveNow()
-        if settings.privateBrowsing { DataCleaner.clearWebsiteData() }
     }
 
     // MARK: Tab display

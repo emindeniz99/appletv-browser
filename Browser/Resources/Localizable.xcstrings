@@ -92,6 +92,9 @@
     "Private Browsing" : {
 
     },
+    "Private Browsing isn't available on this version of tvOS." : {
+
+    },
     "Remote Controls Guide" : {
 
     },
@@ -147,6 +150,9 @@
 
     },
     "Sync Bookmarks with iCloud" : {
+
+    },
+    "The web engine couldn't start." : {
 
     },
     "Trackers on block list" : {
