@@ -137,6 +137,9 @@
     "Search Engine" : {
 
     },
+    "Search Suggestions" : {
+
+    },
     "Search or enter website" : {
 
     },
@@ -150,6 +153,9 @@
 
     },
     "Start Browsing" : {
+
+    },
+    "Suggestions send what you type to %@ as you type. Private tabs never send them." : {
 
     },
     "Sync Bookmarks with iCloud" : {

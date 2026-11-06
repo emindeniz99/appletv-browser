@@ -22,15 +22,22 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Search") {
+                Section {
                     Picker("Search Engine", selection: $settings.searchEngine) {
                         ForEach(SearchEngine.allCases) { Text($0.name).tag($0) }
                     }
+                    Toggle("Search Suggestions", isOn: $settings.searchSuggestions)
                     TextField("Home Page (blank = Start Page)", text: $settings.homePage)
                         .textContentType(.URL)
                         .keyboardType(.URL)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
+                } header: {
+                    Text("Search")
+                } footer: {
+                    Text(
+                        "Suggestions send what you type to \(settings.searchEngine.name) as you type. Private tabs never send them."
+                    )
                 }
 
                 Section("Browsing") {

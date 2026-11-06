@@ -2,8 +2,8 @@
 //  AddressSearchView.swift
 //  Browser
 //
-//  The address bar: tvOS search keyboard (with dictation) plus live suggestions
-//  from the search engine, your bookmarks and history.
+//  The address bar: tvOS search keyboard (with dictation) plus your bookmarks and history,
+//  and, when the user turned them on, suggestions from the chosen search engine.
 //
 
 import BrowserCore
@@ -12,6 +12,8 @@ import SwiftUI
 struct AddressSearchView: View {
     @ObservedObject var library: LibraryStore
     @ObservedObject var settings: BrowserSettings
+    /// A private tab never sends what is typed to the search engine.
+    let isPrivate: Bool
     let onSubmit: (String) -> Void
     let onOpen: (URL) -> Void
     let dismiss: () -> Void
@@ -92,32 +94,35 @@ struct AddressSearchView: View {
     }
 
     private func loadSuggestions(for query: String) async {
-        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard q.count >= 2, !looksLikeURL else {
+        guard
+            let request = SearchSuggestions.request(
+                for: query, engine: settings.searchEngine, enabled: settings.searchSuggestions, isPrivate: isPrivate)
+        else {
             suggestions = []
             return
         }
-        try? await Task.sleep(nanoseconds: 220_000_000)
+        try? await Task.sleep(for: .milliseconds(220))
         guard !Task.isCancelled else { return }
-        let results = await SuggestionService.suggestions(for: q)
+        let results = await SuggestionService.suggestions(for: request)
         guard !Task.isCancelled else { return }
-        suggestions = Array(results.prefix(6))
+        suggestions = results
     }
 }
 
+/// Fetches search suggestions. Its session keeps nothing: no cookies, no cache, no credentials,
+/// so one request cannot be linked to another or to the user's signed-in session.
 enum SuggestionService {
-    static func suggestions(for query: String) async -> [String] {
-        guard let encoded = query.addingPercentEncoding(withAllowedCharacters: .browserQueryAllowed),
-            let url = URL(string: "https://suggestqueries.google.com/complete/search?client=firefox&q=\(encoded)")
-        else {
-            return []
-        }
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 3
-        guard let (data, _) = try? await URLSession.shared.data(for: request),
-            let json = try? JSONSerialization.jsonObject(with: data) as? [Any],
-            json.count > 1, let list = json[1] as? [String]
+    private static let session = URLSession(configuration: .browserEphemeral)
+
+    static func suggestions(for request: URLRequest) async -> [String] {
+        guard let (data, response) = try? await session.data(for: request),
+            (response as? HTTPURLResponse)?.statusCode == 200
         else { return [] }
-        return list
+        return SearchSuggestions.parse(data)
+    }
+
+    /// Drops anything the session holds in memory (connections, TLS session tickets).
+    static func reset() async {
+        await session.reset()
     }
 }

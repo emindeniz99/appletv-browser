@@ -759,6 +759,7 @@ final class BrowserViewController: UIViewController {
         let search = AddressSearchView(
             library: library,
             settings: settings,
+            isPrivate: settings.privateBrowsing,
             onSubmit: { [weak self] text in
                 self?.dismiss(animated: true) { self?.currentTab?.load(input: text) }
             },

@@ -59,6 +59,10 @@ final class BrowserSettings: ObservableObject {
         didSet { defaults.set(userAgentMode.rawValue, forKey: Keys.userAgent) }
     }
     @Published var homePage: String { didSet { defaults.set(homePage, forKey: Keys.homePage) } }
+    /// Off until the user opts in; then only the chosen engine is asked (see SearchSuggestions).
+    @Published var searchSuggestions: Bool {
+        didSet { defaults.set(searchSuggestions, forKey: Keys.searchSuggestions) }
+    }
     @Published var blockAds: Bool {
         didSet {
             defaults.set(blockAds, forKey: Keys.blockAds)
@@ -84,6 +88,7 @@ final class BrowserSettings: ObservableObject {
         static let searchEngine = "settings.searchEngine"
         static let userAgent = "settings.userAgent"
         static let homePage = "settings.homePage"
+        static let searchSuggestions = "settings.searchSuggestions"
         static let blockAds = "settings.blockAds"
         static let privateBrowsing = "settings.privateBrowsing"
         static let restoreTabs = "settings.restoreTabs"
@@ -104,6 +109,7 @@ final class BrowserSettings: ObservableObject {
             Keys.searchEngine: SearchEngine.google.rawValue,
             Keys.userAgent: UserAgentMode.desktop.rawValue,
             Keys.homePage: "",
+            Keys.searchSuggestions: SearchSuggestions.enabledByDefault,
             Keys.blockAds: true,
             Keys.privateBrowsing: false,
             Keys.restoreTabs: true,
@@ -119,6 +125,7 @@ final class BrowserSettings: ObservableObject {
         searchEngine = SearchEngine(rawValue: defaults.string(forKey: Keys.searchEngine) ?? "") ?? .google
         userAgentMode = UserAgentMode(rawValue: defaults.string(forKey: Keys.userAgent) ?? "") ?? .desktop
         homePage = defaults.string(forKey: Keys.homePage) ?? ""
+        searchSuggestions = defaults.bool(forKey: Keys.searchSuggestions)
         blockAds = defaults.bool(forKey: Keys.blockAds)
         privateBrowsing = defaults.bool(forKey: Keys.privateBrowsing)
         restoreTabs = defaults.bool(forKey: Keys.restoreTabs)
