@@ -1,0 +1,85 @@
+# Roadmap
+
+WB (Web Browser) is Webby with a new engine, interface and privacy model.
+[`TARGET.md`](TARGET.md) describes the end state; this file gives the order.
+Every step ends with a launch on the Apple TV (tvOS 27.2) and its own commit.
+
+## Done
+
+- Webby imported with history; signing moved to `Config/` (wildcard profile,
+  bundle id `local.appletvbrowser`, no personal IDs).
+- UIScene lifecycle, so it launches on tvOS 26+ SDK builds.
+- Renamed to Web Browser, with the name only in `Config/App.xcconfig`; new
+  globe-and-pointer icon from `scripts/icon/render.swift`.
+
+## 1. Toolchain
+
+Follow playground Stack `docs/apple.md`.
+
+- Deployment target tvOS 26.0; Swift 6 language mode, default MainActor
+  isolation, approachable concurrency; fix what the compiler then reports.
+- Move from XcodeGen to Xcode synchronized folders plus local packages.
+- swift-format config and lint, `.xcode-version`, Swift Testing target with
+  first tests (URL resolution, settings, tab session). Check that it runs for
+  tvOS.
+
+## 2. Engine: UIWebView to WKWebView
+
+The biggest step. It also fixes the video full-screen crash in the old engine.
+
+- Prove one call on the TV first: a Swift `@objc` protocol for WKWebView, with
+  the class loaded at runtime.
+- Then the rest of the engine surface: async `evaluateJavaScript`,
+  `WKUserScript` at document start plus a script message handler (replacing
+  the `appbridge://` iframe), `estimatedProgress`, async snapshots,
+  `customUserAgent` per tab.
+- Data stores: the default store for normal tabs, one non-persistent store for
+  private tabs (port from nebula-browser `3d45067`).
+- Probe `WKContentRuleListStore` at runtime; ad blocking moves to it, with a
+  JavaScript blocker as the fallback.
+
+## 3. Privacy
+
+- Search suggestions off by default (opt-in) and sent only to the chosen
+  engine; no requests in private tabs.
+- Favicons from the site itself instead of Google.
+- Password AutoFill tied to the page's site.
+- https by default for typed addresses; LAN addresses keep http.
+
+## 4. Video and input
+
+- Native player from Nebula: scrubbing, WebVTT subtitles; probe Picture in
+  Picture.
+- Hold Play/Pause to open the native player; "Send Enter" for search fields.
+- Keep remote input on UIKit presses and touches, with no `sendEvent:`
+  swizzling.
+
+## 5. Interface
+
+- `ObservableObject` to `@Observable`.
+- SwiftUI screens with Liquid Glass from system components only.
+- From Nebula: favorites home grid, themes, more search engines.
+- System text fields everywhere, so dictation and the iPhone keyboard work.
+
+## 6. Storage
+
+- Logins (cookies) in Keychain, settings and favorites in `UserDefaults`
+  within its budget; treat Caches as disposable. Measure what survives a
+  restart on the TV.
+
+## Later
+
+- Top Shelf and iCloud sync (both need an explicit App ID).
+- Phone remote with a pairing code.
+- Reader mode improvements.
+
+## Open checks
+
+Each needs a probe on the TV before we rely on it: `WKContentRuleListStore`,
+Picture in Picture, site-bound AutoFill, Swift Testing on tvOS, what storage
+survives. The tvOS 26 path has no device or simulator to run on.
+
+## Ongoing
+
+Review new Webby and Nebula commits line by line before taking anything from
+them.
