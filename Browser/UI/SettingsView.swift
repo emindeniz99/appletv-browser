@@ -171,12 +171,32 @@ struct ControlsGuideView: View {
 
 // MARK: - Data cleaning
 
+/// Clear Cookies & Website Data. Private tabs need nothing here: their store lives in memory
+/// and goes when the last private tab closes.
 enum DataCleaner {
     static func clearWebsiteData() async {
+        // Pages: cookies, caches, local storage, IndexedDB and service workers in WebKit's
+        // persistent store.
         await WebsiteData.clearAll()
+        // The app's own requests: site icons on disk, and anything the ephemeral sessions hold
+        // in memory.
         await FaviconStore.shared.removeAll()
-        // The app's own requests (search suggestions, favicons) use the shared URL session.
+        await SuggestionService.reset()
+        // Nothing uses the shared session any more, but Webby's suggestion and favicon requests
+        // did, so an older install can still have their cookies, cache and HSTS host list, and
+        // Webby's own "BrowserCache" URL cache folder.
         HTTPCookieStorage.shared.removeCookies(since: .distantPast)
         URLCache.shared.removeAllCachedResponses()
+        removeLegacyFiles()
+    }
+
+    private static func removeLegacyFiles() {
+        guard let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first,
+            let bundleID = Bundle.main.bundleIdentifier
+        else { return }
+        let folder = caches.appending(path: bundleID, directoryHint: .isDirectory)
+        for name in ["BrowserCache", "HSTS.plist"] {
+            try? FileManager.default.removeItem(at: folder.appending(path: name))
+        }
     }
 }

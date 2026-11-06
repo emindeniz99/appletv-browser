@@ -40,13 +40,14 @@ enum WebsiteData {
     }
 
     /// Removes every kind of website data (cookies, caches, local storage, IndexedDB, service
-    /// workers) from the persistent store, and from the private store while one exists.
+    /// workers) from the persistent store. The private store is left to its tabs: it was never
+    /// on disk and goes with the last private tab.
     static func clearAll() async {
         guard let storeClass = WebKitRuntime.websiteDataStore else { return }
-        let types = storeClass.allWebsiteDataTypes()
-        for store in [storeClass.defaultDataStore(), privateStore].compactMap({ $0 }) {
-            await withCheckedContinuation { continuation in
-                store.removeData(ofTypes: types, modifiedSince: .distantPast) { continuation.resume() }
+        let store = storeClass.defaultDataStore()
+        await withCheckedContinuation { continuation in
+            store.removeData(ofTypes: storeClass.allWebsiteDataTypes(), modifiedSince: .distantPast) {
+                continuation.resume()
             }
         }
     }
