@@ -14,7 +14,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     ) -> Bool {
         let settings = BrowserSettings.shared
 
-        ContentBlocker.install(enabled: settings.blockAds)
+        ContentBlocker.prepare(enabled: settings.blockAds)
         LibraryStore.shared.startCloudSync()
         TopShelfPublisher.shared.start(library: LibraryStore.shared)
         // The window and URL opening live in SceneDelegate.

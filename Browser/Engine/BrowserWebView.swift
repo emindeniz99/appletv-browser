@@ -24,6 +24,8 @@ protocol BrowserWebViewDelegate: AnyObject {
     func webView(_ webView: BrowserWebView, requestsNewTabWith url: URL)
     /// The main frame posted `body` to the script message handler.
     func webView(_ webView: BrowserWebView, didReceiveMessage body: Any)
+    /// The content blocker stopped a load for this page.
+    func webViewDidBlockLoad(_ webView: BrowserWebView)
 }
 
 final class BrowserWebView: UIView {
@@ -41,6 +43,8 @@ final class BrowserWebView: UIView {
     private let userContentController: WebKitUserContentController
     private let messageName: String
     private let coordinator = Coordinator()
+    /// The content rule list attached to this view, if any.
+    private var attachedRuleList: WebKitContentRuleList?
 
     /// Key paths of `WKWebView` whose changes the tab shows.
     private static let observedKeyPaths = ["title", "URL", "loading", "estimatedProgress", "canGoBack", "canGoForward"]
@@ -104,6 +108,9 @@ final class BrowserWebView: UIView {
         addSubview(engineView)
 
         engine.customUserAgent = userAgent
+        applyContentBlocker()
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(applyContentBlocker), name: .contentBlockerDidChange, object: nil)
         coordinator.owner = self
         engine.navigationDelegate = coordinator
         engine.uiDelegate = coordinator
@@ -164,6 +171,15 @@ final class BrowserWebView: UIView {
     func stopLoading() { engine.stopLoading() }
     func goBack() { engine.goBack() }
     func goForward() { engine.goForward() }
+
+    /// Attaches or removes the block list to match the setting. Applies to loads from now on.
+    @objc private func applyContentBlocker() {
+        let wanted = ContentBlocker.activeRuleList
+        guard wanted !== attachedRuleList else { return }
+        if let attachedRuleList { userContentController.remove(attachedRuleList) }
+        if let wanted { userContentController.add(wanted) }
+        attachedRuleList = wanted
+    }
 
     // MARK: Page scripts and snapshots
 
@@ -250,6 +266,14 @@ final class BrowserWebView: UIView {
         func webView(_ webView: WebKitWebView, didFailNavigation navigation: AnyObject?, withError error: any Error) {
             guard let owner else { return }
             owner.delegate?.webView(owner, didFailLoad: error)
+        }
+
+        func webView(
+            _ webView: WebKitWebView, contentRuleListWithIdentifier identifier: String,
+            performedAction action: WebKitContentRuleListAction, forURL url: URL
+        ) {
+            guard let owner, action.blockedLoad else { return }
+            owner.delegate?.webViewDidBlockLoad(owner)
         }
 
         /// The page's process died (often memory on Apple TV); reload rather than leave it blank.

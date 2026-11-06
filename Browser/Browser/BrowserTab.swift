@@ -34,7 +34,6 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebView
     private(set) var webView: BrowserWebView?
     private var pendingURL: URL?
     private var readerSourceURL: URL?
-    private var blockObserver: NSObjectProtocol?
 
     private let settings = BrowserSettings.shared
     private let library = LibraryStore.shared
@@ -46,20 +45,6 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebView
         self.url = url
         self.title = title
         self.pendingURL = url
-        blockObserver = NotificationCenter.default.addObserver(
-            forName: .contentBlockerDidBlock, object: nil,
-            queue: .main
-        ) { [weak self] note in
-            let page = note.userInfo?["page"] as? URL
-            MainActor.assumeIsolated {
-                guard let self, self.webView != nil else { return }
-                if page == nil || page?.host == self.url?.host { self.blockedCount += 1 }
-            }
-        }
-    }
-
-    isolated deinit {
-        if let blockObserver { NotificationCenter.default.removeObserver(blockObserver) }
     }
 
     var isStartPage: Bool { url == nil && pendingURL == nil && !isLoading }
@@ -322,6 +307,10 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebView
         guard !LoadError.isSilent(domain: nsError.domain, code: nsError.code) else { return }
         lastError = nsError.localizedDescription
         delegate?.tabDidUpdate(self)
+    }
+
+    func webViewDidBlockLoad(_ webView: BrowserWebView) {
+        blockedCount += 1
     }
 
     func webViewDidChangeState(_ webView: BrowserWebView) {

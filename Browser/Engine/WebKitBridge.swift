@@ -185,6 +185,12 @@ enum WebKitRuntime {
     @objc(isMainFrame) var isMainFrame: Bool { get }
 }
 
+/// `_WKContentRuleListAction`, private WebKit API (_WKContentRuleListAction.h in WebKit's
+/// open source; the selector is present in the tvOS 27.2 simulator's WebKit).
+@objc protocol WebKitContentRuleListAction: NSObjectProtocol {
+    @objc(blockedLoad) var blockedLoad: Bool { get }
+}
+
 /// `WKScriptMessage` (WKScriptMessage.h).
 @objc protocol WebKitScriptMessage: NSObjectProtocol {
     @objc(body) var body: Any { get }
@@ -213,6 +219,11 @@ enum WebKitRuntime {
         _ webView: WebKitWebView, didFailNavigation navigation: AnyObject?, withError error: any Error)
     @objc(webViewWebContentProcessDidTerminate:)
     optional func webViewWebContentProcessDidTerminate(_ webView: WebKitWebView)
+    /// Private (`_WKNavigationDelegatePrivate`): a content rule list acted on a load.
+    @objc(_webView:contentRuleListWithIdentifier:performedAction:forURL:)
+    optional func webView(
+        _ webView: WebKitWebView, contentRuleListWithIdentifier identifier: String,
+        performedAction action: WebKitContentRuleListAction, forURL url: URL)
 }
 
 /// The `WKUIDelegate` method the browser implements (WKUIDelegate.h).

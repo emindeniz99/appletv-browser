@@ -38,6 +38,7 @@ struct SettingsView: View {
                         ForEach(UserAgentMode.allCases) { Text($0.name).tag($0) }
                     }
                     Toggle("Block Ads & Trackers", isOn: $settings.blockAds)
+                        .disabled(!ContentBlocker.isSupported)
                     Toggle("Dark Pages", isOn: $settings.darkPages)
                     Toggle("Private Browsing", isOn: $settings.privateBrowsing)
                     Toggle("Open Pop-ups in New Tabs", isOn: $settings.openPopupsInNewTab)
@@ -83,7 +84,11 @@ struct SettingsView: View {
                     LabeledContent("Version", value: Self.version)
                     LabeledContent(
                         "Engine", value: BrowserWebView.isEngineAvailable ? "WebKit (Safari)" : "Unavailable")
-                    LabeledContent("Trackers on block list", value: "\(ContentBlocker.blockedDomains.count)")
+                    LabeledContent(
+                        "Trackers on block list",
+                        value: ContentBlocker.isSupported
+                            ? "\(ContentRuleList.blockedDomains.count)"
+                            : String(localized: "Not supported on this tvOS"))
                 }
             }
             .navigationTitle("Settings")
