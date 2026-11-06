@@ -1,0 +1,6 @@
+// Copy to Config/Local.xcconfig (gitignored) and fill in your own values.
+// Find your team ID in Xcode > Settings > Accounts, or in a signing
+// certificate's "OU" field.
+
+DEVELOPMENT_TEAM = ABCDE12345
+// APP_BUNDLE_ID = local.appletvbrowser
