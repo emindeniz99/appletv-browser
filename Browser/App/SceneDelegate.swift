@@ -1,0 +1,38 @@
+//
+//  SceneDelegate.swift
+//  Browser
+//
+
+import UIKit
+
+/// tvOS 26+ SDK builds must use the UIScene life cycle or they exit at launch.
+final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+
+    var window: UIWindow?
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        guard let windowScene = scene as? UIWindowScene else { return }
+        let window = UIWindow(windowScene: windowScene)
+        window.rootViewController = BrowserViewController()
+        window.makeKeyAndVisible()
+        self.window = window
+        open(connectionOptions.urlContexts)
+    }
+
+    /// Top Shelf favourites open as `appletvbrowser://open?url=…`.
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        open(URLContexts)
+    }
+
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        LibraryStore.shared.saveNow()
+        (window?.rootViewController as? BrowserViewController)?.tabManager.saveSession()
+    }
+
+    private func open(_ contexts: Set<UIOpenURLContext>) {
+        guard let url = contexts.first?.url,
+              let target = ShelfFavorites.target(of: url),
+              let browser = window?.rootViewController as? BrowserViewController else { return }
+        browser.open(target)
+    }
+}

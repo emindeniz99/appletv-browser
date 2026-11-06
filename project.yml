@@ -1,38 +1,38 @@
-name: Webby
+name: Browser
 options:
   deploymentTarget:
     tvOS: "17.0"
   createIntermediateGroups: true
 configFiles:
-  Debug: Config/Signing.xcconfig
-  Release: Config/Signing.xcconfig
+  Debug: Config/App.xcconfig
+  Release: Config/App.xcconfig
 settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
 targets:
-  Webby:
+  Browser:
     type: application
     platform: tvOS
     sources:
-      - path: Webby
+      - path: Browser
       - path: Shared
     entitlements:
-      path: Webby/Resources/Webby.entitlements
+      path: Browser/Resources/Browser.entitlements
       # Wildcard development profile: no user-management, iCloud or App Group entitlements.
       properties: {}
     settings:
       base:
-        PRODUCT_NAME: Webby
+        PRODUCT_NAME: Browser
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
-        INFOPLIST_FILE: Webby/Resources/Info.plist
-        SWIFT_OBJC_BRIDGING_HEADER: Webby/Engine/Webby-Bridging-Header.h
+        INFOPLIST_FILE: Browser/Resources/Info.plist
+        SWIFT_OBJC_BRIDGING_HEADER: Browser/Engine/Browser-Bridging-Header.h
         ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon & Top Shelf Image"
         TARGETED_DEVICE_FAMILY: "3"
         CLANG_ENABLE_OBJC_ARC: YES
         ENABLE_USER_SCRIPT_SANDBOXING: YES
-  WebbyTopShelf:
+  TopShelf:
     type: app-extension
     platform: tvOS
     sources:
@@ -43,27 +43,27 @@ targets:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleDisplayName: Webby
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
         ITSAppUsesNonExemptEncryption: false
         UIRequiredDeviceCapabilities: [arm64]   # App Store export rejects the extension without it
         NSExtension:
           NSExtensionPointIdentifier: com.apple.tv-top-shelf
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ContentProvider
     entitlements:
-      path: TopShelf/WebbyTopShelf.entitlements
+      path: TopShelf/TopShelf.entitlements
       properties:
         com.apple.developer.user-management: [runs-as-current-user]
-        com.apple.security.application-groups: [group.app.webby]
+        com.apple.security.application-groups: [group.local.appletvbrowser]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).topshelf
         TARGETED_DEVICE_FAMILY: "3"
         SKIP_INSTALL: YES
 schemes:
-  Webby:
+  Browser:
     build:
       targets:
-        Webby: all
+        Browser: all
     run:
       config: Debug
     archive:

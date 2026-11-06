@@ -1,0 +1,5 @@
+// App identity. The name shown on the TV lives only here.
+
+APP_DISPLAY_NAME = Web Browser
+
+#include "Signing.xcconfig"

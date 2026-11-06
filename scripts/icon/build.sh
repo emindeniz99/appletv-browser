@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerates Webby's layered tvOS app icon (Back: background, Middle: cyan pane, Front: violet pane), Top Shelf images and docs/icon.png.
+# Regenerates the layered tvOS app icon (Back: background, Middle: cyan pane, Front: violet pane), Top Shelf images and docs/icon.png.
 # Needs python3 and Node with Playwright (npm i playwright).
 # Usage, from the repo root: bash scripts/icon/build.sh
 set -e
@@ -7,7 +7,7 @@ cd "$(dirname "$0")/../.."
 HERE=scripts/icon
 TMP=$(mktemp -d)
 r() { python3 -I "$HERE/gen.py" "$TMP/t.svg" "$2" "$3" "$4" "$5" "$6" && node "$HERE/render.js" "$TMP/t.svg" "$1" "$2" "$3"; }
-APP="Webby/Resources/Assets.xcassets/App Icon & Top Shelf Image.brandassets"
+APP="Browser/Resources/Assets.xcassets/App Icon & Top Shelf Image.brandassets"
 for spec in "App Icon|400|240|1x" "App Icon|800|480|2x" "App Icon - App Store|1280|768|1x"; do
   IFS='|' read -r name w h sc <<< "$spec"
   d="$APP/$name.imagestack"

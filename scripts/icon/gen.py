@@ -1,4 +1,4 @@
-"""Webby's icon: two panes of glass that weave into a W, glowing where they cross.
+"""The app icon: two panes of glass that weave into a W, glowing where they cross.
 
 Usage: python3 gen.py OUT.svg WIDTH HEIGHT LAYERS ROUND [MARK_SCALE]
   LAYERS     comma list of: back (background and glow), left (cyan pane),
