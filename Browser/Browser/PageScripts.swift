@@ -7,6 +7,7 @@
 //  and the page talks back by loading `appbridge://` URLs in a hidden iframe.
 //
 
+import BrowserCore
 import Foundation
 
 enum PageScripts {
@@ -47,27 +48,36 @@ enum PageScripts {
         })();
         """#
 
-    /// "documentWidth,scrollX,scrollY" in CSS pixels, used to map screen points into the page.
-    static let layoutMetrics = "document.documentElement.scrollWidth + ',' + window.scrollX + ',' + window.scrollY"
-
-    /// Returns "1" when the element under (x, y) is interactive.
-    static func hoverTest(x: Double, y: Double) -> String {
+    /// Converts a point in the engine's scroll view content (in points) to CSS client
+    /// coordinates. The engine draws the document at `contentWidth / documentWidth` points per
+    /// CSS pixel. Expects `x`, `y` and `w` (the content width) in scope.
+    private static let toClient = """
+          var __dw = document.documentElement.scrollWidth;
+          var __s = (w > 0 && __dw > 0) ? w / __dw : 1;
+          x = x / __s - window.scrollX;
+          y = y / __s - window.scrollY;
         """
-        (function(x,y){
+
+    /// Returns "1" when the element at content point (x, y) is interactive.
+    static func hoverTest(x: Double, y: Double, contentWidth: Double) -> String {
+        """
+        (function(x,y,w){
+          \(toClient)
           var e = document.elementFromPoint(x,y);
           if (!e) { return '0'; }
           if (e.closest && e.closest('a[href],button,input,select,textarea,label,summary,[onclick],[role=button],[role=link],[role=tab],[role=menuitem],[contenteditable=true],[tabindex]')) { return '1'; }
           try { if (window.getComputedStyle(e).cursor === 'pointer') { return '1'; } } catch (err) {}
           return '0';
-        })(\(x),\(y));
+        })(\(x),\(y),\(contentWidth));
         """
     }
 
-    /// Simulates a full mouse click at (x, y). Returns JSON describing what was hit so
-    /// native code can present a keyboard or picker for form controls.
-    static func click(x: Double, y: Double) -> String {
+    /// Simulates a full mouse click at content point (x, y). Returns JSON describing what was
+    /// hit so native code can present a keyboard or picker for form controls.
+    static func click(x: Double, y: Double, contentWidth: Double) -> String {
         """
-        (function(x,y){
+        (function(x,y,w){
+          \(toClient)
           // A sign-in form: the clicked field is its only visible password field, or the
           // text field just before it. Returns the username (may be null) and password inputs.
           function __wbLoginFields(field) {
@@ -130,7 +140,7 @@ enum PageScripts {
           if (e.click) { e.click(); } else { e.dispatchEvent(new MouseEvent('click', opts)); }
           if (field && field.tagName.toLowerCase() === 'input') { return JSON.stringify({kind:'toggle'}); }
           return JSON.stringify({kind:'click'});
-        })(\(x),\(y));
+        })(\(x),\(y),\(contentWidth));
         """
     }
 
@@ -158,7 +168,7 @@ enum PageScripts {
             }
           }
           return '1';
-        })(\(jsString(value)), \(submit ? "true" : "false"));
+        })(\(JavaScript.stringLiteral(value)), \(submit ? "true" : "false"));
         """
     }
 
@@ -187,7 +197,7 @@ enum PageScripts {
             }
           }
           return '1';
-        })(\(username.map(jsString) ?? "null"), \(jsString(password)), \(submit ? "true" : "false"));
+        })(\(username.map(JavaScript.stringLiteral) ?? "null"), \(JavaScript.stringLiteral(password)), \(submit ? "true" : "false"));
         """
     }
 
@@ -259,7 +269,7 @@ enum PageScripts {
           }
           window.__wbFind = {marks: marks, index: -1};
           return String(marks.length);
-        })(\(jsString(query)));
+        })(\(JavaScript.stringLiteral(query)));
         """
     }
 
@@ -408,14 +418,6 @@ enum PageScripts {
     }
 
     // MARK: Helpers
-
-    static func jsString(_ value: String) -> String {
-        guard let data = try? JSONSerialization.data(withJSONObject: [value]),
-            let array = String(data: data, encoding: .utf8)
-        else { return "''" }
-        // Strip the surrounding [ ] to leave a JSON (and therefore JS) string literal.
-        return String(array.dropFirst().dropLast())
-    }
 
     static func htmlEscape(_ value: String) -> String {
         value.replacingOccurrences(of: "&", with: "&amp;")

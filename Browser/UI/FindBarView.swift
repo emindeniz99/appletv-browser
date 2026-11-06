@@ -9,9 +9,9 @@ import SwiftUI
 
 struct FindBarView: View {
     /// Highlights matches and returns how many there are.
-    let onFind: (String) -> Int
+    let onFind: (String) async -> Int
     /// Moves to the next (1) or previous (-1) match and returns "current/total".
-    let onStep: (Int) -> String
+    let onStep: (Int) async -> String
     let dismiss: () -> Void
 
     @State private var text = ""
@@ -71,13 +71,15 @@ struct FindBarView: View {
             hasMatches = false
             return
         }
-        let count = onFind(query)
-        hasMatches = count > 0
-        status = hasMatches ? Self.format(onStep(1)) : "No matches"
+        Task {
+            let count = await onFind(query)
+            hasMatches = count > 0
+            status = hasMatches ? Self.format(await onStep(1)) : "No matches"
+        }
     }
 
     private func step(_ delta: Int) {
-        status = Self.format(onStep(delta))
+        Task { status = Self.format(await onStep(delta)) }
     }
 
     /// "3/12" → "3 of 12".

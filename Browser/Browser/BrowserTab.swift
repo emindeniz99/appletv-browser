@@ -174,9 +174,14 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WBWebViewDeleg
         return true
     }
 
-    @discardableResult
-    func evaluate(_ script: String) -> String? {
+    /// Runs `script` in the page and returns its result as a string, or nil when there is no page.
+    func evaluate(_ script: String) async -> String? {
         webView?.evaluate(script)
+    }
+
+    /// Runs `script` in the page without waiting for its result.
+    func run(_ script: String) {
+        Task { await evaluate(script) }
     }
 
     func captureSnapshot() {
@@ -188,26 +193,29 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WBWebViewDeleg
 
     func applyZoom(_ value: Double) {
         zoom = min(3.0, max(0.5, value))
-        evaluate(PageScripts.setZoom(zoom))
+        run(PageScripts.setZoom(zoom))
         settings.setZoom(zoom, for: url)
     }
 
     /// Turns Dark Pages on or off for this page. The engine's own background (seen around the
     /// page, e.g. in the overscan area) follows, so a darkened page has no white edges.
     func applyDarkPages(_ on: Bool) {
-        guard let webView, !isReaderActive else { return }
-        let darkened = webView.evaluate(PageScripts.darkPages(on)) == "1"
-        let color: UIColor = darkened ? .black : .white
-        webView.scrollView?.backgroundColor = color
-        webView.subviews.forEach { $0.backgroundColor = color }
+        guard webView != nil, !isReaderActive else { return }
+        Task {
+            let darkened = await evaluate(PageScripts.darkPages(on)) == "1"
+            guard let webView else { return }
+            let color: UIColor = darkened ? .black : .white
+            webView.scrollView?.backgroundColor = color
+            webView.subviews.forEach { $0.backgroundColor = color }
+        }
     }
 
-    func toggleReader() -> Bool {
+    func toggleReader() async -> Bool {
         if isReaderActive, let source = readerSourceURL {
             load(source)
             return true
         }
-        guard let json = evaluate(PageScripts.extractArticle), !json.isEmpty,
+        guard let json = await evaluate(PageScripts.extractArticle), !json.isEmpty,
             let data = json.data(using: .utf8),
             let article = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
             let body = article["html"] as? String
@@ -223,8 +231,8 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WBWebViewDeleg
         return true
     }
 
-    func playableVideoURLs() -> [URL] {
-        guard let json = evaluate(PageScripts.findVideos),
+    func playableVideoURLs() async -> [URL] {
+        guard let json = await evaluate(PageScripts.findVideos),
             let data = json.data(using: .utf8),
             let list = try? JSONSerialization.jsonObject(with: data) as? [String]
         else { return [] }

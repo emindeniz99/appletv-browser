@@ -63,6 +63,8 @@ final class BrowserViewController: UIViewController {
     private var displayLink: CADisplayLink?
     private var hoverNeedsCheck = false
     private var lastHoverCheck: CFTimeInterval = 0
+    /// The hover query waiting for the page; a new one starts only after it answers.
+    private var hoverTask: Task<Void, Never>?
     private var consumedPresses = Set<UIPress.PressType>()
 
     private lazy var selectTap: UITapGestureRecognizer = {
@@ -539,9 +541,9 @@ final class BrowserViewController: UIViewController {
             if delta != .zero { scroll(by: delta, animated: false) }
         }
 
-        // Adaptive pointer: check what's under the cursor at ~8 Hz.
+        // Adaptive pointer: check what's under the cursor at up to ~8 Hz, one query at a time.
         let now = link.timestamp
-        if mode == .cursor, hoverNeedsCheck, now - lastHoverCheck > 0.12 {
+        if mode == .cursor, hoverNeedsCheck, hoverTask == nil, now - lastHoverCheck > 0.12 {
             hoverNeedsCheck = false
             lastHoverCheck = now
             updateHover()
@@ -550,36 +552,42 @@ final class BrowserViewController: UIViewController {
 
     // MARK: Page interaction
 
-    /// Maps a screen point to CSS client coordinates. The engine lays the whole document out
-    /// in its scroll view's content at `contentSize.width / documentWidth` points per CSS pixel,
-    /// so convert into content space, unscale, then subtract the page's scroll position.
-    private func cssPoint(for screenPoint: CGPoint, in webView: WBWebView) -> CGPoint {
-        guard let scrollView = webView.scrollView else { return screenPoint }
+    /// Maps a screen point into the engine's scroll view content, with the content width the
+    /// page scripts need to turn it into CSS client coordinates.
+    private func contentPoint(for screenPoint: CGPoint, in webView: WBWebView) -> (x: Double, y: Double, width: Double)
+    {
+        guard let scrollView = webView.scrollView else { return (Double(screenPoint.x), Double(screenPoint.y), 0) }
         let content = view.convert(screenPoint, to: scrollView)
-        let metrics = (webView.evaluate(PageScripts.layoutMetrics) ?? "").split(separator: ",").compactMap {
-            Double($0)
-        }
-        guard metrics.count == 3 else { return content }
-        let (documentWidth, scrollX, scrollY) = (metrics[0], metrics[1], metrics[2])
-        let scale =
-            documentWidth > 0 && scrollView.contentSize.width > 0
-            ? Double(scrollView.contentSize.width) / documentWidth : 1
-        return CGPoint(x: Double(content.x) / scale - scrollX, y: Double(content.y) / scale - scrollY)
+        return (Double(content.x), Double(content.y), Double(scrollView.contentSize.width))
     }
 
+    /// Asks the page whether the pointer is over something clickable. Never blocks: the answer
+    /// arrives later, and a newer pointer position waits until this query is done.
     private func updateHover() {
-        guard let webView = currentTab?.webView else { return }
-        let point = cssPoint(for: cursor.hotspot, in: webView)
-        cursor.isHoveringInteractive =
-            webView.evaluate(PageScripts.hoverTest(x: Double(point.x), y: Double(point.y))) == "1"
+        guard let tab = currentTab, let webView = tab.webView else { return }
+        let point = contentPoint(for: cursor.hotspot, in: webView)
+        hoverTask = Task { [weak self] in
+            let result = await tab.evaluate(PageScripts.hoverTest(x: point.x, y: point.y, contentWidth: point.width))
+            guard let self else { return }
+            self.hoverTask = nil
+            guard tab === self.currentTab else { return }
+            self.cursor.isHoveringInteractive = result == "1"
+        }
     }
 
     private func performClick() {
         guard let tab = currentTab, let webView = tab.webView else { return }
         cursor.pulse()
-        let point = cssPoint(for: cursor.hotspot, in: webView)
-        guard let json = webView.evaluate(PageScripts.click(x: Double(point.x), y: Double(point.y))),
-            let data = json.data(using: .utf8),
+        let point = contentPoint(for: cursor.hotspot, in: webView)
+        Task {
+            let json = await tab.evaluate(PageScripts.click(x: point.x, y: point.y, contentWidth: point.width))
+            guard tab === currentTab, presentedViewController == nil else { return }
+            handleClickResult(json)
+        }
+    }
+
+    private func handleClickResult(_ json: String?) {
+        guard let json, let data = json.data(using: .utf8),
             let result = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
             let kind = result["kind"] as? String
         else { return }
@@ -634,12 +642,12 @@ final class BrowserViewController: UIViewController {
         alert.addAction(
             UIAlertAction(title: submitTitle, style: .default) { [weak self, weak alert] _ in
                 let text = alert?.textFields?.first?.text ?? ""
-                self?.currentTab?.evaluate(PageScripts.setFocusedValue(text, submit: true))
+                self?.currentTab?.run(PageScripts.setFocusedValue(text, submit: true))
             })
         alert.addAction(
             UIAlertAction(title: "Done", style: .default) { [weak self, weak alert] _ in
                 let text = alert?.textFields?.first?.text ?? ""
-                self?.currentTab?.evaluate(PageScripts.setFocusedValue(text, submit: false))
+                self?.currentTab?.run(PageScripts.setFocusedValue(text, submit: false))
             })
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         present(alert, animated: true)
@@ -674,7 +682,7 @@ final class BrowserViewController: UIViewController {
                 let fields = alert?.textFields ?? []
                 let user = username == nil ? nil : fields.first?.text ?? ""
                 let password = fields.last?.text ?? ""
-                self?.currentTab?.evaluate(PageScripts.setLogin(username: user, password: password, submit: submit))
+                self?.currentTab?.run(PageScripts.setLogin(username: user, password: password, submit: submit))
             }
         }
         alert.addAction(
@@ -691,7 +699,7 @@ final class BrowserViewController: UIViewController {
             let title = index == selected ? "✓  \(option)" : option
             sheet.addAction(
                 UIAlertAction(title: title, style: .default) { [weak self] _ in
-                    self?.currentTab?.evaluate(PageScripts.selectOption(index))
+                    self?.currentTab?.run(PageScripts.selectOption(index))
                 })
         }
         sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
@@ -846,13 +854,16 @@ final class BrowserViewController: UIViewController {
                     dismiss: { [weak self] in self?.dismiss(animated: true) }
                 ))
         case .reader:
-            if !tab.toggleReader() { toast.show("Reader isn't available for this page") }
+            Task {
+                if await !tab.toggleReader() { toast.show("Reader isn't available for this page") }
+            }
         case .playVideo:
-            let videos = tab.playableVideoURLs()
-            if let first = videos.first {
-                playNatively(first)
-            } else {
-                toast.show("No playable video found on this page", duration: 2.4)
+            Task {
+                if let first = await tab.playableVideoURLs().first {
+                    playNatively(first)
+                } else {
+                    toast.show("No playable video found on this page", duration: 2.4)
+                }
             }
         case .zoomIn:
             tab.applyZoom(tab.zoom + 0.15)
@@ -884,10 +895,14 @@ final class BrowserViewController: UIViewController {
     private func presentFind() {
         presentPanel(
             FindBarView(
-                onFind: { [weak self] query in Int(self?.currentTab?.evaluate(PageScripts.find(query)) ?? "") ?? 0 },
-                onStep: { [weak self] delta in self?.currentTab?.evaluate(PageScripts.findStep(delta)) ?? "0/0" },
+                onFind: { [weak self] query in
+                    Int(await self?.currentTab?.evaluate(PageScripts.find(query)) ?? "") ?? 0
+                },
+                onStep: { [weak self] delta in
+                    await self?.currentTab?.evaluate(PageScripts.findStep(delta)) ?? "0/0"
+                },
                 dismiss: { [weak self] in
-                    self?.currentTab?.evaluate(PageScripts.findClear)
+                    self?.currentTab?.run(PageScripts.findClear)
                     self?.dismiss(animated: true)
                 }
             ))
