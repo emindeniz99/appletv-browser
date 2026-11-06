@@ -8,8 +8,9 @@
 
 import Foundation
 
-struct ShelfFavorites: Codable {
-    struct Item: Codable, Equatable {
+/// Nonisolated because the Top Shelf extension reads it outside the main actor.
+nonisolated struct ShelfFavorites: Codable {
+    nonisolated struct Item: Codable, Equatable {
         var title: String
         var url: URL
         /// File name of the tile image in `imageFolder`.

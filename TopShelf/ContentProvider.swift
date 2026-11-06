@@ -2,7 +2,7 @@ import TVServices
 
 /// Apple TV's Top Shelf: when the app is in the top row of the Home Screen, your favourite sites
 /// appear above it, and selecting one opens it in the app. Built from what the app last saved.
-final class ContentProvider: TVTopShelfContentProvider {
+nonisolated final class ContentProvider: TVTopShelfContentProvider {
     override func loadTopShelfContent(completionHandler: @escaping (TVTopShelfContent?) -> Void) {
         completionHandler(content())
     }
