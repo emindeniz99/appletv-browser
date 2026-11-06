@@ -65,8 +65,9 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebView
         let isPrivate = settings.privateBrowsing
         guard
             let view = BrowserWebView(
-                userAgent: settings.userAgentMode.userAgent, startScript: PageScripts.bootstrap,
-                messageName: PageScripts.bridgeName, isPrivate: isPrivate)
+                userAgent: settings.userAgentMode.userAgent, mainFrameScript: PageScripts.bootstrap,
+                allFramesScript: PageScripts.blockVideoFullscreen, messageName: PageScripts.bridgeName,
+                isPrivate: isPrivate)
         else {
             let message =
                 isPrivate

@@ -50,6 +50,26 @@ enum PageScripts {
         })();
         """#
 
+    /// Runs at document start in every frame, embedded players included. tvOS WebKit hands a
+    /// video's full screen to AVPlayerViewController, which refuses it ("the feature is not
+    /// supported"); the page then gets webkitbeginfullscreen and never the end event, and
+    /// believes the video is full screen. Reporting video full screen as unsupported makes
+    /// players hide their full-screen button instead. "Play Video" in the menu plays the video
+    /// in the native player.
+    static let blockVideoFullscreen = #"""
+        (function(){
+          var proto = window.HTMLVideoElement && HTMLVideoElement.prototype;
+          if (!proto || proto.__wbNoFullscreen) { return; }
+          proto.__wbNoFullscreen = true;
+          ['webkitEnterFullscreen', 'webkitEnterFullScreen'].forEach(function(name) {
+            if (name in proto) { proto[name] = function() {}; }
+          });
+          try {
+            Object.defineProperty(proto, 'webkitSupportsFullscreen', {get: function() { return false; }, configurable: true});
+          } catch (err) {}
+        })();
+        """#
+
     /// Returns "1" when the element at page point (x, y), in CSS pixels, is interactive.
     static func hoverTest(x: Double, y: Double) -> String {
         """

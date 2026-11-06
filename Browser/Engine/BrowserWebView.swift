@@ -49,11 +49,12 @@ final class BrowserWebView: UIView {
     /// Key paths of `WKWebView` whose changes the tab shows.
     private static let observedKeyPaths = ["title", "URL", "loading", "estimatedProgress", "canGoBack", "canGoForward"]
 
-    /// `startScript` runs at document start in every main frame; the page posts to
-    /// `window.webkit.messageHandlers[messageName]`. Returns nil when WebKit cannot be loaded,
+    /// `mainFrameScript` runs at document start in every main frame and `allFramesScript` in
+    /// every frame; the page posts to `window.webkit.messageHandlers[messageName]`. Returns nil
+    /// when WebKit cannot be loaded,
     /// and, for a private view, when it cannot get a non-persistent data store: a private page
     /// never falls back to the persistent one.
-    init?(userAgent: String?, startScript: String, messageName: String, isPrivate: Bool) {
+    init?(userAgent: String?, mainFrameScript: String, allFramesScript: String, messageName: String, isPrivate: Bool) {
         guard let configurationClass = WebKitRuntime.configuration, let webViewClass = WebKitRuntime.webView,
             let userScriptClass = WebKitRuntime.userScript
         else { return nil }
@@ -74,7 +75,9 @@ final class BrowserWebView: UIView {
         let userContentController = configuration.userContentController
         // Injection time 0 is WKUserScriptInjectionTimeAtDocumentStart.
         userContentController.addUserScript(
-            userScriptClass.init(source: startScript, injectionTime: 0, forMainFrameOnly: true))
+            userScriptClass.init(source: mainFrameScript, injectionTime: 0, forMainFrameOnly: true))
+        userContentController.addUserScript(
+            userScriptClass.init(source: allFramesScript, injectionTime: 0, forMainFrameOnly: false))
         userContentController.add(coordinator, name: messageName)
         configuration.allowsInlineMediaPlayback = true
         // Clicks are synthesised in the page, so they carry no user gesture; without this a
