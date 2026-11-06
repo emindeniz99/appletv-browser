@@ -26,6 +26,12 @@ xcrun devicectl device install app --device <apple-tv-udid> <path/to/Browser.app
 - The bundle id is `APP_BUNDLE_ID` in `Config/Signing.xcconfig`
   (`local.appletvbrowser`). You can override it in `Config/Local.xcconfig`.
 
+## Strings
+
+UI text is English and lives in `Browser/Resources/Localizable.xcstrings`.
+After adding or changing text in code, run `bash scripts/strings-sync.sh` to
+pull it into the catalog (Xcode does this itself when you build in the IDE).
+
 ## Docs
 
 - [`docs/TARGET.md`](docs/TARGET.md): where the app is headed, layer by layer.

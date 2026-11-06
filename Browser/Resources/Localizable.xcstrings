@@ -1,0 +1,160 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%lld %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld %2$@"
+          }
+        }
+      }
+    },
+    "%lld blocked" : {
+
+    },
+    "%lld%%" : {
+
+    },
+    "About" : {
+
+    },
+    "Block Ads & Trackers" : {
+
+    },
+    "Browsing" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Clear" : {
+
+    },
+    "Clear Cookies & Website Data" : {
+
+    },
+    "Clear History" : {
+
+    },
+    "Clear all browsing history?" : {
+
+    },
+    "Clears cookies, caches, website data and history. Bookmarks are kept." : {
+
+    },
+    "Close Tab" : {
+
+    },
+    "Cursor Speed" : {
+
+    },
+    "Dark Pages" : {
+
+    },
+    "Default Page Zoom" : {
+
+    },
+    "Delete" : {
+
+    },
+    "Done" : {
+
+    },
+    "Engine" : {
+
+    },
+    "Find on Page" : {
+
+    },
+    "Home Page (blank = Start Page)" : {
+
+    },
+    "Move to Front" : {
+
+    },
+    "New Tab" : {
+
+    },
+    "Open Pop-ups in New Tabs" : {
+
+    },
+    "Press and hold a bookmark for more options." : {
+
+    },
+    "Privacy" : {
+
+    },
+    "Private" : {
+
+    },
+    "Private Browsing" : {
+
+    },
+    "Remote Controls Guide" : {
+
+    },
+    "Remove from Start Page" : {
+
+    },
+    "Reopen Closed Tab" : {
+
+    },
+    "Request Websites As" : {
+
+    },
+    "Reset" : {
+
+    },
+    "Reset %@?" : {
+
+    },
+    "Reset Everything" : {
+
+    },
+    "Restore Tabs on Launch" : {
+
+    },
+    "Scroll Speed" : {
+
+    },
+    "Scroll at Screen Edges" : {
+
+    },
+    "Search" : {
+
+    },
+    "Search %@ or enter a website" : {
+
+    },
+    "Search Engine" : {
+
+    },
+    "Search or enter website" : {
+
+    },
+    "Settings" : {
+
+    },
+    "Show on Start Page" : {
+
+    },
+    "Siri Remote" : {
+
+    },
+    "Start Browsing" : {
+
+    },
+    "Sync Bookmarks with iCloud" : {
+
+    },
+    "Trackers on block list" : {
+
+    },
+    "Version" : {
+
+    }
+  },
+  "version" : "1.0"
+}
