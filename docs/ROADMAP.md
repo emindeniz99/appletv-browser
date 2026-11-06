@@ -16,6 +16,8 @@ Every step ends with a launch on the Apple TV (tvOS 27.2) and its own commit.
 
 Follow playground Stack `docs/apple.md`.
 
+- Move from Xcode 27.1 beta 1 to Xcode 27.2 (27B52, released 2026-10-29,
+  Swift 6.4, tvOS 27.2 SDK), or the 27.3 beta, and pin it in `.xcode-version`.
 - Deployment target tvOS 26.0; Swift 6 language mode, default MainActor
   isolation, approachable concurrency; fix what the compiler then reports.
 - Move from XcodeGen to Xcode synchronized folders plus local packages.
@@ -60,6 +62,8 @@ The biggest step. It also fixes the video full-screen crash in the old engine.
 - SwiftUI screens with Liquid Glass from system components only.
 - From Nebula: favorites home grid, themes, more search engines.
 - System text fields everywhere, so dictation and the iPhone keyboard work.
+- Strings in a String Catalog; VoiceOver labels and larger text checked on the
+  TV.
 
 ## 6. Storage
 
@@ -81,5 +85,10 @@ survives. The tvOS 26 path has no device or simulator to run on.
 
 ## Ongoing
 
-Review new Webby and Nebula commits line by line before taking anything from
-them.
+- Review new Webby and Nebula commits line by line before taking anything
+  from them.
+- A fixed list of test pages (video, sign-in, heavy JavaScript, forms) to run
+  on the TV after engine and input changes.
+- An on-device diagnostics log for engine and video failures, read back with
+  `devicectl`.
+- CI waits until hosted runners carry an Xcode with the tvOS 27 SDK.
