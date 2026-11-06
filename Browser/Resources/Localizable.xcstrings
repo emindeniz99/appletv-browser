@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ mode" : {
+
+    },
     "%@ offers no suggestions, so nothing is sent while you type." : {
 
     },
@@ -18,6 +21,9 @@
       }
     },
     "%lld blocked" : {
+
+    },
+    "%lld trackers blocked" : {
 
     },
     "About" : {
@@ -95,6 +101,9 @@
     "Home Page (blank = Start Page)" : {
 
     },
+    "Loading" : {
+
+    },
     "Move to Front" : {
 
     },
@@ -104,10 +113,19 @@
     "New Tab" : {
 
     },
+    "Next Match" : {
+
+    },
+    "Not secure" : {
+
+    },
     "Not supported on this tvOS" : {
 
     },
     "Off" : {
+
+    },
+    "On Start Page" : {
 
     },
     "Open Pop-ups in New Tabs" : {
@@ -120,6 +138,9 @@
 
     },
     "Press and hold a bookmark for more options." : {
+
+    },
+    "Previous Match" : {
 
     },
     "Privacy" : {
@@ -179,6 +200,9 @@
     "Search or enter website" : {
 
     },
+    "Secure" : {
+
+    },
     "Settings" : {
 
     },
@@ -204,6 +228,12 @@
 
     },
     "Suggestions send what you type to %@ as you type. Private tabs never send them." : {
+
+    },
+    "Swipe to move the pointer, click to open what it points at. Play/Pause opens the menu." : {
+
+    },
+    "Swipe to scroll the page. Click to return to the pointer." : {
 
     },
     "Sync Bookmarks with iCloud" : {

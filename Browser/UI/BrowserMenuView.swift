@@ -86,6 +86,8 @@ struct BrowserMenuView: View {
             HStack(spacing: 18) {
                 Image(systemName: state.url?.scheme == "https" ? "lock.fill" : "magnifyingglass")
                     .font(.system(size: 28, weight: .semibold))
+                    .accessibilityLabel("Secure")
+                    .accessibilityHidden(state.url?.scheme != "https")
                 VStack(alignment: .leading, spacing: 4) {
                     Text(state.isStartPage ? "Search or enter website" : state.title)
                         .font(.system(size: 30, weight: .semibold))
@@ -101,6 +103,7 @@ struct BrowserMenuView: View {
                 Image(systemName: "mic.fill")
                     .font(.system(size: 26))
                     .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, 30)
             .padding(.vertical, 20)

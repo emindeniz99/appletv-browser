@@ -78,6 +78,7 @@ struct AddressSearchView: View {
         Button(action: action) {
             HStack(spacing: 24) {
                 Image(systemName: icon).font(.system(size: 28, weight: .semibold)).frame(width: 40)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(.system(size: 30, weight: .medium)).lineLimit(1)
                     if let subtitle {

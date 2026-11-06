@@ -115,6 +115,9 @@ final class BrowserViewController: UIViewController {
         surface.frame = view.bounds
         surface.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         surface.backgroundColor = .clear
+        // The surface holds focus while a page shows, so VoiceOver reads it: the page and mode
+        // from the status capsule, and how the remote drives the pointer.
+        surface.isAccessibilityElement = true
         view.addSubview(surface)
 
         progressBar.translatesAutoresizingMaskIntoConstraints = false
@@ -283,6 +286,12 @@ final class BrowserViewController: UIViewController {
         hud.update(
             url: tab.url, isPrivate: tab.isPrivate, isLoading: tab.isLoading, blocked: tab.blockedCount,
             mode: mode.label)
+        surface.accessibilityLabel = hud.accessibilityLabel
+        surface.accessibilityHint =
+            mode == .cursor
+            ? String(
+                localized: "Swipe to move the pointer, click to open what it points at. Play/Pause opens the menu.")
+            : String(localized: "Swipe to scroll the page. Click to return to the pointer.")
         let key = "\(tab.url?.host ?? "")|\(tab.isLoading)|\(mode)"
         if key != lastHUDKey, !isStartPageVisible {
             lastHUDKey = key

@@ -93,10 +93,12 @@ struct StartPageView: View {
         Button(action: onSearch) {
             HStack(spacing: 24) {
                 Image(systemName: "magnifyingglass").font(.system(size: 34, weight: .semibold))
+                    .accessibilityHidden(true)
                 Text("Search \(settings.searchEngine.name) or enter a website")
                     .font(.system(size: 32, weight: .medium))
                 Spacer()
                 Image(systemName: "mic.fill").font(.system(size: 28)).foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, 40)
             .padding(.vertical, 30)

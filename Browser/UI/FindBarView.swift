@@ -26,8 +26,11 @@ struct FindBarView: View {
                 Image(systemName: "text.magnifyingglass")
                     .font(.system(size: 30, weight: .semibold))
                     .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
                 TextField("Find on Page", text: $text)
                     .focused($fieldFocused)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
                     .onSubmit(search)
                     .frame(width: 720)
                 Text(status)
@@ -41,12 +44,14 @@ struct FindBarView: View {
                     Image(systemName: "chevron.up")
                 }
                 .disabled(!hasMatches)
+                .accessibilityLabel("Previous Match")
                 Button {
                     step(1)
                 } label: {
                     Image(systemName: "chevron.down")
                 }
                 .disabled(!hasMatches)
+                .accessibilityLabel("Next Match")
                 Button("Done", action: dismiss)
             }
             .padding(.horizontal, 40)

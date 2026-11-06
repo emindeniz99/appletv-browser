@@ -116,6 +116,8 @@ final class StatusHUDView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         isUserInteractionEnabled = false
+        isAccessibilityElement = true
+        accessibilityTraits = .staticText
         layer.cornerRadius = 30
         layer.cornerCurve = .continuous
         clipsToBounds = true
@@ -187,6 +189,15 @@ final class StatusHUDView: UIView {
         blockedLabel.isHidden = blocked == 0
         blockedLabel.text = "\(blocked)"
         modeLabel.text = mode
+        // One sentence for VoiceOver instead of separate icons and numbers.
+        var parts: [String] = []
+        if isPrivate { parts.append(String(localized: "Private Tab")) }
+        parts.append(hostLabel.text ?? "")
+        if url != nil { parts.append(secure ? String(localized: "Secure") : String(localized: "Not secure")) }
+        if isLoading { parts.append(String(localized: "Loading")) }
+        if blocked > 0 { parts.append(String(localized: "\(blocked) trackers blocked")) }
+        parts.append(String(localized: "\(mode) mode"))
+        accessibilityLabel = parts.joined(separator: ", ")
     }
 
     func flash(for duration: TimeInterval = 3.0, keepVisible: Bool = false) {
@@ -275,6 +286,10 @@ final class ToastView: UIView {
 
     func show(_ text: String, duration: TimeInterval = 1.6) {
         label.text = text
+        // The toast never takes focus, so VoiceOver hears it as an announcement.
+        if UIAccessibility.isVoiceOverRunning {
+            UIAccessibility.post(notification: .announcement, argument: text)
+        }
         hideWorkItem?.cancel()
         transform = CGAffineTransform(scaleX: 0.92, y: 0.92)
         UIView.animate(withDuration: 0.25, delay: 0, usingSpringWithDamping: 0.8, initialSpringVelocity: 0.5) {

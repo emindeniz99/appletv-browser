@@ -84,12 +84,13 @@ private struct TabCard: View {
                 ZStack {
                     Color.black
                     if let snapshot = tab.snapshot, tab.url != nil {
-                        Image(uiImage: snapshot).resizable().scaledToFill()
+                        Image(uiImage: snapshot).resizable().scaledToFill().accessibilityHidden(true)
                     } else if let url = tab.url {
                         FaviconView(url: url, size: 90, allowsNetwork: !tab.isPrivate)
                     } else {
                         Image(systemName: tab.isPrivate ? "eye.slash.fill" : "house.fill")
                             .font(.system(size: 60)).foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
                     }
                     // Private cards sit a few shades darker, with a purple wash.
                     if tab.isPrivate {
@@ -113,6 +114,7 @@ private struct TabCard: View {
             }
         }
         .buttonStyle(.card)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

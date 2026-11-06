@@ -62,6 +62,8 @@ struct FaviconView: View {
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+        // Always shown next to the site's name, so VoiceOver skips the icon and its monogram.
+        .accessibilityHidden(true)
         .task(id: url) {
             icon = FaviconStore.shared.cachedImage(for: url)
             if icon == nil { icon = await FaviconStore.shared.image(for: url, allowsNetwork: allowsNetwork) }
@@ -86,6 +88,7 @@ struct SiteTile: View {
                     .overlay(alignment: .topTrailing) {
                         if let badge {
                             Image(systemName: badge)
+                                .accessibilityLabel("On Start Page")
                                 .font(.system(size: 22, weight: .bold))
                                 .foregroundStyle(.yellow)
                                 .padding(6)
@@ -148,6 +151,7 @@ private struct ChromeButtonLabel: View {
     var body: some View {
         VStack(spacing: 10) {
             Image(systemName: systemImage)
+                .accessibilityHidden(true)
                 .font(.system(size: 38, weight: .semibold))
                 .foregroundStyle(isFocused ? Color.black : (isOn ? Theme.accent : tint))
                 .frame(height: 46)
