@@ -3,6 +3,7 @@
 //  Browser
 //
 
+import BrowserCore
 import SwiftUI
 
 struct SettingsView: View {

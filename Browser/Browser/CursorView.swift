@@ -6,6 +6,7 @@
 //  hovers over something clickable.
 //
 
+import BrowserCore
 import UIKit
 
 final class CursorView: UIView {

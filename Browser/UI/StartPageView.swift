@@ -5,6 +5,7 @@
 //  Native start page: instant to show, fully focus-engine driven.
 //
 
+import BrowserCore
 import SwiftUI
 
 struct StartPageView: View {

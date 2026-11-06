@@ -6,9 +6,15 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		BA4F007B416760DB2FC7A039 /* BrowserCore in Frameworks */ = {isa = PBXBuildFile; productRef = A2839A20BF1470D74B89976E /* BrowserCore */; };
+		BB0ED3AB4C613944A9AEE7A8 /* BrowserCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9A30EC32F7417A40732A2C36 /* BrowserCore */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		2F4859C039F545B7AB0514B3 /* App.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>"; };
 		6E4D251D8ED5A9F1E05F3C33 /* Browser.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Browser.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C5F77DDC244D53DC7E66FEF8 /* BrowserCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = BrowserCore; path = Packages/BrowserCore; sourceTree = SOURCE_ROOT; };
 		F62AAD27254127EDD334C813 /* TopShelf.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = TopShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -65,6 +71,25 @@
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
+/* Begin PBXFrameworksBuildPhase section */
+		16A11B207EB48386B78F200D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BB0ED3AB4C613944A9AEE7A8 /* BrowserCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E50B6681570CA00E912C30C3 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BA4F007B416760DB2FC7A039 /* BrowserCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
 /* Begin PBXGroup section */
 		9145051B0000A7B6999EB74A /* Config */ = {
 			isa = PBXGroup;
@@ -88,10 +113,19 @@
 			children = (
 				082F8EB2DC303FBECAB5B091 /* Browser */,
 				9145051B0000A7B6999EB74A /* Config */,
+				E44FE9E9138B04A52A3766CA /* Packages */,
 				ACE3C6BE5B518925BF61134E /* Shared */,
 				E01649ED71295DB8E7B9B144 /* TopShelf */,
 				989CB76F0E5AFC0D7377F6D7 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		E44FE9E9138B04A52A3766CA /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				C5F77DDC244D53DC7E66FEF8 /* BrowserCore */,
+			);
+			path = Packages;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -103,6 +137,7 @@
 			buildPhases = (
 				17936A6276A7FFEBC4B8CC68 /* Sources */,
 				F6D76AC73A10A20272326755 /* Resources */,
+				E50B6681570CA00E912C30C3 /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -114,6 +149,7 @@
 			);
 			name = Browser;
 			packageProductDependencies = (
+				A2839A20BF1470D74B89976E /* BrowserCore */,
 			);
 			productName = Browser;
 			productReference = 6E4D251D8ED5A9F1E05F3C33 /* Browser.app */;
@@ -125,6 +161,7 @@
 			buildPhases = (
 				0FADBB613A98C62E1F6A6939 /* Sources */,
 				1EF03E606CD6F531CE8FF731 /* Resources */,
+				16A11B207EB48386B78F200D /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -136,6 +173,7 @@
 			);
 			name = TopShelf;
 			packageProductDependencies = (
+				9A30EC32F7417A40732A2C36 /* BrowserCore */,
 			);
 			productName = TopShelf;
 			productReference = F62AAD27254127EDD334C813 /* TopShelf.appex */;
@@ -169,6 +207,9 @@
 			);
 			mainGroup = C5BA61127B724D31647B3F5C;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				10568893F67E6D36E04792D2 /* XCLocalSwiftPackageReference "Packages/BrowserCore" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 989CB76F0E5AFC0D7377F6D7 /* Products */;
 			projectDirPath = "";
@@ -459,6 +500,24 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		10568893F67E6D36E04792D2 /* XCLocalSwiftPackageReference "Packages/BrowserCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/BrowserCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		9A30EC32F7417A40732A2C36 /* BrowserCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = BrowserCore;
+		};
+		A2839A20BF1470D74B89976E /* BrowserCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = BrowserCore;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A39FED864EE78F50C78DB14F /* Project object */;
 }

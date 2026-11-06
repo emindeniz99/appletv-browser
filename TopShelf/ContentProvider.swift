@@ -1,3 +1,4 @@
+import BrowserCore
 import TVServices
 
 /// Apple TV's Top Shelf: when the app is in the top row of the Home Screen, your favourite sites
@@ -18,7 +19,7 @@ nonisolated final class ContentProvider: TVTopShelfContentProvider {
                 item.setImageURL(file, for: .screenScale1x)
                 item.setImageURL(file, for: .screenScale2x)
             }
-            if let link = ShelfFavorites.openLink(for: favorite.url) {
+            if let link = ShelfLink.openLink(for: favorite.url) {
                 item.displayAction = TVTopShelfAction(url: link)
                 item.playAction = TVTopShelfAction(url: link)
             }

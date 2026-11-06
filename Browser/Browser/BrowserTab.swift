@@ -3,6 +3,7 @@
 //  Browser
 //
 
+import BrowserCore
 import Combine
 import UIKit
 

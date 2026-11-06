@@ -6,6 +6,7 @@
 //  from the search engine, your bookmarks and history.
 //
 
+import BrowserCore
 import SwiftUI
 
 struct AddressSearchView: View {

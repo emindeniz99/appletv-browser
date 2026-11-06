@@ -5,6 +5,7 @@
 //  Tab switcher, bookmarks and history panels.
 //
 
+import BrowserCore
 import SwiftUI
 
 // MARK: - Tabs

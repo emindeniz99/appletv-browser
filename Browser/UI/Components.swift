@@ -5,6 +5,7 @@
 //  Shared SwiftUI building blocks for the 10-foot UI.
 //
 
+import BrowserCore
 import SwiftUI
 
 enum Theme {

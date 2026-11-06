@@ -3,37 +3,9 @@
 //  Browser
 //
 
+import BrowserCore
 import Combine
 import Foundation
-
-enum SearchEngine: String, CaseIterable, Identifiable, Codable {
-    case google, duckDuckGo, bing, brave, ecosia
-
-    var id: String { rawValue }
-
-    var name: String {
-        switch self {
-        case .google: return "Google"
-        case .duckDuckGo: return "DuckDuckGo"
-        case .bing: return "Bing"
-        case .brave: return "Brave Search"
-        case .ecosia: return "Ecosia"
-        }
-    }
-
-    func searchURL(for query: String) -> URL {
-        let q = query.addingPercentEncoding(withAllowedCharacters: .browserQueryAllowed) ?? query
-        let string: String
-        switch self {
-        case .google: string = "https://www.google.com/search?q=\(q)"
-        case .duckDuckGo: string = "https://duckduckgo.com/?q=\(q)"
-        case .bing: string = "https://www.bing.com/search?q=\(q)"
-        case .brave: string = "https://search.brave.com/search?q=\(q)"
-        case .ecosia: string = "https://www.ecosia.org/search?q=\(q)"
-        }
-        return URL(string: string) ?? URL(string: "https://duckduckgo.com")!
-    }
-}
 
 enum UserAgentMode: String, CaseIterable, Identifiable, Codable {
     case desktop, iPad, iPhone, appleTV
@@ -196,56 +168,5 @@ final class BrowserSettings: ObservableObject {
         let trimmed = homePage.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         return URLResolver.url(from: trimmed, engine: searchEngine)
-    }
-}
-
-extension CharacterSet {
-    static let browserQueryAllowed: CharacterSet = {
-        var set = CharacterSet.urlQueryAllowed
-        set.remove(charactersIn: "&+=?#")
-        return set
-    }()
-}
-
-enum URLResolver {
-    /// Turns whatever the user typed into a URL: a full URL, a bare domain, or a search.
-    static func url(from input: String, engine: SearchEngine) -> URL {
-        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        if text.isEmpty { return engine.searchURL(for: "") }
-
-        if let url = URL(string: text), let scheme = url.scheme?.lowercased(),
-            ["http", "https", "about", "data", "file"].contains(scheme)
-        {
-            return url
-        }
-
-        if !text.contains(" "), looksLikeHost(text) {
-            let prefix = text.hasPrefix("localhost") || isIPAddress(text) ? "http://" : "https://"
-            if let url = URL(string: prefix + text) { return url }
-        }
-        return engine.searchURL(for: text)
-    }
-
-    private static func looksLikeHost(_ text: String) -> Bool {
-        let hostPart = text.split(separator: "/", maxSplits: 1).first.map(String.init) ?? text
-        if hostPart.hasPrefix("localhost") { return true }
-        if isIPAddress(text) { return true }
-        let host = hostPart.split(separator: ":").first.map(String.init) ?? hostPart
-        let labels = host.split(separator: ".")
-        guard labels.count >= 2, let tld = labels.last, tld.count >= 2 else { return false }
-        return tld.allSatisfy { $0.isLetter } && labels.allSatisfy { !$0.isEmpty }
-    }
-
-    private static func isIPAddress(_ text: String) -> Bool {
-        let hostPart = text.split(separator: "/").first.map(String.init) ?? text
-        let host = hostPart.split(separator: ":").first.map(String.init) ?? hostPart
-        let parts = host.split(separator: ".")
-        return parts.count == 4 && parts.allSatisfy { Int($0).map { (0...255).contains($0) } ?? false }
-    }
-
-    /// A short, human-friendly host for display (drops "www.").
-    static func displayHost(_ url: URL?) -> String {
-        guard let host = url?.host else { return url?.absoluteString ?? "" }
-        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
     }
 }

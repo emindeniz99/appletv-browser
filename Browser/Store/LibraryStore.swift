@@ -8,6 +8,7 @@
 //  them last wins.
 //
 
+import BrowserCore
 import Combine
 import Foundation
 
@@ -248,18 +249,5 @@ final class LibraryStore: ObservableObject {
         ("Weather", "https://weather.com"),
     ].compactMap { title, string in
         URL(string: string).map { Bookmark(title: title, url: $0, isFavorite: true) }
-    }
-}
-
-extension URL {
-    /// Scheme- and trailing-slash-insensitive key for de-duplicating URLs.
-    var normalizedForComparison: String {
-        var string = absoluteString.lowercased()
-        for prefix in ["https://", "http://"] where string.hasPrefix(prefix) {
-            string.removeFirst(prefix.count)
-        }
-        if string.hasPrefix("www.") { string.removeFirst(4) }
-        while string.hasSuffix("/") { string.removeLast() }
-        return string
     }
 }

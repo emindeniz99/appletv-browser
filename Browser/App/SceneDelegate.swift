@@ -3,6 +3,7 @@
 //  Browser
 //
 
+import BrowserCore
 import UIKit
 
 /// tvOS 26+ SDK builds must use the UIScene life cycle or they exit at launch.
@@ -33,7 +34,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     private func open(_ contexts: Set<UIOpenURLContext>) {
         guard let url = contexts.first?.url,
-            let target = ShelfFavorites.target(of: url),
+            let target = ShelfLink.target(of: url),
             let browser = window?.rootViewController as? BrowserViewController
         else { return }
         browser.open(target)

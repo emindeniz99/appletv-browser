@@ -6,6 +6,7 @@
 //  shared app group and tells tvOS the shelf changed.
 //
 
+import BrowserCore
 import Combine
 import SwiftUI
 import TVServices

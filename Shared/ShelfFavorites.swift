@@ -36,28 +36,4 @@ nonisolated struct ShelfFavorites: Codable {
         guard let data = try? JSONEncoder().encode(self) else { return }
         UserDefaults(suiteName: Self.groupID)?.set(data, forKey: Self.key)
     }
-
-    // MARK: Deep links
-
-    /// The app's own URL scheme, used by Top Shelf items to open a site in the app.
-    static let urlScheme = "appletvbrowser"
-
-    static func openLink(for url: URL) -> URL? {
-        var components = URLComponents()
-        components.scheme = urlScheme
-        components.host = "open"
-        components.queryItems = [URLQueryItem(name: "url", value: url.absoluteString)]
-        return components.url
-    }
-
-    /// The website a `appletvbrowser://open?url=…` link points at.
-    static func target(of link: URL) -> URL? {
-        guard link.scheme == urlScheme, link.host == "open",
-            let value = URLComponents(url: link, resolvingAgainstBaseURL: false)?
-                .queryItems?.first(where: { $0.name == "url" })?.value,
-            let url = URL(string: value), let scheme = url.scheme?.lowercased(),
-            scheme == "http" || scheme == "https"
-        else { return nil }
-        return url
-    }
 }

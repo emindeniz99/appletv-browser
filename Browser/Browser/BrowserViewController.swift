@@ -15,6 +15,7 @@
 //
 
 import AVKit
+import BrowserCore
 import Combine
 import SwiftUI
 import UIKit

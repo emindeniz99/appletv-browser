@@ -1,5 +1,7 @@
-# Xcode
+# Xcode and SwiftPM
 xcuserdata/
+.build/
+.swiftpm/
 DerivedData/
 build/
 *.ipa
