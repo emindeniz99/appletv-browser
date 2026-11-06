@@ -102,7 +102,9 @@ struct StartPageView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 40) {
                     ForEach(items) { item in
-                        SiteTile(title: item.title, url: item.url) { onOpen(item.url) }
+                        SiteTile(title: item.title, url: item.url, allowsNetwork: !settings.privateBrowsing) {
+                            onOpen(item.url)
+                        }
                     }
                 }
                 .padding(.vertical, 30)

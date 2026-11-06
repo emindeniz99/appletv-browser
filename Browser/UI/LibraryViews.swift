@@ -76,7 +76,7 @@ private struct TabCard: View {
                     if let snapshot = tab.snapshot, tab.url != nil {
                         Image(uiImage: snapshot).resizable().scaledToFill()
                     } else if let url = tab.url {
-                        FaviconView(url: url, size: 90)
+                        FaviconView(url: url, size: 90, allowsNetwork: !BrowserSettings.shared.privateBrowsing)
                     } else {
                         Image(systemName: "house.fill").font(.system(size: 60)).foregroundStyle(.secondary)
                     }

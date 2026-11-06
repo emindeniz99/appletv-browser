@@ -354,6 +354,22 @@ enum PageScripts {
         })();
         """#
 
+    /// The page's `<link rel="icon">` and `<link rel="apple-touch-icon">` elements as JSON
+    /// (`DeclaredIcon` in BrowserCore). `href` comes back resolved against the page.
+    static let declaredIcons = #"""
+        (function(){
+          var out = [];
+          var links = document.querySelectorAll('link[rel][href]');
+          for (var i = 0; i < links.length && out.length < 20; i++) {
+            var l = links[i];
+            var rel = (l.getAttribute('rel') || '').toLowerCase();
+            if (rel.split(/\s+/).indexOf('icon') < 0 && rel.indexOf('apple-touch-icon') < 0) { continue; }
+            out.push({href: l.href, rel: rel, sizes: l.getAttribute('sizes') || '', type: l.getAttribute('type') || ''});
+          }
+          return JSON.stringify(out);
+        })();
+        """#
+
     /// A lightweight "readability" pass: picks the densest text container and returns clean HTML.
     static let extractArticle = #"""
         (function(){

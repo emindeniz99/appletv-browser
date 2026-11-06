@@ -41,7 +41,7 @@ final class TopShelfPublisher {
                 let name = Self.fileName(for: item.url)
                 let file = folder.appendingPathComponent(name)
                 if !FileManager.default.fileExists(atPath: file.path) {
-                    let icon = await Self.favicon(for: item.url)
+                    let icon = await FaviconStore.shared.image(for: item.url, allowsNetwork: true)
                     guard !Task.isCancelled else { return }
                     if let png = self?.renderTile(for: item.url, icon: icon) { try? png.write(to: file) }
                 }
@@ -59,18 +59,6 @@ final class TopShelfPublisher {
         let renderer = ImageRenderer(content: ShelfTile(host: URLResolver.displayHost(url), icon: icon))
         renderer.scale = 1
         return renderer.uiImage?.pngData()
-    }
-
-    private static func favicon(for url: URL) async -> UIImage? {
-        guard let host = url.host,
-            let iconURL = URL(string: "https://www.google.com/s2/favicons?domain=\(host)&sz=256")
-        else { return nil }
-        var request = URLRequest(url: iconURL)
-        request.timeoutInterval = 5
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
-            (response as? HTTPURLResponse)?.statusCode == 200
-        else { return nil }
-        return UIImage(data: data)
     }
 
     /// Stable per site, so tiles are only rendered once.

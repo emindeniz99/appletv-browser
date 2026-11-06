@@ -175,6 +175,7 @@ struct ControlsGuideView: View {
 enum DataCleaner {
     static func clearWebsiteData() async {
         await WebsiteData.clearAll()
+        await FaviconStore.shared.removeAll()
         // The app's own requests (search suggestions, favicons) use the shared URL session.
         HTTPCookieStorage.shared.removeCookies(since: .distantPast)
         URLCache.shared.removeAllCachedResponses()

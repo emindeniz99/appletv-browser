@@ -27,17 +27,17 @@ enum Theme {
     }
 }
 
-/// Site icon fetched from a favicon service with a coloured monogram fallback.
+/// A site's icon (from FaviconStore) on white, over a coloured monogram that shows until the
+/// icon arrives or when the site has none.
 struct FaviconView: View {
     let url: URL
     var size: CGFloat = 96
+    /// False for private tabs: only an icon already in the cache is shown.
+    var allowsNetwork = true
+
+    @State private var icon: UIImage?
 
     private var host: String { URLResolver.displayHost(url) }
-
-    private var iconURL: URL? {
-        guard let host = url.host else { return nil }
-        return URL(string: "https://www.google.com/s2/favicons?domain=\(host)&sz=128")
-    }
 
     var body: some View {
         ZStack {
@@ -46,17 +46,19 @@ struct FaviconView: View {
             Text(String(host.first ?? "W").uppercased())
                 .font(.system(size: size * 0.48, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
-            AsyncImage(url: iconURL) { phase in
-                if case .success(let image) = phase {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).fill(.white)
-                        image.resizable().interpolation(.high).scaledToFit().padding(size * 0.18)
-                    }
+            if let icon {
+                ZStack {
+                    RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).fill(.white)
+                    Image(uiImage: icon).resizable().interpolation(.high).scaledToFit().padding(size * 0.18)
                 }
             }
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+        .task(id: url) {
+            icon = FaviconStore.shared.cachedImage(for: url)
+            if icon == nil { icon = await FaviconStore.shared.image(for: url, allowsNetwork: allowsNetwork) }
+        }
     }
 }
 
@@ -65,12 +67,13 @@ struct SiteTile: View {
     let title: String
     let url: URL
     var badge: String? = nil
+    var allowsNetwork = true
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             VStack(spacing: 18) {
-                FaviconView(url: url, size: 110)
+                FaviconView(url: url, size: 110, allowsNetwork: allowsNetwork)
                     .overlay(alignment: .topTrailing) {
                         if let badge {
                             Image(systemName: badge)

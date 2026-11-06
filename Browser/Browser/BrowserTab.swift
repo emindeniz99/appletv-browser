@@ -231,6 +231,16 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebView
         return true
     }
 
+    /// Reads the icons the page declares and lets FaviconStore fetch the site's icon if it has
+    /// none yet. Never called for a private web view.
+    private func fetchSiteIcon(for url: URL) {
+        Task {
+            let json = await evaluate(PageScripts.declaredIcons)
+            let icons = json.flatMap { try? JSONDecoder().decode([DeclaredIcon].self, from: Data($0.utf8)) } ?? []
+            FaviconStore.shared.pageDidLoad(url, declaredIcon: FaviconSource.bestDeclaredIcon(icons, pageURL: url))
+        }
+    }
+
     func playableVideoURLs() async -> [URL] {
         guard let json = await evaluate(PageScripts.findVideos),
             let data = json.data(using: .utf8),
@@ -298,6 +308,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebView
         if !settings.privateBrowsing, !isReaderActive, let url {
             library.recordVisit(title: title, url: url)
         }
+        if !webView.isPrivate, !isReaderActive, let url { fetchSiteIcon(for: url) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.captureSnapshot() }
     }
 
