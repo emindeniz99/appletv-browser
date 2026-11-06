@@ -11,22 +11,18 @@ Every step ends with a launch on the Apple TV (tvOS 27.2) and its own commit.
 - UIScene lifecycle, so it launches on tvOS 26+ SDK builds.
 - Renamed to Web Browser, with the name only in `Config/App.xcconfig`; new
   globe-and-pointer icon from `scripts/icon/render.swift`.
-- Step 1, part one: tvOS 26 floor, Swift 6 mode with MainActor defaults
+- Step 1, toolchain: tvOS 26 floor, Swift 6 mode with MainActor defaults
   (`5a6bbaa`), English String Catalog with `scripts/strings-sync.sh`
-  (`a06d94a`), swift-format config and one formatting pass (`afe5318`).
-
-## 1. Toolchain
-
-Follow playground Stack `docs/apple.md`.
-
-- Move from Xcode 27.1 beta 1 to Xcode 27.2 (27B52, released 2026-10-29,
-  Swift 6.4, tvOS 27.2 SDK), or the 27.3 beta, and pin it in `.xcode-version`.
-- Deployment target tvOS 26.0; Swift 6 language mode, default MainActor
-  isolation, approachable concurrency; fix what the compiler then reports.
-- Move from XcodeGen to Xcode synchronized folders plus local packages.
-- swift-format config and lint, `.xcode-version`, Swift Testing target with
-  first tests (URL resolution, settings, tab session). Check that it runs for
-  tvOS.
+  (`a06d94a`), swift-format config and one formatting pass (`afe5318`),
+  Xcode 27.2 pinned in `.xcode-version` (`711ed51`), committed Xcode project
+  with synchronized folders instead of XcodeGen (`1df90f9`), Top Shelf
+  extension building again under MainActor defaults (`f31391d`), local
+  package `Packages/BrowserCore` for URL and search logic (`1cf193c`) and its
+  first Swift Testing tests (`6556081`). The tests pass on macOS and in the
+  tvOS 27.2 simulator. Still open: the launch on the TV (it was off; the
+  simulator launch and a signed Release device build pass), and tests for
+  settings and the tab session, which wait until those leave UIKit and
+  Combine in steps 2 and 5.
 
 ## 2. Engine: UIWebView to WKWebView
 
@@ -87,8 +83,9 @@ The biggest step. It also fixes the video full-screen crash in the old engine.
 ## Open checks
 
 Each needs a probe on the TV before we rely on it: `WKContentRuleListStore`,
-Picture in Picture, site-bound AutoFill, Swift Testing on tvOS, what storage
-survives. The tvOS 26 path has no device or simulator to run on.
+Picture in Picture, site-bound AutoFill, Swift Testing on the TV itself (it
+passes in the simulator), what storage survives. The tvOS 26 path has no
+device or simulator to run on.
 
 ## Ongoing
 

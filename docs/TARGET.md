@@ -45,7 +45,7 @@ TV before we depend on it.
 | | Injected JavaScript blocker | old | works anywhere | fallback |
 | Top Shelf | `TVTopShelfContentProvider` extension | current | needs an App Group, so an explicit App ID | **later** (owner, 2026-11-06); only Webby has one |
 | Phone remote | Nebula Remote on Network.framework | current | unauthenticated, cleartext | off by default; pairing code if we keep it |
-| Tests | Swift Testing (`@Test`) | new | tvOS support unconfirmed | probe, XCTest as fallback |
+| Tests | Swift Testing (`@Test`) | new | runs in the tvOS 27.2 simulator; not yet tried on the TV | **pick** |
 | | XCTest | old | | fallback |
 | Toolchain | Xcode 27.1, tvOS 27.0 SDK, Swift 6.4 compiler, Swift 6 language mode | new | newest installed here (2026-11-06) | **pick** |
 | Concurrency defaults | `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` + approachable concurrency (Swift 6.2+) | new | UI code is main-actor by default; background work opts out explicitly | **pick** |

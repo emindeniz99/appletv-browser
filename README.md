@@ -37,6 +37,9 @@ and its Swift Testing tests run on the Mac:
 swift test --package-path Packages/BrowserCore
 ```
 
+They also run in a tvOS simulator: from `Packages/BrowserCore`, run
+`xcodebuild test -scheme BrowserCore -destination 'platform=tvOS Simulator,id=<sim-udid>'`.
+
 ## Names
 
 - The name shown on the TV is `APP_DISPLAY_NAME` in `Config/App.xcconfig`.
