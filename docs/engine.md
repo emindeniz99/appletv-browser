@@ -93,25 +93,26 @@ before `elementFromPoint`.
 
 Normal tabs use WebKit's default persistent store.
 
-Private Browsing (a global setting inherited from Webby) uses one shared
-`nonPersistentDataStore` (`Browser/Engine/WebsiteData.swift`, after
-nebula-browser `3d45067`):
+Private tabs use one shared `nonPersistentDataStore`
+(`Browser/Engine/WebsiteData.swift`, after nebula-browser `3d45067`):
 
 - The store goes on the configuration before the web view exists, and every
   private web view shares it, so a sign-in carries from one private tab to the
   next.
-- When the last private web view goes away, the app drops the store. The next
-  private tab starts empty.
+- When the last private tab closes, the app drops the store. The next
+  private tab starts empty. A suspended private tab loses only its web view;
+  the store stays for it.
 - It fails closed. If WebKit has no non-persistent store, the configuration
   cannot take one, or the new web view reports a persistent store, the tab gets
   no web view and shows a message.
-- Turning Private Browsing on or off rebuilds every tab's web view in the
-  matching store.
+- A tab is private from the moment it opens and stays so; links it opens in
+  a new tab are private too.
 
 Clear Cookies & Website Data removes every data type from the persistent store
-(and from the private store while it exists) through `WKWebsiteDataStore`. It
-also clears the cookies and cache of the app's own requests (suggestions,
-favicons). The app keeps no copy of cookies in `UserDefaults`.
+through `WKWebsiteDataStore`, empties the site icon cache and resets the app's
+own sessions. It leaves the private store alone. The app keeps no copy of
+cookies in `UserDefaults`. [`privacy.md`](privacy.md) lists every request the
+app makes outside WebKit and what a private tab changes.
 
 ## Content blocking
 
@@ -157,7 +158,7 @@ On the `WebBrowser-Testbed` simulator (Apple TV 4K 2nd gen, tvOS 27.2, runtime
   `<head>` script opened a new tab.
 - Private pages got an ephemeral WebKit session (ID 9223372036854775810), never
   saw normal cookies or storage, shared a cookie between two private tabs, and
-  started empty after a relaunch or after Private Browsing went off and on.
+  started empty after a relaunch or after the last private tab closed.
   Clearing website data emptied the persistent store.
 - The block list compiled and blocked googletagmanager.com and
   google-analytics.com loads from a local page, in normal and private tabs.

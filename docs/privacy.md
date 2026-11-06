@@ -1,0 +1,107 @@
+# Privacy
+
+What WB sends on its own, what it keeps, and what a private tab changes.
+Pages load in WebKit; everything below happens outside the page.
+
+## Requests the app makes itself
+
+Pages make their own requests through WebKit. Apart from those, the app
+sends exactly these, all from ephemeral `URLSession`s with no cookie
+storage, no URL cache and no credential storage
+(`Browser/Store/AppSession.swift`):
+
+| Request | When | Goes to | Private tab |
+| --- | --- | --- | --- |
+| Search suggestions | You turned on Settings > Search Suggestions (off by default) and typed two or more characters that are not an address | The chosen engine only: `suggestqueries.google.com`, `duckduckgo.com/ac`, `www.bing.com/osjson.aspx`, `search.brave.com/api/suggest` or `ac.ecosia.org/autocomplete` | never |
+| Site icons | A tile, tab card, history row or Top Shelf tile needs an icon the cache lacks, or a normal tab finishes loading a site with no cached icon | The site itself: the icon the page declares (Apple touch icon first; it can sit on the site's CDN), then `/apple-touch-icon.png`, then `/favicon.ico` on the page's origin. Never over http for an https page | never fetched; icons already in the cache still show |
+| Video for Play Video | You choose Play Video in the menu | The video URL the page lists, through AVPlayer outside WebKit's data stores | same, on your action |
+| Bookmark sync | Settings > Sync Bookmarks with iCloud is on | Apple's iCloud key-value store; it needs an iCloud entitlement the wildcard profile lacks, so today nothing syncs | no difference: bookmarks are the only data it carries |
+
+Each suggestion and icon request opts out of cookies, so a site cannot tie
+it to your signed-in session. The suggestion endpoints all answer in the
+OpenSearch format; Ecosia's answers come from Bing.
+
+The ad and tracker block list compiles on the TV and fetches nothing.
+WebKit's own defaults, such as its fraudulent-website warning, stay as
+WebKit ships them; we have not measured what they send on tvOS.
+
+## What stays on the TV
+
+| What | Where | Cleared by |
+| --- | --- | --- |
+| Cookies, cache, local storage, IndexedDB of normal tabs | WebKit's persistent store (`Library/WebKit`, `Caches/<bundle id>/WebKit`) | Clear Cookies & Website Data |
+| Site icons | `Caches/Favicons`, one PNG per site, hashed file names, at most 200 | Clear Cookies & Website Data |
+| History, bookmarks, settings, per-site zoom, saved tabs | `UserDefaults` | Clear History; Reset Everything keeps bookmarks |
+| Top Shelf tiles | the app group folder (unused until Top Shelf has an App ID) | removing the favourite |
+
+Clear Cookies & Website Data also resets the ephemeral sessions and deletes
+what older Webby builds left: the shared session's cookies and cache, its
+`HSTS.plist` host list, and Webby's `BrowserCache` folder.
+
+## Private tabs
+
+Open one with Private Tab in the menu or on the start page, or New Private
+Tab in the tab overview. A link a private tab opens in a new tab stays
+private. A purple Private pill marks the tab in the status capsule (which
+turns purple), the menu header, its start page and its card.
+
+- All private tabs share one non-persistent WebKit store, so a sign-in
+  carries between them. When the last private tab closes, the app drops the
+  store and the next private tab starts empty. If WebKit cannot give a
+  non-persistent store, the tab shows a message and loads nothing.
+- A private tab writes no history, per-site zoom or site icon, never enters
+  Recently Closed, and is left out of the saved session.
+- It sends no suggestions and fetches no icons.
+- Top Shelf links never open in a private tab.
+- Clear Cookies & Website Data leaves the private store alone: it lives in
+  memory and ends with the last private tab.
+
+Bookmarking a page from a private tab is your explicit choice: the bookmark
+behaves like any other, including Top Shelf and iCloud.
+
+The old global Private Browsing setting is gone. A TV that had it on opens
+its first tab as a private one after the update, once.
+
+## Sign-in prompts and AutoFill
+
+WebKit draws the page's fields and never gives them focus on tvOS, so
+WebKit's own AutoFill does not run. When you click a text field, WB asks
+for the value in its own prompt and writes it into the page. The prompt
+shows the page's host under the title, with a lock, or a yellow "Not
+Secure" warning on http.
+
+Sign-in fields use the `username`, `password`, `newPassword` and
+`oneTimeCode` content types, so tvOS can offer a login from your iPhone or
+the TV's saved passwords. They also answer UIKit's private
+`_autofillContext` with the page's origin under `_WebViewURL`, the keys
+WebKit uses on iOS. The tvOS 27.2 runtime reads that context from
+`-[UIKBAutofillController autofillContextForInputDelegate:]`; the
+simulator logged the call for both fields. Only the origin goes there,
+never the path or query.
+
+Limits:
+
+- No public tvOS API names a website for a native field. Associated
+  domains cover only the app's own domains, and the web-browser passkey
+  APIs are marked unavailable on tvOS.
+- Whether the TV filters saved logins by that origin needs a test on the
+  Apple TV with an iCloud Keychain account. The simulator has no saved
+  logins.
+- If a tvOS release stops reading the context, the fields keep their
+  content types and AutoFill falls back to logins not matched to the site.
+
+## How we checked
+
+On the `WebBrowser-Testbed` simulator (tvOS 27.2) with a logging HTTP
+server on the Mac and `CFNETWORK_DIAGNOSTICS=3` for the app's own
+requests:
+
+- Typing "weather" sent nothing with suggestions off, nothing in a private
+  tab with them on, and six requests to the chosen engine only, without
+  cookies, with them on.
+- A normal tab fetched the page's declared icon from the page's server
+  with no cookie; a private tab fetched nothing.
+- A private tab did not see a normal tab's cookie, a second private tab saw
+  the first one's, and after both closed a new one saw none.
+- After Clear Cookies & Website Data, a reloaded page sent no cookie and
+  the app fetched the site's icon again.

@@ -65,5 +65,7 @@ and check with `xcrun swift-format lint --recursive Browser Shared TopShelf Pack
 - [`docs/ROADMAP.md`](docs/ROADMAP.md): the order we get there in.
 - [`docs/SOURCES.md`](docs/SOURCES.md): the public repositories we track.
 - [`docs/engine.md`](docs/engine.md): how the app loads and drives WebKit.
+- [`docs/privacy.md`](docs/privacy.md): every request the app makes on its
+  own, what it keeps, and what a private tab changes.
 - [`docs/webby-guide.md`](docs/webby-guide.md): Webby's original guide to how
   the app works.

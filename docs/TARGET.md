@@ -38,7 +38,7 @@ TV before we depend on it.
 | Sync | CloudKit / iCloud key-value store | current | tvOS yes; needs an explicit App ID with the iCloud entitlement | only if we register an App ID |
 | Remote input | UIKit presses and gestures, no `sendEvent:` swizzling | current | the tvOS 26/27 re-entrancy trap lives in swizzled `sendEvent:` | **pick**, remove swizzling where we can |
 | | Game Controller (`GCController`, Siri Remote touch pad) | current | | probe for cursor input |
-| Text entry | Native `UITextField` with `textContentType` | current | Continuity keyboard and iPhone password AutoFill (tvOS 15+) | **pick**, probe AutoFill |
+| Text entry | Native `UITextField` with `textContentType` | current | Continuity keyboard and iPhone password AutoFill (tvOS 15+); sign-in fields also pass the page's origin through UIKit's private `_autofillContext`, which the 27.2 runtime reads ([`privacy.md`](privacy.md)) | **pick**, in use; probe site matching on the TV |
 | Video | AVKit `AVPlayerViewController` with Picture in Picture | current | PiP API on tvOS 14+ | **pick**, probe PiP |
 | | In-page HTML5 video | current | inline playback works in the 27.2 simulator; WebKit's video full screen fails there and is blocked; MSE unproven | fallback |
 | Ad blocking | `WKContentRuleListStore` (compiled rules) | current | not listed for tvOS in Apple's docs; present and blocking in the 27.2 simulator | **pick**, in use; probe on the TV |
@@ -63,9 +63,9 @@ Each source must pass a line-by-line audit before anything comes over.
 | Favorites home grid, themes, 7 search engines | Nebula (code may be copied, with a provenance header) |
 | Native video player with scrubbing and WebVTT subtitles | Nebula (code may be copied) |
 | Cursor and scroll modes, user-agent switch, font size | Webby (have); Nebula for refinements |
-| Private tabs on a non-persistent data store | ours in nebula-browser `3d45067` (ported in step 2 for the Private Browsing setting) |
+| Private tabs on a non-persistent data store | ours in nebula-browser `3d45067` (ported in step 2, per tab since step 3) |
 | Privacy fixes: no capture hook, cookie-timeout guard, Clear Cookies clears the copy, https defaults | ours, port from `tvos-browser` |
-| Privacy fixes for Webby: no Google suggestions or favicons by default, AutoFill bound to the site | ours, from the Webby audit |
+| Privacy fixes for Webby: no Google suggestions or favicons by default, AutoFill bound to the site | ours, from the Webby audit (done in step 3) |
 | Content blocker | Webby (after audit) |
 | Top Shelf (later) | Webby has the only one; needs an App ID |
 | Hold Play/Pause for the native player, "Send Enter", re-entrancy guard for the run-loop pump | ideas from PR #2, rewritten by us |

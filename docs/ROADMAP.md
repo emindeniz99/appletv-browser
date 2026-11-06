@@ -38,17 +38,25 @@ Every step ends with a launch on the Apple TV (tvOS 27.2) and its own commit.
   checks listed in `engine.md`. Deferred: no JavaScript ad-blocking fallback
   (none is needed while the rule list store exists); the private blocked-load
   callback feeds the counter, so a WebKit without it hides the counter;
-  per-tab private mode stays a global setting as in Webby.
-
-## 3. Privacy
-
-- Google stays the default search engine (owner's choice); the other engines
-  remain in Settings.
-- Search suggestions off by default (opt-in) and sent only to the chosen
-  engine; no requests in private tabs.
-- Favicons from the site itself instead of Google.
-- Password AutoFill tied to the page's site.
-- https by default for typed addresses; LAN addresses keep http.
+  per-tab private mode stays a global setting as in Webby (done in step 3).
+- Step 3, privacy (details in [`privacy.md`](privacy.md)): search
+  suggestions off by default, sent only to the chosen engine from an
+  ephemeral session and never from a private tab (`95a1be2`); site icons from
+  the site itself with a small cache in Caches, none for private tabs
+  (`848c124`); private tabs per tab instead of the global setting, with a
+  Private pill and tint, no history, no saved session, and the store dropped
+  with the last private tab (`08ea8fa`); sign-in prompt that shows the page's
+  host and binds its fields to the page's origin for AutoFill (`73caa20`);
+  https for hosts that only start with "localhost" (`fd6f363`); Clear
+  Cookies & Website Data covering the icon cache, the app's sessions and
+  Webby's leftovers (`4a2877c`). Google stays the default engine. All of it
+  ran in the tvOS 27.2 simulator against a logging HTTP server. Still open:
+  the launch on the TV, and on it whether AutoFill offers the logins saved
+  for the page's site. Deferred: the sign-in detection skips fields whose
+  form uses `position: fixed` (it tests `offsetParent`); the Settings panel
+  has no backdrop and is hard to read over a bright page; `.local` hosts get
+  https like any domain; WebKit's fraudulent-website warning keeps its
+  default and is unmeasured.
 
 ## 4. Video and input
 
@@ -85,7 +93,8 @@ Every step ends with a launch on the Apple TV (tvOS 27.2) and its own commit.
 
 Each needs a probe on the TV before we rely on it: `WKContentRuleListStore`
 and its blocked-load callback, the non-persistent data store, Picture in
-Picture, site-bound AutoFill, Swift Testing on the TV itself (it
+Picture, site-bound AutoFill (UIKit reads the context in the simulator; the
+TV must show the site's saved logins), Swift Testing on the TV itself (it
 passes in the simulator), what storage survives. The tvOS 26 path has no
 device or simulator to run on.
 
