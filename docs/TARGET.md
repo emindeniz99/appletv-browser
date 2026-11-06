@@ -1,0 +1,88 @@
+# Target: one tvOS browser, the best choice at every layer
+
+Base: this repo (Webby, MIT, history kept). Floor: tvOS 26, with tvOS 27 features
+behind `if #available(tvOS 27, *)`. Test device: Apple TV 4K (2nd gen) on
+tvOS 27.2; nothing exercises the tvOS 26 path yet. Toolchain and conventions
+follow playground Stack `docs/apple.md`. Sources: [`SOURCES.md`](SOURCES.md).
+
+Status key: **new** = newest Apple API for the job, **current** = supported and
+mainstream, **old** = deprecated or superseded. "Probe" means we test it on the
+TV before we depend on it.
+
+## Layer by layer
+
+| Layer | Options (newest first) | Age | On tvOS | Pick |
+| --- | --- | --- | --- | --- |
+| Web engine | `WebPage` + SwiftUI `WebView` (WWDC25) | new | not in the tvOS SDK; probe whether the runtime has the Swift symbols | experiment only |
+| | `WKWebView`, system WebKit loaded at runtime | current | works on 27.2 (both our builds run it) | **pick** |
+| | `UIWebView` (Webby, AeroTV) | old, deprecated since 2018 | still loads, weaker engine | no |
+| | BrowserEngineKit (Blink/Gecko) | new | `API_UNAVAILABLE(tvos)` in the 27.0 SDK | impossible |
+| | Own engine (Servo, Ladybird) | n/a | no JIT on tvOS, so JavaScript runs slowly | no |
+| Engine bridge | Swift with typed `@objc` protocols that mirror the WebKit API, class found at runtime, object cast to the protocol | new | the compiler emits each call from the declared signature, so no hand-written casts | **pick**; prove one method on the TV first |
+| | Objective-C with hand-written `objc_msgSend` casts (today: `BrowserWebView.m` 1,878 lines, 91 casts in 4 files) | old | one wrong argument type crashes the app | replace |
+| UI | SwiftUI with Liquid Glass (`glassEffect`, `GlassEffectContainer`) | new | tvOS 26+, verified | **pick**, one screen at a time |
+| | UIKit in code | current | what Nebula does today | kept for the web page host until replaced |
+| | Storyboards | old | | no |
+| | TVML / TVMLKit | old | Apple has wound it down | no |
+| State | Observation (`@Observable`) | new | tvOS 17+ | **pick** |
+| | `ObservableObject` / Combine | current | | no |
+| | KVO and delegates | old | | only inside the Obj-C bridge |
+| Concurrency | Swift 6 strict concurrency, async/await | new | | **pick** |
+| | GCD | old | | bridge only |
+| Settings, favorites, history | `NSUserDefaults` | current | persists; Apple staff once put the budget at ~500 KB | **pick**, keep it small |
+| Cookies and logins | Keychain | current | persists | **pick** |
+| | Cookie copy in `NSUserDefaults` (today) | old | eats the 500 KB budget | replace |
+| Site data cache | WebKit store in Caches (today) | current | tvOS can empty Caches at any time | keep, treat as a cache |
+| Bigger local data | SwiftData | new | tvOS 17+, but its file most likely lands in purgeable storage | no |
+| | Core Data | old | | no |
+| Sync | CloudKit / iCloud key-value store | current | tvOS yes; needs an explicit App ID with the iCloud entitlement | only if we register an App ID |
+| Remote input | UIKit presses and gestures, no `sendEvent:` swizzling | current | the tvOS 26/27 re-entrancy trap lives in swizzled `sendEvent:` | **pick**, remove swizzling where we can |
+| | Game Controller (`GCController`, Siri Remote touch pad) | current | | probe for cursor input |
+| Text entry | Native `UITextField` with `textContentType` | current | Continuity keyboard and iPhone password AutoFill (tvOS 15+) | **pick**, probe AutoFill |
+| Video | AVKit `AVPlayerViewController` with Picture in Picture | current | PiP API on tvOS 14+ | **pick**, probe PiP |
+| | In-page HTML5 video | current | MSE support on tvOS WebKit is unproven | fallback |
+| Ad blocking | `WKContentRuleListStore` (compiled rules) | current | not listed for tvOS in Apple's docs | probe at runtime |
+| | Injected JavaScript blocker | old | works anywhere | fallback |
+| Top Shelf | `TVTopShelfContentProvider` extension | current | needs an App Group, so an explicit App ID | **later** (owner, 2026-11-06); only Webby has one |
+| Phone remote | Nebula Remote on Network.framework | current | unauthenticated, cleartext | off by default; pairing code if we keep it |
+| Tests | Swift Testing (`@Test`) | new | tvOS support unconfirmed | probe, XCTest as fallback |
+| | XCTest | old | | fallback |
+| Toolchain | Xcode 27.1, tvOS 27.0 SDK, Swift 6.4 compiler, Swift 6 language mode | new | newest installed here (2026-11-06) | **pick** |
+| Concurrency defaults | `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` + approachable concurrency (Swift 6.2+) | new | UI code is main-actor by default; background work opts out explicitly | **pick** |
+| Liquid Glass placement | Glass from system components only (tab bar, toolbars, sheets); content surfaces stay solid | current Apple HIG | Stack `design.md` rule | **pick** |
+| Deployment target | tvOS 26.0, tvOS 27 APIs behind `#available` | current | adds Apple TV HD and 4K 1st gen; no tvOS 26 device or simulator to test on | **pick** (owner, 2026-11-06) |
+| Project layout | thin app + local Swift packages in Xcode synchronized folders | new | replaces Webby's XcodeGen `project.yml` | **pick** (Stack `apple.md`) |
+
+## Features, pooled from every project
+
+Each source must pass a line-by-line audit before anything comes over.
+
+| Feature | From |
+| --- | --- |
+| Tabs, history, favorites, start page, find in page, reader view, PiP, private mode | Webby (have) |
+| Favorites home grid, themes, 7 search engines | Nebula (code may be copied, with a provenance header) |
+| Native video player with scrubbing and WebVTT subtitles | Nebula (code may be copied) |
+| Cursor and scroll modes, user-agent switch, font size | Webby (have); Nebula for refinements |
+| Private tabs on a non-persistent data store | ours in nebula-browser `3d45067` (port after the WKWebView swap) |
+| Privacy fixes: no capture hook, cookie-timeout guard, Clear Cookies clears the copy, https defaults | ours, port from `tvos-browser` |
+| Privacy fixes for Webby: no Google suggestions or favicons by default, AutoFill bound to the site | ours, from the Webby audit |
+| Content blocker | Webby (after audit) |
+| Top Shelf (later) | Webby has the only one; needs an App ID |
+| Hold Play/Pause for the native player, "Send Enter", re-entrancy guard for the run-loop pump | ideas from PR #2, rewritten by us |
+| Reader mode | new |
+| iPhone password AutoFill into page fields | new, probe first |
+| iCloud sync of favorites and history | new, only with an App ID |
+
+## Open decisions
+
+- ~~Register an explicit App ID?~~ Decided 2026-11-06: stay on the wildcard
+  team profile. iCloud sync and Top Shelf wait until we change that.
+- Keep Nebula Remote (with pairing), or drop it?
+
+## Sources
+
+- Storage limits: Apple Developer Forums thread 16967 (tvOS 9 era, Apple staff).
+- `glassEffect` on tvOS 26+: Apple SwiftUI documentation.
+- `NSUbiquitousKeyValueStore` on tvOS 9+: Apple Foundation documentation.
+- `allowsPictureInPicturePlayback` on tvOS 14+: Apple AVKit documentation.
+- BrowserEngineKit availability: tvOS 27.0 SDK headers on this Mac.
