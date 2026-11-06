@@ -174,6 +174,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     func goForward() { webView?.goForward() }
 
+    /// Pauses the page's audio and video, so a tab that leaves the screen goes quiet.
+    func pauseMedia() {
+        webView?.pauseAllMedia()
+    }
+
     func reload() {
         if isReaderActive, let source = readerSourceURL {
             load(source)

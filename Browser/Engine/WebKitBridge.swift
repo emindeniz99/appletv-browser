@@ -121,6 +121,11 @@ enum WebKitRuntime {
     @objc(takeSnapshotWithConfiguration:completionHandler:)
     func takeSnapshot(
         with configuration: WebKitSnapshotConfiguration?, completionHandler: @escaping (UIImage?, (any Error)?) -> Void)
+
+    /// Pauses every audio and video element in every frame (iOS 15+ in the iOS headers).
+    /// Optional, so a WebKit without it is asked through `respondsToSelector:` first.
+    @objc(pauseAllMediaPlaybackWithCompletionHandler:)
+    optional func pauseAllMediaPlayback(completionHandler: (() -> Void)?)
 }
 
 /// `WKWebViewConfiguration` (WKWebViewConfiguration.h).

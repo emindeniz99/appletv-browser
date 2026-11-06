@@ -55,6 +55,8 @@ final class NativeVideoPlayer: NSObject {
     private var subtitleTask: Task<Void, Never>?
     private let subtitleBackground = UIView()
     private let subtitleLabel = UILabel()
+    /// Pins the subtitle box to the bottom of the picture; raised while the transport bar shows.
+    private var subtitleBottom: NSLayoutConstraint?
     /// Subtitle files come from an ephemeral session: no cookie jar, cache or credentials,
     /// so the only cookies sent are the page's own, set on the request.
     private static let subtitleSession = URLSession(configuration: .browserEphemeral)
@@ -139,9 +141,15 @@ final class NativeVideoPlayer: NSObject {
 // MARK: - Subtitles
 
 extension NativeVideoPlayer {
+    /// Space between the subtitle box and the bottom of the picture: normally, and while the
+    /// transport bar (title, progress bar and times, about 300 points tall on a 1080p screen)
+    /// is up, so the line stays readable above it.
+    private static let subtitleInset: CGFloat = 90
+    private static let subtitleInsetAboveTransportBar: CGFloat = 340
+
     /// A white line on a dark box at the bottom of the picture, sized for reading across a
-    /// room and scaled with the system text size. It sits in the content overlay, under the
-    /// transport bar.
+    /// room and scaled with the system text size. It sits in the content overlay and moves up
+    /// while the transport bar shows.
     private func installSubtitleView() {
         guard let overlay = controller.contentOverlayView else { return }
         subtitleBackground.translatesAutoresizingMaskIntoConstraints = false
@@ -163,9 +171,22 @@ extension NativeVideoPlayer {
             subtitleLabel.leadingAnchor.constraint(equalTo: subtitleBackground.leadingAnchor, constant: 28),
             subtitleLabel.trailingAnchor.constraint(equalTo: subtitleBackground.trailingAnchor, constant: -28),
             subtitleBackground.centerXAnchor.constraint(equalTo: overlay.centerXAnchor),
-            subtitleBackground.bottomAnchor.constraint(equalTo: overlay.bottomAnchor, constant: -90),
             subtitleBackground.widthAnchor.constraint(lessThanOrEqualTo: overlay.widthAnchor, multiplier: 0.8),
         ])
+        let bottom = subtitleBackground.bottomAnchor.constraint(
+            equalTo: overlay.bottomAnchor, constant: -Self.subtitleInset)
+        bottom.isActive = true
+        subtitleBottom = bottom
+    }
+
+    /// Moves the subtitle line above the transport bar while it shows, in step with its animation.
+    fileprivate func transportBarWillChange(visible: Bool, coordinator: any AVPlayerViewControllerAnimationCoordinator)
+    {
+        subtitleBottom?.constant = -(visible ? Self.subtitleInsetAboveTransportBar : Self.subtitleInset)
+        coordinator.addCoordinatedAnimations(
+            { [weak self] in
+                self?.controller.contentOverlayView?.layoutIfNeeded()
+            }, completion: nil)
     }
 
     /// Shows track `index` (nil for off), fetching its file the first time, and rebuilds the
@@ -238,6 +259,13 @@ extension NativeVideoPlayer: AVPlayerViewControllerDelegate {
     /// full-screen view going away; the session ends when the small window closes.
     func playerViewControllerDidEndDismissalTransition(_ playerViewController: AVPlayerViewController) {
         if !isInPictureInPicture { finish() }
+    }
+
+    func playerViewController(
+        _ playerViewController: AVPlayerViewController, willTransitionToVisibilityOfTransportBar visible: Bool,
+        with coordinator: any AVPlayerViewControllerAnimationCoordinator
+    ) {
+        transportBarWillChange(visible: visible, coordinator: coordinator)
     }
 
     func playerViewControllerShouldAutomaticallyDismissAtPictureInPictureStart(

@@ -107,6 +107,10 @@ final class TabManager {
     }
 
     func select(_ tab: BrowserTab) {
+        if let previous = selectedTab, previous !== tab {
+            // A tab in the background keeps its page, but not its sound or moving picture.
+            previous.pauseMedia()
+        }
         selectedTab?.captureSnapshot()
         selectedID = tab.id
         touch(tab)

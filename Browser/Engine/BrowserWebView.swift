@@ -177,6 +177,17 @@ final class BrowserWebView: UIView {
     func goBack() { engine.goBack() }
     func goForward() { engine.goForward() }
 
+    /// Pauses the page's audio and video, in every frame. Without WebKit's call for it, pauses
+    /// the main frame's media from script; cross-origin frames then keep playing.
+    func pauseAllMedia() {
+        if let pause = engine.pauseAllMediaPlayback {
+            pause(nil)
+        } else {
+            engine.evaluateJavaScript(
+                "document.querySelectorAll('video,audio').forEach(function(m){m.pause();});", completionHandler: nil)
+        }
+    }
+
     /// Attaches or removes the block list to match the setting. Applies to loads from now on.
     @objc private func applyContentBlocker() {
         let wanted = ContentBlocker.activeRuleList

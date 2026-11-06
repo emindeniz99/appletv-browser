@@ -23,6 +23,18 @@ public enum PageFunctions {
         }
         """
 
+    /// `function(element) -> bool`: whether an element is drawn, so text in it can be seen. It
+    /// has a layout box (`getClientRects`) and is not `visibility: hidden`. Like `isUsableField`
+    /// it does not test `offsetParent`, which is null for `position: fixed` banners and dialogs
+    /// whose text Find on Page must still reach.
+    public static let isRendered = """
+        function(el) {
+          if (!el || !el.getClientRects || el.getClientRects().length === 0) { return false; }
+          var style = window.getComputedStyle ? window.getComputedStyle(el) : null;
+          return !style || style.visibility !== 'hidden';
+        }
+        """
+
     /// `function(field) -> string`: presses Enter in `field` the way a keyboard does. It sends
     /// keydown, keypress and keyup; if the page lets keydown and keypress through and the
     /// field is a single-line `<input>` in a form, the form is submitted (with its validation

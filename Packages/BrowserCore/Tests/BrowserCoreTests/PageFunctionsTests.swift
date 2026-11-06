@@ -59,6 +59,25 @@ private func run(_ script: String) throws -> JSValue {
     }
 }
 
+/// Find on Page skipped text in `position: fixed` banners and dialogs because it tested `offsetParent`.
+@Suite struct RenderedTextTests {
+    private func rendered(_ setup: String) throws -> Bool {
+        try run("(function(){ var el = \(setup); return (\(PageFunctions.isRendered))(el); })()").toBool()
+    }
+
+    @Test("Text in a position: fixed element is found, although its offsetParent is null")
+    func fixedPosition() throws {
+        #expect(try rendered("field('DIV', {offsetParent: null})"))
+    }
+
+    @Test("Text that is not drawn (display: none, or visibility: hidden) is not found")
+    func hidden() throws {
+        #expect(try !rendered("field('DIV', {rects: 0})"))
+        #expect(try !rendered("field('SPAN', {style: {visibility: 'hidden'}})"))
+        #expect(try !rendered("null"))
+    }
+}
+
 @Suite struct PressEnterTests {
     private func press(_ setup: String, report: String) throws -> [String] {
         let value = try run(

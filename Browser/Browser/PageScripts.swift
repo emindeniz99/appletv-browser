@@ -368,11 +368,12 @@ enum PageScripts {
           // Room below the content, so the last matches can scroll clear of the find bar.
           document.documentElement.style.paddingBottom = '45vh';
           var skip = {SCRIPT:1, STYLE:1, NOSCRIPT:1, TEXTAREA:1, INPUT:1, SELECT:1};
+          var rendered = \(PageFunctions.isRendered);
           var walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT, {
             acceptNode: function(n) {
               var p = n.parentNode;
               if (!p || skip[p.nodeName] || !n.nodeValue || n.nodeValue.toLowerCase().indexOf(q) < 0) { return NodeFilter.FILTER_REJECT; }
-              return p.offsetParent !== null || p === document.body ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+              return rendered(p) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
             }
           });
           var nodes = [], n;
