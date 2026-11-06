@@ -19,6 +19,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.rootViewController = BrowserViewController()
         window.makeKeyAndVisible()
         self.window = window
+        #if DEBUG
+            WebKitProbe.runIfRequested(in: window)
+        #endif
         open(connectionOptions.urlContexts)
     }
 
