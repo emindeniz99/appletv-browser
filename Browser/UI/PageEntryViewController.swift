@@ -1,0 +1,184 @@
+//
+//  PageEntryViewController.swift
+//  Browser
+//
+//  The native prompt for a page's text field or sign-in form. WebKit draws the page's own fields
+//  and never gives them focus on tvOS, so the browser asks for the values here and writes them
+//  into the page. The prompt names the page's site, and its fields tell AutoFill which site that
+//  is (see SiteBoundTextField).
+//
+
+import BrowserCore
+import UIKit
+import os
+
+final class PageEntryViewController: UIViewController {
+
+    struct Field {
+        var text = ""
+        var placeholder: String
+        var contentType: UITextContentType?
+        var keyboardType: UIKeyboardType = .default
+        var isSecure = false
+        /// No capitalisation or autocorrection (addresses, user names, passwords).
+        var isLiteral = false
+    }
+
+    private let heading: String
+    private let site: URL?
+    private let fields: [Field]
+    private let primaryTitle: String
+    /// The values in field order, and whether the user asked to submit the form.
+    private let onFinish: ([String], Bool) -> Void
+    private var textFields: [SiteBoundTextField] = []
+
+    init(title: String, site: URL?, fields: [Field], primaryTitle: String, onFinish: @escaping ([String], Bool) -> Void)
+    {
+        self.heading = title
+        self.site = AutoFillSite.origin(of: site)
+        self.fields = fields
+        self.primaryTitle = primaryTitle
+        self.onFinish = onFinish
+        super.init(nibName: nil, bundle: nil)
+        modalPresentationStyle = .overFullScreen
+        modalTransitionStyle = .crossDissolve
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        let backdrop = UIVisualEffectView(effect: UIBlurEffect(style: .dark))
+        backdrop.frame = view.bounds
+        backdrop.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(backdrop)
+        // A dark wash, so white text stays readable over a bright page.
+        let dim = UIView(frame: view.bounds)
+        dim.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        dim.backgroundColor = UIColor(white: 0, alpha: 0.6)
+        view.addSubview(dim)
+
+        let titleLabel = UILabel()
+        titleLabel.text = heading
+        titleLabel.font = .systemFont(ofSize: 48, weight: .bold)
+        titleLabel.textColor = .white
+        titleLabel.textAlignment = .center
+        titleLabel.numberOfLines = 2
+
+        textFields = fields.map(makeTextField)
+        let buttons = UIStackView(arrangedSubviews: [
+            makeButton(primaryTitle) { [weak self] in self?.finish(submit: true) },
+            makeButton(String(localized: "Done")) { [weak self] in self?.finish(submit: false) },
+            makeButton(String(localized: "Cancel")) { [weak self] in self?.dismiss(animated: true) },
+        ])
+        buttons.axis = .horizontal
+        buttons.spacing = 40
+        buttons.distribution = .fillEqually
+
+        let stack = UIStackView(arrangedSubviews: [titleLabel, makeSiteRow()] + textFields + [buttons])
+        stack.axis = .vertical
+        stack.alignment = .fill
+        stack.spacing = 30
+        stack.setCustomSpacing(50, after: stack.arrangedSubviews[1])
+        stack.setCustomSpacing(60, after: textFields.last ?? titleLabel)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            stack.widthAnchor.constraint(equalToConstant: 960),
+        ])
+    }
+
+    override var preferredFocusEnvironments: [UIFocusEnvironment] {
+        [textFields.first { ($0.text ?? "").isEmpty } ?? textFields.first].compactMap { $0 }
+    }
+
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        if presses.contains(where: { $0.type == .menu }) {
+            dismiss(animated: true)
+        } else {
+            super.pressesBegan(presses, with: event)
+        }
+    }
+
+    private func finish(submit: Bool) {
+        let values = textFields.map { $0.text ?? "" }
+        dismiss(animated: true) { [onFinish] in onFinish(values, submit) }
+    }
+
+    /// The page's host with a lock, or a warning on plain http, so the user sees where the
+    /// values go before typing a password.
+    private func makeSiteRow() -> UIView {
+        let secure = AutoFillSite.isSecure(site)
+        let icon = UIImageView(
+            image: UIImage(
+                systemName: secure ? "lock.fill" : "exclamationmark.triangle.fill",
+                withConfiguration: UIImage.SymbolConfiguration(pointSize: 26, weight: .semibold)))
+        icon.tintColor = secure ? .white : .systemYellow
+        let label = UILabel()
+        let host = AutoFillSite.displayHost(of: site) ?? String(localized: "Unknown site")
+        label.text = secure ? host : String(localized: "\(host) — Not Secure")
+        label.font = .systemFont(ofSize: 32, weight: .semibold)
+        label.textColor = secure ? UIColor(white: 1, alpha: 0.85) : .systemYellow
+        label.lineBreakMode = .byTruncatingHead
+        let row = UIStackView(arrangedSubviews: [icon, label])
+        row.spacing = 14
+        row.alignment = .center
+        let wrapper = UIStackView(arrangedSubviews: [row])
+        wrapper.alignment = .center
+        wrapper.axis = .vertical
+        return wrapper
+    }
+
+    private func makeTextField(_ field: Field) -> SiteBoundTextField {
+        let textField = SiteBoundTextField()
+        // Only sign-in fields name the site; a search box should not be offered passwords.
+        let credentialTypes: [UITextContentType] = [.username, .password, .newPassword, .oneTimeCode]
+        textField.site = field.contentType.map(credentialTypes.contains) == true ? site : nil
+        textField.text = field.text
+        textField.placeholder = field.placeholder
+        textField.textContentType = field.contentType
+        textField.keyboardType = field.keyboardType
+        textField.isSecureTextEntry = field.isSecure
+        if field.isLiteral || field.isSecure {
+            textField.autocapitalizationType = .none
+            textField.autocorrectionType = .no
+        }
+        textField.font = .systemFont(ofSize: 34)
+        return textField
+    }
+
+    private func makeButton(_ title: String, action: @escaping () -> Void) -> UIButton {
+        let button = UIButton(type: .system)
+        button.setTitle(title, for: .normal)
+        button.addAction(UIAction { _ in action() }, for: .primaryActionTriggered)
+        return button
+    }
+}
+
+/// A text field that tells the system keyboard which website it belongs to. UIKit's keyboard
+/// asks its text input for `_autofillContext` and reads `_WebViewURL` from it to pick the saved
+/// logins for that site; WebKit's own content view answers the same way on iOS. The selector and
+/// keys are private API, present in tvOS 27.2's UIKitCore. If a tvOS release stops asking, the
+/// field still has its text content type and AutoFill simply falls back to unmatched logins.
+final class SiteBoundTextField: UITextField {
+    /// The page's origin (`AutoFillSite.origin`), or nil to bind to no site.
+    var site: URL?
+
+    private static let log = Logger(subsystem: "local.appletvbrowser", category: "autofill")
+
+    @objc(_autofillContext) var autofillContext: NSDictionary? {
+        Self.log.debug(
+            "Keyboard read the AutoFill context of a \(self.textContentType?.rawValue ?? "plain", privacy: .public) field"
+        )
+        guard let site else { return nil }
+        // The keys WebKit's WKContentView puts in its own context (WebKit, WKContentViewInteraction.mm).
+        return [
+            "_WKAutofillContextVersion": 2,
+            "_acceptsLoginCredentials": true,
+            "_WebViewURL": site,
+        ]
+    }
+}

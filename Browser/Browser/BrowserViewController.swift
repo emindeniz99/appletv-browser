@@ -617,83 +617,68 @@ final class BrowserViewController: UIViewController {
         }
     }
 
+    /// The page's own URL as the engine reports it, for the site a prompt fills.
+    private var currentPageURL: URL? { currentTab?.webView?.url ?? currentTab?.url }
+
     private func presentTextInput(value: String, label: String, inputType: String, hasForm: Bool, autocomplete: String)
     {
-        let title = label.isEmpty ? "Enter Text" : label.trimmingCharacters(in: .whitespacesAndNewlines)
-        let alert = UIAlertController(title: title, message: nil, preferredStyle: .alert)
-        alert.addTextField { field in
-            field.text = value
-            field.isSecureTextEntry = inputType == "password"
-            switch inputType {
-            case "email": field.keyboardType = .emailAddress
-            case "url": field.keyboardType = .URL
-            case "number", "tel": field.keyboardType = .numbersAndPunctuation
-            default: field.keyboardType = .default
-            }
-            if ["email", "url", "password"].contains(inputType) {
-                field.autocapitalizationType = .none
-                field.autocorrectionType = .no
-            }
-            // Lets tvOS offer AutoFill from a nearby iPhone, e.g. the username step of a
-            // two-page sign-in, or a code sent by text message.
-            switch autocomplete {
-            case "username", "email": field.textContentType = .username
-            case "one-time-code": field.textContentType = .oneTimeCode
-            default: break
-            }
+        let title =
+            label.isEmpty ? String(localized: "Enter Text") : label.trimmingCharacters(in: .whitespacesAndNewlines)
+        var field = PageEntryViewController.Field(
+            text: value, placeholder: title, isSecure: inputType == "password",
+            isLiteral: ["email", "url", "password"].contains(inputType))
+        switch inputType {
+        case "email": field.keyboardType = .emailAddress
+        case "url": field.keyboardType = .URL
+        case "number", "tel": field.keyboardType = .numbersAndPunctuation
+        default: break
         }
-        let submitTitle = inputType == "search" ? "Search" : "Go"
-        alert.addAction(
-            UIAlertAction(title: submitTitle, style: .default) { [weak self, weak alert] _ in
-                let text = alert?.textFields?.first?.text ?? ""
-                self?.currentTab?.run(PageScripts.setFocusedValue(text, submit: true))
-            })
-        alert.addAction(
-            UIAlertAction(title: "Done", style: .default) { [weak self, weak alert] _ in
-                let text = alert?.textFields?.first?.text ?? ""
-                self?.currentTab?.run(PageScripts.setFocusedValue(text, submit: false))
-            })
-        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-        present(alert, animated: true)
+        // Lets tvOS offer AutoFill from a nearby iPhone, e.g. the username step of a two-page
+        // sign-in, or a code sent by text message.
+        switch autocomplete {
+        case "username", "email": field.contentType = .username
+        case "one-time-code": field.contentType = .oneTimeCode
+        default: if inputType == "password" { field.contentType = .password }
+        }
+        let entry = PageEntryViewController(
+            title: title, site: currentPageURL, fields: [field],
+            primaryTitle: inputType == "search" ? String(localized: "Search") : String(localized: "Go")
+        ) { [weak self] values, submit in
+            self?.currentTab?.run(PageScripts.setFocusedValue(values.first ?? "", submit: submit))
+        }
+        present(entry, animated: true)
     }
 
-    /// One dialog for a whole sign-in form. Marking the fields as username and password
-    /// makes tvOS offer AutoFill from the user's iPhone (or their Apple TV's saved passwords).
+    /// One prompt for a whole sign-in form. The fields are marked as username and password and
+    /// carry the page's origin, so tvOS can offer the matching login from the user's iPhone or
+    /// their Apple TV's saved passwords.
     private func presentLogin(username: String?, isNewPassword: Bool) {
-        let host = URLResolver.displayHost(currentTab?.url)
+        let host = AutoFillSite.displayHost(of: currentPageURL)
         let title =
-            host.isEmpty
-            ? (isNewPassword ? "Create Account" : "Sign In")
-            : (isNewPassword ? "Create Account on \(host)" : "Sign In to \(host)")
-        let alert = UIAlertController(title: title, message: nil, preferredStyle: .alert)
+            host == nil
+            ? (isNewPassword ? String(localized: "Create Account") : String(localized: "Sign In"))
+            : (isNewPassword
+                ? String(localized: "Create Account on \(host ?? "")") : String(localized: "Sign In to \(host ?? "")"))
+        var fields: [PageEntryViewController.Field] = []
         if let username {
-            alert.addTextField { field in
-                field.text = username
-                field.placeholder = "Username or Email"
-                field.textContentType = .username
-                field.keyboardType = .emailAddress
-                field.autocapitalizationType = .none
-                field.autocorrectionType = .no
-            }
+            fields.append(
+                .init(
+                    text: username, placeholder: String(localized: "Username or Email"), contentType: .username,
+                    keyboardType: .emailAddress, isLiteral: true))
         }
-        alert.addTextField { field in
-            field.placeholder = "Password"
-            field.textContentType = isNewPassword ? .newPassword : .password
-            field.isSecureTextEntry = true
+        fields.append(
+            .init(
+                placeholder: String(localized: "Password"), contentType: isNewPassword ? .newPassword : .password,
+                isSecure: true))
+        let entry = PageEntryViewController(
+            title: title, site: currentPageURL, fields: fields,
+            primaryTitle: isNewPassword ? String(localized: "Continue") : String(localized: "Sign In")
+        ) { [weak self] values, submit in
+            let user = username == nil ? nil : values.first ?? ""
+            let password = values.last ?? ""
+            self?.currentTab?.run(PageScripts.setLogin(username: user, password: password, submit: submit))
         }
-        func fill(submit: Bool) -> (UIAlertAction) -> Void {
-            { [weak self, weak alert] _ in
-                let fields = alert?.textFields ?? []
-                let user = username == nil ? nil : fields.first?.text ?? ""
-                let password = fields.last?.text ?? ""
-                self?.currentTab?.run(PageScripts.setLogin(username: user, password: password, submit: submit))
-            }
-        }
-        alert.addAction(
-            UIAlertAction(title: isNewPassword ? "Continue" : "Sign In", style: .default, handler: fill(submit: true)))
-        alert.addAction(UIAlertAction(title: "Done", style: .default, handler: fill(submit: false)))
-        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-        present(alert, animated: true)
+        present(entry, animated: true)
     }
 
     private func presentSelect(options: [String], selected: Int) {

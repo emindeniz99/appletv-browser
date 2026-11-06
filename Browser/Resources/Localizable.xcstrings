@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ — Not Secure" : {
+
+    },
     "%lld %@" : {
       "localizations" : {
         "en" : {
@@ -47,6 +50,15 @@
     "Close Tab" : {
 
     },
+    "Continue" : {
+
+    },
+    "Create Account" : {
+
+    },
+    "Create Account on %@" : {
+
+    },
     "Cursor Speed" : {
 
     },
@@ -65,7 +77,13 @@
     "Engine" : {
 
     },
+    "Enter Text" : {
+
+    },
     "Find on Page" : {
+
+    },
+    "Go" : {
 
     },
     "Home Page (blank = Start Page)" : {
@@ -87,6 +105,9 @@
 
     },
     "Pages in this tab leave no history, cookies or saved tabs." : {
+
+    },
+    "Password" : {
 
     },
     "Press and hold a bookmark for more options." : {
@@ -155,6 +176,12 @@
     "Show on Start Page" : {
 
     },
+    "Sign In" : {
+
+    },
+    "Sign In to %@" : {
+
+    },
     "Siri Remote" : {
 
     },
@@ -171,6 +198,12 @@
 
     },
     "Trackers on block list" : {
+
+    },
+    "Unknown site" : {
+
+    },
+    "Username or Email" : {
 
     },
     "Version" : {

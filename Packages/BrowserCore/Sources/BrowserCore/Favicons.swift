@@ -29,14 +29,14 @@ public enum FaviconSource {
     /// The site an icon belongs to: scheme, host and port, lowercased. Nil for anything that
     /// is not an http(s) page.
     public static func siteKey(for url: URL) -> String? {
-        guard let origin = origin(of: url) else { return nil }
+        guard let origin = url.webOrigin else { return nil }
         return origin.absoluteString.lowercased()
     }
 
     /// The URLs to try for `pageURL`'s icon, best first: the icon the page declares (when it is
     /// usable), then `/apple-touch-icon.png` and `/favicon.ico` on the page's own origin.
     public static func candidates(for pageURL: URL, declared: URL? = nil) -> [URL] {
-        guard let origin = origin(of: pageURL) else { return [] }
+        guard let origin = pageURL.webOrigin else { return [] }
         var urls: [URL] = []
         if let declared, isUsable(declared, on: pageURL) { urls.append(declared) }
         for path in ["apple-touch-icon.png", "favicon.ico"] {
@@ -65,17 +65,6 @@ public enum FaviconSource {
             if score > best?.score ?? -1 { best = (url, score) }
         }
         return best?.url
-    }
-
-    private static func origin(of url: URL) -> URL? {
-        guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
-            let host = url.host(), !host.isEmpty
-        else { return nil }
-        var components = URLComponents()
-        components.scheme = scheme
-        components.host = host
-        components.port = url.port
-        return components.url
     }
 
     /// http(s) only, and never a plain-http icon for an https page.
