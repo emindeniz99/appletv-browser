@@ -5,6 +5,8 @@ A private web browser for Apple TV, built on [Webby](https://github.com/jleybour
 
 ## Build and install
 
+Build with the Xcode named in `.xcode-version` (27.2, tvOS 27.2 SDK).
+
 1. Copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` and set your
    team ID. Git ignores that file.
 2. Generate the Xcode project: `xcodegen generate`.
@@ -18,6 +20,11 @@ xcrun devicectl device install app --device <apple-tv-udid> <path/to/Browser.app
 ```
 
 `xcrun devicectl list devices` prints the UDID.
+
+Without the TV, run it in a tvOS 27.2 simulator: build with
+`-destination 'platform=tvOS Simulator,id=<sim-udid>'`, then
+`xcrun simctl install <sim-udid> <path/to/Browser.app>` and
+`xcrun simctl launch <sim-udid> local.appletvbrowser`.
 
 ## Names
 
