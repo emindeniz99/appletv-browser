@@ -56,10 +56,7 @@ final class BrowserSettings: ObservableObject {
         didSet { defaults.set(searchEngine.rawValue, forKey: Keys.searchEngine) }
     }
     @Published var userAgentMode: UserAgentMode {
-        didSet {
-            defaults.set(userAgentMode.rawValue, forKey: Keys.userAgent)
-            applyUserAgent()
-        }
+        didSet { defaults.set(userAgentMode.rawValue, forKey: Keys.userAgent) }
     }
     @Published var homePage: String { didSet { defaults.set(homePage, forKey: Keys.homePage) } }
     @Published var blockAds: Bool {
@@ -147,22 +144,6 @@ final class BrowserSettings: ObservableObject {
         let host = URLResolver.displayHost(url)
         if abs(zoom - defaultZoom) < 0.01 { siteZooms[host] = nil } else { siteZooms[host] = zoom }
     }
-
-    /// The legacy engine reads its user agent from the registration domain when a web view is created.
-    func applyUserAgent() {
-        if let ua = userAgentMode.userAgent {
-            UserDefaults.standard.register(defaults: ["UserAgent": ua])
-            didRegisterUserAgent = true
-        } else if didRegisterUserAgent {
-            UserDefaults.standard.register(defaults: ["UserAgent": Self.systemUserAgentPlaceholder])
-        }
-    }
-
-    private var didRegisterUserAgent = false
-
-    /// Used when switching back to the system UA: an Apple TV-flavoured Safari string.
-    static let systemUserAgentPlaceholder =
-        "Mozilla/5.0 (Apple TV; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/604.1"
 
     var homePageURL: URL? {
         let trimmed = homePage.trimmingCharacters(in: .whitespacesAndNewlines)

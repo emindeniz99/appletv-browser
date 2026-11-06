@@ -1,0 +1,232 @@
+//
+//  BrowserWebView.swift
+//  Browser
+//
+//  The page view a tab shows: a system WKWebView, loaded at run time through the protocols in
+//  WebKitBridge.swift, wrapped in a plain UIView with a small Swift API for the rest of the app.
+//
+
+import BrowserCore
+import UIKit
+
+protocol BrowserWebViewDelegate: AnyObject {
+    /// Asked before every navigation, in the main frame and in subframes.
+    func webView(
+        _ webView: BrowserWebView, shouldStartLoad request: URLRequest, kind: NavigationKind, isMainFrame: Bool
+    ) -> Bool
+    func webViewDidStartLoad(_ webView: BrowserWebView)
+    func webViewDidFinishLoad(_ webView: BrowserWebView)
+    func webView(_ webView: BrowserWebView, didFailLoad error: any Error)
+    /// The title, URL, progress, loading state or history changed.
+    func webViewDidChangeState(_ webView: BrowserWebView)
+    /// The page asked for a new window (a `target=_blank` form, or a `window.open` the page
+    /// scripts did not catch).
+    func webView(_ webView: BrowserWebView, requestsNewTabWith url: URL)
+}
+
+final class BrowserWebView: UIView {
+
+    /// True when this OS has a WebKit the browser can load.
+    static var isEngineAvailable: Bool { WebKitRuntime.isAvailable }
+
+    weak var delegate: BrowserWebViewDelegate?
+
+    private let engine: WebKitWebView
+    private let engineView: UIView
+    private let coordinator = Coordinator()
+
+    /// Key paths of `WKWebView` whose changes the tab shows.
+    private static let observedKeyPaths = ["title", "URL", "loading", "estimatedProgress", "canGoBack", "canGoForward"]
+
+    /// Returns nil when WebKit cannot be loaded.
+    init?(userAgent: String?) {
+        guard let configurationClass = WebKitRuntime.configuration, let webViewClass = WebKitRuntime.webView else {
+            return nil
+        }
+        let configuration = configurationClass.init()
+        configuration.allowsInlineMediaPlayback = true
+        // Clicks are synthesised in the page, so they carry no user gesture; without this a
+        // page's own play button could not start its video.
+        configuration.mediaTypesRequiringUserActionForPlayback = 0
+
+        let engine = webViewClass.init(frame: .zero, configuration: configuration)
+        guard let engineView = engine as? UIView else { return nil }
+        self.engine = engine
+        self.engineView = engineView
+        super.init(frame: .zero)
+
+        backgroundColor = .black
+        clipsToBounds = true
+        engineView.frame = bounds
+        engineView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        engineView.backgroundColor = .white
+        // The browser drives the page from the Siri Remote itself, so the engine never takes
+        // input or focus directly.
+        engineView.isUserInteractionEnabled = false
+        let scrollView = engine.scrollView
+        scrollView.bounces = true
+        scrollView.showsVerticalScrollIndicator = true
+        addSubview(engineView)
+
+        engine.customUserAgent = userAgent
+        coordinator.owner = self
+        engine.navigationDelegate = coordinator
+        engine.uiDelegate = coordinator
+        if let object = engine as? NSObject {
+            for keyPath in Self.observedKeyPaths {
+                object.addObserver(coordinator, forKeyPath: keyPath, options: [], context: nil)
+            }
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    isolated deinit {
+        if let object = engine as? NSObject {
+            for keyPath in Self.observedKeyPaths {
+                object.removeObserver(coordinator, forKeyPath: keyPath)
+            }
+        }
+        engine.navigationDelegate = nil
+        engine.uiDelegate = nil
+        engine.stopLoading()
+    }
+
+    // MARK: State
+
+    var scrollView: UIScrollView { engine.scrollView }
+    var url: URL? { engine.url }
+    var title: String? { engine.title }
+    var isLoading: Bool { engine.isLoading }
+    var estimatedProgress: Double { engine.estimatedProgress }
+    var canGoBack: Bool { engine.canGoBack }
+    var canGoForward: Bool { engine.canGoForward }
+
+    /// The user agent sent with every request; nil uses the system's.
+    var customUserAgent: String? {
+        get { engine.customUserAgent }
+        set { engine.customUserAgent = newValue }
+    }
+
+    /// The colour shown around and behind the page, e.g. white or, for Dark Pages, black.
+    var pageBackgroundColor: UIColor? {
+        get { scrollView.backgroundColor }
+        set {
+            scrollView.backgroundColor = newValue
+            engineView.backgroundColor = newValue
+        }
+    }
+
+    // MARK: Navigation
+
+    func load(_ request: URLRequest) { engine.load(request) }
+    func loadHTML(_ html: String, baseURL: URL?) { engine.loadHTMLString(html, baseURL: baseURL) }
+    func reload() { engine.reload() }
+    func stopLoading() { engine.stopLoading() }
+    func goBack() { engine.goBack() }
+    func goForward() { engine.goForward() }
+
+    // MARK: Page scripts and snapshots
+
+    /// Runs `script` in the main frame. Strings come back as they are and numbers or booleans as
+    /// their string form; anything else, or an error, gives nil.
+    func evaluate(_ script: String) async -> String? {
+        await withCheckedContinuation { continuation in
+            engine.evaluateJavaScript(script) { result, _ in
+                let text: String? =
+                    switch result {
+                    case let string as String: string
+                    case let number as NSNumber: number.stringValue
+                    default: nil
+                    }
+                continuation.resume(returning: text)
+            }
+        }
+    }
+
+    /// An image of the visible page, at most `maxWidth` points wide (used for tab thumbnails).
+    func snapshot(maxWidth: CGFloat) async -> UIImage? {
+        guard bounds.width > 0, bounds.height > 0, let configurationClass = WebKitRuntime.snapshotConfiguration
+        else { return nil }
+        let configuration = configurationClass.init()
+        configuration.snapshotWidth = NSNumber(value: Double(min(maxWidth, bounds.width)))
+        return await withCheckedContinuation { continuation in
+            engine.takeSnapshot(with: configuration) { image, _ in
+                continuation.resume(returning: image)
+            }
+        }
+    }
+
+    // MARK: Engine callbacks
+
+    /// Receives WebKit's delegate calls and key-value notifications. A separate object, so the
+    /// view's own UIKit API never mixes with WebKit's delegate selectors.
+    private final class Coordinator: NSObject, WebKitNavigationDelegate, WebKitUIDelegate {
+        weak var owner: BrowserWebView?
+
+        nonisolated override func observeValue(
+            forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?,
+            context: UnsafeMutableRawPointer?
+        ) {
+            // WKWebView posts these on the main thread.
+            MainActor.assumeIsolated {
+                guard let owner else { return }
+                owner.delegate?.webViewDidChangeState(owner)
+            }
+        }
+
+        func webView(
+            _ webView: WebKitWebView, decidePolicyFor action: WebKitNavigationAction,
+            decisionHandler: @escaping (Int) -> Void
+        ) {
+            guard let owner, let delegate = owner.delegate else {
+                decisionHandler(1)
+                return
+            }
+            let allow = delegate.webView(
+                owner, shouldStartLoad: action.request, kind: NavigationKind(webKitValue: action.navigationType),
+                isMainFrame: action.targetFrame?.isMainFrame ?? true)
+            decisionHandler(allow ? 1 : 0)
+        }
+
+        func webView(_ webView: WebKitWebView, didStartProvisionalNavigation navigation: AnyObject?) {
+            guard let owner else { return }
+            owner.delegate?.webViewDidStartLoad(owner)
+        }
+
+        func webView(_ webView: WebKitWebView, didFinishNavigation navigation: AnyObject?) {
+            guard let owner else { return }
+            owner.delegate?.webViewDidFinishLoad(owner)
+        }
+
+        func webView(
+            _ webView: WebKitWebView, didFailProvisionalNavigation navigation: AnyObject?, withError error: any Error
+        ) {
+            guard let owner else { return }
+            owner.delegate?.webView(owner, didFailLoad: error)
+        }
+
+        func webView(_ webView: WebKitWebView, didFailNavigation navigation: AnyObject?, withError error: any Error) {
+            guard let owner else { return }
+            owner.delegate?.webView(owner, didFailLoad: error)
+        }
+
+        /// The page's process died (often memory on Apple TV); reload rather than leave it blank.
+        func webViewWebContentProcessDidTerminate(_ webView: WebKitWebView) {
+            webView.reload()
+        }
+
+        func webView(
+            _ webView: WebKitWebView, createWebViewWith configuration: WebKitWebViewConfiguration,
+            for action: WebKitNavigationAction, windowFeatures: AnyObject
+        ) -> WebKitWebView? {
+            if let owner, let url = action.request.url, let scheme = url.scheme?.lowercased(),
+                scheme == "http" || scheme == "https"
+            {
+                owner.delegate?.webView(owner, requestsNewTabWith: url)
+            }
+            return nil
+        }
+    }
+}

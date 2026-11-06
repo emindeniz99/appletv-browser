@@ -154,8 +154,7 @@ final class BrowserViewController: UIViewController {
             .receive(on: RunLoop.main)
             .sink { [weak self] mode in
                 guard let self else { return }
-                self.tabManager.rebuildAllEngines()
-                self.displaySelectedTab()
+                for tab in self.tabManager.tabs { tab.applyUserAgent(mode.userAgent) }
                 self.toast.show("Requesting \(mode.shortName) sites")
             }
             .store(in: &cancellables)
@@ -182,7 +181,7 @@ final class BrowserViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        if !WBWebView.isEngineAvailable {
+        if !BrowserWebView.isEngineAvailable {
             presentEngineUnavailableAlert()
         } else if settings.showHints {
             settings.showHints = false
@@ -232,8 +231,7 @@ final class BrowserViewController: UIViewController {
 
         if tab.isStartPage {
             setStartPageVisible(true)
-        } else {
-            let webView = tab.makeWebViewIfNeeded()
+        } else if let webView = tab.makeWebViewIfNeeded() {
             if webView.superview !== webContainer {
                 webContainer.subviews.forEach { $0.removeFromSuperview() }
                 webView.frame = webContainer.bounds
@@ -552,22 +550,21 @@ final class BrowserViewController: UIViewController {
 
     // MARK: Page interaction
 
-    /// Maps a screen point into the engine's scroll view content, with the content width the
-    /// page scripts need to turn it into CSS client coordinates.
-    private func contentPoint(for screenPoint: CGPoint, in webView: WBWebView) -> (x: Double, y: Double, width: Double)
-    {
-        guard let scrollView = webView.scrollView else { return (Double(screenPoint.x), Double(screenPoint.y), 0) }
+    /// Maps a screen point to CSS page coordinates. The engine draws the page into its scroll
+    /// view at `zoomScale` points per CSS pixel; the page scripts subtract its scroll position.
+    private func pagePoint(for screenPoint: CGPoint, in webView: BrowserWebView) -> CGPoint {
+        let scrollView = webView.scrollView
         let content = view.convert(screenPoint, to: scrollView)
-        return (Double(content.x), Double(content.y), Double(scrollView.contentSize.width))
+        return PageGeometry.pagePoint(contentPoint: content, zoomScale: scrollView.zoomScale)
     }
 
     /// Asks the page whether the pointer is over something clickable. Never blocks: the answer
     /// arrives later, and a newer pointer position waits until this query is done.
     private func updateHover() {
         guard let tab = currentTab, let webView = tab.webView else { return }
-        let point = contentPoint(for: cursor.hotspot, in: webView)
+        let point = pagePoint(for: cursor.hotspot, in: webView)
         hoverTask = Task { [weak self] in
-            let result = await tab.evaluate(PageScripts.hoverTest(x: point.x, y: point.y, contentWidth: point.width))
+            let result = await tab.evaluate(PageScripts.hoverTest(x: Double(point.x), y: Double(point.y)))
             guard let self else { return }
             self.hoverTask = nil
             guard tab === self.currentTab else { return }
@@ -578,9 +575,9 @@ final class BrowserViewController: UIViewController {
     private func performClick() {
         guard let tab = currentTab, let webView = tab.webView else { return }
         cursor.pulse()
-        let point = contentPoint(for: cursor.hotspot, in: webView)
+        let point = pagePoint(for: cursor.hotspot, in: webView)
         Task {
-            let json = await tab.evaluate(PageScripts.click(x: point.x, y: point.y, contentWidth: point.width))
+            let json = await tab.evaluate(PageScripts.click(x: Double(point.x), y: Double(point.y)))
             guard tab === currentTab, presentedViewController == nil else { return }
             handleClickResult(json)
         }

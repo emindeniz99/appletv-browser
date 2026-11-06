@@ -48,36 +48,26 @@ enum PageScripts {
         })();
         """#
 
-    /// Converts a point in the engine's scroll view content (in points) to CSS client
-    /// coordinates. The engine draws the document at `contentWidth / documentWidth` points per
-    /// CSS pixel. Expects `x`, `y` and `w` (the content width) in scope.
-    private static let toClient = """
-          var __dw = document.documentElement.scrollWidth;
-          var __s = (w > 0 && __dw > 0) ? w / __dw : 1;
-          x = x / __s - window.scrollX;
-          y = y / __s - window.scrollY;
+    /// Returns "1" when the element at page point (x, y), in CSS pixels, is interactive.
+    static func hoverTest(x: Double, y: Double) -> String {
         """
-
-    /// Returns "1" when the element at content point (x, y) is interactive.
-    static func hoverTest(x: Double, y: Double, contentWidth: Double) -> String {
-        """
-        (function(x,y,w){
-          \(toClient)
-          var e = document.elementFromPoint(x,y);
+        (function(x,y){
+          var e = document.elementFromPoint(x - window.scrollX, y - window.scrollY);
           if (!e) { return '0'; }
           if (e.closest && e.closest('a[href],button,input,select,textarea,label,summary,[onclick],[role=button],[role=link],[role=tab],[role=menuitem],[contenteditable=true],[tabindex]')) { return '1'; }
           try { if (window.getComputedStyle(e).cursor === 'pointer') { return '1'; } } catch (err) {}
           return '0';
-        })(\(x),\(y),\(contentWidth));
+        })(\(x),\(y));
         """
     }
 
-    /// Simulates a full mouse click at content point (x, y). Returns JSON describing what was
-    /// hit so native code can present a keyboard or picker for form controls.
-    static func click(x: Double, y: Double, contentWidth: Double) -> String {
+    /// Simulates a full mouse click at page point (x, y), in CSS pixels. Returns JSON describing
+    /// what was hit so native code can present a keyboard or picker for form controls.
+    static func click(x: Double, y: Double) -> String {
         """
-        (function(x,y,w){
-          \(toClient)
+        (function(x,y){
+          x -= window.scrollX;
+          y -= window.scrollY;
           // A sign-in form: the clicked field is its only visible password field, or the
           // text field just before it. Returns the username (may be null) and password inputs.
           function __wbLoginFields(field) {
@@ -140,7 +130,7 @@ enum PageScripts {
           if (e.click) { e.click(); } else { e.dispatchEvent(new MouseEvent('click', opts)); }
           if (field && field.tagName.toLowerCase() === 'input') { return JSON.stringify({kind:'toggle'}); }
           return JSON.stringify({kind:'click'});
-        })(\(x),\(y),\(contentWidth));
+        })(\(x),\(y));
         """
     }
 
@@ -340,10 +330,6 @@ enum PageScripts {
           }
           return JSON.stringify(out);
         })();
-        """#
-
-    static let pageInfo = #"""
-        (function(){ return JSON.stringify({title: document.title || '', href: location.href}); })();
         """#
 
     /// A lightweight "readability" pass: picks the densest text container and returns clean HTML.

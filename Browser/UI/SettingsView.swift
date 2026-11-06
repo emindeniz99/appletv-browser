@@ -79,7 +79,8 @@ struct SettingsView: View {
 
                 Section("About") {
                     LabeledContent("Version", value: Self.version)
-                    LabeledContent("Engine", value: WBWebView.isEngineAvailable ? "WebKit (Safari)" : "Unavailable")
+                    LabeledContent(
+                        "Engine", value: BrowserWebView.isEngineAvailable ? "WebKit (Safari)" : "Unavailable")
                     LabeledContent("Trackers on block list", value: "\(ContentBlocker.blockedDomains.count)")
                 }
             }

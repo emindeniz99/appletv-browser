@@ -12,7 +12,7 @@ protocol BrowserTabDelegate: AnyObject {
     func tabDidUpdate(_ tab: BrowserTab)
 }
 
-final class BrowserTab: NSObject, ObservableObject, Identifiable, WBWebViewDelegate {
+final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebViewDelegate {
 
     let id: UUID
     @Published private(set) var title: String = ""
@@ -31,9 +31,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WBWebViewDeleg
 
     weak var delegate: BrowserTabDelegate?
 
-    private(set) var webView: WBWebView?
-    private var activeLoads = 0
-    private var progressTimer: Timer?
+    private(set) var webView: BrowserWebView?
     private var pendingURL: URL?
     private var readerSourceURL: URL?
     private var blockObserver: NSObjectProtocol?
@@ -61,7 +59,6 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WBWebViewDeleg
     }
 
     isolated deinit {
-        progressTimer?.invalidate()
         if let blockObserver { NotificationCenter.default.removeObserver(blockObserver) }
     }
 
@@ -76,10 +73,11 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WBWebViewDeleg
     // MARK: Web view lifecycle
 
     /// Creates the engine view on demand so background tabs cost nothing until shown.
+    /// Returns nil when the engine cannot be created.
     @discardableResult
-    func makeWebViewIfNeeded() -> WBWebView {
+    func makeWebViewIfNeeded() -> BrowserWebView? {
         if let webView { return webView }
-        let view = WBWebView(frame: UIScreen.main.bounds)
+        guard let view = BrowserWebView(userAgent: settings.userAgentMode.userAgent) else { return nil }
         view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.delegate = self
         webView = view
@@ -90,23 +88,29 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WBWebViewDeleg
         return view
     }
 
-    /// Recreates the engine (used after a user-agent change) and reloads the current page.
+    /// Drops the engine; the current page loads again in a new one when the tab is next shown.
     func rebuildWebView() {
         let current = url
-        webView?.stopLoading()
         webView?.delegate = nil
+        webView?.stopLoading()
         webView?.removeFromSuperview()
         webView = nil
         pendingURL = current
-        activeLoads = 0
-        finishProgress()
+        resetProgress()
     }
 
-    /// Releases the engine to free memory (tab stays restorable).
+    /// Releases the engine to free memory (tab stays restorable). The thumbnail taken when the
+    /// tab was last left stays.
     func suspend() {
         guard let webView, !webView.isLoading else { return }
-        snapshot = webView.snapshot(withMaxWidth: 640) ?? snapshot
         rebuildWebView()
+    }
+
+    /// Sends `userAgent` (nil for the system's) from now on and reloads the page with it.
+    func applyUserAgent(_ userAgent: String?) {
+        guard let webView, webView.customUserAgent != userAgent else { return }
+        webView.customUserAgent = userAgent
+        if url != nil { webView.reload() }
     }
 
     // MARK: Navigation
@@ -142,21 +146,19 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WBWebViewDeleg
             load(source)
             return
         }
-        if webView?.currentURL == nil, let url { load(url) } else { webView?.reload() }
+        if webView?.url == nil, let url { load(url) } else { webView?.reload() }
     }
 
     func stop() {
         webView?.stopLoading()
-        activeLoads = 0
-        finishProgress()
+        resetProgress()
     }
 
     /// Shows the native start page. The engine keeps its page underneath so Menu can return to it.
     func showStartPage() {
         captureSnapshot()
         webView?.stopLoading()
-        activeLoads = 0
-        finishProgress()
+        resetProgress()
         url = nil
         title = ""
         pendingURL = nil
@@ -166,17 +168,17 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WBWebViewDeleg
 
     /// Returns from the start page to whatever the engine was last showing.
     func resumeFromStartPage() -> Bool {
-        guard url == nil, let current = webView?.currentURL,
+        guard url == nil, let current = webView?.url,
             let scheme = current.scheme, scheme == "http" || scheme == "https"
         else { return false }
         url = current
-        refreshState()
+        syncFromEngine()
         return true
     }
 
     /// Runs `script` in the page and returns its result as a string, or nil when there is no page.
     func evaluate(_ script: String) async -> String? {
-        webView?.evaluate(script)
+        await webView?.evaluate(script)
     }
 
     /// Runs `script` in the page without waiting for its result.
@@ -186,7 +188,10 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WBWebViewDeleg
 
     func captureSnapshot() {
         guard let webView, url != nil else { return }
-        snapshot = webView.snapshot(withMaxWidth: 640)
+        Task {
+            guard let image = await webView.snapshot(maxWidth: 640), webView === self.webView else { return }
+            snapshot = image
+        }
     }
 
     // MARK: Features
@@ -203,10 +208,7 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WBWebViewDeleg
         guard webView != nil, !isReaderActive else { return }
         Task {
             let darkened = await evaluate(PageScripts.darkPages(on)) == "1"
-            guard let webView else { return }
-            let color: UIColor = darkened ? .black : .white
-            webView.scrollView?.backgroundColor = color
-            webView.subviews.forEach { $0.backgroundColor = color }
+            webView?.pageBackgroundColor = darkened ? .black : .white
         }
     }
 
@@ -239,69 +241,48 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WBWebViewDeleg
         return list.compactMap(URL.init(string:))
     }
 
-    // MARK: Progress
+    // MARK: Engine state
 
-    private func beginProgress() {
-        if !isLoading {
-            isLoading = true
-            progress = 0.08
-        }
-        progressTimer?.invalidate()
-        progressTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-            // A scheduled timer fires on the main run loop.
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                // Ease toward 90% while the engine works; jump to 100% on finish.
-                self.progress += (0.9 - self.progress) * 0.06
-            }
-        }
-    }
-
-    private func finishProgress() {
-        progressTimer?.invalidate()
-        progressTimer = nil
-        guard isLoading else { return }
-        progress = 1
+    private func resetProgress() {
         isLoading = false
+        progress = 0
     }
 
-    private func refreshState() {
+    /// Copies the engine's state into the published properties.
+    private func syncFromEngine() {
         guard let webView else { return }
+        // On the start page the engine keeps its old page underneath; ignore it until the user
+        // goes back to it.
+        guard url != nil else {
+            resetProgress()
+            return
+        }
         canGoBack = webView.canGoBack || isReaderActive
         canGoForward = webView.canGoForward
-        if !isReaderActive,
-            let json = webView.evaluate(PageScripts.pageInfo), let data = json.data(using: .utf8),
-            let info = try? JSONSerialization.jsonObject(with: data) as? [String: String]
+        isLoading = webView.isLoading
+        progress = webView.isLoading ? max(0.08, webView.estimatedProgress) : 0
+        if !isReaderActive, let current = webView.url, let scheme = current.scheme?.lowercased(),
+            scheme == "http" || scheme == "https"
         {
-            if let href = info["href"], let parsed = URL(string: href),
-                let scheme = parsed.scheme, scheme == "http" || scheme == "https"
-            {
-                url = parsed
-            }
-            title = info["title"] ?? title
-        } else if isReaderActive {
-            title = webView.evaluate("document.title") ?? title
+            url = current
         }
+        if let pageTitle = webView.title, !pageTitle.isEmpty { title = pageTitle }
         delegate?.tabDidUpdate(self)
     }
 
-    // MARK: WBWebViewDelegate
+    // MARK: BrowserWebViewDelegate
 
-    func webView(_ webView: WBWebView, shouldStartLoad request: URLRequest, navigationType: WBNavigationType) -> Bool {
+    func webView(
+        _ webView: BrowserWebView, shouldStartLoad request: URLRequest, kind: NavigationKind, isMainFrame: Bool
+    ) -> Bool {
         guard let target = request.url else { return true }
         if target.scheme == PageScripts.bridgeScheme {
             handleBridge(target)
             return false
         }
-        if let scheme = target.scheme?.lowercased(),
-            !["http", "https", "about", "data", "blob", "file"].contains(scheme)
-        {
-            // tel:, mailto:, itms-apps:, etc. can't be handled on Apple TV.
-            return false
-        }
-        let isMainFrame = request.mainDocumentURL == nil || request.mainDocumentURL == target
+        guard NavigationPolicy.allows(target) else { return false }
         if isMainFrame, let scheme = target.scheme?.lowercased(), scheme == "http" || scheme == "https" {
-            if navigationType == .linkClicked || navigationType == .formSubmitted { isReaderActive = false }
+            if kind.isUserNavigation { isReaderActive = false }
             if !isReaderActive {
                 if url?.host != target.host { blockedCount = 0 }
                 url = target
@@ -310,40 +291,42 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WBWebViewDeleg
         return true
     }
 
-    func webViewDidStartLoad(_ webView: WBWebView) {
-        activeLoads += 1
+    func webViewDidStartLoad(_ webView: BrowserWebView) {
         lastError = nil
-        beginProgress()
-        delegate?.tabDidUpdate(self)
+        syncFromEngine()
     }
 
-    func webViewDidFinishLoad(_ webView: WBWebView) {
-        activeLoads = max(0, activeLoads - 1)
-        webView.evaluate(PageScripts.bootstrap)
-        refreshState()
+    func webViewDidFinishLoad(_ webView: BrowserWebView) {
+        run(PageScripts.bootstrap)
+        syncFromEngine()
         zoom = settings.zoom(for: url)
-        if abs(zoom - 1.0) > 0.01 { webView.evaluate(PageScripts.setZoom(zoom)) }
+        if abs(zoom - 1.0) > 0.01 { run(PageScripts.setZoom(zoom)) }
         if settings.darkPages { applyDarkPages(true) }
-        if activeLoads == 0 && !webView.isLoading {
-            finishProgress()
-            if !settings.privateBrowsing, !isReaderActive, let url {
-                library.recordVisit(title: title, url: url)
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.captureSnapshot() }
+        if !settings.privateBrowsing, !isReaderActive, let url {
+            library.recordVisit(title: title, url: url)
         }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.captureSnapshot() }
     }
 
-    func webView(_ webView: WBWebView, didFailLoad error: Error) {
-        activeLoads = max(0, activeLoads - 1)
+    func webView(_ webView: BrowserWebView, didFailLoad error: any Error) {
+        syncFromEngine()
         let nsError = error as NSError
-        if activeLoads == 0 { finishProgress() }
-        refreshState()
         // Cancellations happen constantly (redirects, blocked trackers, user stops).
-        guard !(nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled),
-            nsError.code != 102 /* WebKit "frame load interrupted" */
-        else { return }
+        guard !LoadError.isSilent(domain: nsError.domain, code: nsError.code) else { return }
         lastError = nsError.localizedDescription
         delegate?.tabDidUpdate(self)
+    }
+
+    func webViewDidChangeState(_ webView: BrowserWebView) {
+        syncFromEngine()
+    }
+
+    func webView(_ webView: BrowserWebView, requestsNewTabWith url: URL) {
+        if settings.openPopupsInNewTab {
+            delegate?.tab(self, requestsNewTabWith: url)
+        } else {
+            load(url)
+        }
     }
 
     private func handleBridge(_ url: URL) {
