@@ -946,8 +946,9 @@ final class BrowserViewController: UIViewController {
     ) async {
         guard tab === currentTab, presentedViewController == nil, nativePlayer == nil else { return }
         guard let url = video.playableURL else {
-            // A Media Source stream (blob:) lives only inside the page; AVPlayer cannot open it.
-            toast.show("This video can only play in the page", duration: 2.4)
+            // A Media Source stream (blob:) lives only inside the page, and a video that failed
+            // to load has no source at all; AVPlayer can open neither.
+            toast.show("This video can't play in the native player", duration: 2.4)
             return
         }
         let pageURL = tab.webView?.url ?? tab.url
