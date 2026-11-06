@@ -14,7 +14,7 @@ storage, no URL cache and no credential storage
 | --- | --- | --- | --- |
 | Search suggestions | You turned on Settings > Search Suggestions (off by default) and typed two or more characters that are not an address | The chosen engine only: `suggestqueries.google.com`, `duckduckgo.com/ac`, `www.bing.com/osjson.aspx`, `search.brave.com/api/suggest` or `ac.ecosia.org/autocomplete` | never |
 | Site icons | A tile, tab card, history row or Top Shelf tile needs an icon the cache lacks, or a normal tab finishes loading a site with no cached icon | The site itself: the icon the page declares (Apple touch icon first; it can sit on the site's CDN), then `/apple-touch-icon.png`, then `/favicon.ico` on the page's origin. Never over http for an https page | never fetched; icons already in the cache still show |
-| Video for Play Video | You choose Play Video in the menu | The video URL the page lists, through AVPlayer outside WebKit's data stores | same, on your action |
+| Video in the native player | You choose Play Video, hold Play/Pause, or click a page's full-screen button | The video URL the page plays, through AVPlayer. On the page's own site it carries the page as Referer and the tab's cookies for that URL; another site, or http from an https page, gets neither | same, with the private tab's in-memory cookies; nothing reaches disk |
 | Bookmark sync | Settings > Sync Bookmarks with iCloud is on | Apple's iCloud key-value store; it needs an iCloud entitlement the wildcard profile lacks, so today nothing syncs | no difference: bookmarks are the only data it carries |
 
 Each suggestion and icon request opts out of cookies, so a site cannot tie

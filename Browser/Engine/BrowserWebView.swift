@@ -24,6 +24,8 @@ protocol BrowserWebViewDelegate: AnyObject {
     func webView(_ webView: BrowserWebView, requestsNewTabWith url: URL)
     /// The main frame posted `body` to the script message handler.
     func webView(_ webView: BrowserWebView, didReceiveMessage body: Any)
+    /// A frame, the main frame or any subframe, posted `body` to the video message handler.
+    func webView(_ webView: BrowserWebView, didReceiveVideoMessage body: Any, from frame: WebKitFrameInfo)
     /// The content blocker stopped a load for this page.
     func webViewDidBlockLoad(_ webView: BrowserWebView)
 }
@@ -42,6 +44,7 @@ final class BrowserWebView: UIView {
     private let engineView: UIView
     private let userContentController: WebKitUserContentController
     private let messageName: String
+    private let videoMessageName: String
     private let coordinator = Coordinator()
     /// The content rule list attached to this view, if any.
     private var attachedRuleList: WebKitContentRuleList?
@@ -50,11 +53,14 @@ final class BrowserWebView: UIView {
     private static let observedKeyPaths = ["title", "URL", "loading", "estimatedProgress", "canGoBack", "canGoForward"]
 
     /// `mainFrameScript` runs at document start in every main frame and `allFramesScript` in
-    /// every frame; the page posts to `window.webkit.messageHandlers[messageName]`. Returns nil
-    /// when WebKit cannot be loaded,
+    /// every frame; the main frame posts to `window.webkit.messageHandlers[messageName]` and any
+    /// frame to `[videoMessageName]`. Returns nil when WebKit cannot be loaded,
     /// and, for a private view, when it cannot get a non-persistent data store: a private page
     /// never falls back to the persistent one.
-    init?(userAgent: String?, mainFrameScript: String, allFramesScript: String, messageName: String, isPrivate: Bool) {
+    init?(
+        userAgent: String?, mainFrameScript: String, allFramesScript: String, messageName: String,
+        videoMessageName: String, isPrivate: Bool
+    ) {
         guard let configurationClass = WebKitRuntime.configuration, let webViewClass = WebKitRuntime.webView,
             let userScriptClass = WebKitRuntime.userScript
         else { return nil }
@@ -76,6 +82,7 @@ final class BrowserWebView: UIView {
         userContentController.addUserScript(
             userScriptClass.init(source: allFramesScript, injectionTime: 0, forMainFrameOnly: false))
         userContentController.add(coordinator, name: messageName)
+        userContentController.add(coordinator, name: videoMessageName)
         configuration.allowsInlineMediaPlayback = true
         // Clicks are synthesised in the page, so they carry no user gesture; without this a
         // page's own play button could not start its video.
@@ -89,6 +96,7 @@ final class BrowserWebView: UIView {
         self.engineView = engineView
         self.userContentController = userContentController
         self.messageName = messageName
+        self.videoMessageName = videoMessageName
         super.init(frame: .zero)
 
         backgroundColor = .black
@@ -131,6 +139,7 @@ final class BrowserWebView: UIView {
         engine.uiDelegate = nil
         // The controller keeps its handler alive; remove it so the coordinator can go.
         userContentController.removeScriptMessageHandler(forName: messageName)
+        userContentController.removeScriptMessageHandler(forName: videoMessageName)
         engine.stopLoading()
     }
 
@@ -192,6 +201,37 @@ final class BrowserWebView: UIView {
                     }
                 continuation.resume(returning: text)
             }
+        }
+    }
+
+    /// Runs `script` in `frame` (nil for the main frame), as `evaluate(_:)` does. A frame that
+    /// has gone away, or a WebKit without per-frame evaluation, gives nil.
+    func evaluate(_ script: String, in frame: WebKitFrameInfo?) async -> String? {
+        guard let frame, !frame.isMainFrame else { return await evaluate(script) }
+        guard
+            (engine as AnyObject).responds(
+                to: #selector(WebKitWebView.evaluateJavaScript(_:in:in:completionHandler:))),
+            let world = WebKitRuntime.contentWorld?.pageWorld
+        else { return nil }
+        return await withCheckedContinuation { continuation in
+            engine.evaluateJavaScript(script, in: frame, in: world) { result, _ in
+                let text: String? =
+                    switch result {
+                    case let string as String: string
+                    case let number as NSNumber: number.stringValue
+                    default: nil
+                    }
+                continuation.resume(returning: text)
+            }
+        }
+    }
+
+    /// Every cookie in this view's data store: the persistent one for a normal tab, the
+    /// in-memory one for a private tab.
+    func cookies() async -> [HTTPCookie] {
+        let store = engine.configuration.websiteDataStore.httpCookieStore
+        return await withCheckedContinuation { continuation in
+            store.getAllCookies { continuation.resume(returning: $0) }
         }
     }
 
@@ -289,12 +329,17 @@ final class BrowserWebView: UIView {
             return nil
         }
 
-        /// Only the main frame runs the start script, so messages from subframes are dropped.
+        /// Only the main frame runs the start script, so its messages from subframes are
+        /// dropped. The video script runs in every frame, since players often sit in one.
         func userContentController(
             _ userContentController: WebKitUserContentController, didReceive message: WebKitScriptMessage
         ) {
-            guard let owner, message.frameInfo.isMainFrame else { return }
-            owner.delegate?.webView(owner, didReceiveMessage: message.body)
+            guard let owner else { return }
+            if message.name == owner.videoMessageName {
+                owner.delegate?.webView(owner, didReceiveVideoMessage: message.body, from: message.frameInfo)
+            } else if message.frameInfo.isMainFrame {
+                owner.delegate?.webView(owner, didReceiveMessage: message.body)
+            }
         }
     }
 }

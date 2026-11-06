@@ -133,6 +133,7 @@ struct ControlsGuideView: View {
         ("hand.tap.fill", "Click", "Click links, buttons and text fields under the pointer"),
         ("hand.point.up.left.fill", "Click & Hold", "Switch between Cursor and Scroll mode"),
         ("playpause.fill", "Play / Pause", "Open the menu: address bar, tabs, favorites & tools"),
+        ("play.rectangle.fill", "Hold Play / Pause", "Play the video under the pointer full screen"),
         ("arrow.uturn.backward", "Back / Menu", "Go back a page. On the start page, return to your page"),
         ("arrow.up.and.down.and.arrow.left.and.right", "D-pad Edges", "Jump a page up, down, left or right"),
         (

@@ -10,6 +10,8 @@ import UIKit
 protocol BrowserTabDelegate: AnyObject {
     func tab(_ tab: BrowserTab, requestsNewTabWith url: URL)
     func tabDidUpdate(_ tab: BrowserTab)
+    /// The page's full-screen button asked to play `video`, which sits in `frame`.
+    func tab(_ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo)
 }
 
 final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebViewDelegate {
@@ -37,6 +39,9 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebView
     private(set) var webView: BrowserWebView?
     private var pendingURL: URL?
     private var readerSourceURL: URL?
+    /// When the browser last clicked into the page. A page may open the native player only
+    /// shortly after (see `NativePlayback.acceptsPageRequest`).
+    private var lastPageClick: Date?
 
     private let settings = BrowserSettings.shared
     private let library = LibraryStore.shared
@@ -69,8 +74,8 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebView
         guard
             let view = BrowserWebView(
                 userAgent: settings.userAgentMode.userAgent, mainFrameScript: PageScripts.bootstrap,
-                allFramesScript: PageScripts.blockVideoFullscreen, messageName: PageScripts.bridgeName,
-                isPrivate: isPrivate)
+                allFramesScript: PageScripts.videoBridge, messageName: PageScripts.bridgeName,
+                videoMessageName: PageScripts.videoBridgeName, isPrivate: isPrivate)
         else {
             let message =
                 isPrivate
@@ -244,12 +249,33 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebView
         }
     }
 
-    func playableVideoURLs() async -> [URL] {
-        guard let json = await evaluate(PageScripts.findVideos),
-            let data = json.data(using: .utf8),
-            let list = try? JSONSerialization.jsonObject(with: data) as? [String]
-        else { return [] }
-        return list.compactMap(URL.init(string:))
+    // MARK: Video
+
+    /// Records that the user clicked into the page.
+    func noteUserClick() {
+        lastPageClick = Date()
+    }
+
+    /// The main frame's video at `point` (page coordinates), or its main video without one.
+    func pickVideo(at point: CGPoint?) async -> PageVideo? {
+        let script = PageScripts.pickVideo(x: point.map { Double($0.x) }, y: point.map { Double($0.y) })
+        guard let json = await evaluate(script), !json.isEmpty else { return nil }
+        return try? JSONDecoder().decode(PageVideo.self, from: Data(json.utf8))
+    }
+
+    /// Pauses the page's copy of a video the native player now shows.
+    func pauseVideo(_ video: PageVideo, in frame: WebKitFrameInfo?) async {
+        _ = await webView?.evaluate(PageScripts.pauseVideo(id: video.id), in: frame)
+    }
+
+    /// Moves the page's video to where the native player stopped.
+    func restoreVideo(_ video: PageVideo, time: Double?, in frame: WebKitFrameInfo?) async {
+        _ = await webView?.evaluate(PageScripts.restoreVideo(id: video.id, time: time), in: frame)
+    }
+
+    /// The cookies this tab's data store holds, for the native player's requests.
+    func storedCookies() async -> [HTTPCookie] {
+        await webView?.cookies() ?? []
     }
 
     // MARK: Engine state
@@ -338,6 +364,17 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, BrowserWebView
         } else {
             load(url)
         }
+    }
+
+    /// The video script's full-screen request, honoured only right after the user clicked
+    /// into the page, so a script cannot take over the screen by itself.
+    func webView(_ webView: BrowserWebView, didReceiveVideoMessage body: Any, from frame: WebKitFrameInfo) {
+        guard NativePlayback.acceptsPageRequest(at: Date(), lastClick: lastPageClick),
+            let json = body as? String,
+            let video = try? JSONDecoder().decode(PageVideo.self, from: Data(json.utf8))
+        else { return }
+        lastPageClick = nil
+        delegate?.tab(self, requestsNativePlaybackOf: video, in: frame)
     }
 
     /// Messages from the page's bootstrap script: `{cmd: "open", value: url}` for popups and

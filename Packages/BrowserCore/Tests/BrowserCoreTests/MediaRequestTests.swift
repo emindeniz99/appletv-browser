@@ -1,0 +1,101 @@
+import BrowserCore
+import Foundation
+import Testing
+
+/// The native player fetches a page's video outside WebKit. Sites that gate media on a session need the page's
+/// cookies and Referer, but handing them to another site would leak the session and the page the user is on.
+@Suite struct MediaRequestTests {
+    private func url(_ string: String) throws -> URL { try #require(URL(string: string)) }
+
+    private func cookie(_ name: String, domain: String, path: String = "/", secure: Bool = false, expires: Date? = nil)
+        throws -> HTTPCookie
+    {
+        var properties: [HTTPCookiePropertyKey: Any] = [
+            .name: name, .value: "1", .domain: domain, .path: path,
+        ]
+        if secure { properties[.secure] = "TRUE" }
+        if let expires { properties[.expires] = expires }
+        return try #require(HTTPCookie(properties: properties))
+    }
+
+    @Test("A video on the page's own site, a CDN subdomain included, gets the page's context")
+    func sameSite() throws {
+        let page = try url("https://www.example.com/watch?v=1")
+        #expect(MediaRequest.sharesPageContext(mediaURL: try url("https://media.example.com/a.m3u8"), pageURL: page))
+        #expect(MediaRequest.sharesPageContext(mediaURL: try url("https://www.example.com/a.mp4"), pageURL: page))
+    }
+
+    @Test(
+        "A video on another site gets neither cookies nor Referer",
+        arguments: [
+            "https://cdn.other.com/a.mp4", "https://example.com.evil.test/a.mp4", "https://other.co.uk/a.mp4",
+            "http://127.0.0.1/a.mp4",
+        ])
+    func crossSite(media: String) throws {
+        let page = try url("https://www.example.co.uk/watch")
+        let mediaURL = try url(media)
+        #expect(!MediaRequest.sharesPageContext(mediaURL: mediaURL, pageURL: page))
+        #expect(MediaRequest.headers(mediaURL: mediaURL, pageURL: page).isEmpty)
+        let all = [try cookie("sid", domain: ".other.com"), try cookie("sid", domain: ".example.co.uk")]
+        #expect(MediaRequest.cookies(all, for: mediaURL, pageURL: page).isEmpty)
+    }
+
+    @Test("Moving from an https page to an http video sends nothing, so the session never crosses the network in clear")
+    func noDowngrade() throws {
+        let page = try url("https://example.com/watch")
+        #expect(!MediaRequest.sharesPageContext(mediaURL: try url("http://example.com/a.mp4"), pageURL: page))
+    }
+
+    @Test("localhost and 127.0.0.1 are different sites, as they are to WebKit")
+    func loopbackNames() throws {
+        #expect(
+            !MediaRequest.sharesPageContext(
+                mediaURL: try url("http://127.0.0.1:8770/a.mp4"), pageURL: try url("http://localhost:8770/v.html")))
+    }
+
+    @Test("The Referer is the page without fragment or credentials")
+    func referer() throws {
+        let headers = MediaRequest.headers(
+            mediaURL: try url("https://example.com/a.mp4"), pageURL: try url("https://u:p@example.com/watch?v=1#t=30"))
+        #expect(headers == ["Referer": "https://example.com/watch?v=1"])
+    }
+
+    @Test("Only cookies that fit the video's host, path and scheme, and are still valid, go along")
+    func cookieMatching() throws {
+        let page = try url("https://www.example.com/")
+        let media = try url("https://media.example.com/videos/a.mp4")
+        let now = Date(timeIntervalSinceReferenceDate: 0)
+        let all = [
+            try cookie("domain", domain: ".example.com"),
+            try cookie("hostOnlyPage", domain: "www.example.com"),
+            try cookie("hostOnlyMedia", domain: "media.example.com"),
+            try cookie("pathMatch", domain: ".example.com", path: "/videos"),
+            try cookie("pathOther", domain: ".example.com", path: "/vid"),
+            try cookie("secure", domain: ".example.com", secure: true),
+            try cookie("expired", domain: ".example.com", expires: now.addingTimeInterval(-1)),
+        ]
+        let names = MediaRequest.cookies(all, for: media, pageURL: page, now: now).map(\.name)
+        #expect(names == ["domain", "hostOnlyMedia", "pathMatch", "secure"])
+    }
+
+    @Test("A Secure cookie never goes over plain http, even on the same site")
+    func secureNeedsHTTPS() throws {
+        let page = try url("http://example.com/")
+        let all = [
+            try cookie("secure", domain: ".example.com", secure: true), try cookie("plain", domain: ".example.com"),
+        ]
+        let names = MediaRequest.cookies(all, for: try url("http://cdn.example.com/a.mp4"), pageURL: page).map(\.name)
+        #expect(names == ["plain"])
+    }
+
+    @Test(
+        "Sites are compared by registrable domain",
+        arguments: [
+            ("www.example.com", "example.com"), ("a.b.example.com", "example.com"), ("example.co.uk", "example.co.uk"),
+            ("www.bbc.co.uk", "bbc.co.uk"), ("localhost", "localhost"), ("192.168.1.10", "192.168.1.10"),
+            ("cdn.example.io", "example.io"),
+        ])
+    func site(host: String, expected: String) {
+        #expect(MediaRequest.site(of: host) == expected)
+    }
+}

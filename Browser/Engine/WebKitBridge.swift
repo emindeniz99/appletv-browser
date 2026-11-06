@@ -72,6 +72,10 @@ enum WebKitRuntime {
             as? WebKitContentRuleListStore.Type
     }
 
+    static var contentWorld: WebKitContentWorld.Type? {
+        webKitClass("WKContentWorld", adopting: WebKitContentWorld.self) as? WebKitContentWorld.Type
+    }
+
     static var snapshotConfiguration: WebKitSnapshotConfiguration.Type? {
         webKitClass("WKSnapshotConfiguration", adopting: WebKitSnapshotConfiguration.self)
             as? WebKitSnapshotConfiguration.Type
@@ -107,6 +111,12 @@ enum WebKitRuntime {
 
     @objc(evaluateJavaScript:completionHandler:)
     func evaluateJavaScript(_ script: String, completionHandler: ((Any?, (any Error)?) -> Void)?)
+
+    /// Runs `script` in one frame, a cross-origin subframe included. Nil `frame` is the main frame.
+    @objc(evaluateJavaScript:inFrame:inContentWorld:completionHandler:)
+    func evaluateJavaScript(
+        _ script: String, in frame: WebKitFrameInfo?, in contentWorld: WebKitContentWorld,
+        completionHandler: ((Any?, (any Error)?) -> Void)?)
 
     @objc(takeSnapshotWithConfiguration:completionHandler:)
     func takeSnapshot(
@@ -145,8 +155,19 @@ enum WebKitRuntime {
     @objc(nonPersistentDataStore) static func nonPersistentDataStore() -> WebKitWebsiteDataStore
     @objc(allWebsiteDataTypes) static func allWebsiteDataTypes() -> Set<String>
     @objc(isPersistent) var isPersistent: Bool { get }
+    @objc(httpCookieStore) var httpCookieStore: WebKitHTTPCookieStore { get }
     @objc(removeDataOfTypes:modifiedSince:completionHandler:)
     func removeData(ofTypes types: Set<String>, modifiedSince date: Date, completionHandler: @escaping () -> Void)
+}
+
+/// `WKHTTPCookieStore` (WKHTTPCookieStore.h).
+@objc protocol WebKitHTTPCookieStore: NSObjectProtocol {
+    @objc(getAllCookies:) func getAllCookies(_ completionHandler: @escaping ([HTTPCookie]) -> Void)
+}
+
+/// `WKContentWorld` (WKContentWorld.h). Page scripts and our user scripts share the page world.
+@objc protocol WebKitContentWorld: NSObjectProtocol {
+    @objc(pageWorld) static var pageWorld: WebKitContentWorld { get }
 }
 
 /// `WKContentRuleListStore` (WKContentRuleListStore.h).

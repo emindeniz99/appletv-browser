@@ -50,25 +50,102 @@ enum PageScripts {
         })();
         """#
 
+    /// The script message handler any frame posts a video's full-screen request to.
+    static let videoBridgeName = "__wbVideo"
+
     /// Runs at document start in every frame, embedded players included. tvOS WebKit hands a
     /// video's full screen to AVPlayerViewController, which refuses it ("the feature is not
-    /// supported"); the page then gets webkitbeginfullscreen and never the end event, and
-    /// believes the video is full screen. Reporting video full screen as unsupported makes
-    /// players hide their full-screen button instead. "Play Video" in the menu plays the video
-    /// in the native player.
-    static let blockVideoFullscreen = #"""
+    /// supported"), so the page then believes its video is full screen. Instead the page's
+    /// full-screen request goes to the browser, which plays the video's source in its own
+    /// AVPlayerViewController and writes the position back afterwards. `window.__wbVideo`
+    /// gives the browser's scripts the frame's videos; an id per element (in a WeakMap, so a
+    /// removed video can go) finds the same one again for the handback.
+    static let videoBridge = #"""
         (function(){
           var proto = window.HTMLVideoElement && HTMLVideoElement.prototype;
-          if (!proto || proto.__wbNoFullscreen) { return; }
-          proto.__wbNoFullscreen = true;
+          if (!proto || window.__wbVideo) { return; }
+          var ids = new WeakMap(), next = 1;
+          function idOf(v) { var id = ids.get(v); if (!id) { id = String(next++); ids.set(v, id); } return id; }
+          function byId(id) {
+            var all = document.querySelectorAll('video');
+            for (var i = 0; i < all.length; i++) { if (ids.get(all[i]) === id) { return all[i]; } }
+            return null;
+          }
+          function fire(v, name) { try { v.dispatchEvent(new Event(name, {bubbles: true})); } catch (err) {} }
+          function info(v) {
+            var sources = [], list = v.querySelectorAll('source');
+            for (var i = 0; i < list.length; i++) { if (list[i].src) { sources.push(list[i].src); } }
+            return {id: idOf(v), src: v.currentSrc || v.src || '', sources: sources, time: v.currentTime || 0,
+                    duration: isFinite(v.duration) ? v.duration : -1, paused: v.paused || v.ended,
+                    title: document.title || ''};
+          }
+          function area(v) { var r = v.getBoundingClientRect(); return r.width * r.height; }
+          window.__wbVideo = {
+            // The video at page point (x, y), else the one playing, else the largest. JSON or ''.
+            pick: function(x, y) {
+              var all = Array.prototype.slice.call(document.querySelectorAll('video'));
+              if (!all.length) { return ''; }
+              var hit = null;
+              if (x !== null) {
+                var cx = x - window.scrollX, cy = y - window.scrollY;
+                var e = document.elementFromPoint(cx, cy);
+                hit = e && e.closest ? e.closest('video') : null;
+                for (var i = 0; !hit && i < all.length; i++) {
+                  var r = all[i].getBoundingClientRect();
+                  if (cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom) { hit = all[i]; }
+                }
+              }
+              if (!hit) { hit = all.filter(function(v) { return !v.paused && !v.ended; })[0]; }
+              if (!hit) { hit = all.reduce(function(a, b) { return area(b) > area(a) ? b : a; }); }
+              return JSON.stringify(info(hit));
+            },
+            pause: function(id) {
+              var v = byId(id);
+              if (!v) { return '0'; }
+              v.pause();
+              v.__wbNative = true;
+              fire(v, 'webkitbeginfullscreen');
+              return '1';
+            },
+            restore: function(id, time) {
+              var v = byId(id);
+              if (!v) { return '0'; }
+              v.__wbNative = false;
+              if (time >= 0) { try { v.currentTime = time; } catch (err) {} }
+              fire(v, 'webkitendfullscreen');
+              return '1';
+            }
+          };
+          function enter() {
+            try { window.webkit.messageHandlers.__wbVideo.postMessage(JSON.stringify(info(this))); } catch (err) {}
+          }
           ['webkitEnterFullscreen', 'webkitEnterFullScreen'].forEach(function(name) {
-            if (name in proto) { proto[name] = function() {}; }
+            if (name in proto) { proto[name] = enter; }
           });
           try {
-            Object.defineProperty(proto, 'webkitSupportsFullscreen', {get: function() { return false; }, configurable: true});
+            Object.defineProperty(proto, 'webkitSupportsFullscreen', {get: function() { return true; }, configurable: true});
+            Object.defineProperty(proto, 'webkitDisplayingFullscreen', {get: function() { return !!this.__wbNative; }, configurable: true});
           } catch (err) {}
         })();
         """#
+
+    /// The video at page point (x, y) in CSS pixels, or with no point the page's main video,
+    /// as `PageVideo` JSON. Empty when the main frame has no video.
+    static func pickVideo(x: Double?, y: Double?) -> String {
+        let point = x.flatMap { x in y.map { "\(x), \($0)" } } ?? "null, null"
+        return "(function(){ return window.__wbVideo ? window.__wbVideo.pick(\(point)) : ''; })();"
+    }
+
+    /// Pauses the video while the native player shows it.
+    static func pauseVideo(id: String) -> String {
+        "(function(){ return window.__wbVideo ? window.__wbVideo.pause(\(JavaScript.stringLiteral(id))) : '0'; })();"
+    }
+
+    /// Moves the video to `time` (nil leaves it) after the native player closes.
+    static func restoreVideo(id: String, time: Double?) -> String {
+        let id = JavaScript.stringLiteral(id)
+        return "(function(){ return window.__wbVideo ? window.__wbVideo.restore(\(id), \(time ?? -1)) : '0'; })();"
+    }
 
     /// Returns "1" when the element at page point (x, y), in CSS pixels, is interactive.
     static func hoverTest(x: Double, y: Double) -> String {
@@ -331,28 +408,6 @@ enum PageScripts {
     static func setZoom(_ zoom: Double) -> String {
         "(function(){ document.documentElement.style.zoom = '\(zoom)'; return '1'; })();"
     }
-
-    /// Collects playable <video>/<source> URLs (blob: streams can't be handed to AVPlayer).
-    static let findVideos = #"""
-        (function(){
-          var out = [];
-          function add(u){ if (u && u.indexOf('blob:') !== 0 && out.indexOf(u) < 0) { out.push(u); } }
-          var vids = document.querySelectorAll('video');
-          for (var i = 0; i < vids.length; i++) {
-            var v = vids[i];
-            add(v.currentSrc || v.src);
-            var srcs = v.querySelectorAll('source');
-            for (var j = 0; j < srcs.length; j++) { add(srcs[j].src); }
-            try { v.pause(); } catch (e) {}
-          }
-          var metas = document.querySelectorAll('meta[property="og:video"],meta[property="og:video:url"],meta[property="og:video:secure_url"]');
-          for (var k = 0; k < metas.length; k++) {
-            var c = metas[k].content || '';
-            if (/\.(mp4|m4v|mov|m3u8)(\?|$)/i.test(c)) { add(c); }
-          }
-          return JSON.stringify(out);
-        })();
-        """#
 
     /// The page's `<link rel="icon">` and `<link rel="apple-touch-icon">` elements as JSON
     /// (`DeclaredIcon` in BrowserCore). `href` comes back resolved against the page.

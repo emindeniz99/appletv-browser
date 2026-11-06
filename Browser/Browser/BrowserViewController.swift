@@ -10,6 +10,7 @@
 //    • Click            click whatever is under the pointer
 //    • Click & hold     toggle Cursor / Scroll mode
 //    • Play/Pause       open the menu
+//    • Hold Play/Pause  play the video under the pointer in the native player
 //    • Menu / Back      go back (or leave Scroll mode / return from the start page)
 //    • D-pad edges      page up / down / left / right
 //
@@ -51,8 +52,8 @@ final class BrowserViewController: UIViewController {
     private weak var observedTab: BrowserTab?
     private var lastHUDKey = ""
     private var lastShownError: String?
-    /// Kept so Picture in Picture can bring the full-screen player back.
-    private var playerController: AVPlayerViewController?
+    /// The native video session, kept while it plays full screen or in Picture in Picture.
+    private var nativePlayer: NativeVideoPlayer?
 
     // Touch & motion state
     private var lastTouchPoint: CGPoint?
@@ -87,6 +88,14 @@ final class BrowserViewController: UIViewController {
         tap.allowedPressTypes = [NSNumber(value: UIPress.PressType.playPause.rawValue)]
         tap.allowedTouchTypes = []
         return tap
+    }()
+
+    private lazy var playPauseHold: UILongPressGestureRecognizer = {
+        let hold = UILongPressGestureRecognizer(target: self, action: #selector(handlePlayPauseHold(_:)))
+        hold.allowedPressTypes = [NSNumber(value: UIPress.PressType.playPause.rawValue)]
+        hold.allowedTouchTypes = []
+        hold.minimumPressDuration = 0.6
+        return hold
     }()
 
     private var currentTab: BrowserTab? { tabManager.selectedTab }
@@ -139,7 +148,9 @@ final class BrowserViewController: UIViewController {
         selectTap.require(toFail: selectHold)
         surface.addGestureRecognizer(selectTap)
         surface.addGestureRecognizer(selectHold)
+        playPauseTap.require(toFail: playPauseHold)
         view.addGestureRecognizer(playPauseTap)
+        view.addGestureRecognizer(playPauseHold)
 
         tabManager.tabDelegate = self
         tabManager.$selectedID
@@ -349,6 +360,15 @@ final class BrowserViewController: UIViewController {
 
     @objc private func handlePlayPause() {
         if presentedViewController == nil { presentMenu() }
+    }
+
+    /// Holding Play/Pause plays the video under the pointer, or the page's main video.
+    @objc private func handlePlayPauseHold(_ gesture: UILongPressGestureRecognizer) {
+        guard gesture.state == .began, presentedViewController == nil, !isStartPageVisible,
+            let tab = currentTab, let webView = tab.webView
+        else { return }
+        let point = mode == .cursor ? pagePoint(for: cursor.hotspot, in: webView) : nil
+        playPageVideo(in: tab, at: point)
     }
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
@@ -582,6 +602,7 @@ final class BrowserViewController: UIViewController {
     private func performClick() {
         guard let tab = currentTab, let webView = tab.webView else { return }
         cursor.pulse()
+        tab.noteUserClick()
         let point = pagePoint(for: cursor.hotspot, in: webView)
         Task {
             let json = await tab.evaluate(PageScripts.click(x: Double(point.x), y: Double(point.y)))
@@ -853,13 +874,7 @@ final class BrowserViewController: UIViewController {
                 if await !tab.toggleReader() { toast.show("Reader isn't available for this page") }
             }
         case .playVideo:
-            Task {
-                if let first = await tab.playableVideoURLs().first {
-                    playNatively(first)
-                } else {
-                    toast.show("No playable video found on this page", duration: 2.4)
-                }
-            }
+            playPageVideo(in: tab, at: nil)
         case .zoomIn:
             tab.applyZoom(tab.zoom + 0.15)
             toast.show("Zoom \(Int((tab.zoom * 100).rounded()))%")
@@ -901,15 +916,59 @@ final class BrowserViewController: UIViewController {
             ))
     }
 
-    private func playNatively(_ url: URL) {
+    // MARK: Native video
+
+    /// Plays the page's video (the one at `point`, in page coordinates, if there is one) in
+    /// the native player. Videos inside frames are reached through their own full-screen
+    /// button instead.
+    private func playPageVideo(in tab: BrowserTab, at point: CGPoint?) {
+        Task {
+            guard let video = await tab.pickVideo(at: point) else {
+                toast.show("No video on this page", duration: 2.4)
+                return
+            }
+            await startNativePlayback(of: video, in: tab, frame: nil, trigger: .userRequest)
+        }
+    }
+
+    /// Pauses the page's video, plays its source in AVPlayerViewController from the page's
+    /// position, and writes the position back when the player closes.
+    private func startNativePlayback(
+        of video: PageVideo, in tab: BrowserTab, frame: WebKitFrameInfo?, trigger: NativePlaybackTrigger
+    ) async {
+        guard tab === currentTab, presentedViewController == nil, nativePlayer == nil else { return }
+        guard let url = video.playableURL else {
+            // A Media Source stream (blob:) lives only inside the page; AVPlayer cannot open it.
+            toast.show("This video can only play in the page", duration: 2.4)
+            return
+        }
+        let pageURL = tab.webView?.url ?? tab.url
+        // Only the cookies the page's own site would send with this URL; none for other sites.
+        let cookies = MediaRequest.cookies(await tab.storedCookies(), for: url, pageURL: pageURL)
+        let source = NativeVideoPlayer.Source(
+            url: url, title: video.title.isEmpty ? tab.displayTitle : video.title, startTime: video.startTime,
+            autoplays: NativePlayback.autoplays(trigger: trigger, pageWasPaused: video.paused),
+            headers: MediaRequest.headers(mediaURL: url, pageURL: pageURL), cookies: cookies,
+            userAgent: tab.webView?.customUserAgent)
+        guard tab === currentTab, presentedViewController == nil, nativePlayer == nil else { return }
+        await tab.pauseVideo(video, in: frame)
+
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
-        let player = AVPlayer(url: url)
-        let controller = AVPlayerViewController()
-        controller.player = player
-        controller.allowsPictureInPicturePlayback = true
-        controller.delegate = self
-        playerController = controller
-        present(controller, animated: true) { player.play() }
+        let player = NativeVideoPlayer(source: source)
+        player.restoreUserInterface = { [weak self] controller, completion in
+            guard let self, self.presentedViewController == nil else {
+                completion(false)
+                return
+            }
+            self.present(controller, animated: true) { completion(true) }
+        }
+        player.onFinish = { [weak self, weak tab] time in
+            self?.nativePlayer = nil
+            guard let tab else { return }
+            Task { await tab.restoreVideo(video, time: time, in: frame) }
+        }
+        nativePlayer = player
+        present(player.controller, animated: true)
     }
 
     private func presentEngineUnavailableAlert() {
@@ -920,27 +979,6 @@ final class BrowserViewController: UIViewController {
             preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "OK", style: .default))
         present(alert, animated: true)
-    }
-}
-
-// MARK: - Picture in Picture
-
-extension BrowserViewController: AVPlayerViewControllerDelegate {
-    func playerViewControllerShouldAutomaticallyDismissAtPictureInPictureStart(_ controller: AVPlayerViewController)
-        -> Bool
-    {
-        true
-    }
-
-    func playerViewController(
-        _ controller: AVPlayerViewController,
-        restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completion: @escaping (Bool) -> Void
-    ) {
-        guard presentedViewController == nil else {
-            completion(false)
-            return
-        }
-        present(controller, animated: true) { completion(true) }
     }
 }
 
@@ -958,5 +996,9 @@ extension BrowserViewController: BrowserTabDelegate {
         // The page under the pointer may have changed, so refresh its hover state.
         hoverNeedsCheck = true
         syncContent()
+    }
+
+    func tab(_ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo) {
+        Task { await startNativePlayback(of: video, in: tab, frame: frame, trigger: .pageFullScreen) }
     }
 }
