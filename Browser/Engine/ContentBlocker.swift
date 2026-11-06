@@ -21,8 +21,16 @@ nonisolated final class ContentBlocker: URLProtocol {
     nonisolated(unsafe) private static var _isEnabled = true
 
     static var isEnabled: Bool {
-        get { lock.lock(); defer { lock.unlock() }; return _isEnabled }
-        set { lock.lock(); _isEnabled = newValue; lock.unlock() }
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return _isEnabled
+        }
+        set {
+            lock.lock()
+            _isEnabled = newValue
+            lock.unlock()
+        }
     }
 
     static func install(enabled: Bool) {
@@ -45,9 +53,10 @@ nonisolated final class ContentBlocker: URLProtocol {
 
     override class func canInit(with request: URLRequest) -> Bool {
         guard isEnabled,
-              let url = request.url,
-              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
-              let host = url.host, !host.isEmpty else { return false }
+            let url = request.url,
+            let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+            let host = url.host, !host.isEmpty
+        else { return false }
         // Never block the page the user explicitly navigated to.
         if let main = request.mainDocumentURL, main == url { return false }
         return shouldBlock(host: host)
@@ -58,11 +67,13 @@ nonisolated final class ContentBlocker: URLProtocol {
     override func startLoading() {
         let page = request.mainDocumentURL
         DispatchQueue.main.async {
-            NotificationCenter.default.post(name: .contentBlockerDidBlock, object: nil,
-                                            userInfo: page.map { ["page": $0] } ?? [:])
+            NotificationCenter.default.post(
+                name: .contentBlockerDidBlock, object: nil,
+                userInfo: page.map { ["page": $0] } ?? [:])
         }
-        let error = NSError(domain: NSURLErrorDomain, code: NSURLErrorCancelled,
-                            userInfo: [NSLocalizedDescriptionKey: "Blocked by the content blocker"])
+        let error = NSError(
+            domain: NSURLErrorDomain, code: NSURLErrorCancelled,
+            userInfo: [NSLocalizedDescriptionKey: "Blocked by the content blocker"])
         client?.urlProtocol(self, didFailWithError: error)
     }
 

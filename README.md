@@ -32,6 +32,12 @@ UI text is English and lives in `Browser/Resources/Localizable.xcstrings`.
 After adding or changing text in code, run `bash scripts/strings-sync.sh` to
 pull it into the catalog (Xcode does this itself when you build in the IDE).
 
+## Formatting
+
+`.swift-format` (4-space indent, 120 columns) matches the existing code. Format
+with `xcrun swift-format format --in-place --recursive Browser Shared TopShelf scripts`
+and check with `xcrun swift-format lint --recursive Browser Shared TopShelf scripts`.
+
 ## Docs
 
 - [`docs/TARGET.md`](docs/TARGET.md): where the app is headed, layer by layer.

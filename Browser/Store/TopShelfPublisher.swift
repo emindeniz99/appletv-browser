@@ -6,8 +6,8 @@
 //  shared app group and tells tvOS the shelf changed.
 //
 
-import SwiftUI
 import Combine
+import SwiftUI
 import TVServices
 
 @MainActor
@@ -21,7 +21,9 @@ final class TopShelfPublisher {
     func start(library: LibraryStore) {
         cancellable = library.$bookmarks
             .map { [maxItems] bookmarks in
-                bookmarks.filter(\.isFavorite).prefix(maxItems).map { ShelfFavorites.Item(title: $0.title, url: $0.url) }
+                bookmarks.filter(\.isFavorite).prefix(maxItems).map {
+                    ShelfFavorites.Item(title: $0.title, url: $0.url)
+                }
             }
             .removeDuplicates()
             .debounce(for: .seconds(1), scheduler: RunLoop.main)
@@ -60,17 +62,21 @@ final class TopShelfPublisher {
 
     private static func favicon(for url: URL) async -> UIImage? {
         guard let host = url.host,
-              let iconURL = URL(string: "https://www.google.com/s2/favicons?domain=\(host)&sz=256") else { return nil }
+            let iconURL = URL(string: "https://www.google.com/s2/favicons?domain=\(host)&sz=256")
+        else { return nil }
         var request = URLRequest(url: iconURL)
         request.timeoutInterval = 5
         guard let (data, response) = try? await URLSession.shared.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+            (response as? HTTPURLResponse)?.statusCode == 200
+        else { return nil }
         return UIImage(data: data)
     }
 
     /// Stable per site, so tiles are only rendered once.
     private static func fileName(for url: URL) -> String {
-        let hash = url.normalizedForComparison.unicodeScalars.reduce(UInt64(5381)) { ($0 << 5) &+ $0 &+ UInt64($1.value) }
+        let hash = url.normalizedForComparison.unicodeScalars.reduce(UInt64(5381)) {
+            ($0 << 5) &+ $0 &+ UInt64($1.value)
+        }
         return String(hash, radix: 16) + ".png"
     }
 

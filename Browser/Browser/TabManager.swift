@@ -3,8 +3,8 @@
 //  Browser
 //
 
-import Foundation
 import Combine
+import Foundation
 
 final class TabManager: ObservableObject {
 
@@ -13,7 +13,11 @@ final class TabManager: ObservableObject {
     /// Most recent first; kept for this session only, and never in Private Browsing.
     @Published private(set) var recentlyClosed: [ClosedTab] = []
 
-    struct ClosedTab: Identifiable { let id = UUID(); var url: URL; var title: String }
+    struct ClosedTab: Identifiable {
+        let id = UUID()
+        var url: URL
+        var title: String
+    }
 
     /// Apple TV memory is tight; tabs beyond this many live engines are suspended.
     let maxLiveEngines = 4
@@ -23,8 +27,15 @@ final class TabManager: ObservableObject {
     private let settings = BrowserSettings.shared
     private var lruOrder: [UUID] = []
 
-    private struct SavedTab: Codable { var id: UUID; var url: URL?; var title: String }
-    private struct SavedSession: Codable { var tabs: [SavedTab]; var selected: UUID? }
+    private struct SavedTab: Codable {
+        var id: UUID
+        var url: URL?
+        var title: String
+    }
+    private struct SavedSession: Codable {
+        var tabs: [SavedTab]
+        var selected: UUID?
+    }
     private static let sessionKey = "tabs.session"
 
     weak var tabDelegate: BrowserTabDelegate? {
@@ -48,8 +59,9 @@ final class TabManager: ObservableObject {
 
     func restoreSession() {
         if settings.restoreTabs, !settings.privateBrowsing,
-           let data = defaults.data(forKey: Self.sessionKey),
-           let session = try? JSONDecoder().decode(SavedSession.self, from: data), !session.tabs.isEmpty {
+            let data = defaults.data(forKey: Self.sessionKey),
+            let session = try? JSONDecoder().decode(SavedSession.self, from: data), !session.tabs.isEmpty
+        {
             tabs = session.tabs.map { BrowserTab(id: $0.id, url: $0.url, title: $0.title) }
             tabs.forEach { $0.delegate = tabDelegate }
             selectedID = session.selected.flatMap { id in tabs.contains { $0.id == id } ? id : nil } ?? tabs.first?.id
@@ -64,8 +76,9 @@ final class TabManager: ObservableObject {
             defaults.removeObject(forKey: Self.sessionKey)
             return
         }
-        let session = SavedSession(tabs: tabs.map { SavedTab(id: $0.id, url: $0.url, title: $0.title) },
-                                   selected: selectedID)
+        let session = SavedSession(
+            tabs: tabs.map { SavedTab(id: $0.id, url: $0.url, title: $0.title) },
+            selected: selectedID)
         if let data = try? JSONEncoder().encode(session) {
             defaults.set(data, forKey: Self.sessionKey)
         }
@@ -118,7 +131,10 @@ final class TabManager: ObservableObject {
 
     func closeAll() {
         tabs.reversed().forEach(remember)
-        tabs.forEach { $0.stop(); $0.webView?.removeFromSuperview() }
+        tabs.forEach {
+            $0.stop()
+            $0.webView?.removeFromSuperview()
+        }
         tabs.removeAll()
         lruOrder.removeAll()
         newTab(url: nil, select: true)

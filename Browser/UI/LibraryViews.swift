@@ -21,11 +21,22 @@ struct TabSwitcherView: View {
     var body: some View {
         PanelContainer(title: "Tabs", dismiss: dismiss) {
             HStack(spacing: 24) {
-                Button { onNewTab() } label: { Label("New Tab", systemImage: "plus") }
-                if !tabManager.recentlyClosed.isEmpty {
-                    Button { onReopen() } label: { Label("Reopen Closed Tab", systemImage: "arrow.uturn.backward") }
+                Button {
+                    onNewTab()
+                } label: {
+                    Label("New Tab", systemImage: "plus")
                 }
-                Button { tabManager.closeAll(); dismiss() } label: {
+                if !tabManager.recentlyClosed.isEmpty {
+                    Button {
+                        onReopen()
+                    } label: {
+                        Label("Reopen Closed Tab", systemImage: "arrow.uturn.backward")
+                    }
+                }
+                Button {
+                    tabManager.closeAll()
+                    dismiss()
+                } label: {
                     DestructiveLabel("Close All", systemImage: "xmark")
                 }
             }
@@ -35,7 +46,9 @@ struct TabSwitcherView: View {
                     ForEach(tabManager.tabs) { tab in
                         TabCard(tab: tab, isSelected: tab.id == tabManager.selectedTab?.id) { onSelect(tab) }
                             .contextMenu {
-                                Button(role: .destructive) { tabManager.close(tab) } label: {
+                                Button(role: .destructive) {
+                                    tabManager.close(tab)
+                                } label: {
                                     Label("Close Tab", systemImage: "xmark")
                                 }
                             }
@@ -99,20 +112,29 @@ struct BookmarksView: View {
                 ScrollView {
                     LazyVGrid(columns: columns, spacing: 50) {
                         ForEach(library.bookmarks) { bookmark in
-                            SiteTile(title: bookmark.title, url: bookmark.url,
-                                     badge: bookmark.isFavorite ? "star.fill" : nil) { onOpen(bookmark.url) }
-                                .contextMenu {
-                                    Button { library.toggleFavorite(bookmark) } label: {
-                                        Label(bookmark.isFavorite ? "Remove from Start Page" : "Show on Start Page",
-                                              systemImage: bookmark.isFavorite ? "star.slash" : "star")
-                                    }
-                                    Button { library.moveToFront(bookmark) } label: {
-                                        Label("Move to Front", systemImage: "arrow.left.to.line")
-                                    }
-                                    Button(role: .destructive) { library.remove(bookmark) } label: {
-                                        Label("Delete", systemImage: "trash")
-                                    }
+                            SiteTile(
+                                title: bookmark.title, url: bookmark.url,
+                                badge: bookmark.isFavorite ? "star.fill" : nil
+                            ) { onOpen(bookmark.url) }
+                            .contextMenu {
+                                Button {
+                                    library.toggleFavorite(bookmark)
+                                } label: {
+                                    Label(
+                                        bookmark.isFavorite ? "Remove from Start Page" : "Show on Start Page",
+                                        systemImage: bookmark.isFavorite ? "star.slash" : "star")
                                 }
+                                Button {
+                                    library.moveToFront(bookmark)
+                                } label: {
+                                    Label("Move to Front", systemImage: "arrow.left.to.line")
+                                }
+                                Button(role: .destructive) {
+                                    library.remove(bookmark)
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                            }
                         }
                     }
                     .padding(.vertical, 40)
@@ -139,7 +161,9 @@ struct HistoryView: View {
     var body: some View {
         PanelContainer(title: "History", dismiss: dismiss) {
             if !library.history.isEmpty {
-                Button { confirmClear = true } label: {
+                Button {
+                    confirmClear = true
+                } label: {
                     DestructiveLabel("Clear History", systemImage: "trash")
                 }
             }
@@ -151,12 +175,18 @@ struct HistoryView: View {
                     ForEach(groups, id: \.title) { group in
                         Section(group.title) {
                             ForEach(group.entries) { entry in
-                                Button { onOpen(entry.url) } label: { row(entry) }
-                                    .contextMenu {
-                                        Button(role: .destructive) { library.remove(entry) } label: {
-                                            Label("Delete", systemImage: "trash")
-                                        }
+                                Button {
+                                    onOpen(entry.url)
+                                } label: {
+                                    row(entry)
+                                }
+                                .contextMenu {
+                                    Button(role: .destructive) {
+                                        library.remove(entry)
+                                    } label: {
+                                        Label("Delete", systemImage: "trash")
                                     }
+                                }
                             }
                         }
                     }
@@ -183,21 +213,34 @@ struct HistoryView: View {
         .padding(.vertical, 6)
     }
 
-    private struct HistoryGroup { let title: String; let entries: [HistoryEntry] }
+    private struct HistoryGroup {
+        let title: String
+        let entries: [HistoryEntry]
+    }
 
     private var groups: [HistoryGroup] {
         let calendar = Calendar.current
-        var today: [HistoryEntry] = [], yesterday: [HistoryEntry] = [], week: [HistoryEntry] = [], older: [HistoryEntry] = []
+        var today: [HistoryEntry] = []
+        var yesterday: [HistoryEntry] = []
+        var week: [HistoryEntry] = []
+        var older: [HistoryEntry] = []
         let weekAgo = calendar.date(byAdding: .day, value: -7, to: Date()) ?? Date()
         for entry in library.history {
-            if calendar.isDateInToday(entry.lastVisited) { today.append(entry) }
-            else if calendar.isDateInYesterday(entry.lastVisited) { yesterday.append(entry) }
-            else if entry.lastVisited > weekAgo { week.append(entry) }
-            else { older.append(entry) }
+            if calendar.isDateInToday(entry.lastVisited) {
+                today.append(entry)
+            } else if calendar.isDateInYesterday(entry.lastVisited) {
+                yesterday.append(entry)
+            } else if entry.lastVisited > weekAgo {
+                week.append(entry)
+            } else {
+                older.append(entry)
+            }
         }
-        return [HistoryGroup(title: "Today", entries: today), HistoryGroup(title: "Yesterday", entries: yesterday),
-                HistoryGroup(title: "This Week", entries: week), HistoryGroup(title: "Older", entries: older)]
-            .filter { !$0.entries.isEmpty }
+        return [
+            HistoryGroup(title: "Today", entries: today), HistoryGroup(title: "Yesterday", entries: yesterday),
+            HistoryGroup(title: "This Week", entries: week), HistoryGroup(title: "Older", entries: older),
+        ]
+        .filter { !$0.entries.isEmpty }
     }
 }
 

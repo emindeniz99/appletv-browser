@@ -118,7 +118,10 @@ struct ControlsGuideView: View {
         ("playpause.fill", "Play / Pause", "Open the menu: address bar, tabs, favorites & tools"),
         ("arrow.uturn.backward", "Back / Menu", "Go back a page. On the start page, return to your page"),
         ("arrow.up.and.down.and.arrow.left.and.right", "D-pad Edges", "Jump a page up, down, left or right"),
-        ("rectangle.portrait.arrowtriangle.2.outward", "Screen Edges", "Push the pointer to an edge to scroll that way"),
+        (
+            "rectangle.portrait.arrowtriangle.2.outward", "Screen Edges",
+            "Push the pointer to an edge to scroll that way"
+        ),
     ]
 
     var body: some View {

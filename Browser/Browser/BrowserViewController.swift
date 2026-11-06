@@ -14,10 +14,10 @@
 //    • D-pad edges      page up / down / left / right
 //
 
-import UIKit
-import SwiftUI
 import AVKit
 import Combine
+import SwiftUI
+import UIKit
 
 enum InputMode {
     case cursor, scroll
@@ -245,7 +245,9 @@ final class BrowserViewController: UIViewController {
             progressBar.setProgress(Float(tab.progress), animated: true)
         } else if progressBar.alpha > 0 {
             progressBar.setProgress(1, animated: true)
-            UIView.animate(withDuration: 0.35, delay: 0.15, options: []) { self.progressBar.alpha = 0 } completion: { _ in
+            UIView.animate(withDuration: 0.35, delay: 0.15, options: []) {
+                self.progressBar.alpha = 0
+            } completion: { _ in
                 if !(self.currentTab?.isLoading ?? false) { self.progressBar.setProgress(0, animated: false) }
             }
         }
@@ -270,14 +272,15 @@ final class BrowserViewController: UIViewController {
     private func setStartPageVisible(_ visible: Bool) {
         guard visible != isStartPageVisible else { return }
         if visible {
-            let host = UIHostingController(rootView: StartPageView(
-                library: library,
-                settings: settings,
-                tabCount: tabManager.tabs.count,
-                onOpen: { [weak self] url in self?.currentTab?.load(url) },
-                onSearch: { [weak self] in self?.presentSearch() },
-                onAction: { [weak self] action in self?.run(action) }
-            ))
+            let host = UIHostingController(
+                rootView: StartPageView(
+                    library: library,
+                    settings: settings,
+                    tabCount: tabManager.tabs.count,
+                    onOpen: { [weak self] url in self?.currentTab?.load(url) },
+                    onSearch: { [weak self] in self?.presentSearch() },
+                    onAction: { [weak self] action in self?.run(action) }
+                ))
             host.view.backgroundColor = .clear
             host.view.frame = view.bounds
             host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -370,10 +373,23 @@ final class BrowserViewController: UIViewController {
             if isStartPageVisible {
                 return tab.resumeFromStartPage()
             }
-            if mode == .scroll { setMode(.cursor); return true }
-            if tab.canGoBack || tab.webView?.canGoBack == true { tab.goBack(); return true }
-            if tabManager.tabs.count > 1 { tabManager.close(tab); toast.show("Closed Tab"); return true }
-            if !tab.isStartPage { tab.showStartPage(); return true }
+            if mode == .scroll {
+                setMode(.cursor)
+                return true
+            }
+            if tab.canGoBack || tab.webView?.canGoBack == true {
+                tab.goBack()
+                return true
+            }
+            if tabManager.tabs.count > 1 {
+                tabManager.close(tab)
+                toast.show("Closed Tab")
+                return true
+            }
+            if !tab.isStartPage {
+                tab.showStartPage()
+                return true
+            }
             return false
         case .upArrow, .downArrow, .leftArrow, .rightArrow, .pageUp, .pageDown:
             guard !isStartPageVisible, let scrollView = tab.webView?.scrollView else { return false }
@@ -430,18 +446,25 @@ final class BrowserViewController: UIViewController {
             let scrollDelta = CGPoint(x: delta.x * factor, y: delta.y * factor)
             scroll(by: scrollDelta, animated: false)
             let instant = CGPoint(x: scrollDelta.x / dt, y: scrollDelta.y / dt)
-            scrollVelocity = CGPoint(x: scrollVelocity.x * 0.6 + instant.x * 0.4,
-                                     y: scrollVelocity.y * 0.6 + instant.y * 0.4)
+            scrollVelocity = CGPoint(
+                x: scrollVelocity.x * 0.6 + instant.x * 0.4,
+                y: scrollVelocity.y * 0.6 + instant.y * 0.4)
         }
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard isTouching else { super.touchesEnded(touches, with: event); return }
+        guard isTouching else {
+            super.touchesEnded(touches, with: event)
+            return
+        }
         endTouch()
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard isTouching else { super.touchesCancelled(touches, with: event); return }
+        guard isTouching else {
+            super.touchesCancelled(touches, with: event)
+            return
+        }
         endTouch()
     }
 
@@ -471,14 +494,17 @@ final class BrowserViewController: UIViewController {
         let maxX = max(minX, scrollView.contentSize.width - scrollView.bounds.width + inset.right)
         let maxY = max(minY, scrollView.contentSize.height - scrollView.bounds.height + inset.bottom)
         let current = scrollView.contentOffset
-        let target = CGPoint(x: max(minX, min(maxX, current.x + delta.x)),
-                             y: max(minY, min(maxY, current.y + delta.y)))
+        let target = CGPoint(
+            x: max(minX, min(maxX, current.x + delta.x)),
+            y: max(minY, min(maxY, current.y + delta.y)))
         if target == current {
             if !animated { scrollVelocity = .zero }
             return
         }
         if animated {
-            UIView.animate(withDuration: 0.35, delay: 0, options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState]) {
+            UIView.animate(
+                withDuration: 0.35, delay: 0, options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState]
+            ) {
                 scrollView.contentOffset = target
             }
         } else {
@@ -529,17 +555,22 @@ final class BrowserViewController: UIViewController {
     private func cssPoint(for screenPoint: CGPoint, in webView: WBWebView) -> CGPoint {
         guard let scrollView = webView.scrollView else { return screenPoint }
         let content = view.convert(screenPoint, to: scrollView)
-        let metrics = (webView.evaluate(PageScripts.layoutMetrics) ?? "").split(separator: ",").compactMap { Double($0) }
+        let metrics = (webView.evaluate(PageScripts.layoutMetrics) ?? "").split(separator: ",").compactMap {
+            Double($0)
+        }
         guard metrics.count == 3 else { return content }
         let (documentWidth, scrollX, scrollY) = (metrics[0], metrics[1], metrics[2])
-        let scale = documentWidth > 0 && scrollView.contentSize.width > 0 ? Double(scrollView.contentSize.width) / documentWidth : 1
+        let scale =
+            documentWidth > 0 && scrollView.contentSize.width > 0
+            ? Double(scrollView.contentSize.width) / documentWidth : 1
         return CGPoint(x: Double(content.x) / scale - scrollX, y: Double(content.y) / scale - scrollY)
     }
 
     private func updateHover() {
         guard let webView = currentTab?.webView else { return }
         let point = cssPoint(for: cursor.hotspot, in: webView)
-        cursor.isHoveringInteractive = webView.evaluate(PageScripts.hoverTest(x: Double(point.x), y: Double(point.y))) == "1"
+        cursor.isHoveringInteractive =
+            webView.evaluate(PageScripts.hoverTest(x: Double(point.x), y: Double(point.y))) == "1"
     }
 
     private func performClick() {
@@ -547,29 +578,34 @@ final class BrowserViewController: UIViewController {
         cursor.pulse()
         let point = cssPoint(for: cursor.hotspot, in: webView)
         guard let json = webView.evaluate(PageScripts.click(x: Double(point.x), y: Double(point.y))),
-              let data = json.data(using: .utf8),
-              let result = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let kind = result["kind"] as? String else { return }
+            let data = json.data(using: .utf8),
+            let result = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let kind = result["kind"] as? String
+        else { return }
 
         switch kind {
         case "text":
-            presentTextInput(value: result["value"] as? String ?? "",
-                             label: result["label"] as? String ?? "",
-                             inputType: result["inputType"] as? String ?? "text",
-                             hasForm: result["hasForm"] as? Bool ?? false,
-                             autocomplete: result["autocomplete"] as? String ?? "")
+            presentTextInput(
+                value: result["value"] as? String ?? "",
+                label: result["label"] as? String ?? "",
+                inputType: result["inputType"] as? String ?? "text",
+                hasForm: result["hasForm"] as? Bool ?? false,
+                autocomplete: result["autocomplete"] as? String ?? "")
         case "login":
-            presentLogin(username: result["username"] as? String,
-                         isNewPassword: result["newPassword"] as? Bool ?? false)
+            presentLogin(
+                username: result["username"] as? String,
+                isNewPassword: result["newPassword"] as? Bool ?? false)
         case "select":
-            presentSelect(options: result["options"] as? [String] ?? [],
-                          selected: result["selected"] as? Int ?? -1)
+            presentSelect(
+                options: result["options"] as? [String] ?? [],
+                selected: result["selected"] as? Int ?? -1)
         default:
             hoverNeedsCheck = true
         }
     }
 
-    private func presentTextInput(value: String, label: String, inputType: String, hasForm: Bool, autocomplete: String) {
+    private func presentTextInput(value: String, label: String, inputType: String, hasForm: Bool, autocomplete: String)
+    {
         let title = label.isEmpty ? "Enter Text" : label.trimmingCharacters(in: .whitespacesAndNewlines)
         let alert = UIAlertController(title: title, message: nil, preferredStyle: .alert)
         alert.addTextField { field in
@@ -594,14 +630,16 @@ final class BrowserViewController: UIViewController {
             }
         }
         let submitTitle = inputType == "search" ? "Search" : "Go"
-        alert.addAction(UIAlertAction(title: submitTitle, style: .default) { [weak self, weak alert] _ in
-            let text = alert?.textFields?.first?.text ?? ""
-            self?.currentTab?.evaluate(PageScripts.setFocusedValue(text, submit: true))
-        })
-        alert.addAction(UIAlertAction(title: "Done", style: .default) { [weak self, weak alert] _ in
-            let text = alert?.textFields?.first?.text ?? ""
-            self?.currentTab?.evaluate(PageScripts.setFocusedValue(text, submit: false))
-        })
+        alert.addAction(
+            UIAlertAction(title: submitTitle, style: .default) { [weak self, weak alert] _ in
+                let text = alert?.textFields?.first?.text ?? ""
+                self?.currentTab?.evaluate(PageScripts.setFocusedValue(text, submit: true))
+            })
+        alert.addAction(
+            UIAlertAction(title: "Done", style: .default) { [weak self, weak alert] _ in
+                let text = alert?.textFields?.first?.text ?? ""
+                self?.currentTab?.evaluate(PageScripts.setFocusedValue(text, submit: false))
+            })
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         present(alert, animated: true)
     }
@@ -610,7 +648,10 @@ final class BrowserViewController: UIViewController {
     /// makes tvOS offer AutoFill from the user's iPhone (or their Apple TV's saved passwords).
     private func presentLogin(username: String?, isNewPassword: Bool) {
         let host = URLResolver.displayHost(currentTab?.url)
-        let title = host.isEmpty ? (isNewPassword ? "Create Account" : "Sign In") : (isNewPassword ? "Create Account on \(host)" : "Sign In to \(host)")
+        let title =
+            host.isEmpty
+            ? (isNewPassword ? "Create Account" : "Sign In")
+            : (isNewPassword ? "Create Account on \(host)" : "Sign In to \(host)")
         let alert = UIAlertController(title: title, message: nil, preferredStyle: .alert)
         if let username {
             alert.addTextField { field in
@@ -635,7 +676,8 @@ final class BrowserViewController: UIViewController {
                 self?.currentTab?.evaluate(PageScripts.setLogin(username: user, password: password, submit: submit))
             }
         }
-        alert.addAction(UIAlertAction(title: isNewPassword ? "Continue" : "Sign In", style: .default, handler: fill(submit: true)))
+        alert.addAction(
+            UIAlertAction(title: isNewPassword ? "Continue" : "Sign In", style: .default, handler: fill(submit: true)))
         alert.addAction(UIAlertAction(title: "Done", style: .default, handler: fill(submit: false)))
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         present(alert, animated: true)
@@ -646,9 +688,10 @@ final class BrowserViewController: UIViewController {
         let sheet = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
         for (index, option) in options.enumerated() {
             let title = index == selected ? "✓  \(option)" : option
-            sheet.addAction(UIAlertAction(title: title, style: .default) { [weak self] _ in
-                self?.currentTab?.evaluate(PageScripts.selectOption(index))
-            })
+            sheet.addAction(
+                UIAlertAction(title: title, style: .default) { [weak self] _ in
+                    self?.currentTab?.evaluate(PageScripts.selectOption(index))
+                })
         }
         sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         present(sheet, animated: true)
@@ -677,11 +720,12 @@ final class BrowserViewController: UIViewController {
             canReopenTab: !tabManager.recentlyClosed.isEmpty,
             isDarkPages: settings.darkPages
         )
-        let menu = BrowserMenuView(state: state,
-                                   onAction: { [weak self] action in
-                                       self?.dismiss(animated: true) { self?.run(action) }
-                                   },
-                                   onDismiss: { [weak self] in self?.dismiss(animated: true) })
+        let menu = BrowserMenuView(
+            state: state,
+            onAction: { [weak self] action in
+                self?.dismiss(animated: true) { self?.run(action) }
+            },
+            onDismiss: { [weak self] in self?.dismiss(animated: true) })
         presentPanel(menu, animated: true)
     }
 
@@ -713,7 +757,11 @@ final class BrowserViewController: UIViewController {
     func open(_ url: URL) {
         let load = { [weak self] in
             guard let self else { return }
-            if let tab = self.currentTab, tab.isStartPage { tab.load(url) } else { self.tabManager.newTab(url: url, select: true) }
+            if let tab = self.currentTab, tab.isStartPage {
+                tab.load(url)
+            } else {
+                self.tabManager.newTab(url: url, select: true)
+            }
         }
         if presentedViewController != nil { dismiss(animated: false, completion: load) } else { load() }
     }
@@ -742,57 +790,67 @@ final class BrowserViewController: UIViewController {
             settings.darkPages.toggle()
             toast.show(settings.darkPages ? "Dark Pages On" : "Dark Pages Off")
         case .tabs:
-            presentPanel(TabSwitcherView(
-                tabManager: tabManager,
-                onSelect: { [weak self] selected in
-                    self?.tabManager.select(selected)
-                    self?.dismiss(animated: true)
-                },
-                onNewTab: { [weak self] in
-                    guard let self else { return }
-                    self.tabManager.newTab(url: self.settings.homePageURL, select: true)
-                    self.dismiss(animated: true)
-                },
-                onReopen: { [weak self] in
-                    self?.tabManager.reopenClosedTab()
-                    self?.dismiss(animated: true)
-                },
-                dismiss: { [weak self] in self?.dismiss(animated: true) }
-            ))
+            presentPanel(
+                TabSwitcherView(
+                    tabManager: tabManager,
+                    onSelect: { [weak self] selected in
+                        self?.tabManager.select(selected)
+                        self?.dismiss(animated: true)
+                    },
+                    onNewTab: { [weak self] in
+                        guard let self else { return }
+                        self.tabManager.newTab(url: self.settings.homePageURL, select: true)
+                        self.dismiss(animated: true)
+                    },
+                    onReopen: { [weak self] in
+                        self?.tabManager.reopenClosedTab()
+                        self?.dismiss(animated: true)
+                    },
+                    dismiss: { [weak self] in self?.dismiss(animated: true) }
+                ))
         case .toggleBookmark:
             guard let url = tab.url else { return }
             let wasBookmarked = library.isBookmarked(url)
             library.toggleBookmark(title: tab.displayTitle, url: url)
             toast.show(wasBookmarked ? "Removed from Favorites" : "★ Added to Favorites")
         case .bookmarks:
-            presentPanel(BookmarksView(
-                library: library,
-                onOpen: { [weak self] url in self?.dismiss(animated: true) { self?.currentTab?.load(url) } },
-                dismiss: { [weak self] in self?.dismiss(animated: true) }
-            ))
+            presentPanel(
+                BookmarksView(
+                    library: library,
+                    onOpen: { [weak self] url in self?.dismiss(animated: true) { self?.currentTab?.load(url) } },
+                    dismiss: { [weak self] in self?.dismiss(animated: true) }
+                ))
         case .history:
-            presentPanel(HistoryView(
-                library: library,
-                onOpen: { [weak self] url in self?.dismiss(animated: true) { self?.currentTab?.load(url) } },
-                dismiss: { [weak self] in self?.dismiss(animated: true) }
-            ))
+            presentPanel(
+                HistoryView(
+                    library: library,
+                    onOpen: { [weak self] url in self?.dismiss(animated: true) { self?.currentTab?.load(url) } },
+                    dismiss: { [weak self] in self?.dismiss(animated: true) }
+                ))
         case .settings:
-            presentPanel(SettingsView(
-                settings: settings,
-                library: library,
-                onClearData: { [weak self] in self?.tabManager.rebuildAllEngines(); self?.displaySelectedTab() },
-                onShowControls: { [weak self] in
-                    self?.dismiss(animated: true) {
-                        self?.presentPanel(ControlsGuideView(dismiss: { [weak self] in self?.dismiss(animated: true) }))
-                    }
-                },
-                dismiss: { [weak self] in self?.dismiss(animated: true) }
-            ))
+            presentPanel(
+                SettingsView(
+                    settings: settings,
+                    library: library,
+                    onClearData: { [weak self] in
+                        self?.tabManager.rebuildAllEngines()
+                        self?.displaySelectedTab()
+                    },
+                    onShowControls: { [weak self] in
+                        self?.dismiss(animated: true) {
+                            self?.presentPanel(
+                                ControlsGuideView(dismiss: { [weak self] in self?.dismiss(animated: true) }))
+                        }
+                    },
+                    dismiss: { [weak self] in self?.dismiss(animated: true) }
+                ))
         case .reader:
             if !tab.toggleReader() { toast.show("Reader isn't available for this page") }
         case .playVideo:
             let videos = tab.playableVideoURLs()
-            if let first = videos.first { playNatively(first) } else {
+            if let first = videos.first {
+                playNatively(first)
+            } else {
                 toast.show("No playable video found on this page", duration: 2.4)
             }
         case .zoomIn:
@@ -811,7 +869,8 @@ final class BrowserViewController: UIViewController {
         case .togglePrivate:
             settings.privateBrowsing.toggle()
             if settings.privateBrowsing { tabManager.saveSession() }
-            toast.show(settings.privateBrowsing ? "Private Browsing On — nothing will be saved" : "Private Browsing Off")
+            toast.show(
+                settings.privateBrowsing ? "Private Browsing On — nothing will be saved" : "Private Browsing Off")
         case .controls:
             presentPanel(ControlsGuideView(dismiss: { [weak self] in self?.dismiss(animated: true) }))
         case .nextTab:
@@ -822,14 +881,15 @@ final class BrowserViewController: UIViewController {
     }
 
     private func presentFind() {
-        presentPanel(FindBarView(
-            onFind: { [weak self] query in Int(self?.currentTab?.evaluate(PageScripts.find(query)) ?? "") ?? 0 },
-            onStep: { [weak self] delta in self?.currentTab?.evaluate(PageScripts.findStep(delta)) ?? "0/0" },
-            dismiss: { [weak self] in
-                self?.currentTab?.evaluate(PageScripts.findClear)
-                self?.dismiss(animated: true)
-            }
-        ))
+        presentPanel(
+            FindBarView(
+                onFind: { [weak self] query in Int(self?.currentTab?.evaluate(PageScripts.find(query)) ?? "") ?? 0 },
+                onStep: { [weak self] delta in self?.currentTab?.evaluate(PageScripts.findStep(delta)) ?? "0/0" },
+                dismiss: { [weak self] in
+                    self?.currentTab?.evaluate(PageScripts.findClear)
+                    self?.dismiss(animated: true)
+                }
+            ))
     }
 
     private func playNatively(_ url: URL) {
@@ -846,7 +906,8 @@ final class BrowserViewController: UIViewController {
     private func presentEngineUnavailableAlert() {
         let alert = UIAlertController(
             title: "Web Engine Unavailable",
-            message: "This version of tvOS doesn't include the WebKit engine this browser relies on. Please check for an app update.",
+            message:
+                "This version of tvOS doesn't include the WebKit engine this browser relies on. Please check for an app update.",
             preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "OK", style: .default))
         present(alert, animated: true)
@@ -856,13 +917,20 @@ final class BrowserViewController: UIViewController {
 // MARK: - Picture in Picture
 
 extension BrowserViewController: AVPlayerViewControllerDelegate {
-    func playerViewControllerShouldAutomaticallyDismissAtPictureInPictureStart(_ controller: AVPlayerViewController) -> Bool {
+    func playerViewControllerShouldAutomaticallyDismissAtPictureInPictureStart(_ controller: AVPlayerViewController)
+        -> Bool
+    {
         true
     }
 
-    func playerViewController(_ controller: AVPlayerViewController,
-                              restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completion: @escaping (Bool) -> Void) {
-        guard presentedViewController == nil else { completion(false); return }
+    func playerViewController(
+        _ controller: AVPlayerViewController,
+        restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completion: @escaping (Bool) -> Void
+    ) {
+        guard presentedViewController == nil else {
+            completion(false)
+            return
+        }
         present(controller, animated: true) { completion(true) }
     }
 }

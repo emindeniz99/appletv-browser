@@ -83,7 +83,9 @@ struct BrowserMenuView: View {
     }
 
     private var addressBar: some View {
-        Button { onAction(.search) } label: {
+        Button {
+            onAction(.search)
+        } label: {
             HStack(spacing: 18) {
                 Image(systemName: state.url?.scheme == "https" ? "lock.fill" : "magnifyingglass")
                     .font(.system(size: 28, weight: .semibold))
@@ -123,45 +125,84 @@ struct BrowserMenuView: View {
 
     private var navigationButtons: [AnyView] {
         [
-            AnyView(ChromeButton(title: "Back", systemImage: "chevron.backward", isEnabled: state.canGoBack) { onAction(.back) }),
-            AnyView(ChromeButton(title: "Forward", systemImage: "chevron.forward", isEnabled: state.canGoForward) { onAction(.forward) }),
+            AnyView(
+                ChromeButton(title: "Back", systemImage: "chevron.backward", isEnabled: state.canGoBack) {
+                    onAction(.back)
+                }),
+            AnyView(
+                ChromeButton(title: "Forward", systemImage: "chevron.forward", isEnabled: state.canGoForward) {
+                    onAction(.forward)
+                }),
             state.isLoading
                 ? AnyView(ChromeButton(title: "Stop", systemImage: "xmark") { onAction(.stop) })
-                : AnyView(ChromeButton(title: "Reload", systemImage: "arrow.clockwise", isEnabled: !state.isStartPage) { onAction(.reload) }),
+                : AnyView(
+                    ChromeButton(title: "Reload", systemImage: "arrow.clockwise", isEnabled: !state.isStartPage) {
+                        onAction(.reload)
+                    }),
             AnyView(ChromeButton(title: "Home", systemImage: "house.fill") { onAction(.home) }),
             AnyView(ChromeButton(title: "Tabs", systemImage: "square.on.square") { onAction(.tabs) }),
             AnyView(ChromeButton(title: "New Tab", systemImage: "plus.square.on.square") { onAction(.newTab) }),
-            AnyView(ChromeButton(title: state.isBookmarked ? "Favorited" : "Favorite",
-                                 systemImage: state.isBookmarked ? "star.fill" : "star",
-                                 tint: .yellow, isOn: state.isBookmarked,
-                                 isEnabled: state.url != nil) { onAction(.toggleBookmark) }),
+            AnyView(
+                ChromeButton(
+                    title: state.isBookmarked ? "Favorited" : "Favorite",
+                    systemImage: state.isBookmarked ? "star.fill" : "star",
+                    tint: .yellow, isOn: state.isBookmarked,
+                    isEnabled: state.url != nil
+                ) { onAction(.toggleBookmark) }),
             AnyView(ChromeButton(title: "Bookmarks", systemImage: "book.fill") { onAction(.bookmarks) }),
             AnyView(ChromeButton(title: "History", systemImage: "clock.fill") { onAction(.history) }),
             AnyView(ChromeButton(title: "Close Tab", systemImage: "xmark.square") { onAction(.closeTab) }),
-            AnyView(ChromeButton(title: "Reopen Tab", systemImage: "arrow.uturn.backward.square",
-                                 isEnabled: state.canReopenTab) { onAction(.reopenTab) }),
+            AnyView(
+                ChromeButton(
+                    title: "Reopen Tab", systemImage: "arrow.uturn.backward.square",
+                    isEnabled: state.canReopenTab
+                ) { onAction(.reopenTab) }),
         ]
     }
 
     private var toolButtons: [AnyView] {
         [
-            AnyView(ChromeButton(title: state.mode == .cursor ? "Scroll Mode" : "Cursor Mode",
-                                 systemImage: state.mode == .cursor ? "arrow.up.and.down" : "circle.circle") { onAction(.toggleMode) }),
-            AnyView(ChromeButton(title: "Reader", systemImage: "doc.plaintext", isOn: state.isReaderActive,
-                                 isEnabled: !state.isStartPage) { onAction(.reader) }),
-            AnyView(ChromeButton(title: "Find on Page", systemImage: "text.magnifyingglass",
-                                 isEnabled: !state.isStartPage) { onAction(.find) }),
-            AnyView(ChromeButton(title: "Play Video", systemImage: "play.rectangle.fill",
-                                 isEnabled: !state.isStartPage) { onAction(.playVideo) }),
+            AnyView(
+                ChromeButton(
+                    title: state.mode == .cursor ? "Scroll Mode" : "Cursor Mode",
+                    systemImage: state.mode == .cursor ? "arrow.up.and.down" : "circle.circle"
+                ) { onAction(.toggleMode) }),
+            AnyView(
+                ChromeButton(
+                    title: "Reader", systemImage: "doc.plaintext", isOn: state.isReaderActive,
+                    isEnabled: !state.isStartPage
+                ) { onAction(.reader) }),
+            AnyView(
+                ChromeButton(
+                    title: "Find on Page", systemImage: "text.magnifyingglass",
+                    isEnabled: !state.isStartPage
+                ) { onAction(.find) }),
+            AnyView(
+                ChromeButton(
+                    title: "Play Video", systemImage: "play.rectangle.fill",
+                    isEnabled: !state.isStartPage
+                ) { onAction(.playVideo) }),
             AnyView(ChromeButton(title: "Zoom Out", systemImage: "minus.magnifyingglass") { onAction(.zoomOut) }),
-            AnyView(ChromeButton(title: "\(Int((state.zoom * 100).rounded()))%", systemImage: "textformat.size") { onAction(.zoomReset) }),
+            AnyView(
+                ChromeButton(title: "\(Int((state.zoom * 100).rounded()))%", systemImage: "textformat.size") {
+                    onAction(.zoomReset)
+                }),
             AnyView(ChromeButton(title: "Zoom In", systemImage: "plus.magnifyingglass") { onAction(.zoomIn) }),
-            AnyView(ChromeButton(title: "Dark Pages", systemImage: "moon.fill", tint: .indigo,
-                                 isOn: state.isDarkPages) { onAction(.toggleDarkPages) }),
-            AnyView(ChromeButton(title: state.userAgent == .desktop ? "Mobile Site" : "Desktop Site",
-                                 systemImage: state.userAgent == .desktop ? "ipad" : "desktopcomputer") { onAction(.toggleDesktop) }),
-            AnyView(ChromeButton(title: "Private", systemImage: "eye.slash.fill", tint: .purple,
-                                 isOn: state.isPrivate) { onAction(.togglePrivate) }),
+            AnyView(
+                ChromeButton(
+                    title: "Dark Pages", systemImage: "moon.fill", tint: .indigo,
+                    isOn: state.isDarkPages
+                ) { onAction(.toggleDarkPages) }),
+            AnyView(
+                ChromeButton(
+                    title: state.userAgent == .desktop ? "Mobile Site" : "Desktop Site",
+                    systemImage: state.userAgent == .desktop ? "ipad" : "desktopcomputer"
+                ) { onAction(.toggleDesktop) }),
+            AnyView(
+                ChromeButton(
+                    title: "Private", systemImage: "eye.slash.fill", tint: .purple,
+                    isOn: state.isPrivate
+                ) { onAction(.togglePrivate) }),
             AnyView(ChromeButton(title: "Controls", systemImage: "appletvremote.gen4.fill") { onAction(.controls) }),
             AnyView(ChromeButton(title: "Settings", systemImage: "gearshape.fill") { onAction(.settings) }),
         ]

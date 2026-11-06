@@ -8,8 +8,8 @@
 //  them last wins.
 //
 
-import Foundation
 import Combine
+import Foundation
 
 struct Bookmark: Codable, Identifiable, Hashable {
     var id = UUID()
@@ -55,7 +55,10 @@ final class LibraryStore: ObservableObject {
         history = Self.decode([HistoryEntry].self, from: defaults.data(forKey: Keys.history)) ?? []
         if !defaults.bool(forKey: Keys.seeded) {
             defaults.set(true, forKey: Keys.seeded)
-            if bookmarks.isEmpty { bookmarks = Self.starterFavorites; saveNow() }
+            if bookmarks.isEmpty {
+                bookmarks = Self.starterFavorites
+                saveNow()
+            }
         }
     }
 
@@ -72,8 +75,10 @@ final class LibraryStore: ObservableObject {
         if let index = bookmarks.firstIndex(where: { $0.url.normalizedForComparison == url.normalizedForComparison }) {
             bookmarks.remove(at: index)
         } else {
-            bookmarks.insert(Bookmark(title: title.isEmpty ? URLResolver.displayHost(url) : title,
-                                      url: url, isFavorite: true), at: 0)
+            bookmarks.insert(
+                Bookmark(
+                    title: title.isEmpty ? URLResolver.displayHost(url) : title,
+                    url: url, isFavorite: true), at: 0)
         }
         bookmarksChanged()
     }
@@ -117,8 +122,9 @@ final class LibraryStore: ObservableObject {
 
     func updateTitle(_ title: String, for url: URL) {
         guard !title.isEmpty,
-              let index = history.firstIndex(where: { $0.url.normalizedForComparison == url.normalizedForComparison }),
-              history[index].title != title else { return }
+            let index = history.firstIndex(where: { $0.url.normalizedForComparison == url.normalizedForComparison }),
+            history[index].title != title
+        else { return }
         history[index].title = title
         scheduleSave()
     }
@@ -136,7 +142,8 @@ final class LibraryStore: ObservableObject {
     /// Most-visited sites, used for the start page's "Frequently Visited" row.
     var topSites: [HistoryEntry] {
         var seenHosts = Set<String>()
-        return history
+        return
+            history
             .sorted { $0.visitCount == $1.visitCount ? $0.lastVisited > $1.lastVisited : $0.visitCount > $1.visitCount }
             .filter { seenHosts.insert($0.url.host ?? $0.url.absoluteString).inserted }
             .prefix(12)
@@ -147,7 +154,8 @@ final class LibraryStore: ObservableObject {
     func matches(for query: String, limit: Int = 8) -> [HistoryEntry] {
         let q = query.lowercased().trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return Array(history.prefix(limit)) }
-        let bookmarkHits = bookmarks
+        let bookmarkHits =
+            bookmarks
             .filter { $0.title.lowercased().contains(q) || $0.url.absoluteString.lowercased().contains(q) }
             .map { HistoryEntry(id: $0.id, title: $0.title, url: $0.url, lastVisited: $0.dateAdded, visitCount: 1_000) }
         let historyHits = history.filter {
@@ -175,7 +183,8 @@ final class LibraryStore: ObservableObject {
     func syncWithCloud() {
         pullFromCloud()
         if cloud.object(forKey: Keys.cloudModified) == nil
-            || defaults.double(forKey: Keys.bookmarksModified) > cloud.double(forKey: Keys.cloudModified) {
+            || defaults.double(forKey: Keys.bookmarksModified) > cloud.double(forKey: Keys.cloudModified)
+        {
             pushToCloud()
         }
     }
@@ -197,7 +206,8 @@ final class LibraryStore: ObservableObject {
         guard BrowserSettings.shared.iCloudSync else { return }
         let remoteModified = cloud.double(forKey: Keys.cloudModified)
         guard remoteModified > defaults.double(forKey: Keys.bookmarksModified),
-              let remote = Self.decode([Bookmark].self, from: cloud.data(forKey: Keys.cloudBookmarks)) else { return }
+            let remote = Self.decode([Bookmark].self, from: cloud.data(forKey: Keys.cloudBookmarks))
+        else { return }
         bookmarks = remote
         defaults.set(remoteModified, forKey: Keys.bookmarksModified)
         saveNow()

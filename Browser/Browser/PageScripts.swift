@@ -16,36 +16,36 @@ enum PageScripts {
     /// Installed after every load. Routes popups and target=_blank links to new tabs,
     /// and adds TV-friendly focus styling.
     static let bootstrap = #"""
-    (function(){
-      if (window.__wbInstalled) { return 'ok'; }
-      window.__wbInstalled = true;
-      function send(cmd, value) {
-        var f = document.createElement('iframe');
-        f.style.display = 'none';
-        f.src = 'appbridge://' + cmd + '?v=' + encodeURIComponent(value || '');
-        (document.body || document.documentElement).appendChild(f);
-        setTimeout(function(){ if (f.parentNode) { f.parentNode.removeChild(f); } }, 50);
-      }
-      window.__wbSend = send;
-      window.open = function(u) {
-        if (u) { var a = document.createElement('a'); a.href = u; send('open', a.href); }
-        return null;
-      };
-      document.addEventListener('click', function(e) {
-        var t = e.target;
-        var a = t && t.closest ? t.closest('a[target]') : null;
-        if (a && a.href && a.target !== '_self' && a.target !== '_parent' && a.target !== '_top' &&
-            a.href.indexOf('javascript:') !== 0) {
-          e.preventDefault();
-          send('open', a.href);
-        }
-      }, true);
-      var style = document.createElement('style');
-      style.textContent = '.__wb-focus{outline:4px solid rgba(10,132,255,.9)!important;outline-offset:2px!important;border-radius:4px}';
-      (document.head || document.documentElement).appendChild(style);
-      return 'ok';
-    })();
-    """#
+        (function(){
+          if (window.__wbInstalled) { return 'ok'; }
+          window.__wbInstalled = true;
+          function send(cmd, value) {
+            var f = document.createElement('iframe');
+            f.style.display = 'none';
+            f.src = 'appbridge://' + cmd + '?v=' + encodeURIComponent(value || '');
+            (document.body || document.documentElement).appendChild(f);
+            setTimeout(function(){ if (f.parentNode) { f.parentNode.removeChild(f); } }, 50);
+          }
+          window.__wbSend = send;
+          window.open = function(u) {
+            if (u) { var a = document.createElement('a'); a.href = u; send('open', a.href); }
+            return null;
+          };
+          document.addEventListener('click', function(e) {
+            var t = e.target;
+            var a = t && t.closest ? t.closest('a[target]') : null;
+            if (a && a.href && a.target !== '_self' && a.target !== '_parent' && a.target !== '_top' &&
+                a.href.indexOf('javascript:') !== 0) {
+              e.preventDefault();
+              send('open', a.href);
+            }
+          }, true);
+          var style = document.createElement('style');
+          style.textContent = '.__wb-focus{outline:4px solid rgba(10,132,255,.9)!important;outline-offset:2px!important;border-radius:4px}';
+          (document.head || document.documentElement).appendChild(style);
+          return 'ok';
+        })();
+        """#
 
     /// "documentWidth,scrollX,scrollY" in CSS pixels, used to map screen points into the page.
     static let layoutMetrics = "document.documentElement.scrollWidth + ',' + window.scrollX + ',' + window.scrollY"
@@ -282,16 +282,16 @@ enum PageScripts {
     static let findClear = "(function(){ \(findClearBody) return '1'; })();"
 
     private static let findClearBody = """
-          var old = document.querySelectorAll('mark.__wb-find');
-          for (var oi = 0; oi < old.length; oi++) {
-            var om = old[oi], parent = om.parentNode;
-            while (om.firstChild) { parent.insertBefore(om.firstChild, om); }
-            parent.removeChild(om);
-            parent.normalize();
-          }
-          window.__wbFind = null;
-          document.documentElement.style.paddingBottom = '';
-    """
+              var old = document.querySelectorAll('mark.__wb-find');
+              for (var oi = 0; oi < old.length; oi++) {
+                var om = old[oi], parent = om.parentNode;
+                while (om.firstChild) { parent.insertBefore(om.firstChild, om); }
+                parent.removeChild(om);
+                parent.normalize();
+              }
+              window.__wbFind = null;
+              document.documentElement.style.paddingBottom = '';
+        """
 
     static func selectOption(_ index: Int) -> String {
         """
@@ -312,70 +312,70 @@ enum PageScripts {
 
     /// Collects playable <video>/<source> URLs (blob: streams can't be handed to AVPlayer).
     static let findVideos = #"""
-    (function(){
-      var out = [];
-      function add(u){ if (u && u.indexOf('blob:') !== 0 && out.indexOf(u) < 0) { out.push(u); } }
-      var vids = document.querySelectorAll('video');
-      for (var i = 0; i < vids.length; i++) {
-        var v = vids[i];
-        add(v.currentSrc || v.src);
-        var srcs = v.querySelectorAll('source');
-        for (var j = 0; j < srcs.length; j++) { add(srcs[j].src); }
-        try { v.pause(); } catch (e) {}
-      }
-      var metas = document.querySelectorAll('meta[property="og:video"],meta[property="og:video:url"],meta[property="og:video:secure_url"]');
-      for (var k = 0; k < metas.length; k++) {
-        var c = metas[k].content || '';
-        if (/\.(mp4|m4v|mov|m3u8)(\?|$)/i.test(c)) { add(c); }
-      }
-      return JSON.stringify(out);
-    })();
-    """#
+        (function(){
+          var out = [];
+          function add(u){ if (u && u.indexOf('blob:') !== 0 && out.indexOf(u) < 0) { out.push(u); } }
+          var vids = document.querySelectorAll('video');
+          for (var i = 0; i < vids.length; i++) {
+            var v = vids[i];
+            add(v.currentSrc || v.src);
+            var srcs = v.querySelectorAll('source');
+            for (var j = 0; j < srcs.length; j++) { add(srcs[j].src); }
+            try { v.pause(); } catch (e) {}
+          }
+          var metas = document.querySelectorAll('meta[property="og:video"],meta[property="og:video:url"],meta[property="og:video:secure_url"]');
+          for (var k = 0; k < metas.length; k++) {
+            var c = metas[k].content || '';
+            if (/\.(mp4|m4v|mov|m3u8)(\?|$)/i.test(c)) { add(c); }
+          }
+          return JSON.stringify(out);
+        })();
+        """#
 
     static let pageInfo = #"""
-    (function(){ return JSON.stringify({title: document.title || '', href: location.href}); })();
-    """#
+        (function(){ return JSON.stringify({title: document.title || '', href: location.href}); })();
+        """#
 
     /// A lightweight "readability" pass: picks the densest text container and returns clean HTML.
     static let extractArticle = #"""
-    (function(){
-      var candidates = document.querySelectorAll('article, main, [role=main], .post, .entry-content, .article-body, #content, .content, body');
-      var best = null, bestScore = 0;
-      for (var i = 0; i < candidates.length; i++) {
-        var c = candidates[i];
-        var ps = c.querySelectorAll('p');
-        var score = 0;
-        for (var j = 0; j < ps.length; j++) { var len = (ps[j].innerText || '').trim().length; if (len > 40) { score += len; } }
-        if (c.tagName.toLowerCase() === 'article') { score *= 1.3; }
-        if (score > bestScore) { bestScore = score; best = c; }
-      }
-      if (!best || bestScore < 300) { return ''; }
-      var clone = best.cloneNode(true);
-      var junk = clone.querySelectorAll('script,style,noscript,iframe,form,nav,aside,footer,header,button,svg,.ad,.ads,.advert,.share,.social,.related,.comments,[aria-hidden=true]');
-      for (var k = 0; k < junk.length; k++) { if (junk[k].parentNode) { junk[k].parentNode.removeChild(junk[k]); } }
-      var all = clone.querySelectorAll('*');
-      for (var m = 0; m < all.length; m++) {
-        var el = all[m];
-        var keep = {href:1, src:1, alt:1};
-        for (var n = el.attributes.length - 1; n >= 0; n--) {
-          var name = el.attributes[n].name;
-          if (!keep[name]) { el.removeAttribute(name); }
-        }
-        if (el.tagName.toLowerCase() === 'img') {
-          var lazy = el.getAttribute('data-src');
-          if (lazy) { el.setAttribute('src', lazy); }
-        }
-      }
-      var h1 = document.querySelector('h1');
-      var byline = document.querySelector('[rel=author], .author, .byline, [itemprop=author]');
-      return JSON.stringify({
-        title: (h1 && h1.innerText.trim()) || document.title || '',
-        byline: byline ? byline.innerText.trim().slice(0, 120) : '',
-        site: location.hostname.replace(/^www\./, ''),
-        html: clone.innerHTML
-      });
-    })();
-    """#
+        (function(){
+          var candidates = document.querySelectorAll('article, main, [role=main], .post, .entry-content, .article-body, #content, .content, body');
+          var best = null, bestScore = 0;
+          for (var i = 0; i < candidates.length; i++) {
+            var c = candidates[i];
+            var ps = c.querySelectorAll('p');
+            var score = 0;
+            for (var j = 0; j < ps.length; j++) { var len = (ps[j].innerText || '').trim().length; if (len > 40) { score += len; } }
+            if (c.tagName.toLowerCase() === 'article') { score *= 1.3; }
+            if (score > bestScore) { bestScore = score; best = c; }
+          }
+          if (!best || bestScore < 300) { return ''; }
+          var clone = best.cloneNode(true);
+          var junk = clone.querySelectorAll('script,style,noscript,iframe,form,nav,aside,footer,header,button,svg,.ad,.ads,.advert,.share,.social,.related,.comments,[aria-hidden=true]');
+          for (var k = 0; k < junk.length; k++) { if (junk[k].parentNode) { junk[k].parentNode.removeChild(junk[k]); } }
+          var all = clone.querySelectorAll('*');
+          for (var m = 0; m < all.length; m++) {
+            var el = all[m];
+            var keep = {href:1, src:1, alt:1};
+            for (var n = el.attributes.length - 1; n >= 0; n--) {
+              var name = el.attributes[n].name;
+              if (!keep[name]) { el.removeAttribute(name); }
+            }
+            if (el.tagName.toLowerCase() === 'img') {
+              var lazy = el.getAttribute('data-src');
+              if (lazy) { el.setAttribute('src', lazy); }
+            }
+          }
+          var h1 = document.querySelector('h1');
+          var byline = document.querySelector('[rel=author], .author, .byline, [itemprop=author]');
+          return JSON.stringify({
+            title: (h1 && h1.innerText.trim()) || document.title || '',
+            byline: byline ? byline.innerText.trim().slice(0, 120) : '',
+            site: location.hostname.replace(/^www\./, ''),
+            html: clone.innerHTML
+          });
+        })();
+        """#
 
     static func readerDocument(title: String, byline: String, site: String, body: String) -> String {
         """
@@ -411,7 +411,8 @@ enum PageScripts {
 
     static func jsString(_ value: String) -> String {
         guard let data = try? JSONSerialization.data(withJSONObject: [value]),
-              let array = String(data: data, encoding: .utf8) else { return "''" }
+            let array = String(data: data, encoding: .utf8)
+        else { return "''" }
         // Strip the surrounding [ ] to leave a JSON (and therefore JS) string literal.
         return String(array.dropFirst().dropLast())
     }

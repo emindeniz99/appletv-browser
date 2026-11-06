@@ -156,8 +156,9 @@ struct OverlayBackdrop: View {
     var body: some View {
         ZStack {
             Rectangle().fill(.thickMaterial)
-            LinearGradient(colors: [.black.opacity(0.78), .black.opacity(0.62)],
-                           startPoint: .top, endPoint: .bottom)
+            LinearGradient(
+                colors: [.black.opacity(0.78), .black.opacity(0.62)],
+                startPoint: .top, endPoint: .bottom)
         }
         .ignoresSafeArea()
     }

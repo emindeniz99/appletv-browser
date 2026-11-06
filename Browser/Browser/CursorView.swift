@@ -58,14 +58,19 @@ final class CursorView: UIView {
     }
 
     func pulse() {
-        UIView.animate(withDuration: 0.08, animations: {
-            self.disc.transform = CGAffineTransform(scaleX: 0.7, y: 0.7)
-        }, completion: { _ in
-            UIView.animate(withDuration: 0.22, delay: 0, usingSpringWithDamping: 0.5,
-                           initialSpringVelocity: 0.8, options: [.allowUserInteraction]) {
-                self.applyState()
-            }
-        })
+        UIView.animate(
+            withDuration: 0.08,
+            animations: {
+                self.disc.transform = CGAffineTransform(scaleX: 0.7, y: 0.7)
+            },
+            completion: { _ in
+                UIView.animate(
+                    withDuration: 0.22, delay: 0, usingSpringWithDamping: 0.5,
+                    initialSpringVelocity: 0.8, options: [.allowUserInteraction]
+                ) {
+                    self.applyState()
+                }
+            })
     }
 
     private func applyState() {

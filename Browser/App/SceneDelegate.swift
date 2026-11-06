@@ -10,7 +10,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     var window: UIWindow?
 
-    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+    func scene(
+        _ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions
+    ) {
         guard let windowScene = scene as? UIWindowScene else { return }
         let window = UIWindow(windowScene: windowScene)
         window.rootViewController = BrowserViewController()
@@ -31,8 +33,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     private func open(_ contexts: Set<UIOpenURLContext>) {
         guard let url = contexts.first?.url,
-              let target = ShelfFavorites.target(of: url),
-              let browser = window?.rootViewController as? BrowserViewController else { return }
+            let target = ShelfFavorites.target(of: url),
+            let browser = window?.rootViewController as? BrowserViewController
+        else { return }
         browser.open(target)
     }
 }

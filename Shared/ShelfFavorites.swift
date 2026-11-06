@@ -52,10 +52,11 @@ struct ShelfFavorites: Codable {
     /// The website a `appletvbrowser://open?url=…` link points at.
     static func target(of link: URL) -> URL? {
         guard link.scheme == urlScheme, link.host == "open",
-              let value = URLComponents(url: link, resolvingAgainstBaseURL: false)?
+            let value = URLComponents(url: link, resolvingAgainstBaseURL: false)?
                 .queryItems?.first(where: { $0.name == "url" })?.value,
-              let url = URL(string: value), let scheme = url.scheme?.lowercased(),
-              scheme == "http" || scheme == "https" else { return nil }
+            let url = URL(string: value), let scheme = url.scheme?.lowercased(),
+            scheme == "http" || scheme == "https"
+        else { return nil }
         return url
     }
 }

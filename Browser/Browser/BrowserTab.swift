@@ -3,8 +3,8 @@
 //  Browser
 //
 
-import UIKit
 import Combine
+import UIKit
 
 protocol BrowserTabDelegate: AnyObject {
     func tab(_ tab: BrowserTab, requestsNewTabWith url: URL)
@@ -47,8 +47,10 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WBWebViewDeleg
         self.url = url
         self.title = title
         self.pendingURL = url
-        blockObserver = NotificationCenter.default.addObserver(forName: .contentBlockerDidBlock, object: nil,
-                                                               queue: .main) { [weak self] note in
+        blockObserver = NotificationCenter.default.addObserver(
+            forName: .contentBlockerDidBlock, object: nil,
+            queue: .main
+        ) { [weak self] note in
             let page = note.userInfo?["page"] as? URL
             MainActor.assumeIsolated {
                 guard let self, self.webView != nil else { return }
@@ -125,14 +127,20 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WBWebViewDeleg
     }
 
     func goBack() {
-        if isReaderActive, let source = readerSourceURL { load(source); return }
+        if isReaderActive, let source = readerSourceURL {
+            load(source)
+            return
+        }
         webView?.goBack()
     }
 
     func goForward() { webView?.goForward() }
 
     func reload() {
-        if isReaderActive, let source = readerSourceURL { load(source); return }
+        if isReaderActive, let source = readerSourceURL {
+            load(source)
+            return
+        }
         if webView?.currentURL == nil, let url { load(url) } else { webView?.reload() }
     }
 
@@ -158,7 +166,8 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WBWebViewDeleg
     /// Returns from the start page to whatever the engine was last showing.
     func resumeFromStartPage() -> Bool {
         guard url == nil, let current = webView?.currentURL,
-              let scheme = current.scheme, scheme == "http" || scheme == "https" else { return false }
+            let scheme = current.scheme, scheme == "http" || scheme == "https"
+        else { return false }
         url = current
         refreshState()
         return true
@@ -198,13 +207,15 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WBWebViewDeleg
             return true
         }
         guard let json = evaluate(PageScripts.extractArticle), !json.isEmpty,
-              let data = json.data(using: .utf8),
-              let article = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let body = article["html"] as? String else { return false }
-        let html = PageScripts.readerDocument(title: article["title"] as? String ?? title,
-                                              byline: article["byline"] as? String ?? "",
-                                              site: article["site"] as? String ?? "",
-                                              body: body)
+            let data = json.data(using: .utf8),
+            let article = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let body = article["html"] as? String
+        else { return false }
+        let html = PageScripts.readerDocument(
+            title: article["title"] as? String ?? title,
+            byline: article["byline"] as? String ?? "",
+            site: article["site"] as? String ?? "",
+            body: body)
         readerSourceURL = url
         webView?.loadHTML(html, baseURL: url)
         isReaderActive = true
@@ -213,8 +224,9 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WBWebViewDeleg
 
     func playableVideoURLs() -> [URL] {
         guard let json = evaluate(PageScripts.findVideos),
-              let data = json.data(using: .utf8),
-              let list = try? JSONSerialization.jsonObject(with: data) as? [String] else { return [] }
+            let data = json.data(using: .utf8),
+            let list = try? JSONSerialization.jsonObject(with: data) as? [String]
+        else { return [] }
         return list.compactMap(URL.init(string:))
     }
 
@@ -249,10 +261,12 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WBWebViewDeleg
         canGoBack = webView.canGoBack || isReaderActive
         canGoForward = webView.canGoForward
         if !isReaderActive,
-           let json = webView.evaluate(PageScripts.pageInfo), let data = json.data(using: .utf8),
-           let info = try? JSONSerialization.jsonObject(with: data) as? [String: String] {
+            let json = webView.evaluate(PageScripts.pageInfo), let data = json.data(using: .utf8),
+            let info = try? JSONSerialization.jsonObject(with: data) as? [String: String]
+        {
             if let href = info["href"], let parsed = URL(string: href),
-               let scheme = parsed.scheme, scheme == "http" || scheme == "https" {
+                let scheme = parsed.scheme, scheme == "http" || scheme == "https"
+            {
                 url = parsed
             }
             title = info["title"] ?? title
@@ -270,7 +284,9 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WBWebViewDeleg
             handleBridge(target)
             return false
         }
-        if let scheme = target.scheme?.lowercased(), !["http", "https", "about", "data", "blob", "file"].contains(scheme) {
+        if let scheme = target.scheme?.lowercased(),
+            !["http", "https", "about", "data", "blob", "file"].contains(scheme)
+        {
             // tel:, mailto:, itms-apps:, etc. can't be handled on Apple TV.
             return false
         }
@@ -315,13 +331,15 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WBWebViewDeleg
         refreshState()
         // Cancellations happen constantly (redirects, blocked trackers, user stops).
         guard !(nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled),
-              nsError.code != 102 /* WebKit "frame load interrupted" */ else { return }
+            nsError.code != 102 /* WebKit "frame load interrupted" */
+        else { return }
         lastError = nsError.localizedDescription
         delegate?.tabDidUpdate(self)
     }
 
     private func handleBridge(_ url: URL) {
-        let value = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+        let value =
+            URLComponents(url: url, resolvingAgainstBaseURL: false)?
             .queryItems?.first(where: { $0.name == "v" })?.value ?? ""
         switch url.host {
         case "open":

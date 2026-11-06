@@ -25,23 +25,30 @@ struct AddressSearchView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 28) {
                         if !trimmed.isEmpty {
-                            resultButton(icon: looksLikeURL ? "globe" : "magnifyingglass",
-                                         title: looksLikeURL ? "Go to \(trimmed)" : "Search \(settings.searchEngine.name) for “\(trimmed)”",
-                                         subtitle: nil) { onSubmit(trimmed) }
+                            resultButton(
+                                icon: looksLikeURL ? "globe" : "magnifyingglass",
+                                title: looksLikeURL
+                                    ? "Go to \(trimmed)" : "Search \(settings.searchEngine.name) for “\(trimmed)”",
+                                subtitle: nil
+                            ) { onSubmit(trimmed) }
                         }
                         if !suggestions.isEmpty {
                             SectionHeader(title: "\(settings.searchEngine.name) Suggestions")
                             ForEach(suggestions, id: \.self) { suggestion in
-                                resultButton(icon: "magnifyingglass", title: suggestion, subtitle: nil) { onSubmit(suggestion) }
+                                resultButton(icon: "magnifyingglass", title: suggestion, subtitle: nil) {
+                                    onSubmit(suggestion)
+                                }
                             }
                         }
                         let local = library.matches(for: trimmed)
                         if !local.isEmpty {
                             SectionHeader(title: trimmed.isEmpty ? "Recent" : "Bookmarks & History")
                             ForEach(local) { entry in
-                                resultButton(icon: "clock.arrow.circlepath",
-                                             title: entry.title.isEmpty ? URLResolver.displayHost(entry.url) : entry.title,
-                                             subtitle: entry.url.absoluteString) { onOpen(entry.url) }
+                                resultButton(
+                                    icon: "clock.arrow.circlepath",
+                                    title: entry.title.isEmpty ? URLResolver.displayHost(entry.url) : entry.title,
+                                    subtitle: entry.url.absoluteString
+                                ) { onOpen(entry.url) }
                             }
                         }
                     }
@@ -63,7 +70,8 @@ struct AddressSearchView: View {
         return url != settings.searchEngine.searchURL(for: trimmed)
     }
 
-    private func resultButton(icon: String, title: String, subtitle: String?, action: @escaping () -> Void) -> some View {
+    private func resultButton(icon: String, title: String, subtitle: String?, action: @escaping () -> Void) -> some View
+    {
         Button(action: action) {
             HStack(spacing: 24) {
                 Image(systemName: icon).font(.system(size: 28, weight: .semibold)).frame(width: 40)
@@ -84,7 +92,10 @@ struct AddressSearchView: View {
 
     private func loadSuggestions(for query: String) async {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard q.count >= 2, !looksLikeURL else { suggestions = []; return }
+        guard q.count >= 2, !looksLikeURL else {
+            suggestions = []
+            return
+        }
         try? await Task.sleep(nanoseconds: 220_000_000)
         guard !Task.isCancelled else { return }
         let results = await SuggestionService.suggestions(for: q)
@@ -96,14 +107,16 @@ struct AddressSearchView: View {
 enum SuggestionService {
     static func suggestions(for query: String) async -> [String] {
         guard let encoded = query.addingPercentEncoding(withAllowedCharacters: .browserQueryAllowed),
-              let url = URL(string: "https://suggestqueries.google.com/complete/search?client=firefox&q=\(encoded)") else {
+            let url = URL(string: "https://suggestqueries.google.com/complete/search?client=firefox&q=\(encoded)")
+        else {
             return []
         }
         var request = URLRequest(url: url)
         request.timeoutInterval = 3
         guard let (data, _) = try? await URLSession.shared.data(for: request),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [Any],
-              json.count > 1, let list = json[1] as? [String] else { return [] }
+            let json = try? JSONSerialization.jsonObject(with: data) as? [Any],
+            json.count > 1, let list = json[1] as? [String]
+        else { return [] }
         return list
     }
 }

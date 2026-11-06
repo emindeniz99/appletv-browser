@@ -18,20 +18,29 @@ struct StartPageView: View {
     var body: some View {
         ZStack {
             Theme.backdrop.ignoresSafeArea()
-            RadialGradient(colors: [Theme.accent.opacity(0.28), .clear], center: .topTrailing,
-                           startRadius: 40, endRadius: 1100)
-                .ignoresSafeArea()
+            RadialGradient(
+                colors: [Theme.accent.opacity(0.28), .clear], center: .topTrailing,
+                startRadius: 40, endRadius: 1100
+            )
+            .ignoresSafeArea()
 
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 56) {
                     header
                     searchButton
                     if !library.favorites.isEmpty {
-                        tileRow(title: "Favorites", items: library.favorites.map { SiteItem(id: $0.id, title: $0.title, url: $0.url) })
+                        tileRow(
+                            title: "Favorites",
+                            items: library.favorites.map { SiteItem(id: $0.id, title: $0.title, url: $0.url) })
                     }
                     if !library.topSites.isEmpty && !settings.privateBrowsing {
-                        tileRow(title: "Frequently Visited",
-                                items: library.topSites.map { SiteItem(id: $0.id, title: $0.title.isEmpty ? URLResolver.displayHost($0.url) : $0.title, url: $0.url) })
+                        tileRow(
+                            title: "Frequently Visited",
+                            items: library.topSites.map {
+                                SiteItem(
+                                    id: $0.id, title: $0.title.isEmpty ? URLResolver.displayHost($0.url) : $0.title,
+                                    url: $0.url)
+                            })
                     }
                     quickActions
                 }
@@ -46,7 +55,8 @@ struct StartPageView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(AppInfo.displayName)
                     .font(.system(size: 76, weight: .heavy, design: .rounded))
-                    .foregroundStyle(LinearGradient(colors: [.white, Theme.accent], startPoint: .leading, endPoint: .trailing))
+                    .foregroundStyle(
+                        LinearGradient(colors: [.white, Theme.accent], startPoint: .leading, endPoint: .trailing))
                 Text(settings.privateBrowsing ? "Private Browsing — history and data won't be kept" : greeting)
                     .font(.system(size: 28, weight: .medium))
                     .foregroundStyle(settings.privateBrowsing ? Color.purple : Color.secondary)
@@ -107,8 +117,10 @@ struct StartPageView: View {
                 ChromeButton(title: "Tabs (\(tabCount))", systemImage: "square.on.square") { onAction(.tabs) }
                 ChromeButton(title: "Bookmarks", systemImage: "book.fill") { onAction(.bookmarks) }
                 ChromeButton(title: "History", systemImage: "clock.fill") { onAction(.history) }
-                ChromeButton(title: "Private", systemImage: "eye.slash.fill", tint: .purple,
-                             isOn: settings.privateBrowsing) { onAction(.togglePrivate) }
+                ChromeButton(
+                    title: "Private", systemImage: "eye.slash.fill", tint: .purple,
+                    isOn: settings.privateBrowsing
+                ) { onAction(.togglePrivate) }
                 ChromeButton(title: "Controls", systemImage: "appletvremote.gen4.fill") { onAction(.controls) }
                 ChromeButton(title: "Settings", systemImage: "gearshape.fill") { onAction(.settings) }
             }

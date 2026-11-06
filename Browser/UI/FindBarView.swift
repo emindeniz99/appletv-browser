@@ -35,17 +35,27 @@ struct FindBarView: View {
                     .foregroundStyle(.secondary)
                     .frame(minWidth: 150)
                 Spacer(minLength: 0)
-                Button { step(-1) } label: { Image(systemName: "chevron.up") }
-                    .disabled(!hasMatches)
-                Button { step(1) } label: { Image(systemName: "chevron.down") }
-                    .disabled(!hasMatches)
+                Button {
+                    step(-1)
+                } label: {
+                    Image(systemName: "chevron.up")
+                }
+                .disabled(!hasMatches)
+                Button {
+                    step(1)
+                } label: {
+                    Image(systemName: "chevron.down")
+                }
+                .disabled(!hasMatches)
                 Button("Done", action: dismiss)
             }
             .padding(.horizontal, 40)
             .padding(.vertical, 26)
             // Opaque enough to read over any page, light or dark, with an edge to set it apart.
             .background(Color(white: 0.14).opacity(0.94), in: RoundedRectangle(cornerRadius: 40, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 40, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 2))
+            .overlay(
+                RoundedRectangle(cornerRadius: 40, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 2)
+            )
             .shadow(color: .black.opacity(0.5), radius: 30, y: 10)
             .padding(.horizontal, 80)
             .padding(.bottom, 50)
@@ -56,7 +66,11 @@ struct FindBarView: View {
 
     private func search() {
         let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { status = ""; hasMatches = false; return }
+        guard !query.isEmpty else {
+            status = ""
+            hasMatches = false
+            return
+        }
         let count = onFind(query)
         hasMatches = count > 0
         status = hasMatches ? Self.format(onStep(1)) : "No matches"

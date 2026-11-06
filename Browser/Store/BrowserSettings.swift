@@ -3,8 +3,8 @@
 //  Browser
 //
 
-import Foundation
 import Combine
+import Foundation
 
 enum SearchEngine: String, CaseIterable, Identifiable, Codable {
     case google, duckDuckGo, bing, brave, ecosia
@@ -61,11 +61,14 @@ enum UserAgentMode: String, CaseIterable, Identifiable, Codable {
     var userAgent: String? {
         switch self {
         case .desktop:
-            return "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+            return
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
         case .iPad:
-            return "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+            return
+                "Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
         case .iPhone:
-            return "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+            return
+                "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
         case .appleTV:
             return nil
         }
@@ -77,7 +80,9 @@ final class BrowserSettings: ObservableObject {
 
     private let defaults: UserDefaults
 
-    @Published var searchEngine: SearchEngine { didSet { defaults.set(searchEngine.rawValue, forKey: Keys.searchEngine) } }
+    @Published var searchEngine: SearchEngine {
+        didSet { defaults.set(searchEngine.rawValue, forKey: Keys.searchEngine) }
+    }
     @Published var userAgentMode: UserAgentMode {
         didSet {
             defaults.set(userAgentMode.rawValue, forKey: Keys.userAgent)
@@ -102,7 +107,9 @@ final class BrowserSettings: ObservableObject {
     @Published var darkPages: Bool { didSet { defaults.set(darkPages, forKey: Keys.darkPages) } }
     @Published var iCloudSync: Bool { didSet { defaults.set(iCloudSync, forKey: Keys.iCloudSync) } }
     /// Zoom chosen for each site (keyed by display host), applied whenever that site loads.
-    @Published private(set) var siteZooms: [String: Double] { didSet { defaults.set(siteZooms, forKey: Keys.siteZooms) } }
+    @Published private(set) var siteZooms: [String: Double] {
+        didSet { defaults.set(siteZooms, forKey: Keys.siteZooms) }
+    }
 
     private enum Keys {
         static let searchEngine = "settings.searchEngine"
@@ -207,7 +214,8 @@ enum URLResolver {
         if text.isEmpty { return engine.searchURL(for: "") }
 
         if let url = URL(string: text), let scheme = url.scheme?.lowercased(),
-           ["http", "https", "about", "data", "file"].contains(scheme) {
+            ["http", "https", "about", "data", "file"].contains(scheme)
+        {
             return url
         }
 
