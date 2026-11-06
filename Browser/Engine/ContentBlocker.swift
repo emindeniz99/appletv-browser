@@ -10,13 +10,15 @@
 import Foundation
 
 extension Notification.Name {
-    static let contentBlockerDidBlock = Notification.Name("ContentBlockerDidBlock")
+    nonisolated static let contentBlockerDidBlock = Notification.Name("ContentBlockerDidBlock")
 }
 
-final class ContentBlocker: URLProtocol {
+/// URL loading calls this from background threads, so it opts out of the target's
+/// MainActor default. `lock` guards the only mutable state.
+nonisolated final class ContentBlocker: URLProtocol {
 
     private static let lock = NSLock()
-    private static var _isEnabled = true
+    nonisolated(unsafe) private static var _isEnabled = true
 
     static var isEnabled: Bool {
         get { lock.lock(); defer { lock.unlock() }; return _isEnabled }

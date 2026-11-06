@@ -166,7 +166,7 @@ final class LibraryStore: ObservableObject {
         guard cloudObserver == nil else { return }
         cloudObserver = NotificationCenter.default.addObserver(
             forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: cloud, queue: .main
-        ) { [weak self] _ in self?.pullFromCloud() }
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.pullFromCloud() } }
         cloud.synchronize()
         syncWithCloud()
     }

@@ -1,14 +1,17 @@
 name: Browser
 options:
   deploymentTarget:
-    tvOS: "17.0"
+    tvOS: "26.0"
   createIntermediateGroups: true
 configFiles:
   Debug: Config/App.xcconfig
   Release: Config/App.xcconfig
 settings:
   base:
-    SWIFT_VERSION: "5.0"
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
     MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
 targets:

@@ -49,13 +49,15 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WBWebViewDeleg
         self.pendingURL = url
         blockObserver = NotificationCenter.default.addObserver(forName: .contentBlockerDidBlock, object: nil,
                                                                queue: .main) { [weak self] note in
-            guard let self, self.webView != nil else { return }
             let page = note.userInfo?["page"] as? URL
-            if page == nil || page?.host == self.url?.host { self.blockedCount += 1 }
+            MainActor.assumeIsolated {
+                guard let self, self.webView != nil else { return }
+                if page == nil || page?.host == self.url?.host { self.blockedCount += 1 }
+            }
         }
     }
 
-    deinit {
+    isolated deinit {
         progressTimer?.invalidate()
         if let blockObserver { NotificationCenter.default.removeObserver(blockObserver) }
     }
@@ -225,9 +227,12 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WBWebViewDeleg
         }
         progressTimer?.invalidate()
         progressTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-            guard let self else { return }
-            // Ease toward 90% while the engine works; jump to 100% on finish.
-            self.progress += (0.9 - self.progress) * 0.06
+            // A scheduled timer fires on the main run loop.
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                // Ease toward 90% while the engine works; jump to 100% on finish.
+                self.progress += (0.9 - self.progress) * 0.06
+            }
         }
     }
 
