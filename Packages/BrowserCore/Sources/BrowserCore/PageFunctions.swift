@@ -36,20 +36,38 @@ public enum PageFunctions {
         """
 
     /// `function(field) -> string`: presses Enter in `field` the way a keyboard does. It sends
-    /// keydown, keypress and keyup; if the page lets keydown and keypress through and the
-    /// field is a single-line `<input>` in a form, the form is submitted (with its validation
-    /// and submit event, through `requestSubmit`). Returns "submitted", or "sent" when only the
-    /// key events went out: the page cancelled them, the field is multi-line, or it has no form
-    /// (search boxes that listen for Enter themselves).
+    /// keydown, keypress and keyup. If the page lets keydown and keypress through and the field
+    /// is a single-line text `<input>` in a form, it follows the HTML rules for implicit
+    /// submission: with a submit button, the first one (the form's default button) is clicked,
+    /// unless it is disabled; without one, the form is submitted (with validation and its submit
+    /// event, through `requestSubmit`) only when it has no other text field, since a form of
+    /// several fields and no button is not submitted by Enter. Returns "submitted", or "sent"
+    /// when only the key events went out.
     public static let pressEnter = """
         function(field) {
           var init = {bubbles: true, cancelable: true, key: 'Enter', code: 'Enter', keyCode: 13, which: 13};
           var proceed = field.dispatchEvent(new KeyboardEvent('keydown', init));
           if (proceed) { proceed = field.dispatchEvent(new KeyboardEvent('keypress', init)); }
           field.dispatchEvent(new KeyboardEvent('keyup', init));
-          var tag = (field.tagName || '').toLowerCase();
-          if (!proceed || tag !== 'input' || !field.form) { return 'sent'; }
-          if (field.form.requestSubmit) { field.form.requestSubmit(); } else { field.form.submit(); }
+          var form = field.form;
+          // The input types whose fields block implicit submission when a form has several.
+          var text = ['text','search','url','tel','email','password','date','month','week','time','datetime-local','number'];
+          function tag(el) { return (el.tagName || '').toLowerCase(); }
+          function type(el) { return (el.type || (tag(el) === 'button' ? 'submit' : 'text')).toLowerCase(); }
+          if (!proceed || !form || tag(field) !== 'input' || text.indexOf(type(field)) < 0) { return 'sent'; }
+          var elements = form.elements || [], button = null, fields = 0;
+          for (var i = 0; i < elements.length; i++) {
+            var el = elements[i], t = type(el);
+            if (!button && (tag(el) === 'button' || tag(el) === 'input') && (t === 'submit' || t === 'image')) { button = el; }
+            if (tag(el) === 'input' && text.indexOf(t) >= 0) { fields++; }
+          }
+          if (button) {
+            if (button.disabled) { return 'sent'; }
+            button.click();
+            return 'submitted';
+          }
+          if (fields > 1) { return 'sent'; }
+          if (form.requestSubmit) { form.requestSubmit(); } else { form.submit(); }
           return 'submitted';
         }
         """

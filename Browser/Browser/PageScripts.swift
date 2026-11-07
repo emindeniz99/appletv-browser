@@ -266,15 +266,7 @@ enum PageScripts {
           }
           f.dispatchEvent(new Event('input', {bubbles:true}));
           f.dispatchEvent(new Event('change', {bubbles:true}));
-          if (submit) {
-            var kd = {bubbles:true, cancelable:true, key:'Enter', code:'Enter', keyCode:13, which:13};
-            var proceed = f.dispatchEvent(new KeyboardEvent('keydown', kd));
-            f.dispatchEvent(new KeyboardEvent('keypress', kd));
-            f.dispatchEvent(new KeyboardEvent('keyup', kd));
-            if (proceed && f.form) {
-              if (f.form.requestSubmit) { f.form.requestSubmit(); } else { f.form.submit(); }
-            }
-          }
+          if (submit) { (\(PageFunctions.pressEnter))(f); }
           return '1';
         })(\(JavaScript.stringLiteral(value)), \(submit ? "true" : "false"));
         """
@@ -310,16 +302,7 @@ enum PageScripts {
           }
           if (login.user && u !== null) { set(login.user, u); }
           set(login.pass, p);
-          if (submit) {
-            var f = login.pass;
-            var kd = {bubbles:true, cancelable:true, key:'Enter', code:'Enter', keyCode:13, which:13};
-            var proceed = f.dispatchEvent(new KeyboardEvent('keydown', kd));
-            f.dispatchEvent(new KeyboardEvent('keypress', kd));
-            f.dispatchEvent(new KeyboardEvent('keyup', kd));
-            if (proceed && f.form) {
-              if (f.form.requestSubmit) { f.form.requestSubmit(); } else { f.form.submit(); }
-            }
-          }
+          if (submit) { (\(PageFunctions.pressEnter))(login.pass); }
           return '1';
         })(\(username.map(JavaScript.stringLiteral) ?? "null"), \(JavaScript.stringLiteral(password)), \(submit ? "true" : "false"));
         """

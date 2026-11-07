@@ -19,8 +19,8 @@ private func context() throws -> JSContext {
           for (var k in props) { el[k] = props[k]; }
           return el;
         }
-        function form(modern) {
-          var f = {submitted: 0, requested: 0, submit: function() { this.submitted++; }};
+        function form(modern, elements) {
+          var f = {submitted: 0, requested: 0, elements: elements || [], submit: function() { this.submitted++; }};
           if (modern) { f.requestSubmit = function() { this.requested++; }; }
           return f;
         }
@@ -115,6 +115,71 @@ private func run(_ script: String) throws -> JSValue {
     @Test("A browser without requestSubmit falls back to submit()")
     func oldForm() throws {
         let result = try press("var f = form(false); var el = field('INPUT', {form: f})", report: "f.submitted")
+        #expect(result == ["submitted", "1"])
+    }
+}
+
+/// Send Enter and the prompts' Go button must submit exactly what a keyboard's Enter would (HTML implicit
+/// submission), or a press meant to move between fields sends a half-filled form.
+@Suite struct ImplicitSubmissionTests {
+    private func press(_ elements: String, report: String = "f.requested") throws -> [String] {
+        let value = try run(
+            """
+            (function(){
+              function text(name) { return field('INPUT', {type: 'text', name: name}); }
+              function button(props) {
+                var b = field('BUTTON', {clicks: 0, click: function() { this.clicks++; }});
+                for (var k in props) { b[k] = props[k]; }
+                return b;
+              }
+              var els = \(elements);
+              var f = form(true, els);
+              for (var i = 0; i < els.length; i++) { els[i].form = f; }
+              var el = els[0];
+              var result = (\(PageFunctions.pressEnter))(el);
+              return [result, \(report)];
+            })()
+            """)
+        return (value.toArray() ?? []).map { "\($0)" }
+    }
+
+    @Test("A form of one text field and no button is submitted")
+    func oneFieldSubmits() throws {
+        #expect(try press("[text('q')]") == ["submitted", "1"])
+    }
+
+    @Test("A form of several text fields and no button is not submitted: Enter there does nothing")
+    func severalFieldsDoNotSubmit() throws {
+        #expect(try press("[text('a'), text('b')]") == ["sent", "0"])
+    }
+
+    @Test("With a submit button, Enter clicks it, so the button's own handler and name/value take part")
+    func clicksTheDefaultButton() throws {
+        let result = try press(
+            "[text('a'), text('b'), button({type: 'submit'})]", report: "f.requested + ':' + els[2].clicks")
+        #expect(result == ["submitted", "0:1"])
+    }
+
+    @Test("A disabled default button blocks the submission, even with another enabled button after it")
+    func disabledDefaultButton() throws {
+        let result = try press(
+            "[text('a'), button({type: 'submit', disabled: true}), button({type: 'submit'})]",
+            report: "f.requested + ':' + els[2].clicks")
+        #expect(result == ["sent", "0:0"])
+    }
+
+    @Test("Plain buttons are not submit buttons, and hidden fields and checkboxes do not count as text fields")
+    func onlyTextFieldsAndSubmitButtonsCount() throws {
+        let result = try press(
+            "[text('q'), field('INPUT', {type: 'hidden'}), field('INPUT', {type: 'checkbox'}), button({type: 'button'})]",
+            report: "f.requested + ':' + els[3].clicks")
+        #expect(result == ["submitted", "1:0"])
+    }
+
+    @Test("An image input is a submit button too")
+    func imageButton() throws {
+        let result = try press(
+            "[text('a'), text('b'), button({tagName: 'INPUT', type: 'image'})]", report: "els[2].clicks")
         #expect(result == ["submitted", "1"])
     }
 }
