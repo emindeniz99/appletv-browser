@@ -1,0 +1,48 @@
+# Test pages
+
+The fixed list of pages to run after engine, input or video changes, in
+the simulator and on the Apple TV. The local ones come from
+`scripts/test-server.py`; the rest are public sites.
+
+## Serving the local pages
+
+```bash
+/usr/bin/python3 scripts/test-server.py            # port 8000
+/usr/bin/python3 scripts/test-server.py --port 8100
+```
+
+It prints the addresses to use, for example `http://192.168.1.20:8000/`.
+The simulator reaches the Mac as `127.0.0.1`; the Apple TV needs the Mac's
+LAN address, and the Mac's firewall must let Python accept connections.
+The first run renders a 30-second test MP4 with ffmpeg into
+`build/test-pages/` (git ignores `build/`). Every request is printed with
+its `Cookie` and `Referer` headers, which is how the cookie and privacy
+checks below read what the browser sent.
+
+To open a page without typing on the TV, deep-link it from the Mac (the
+simulator) or type the address once and keep it as a favourite:
+
+```bash
+xcrun simctl openurl <sim-udid> "appletvbrowser://open?url=http%3A%2F%2F127.0.0.1%3A8000%2Fvideo"
+```
+
+## The list
+
+| # | Page | Check | Expect |
+| --- | --- | --- | --- |
+| 1 | `/video` (MP4 with a WebVTT track) | Play Video, then hold Play/Pause on the video | The native player starts at the page's time, shows "First subtitle line" from 1 s, and has a Subtitles menu. Closing it puts the page video at the player's position. |
+| 2 | `/frame-video` (the same video in a same-origin frame) | Play Video | The native player opens; after closing it, Play Video again starts where the first one stopped. |
+| 3 | `/blob-video` (a `blob:` source) | Play Video | The page's video fills the screen edge to edge and plays; Back returns to the page at its scroll position. |
+| 4 | `/video?autoplay=1`, then open another tab | Watch the server log | `/beacon?paused=false` lines, then `paused=true` from the moment the other tab shows. |
+| 5 | Apple HLS sample, `https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8` | Open it, then Play Video | Plays inline and in the native player. |
+| 6 | w3schools video, `https://www.w3schools.com/html/html5_video.asp` | Page full-screen button, Play Video | Native player for both; the status capsule counts blocked trackers. |
+| 7 | YouTube, `https://www.youtube.com/watch?v=aqz-KE-bpKQ` | Play Video | The mobile site loads (iPhone agent) and plays at 360p in the native player. |
+| 8 | `/signin` (a `position: fixed` sign-in dialog, 30-day cookie) | Click the user name field, fill the prompt, Sign In | The prompt names `127.0.0.1` (or the LAN address) with "Not Secure"; the page then says "Signed in as ...". On the TV, AutoFill should offer the logins saved for that site. |
+| 9 | `/signin` after a relaunch | Quit and reopen the app | Still signed in. For the purge check, see [`device-checklist.md`](device-checklist.md). |
+| 10 | `/forms` (what Enter submits) | Click each field, type, then Send Enter. `/forms?focus=A` (or B to E) focuses that form's first field, so Send Enter works without pointing | A and C submit (C through its button, `via=button` in the query); B, D and E do not. |
+| 11 | `/heavy` (5,000 rows and 3 x 10^7 square roots on load) | Load it, scroll in Scroll mode | It loads; the page reports the build time and the longest frame since. Scrolling stays smooth. |
+| 12 | `/trackers` (scripts from googletagmanager.com and google-analytics.com) | Load with Block Ads & Trackers on, then off | On: both lines say "blocked" and the capsule counts 2. Off: both say "LOADED" (when the TV is online). |
+| 13 | `/find` (the word "marmalade" in a fixed banner, in the text and far down) | Find on Page "marmalade" | 3 matches, the fixed banner's included. |
+| 14 | `/next?to=/find` (moves to `/find` by itself after a second) | Wait 3 s, then kill the app (simulator: `kill -9` its process) and relaunch | The tab comes back on `/find`. |
+
+`/login?user=<name>` signs in with one request, for scripted checks.

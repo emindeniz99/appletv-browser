@@ -1,0 +1,378 @@
+#!/usr/bin/env python3
+"""Serves WB's local test pages (docs/test-pages.md) to a simulator or an Apple TV.
+
+Usage, from anywhere: /usr/bin/python3 scripts/test-server.py [--port 8000]
+
+It listens on every interface and prints the addresses to type on the TV. Each request is
+logged with its Cookie and Referer headers, which is how the privacy and cookie checks read
+what the browser sent. The video page needs ffmpeg once, to render a 30-second test MP4 into
+build/test-pages/ (git ignores build/). Standard library only.
+"""
+
+import argparse
+import html
+import os
+import re
+import socket
+import subprocess
+import sys
+from http import cookies
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ASSETS = os.path.join(ROOT, "build", "test-pages")
+VIDEO = os.path.join(ASSETS, "test.mp4")
+SESSION_COOKIE = "wbsession"
+THIRTY_DAYS = 30 * 24 * 3600
+
+STYLE = """
+body { font: 28px -apple-system, sans-serif; margin: 60px 90px; background: #fff; color: #111; }
+a { color: #0645ad; } input, textarea, button, select { font-size: 28px; margin: 6px; }
+form { border: 2px solid #ccc; padding: 16px; margin: 18px 0; }
+.result { background: #e6ffe6; padding: 12px; } code { background: #eee; }
+"""
+
+VTT = """WEBVTT
+
+00:00:01.000 --> 00:00:06.000
+First subtitle line
+
+00:00:07.000 --> 00:00:14.000
+Second subtitle line, still from the WebVTT file
+"""
+
+
+def page(title, body):
+    return (
+        "<!doctype html><html><head><meta charset=utf-8>"
+        '<meta name="viewport" content="width=device-width">'
+        f"<title>{html.escape(title)}</title><style>{STYLE}</style></head>"
+        f"<body><h1>{html.escape(title)}</h1>{body}"
+        '<p><a href="/">All test pages</a></p></body></html>'
+    )
+
+
+PAGES = {}
+
+
+def route(path):
+    def register(func):
+        PAGES[path] = func
+        return func
+
+    return register
+
+
+@route("/")
+def index(handler, query):
+    links = "".join(
+        f'<li><a href="{path}">{html.escape(title)}</a></li>'
+        for path, title in [
+            ("/video", "Video: MP4 with a WebVTT track"),
+            ("/frame-video", "Video in a same-origin frame"),
+            ("/blob-video", "Video from a blob: URL"),
+            ("/signin", "Sign-in form with position: fixed fields (30-day cookie)"),
+            ("/forms", "Forms: what Enter submits"),
+            ("/heavy", "Heavy JavaScript"),
+            ("/trackers", "Tracker page (ad blocking)"),
+            ("/find", "Find on Page: fixed text"),
+            ("/next?to=/find", "A page that moves on by itself (session saving)"),
+        ]
+    )
+    remote = (
+        '<li><a href="https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8">'
+        "Apple HLS sample (remote)</a></li>"
+        '<li><a href="https://www.w3schools.com/html/html5_video.asp">w3schools video (remote)</a></li>'
+        '<li><a href="https://www.youtube.com/watch?v=aqz-KE-bpKQ">YouTube (remote)</a></li>'
+    )
+    return page("WB test pages", f"<ul>{links}{remote}</ul>")
+
+
+@route("/video")
+def video(handler, query):
+    # /video?autoplay=1 starts muted and reports the video's state to the server log every two
+    # seconds (/beacon), which shows whether a tab sent to the background stops its video.
+    autoplay = query.get("autoplay", [""])[0] == "1"
+    report = (
+        "<script>setInterval(function() { var v = document.getElementById('v');"
+        "fetch('/beacon?paused=' + v.paused + '&t=' + v.currentTime.toFixed(1)); }, 2000);</script>"
+        if autoplay
+        else ""
+    )
+    return page(
+        "Video with subtitles",
+        f'<video id=v controls playsinline width=960 src="/test.mp4"{" autoplay muted loop" if autoplay else ""}>'
+        '<track kind=subtitles label="English" srclang=en src="/test.vtt" default></video>'
+        "<p>Expect: Play Video or a held Play/Pause opens the native player at the page's time, "
+        "with the subtitle lines and a Subtitles menu.</p>" + report,
+    )
+
+
+@route("/frame-video")
+def frame_video(handler, query):
+    return page(
+        "Video in a frame",
+        '<iframe src="/video-frame" width=1000 height=600 style="border:0"></iframe>'
+        "<p>Expect: Play Video reaches the framed video; the page stays as it was after.</p>",
+    )
+
+
+@route("/video-frame")
+def video_frame(handler, query):
+    return (
+        "<!doctype html><body style='margin:0'>"
+        '<video controls playsinline width=960 src="/test.mp4">'
+        '<track kind=subtitles label="English" srclang=en src="/test.vtt"></video></body>'
+    )
+
+
+@route("/blob-video")
+def blob_video(handler, query):
+    return page(
+        "Video from a blob: URL",
+        "<video id=v controls playsinline width=960></video><p id=state>Loading…</p>"
+        "<script>fetch('/test.mp4').then(r => r.blob()).then(b => {"
+        "var v = document.getElementById('v'); v.src = URL.createObjectURL(b);"
+        "document.getElementById('state').textContent = 'Source: ' + v.src.slice(0, 5); });</script>"
+        "<p>Expect: Play Video fills the screen with the page's own video; Menu returns to the page.</p>",
+    )
+
+
+def signed_in_user(handler):
+    jar = cookies.SimpleCookie(handler.headers.get("Cookie", ""))
+    return jar[SESSION_COOKIE].value if SESSION_COOKIE in jar else None
+
+
+@route("/signin")
+def signin(handler, query):
+    user = signed_in_user(handler)
+    if user:
+        body = (
+            f'<p class=result id=state>Signed in as <b>{html.escape(user)}</b></p>'
+            '<form method=post action="/logout"><button>Sign out</button></form>'
+        )
+    else:
+        body = (
+            "<p id=state>Signed out</p>"
+            # A fixed dialog whose first field sits at the middle of the screen, where the
+            # pointer starts, so a click with no pointer movement lands in it.
+            '<div style="position:fixed; left:50%; top:50%; transform:translate(-50%, -112px); '
+            'background:#fff; border:2px solid #333; padding:20px">'
+            '<form method=post action="/login">'
+            '<input name=user autocomplete=username placeholder="User name"><br>'
+            '<input name=pass type=password autocomplete=current-password placeholder=Password><br>'
+            "<button>Sign in</button></form></div>"
+        )
+    return page("Sign-in test", body + "<p>The session cookie lasts 30 days.</p>")
+
+
+@route("/forms")
+def forms(handler, query):
+    done = query.get("form", [""])[0]
+    result = f"<p class=result id=result>Submitted form {html.escape(done)} ({html.escape(handler.path.split('?', 1)[-1])})</p>" if done else "<p id=result>Nothing submitted</p>"
+    return page(
+        "What Enter submits",
+        result
+        + "<p>Click a field, type, then use Send Enter. A real keyboard's Enter does the same.</p>"
+        '<form action="/forms" data-form=A><input type=hidden name=form value=A>'
+        "A: one text field, no button. Enter submits. <input name=q></form>"
+        '<form action="/forms" data-form=B><input type=hidden name=form value=B>'
+        "B: two text fields, no button. Enter does nothing. <input name=a> <input name=b></form>"
+        '<form action="/forms" data-form=C><input type=hidden name=form value=C>'
+        "C: two fields and a submit button. Enter clicks the button. <input name=a> <input name=b>"
+        "<button name=via value=button>Send</button></form>"
+        '<form action="/forms" data-form=D><input type=hidden name=form value=D>'
+        "D: disabled submit button. Enter does nothing. <input name=a><button disabled>Send</button></form>"
+        '<form action="/forms" data-form=E><input type=hidden name=form value=E>'
+        "E: a text area. Enter adds a line, never submits. <textarea name=t></textarea>"
+        "<button>Send</button></form>"
+        # /forms?focus=B focuses form B's first field, so Send Enter can be checked without
+        # pointing at it (it presses Enter in the page's focused field).
+        "<script>var f = new URLSearchParams(location.search).get('focus');"
+        "if (f) { document.querySelector('form[data-form=' + f + '] input:not([type=hidden]), "
+        "form[data-form=' + f + '] textarea').focus(); }</script>",
+    )
+
+
+@route("/next")
+def next_page(handler, query):
+    target = query.get("to", ["/find"])[0]
+    if not target.startswith("/"):
+        target = "/find"
+    return page(
+        "Navigates by itself",
+        f"<p>Going to <code>{html.escape(target)}</code> in one second, in this tab.</p>"
+        f"<script>setTimeout(function() {{ location.href = {target!r}; }}, 1000);</script>",
+    )
+
+
+@route("/heavy")
+def heavy(handler, query):
+    return page(
+        "Heavy JavaScript",
+        "<p id=stats>Working…</p><div id=list></div>"
+        "<script>"
+        "var t0 = performance.now(), list = document.getElementById('list'), frag = document.createDocumentFragment();"
+        "for (var i = 0; i < 5000; i++) { var d = document.createElement('div'); d.textContent = 'Row ' + i; frag.appendChild(d); }"
+        "list.appendChild(frag);"
+        "var x = 0; for (var j = 0; j < 3e7; j++) { x += Math.sqrt(j); }"
+        "var built = Math.round(performance.now() - t0), longest = 0, last = performance.now(), frames = 0;"
+        "function tick(now) { longest = Math.max(longest, now - last); last = now; frames++;"
+        "  if (frames % 60 === 0) { document.getElementById('stats').textContent ="
+        "    'Built in ' + built + ' ms. Longest frame since: ' + Math.round(longest) + ' ms.'; }"
+        "  requestAnimationFrame(tick); }"
+        "requestAnimationFrame(tick);"
+        "</script>",
+    )
+
+
+@route("/trackers")
+def trackers(handler, query):
+    return page(
+        "Tracker page",
+        "<p id=gtm>googletagmanager.com: waiting</p><p id=ga>google-analytics.com: waiting</p>"
+        "<script>function mark(id, ok) { document.getElementById(id).textContent = id + (ok ? ': LOADED' : ': blocked'); }</script>"
+        '<script src="https://www.googletagmanager.com/gtag/js?id=G-TEST" onload="mark(\'gtm\', true)" onerror="mark(\'gtm\', false)"></script>'
+        '<script src="https://www.google-analytics.com/analytics.js" onload="mark(\'ga\', true)" onerror="mark(\'ga\', false)"></script>'
+        "<p>Expect with Block Ads &amp; Trackers on: both blocked, and the status capsule counts 2.</p>",
+    )
+
+
+@route("/find")
+def find(handler, query):
+    return page(
+        "Find on Page",
+        '<div style="position:fixed; top:0; left:0; right:0; background:#ffd; padding:10px">'
+        "A fixed banner with the word marmalade in it.</div>"
+        "<p>Ordinary text with marmalade in it.</p>" + "<p>Filler line.</p>" * 40 + "<p>Last marmalade, far down.</p>"
+        "<p>Expect: Find on Page for marmalade finds 3.</p>",
+    )
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_request(self, code="-", size="-"):
+        cookie = self.headers.get("Cookie")
+        referer = self.headers.get("Referer")
+        print(
+            f"{self.command} {self.path} -> {code} cookie={cookie!r} referer={referer!r} "
+            f"ua={(self.headers.get('User-Agent') or '')[:60]!r}",
+            flush=True,
+        )
+
+    def send(self, status, body, content_type="text/html; charset=utf-8", headers=()):
+        data = body.encode() if isinstance(body, str) else body
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        for name, value in headers:
+            self.send_header(name, value)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_GET(self):
+        url = urlparse(self.path)
+        if url.path == "/test.mp4":
+            return self.send_video()
+        if url.path == "/login":
+            # A one-request sign-in for scripted checks: /login?user=name sets the same cookie
+            # as the form.
+            return self.sign_in(parse_qs(url.query).get("user", [""])[0])
+        if url.path == "/beacon":
+            return self.send(204, "")
+        if url.path == "/test.vtt":
+            return self.send(200, VTT, "text/vtt; charset=utf-8")
+        handler = PAGES.get(url.path)
+        if handler is None:
+            return self.send(404, page("Not found", ""))
+        self.send(200, handler(self, parse_qs(url.query)))
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        form = parse_qs(self.rfile.read(length).decode())
+        path = urlparse(self.path).path
+        if path == "/login":
+            return self.sign_in(form.get("user", [""])[0])
+        if path == "/logout":
+            cookie = f"{SESSION_COOKIE}=; Max-Age=0; Path=/"
+            return self.send(303, "", headers=[("Location", "/signin"), ("Set-Cookie", cookie)])
+        self.send(404, page("Not found", ""))
+
+    def sign_in(self, user):
+        user = re.sub(r"[^A-Za-z0-9@._-]", "", user.strip())[:40] or "user"
+        cookie = f"{SESSION_COOKIE}={user}; Max-Age={THIRTY_DAYS}; Path=/; HttpOnly; SameSite=Lax"
+        self.send(303, "", headers=[("Location", "/signin"), ("Set-Cookie", cookie)])
+
+    def send_video(self):
+        if not os.path.exists(VIDEO):
+            return self.send(404, "Run the server once with ffmpeg on PATH to render the test video.", "text/plain")
+        size = os.path.getsize(VIDEO)
+        start, end, status = 0, size - 1, 200
+        match = re.match(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
+        if match:
+            if match.group(1):
+                start = int(match.group(1))
+                end = int(match.group(2)) if match.group(2) else size - 1
+            else:
+                start = size - int(match.group(2))
+            end = min(end, size - 1)
+            status = 206
+        with open(VIDEO, "rb") as f:
+            f.seek(start)
+            data = f.read(end - start + 1)
+        headers = [("Accept-Ranges", "bytes")]
+        if status == 206:
+            headers.append(("Content-Range", f"bytes {start}-{end}/{size}"))
+        self.send(status, data, "video/mp4", headers)
+
+
+def make_video():
+    if os.path.exists(VIDEO):
+        return
+    os.makedirs(ASSETS, exist_ok=True)
+    command = [
+        "ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=1280x720:rate=30:duration=30",
+        "-f", "lavfi", "-i", "sine=frequency=440:duration=30", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-movflags", "+faststart", VIDEO,
+    ]
+    try:
+        subprocess.run(command, check=True)
+        print(f"Rendered {VIDEO}")
+    except (OSError, subprocess.CalledProcessError) as error:
+        print(f"No test video ({error}); the video pages will show nothing.", file=sys.stderr)
+
+
+def addresses(port):
+    names = {"127.0.0.1"}
+    try:
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        probe.connect(("192.0.2.1", 9))  # no packet is sent; this only picks the LAN interface
+        names.add(probe.getsockname()[0])
+        probe.close()
+    except OSError:
+        pass
+    return [f"http://{name}:{port}/" for name in sorted(names)]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--port", type=int, default=8000)
+    args = parser.parse_args()
+    make_video()
+    server = ThreadingHTTPServer(("0.0.0.0", args.port), Handler)
+    print("Serving WB test pages at " + ", ".join(addresses(args.port)), flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()
