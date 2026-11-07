@@ -94,6 +94,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// The media addresses the current page loaded, the native player's fallback for a video
     /// without an address of its own. In memory only, cleared on every new document.
     @ObservationIgnored private(set) var streams = StreamCapture()
+    /// How many frame probe lines this page may still write (`-WBFrameProbe`).
+    @ObservationIgnored private var probeBudget = FrameProbe.Budget()
     /// When a crashed page was last reloaded by itself.
     @ObservationIgnored private var lastAutoReload: Date?
     /// HTTPS first: the http address to try when the https load of a host typed without a scheme
@@ -164,7 +166,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             let view = BrowserWebView(
                 userAgent: userAgent(for: pendingURL ?? url), mainFrameScript: PageScripts.bootstrap,
                 allFramesScript: PageScripts.videoBridge, messageName: PageScripts.bridgeName,
-                videoMessageName: PageScripts.videoBridgeName, clientScripts: Self.clientScripts, isPrivate: isPrivate)
+                videoMessageName: PageScripts.videoBridgeName, clientScripts: clientScripts, isPrivate: isPrivate)
         else {
             let message =
                 isPrivate
@@ -223,6 +225,15 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             [BrowserWebView.ClientScript(source: $0, messageName: CookieBanners.messageName)]
         }
             ?? [])
+
+    /// The client scripts this tab's pages get: the shared ones, and the frame probe when testing
+    /// asked for it (`-WBFrameProbe`), never in a private tab unless `-WBTestPrivate` says so.
+    private var clientScripts: [BrowserWebView.ClientScript] {
+        guard TestMode.frameProbe, !isPrivate || TestMode.privateTabs else { return Self.clientScripts }
+        return Self.clientScripts + [
+            BrowserWebView.ClientScript(source: FrameProbe.script, messageName: FrameProbe.messageName)
+        ]
+    }
 
     /// The agent to send to `url`: This Site's choice, else the one chosen in Settings, or a
     /// mobile one on sites whose desktop page cannot play video here
@@ -864,6 +875,16 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             streams.record(message: body, frameHost: frame.securityOrigin.host, at: Date())
         case CookieBanners.messageName:
             CookieBanners.handle(body, from: frame, in: webView, page: webView.url ?? url)
+        case FrameProbe.messageName:
+            guard
+                let line = FrameProbe.line(
+                    message: body, frameHost: frame.securityOrigin.host, isMainFrame: frame.isMainFrame)
+            else { return }
+            switch probeBudget.admit() {
+            case .write: Diagnostics.log(.navigation, line)
+            case .notice(let notice): Diagnostics.log(.navigation, notice)
+            case .drop: break
+            }
         case PageScripts.mediaBridgeName:
             guard let report = PageMediaReport(body: body) else { return }
             if report.event == "unload" {
@@ -907,6 +928,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         mediaFrames = [:]
         delegate?.tabMediaDidChange(self)
         streams.clear()
+        probeBudget.reset()
     }
 
     /// The video script's full-screen request, honoured only right after the user clicked

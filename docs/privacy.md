@@ -142,6 +142,16 @@ Updates shows the sheet for the new one.
 | Recently Closed (normal tabs only) | memory, for this session | Clear History, Reset Everything, Clear History On Exit, quitting the app |
 | Top Shelf tiles | the app group folder (unused until Top Shelf has an App ID) | removing the favourite |
 
+The frame probe (`-WBFrameProbe YES`, a developer launch argument; nothing
+in the app turns it on) adds lines to the same log for every frame of a
+page: the frame's host, the origin (scheme and host) of the frames, media,
+scripts and requests it loads, error messages and the clicks its player
+receives. Addresses leave the page as scheme and host, and the app cuts any
+address left in a message (an error's text) to the same before writing it,
+so the paths and query strings where players keep their tokens never reach
+the log. At most 400 lines per page. A private tab gets no probe unless
+`-WBTestPrivate` is given too ([`testing.md`](testing.md#diagnosing-a-site)).
+
 Settings > Privacy > Clear History On Exit (off by default) clears the
 history, the video positions behind Continue Watching and Recently Closed
 whenever the app goes to the background or is quit. It keeps cookies and

@@ -300,6 +300,10 @@ enum WebKitRuntime {
     /// Optional, so a WebKit without it is asked through `respondsToSelector:` first.
     @objc(pauseAllMediaPlaybackWithCompletionHandler:)
     optional func pauseAllMediaPlayback(completionHandler: (() -> Void)?)
+
+    /// Lets Safari's Develop menu inspect the page (iOS 16.4+ in the iOS headers). Optional, for
+    /// a WebKit without it; only testing turns it on (`TestMode.inspectable`).
+    @objc(setInspectable:) optional func setInspectable(_ inspectable: Bool)
 }
 
 /// `WKWebViewConfiguration` (WKWebViewConfiguration.h).

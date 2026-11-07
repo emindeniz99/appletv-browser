@@ -279,6 +279,66 @@ any crash since the previous install as a warning, so whoever installs next
 sees it even if the last tester did not look. A crash found this way goes to
 [`BUGS.md`](BUGS.md), and becomes a test before its fix.
 
+## Diagnosing a site
+
+For a site whose player or page does not work. Three tools, all for the
+simulator or a build of your own; none is on in a normal launch.
+
+**The frame probe.** `-WBFrameProbe YES` adds a script to every frame of a
+normal tab (and of a private one with `-WBTestPrivate YES`), in WebKit's
+client world, so the page cannot see or change it. It writes to the
+diagnostics log, one `Frame main|sub <host>:` line per report, at most 150
+per frame and 400 per page:
+
+- `frame`: whether it is the top frame, the referrer's origin, whether
+  `MediaSource`, `ManagedMediaSource` and `WebKitMediaSource` exist, and
+  what `canPlayType` says about HLS;
+- `dom`: videos, audios and frames, and the player libraries its markup
+  shows (JW Player, video.js, Plyr …), at DOMContentLoaded, load, and 3 s
+  and 10 s later;
+- `iframe`: a frame added or pointed elsewhere, with the origin it loads;
+- `video` / `audio`: each media event (loadstart, error, playing …) with the
+  source's origin and extension, `readyState`, `networkState` and the error;
+- `request`, `script`, `api`: media requests (playlists, segments, files,
+  subtitles, keys), script files and fetch or XHR origins, from resource
+  timing;
+- `error`, `rejection`, `loaderror`: uncaught errors, unhandled rejections
+  and elements that failed to load (a blocked script shows here);
+- `click`: pointerdown, mousedown and click on a player element or anywhere
+  in a subframe, with `isTrusted`, the target and whether the page cancelled
+  it.
+
+Addresses are cut to scheme and host ([`privacy.md`](privacy.md)). Read the
+log from the simulator's data container
+(`xcrun simctl get_app_container <udid> local.appletvbrowser data`, then
+`Library/Caches/Diagnostics/wb.log`), or off the TV with devicectl.
+
+**Web Inspector.** Debug builds make every page inspectable
+(`isInspectable`), and a Release build does with `-WBInspectable YES`.
+Safari's Develop menu on the Mac then lists the simulator's pages.
+Without Safari, `scripts/inspect/web-inspector.py` talks to the same
+inspector from the command line:
+
+```bash
+/usr/bin/python3 -I scripts/inspect/web-inspector.py <sim-udid> <part-of-the-page-address> frames
+/usr/bin/python3 -I scripts/inspect/web-inspector.py <sim-udid> film-page eval probe.js --frame embed.example
+/usr/bin/python3 -I scripts/inspect/web-inspector.py <sim-udid> film-page net 20
+```
+
+`eval` evaluates a file's JavaScript (an expression; WebKit's inspector
+does not await a promise) in the page or, with `--frame`, in the first frame
+whose address contains the text, another origin's included. `net` prints
+every request with its Referer, Origin, Cookie and Range, every response
+with its type and every failure, for the given seconds. Its output holds
+full addresses with their tokens: keep it out of the repository. Whether
+Safari lists an Apple TV's pages was not checked.
+
+**A page probe.** `-WBPageProbe` (above) evaluates one expression in the
+main frame after each load; the log keeps 400 characters of its value.
+
+What went wrong on films.example, found with these:
+[`research/2026-11-07-film-site-players.md`](research/2026-11-07-film-site-players.md).
+
 ## Reading the screen as text
 
 Read the screen with `scripts/remote/wb.mjs ui` rather than a screenshot,
