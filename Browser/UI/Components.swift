@@ -261,6 +261,8 @@ struct PanelContainer<Content: View, Accessory: View>: View {
     let dismiss: () -> Void
     @ViewBuilder var accessory: () -> Accessory
     @ViewBuilder var content: () -> Content
+    /// This panel's place in `PanelDismissals`.
+    @State var dismissalID = UUID()
 
     var body: some View {
         ZStack {
@@ -281,7 +283,20 @@ struct PanelContainer<Content: View, Accessory: View>: View {
             .padding(.top, 60)
         }
         .onExitCommand(perform: dismiss)
+        .onAppear { PanelDismissals.add(dismissalID, dismiss) }
+        .onDisappear { PanelDismissals.remove(dismissalID) }
     }
+}
+
+/// The open panels' own dismiss, newest last. The phone remote's Back (`PhoneScreen.back`)
+/// closes a panel with it, as the remote's Back does, so whatever the panel does on closing
+/// still happens (This Site reloads the page for a change that needs it).
+@MainActor
+enum PanelDismissals {
+    private(set) static var open: [(id: UUID, dismiss: () -> Void)] = []
+
+    static func add(_ id: UUID, _ dismiss: @escaping () -> Void) { open.append((id, dismiss)) }
+    static func remove(_ id: UUID) { open.removeAll { $0.id == id } }
 }
 
 extension PanelContainer where Accessory == EmptyView {
@@ -317,5 +332,9 @@ struct SectionHeader: View {
             .font(.system(size: 24, weight: .bold))
             .tracking(2)
             .foregroundStyle(.secondary)
+            // VoiceOver's headings, and the phone remote's sections (`RemoteScreen`). The identifier
+            // marks it as the browser's own, so the phone keeps it over a private tab too.
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("header")
     }
 }

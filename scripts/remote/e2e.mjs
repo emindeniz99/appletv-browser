@@ -9,9 +9,12 @@
 // that secret for one launch, then acts as a phone: the same nacl.js the panel loads seals every
 // message. It serves a test page from this Mac, opens it on the TV, and checks the effects through
 // the state the TV publishes (the page title changes when the TV clicks, scrolls or fills a field).
-// The security checks send what an attacker would and expect a refusal. Last, it relaunches the
-// app with agent access (`-WBAgentAccess YES`, wb.mjs) and checks `ui`, `key` and `press`, which
-// the first launch must have refused.
+// The security checks send what an attacker would and expect a refusal. Round 2's checks drive the
+// Page tab (zoom, This Site's choices, put back with Reset This Site), the remote's buttons (Back
+// never leaves the app) and the screen list (a tap presses a control). Last, it relaunches the app
+// with agent access (`-WBAgentAccess YES`, wb.mjs), checks `ui`, `key` and `press`, which the first
+// launch must have refused, and uses them to open a private tab whose title the phone must never
+// receive.
 // Node 22 or later (global WebSocket). Exit status 0 when every check passed.
 
 import { execFileSync } from 'node:child_process';
@@ -150,6 +153,9 @@ try {
 const videoPage = `<!doctype html><html><head><meta charset="utf-8"><title>video</title></head>
 <body style="margin:0;background:#000"><video src="/clip.mp4" muted playsinline preload="auto"
 style="width:100vw;height:100vh"></video></body></html>`;
+// A page for a private tab: its title must never reach a paired phone.
+const secretTitle = 'Secret ' + randomBytes(4).toString('hex');
+const secretPage = `<!doctype html><html><head><meta charset="utf-8"><title>${secretTitle}</title></head><body></body></html>`;
 const pageServer = createServer((req, res) => {
   if (req.url === '/clip.mp4' && video) {
     const match = /bytes=(\d+)-(\d*)/.exec(req.headers.range || '');
@@ -161,6 +167,7 @@ const pageServer = createServer((req, res) => {
     return;
   }
   res.writeHead(200, { 'Content-Type': 'text/html' });
+  if (req.url.startsWith('/secret')) { res.end(secretPage); return; }
   res.end(req.url.startsWith('/video') ? videoPage : page);
 });
 await new Promise((resolve) => pageServer.listen(0, '0.0.0.0', resolve));
@@ -278,6 +285,106 @@ if (video) {
   check('Now Playing (needs ffmpeg for the test clip)', false, 'skipped: no ffmpeg');
 }
 
+// ---- Round 2: the Page tab, the remote's buttons and the screen list --------------------------
+
+const site = () => phone.state?.site;
+const setting = (key) => site()?.settings.find((entry) => entry.key === key);
+phone.send({ t: 'open', text: pageURL, newTab: false });
+state = await phone.until((s) => s.page?.url === pageURL && s.site && s.page.title === 'ready', 15000);
+check('the Page tab names the page\'s site, with its zoom and This Site\'s choices',
+  !!state && state.site.name === macAddress && state.site.settings.length === 9 && state.site.zoom > 0,
+  JSON.stringify(phone.state?.site)?.slice(0, 160));
+const zoomBefore = site()?.zoom;
+phone.send({ t: 'zoom', op: 'in' });
+state = await phone.until((s) => Math.abs(s.site?.zoom - (zoomBefore + 0.15)) < 0.01);
+check('Zoom In from the phone zooms the page on the TV', !!state, `${zoomBefore} -> ${site()?.zoom}`);
+phone.send({ t: 'zoom', op: 'reset' });
+state = await phone.until((s) => s.site?.zoom === 1);
+check('the zoom level resets to 100%', !!state, `${site()?.zoom}`);
+phone.send({ t: 'site', key: 'dark', value: 'on' });
+phone.send({ t: 'site', key: 'requestAs', value: 'iPad' });
+state = await phone.until(() => setting('dark')?.value === 'on' && setting('requestAs')?.value === 'iPad');
+check('a choice from the phone is written for the site, as This Site writes it', !!state,
+  JSON.stringify([setting('dark'), setting('requestAs')]));
+phone.send({ t: 'site', key: 'requestAs', value: 'toaster' });
+await sleep(800);
+check('a value This Site does not offer is refused', setting('requestAs')?.value === 'iPad', setting('requestAs')?.value);
+const resetNotice = phone.next((m) => m.t === 'notice' && m.code === 'reset', 5000);
+phone.send({ t: 'site', op: 'reset' });
+state = await phone.until(() => !setting('dark')?.value && !setting('requestAs')?.value);
+check('Reset This Site puts every choice back to Default', !!state && !!(await resetNotice),
+  JSON.stringify([setting('dark'), setting('requestAs')]));
+
+// Back on the tab's first page does nothing: the Siri Remote would close the tab there, and at the
+// last one let tvOS leave the app.
+phone.send({ t: 'open', text: pageURL + '?first', newTab: true });
+state = await phone.until((s) => s.page?.url.endsWith('?first') && s.page.title === 'ready', 15000);
+const firstTab = phone.state.tabs.find((tab) => tab.active);
+const tabCount = phone.state.tabs.length;
+phone.send({ t: 'btn', b: 'back' });
+phone.send({ t: 'btn', b: 'back' });
+await sleep(1500);
+check('the phone\'s Back on a tab\'s first page leaves the tab and the app alone',
+  phone.state.tabs.length === tabCount && phone.state.tabs.find((tab) => tab.active)?.id === firstTab?.id
+    && phone.state.page?.url.endsWith('?first') && phone.closed === null,
+  `${phone.state.tabs.length} tabs, ${tabCount} before`);
+
+// Menu opens the browser's menu; the phone then lists its controls, focus marked, in sections.
+phone.send({ t: 'btn', b: 'menu' });
+state = await phone.until((s) => s.screen && s.screen.sections.flatMap((section) => section.controls).length > 10);
+const controls = () => (phone.state?.screen?.sections || []).flatMap((section) => section.controls);
+check('Menu opens the menu, and the phone lists its controls in sections',
+  !!state && phone.state.screen.sections.filter((section) => section.title).length >= 3 && controls().some((c) => c.f),
+  `${controls().length} controls, ${phone.state?.screen?.sections.length} sections`);
+const stale = phone.next((m) => m.t === 'notice' && m.code === 'screen-changed', 4000);
+phone.send({ t: 'ctl', id: phone.state.screen.id + 1000, i: 0 });
+check('a press on a list the TV no longer shows is refused', !!(await stale));
+// The focused control is the address bar: pressing it from the list opens the search screen.
+let menuID = phone.state.screen.id;
+phone.send({ t: 'ctl', id: menuID, i: controls().findIndex((c) => c.f) });
+state = await phone.until((s) => s.screen && s.screen.id !== menuID && s.screen.sections.flatMap((x) => x.controls)
+  .some((c) => c.k === 'field'));
+check('a tap on a listed control presses it on the TV (the search screen opens)', !!state,
+  JSON.stringify(controls().slice(0, 3)));
+check('a field is listed without what it holds', controls().filter((c) => c.k === 'field').every((c) => !('v' in c)));
+phone.send({ t: 'btn', b: 'back' });
+state = await phone.until((s) => !s.screen);
+check('Back closes the search screen and the pointer is back', !!state);
+phone.send({ t: 'btn', b: 'menu' });
+state = await phone.until((s) => s.screen && controls().some((c) => c.f));
+menuID = phone.state?.screen?.id;
+phone.send({ t: 'btn', b: 'select' });
+state = await phone.until((s) => s.screen && s.screen.id !== menuID && controls().some((c) => c.k === 'field'));
+check('Select presses the focused control on the TV', !!state);
+phone.send({ t: 'btn', b: 'back' });
+state = await phone.until((s) => !s.screen);
+phone.send({ t: 'btn', b: 'home' });
+state = await phone.until((s) => !s.page?.url.endsWith('?first'));
+check('Home leaves the page for the start page (or the home page)', !!state, phone.state?.page?.url || 'start page');
+if (state && !state.page) {
+  phone.send({ t: 'btn', b: 'back' });
+  state = await phone.until((s) => s.page?.url.endsWith('?first'));
+  check('Back on the start page goes back to the page it covered', !!state);
+}
+phone.send({ t: 'tab', op: 'close', id: firstTab.id });
+await phone.until((s) => !s.tabs.some((tab) => tab.id === firstTab.id));
+phone.send({ t: 'tab', op: 'new' });
+state = await phone.until((s) => s.tabs.length === tabCount);
+const emptyTab = phone.state.tabs.find((tab) => tab.active);
+if (!phone.state.page) {
+  phone.send({ t: 'btn', b: 'back' });
+  await sleep(1500);
+  check('Back on a new tab\'s start page does nothing (the remote\'s would leave the app)',
+    phone.state.tabs.length === tabCount && phone.state.tabs.find((tab) => tab.active)?.id === emptyTab?.id
+      && phone.closed === null);
+}
+phone.send({ t: 'tab', op: 'close', id: emptyTab.id });
+await phone.until((s) => !s.tabs.some((tab) => tab.id === emptyTab.id));
+if (testTab) {
+  phone.send({ t: 'tab', op: 'select', id: testTab.id });
+  await phone.until((s) => s.tabs.some((tab) => tab.id === testTab.id && tab.active));
+}
+
 // Close the test's own tab.
 if (testTab) {
   phone.send({ t: 'tab', op: 'close', id: testTab.id });
@@ -319,6 +426,36 @@ reply = await ask({ t: 'press', label: 'no such button' });
 check('press on something not on screen says so', /^nothing on screen/.test(reply.error || ''), reply.error);
 reply = await ask({ t: 'key', key: 'menu' });
 check('key menu closes the panel', /^screen: BrowserViewController\n/.test(reply.text), reply.text.split('\n')[0]);
+
+// A private tab's title and address never reach a paired phone: not in the state, not in the
+// screen list, whether the private tab is on screen or only in the tab grid.
+const secretURL = pageURL.replace('/test', '/secret');
+const tabsBefore = agent.state?.tabs.length;
+await ask({ t: 'key', key: 'playpause' });
+await ask({ t: 'press', id: 'menu.newPrivateTab' });
+agent.send({ t: 'open', text: secretURL, newTab: false });
+reply = await ask({ t: 'ui' });
+for (let i = 0; i < 30 && !reply.text.includes(secretTitle); i++) { await sleep(500); reply = await ask({ t: 'ui' }); }
+const seen = [];
+agent.listeners.push((message) => { if (message.t === 'state') seen.push(JSON.stringify(message)); });
+await ask({ t: 'key', key: 'playpause' });
+await sleep(1500);
+const privateMenu = agent.state?.screen;
+await ask({ t: 'press', id: 'menu.tabs' });
+await sleep(1500);
+const leaks = seen.filter((text) => text.includes(secretTitle) || text.includes('/secret'));
+check('a private tab\'s title and address are never sent to the phone (state, menu, tab grid)',
+  reply.text.includes(secretTitle) && seen.length > 0 && leaks.length === 0 && !!privateMenu,
+  `${seen.length} states, ${leaks.length} with the private page`);
+check('over a private tab the Page tab has no site name, and its choices are dimmed',
+  agent.state?.site?.isPrivate === true && !('name' in agent.state.site)
+    && agent.state.site.settings.filter((entry) => !entry.enabled).every((entry) => !('value' in entry)));
+await ask({ t: 'key', key: 'menu' });
+await ask({ t: 'key', key: 'playpause' });
+await ask({ t: 'press', id: 'menu.closeTab' });
+await sleep(1000);
+check('the private test tab is closed again', agent.state?.tabs.length === tabsBefore
+  && !(agent.state?.tabs || []).some((tab) => tab.url.includes('/secret')), `${agent.state?.tabs.length} tabs`);
 agent.close();
 
 // The simulators share the Mac's loopback and the remote has only three ports: a test app left

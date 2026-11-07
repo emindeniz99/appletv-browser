@@ -14,7 +14,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     ) -> Bool {
         // Before any view exists: SwiftUI builds its accessibility elements only in hosting views
         // made after accessibility starts.
-        AgentInspector.startAccessibilityIfRequested()
+        AgentInspector.startAccessibilityAtLaunch()
         let settings = BrowserSettings.shared
 
         let engine =
