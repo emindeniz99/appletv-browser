@@ -420,6 +420,14 @@ the TV was off for every step.
   Data enabled (both passed the bridge check), Request As iPhone and
   JavaScript off reached the test server, Clear Site Data took the test
   site's cookie, and Autoplay > Block paused `/audio?autoplay=1`.
+- Reading (2026-11-07; details in [`engine.md`](engine.md#reading)):
+  Settings > Reading and This Site's Page section have Minimum Font Size,
+  Text Size (100 to 200%, layout widths kept), Bolder Text and Hide Sticky
+  Bars, also listed by Website Settings. WebKit draws the minimum itself
+  once its text autosizing is off (a private switch, in the bridge check);
+  a client-world script does the rest. WebKit's text zoom and
+  `text-size-adjust` were measured and do nothing on tvOS 27.2. Checked in
+  the simulator on `/readability` and five news and reference sites.
 
 ## Known limits
 
