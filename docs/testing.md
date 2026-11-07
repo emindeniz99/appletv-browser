@@ -176,7 +176,29 @@ export WB_ATV_IP=<apple-tv-lan-ip>
 `key:<button>` presses a remote button the same way (`up`, `down`, `left`,
 `right`, `select`, `menu`, `home`, `play_pause`; add `:hold` to hold, except
 Play/Pause). Unlike `XCUIRemote`, it does not put the TV in Automation Mode,
-so focus behaves as it does for a person.
+so focus behaves as it does for a person. `text:<value>` sets the text of the
+field the system keyboard is showing, so the browser's text prompt can be
+filled: `key:select` on the prompt's field opens the keyboard, then
+`text:abc`, then `key:down` three times and `key:select` reach the keyboard's
+done.
+
+With Arrow Buttons on Move Pointer, `key:left` and the others move the
+pointer 18 points per tap; `:hold` holds for 1 s, which moved it 640 to 780
+points on the TV (the curve gives 680; the rest is network timing). A tap
+step, the screenshot and the server log are enough to place the pointer on
+a target. The drag, click and frame pages (`/drag`, `/dblclick`, `/frames`)
+report every event to the server log, which is the surest check.
+
+Things that misled checks on 2026-11-07:
+
+- `open?url=` with `--terminate-existing` twice left the TV on its home
+  screen, with the app not in front. Take a screenshot before sending
+  `select`: on the home screen it opens whatever app has focus.
+- Every `appletvbrowser://open` adds a tab unless the current tab is the
+  start page.
+- The owner's Default Page Zoom was 200%. The browser zooms with CSS `zoom`,
+  so a page's own drag code that adds `clientX` deltas to `style.left`
+  moves twice as far as the pointer, as it would with a mouse.
 
 Coordinates run from 0 to 1000 across the touch surface. A swipe moves the
 pointer by the distance, with acceleration (on the TV here, 250 units moved

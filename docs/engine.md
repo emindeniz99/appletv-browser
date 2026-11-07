@@ -169,7 +169,115 @@ round trip.
 The pointer position becomes page coordinates in Swift: convert the screen
 point into the scroll view, then divide by `scrollView.zoomScale`
 (`PageGeometry` in BrowserCore). The page script subtracts `scrollX/scrollY`
-before `elementFromPoint`.
+before it looks for the element under the point.
+
+## Remote input
+
+`BrowserViewController` turns the Siri Remote (and a keyboard) into a mouse.
+The rules are pure functions in BrowserCore, each with tests; the numbers here
+are their constants.
+
+### Moving the pointer
+
+- **Touch surface** (`TouchPointer`). The gain depends on the swipe's speed,
+  smoothed over a few events: 0.35 below 200 touch points per second (a
+  precision zone, after Eugene's `BrowserCursorSpeedScale`), rising to 1 at
+  900 and to 1.7 at 3,900 and above. Cursor Speed multiplies it (Normal is
+  1.6). The first 8 touch points after the thumb lands move nothing, so
+  pressing the clickpad does not nudge the pointer. The old curve was 1 to 2.6
+  with no dead zone. On the Apple TV, a pyatv swipe of 100 units in 1 s moved
+  the pointer 118 points (the old curve gives about 360), and 250 units in
+  0.3 s moved it about 1,000 points.
+- **Arrow buttons** (`PointerKeys`, after TV Bro). The clickpad's edges and a
+  keyboard's arrows move the pointer while Settings > Arrow Buttons is Move
+  Pointer (the default): 18 points at once, and held past 0.25 s a glide from
+  320 points per second, gaining 1,500 per second, up to 1,500. A held arrow
+  crosses a 1920-point screen in about 1.9 s; Cursor Speed scales it. Every
+  new press starts over from a step. A keyboard's two arrows together glide
+  diagonally at the same speed. Touch moves are ignored while an arrow is
+  down. In Scroll mode, and with a keyboard's Page Up and Page Down, the
+  arrows jump the page as before; Scroll Page in the setting keeps the old
+  jumps in Cursor mode too.
+- **Screen edges.** A pointer pushed to an edge, by touch or a held arrow,
+  scrolls the page (Scroll at Screen Edges).
+- **Snap to Links** (`PointerMagnet`, on by default). 0.18 s after the
+  pointer stops, the page reports the boxes of clickable elements (the hover
+  test's selector) at 17 points within 28 points of it
+  (`PageFunctions.clickableBoxes`), and the pointer eases onto the nearest:
+  a small element's middle, or the nearest point 10 points inside a long
+  one. It stays put when it is already on one, never pulls toward an element
+  behind its last move (a row of arrow taps was pulled back after every tap
+  on the TV), and drops an answer that comes back after the pointer moved.
+- **Hover refresh.** Besides after each move, the hover state is checked
+  again after a navigation, a tab switch, the end of an animated scroll, and
+  when the page reports a change: the bootstrap watches DOM mutations and
+  scrolls anywhere in the page and sends one `changed` message per burst,
+  300 ms after it ends, or 1 s after it began for a page that never goes
+  quiet (`PageFunctions.changeNotifier`). No timer runs while nothing
+  changes.
+
+### What the pointer reaches
+
+`PageFunctions.deepElement` finds the element under a point for hover, click,
+Snap to Links and drag. It looks into open shadow roots (a shadow root's
+`elementFromPoint` takes the same viewport coordinates as its document, so
+nothing is subtracted) and into same-origin frames: there it subtracts the
+frame's box, border and padding and divides by the frame's scale. With the
+browser's page zoom (CSS `zoom` on the root) the parent's boxes are zoomed
+while the frame's document keeps its own pixels; on the TV at 200% a frame's
+box was 1864 wide for an `innerWidth` of 900 plus 32 of border and padding.
+A frame from another origin, and a closed shadow root, stop the walk at the
+frame or host. After Nebula's `resolvedElementScriptForPoint`.
+
+### Clicks
+
+- The click script sends what a mouse sends, at the pointer
+  (`PageFunctions.mouseClick`, after Eugene's AppleTVBrowser): pointerover,
+  mouseover, pointermove, mousemove, pointerdown, mousedown, focus,
+  pointerup, mouseup, then a `click` MouseEvent with `clientX` and `clientY`.
+  `buttons` is 1 on the down events, pointer events are mouse-type and
+  primary, events compose out of shadow roots and come from the frame's own
+  constructors. Before, `element.click()` gave a click without a position.
+  The mousemove before the press matters: some sites set a link's address in
+  a mousemove handler.
+- A second click within 300 ms and 10 points of the first is a double click
+  (`ClickCounter`): its mousedown, mouseup and click carry `detail` 2, and a
+  `dblclick` follows. The first click is never delayed.
+- From Select's press until the click script has run, touch moves are
+  ignored and Snap to Links waits (`PointerFreeze`, after Nebula's
+  `BrowserRemoteInputController`), so a thumb that slides while pressing
+  cannot move the click off its target. A hold releases it, a press without
+  a click 0.35 s after it ends, and anything else after 1.2 s.
+- Text fields, sign-in forms, `<select>`, Send Enter, the client world and
+  the pop-up rule work as before; a field in a same-origin frame now opens
+  the prompt and is filled.
+
+### Drag mode
+
+Click & hold on something that is dragged grabs it: a range input,
+`[role=slider]`, `[draggable=true]`, a canvas, a Leaflet, Google Maps,
+Mapbox or OpenLayers map, an SVG, or an element whose cursor is `grab`,
+`grabbing` or `move` (`PageFunctions.grabKind`; a page's listeners cannot be
+read). The grab sends pointerdown and mousedown at the pointer and enters
+Drag mode: the pointer shows four arrows and a toast says "Dragging — click
+to drop". Moves, by touch, arrows or edge scrolling, send pointermove and
+mousemove with `buttons` 1, one at a time with the newest position next, to
+the element under the pointer when it is in the grabbed element's document.
+A click or Menu drops it with pointerup and mouseup. A range input also gets
+its value from the pointer, with `input` and, on the drop, `change`: untrusted
+mouse events do not move a native slider. A navigation, a tab switch, the
+menu, Play Video and the app leaving the screen drop the grab; so does a page
+that no longer holds it. Holding anywhere else switches to Scroll mode, as
+before.
+
+Settings > Switch Modes With > Double Click makes a double click cycle Cursor,
+Scroll and Drag (which grabs whatever is under the pointer), and holding
+Select does nothing. Each single click then waits until a second one is
+ruled out, and the page gets no `dblclick`.
+
+Every event the browser sends is untrusted (`isTrusted` false). A site that
+checks this ignores the clicks and drags, and HTML drag and drop
+(`dragstart`, `drop`) never starts from synthetic mouse events.
 
 ## Website data
 
@@ -298,7 +406,19 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   340 points while the transport bar shows (about 300 points tall at
   1080p), in step with its animation. The lift is measured to the box's
   bottom, so a larger font grows the box upward and never under the bar;
-  its top stays at least 60 points below the top of the picture.
+  its top stays at least 60 points below the top of the picture. A jump in
+  the playback time (more than 1.5 s beyond what playback at the last rate
+  explains) lifts it for 5 s too (`SubtitleLift`): in the simulator the
+  short progress bar AVKit shows when a finished video plays again came
+  without the transport-bar callback.
+- With the system's Closed Captions and SDH on
+  (`MACaptionAppearanceGetDisplayType` is `.alwaysOn`), a page video starts
+  with a subtitle track on even when the page shows none: the first in one
+  of the user's caption languages (`MACaptionAppearanceCopySelectedLanguages`,
+  matched on the language alone), else the page's `<track default>`, else
+  the first (`PageVideo.startingSubtitleIndex`). A track the page shows
+  always wins. AVKit's `appliesMediaSelectionCriteriaAutomatically` covers
+  only a stream's own text tracks, not the page's WebVTT drawn here.
 - Requests: on the page's own site (registrable domain, approximated in
   `MediaRequest`) and without an https to http drop, the video and subtitle
   requests carry a Referer and the tab's cookies for that URL. The Referer
@@ -402,7 +522,8 @@ with the test page and the expected result for each.
   was driven with arrow presses), subtitles at TV distance, and whether
   Picture in Picture starts.
 - Memory with four live web views, and web content process crashes.
-- Remote input timing: hover and click latency with real touches.
+- Remote input timing: hover and click latency with real touches, and the
+  Select freeze with a real thumb (pyatv cannot slide while it presses).
 - The tvOS 26 floor: no tvOS 26 device or simulator exists here.
 
 Everything here uses private API, and a tvOS update can remove or change any of

@@ -50,4 +50,9 @@ xcrun simctl openurl <sim-udid> "appletvbrowser://open?url=http%3A%2F%2F127.0.0.
 | 14a | `/late-title` (sets its title 2 s after the load) | Load it, then open History | The entry is titled "Late Title Arrived". |
 | 14 | `/next?to=/find` (moves to `/find` by itself after a second) | Wait 3 s, then kill the app (simulator: `kill -9` its process) and relaunch | The tab comes back on `/find`. |
 
+| 15 | `/drag` (a range slider, a box moved by mouse handlers in the middle of the screen, a canvas) | Click & hold on each, move with the arrows or a swipe, click to drop | "Dragging — click to drop" and a pointer with four arrows. The log shows `drag=box-down`, then `drag=box-up` with `dx`, `dy` and the moves; `drag=range-input` values and `drag=range-change`; `drag=canvas&points=N` and a red stroke. Holding on the empty page switches to Scroll mode instead. |
+| 16 | `/dblclick` (a pad in the middle, a link whose address is set on mousemove) | Click once, then twice quickly (pyatv: `click,click`); click the link | `click=1`; then `click=1`, `click=2`, `dblclick=2`. The link logs `href=set-on-mousemove`. With Switch Modes With set to Double Click, two quick clicks change the mode and log nothing. |
+| 17 | `/frames` (a field and a button in a same-origin frame, a button in an open shadow root) | Click each; fill the field | `frame=click`, `shadow=click`, and `frame=input&v=...` with the text. |
+| 18 | `/late-button` (a button appears under the resting pointer 3 s after the load) | Load it, touch nothing | The pointer shows the hover ring once the button appears. |
+
 `/login?user=<name>` signs in with one request, for scripted checks.
