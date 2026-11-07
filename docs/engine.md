@@ -845,7 +845,9 @@ not fetched), `@connect`, `@noframes`, `@updateURL`, `@downloadURL`.
 - **Installing.** A main-frame load of a `.user.js` address is cancelled
   and the install sheet opens (one at a time; the same address again within
   10 s of closing it is ignored), whether typed, clicked or sent from the
-  phone remote. The sheet fetches the script and its `@require` files
+  phone remote; an `appletvbrowser://open` link to one opens the sheet
+  without a tab. The sheet's rows all take focus, so the remote can scroll
+  to every one; a pattern list shows its first eight. The sheet fetches the script and its `@require` files
   (https, or http on the script's own host) and shows the patterns, timing,
   frames, world, grants, `@connect` hosts, size and SHA-256. `@require`
   addresses with `#sha256=` must match. Updates are only by Check for
@@ -933,9 +935,9 @@ For extensions that are mostly content scripts. Install from a `.crx` or
   the page commits a new document.
 
 Proved with Dark Reader 4.9.135, the unchanged Chrome MV2 release: in the
-simulator it installed (850 KB, 2 content scripts, a background page,
-`alarms`/`storage`/`tabs` working, `fontSettings` doing nothing) and turned
-`/article` and the test pages dark. Not provided for it: its popup and
+simulator and on the Apple TV it installed (850 KB, 2 content scripts, a
+background page, `alarms`/`storage`/`tabs` working, `fontSettings` doing
+nothing) and turned `/article` and the test pages dark. Not provided for it: its popup and
 options pages (there is no toolbar), its keyboard shortcuts and context
 menu, and re-injection into tabs open before the install
 (`tabs.executeScript`): those tabs darken on their next load. What it
@@ -956,7 +958,21 @@ generated (four digits in a row, hashes, `css-`/`sc-` prefixes), else
 `UserDefaults`), applies to the site and its subdomains in normal and
 private tabs, and is injected as `selector { display: none !important; }`
 from the next load and at once on the page. This Site shows the count and
-Show Hidden Elements Again; Settings > Userscripts lists every rule.
+Show Hidden Elements Again; Settings > Userscripts lists every rule. The
+picker starts over only when the pointer reaches another element: its own
+outline is a DOM change that makes the browser check the pointer again, and
+on the TV that first undid every Up.
+
+### Checked on the Apple TV
+
+Release build `66212df`, tvOS 27.2, 2026-11-07, test server on the Mac's LAN
+address: the sample userscript installed from its address through the sheet
+and its page logged `us=top-world-isolated`, `bridge-hidden`, `lib-ok`,
+`xhr-200-true` and `xhr-other-refused`, the same for the frame; AdGuard
+Popup Blocker, switched on in Settings, stopped `/popups?hijack=1`'s window
+(`popups-hijack-returned=object`, its notice shown) with Dark Reader on;
+Dark Reader turned `/article` dark; Hide an Element hid a paragraph after
+the confirmation. Everything was deleted afterwards.
 
 ## Video
 

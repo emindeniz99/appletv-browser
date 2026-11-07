@@ -33,7 +33,7 @@ So the app splits its data by whether losing it is acceptable (owner,
 | The full tab session, every normal tab | the store |
 | Where the native player stopped in each video, the newest 500, with the page, title and length for Continue Watching | the store |
 | WebKit's HTTP cache, site icons, the diagnostics log | `Library/Caches` |
-| The code of installed userscripts (with their `@require` files) and extensions (the downloaded file) | `Library/Application Support/Userscripts/<id>/` and `Library/Application Support/Extensions/<id>.bin`, each pinned by SHA-256 in its record (see [Userscripts and extensions](#userscripts-and-extensions)) |
+| The code of installed userscripts (with their `@require` files) and extensions (the downloaded file) | `Library/Caches/AddOns/Userscripts/<id>/` and `Library/Caches/AddOns/Extensions/<id>.bin`, each pinned by SHA-256 in its record (see [Userscripts and extensions](#userscripts-and-extensions)) |
 | What userscripts (`GM_setValue`) and extensions (`storage.local`, `storage.sync`) store, at most 256 KB, 64 KB per value and 500 keys each | the store, `Library/Caches/Store/wb.store` |
 | Local storage and IndexedDB of normal tabs | `Library/Caches/WebKit/WebsiteData` (the only place they survive a relaunch on the TV; see [Site storage on the Apple TV](#site-storage-on-the-apple-tv)) |
 | Compiled block lists (77 MB for the first three groups; the `hosts` group was not measured), the refreshed catalogs and lists, groups converted on the TV, and the advanced-rule engine | `Library/Caches/ContentRuleLists`, `Library/Caches/Blocklists`; the app compiles again from its bundled lists |
@@ -218,15 +218,17 @@ which key grew.
 ## Userscripts and extensions
 
 Their records must survive, so they sit in `UserDefaults`; their code is too
-large for it and lives in `Library/Application Support`, which tvOS does not
-empty with Caches (Apple staff say any file outside `UserDefaults` and the
-Keychain may still go). A record keeps the SHA-256 of what was installed; at
-the first use in a launch the app hashes the files again, and a missing or
-changed file is not run: Settings marks the script or extension "Needs
-Reinstalling" and the diagnostics log names it. The code was fetched once,
-when the user confirmed the install sheet; nothing fetches it again except
-Check for Updates (userscripts) or installing again (extensions), which show
-the sheet first.
+large for it and lives in `Library/Caches/AddOns`. The first build kept it in
+`Library/Application Support`: that worked in the simulator, but on the
+Apple TV (tvOS 27.2, 2026-11-07) every install ended in "The script couldn't
+be saved", so the code moved to Caches, where tvOS may empty it. A record
+keeps the SHA-256 of what was installed; at the first use in a launch the
+app hashes the files again, and a missing or changed file is not run:
+Settings marks the script or extension "Needs Reinstalling", offers Install
+Again from Its Address, and the diagnostics log names it. The code was
+fetched once, when the user confirmed the install sheet; nothing fetches it
+again except Check for Updates (userscripts) or installing again, which
+show the sheet first.
 
 The two records share one 5 KB share (12 items, 1 KB each; a userscript with
 two `@require` files takes about 600 bytes). Past it, the install sheet says
