@@ -78,6 +78,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     @ObservationIgnored private(set) var webView: BrowserWebView?
     private var pendingURL: URL?
     @ObservationIgnored private var readerSourceURL: URL?
+    /// The reading choices the page on screen runs with (`ReadingScript`).
+    @ObservationIgnored private var pageReading = ReadingOptions.standard
     /// When the browser last clicked into the page. A page may open the native player only
     /// shortly after (see `NativePlayback.acceptsPageRequest`).
     @ObservationIgnored private var lastPageClick: Date?
@@ -265,7 +267,25 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     func applySiteSettings() -> Bool {
         if refreshUserAgent() { return true }
         if url != nil { applyDarkPages(settings.isDarkPages(for: url)) }
+        applyReading()
         return false
+    }
+
+    /// Reading changed in Settings or This Site: the page on screen follows at once, without a
+    /// reload. The script undoes what the new choices no longer ask for (`ReadingScript`).
+    func applyReading() {
+        guard let webView, let url, !isReaderActive else { return }
+        var wanted = settings.reading(for: url)
+        webView.minimumFontSize = wanted.engineMinimumFontSize
+        if webView.drawsMinimumFontSize { wanted.minimumFontSize = 0 }
+        guard wanted != pageReading else { return }
+        pageReading = wanted
+        let host = url.host() ?? ""
+        let isPrivate = isPrivate
+        Task {
+            let result = await webView.evaluateIsolated(ReadingScript.source(for: wanted))
+            if !isPrivate { Diagnostics.log(.navigation, "Reading on \(host): \(result ?? "no answer")") }
+        }
     }
 
     // MARK: Navigation
@@ -702,6 +722,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         zoom = settings.zoom(for: url)
         if abs(zoom - 1.0) > 0.01 { run(PageScripts.setZoom(zoom)) }
         if settings.isDarkPages(for: url) { applyDarkPages(true) }
+        applyReading()
         if settings.fitNarrowPages, !isReaderActive, !settings.hasSiteZoom(for: url) { fitNarrowPage(in: webView) }
         restoreScroll(in: webView)
         if !isPrivate, !webView.isPrivate, !isReaderActive, let url {
@@ -965,6 +986,12 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
         httpFallback = nil
         typedInput = nil
+        // The new document got the reading script at its start (`PageAddOns`), where the WebKit
+        // can give each page its own scripts; otherwise `applyReading` runs it once it has loaded.
+        var injected = settings.reading(for: webView.url)
+        if webView.drawsMinimumFontSize { injected.minimumFontSize = 0 }
+        pageReading =
+            WebKitRuntime.canReplaceUserScripts && WebKitRuntime.clientWorldScripts != nil ? injected : .standard
         media.clear()
         mediaFrames = [:]
         delegate?.tabMediaDidChange(self)

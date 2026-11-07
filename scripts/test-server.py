@@ -93,6 +93,7 @@ def index(handler, query):
             ("/find", "Find on Page: fixed text"),
             ("/article", "An article long enough for Reader"),
             ("/narrow", "A fixed 1000-pixel centred column (Fit to Width)"),
+            ("/readability", "px, rem and em text, thin grey text, fixed and sticky bars, a cookie dialog and a mini player (Reading)"),
             ("/next?to=/find", "A page that moves on by itself (session saving)"),
             ("/late-title", "A page that sets its title two seconds after it loaded (history titles)"),
             ("/drag", "Drag mode: a range slider, a box moved by mouse handlers, a canvas to draw on"),
@@ -900,6 +901,77 @@ def find(handler, query):
         "A fixed banner with the word marmalade in it.</div>"
         "<p>Ordinary text with marmalade in it.</p>" + "<p>Filler line.</p>" * 40 + "<p>Last marmalade, far down.</p>"
         "<p>Expect: Find on Page for marmalade finds 3.</p>",
+    )
+
+
+@route("/readability")
+def readability(handler, query):
+    # Text in px, rem and em, thin and light grey text, a box of fixed size, and the bars Hide
+    # Sticky Bars must tell apart: a fixed header, a sticky sub-navigation, a fixed footer, a
+    # header that turns fixed only after a scroll, a bar added 3 s after the load, a cookie dialog
+    # a privacy notice and a mini player (never hidden). Every 2 s the page sends what changed to the server log as
+    # /beacon?reading=<json>: each sample's font size, weight, colour and text width, the bars'
+    # state (h hidden, x off the screen, v shown) and the layout's width.
+    samples = [
+        ("px12", "font-size:12px", "Twelve pixel text"),
+        ("px14", "font-size:14px", "Fourteen pixel text"),
+        ("px18", "font-size:18px", "Eighteen pixel text"),
+        ("rem", "font-size:0.875rem", "Text sized in rem (0.875rem)"),
+        ("em", "font-size:1.2em", "Text sized in em, inside a 10px parent"),
+        ("thin", "font-weight:300;color:#aaa", "Thin light grey text, weight 300"),
+        ("hair", "font-weight:200;color:#bbb;font-size:20px", "Hairline grey text, weight 200"),
+        ("bold", "font-weight:700", "Bold text stays bold"),
+    ]
+    rows = "".join(
+        ('<div style="font-size:10px">' if sample == "em" else "")
+        + f'<p style="{style}"><span id="s-{sample}">{text}</span></p>'
+        + ("</div>" if sample == "em" else "")
+        for sample, style, text in samples
+    )
+    filler = "".join(f"<p>Row {i}: filler text so the page scrolls past its bars.</p>" for i in range(1, 60))
+    ids = json.dumps([sample for sample, _, _ in samples])
+    # ?css=<rules> adds a style sheet, for measuring what a CSS property does to the samples;
+    # ?scroll=<y> scrolls there 5 s after the load, past the point where #later turns fixed.
+    extra = query.get("css", [""])[0].replace("<", "")
+    scroll = int(query.get("scroll", ["0"])[0] or 0)
+    return page(
+        "Reading",
+        f"<style>{extra}</style>"
+        '<header id="hdr" style="position:fixed;top:0;left:0;right:0;height:80px;background:#246;color:#fff;'
+        'z-index:10;font-size:30px;padding:20px">A fixed site header</header>'
+        '<nav id="sub" style="position:sticky;top:0;background:#ddd;padding:10px;z-index:9">A sticky sub-navigation</nav>'
+        f'<main style="margin-top:100px">{rows}'
+        '<div id="box" style="width:600px;height:60px;overflow:hidden;font-size:14px;border:1px solid #888">'
+        "A box of fixed size whose text grows with Text Size</div>"
+        '<div id="later" style="height:80px;background:#fec;padding:10px">A header that turns fixed after a scroll</div>'
+        f"{filler}</main>"
+        '<footer id="ftr" style="position:fixed;bottom:0;left:0;right:0;height:60px;background:#333;color:#fff;'
+        'padding:10px;z-index:10">A fixed footer bar</footer>'
+        '<div id="cookie" role="dialog" aria-label="Cookies" style="position:fixed;bottom:80px;left:10%;right:10%;'
+        'background:#fff;border:3px solid #246;padding:16px;z-index:20">We use cookies. '
+        '<button onclick="this.parentNode.remove()">Accept all</button><button onclick="this.parentNode.remove()">'
+        "Reject all</button></div>"
+        '<div id="privacy" class="privacy-notice" style="position:fixed;bottom:60px;left:0;right:0;height:50px;'
+        'background:#ffd;padding:10px;z-index:19">We value your privacy. <button>OK</button></div>'
+        '<div id="mini" style="position:fixed;right:20px;top:200px;width:320px;z-index:15">'
+        '<video playsinline muted width=320 src="/test.mp4?player=mini"></video></div>'
+        "<script>"
+        f"if({scroll})setTimeout(function(){{scrollTo(0,{scroll})}},5000);"
+        "setTimeout(function(){var b=document.createElement('div');b.id='late';"
+        "b.style.cssText='position:fixed;top:0;left:0;right:0;height:50px;background:#a22;color:#fff;z-index:11';"
+        "b.textContent='A bar added 3 s after the load';document.body.appendChild(b)},3000);"
+        "addEventListener('scroll',function(){var l=document.getElementById('later');"
+        "if(scrollY>600&&l.style.position!=='fixed'){l.style.cssText+=';position:fixed;top:0;left:0;right:0;z-index:12'}});"
+        "function state(id){var e=document.getElementById(id);if(!e)return'-';var s=getComputedStyle(e),r=e.getBoundingClientRect();"
+        "if(s.display==='none'||s.visibility==='hidden'||r.height===0)return'h';"
+        "return r.bottom<=0||r.top>=innerHeight?'x':'v'}"
+        "var last='';setInterval(function(){var o={q:location.search,w:innerWidth,sw:document.documentElement.scrollWidth,y:Math.round(scrollY)};"
+        f"{ids}.forEach(function(id){{var e=document.getElementById('s-'+id),"
+        "s=getComputedStyle(e);o[id]=[s.fontSize,s.fontWeight,s.color,Math.round(e.getBoundingClientRect().width)]});"
+        "o.box=getComputedStyle(document.getElementById('box')).fontSize;"
+        "['hdr','sub','ftr','cookie','privacy','mini','late','later'].forEach(function(id){o[id]=state(id)});"
+        "var j=JSON.stringify(o);if(j!==last){last=j;fetch('/beacon?reading='+encodeURIComponent(j))}},2000);"
+        "</script>",
     )
 
 
