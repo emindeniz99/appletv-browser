@@ -80,17 +80,32 @@ Every step ends with a launch on the Apple TV (tvOS 27.2) and its own commit.
   Page still skips `position: fixed` text (it tests `offsetParent`); the
   same-site test approximates the Public Suffix List; no resume positions
   are kept between sessions; a video in a background tab keeps playing.
-
-## 5. Interface
-
-- `ObservableObject` to `@Observable`.
-- SwiftUI screens with Liquid Glass from system components only.
-- From Nebula: favorites home grid, themes, more search engines.
-- System text fields everywhere, so dictation and the iPhone keyboard work.
-- Strings in a String Catalog (`Localizable.xcstrings`), English as the
-  development language. Set it up early so every new string lands in it;
-  Turkish translations come last.
-- VoiceOver labels and larger text checked on the TV.
+- Step 5, interface: models on Observation instead of Combine, with
+  `Observations` driving the UIKit root (`0c6ab35`); content panels on a
+  solid background, Settings readable over a bright page, and system
+  Liquid Glass only on controls and chrome (glass buttons, status capsule,
+  toasts, find bar), checked with Reduce Transparency and Increase
+  Contrast (`d7c52d7`); from Nebula, a favorites grid in place of the
+  sideways row, six accent themes and the Yahoo and Startpage engines,
+  plus Settings choices as menus because pushed picker lists showed a
+  blank screen (`5d9b0b4`); YouTube gets the iPhone agent while the
+  setting is Desktop or Apple TV, so its videos play (`ed8e066`); a tab
+  that leaves the screen pauses its media, Find on Page reaches
+  `position: fixed` text, and subtitles move above the transport bar
+  (`00a0eb5`); VoiceOver labels for icon-only controls, the browsing
+  surface and the status capsule, with toasts announced (`fb4a565`).
+  Every text entry was already a system field. All of it ran in the tvOS
+  27.2 simulator. Still open: the launch on the TV, and on it VoiceOver,
+  the iPhone keyboard and dictation, and glass legibility at TV distance.
+  Deferred: larger text is unchecked (the 27.2 simulator runtime has no
+  dynamic text, and most of the app's text uses fixed point sizes, so it
+  would not scale); why a pushed picker list stays blank is unknown;
+  the Desktop setting can no longer reach desktop YouTube; the subtitle
+  lift is a fixed 340 points; tvOS menus draw the accent choices without
+  their colour; the sign-in prompt keeps its blur; Frequently Visited
+  stays a sideways row; after a deep link replaced the start page, the
+  first remote presses twice did not reach the browser in the simulator
+  (cause unknown); Turkish translations wait for a later step.
 
 ## 6. Storage
 
@@ -100,6 +115,7 @@ Every step ends with a launch on the Apple TV (tvOS 27.2) and its own commit.
 
 ## Later
 
+- Turkish translations of the String Catalog.
 - Top Shelf and iCloud sync (both need an explicit App ID).
 - Phone remote with a pairing code.
 - Reader mode improvements.

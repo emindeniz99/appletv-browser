@@ -20,12 +20,12 @@ TV before we depend on it.
 | | Own engine (Servo, Ladybird) | n/a | no JIT on tvOS, so JavaScript runs slowly | no |
 | Engine bridge | Swift with typed `@objc` protocols that mirror the WebKit API, class found at runtime, object cast to the protocol | new | the compiler emits each call from the declared signature, so no hand-written casts | **pick**, in use since step 2 ([`engine.md`](engine.md)); runs in the 27.2 simulator, TV run pending |
 | | Objective-C with hand-written `objc_msgSend` casts (Nebula's `BrowserWebView.m`: 1,878 lines, 91 casts in 4 files) | old | one wrong argument type crashes the app | not used |
-| UI | SwiftUI with Liquid Glass (`glassEffect`, `GlassEffectContainer`) | new | tvOS 26+, verified | **pick**, one screen at a time |
+| UI | SwiftUI with Liquid Glass (`glassEffect`, `GlassEffectContainer`) | new | tvOS 26+, verified | **pick**, in use for every panel since step 5 |
 | | UIKit in code | current | what Nebula does today | kept for the web page host until replaced |
 | | Storyboards | old | | no |
 | | TVML / TVMLKit | old | Apple has wound it down | no |
-| State | Observation (`@Observable`) | new | tvOS 17+ | **pick** |
-| | `ObservableObject` / Combine | current | | no |
+| State | Observation (`@Observable`) | new | tvOS 17+; `Observations` needs tvOS 26 | **pick**, in use since step 5 |
+| | `ObservableObject` / Combine | current | | no; removed in step 5 |
 | | KVO and delegates | old | | only inside the engine bridge |
 | Concurrency | Swift 6 strict concurrency, async/await | new | | **pick** |
 | | GCD | old | | bridge only |
@@ -49,7 +49,7 @@ TV before we depend on it.
 | | XCTest | old | | fallback |
 | Toolchain | Xcode 27.1, tvOS 27.0 SDK, Swift 6.4 compiler, Swift 6 language mode | new | newest installed here (2026-11-06) | **pick** |
 | Concurrency defaults | `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` + approachable concurrency (Swift 6.2+) | new | UI code is main-actor by default; background work opts out explicitly | **pick** |
-| Liquid Glass placement | Glass from system components only (tab bar, toolbars, sheets); content surfaces stay solid | current Apple HIG | Stack `design.md` rule | **pick** |
+| Liquid Glass placement | Glass from system components only (tab bar, toolbars, sheets); content surfaces stay solid | current Apple HIG | Stack `design.md` rule | **pick**, in use: glass on controls and chrome, solid panels |
 | Deployment target | tvOS 26.0, tvOS 27 APIs behind `#available` | current | adds Apple TV HD and 4K 1st gen; no tvOS 26 device or simulator to test on | **pick** (owner, 2026-11-06) |
 | Project layout | thin app + local Swift packages in Xcode synchronized folders | new | replaces Webby's XcodeGen `project.yml` | **pick** (Stack `apple.md`) |
 
@@ -60,7 +60,7 @@ Each source must pass a line-by-line audit before anything comes over.
 | Feature | From |
 | --- | --- |
 | Tabs, history, favorites, start page, find in page, reader view, PiP, private mode | Webby (have) |
-| Favorites home grid, themes, 7 search engines | Nebula (code may be copied, with a provenance header) |
+| Favorites home grid, themes, 7 search engines | Nebula (taken in step 5: the grid on the start page, 6 of its 10 accent colours, Yahoo and Startpage) |
 | Native video player with scrubbing and WebVTT subtitles | Nebula (code may be copied) |
 | Cursor and scroll modes, user-agent switch, font size | Webby (have); Nebula for refinements |
 | Private tabs on a non-persistent data store | ours in nebula-browser `3d45067` (ported in step 2, per tab since step 3) |
