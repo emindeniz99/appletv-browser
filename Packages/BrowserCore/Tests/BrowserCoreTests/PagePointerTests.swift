@@ -262,3 +262,60 @@ func runPointerScript(_ script: String) throws -> JSValue {
         #expect(try sends([]) == [])
     }
 }
+
+/// `element.click()` gave pages a click with no position, so seek bars and sliders that read
+/// `clientX` jumped to their start, and sites that set a link's `href` on mousemove got no
+/// mousemove. The click must come as a real mouse sends it, in a real mouse's order.
+@Suite struct MouseClickTests {
+    private func events(detail: Int, pointerEvents: Bool = true) throws -> [String] {
+        let script = """
+            (function(){
+              function Mouse(type, init) { this.type = type; this.init = init; }
+              var view = {MouseEvent: Mouse};
+              if (\(pointerEvents)) { view.PointerEvent = function(type, init) { this.type = type; this.init = init; }; }
+              var el = element('A', {focus: function() { this.events.push({type: 'focus', init: {}}); }});
+              (\(PageFunctions.mouseClick))(el, view, 120, 45, \(detail));
+              return el.events.map(function(e) {
+                var i = e.init;
+                return e.type + (i.buttons === undefined ? '' : ':' + i.buttons + ':' + i.detail + ':' + i.clientX + ',' + i.clientY);
+              }).join(' ');
+            })()
+            """
+        return (try runPointerScript(script).toString() ?? "").split(separator: " ").map(String.init)
+    }
+
+    @Test("A click sends move, down, focus, up and click in a real mouse's order")
+    func order() throws {
+        let types = try events(detail: 1).map { String($0.split(separator: ":").first ?? "") }
+        #expect(
+            types == [
+                "pointerover", "mouseover", "pointermove", "mousemove", "pointerdown", "mousedown", "focus",
+                "pointerup", "mouseup", "click",
+            ])
+    }
+
+    @Test("Down events carry button 1 pressed; the rest none; every event carries the point")
+    func buttonsAndPoint() throws {
+        let sent = try events(detail: 1)
+        #expect(sent.contains("pointerdown:1:0:120,45"))
+        #expect(sent.contains("mousedown:1:1:120,45"))
+        #expect(sent.contains("mouseup:0:1:120,45"))
+        #expect(sent.contains("click:0:1:120,45"))
+        #expect(sent.contains("mousemove:0:0:120,45"))
+    }
+
+    @Test("The second click of a double click has detail 2 and ends with a dblclick")
+    func doubleClick() throws {
+        let sent = try events(detail: 2)
+        #expect(sent.contains("mousedown:1:2:120,45"))
+        #expect(sent.contains("click:0:2:120,45"))
+        #expect(sent.last == "dblclick:0:2:120,45")
+        #expect(try events(detail: 1).allSatisfy { !$0.hasPrefix("dblclick") })
+    }
+
+    @Test("Without pointer events, the mouse events still go out")
+    func noPointerEvents() throws {
+        let types = try events(detail: 1, pointerEvents: false).map { String($0.split(separator: ":").first ?? "") }
+        #expect(types == ["mouseover", "mousemove", "mousedown", "focus", "mouseup", "click"])
+    }
+}

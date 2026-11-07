@@ -83,6 +83,7 @@ def index(handler, query):
             ("/find", "Find on Page: fixed text"),
             ("/next?to=/find", "A page that moves on by itself (session saving)"),
             ("/late-title", "A page that sets its title two seconds after it loaded (history titles)"),
+            ("/dblclick", "Clicks with detail, double clicks, and a link set on mousemove"),
             ("/late-button", "A button that appears under the resting pointer 3 s after the load (hover refresh)"),
             ("/frames", "A field and a button in a same-origin frame, and a button in a shadow root"),
         ]
@@ -148,6 +149,28 @@ def frame_inner(handler, query):
         "<script>document.getElementById('b').onclick = function() { fetch('/beacon?frame=click'); };"
         "document.getElementById('f').addEventListener('change', function(e) {"
         "fetch('/beacon?frame=input&v=' + encodeURIComponent(e.target.value)); });</script></body></html>"
+    )
+
+
+@route("/dblclick")
+def dblclick(handler, query):
+    # The pad sits where the pointer starts. Each click reports its detail and where it landed,
+    # a dblclick reports itself; the link gets its address only in a mousemove handler, so a
+    # click without a mousemove before it goes nowhere.
+    return page(
+        "Clicks and double clicks",
+        '<div id=pad style="position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); width:600px; '
+        'height:260px; background:#dde; font-size:32px; display:flex; align-items:center; justify-content:center">'
+        "Click or double-click here</div>"
+        '<p><a id=late href="#">A link whose address is set on mousemove</a></p>'
+        "<script>var pad = document.getElementById('pad');"
+        "pad.addEventListener('click', function(e) { fetch('/beacon?click=' + e.detail + '&x=' + Math.round(e.offsetX) + "
+        "'&trusted=' + e.isTrusted); });"
+        "pad.addEventListener('dblclick', function(e) { pad.textContent = 'Double click!'; "
+        "fetch('/beacon?dblclick=' + e.detail); });"
+        "document.getElementById('late').addEventListener('mousemove', function() { this.href = '/beacon?href=set-on-mousemove'; });"
+        "</script><p>Expect: one click logs <code>click=1</code>; two quick clicks log <code>click=1</code>, "
+        "<code>click=2</code> and <code>dblclick=2</code>. The link logs <code>href=set-on-mousemove</code>.</p>",
     )
 
 

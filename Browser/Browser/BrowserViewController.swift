@@ -90,6 +90,8 @@ final class BrowserViewController: UIViewController {
     private var hasLookedForSnap = true
     private var snapTask: Task<Void, Never>?
     private var consumedPresses = Set<UIPress.PressType>()
+    /// Tells the second click of a double click, for `detail` and `dblclick`.
+    private var clickCounter = ClickCounter()
     /// Arrow buttons held down while they move the pointer, when the hold began, and how far
     /// the pointer has gone since (`PointerKeys`).
     private var heldArrows = Set<UIPress.PressType>()
@@ -867,8 +869,10 @@ final class BrowserViewController: UIViewController {
         cursor.pulse()
         tab.noteUserClick()
         let point = pagePoint(for: cursor.hotspot, in: webView)
+        let detail = clickCounter.register(at: CACurrentMediaTime(), point: cursor.hotspot)
         Task {
-            let json = await tab.evaluateIsolated(PageScripts.click(x: Double(point.x), y: Double(point.y)))
+            let json = await tab.evaluateIsolated(
+                PageScripts.click(x: Double(point.x), y: Double(point.y), detail: detail))
             guard tab === currentTab, presentedViewController == nil else { return }
             handleClickResult(json, in: tab)
         }

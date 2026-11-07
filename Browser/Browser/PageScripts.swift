@@ -320,7 +320,11 @@ enum PageScripts {
     /// origin is not entered: the click lands on the frame element. Run it, and the
     /// fill, select and Send Enter scripts that read the state it leaves on `window`, in the
     /// client world (`BrowserTab.evaluateIsolated`), where the page cannot change what they see.
-    static func click(x: Double, y: Double) -> String {
+    ///
+    /// The click itself is `PageFunctions.mouseClick`: the full pointer and mouse sequence at the
+    /// point, `detail` set to 1, or 2 for the second click of a double click (which then also
+    /// sends `dblclick`).
+    static func click(x: Double, y: Double, detail: Int = 1) -> String {
         """
         (function(x,y){
           x -= window.scrollX;
@@ -376,19 +380,7 @@ enum PageScripts {
               return JSON.stringify({kind:'text', value:value || '', inputType: field.isContentEditable ? 'text' : (tag === 'textarea' ? 'textarea' : type || 'text'), label:label || '', hasForm: !!field.form, autocomplete: (field.getAttribute('autocomplete') || '').toLowerCase(), origin: location.origin});
             }
           }
-          var opts = {bubbles:true, cancelable:true, view:view, clientX:x, clientY:y, button:0};
-          try {
-            if (window.PointerEvent) {
-              e.dispatchEvent(new PointerEvent('pointerover', opts));
-              e.dispatchEvent(new PointerEvent('pointerdown', opts));
-            }
-            e.dispatchEvent(new MouseEvent('mouseover', opts));
-            e.dispatchEvent(new MouseEvent('mousedown', opts));
-            if (e.focus) { e.focus(); }
-            if (window.PointerEvent) { e.dispatchEvent(new PointerEvent('pointerup', opts)); }
-            e.dispatchEvent(new MouseEvent('mouseup', opts));
-          } catch (err) {}
-          if (e.click) { e.click(); } else { e.dispatchEvent(new MouseEvent('click', opts)); }
+          try { (\(PageFunctions.mouseClick))(e, view, x, y, \(detail)); } catch (err) {}
           if (field && field.tagName.toLowerCase() === 'input') { return JSON.stringify({kind:'toggle'}); }
           return JSON.stringify({kind:'click'});
         })(\(x),\(y));

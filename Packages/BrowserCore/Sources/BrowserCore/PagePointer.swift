@@ -112,4 +112,39 @@ extension PageFunctions {
           };
         }
         """
+
+    /// `function(element, view, x, y, detail)`: a mouse click on `element` at viewport point
+    /// (x, y) of its frame, as a real mouse sends it (after Eugene's AppleTVBrowser): pointerover,
+    /// mouseover, pointermove, mousemove, pointerdown, mousedown, focus, pointerup, mouseup, then a
+    /// `click` MouseEvent with the coordinates, instead of `element.click()`. Seek bars and sliders
+    /// read where the click landed, and some sites set a link's `href` in a mousemove handler.
+    /// `buttons` is 1 on the down events and 0 on the rest; `detail` (1, or 2 for the second click
+    /// of a double click) goes on mousedown, mouseup and click, and a second click ends with a
+    /// `dblclick`. Pointer events are mouse-type and primary. The events come from the frame's
+    /// own constructors (`view`), compose out of shadow roots, and are untrusted (`isTrusted`
+    /// false), so a site that checks for that ignores them.
+    public static let mouseClick = """
+        function(el, view, x, y, detail) {
+          var Mouse = (view && view.MouseEvent) || MouseEvent;
+          var Pointer = (view && view.PointerEvent) || (typeof PointerEvent !== 'undefined' ? PointerEvent : null);
+          function init(buttons, count) {
+            return {bubbles: true, cancelable: true, composed: true, view: view, clientX: x, clientY: y,
+                    screenX: x, screenY: y, button: 0, buttons: buttons, detail: count,
+                    pointerId: 1, pointerType: 'mouse', isPrimary: true, width: 1, height: 1, pressure: buttons ? 0.5 : 0};
+          }
+          function pointer(type, buttons) { if (Pointer) { el.dispatchEvent(new Pointer(type, init(buttons, 0))); } }
+          function mouse(type, buttons, count) { el.dispatchEvent(new Mouse(type, init(buttons, count))); }
+          pointer('pointerover', 0);
+          mouse('mouseover', 0, 0);
+          pointer('pointermove', 0);
+          mouse('mousemove', 0, 0);
+          pointer('pointerdown', 1);
+          mouse('mousedown', 1, detail);
+          try { if (el.focus) { el.focus(); } } catch (err) {}
+          pointer('pointerup', 0);
+          mouse('mouseup', 0, detail);
+          mouse('click', 0, detail);
+          if (detail === 2) { mouse('dblclick', 0, 2); }
+        }
+        """
 }
