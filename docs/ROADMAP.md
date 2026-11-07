@@ -405,6 +405,17 @@ the TV was off for every step.
   - The Top Shelf extension no longer copies AdGuard's page scripts, and
     its target builds again (`a536b8b`, found by agent D). Turkish
     strings (`179e1e1`).
+- Per-site settings (2026-11-07; details in
+  [`engine.md`](engine.md#this-site)): This Site holds Page Zoom, Request
+  As, Dark Pages, Pointer Mode, Block Ads and Trackers, Autoplay, Pop-ups,
+  JavaScript, Clear Site Data and Reset This Site beside the old switches,
+  in Page, Content and Data sections; the menu's Dark button is remembered
+  per site; Settings > Website Settings lists every site with a choice of
+  its own (`f8f4a1b`). The choices take an 8 KB share from per-site zoom
+  ([`storage.md`](storage.md#userdefaults-budget)). Checked in the
+  simulator: request as, JavaScript off, autoplay block, pop-ups block and
+  allow, Dark and Clear Site Data on the test pages, and a focus UI test
+  for the panel's rows and Reset's alert.
 
 ## Known limits
 
