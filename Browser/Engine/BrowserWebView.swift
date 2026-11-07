@@ -827,6 +827,7 @@ final class BrowserWebView: UIView {
         }
 
         private func decide(_ action: WebKitNavigationAction) -> Bool {
+            guard TestMode.allows(action.request.url) else { return false }
             guard let owner, let delegate = owner.delegate else { return true }
             let allow = delegate.webView(
                 owner, shouldStartLoad: action.request, kind: NavigationKind(webKitValue: action.navigationType),

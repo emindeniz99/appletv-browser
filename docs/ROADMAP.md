@@ -652,6 +652,27 @@ Apple TV and pushed before the next starts. Open bugs in
    - Runs under Thread Sanitizer and the Swift concurrency runtime checks in
      the simulator; a monkey test that sends random remote presses, pages
      and phone-remote commands for an hour and fails on any crash or hang.
+     *Built (branch `test/monkey`, 2026-11-07; [`testing.md`](testing.md#sanitizers)):*
+     `scripts/sanitizers.sh` (Thread, Address or Undefined Behavior
+     Sanitizer, with Main Thread Checker and Swift's executor checks) and
+     the seeded monkey (`BrowserUITests/Monkey` plus
+     `scripts/monkey/run.mjs`, which acts as the phone at the same time).
+     The first Thread Sanitizer launch found a Debug-only trap in the
+     vendored FilterEngine (BUGS.md, fixed). An hour under
+     Thread Sanitizer in the simulator (four 15-minute runs, seeds 1001 to
+     1004, main at `9e336fb`): 3,075 remote presses, 9,339 phone commands,
+     40 trips to the home screen (Menu at the root), no crash, no hang, no
+     web content process end, and no Thread Sanitizer, Main Thread Checker
+     or Swift executor report. The simulator's own screen saver
+     (`IdleScreen`) crashed four times and `intelligencetasksd` once; both
+     are system processes. A fifth 15-minute run on main at `8876660`
+     (seed 1005, after the WebKit engine round) was clean too: 770
+     presses, 2,374 phone commands. BrowserCore's 641 tests pass under
+     `--sanitize=thread`. Under Address Sanitizer: monkey runs of 5 minutes
+     (main at `9e336fb`) and 2 minutes (`8876660`) with no report,
+     `FocusTransitions` 21 of 21 (`8876660`), and the package tests with
+     one timing failure (`DeadlineTests`: a 1 s limit measured 1.3 s on a
+     loaded Mac).
    - Crash reports collected automatically: a script that pulls the TV's
      `.ips` files with devicectl after every device run and turns them into
      a readable stack, and a crash marker at launch that writes the previous

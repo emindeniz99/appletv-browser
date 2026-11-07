@@ -91,7 +91,7 @@ public class FilterRuleStorage {
                     reason: "Cannot read length at offset \(index.offset)"
                 )
             }
-            let length = lengthData.withUnsafeBytes { $0.load(as: UInt32.self) }
+            let length = lengthData.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }
 
             // 2) Read rule data
             let ruleData = handle.readData(ofLength: Int(length))
@@ -156,7 +156,7 @@ public class FilterRuleStorage {
                 // truncated
                 return nil
             }
-            let length = lengthData.withUnsafeBytes { $0.load(as: UInt32.self) }
+            let length = lengthData.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }
 
             // 2) Read encoded rule
             let ruleData = fileHandle.readData(ofLength: Int(length))
@@ -244,6 +244,6 @@ public class FilterRuleStorage {
         guard countData.count == 4 else {
             throw FilterRuleStorageError.fileFormatError(reason: "Missing rule count")
         }
-        rulesCount = Int(countData.withUnsafeBytes { $0.load(as: UInt32.self) })
+        rulesCount = Int(countData.withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) })
     }
 }

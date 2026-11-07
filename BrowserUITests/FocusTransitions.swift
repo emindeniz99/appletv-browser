@@ -392,7 +392,8 @@ nonisolated final class FocusTransitions: XCTestCase {
     }
 
     /// Launches the app afresh: one tab, no hints, and `page` from the test server if given.
-    /// TEST_RUNNER_WB_LAUNCH_ARGS adds arguments (space-separated).
+    /// TEST_RUNNER_WB_LAUNCH_ARGS adds arguments (space-separated), TEST_RUNNER_WB_APP_ENV
+    /// environment variables (`NAME=value`, space-separated; scripts/sanitizers.sh).
     @MainActor
     private func launch(page: String?, arguments: [String] = []) -> XCUIApplication {
         if page != nil { expectServer() }
@@ -401,6 +402,7 @@ nonisolated final class FocusTransitions: XCTestCase {
         if let page { app.launchArguments += ["-WBOpenURL", server + page] }
         let extra = ProcessInfo.processInfo.environment["WB_LAUNCH_ARGS"] ?? ""
         app.launchArguments += extra.split(separator: " ").map(String.init)
+        app.launchEnvironment = Monkey.appEnvironment()
         app.launch()
         if page != nil {
             expectFocus(app, on: Self.surface, "the page after launch", timeout: 10)

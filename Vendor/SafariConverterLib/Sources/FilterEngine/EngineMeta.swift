@@ -43,8 +43,8 @@ public struct EngineMeta {
     /// - Returns: An EngineMeta instance if the data is valid, nil otherwise.
     public static func fromData(_ data: Data) -> EngineMeta? {
         guard data.count == byteSize else { return nil }
-        let tsmp = data.withUnsafeBytes { $0.load(as: Double.self) }
-        let ver = data.withUnsafeBytes { $0.load(fromByteOffset: 8, as: Int32.self) }
+        let tsmp = data.withUnsafeBytes { $0.loadUnaligned(as: Double.self) }
+        let ver = data.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 8, as: Int32.self) }
 
         return EngineMeta(timestamp: tsmp, schemaVersion: ver)
     }

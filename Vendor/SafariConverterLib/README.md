@@ -7,7 +7,14 @@ in `LICENSE` next to this file.
 
 - `Sources/ContentBlockerConverter` and `Sources/FilterEngine` are upstream's
   files, byte for byte, read line by line before they came in
-  ([`docs/audits/2026-11-07-safariconverterlib.md`](../../docs/audits/2026-11-07-safariconverterlib.md)).
+  ([`docs/audits/2026-11-07-safariconverterlib.md`](../../docs/audits/2026-11-07-safariconverterlib.md)),
+  with one change of ours: `FilterEngine` reads integers out of small `Data`
+  values with `loadUnaligned` where upstream uses `load` (six reads in
+  `FilterRuleStorage.swift`, `FilterRuleSerialization.swift` and
+  `EngineMeta.swift`). `load` needs aligned bytes, and a Debug build of the app
+  trapped at launch on the first one ("load from misaligned raw pointer",
+  docs/BUGS.md). `FilterEngineAlignmentTests` in `Packages/BrowserCore` fails
+  when an update brings an aligned load back.
 - `Sources/ContentBlockerConverter/ContentBlockerConverterVersion.swift` is
   ours. Upstream generates it with its `GenerateVersion` build plugin, which
   Xcode will not run until someone trusts it; the file holds the values the

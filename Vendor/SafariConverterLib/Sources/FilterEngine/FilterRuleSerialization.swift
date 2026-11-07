@@ -62,7 +62,7 @@ extension FilterRule {
         // 1) Read action.rawValue (4 bytes -> Int32)
         try requireBytes(4)
         let actionValue = data.subdata(in: index..<(index + 4)).withUnsafeBytes {
-            $0.load(as: Int32.self)
+            $0.loadUnaligned(as: Int32.self)
         }
         index += 4
         let action = Action(rawValue: Int(actionValue))
