@@ -97,6 +97,7 @@ struct SettingsView: View {
                             Text(adBlockingValue).foregroundStyle(.secondary)
                         }
                     }
+                    Toggle("Answer Cookie Banners", isOn: $settings.answerCookieBanners)
                     Toggle("Dark Pages", isOn: $settings.darkPages)
                     Toggle("Open Pop-ups in New Tabs", isOn: $settings.openPopupsInNewTab)
                     Toggle("Restore Tabs on Launch", isOn: $settings.restoreTabs)

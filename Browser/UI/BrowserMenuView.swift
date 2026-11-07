@@ -17,6 +17,8 @@ enum BrowserAction {
     case nextTab, previousTab
     case toggleSiteBlocking
     case phoneRemote
+    /// "This Site": the per-site switches (`SiteSettingsView`).
+    case siteSettings
 }
 
 struct MenuState {
@@ -222,6 +224,11 @@ struct BrowserMenuView: View {
                     systemImage: state.siteBlocking == false ? "shield.slash" : "shield.fill", tint: .green,
                     isOn: state.siteBlocking == true, isEnabled: state.siteBlocking != nil
                 ) { onAction(.toggleSiteBlocking) }),
+            AnyView(
+                ChromeButton(
+                    title: "This Site", systemImage: "slider.horizontal.3",
+                    isEnabled: !state.isStartPage && BlockingOffSites.site(of: state.url) != nil
+                ) { onAction(.siteSettings) }),
             AnyView(
                 ChromeButton(
                     title: "Dark Pages", systemImage: "moon.fill", tint: .indigo,

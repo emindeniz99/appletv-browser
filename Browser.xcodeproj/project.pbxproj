@@ -36,6 +36,10 @@
 				"Resources/AdGuard/extended-css/LICENSE",
 				Resources/AdGuard/README.md,
 				Resources/AdGuard/scriptlets/LICENSE,
+				Resources/Autoconsent/LICENSE,
+				Resources/Autoconsent/README.md,
+				Resources/ClearURLs/LICENSE,
+				Resources/ClearURLs/README.md,
 				Resources/Info.plist,
 			);
 			target = 6C16FCF3A6043D27CFDFF9AA /* Browser */;

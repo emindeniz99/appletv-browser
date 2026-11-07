@@ -40,6 +40,37 @@ import Testing
     }
 
     @Test(
+        "A bare host tries https first and keeps the http address to fall back to; a typed scheme is kept as typed",
+        arguments: [
+            ("example.com/a?b=1", "https://example.com/a?b=1", "http://example.com/a?b=1"),
+            ("http://example.com", "http://example.com", nil),
+            ("https://example.com", "https://example.com", nil),
+            ("printer.local", "http://printer.local", nil),
+            ("NAS.Local:5000/web", "http://NAS.Local:5000/web", nil),
+            ("192.168.1.10", "http://192.168.1.10", nil),
+            ("localhost:8080", "http://localhost:8080", nil),
+            ("some words", nil, nil),
+        ])
+    func httpsFirst(input: String, expected: String?, fallback: String?) {
+        let resolution = URLResolver.resolve(input, engine: .google)
+        if let expected { #expect(resolution.url.absoluteString == expected) }
+        #expect(resolution.httpFallback?.absoluteString == fallback)
+    }
+
+    @Test("Only a refused connection, a timeout or a TLS failure falls back to http; a missing host does not")
+    func fallbackErrors() {
+        for code in [
+            NSURLErrorCannotConnectToHost, NSURLErrorServerCertificateUntrusted, NSURLErrorSecureConnectionFailed,
+        ] {
+            #expect(URLResolver.fallsBackToHTTP(errorDomain: NSURLErrorDomain, code: code))
+        }
+        #expect(!URLResolver.fallsBackToHTTP(errorDomain: NSURLErrorDomain, code: NSURLErrorCannotFindHost))
+        #expect(!URLResolver.fallsBackToHTTP(errorDomain: NSURLErrorDomain, code: NSURLErrorNotConnectedToInternet))
+        #expect(!URLResolver.fallsBackToHTTP(errorDomain: NSURLErrorDomain, code: NSURLErrorCancelled))
+        #expect(!URLResolver.fallsBackToHTTP(errorDomain: "WebKitErrorDomain", code: NSURLErrorCannotConnectToHost))
+    }
+
+    @Test(
         "Only localhost itself gets http; a public domain that merely starts with \"localhost\" keeps https",
         arguments: [
             ("localhost", "http://localhost"),

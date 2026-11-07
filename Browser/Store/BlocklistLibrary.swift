@@ -385,7 +385,11 @@ final class BlocklistLibrary {
                     else { throw URLError(.badServerResponse) }
                     return text
                 }
-                texts.append(ScriptletTrust.filter(expanded, for: list))
+                let text = ScriptletTrust.filter(expanded, for: list)
+                texts.append(
+                    list.group == HostPruning.group
+                        ? HostPruning.prune(text, covered: coveredHosts(outside: group, listsFolder: listsFolder))
+                        : text)
             } catch {
                 Diagnostics.log(.storage, "Block list \(id): an include failed; kept the last good group")
                 return nil
@@ -430,6 +434,16 @@ final class BlocklistLibrary {
         } catch {
             Diagnostics.log(.storage, "Converting block list group \(group.name) failed: \(error)")
             return nil
+        }
+    }
+
+    /// The hosts the other groups that are on block outright, from their lists' cached text (the
+    /// build reads them with their includes; the difference is only how many duplicates go).
+    private func coveredHosts(outside group: BlocklistGroup, listsFolder: URL) -> Set<String> {
+        let ids = Set(plannedGroups.filter { $0.name != group.name }.flatMap(\.listIDs)).subtracting(group.listIDs)
+        return ids.reduce(into: Set<String>()) { hosts, id in
+            guard let data = try? Data(contentsOf: listsFolder.appending(path: "\(id).txt")) else { return }
+            hosts.formUnion(HostPruning.coveredHosts(in: String(decoding: data, as: UTF8.self)))
         }
     }
 

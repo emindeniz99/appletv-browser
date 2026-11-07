@@ -22,6 +22,8 @@ protocol BrowserTabDelegate: AnyObject {
         answer: OnceReply<JavaScriptDialog.Answer>)
     /// The page's full-screen button asked to play `video`, which sits in `frame`.
     func tab(_ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo)
+    /// Something the user should know about the tab's page, for a toast.
+    func tab(_ tab: BrowserTab, showsNotice message: String)
 }
 
 @Observable
@@ -71,6 +73,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     @ObservationIgnored private(set) var streams = StreamCapture()
     /// When a crashed page was last reloaded by itself.
     @ObservationIgnored private var lastAutoReload: Date?
+    /// HTTPS first: the http address to try when the https load of a host typed without a scheme
+    /// cannot connect (`URLResolver.resolve`). Kept until that load commits or the user goes on.
+    @ObservationIgnored private var httpFallback: URL?
 
     @ObservationIgnored private let settings = BrowserSettings.shared
     @ObservationIgnored private let library = LibraryStore.shared
@@ -81,6 +86,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         self.isPrivate = isPrivate
         self.zoom = BrowserSettings.shared.defaultZoom
         super.init()
+        // A new tab's page (a link opened in a new tab, a deep link) loads without its tracking
+        // parameters, as `load(_:)` does.
+        let url = url.map(TrackingParameterRemoval.cleaned)
         self.url = url
         self.title = title
         self.pendingURL = url
@@ -123,8 +131,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             let view = BrowserWebView(
                 userAgent: userAgent(for: pendingURL ?? url), mainFrameScript: PageScripts.bootstrap,
                 allFramesScript: PageScripts.videoBridge, messageName: PageScripts.bridgeName,
-                videoMessageName: PageScripts.videoBridgeName, streamScript: PageScripts.streamCapture,
-                streamMessageName: PageScripts.streamBridgeName, isPrivate: isPrivate)
+                videoMessageName: PageScripts.videoBridgeName, clientScripts: Self.clientScripts, isPrivate: isPrivate)
         else {
             let message =
                 isPrivate
@@ -168,6 +175,15 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         return true
     }
 
+    /// The scripts every page gets in WebKit's client world: the stream capture, and the cookie
+    /// banner script when the app has it.
+    private static let clientScripts: [BrowserWebView.ClientScript] =
+        [BrowserWebView.ClientScript(source: PageScripts.streamCapture, messageName: PageScripts.streamBridgeName)]
+        + (CookieBanners.script.map {
+            [BrowserWebView.ClientScript(source: $0, messageName: CookieBanners.messageName)]
+        }
+            ?? [])
+
     /// The agent to send to `url`: the one chosen in Settings, or a mobile one on sites whose
     /// desktop page cannot play video here (`UserAgentMode.effective(for:)`).
     private func userAgent(for url: URL?) -> String? {
@@ -185,7 +201,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     // MARK: Navigation
 
+    /// Loads `url` without its tracking parameters (`TrackingParameterRemoval`).
     func load(_ url: URL) {
+        let url = TrackingParameterRemoval.cleaned(url)
+        httpFallback = nil
         lastError = nil
         isPageStopped = false
         isReaderActive = false
@@ -199,8 +218,12 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         delegate?.tabDidUpdate(self)
     }
 
+    /// Loads what the user typed. A host typed without a scheme opens over https first, and over
+    /// http when https cannot connect.
     func load(input: String) {
-        load(URLResolver.url(from: input, engine: settings.searchEngine))
+        let resolution = URLResolver.resolve(input, engine: settings.searchEngine)
+        load(resolution.url)
+        httpFallback = resolution.httpFallback
     }
 
     func goBack() {
@@ -421,6 +444,15 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     ) -> Bool {
         guard let target = request.url else { return true }
         guard NavigationPolicy.allows(target) else { return false }
+        // A link the user clicked opens without its tracking parameters. Only clicks: a redirect
+        // or a script that put them back would otherwise go round in a loop.
+        if destination == .mainFrame, kind == .linkActivated, request.httpMethod ?? "GET" == "GET" {
+            let cleaned = TrackingParameterRemoval.cleaned(target)
+            if cleaned != target {
+                DispatchQueue.main.async { [weak self] in self?.load(cleaned) }
+                return false
+            }
+        }
         // A new window: WebKit asks for a web view next, and that request becomes a tab (or is
         // blocked). This tab's address and user agent stay as they are.
         if destination == .newWindow { return true }
@@ -444,7 +476,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             }
         }
         if isMainFrame, let scheme = target.scheme?.lowercased(), scheme == "http" || scheme == "https" {
-            if kind.isUserNavigation { isReaderActive = false }
+            if kind.isUserNavigation {
+                isReaderActive = false
+                httpFallback = nil
+            }
             if !isReaderActive {
                 if url?.host != target.host { resetBlockedCount() }
                 url = target
@@ -489,6 +524,18 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         let nsError = error as NSError
         // Cancellations happen constantly (redirects, blocked trackers, user stops).
         guard !LoadError.isSilent(domain: nsError.domain, code: nsError.code) else { return }
+        if let plain = httpFallback, URLResolver.fallsBackToHTTP(errorDomain: nsError.domain, code: nsError.code) {
+            Diagnostics.log(
+                .navigation,
+                "HTTPS failed on \(DiagnosticsLog.page(plain, isPrivate: isPrivate)) (\(nsError.code)); opened over http"
+            )
+            load(plain)
+            delegate?.tab(
+                self,
+                showsNotice: String(
+                    localized: "\(URLResolver.displayHost(plain)) has no secure connection. Opened over HTTP."))
+            return
+        }
         Diagnostics.log(
             .navigation,
             "Load failed on \(DiagnosticsLog.page(webView.url ?? url, isPrivate: isPrivate)): \(nsError.domain) \(nsError.code)"
@@ -568,13 +615,24 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
     }
 
-    /// A media address the page loaded, kept in memory for this page only (`StreamCapture`).
-    func webView(_ webView: BrowserWebView, didCaptureStream body: Any, from frame: WebKitFrameInfo) {
-        streams.record(message: body, frameHost: frame.securityOrigin.host, at: Date())
+    /// A client-world script's message: a media address the page loaded, kept in memory for this
+    /// page only (`StreamCapture`), or the cookie banner script's (`CookieBanners`).
+    func webView(
+        _ webView: BrowserWebView, didReceiveClientMessage body: Any, named name: String, from frame: WebKitFrameInfo
+    ) {
+        switch name {
+        case PageScripts.streamBridgeName:
+            streams.record(message: body, frameHost: frame.securityOrigin.host, at: Date())
+        case CookieBanners.messageName:
+            CookieBanners.handle(body, from: frame, in: webView, page: webView.url ?? url)
+        default:
+            break
+        }
     }
 
     /// A new document: what the old one loaded no longer belongs to the tab.
     func webViewDidCommitLoad(_ webView: BrowserWebView) {
+        httpFallback = nil
         streams.clear()
     }
 

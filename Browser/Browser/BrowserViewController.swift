@@ -1435,6 +1435,14 @@ final class BrowserViewController: UIViewController {
                 turnOn ? String(localized: "Blocking on for \(site)") : String(localized: "Blocking off for \(site)"))
             tab.reload()
             syncContent()
+        case .siteSettings:
+            guard let url = tab.url, let site = BlockingOffSites.site(of: url) else { return }
+            presentPanel(
+                SiteSettingsView(
+                    site: site, url: url,
+                    dismiss: { [weak self, weak tab] changed in
+                        self?.dismiss(animated: true) { if changed { tab?.reload() } }
+                    }))
         case .nextTab:
             tabManager.selectNext(offset: 1)
         case .previousTab:
@@ -1451,6 +1459,8 @@ final class BrowserViewController: UIViewController {
         library.clearHistory()
         settings.clearSiteZooms()
         ContentBlocker.clearOffSites()
+        CookieBanners.clearOffSites()
+        TrackingParameterRemoval.clearKeptSites()
         tabManager.clearRecentlyClosed()
     }
 
@@ -1747,5 +1757,10 @@ extension BrowserViewController: BrowserTabDelegate {
 
     func tab(_ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo) {
         Task { await startNativePlayback(of: video, in: tab, frame: frame, trigger: .pageFullScreen) }
+    }
+
+    func tab(_ tab: BrowserTab, showsNotice message: String) {
+        guard tab === currentTab else { return }
+        toast.show(message, duration: 3)
     }
 }

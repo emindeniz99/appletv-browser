@@ -30,7 +30,7 @@ So the app splits its data by whether losing it is acceptable (owner,
 | Where the native player stopped in each video, the newest 500 | the store |
 | WebKit's HTTP cache, site icons, the diagnostics log | `Library/Caches` |
 | Local storage and IndexedDB of normal tabs | `Library/Caches/WebKit/WebsiteData` (the only place they survive a relaunch on the TV; see [Site storage on the Apple TV](#site-storage-on-the-apple-tv)) |
-| Compiled block lists (77 MB for the three groups) and the refreshed catalogs | `Library/Caches/ContentRuleLists`, `Library/Caches/Blocklists`; the app compiles again from its bundled lists |
+| Compiled block lists (77 MB for the first three groups; the `hosts` group was not measured), the refreshed catalogs and lists, groups converted on the TV, and the advanced-rule engine | `Library/Caches/ContentRuleLists`, `Library/Caches/Blocklists`; the app compiles again from its bundled lists |
 
 Private tabs are written nowhere. Recently Closed lives in memory only, as
 before. WebKit's cookie file sits outside Caches (next section).
@@ -48,6 +48,9 @@ after signing in to a local test site that sets a 30-day cookie and writes
 | Local storage, IndexedDB (WebKit's default store, before this build) | simulator: `Library/WebKit/<bundle id>/WebsiteData/Default/<origin hash>/`; Apple TV: memory only | simulator: no |
 | Compiled block lists | `Library/Caches/ContentRuleLists/ContentRuleList-wb-blocklist-<group>-<digest>` | yes |
 | Block list catalogs fetched on the TV | `Library/Caches/Blocklists/` | yes |
+| Lists fetched on the TV, raw (`!#include` files are fetched again at each conversion) | `Library/Caches/Blocklists/lists/<list id>.txt` | yes |
+| Groups converted on the TV: JSON, advanced rules and their index | `Library/Caches/Blocklists/groups/<identifier>.json`, `<identifier>.advanced.txt`, `groups-<converter format>.json` | yes |
+| The advanced-rule engine: its rules, its index and their SHA-256 | `Library/Caches/Blocklists/advanced/rules-<digest>.bin`, `index-<digest>.bin`, `engine-<digest>.json` (a few MB) | yes |
 | WebKit's HTTP cache, Cache API, HTTP/3 hints | `Library/Caches/<bundle id>/WebKit/` (`NetworkCache`, `CacheStorage`, `AlternativeServices`) | yes |
 | WebKit's shader cache | `Library/Caches/com.apple.WebKit.GPU/` | yes |
 | Site icons | `Library/Caches/Favicons/` | yes |

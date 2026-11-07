@@ -2,7 +2,7 @@
 
 A phone's browser becomes a trackpad and keyboard for the TV, with no app
 to install. The TV serves a small page; the phone opens it by scanning a QR
-code. Roadmap step 8, design chosen by the owner on 2026-11-07.
+code. A roadmap step under Next; design chosen by the owner on 2026-11-07.
 
 Code: `Packages/BrowserCore/Sources/BrowserRemote` (server, protocol,
 encryption, the panel's files in `Panel/`) and `Browser/Remote/PhoneRemote.swift`

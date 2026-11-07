@@ -1,7 +1,6 @@
 # Third-party notices
 
-The app bundles tweetnacl-js for the phone remote's page (below) and ad
-and tracker block lists that `scripts/blocklists/build.sh`
+The app bundles ad and tracker block lists that `scripts/blocklists/build.sh`
 converts from public filter lists, and it can fetch and use any other list
 in uBlock Origin's and AdGuard's catalogs. The converted rules are derived
 from those lists and keep their licences. The app's own code is under
@@ -15,6 +14,8 @@ from those lists and keep their licences. The app's own code is under
 | EasyList | The EasyList authors, <https://easylist.to/> | GNU General Public License v3.0, or Creative Commons Attribution-ShareAlike 3.0 Unported, at your choice |
 | EasyPrivacy | The EasyList authors, <https://easylist.to/> | GNU General Public License v3.0, or Creative Commons Attribution-ShareAlike 3.0 Unported, at your choice |
 | AdGuard Turkish filter | AdGuard, <https://github.com/AdguardTeam/AdguardFilters> | GNU General Public License v3.0 |
+| AdGuard Mobile Ads filter | AdGuard, <https://github.com/AdguardTeam/AdguardFilters> | GNU General Public License v3.0 |
+| AdGuard DNS filter | AdGuard, <https://github.com/AdguardTeam/AdGuardSDNSFilter> | GNU General Public License v3.0 |
 | Peter Lowe's ad and tracking server list | Peter Lowe, <https://pgl.yoyo.org/adservers/> | No licence stated |
 
 The full texts:
@@ -30,16 +31,26 @@ Origin, GPL-3.0, <https://github.com/gorhill/uBlock>) and AdGuard's Safari
 no licence stated). Each list a user turns on from them carries the licence
 its authors give it.
 
+## Code in the app
+
+The app contains these, each under its own licence. Three are GPL-3.0, so
+the app as built is a GPL-3.0 work: it is fine for the owner's own TV, but
+handing the app to anyone else (TestFlight, the App Store, a shared build)
+would require offering its whole source under the GPL.
+
+| Component | Where | Licence |
+| --- | --- | --- |
+| SafariConverterLib v4.3.1 (`ContentBlockerConverter`, `FilterEngine`), AdGuard, <https://github.com/AdguardTeam/SafariConverterLib> | `Vendor/SafariConverterLib` (licence next to it) | GNU General Public License v3.0 |
+| AdGuard Scriptlets 2.5.1, <https://github.com/AdguardTeam/Scriptlets> | `Browser/Resources/AdGuard/scriptlets` (licence next to it) | GNU General Public License v3.0 |
+| AdGuard Extended CSS 2.3.0, <https://github.com/AdguardTeam/ExtendedCss> | `Browser/Resources/AdGuard/extended-css` (licence next to it) | GNU General Public License v3.0 |
+| DuckDuckGo autoconsent 17.2.0 (`autoconsent.playwright.js` and `compact-rules.json`), Duck Duck Go, Inc., <https://github.com/duckduckgo/autoconsent> | `Browser/Resources/Autoconsent` (licence next to it), unchanged | Mozilla Public License 2.0 |
+| ClearURLs rules (`data.min.json`) at `c080ff4`, Kevin Röbert and the ClearURLs contributors, <https://gitlab.com/ClearURLs/rules> | `Browser/Resources/ClearURLs` (licence next to it), unchanged | GNU Lesser General Public License v3.0 |
+| PunycodeSwift 3.0.0, Gumob, <https://github.com/gumob/PunycodeSwift> | SwiftPM | MIT |
+| swift-psl 1.1.193, Andrey Meshkov, <https://github.com/ameshkov/swift-psl> | SwiftPM | MIT; its data is the Public Suffix List, Mozilla Public License 2.0 (<https://publicsuffix.org/>) |
+| tweetnacl-js 1.0.3 (`nacl.js`), Dmitry Chestnykh, Devi Mandiri and the TweetNaCl-js contributors, <https://github.com/dchest/tweetnacl-js>; the phone remote serves it to phones | `Packages/BrowserCore/Sources/BrowserRemote/Panel` (licence next to it as `nacl.LICENSE`), unchanged | The Unlicense (public domain) |
+| TweetNaCl 20140427's `crypto_secretbox`, ported to Swift for the phone remote, Daniel J. Bernstein, Bernard van Gastel, Wesley Janssen, Tanja Lange, Peter Schwabe and Sjaak Smetsers, <https://tweetnacl.cr.yp.to> | `Packages/BrowserCore/Sources/BrowserRemote/SecretBox.swift` | Public domain |
+
 ## Build tool
 
-AdGuard's SafariConverterLib (GPL-3.0,
-<https://github.com/AdguardTeam/SafariConverterLib>) converts the lists at
-build time. It runs on the build machine only; the app does not contain it.
-
-## Phone remote
-
-| Component | Authors | Licence |
-| --- | --- | --- |
-| tweetnacl-js 1.0.3, `nacl.js`, served to phones unmodified (`Packages/BrowserCore/Sources/BrowserRemote/Panel/nacl.js`) | Dmitry Chestnykh, Devi Mandiri and the TweetNaCl-js contributors, <https://github.com/dchest/tweetnacl-js> | The Unlicense (public domain); text next to the file as `nacl.LICENSE` |
-| `SecretBox.swift`, a Swift port of TweetNaCl's `crypto_secretbox` | port of TweetNaCl 20140427 by Daniel J. Bernstein, Bernard van Gastel, Wesley Janssen, Tanja Lange, Peter Schwabe and Sjaak Smetsers, <https://tweetnacl.cr.yp.to> | TweetNaCl is public domain |
-
+The block list builder (`scripts/blocklists`) runs the same vendored
+SafariConverterLib on the build machine.
