@@ -41,6 +41,37 @@ reload loses the user's place.
 
 ## Fixed
 
+### A film site's framed player failed in the native player with a 404 (2026-11-07)
+
+On the film site the video player is a frame from source B, whose file
+sits on `s230.media-b.example`. The page showed the player (1:33:49), but
+Play Video failed: the diagnostics log said `Native player failed:
+NSURLErrorDomain -1100 The requested URL was not found on this server.`
+The same site plays inline on an iPad (its WebKit has Media Source; tvOS
+WebKit has none, so the native player is the only way here).
+
+Cause: the native player took the Referer from the top page and sent it
+only to the page's own site, so a video on another site went with no
+Referer at all. A browser sends the requesting document's origin
+cross-site (strict-origin-when-cross-origin), and the requesting document
+of a frame's video is the frame, not the top page. Hosts with hotlink
+protection answer 404 to anything else.
+
+Evidence: `/hotlink` on the test server reproduces it in the simulator
+(the page on 127.0.0.1 frames a player on localhost whose files answer 404
+unless the Referer has the frame's origin). WebKit's own requests from the
+frame carried `Referer: http://localhost:8270/` and got 200; Play Video
+before the fix sent none, got 404 and logged the same `-1100`.
+
+Fix (branch `fix/media-referer`): `MediaRequest` follows
+strict-origin-when-cross-origin exactly, from the frame's address as
+WebKit reports it (`WKFrameInfo`) for a video or captured stream in a
+subframe; cookies still go only when the video, its frame and the page
+are one site; the player sends the page's user agent. After it, `/hotlink`
+(HLS and `?kind=mp4`) played with the frame's address as Referer and no
+cookie. Whether that is all the film site needs is for the owner's
+retest on the TV.
+
 ### The search screen threw an exception as it opened (2026-11-07)
 
 Found in the TV's crash reports by `scripts/device/crashes.sh`, not seen by

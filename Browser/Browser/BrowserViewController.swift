@@ -1866,14 +1866,22 @@ final class BrowserViewController: UIViewController {
             Diagnostics.log(.video, "Play Video skipped: the tab changed or something is on screen")
             return
         }
+        // The document that asked for the video: a subframe's own address as WebKit reports the
+        // frame (never what the page says about itself), nil for the main frame. A browser takes
+        // the Referer of a frame's request from the frame, so a hotlink-protected host behind a
+        // player in a frame answers 404 to the top page's (BUGS.md).
+        let videoFrameURL = frame.flatMap { $0.isMainFrame ? nil : $0.documentURL }
         let url: URL
+        let mediaFrameURL: URL?
         switch StreamCapture.source(for: video, captured: tab.streams.preferred) {
         case .video(let playable):
             url = playable
+            mediaFrameURL = videoFrameURL
         case .stream(let stream):
-            // The stream's own address decides the Referer and cookies below, never what the
-            // page or its frame says about itself.
+            // The stream's own address, and the frame WebKit says loaded it, decide the Referer
+            // and cookies below.
             url = stream.url
+            mediaFrameURL = stream.frameURL
             Diagnostics.log(.video, "Playing the \(stream.kind.rawValue) the page loaded; its video has no address")
         case .inPage:
             guard let video else { return }
@@ -1902,12 +1910,23 @@ final class BrowserViewController: UIViewController {
         }
         let pageURL = tab.webView?.url ?? tab.url
         let storedCookies = await tab.storedCookies()
-        // Only the cookies the page's own site would send with this URL; none for other sites.
-        let cookies = MediaRequest.cookies(storedCookies, for: url, pageURL: pageURL)
+        // Only the cookies the page's own site would send with this URL, from a frame of that site.
+        let cookies = MediaRequest.cookies(storedCookies, for: url, pageURL: pageURL, frameURL: mediaFrameURL)
+        let referrer = MediaRequest.referrer(mediaURL: url, referrerURL: mediaFrameURL ?? pageURL)
+        Diagnostics.log(
+            .video,
+            "Native player request: Referer \(referrer.kind)\(mediaFrameURL == nil ? "" : " from its frame"), "
+                + "\(cookies.count) cookies")
+        // A video's text tracks belong to the video's own frame.
+        let userAgent = tab.webView?.userAgentInUse
         let subtitles = (video?.subtitleTracks ?? []).map { track in
             NativeVideoPlayer.Subtitles(
                 name: track.localizedDisplayName,
-                request: track.url.map { subtitleRequest(for: $0, pageURL: pageURL, cookies: storedCookies) },
+                request: track.url.map {
+                    subtitleRequest(
+                        for: $0, pageURL: pageURL, frameURL: videoFrameURL, cookies: storedCookies,
+                        userAgent: userAgent)
+                },
                 cues: track.inlineTimeline)
         }
         // A normal tab remembers where each video stopped; a private tab neither reads nor writes it.
@@ -1921,8 +1940,9 @@ final class BrowserViewController: UIViewController {
             url: url, title: tab.isPrivate ? String(localized: "Private Tab") : title,
             startTime: resumeTime ?? video?.startTime ?? 0,
             autoplays: NativePlayback.autoplays(trigger: trigger, pageWasPaused: video?.paused ?? true),
-            headers: MediaRequest.headers(mediaURL: url, pageURL: pageURL), cookies: cookies,
-            userAgent: tab.webView?.customUserAgent, subtitles: subtitles,
+            headers: referrer.value.map { ["Referer": $0] } ?? [:], cookies: cookies,
+            // The agent the page's own requests carry, so the host sees the same browser.
+            userAgent: userAgent, subtitles: subtitles,
             initialSubtitles: video?.startingSubtitleIndex(
                 captionsAlwaysOn: NativeVideoPlayer.systemCaptionsAlwaysOn,
                 preferredLanguages: NativeVideoPlayer.systemCaptionLanguages),
@@ -1986,14 +2006,18 @@ final class BrowserViewController: UIViewController {
         }
     }
 
-    /// A request for a WebVTT file, with the page's Referer and cookies on the same rules as
-    /// the video itself.
-    private func subtitleRequest(for url: URL, pageURL: URL?, cookies: [HTTPCookie]) -> URLRequest {
+    /// A request for a WebVTT file, with the Referer and cookies on the same rules as the video
+    /// itself: from the video's frame (`frameURL`, nil for the main frame), else the page; and
+    /// the page's user agent.
+    private func subtitleRequest(
+        for url: URL, pageURL: URL?, frameURL: URL?, cookies: [HTTPCookie], userAgent: String?
+    ) -> URLRequest {
         var request = URLRequest(url: url)
-        for (field, value) in MediaRequest.headers(mediaURL: url, pageURL: pageURL) {
+        if let userAgent { request.setValue(userAgent, forHTTPHeaderField: "User-Agent") }
+        for (field, value) in MediaRequest.headers(mediaURL: url, referrerURL: frameURL ?? pageURL) {
             request.setValue(value, forHTTPHeaderField: field)
         }
-        let matching = MediaRequest.cookies(cookies, for: url, pageURL: pageURL)
+        let matching = MediaRequest.cookies(cookies, for: url, pageURL: pageURL, frameURL: frameURL)
         for (field, value) in HTTPCookie.requestHeaderFields(with: matching) {
             request.setValue(value, forHTTPHeaderField: field)
         }

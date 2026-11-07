@@ -286,6 +286,12 @@ final class BrowserWebView: UIView {
         set { engine.customUserAgent = newValue }
     }
 
+    /// The user agent the page's requests carry: the custom one, else WebKit's own; nil when
+    /// this WebKit does not say.
+    var userAgentInUse: String? {
+        engine.customUserAgent ?? engine.userAgentInUse
+    }
+
     /// The colour shown around and behind the page, e.g. white or, for Dark Pages, black.
     var pageBackgroundColor: UIColor? {
         get { scrollView.backgroundColor }

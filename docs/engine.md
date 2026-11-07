@@ -1341,14 +1341,34 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   the first (`PageVideo.startingSubtitleIndex`). A track the page shows
   always wins. AVKit's `appliesMediaSelectionCriteriaAutomatically` covers
   only a stream's own text tracks, not the page's WebVTT drawn here.
-- Requests: on the page's own site (registrable domain, approximated in
-  `MediaRequest`) and without an https to http drop, the video and subtitle
-  requests carry a Referer and the tab's cookies for that URL. The Referer
-  follows strict-origin-when-cross-origin: the full page URL for the page's
-  own origin, the page's origin alone for another origin of the same site.
-  It goes through `AVURLAssetHTTPHeaderFieldsKey`, an undocumented
-  AVFoundation key; cookies through `AVURLAssetHTTPCookiesKey`. Another site
-  gets neither, which is stricter than a browser's default.
+- Requests (`MediaRequest`): the video and subtitle requests carry what
+  the browser's own request would have. The Referer follows
+  strict-origin-when-cross-origin, WebKit's default policy: the full
+  address of the document that loaded the video for that document's own
+  origin, its origin and a slash for any other origin (of the same site or
+  another), nothing from https to http. That document is the video's frame
+  when it sits in a subframe: the frame whose full-screen button asked, or
+  the frame WebKit says loaded a captured stream (`WKFrameInfo`'s request,
+  else its security origin; never what the page says about itself);
+  otherwise the tab's page. The tab's cookies for that URL go only when the
+  video, its frame and the page are one site (registrable domain) and
+  without an https to http drop, as with WebKit's third-party cookie
+  blocking. The user agent is the one the page's requests carry: the
+  custom one, else WebKit's own (`-[WKWebView _userAgent]`), not
+  AVFoundation's `AppleCoreMedia`. The Referer goes through
+  `AVURLAssetHTTPHeaderFieldsKey`, an undocumented AVFoundation key, and
+  applies to every request of the asset, a playlist's variants, keys and
+  segments included, so a segment on another origin than the playlist gets
+  the same Referer as the playlist; cookies go through
+  `AVURLAssetHTTPCookiesKey`. Before 2026-11-07 the Referer came from the
+  top page and went only to the page's own site, so a hotlink-protected
+  host behind another site's player frame answered 404 (`BUGS.md`). In the
+  simulator, `/hotlink` (a page whose video sits in a frame on the server's
+  other host and answers 404 to any other Referer) failed with
+  `NSURLErrorDomain -1100` before and played after, with the frame's origin
+  as Referer and no cookie. A video in a same-origin frame that Play Video
+  reaches from the main frame still takes the page as its document: same
+  origin, so only the path differs from a browser's.
 - Only http(s) sources open natively. A `blob:` source (a file the page
   fetched, or a Media Source stream) exists only inside the page, but the
   page usually fetched a playlist or a file to fill it. The stream
@@ -1371,10 +1391,11 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   source, else the first playlist of the newest burst (within 3 s: the
   master, not its variants), else the newest whole file; never a DASH
   manifest. Its Referer and cookies follow `MediaRequest` from the
-  stream's own address and the tab's page, never from the frame. On the
+  stream's own address and the frame WebKit says loaded it. On the
   TV, `/stream` played `/hls/master.m3u8` with the page as Referer, and
   `/stream?frame=1` (the same page in a frame on the Mac's `.local`
-  name) played it with neither Referer nor cookie. Without a captured
+  name) played it without a cookie; since 2026-11-07 its Referer is the
+  frame's address, as the frame's own request had it. Without a captured
   stream, the page's own video is enlarged to fill the screen instead, after Nebula's
   CSS full-screen fallback: fixed position, the viewport's size divided by
   the page zoom, the web view's safe-area insets dropped meanwhile, and

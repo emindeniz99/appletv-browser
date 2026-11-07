@@ -273,6 +273,9 @@ enum WebKitRuntime {
     @objc(canGoBack) var canGoBack: Bool { get }
     @objc(canGoForward) var canGoForward: Bool { get }
     @objc(customUserAgent) var customUserAgent: String? { get set }
+    /// The user agent the web view sends: `customUserAgent`, else WebKit's own (WKWebViewPrivate.h).
+    /// Optional, as private API.
+    @objc(_userAgent) optional var userAgentInUse: String { get }
     @objc(scrollView) var scrollView: UIScrollView { get }
 
     @discardableResult @objc(loadRequest:) func load(_ request: URLRequest) -> AnyObject?
@@ -485,13 +488,29 @@ enum WebKitRuntime {
 /// `WKFrameInfo` (WKFrameInfo.h).
 @objc protocol WebKitFrameInfo: NSObjectProtocol {
     @objc(isMainFrame) var isMainFrame: Bool { get }
+    /// The frame's current request: its document's address.
+    @objc(request) var request: URLRequest? { get }
     @objc(securityOrigin) var securityOrigin: WebKitSecurityOrigin { get }
+}
+
+extension WebKitFrameInfo {
+    /// The address of the frame's document (`MediaRequest.frameDocumentURL`): WebKit's own
+    /// record of the frame, which the page cannot change beyond its own origin.
+    var documentURL: URL? {
+        let origin = securityOrigin
+        return MediaRequest.frameDocumentURL(
+            requestURL: request?.url, originScheme: origin.scheme, originHost: origin.host, originPort: origin.port)
+    }
 }
 
 /// `WKSecurityOrigin` (WKSecurityOrigin.h).
 @objc protocol WebKitSecurityOrigin: NSObjectProtocol {
+    /// "https", "http" and the like; empty for an opaque origin.
+    @objc(protocol) var scheme: String { get }
     /// Empty for an origin without a host.
     @objc(host) var host: String { get }
+    /// 0 for the scheme's default port.
+    @objc(port) var port: Int { get }
 }
 
 /// `_WKContentRuleListAction`, private WebKit API (_WKContentRuleListAction.h in WebKit's

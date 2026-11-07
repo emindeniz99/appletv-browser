@@ -861,7 +861,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     ) {
         switch name {
         case PageScripts.streamBridgeName:
-            streams.record(message: body, frameHost: frame.securityOrigin.host, at: Date())
+            streams.record(
+                message: body, frameHost: frame.securityOrigin.host,
+                frameURL: frame.isMainFrame ? nil : frame.documentURL, at: Date())
         case CookieBanners.messageName:
             CookieBanners.handle(body, from: frame, in: webView, page: webView.url ?? url)
         case PageScripts.mediaBridgeName:
