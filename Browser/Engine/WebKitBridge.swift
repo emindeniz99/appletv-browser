@@ -105,6 +105,12 @@ enum WebKitRuntime {
         .init(
             className: "WKWebsiteDataRecord", proto: WebKitWebsiteDataRecord.self, isRequired: false,
             feature: "clearing one site's data"),
+        .init(
+            className: "WKWebViewConfiguration", proto: WebKitConfigurationPreferences.self, isRequired: false,
+            feature: "Minimum Font Size from WebKit (the reading script does it instead)"),
+        .init(
+            className: "WKPreferences", proto: WebKitPreferences.self, isRequired: false,
+            feature: "Minimum Font Size from WebKit (the reading script does it instead)"),
     ]
 
     /// The path that loaded WebKit, or nil when the class was already present or nothing loaded.
@@ -248,6 +254,13 @@ enum WebKitRuntime {
     /// Whether a navigation's page preferences can turn the page's JavaScript off (This Site).
     static var canTurnOffJavaScript: Bool { passes("WKWebpagePreferences", WebKitWebpagePreferences.self) }
 
+    /// Whether a web view's preferences can set the smallest font size WebKit draws (Reading >
+    /// Minimum Font Size). It takes turning WebKit's text autosizing off, a private switch.
+    static var canSetMinimumFontSize: Bool {
+        passes("WKWebViewConfiguration", WebKitConfigurationPreferences.self)
+            && passes("WKPreferences", WebKitPreferences.self)
+    }
+
     /// Whether a data store can list its records and remove some of them (Clear Site Data).
     static var canClearSiteData: Bool {
         websiteDataStore != nil && passes("WKWebsiteDataStore", WebKitWebsiteDataRecords.self)
@@ -315,6 +328,23 @@ enum WebKitRuntime {
     @objc(allowsInlineMediaPlayback) var allowsInlineMediaPlayback: Bool { get set }
     /// `WKAudiovisualMediaTypes`; 0 is `WKAudiovisualMediaTypeNone`.
     @objc(mediaTypesRequiringUserActionForPlayback) var mediaTypesRequiringUserActionForPlayback: UInt { get set }
+}
+
+/// `WKWebViewConfiguration`'s preferences (WKWebViewConfiguration.h), checked on their own. The
+/// web view shares the object with the configuration it was made from, so a change made later
+/// reaches its pages.
+@objc protocol WebKitConfigurationPreferences: NSObjectProtocol {
+    @objc(preferences) var preferences: WebKitPreferences { get }
+}
+
+/// `WKPreferences` (WKPreferences.h), and its private text autosizing switch
+/// (WKPreferencesPrivate.h in WebKit's open source). On tvOS 27.2 autosizing is on by default
+/// and `minimumFontSize` does nothing while it is; with it off, 12-pixel text drew at the minimum
+/// at once, in a page already open too.
+@objc protocol WebKitPreferences: NSObjectProtocol {
+    @objc(minimumFontSize) var minimumFontSize: CGFloat { get set }
+    @objc(_textAutosizingEnabled) var textAutosizingEnabled: Bool { get }
+    @objc(_setTextAutosizingEnabled:) func setTextAutosizingEnabled(_ enabled: Bool)
 }
 
 /// `WKUserContentController` (WKUserContentController.h).
