@@ -90,11 +90,11 @@ private final class Received: Sendable {
 
     /// Starts a server on a free port; returns it, its port and what it received.
     private func start(
-        files: [PanelFile: [UInt8]] = [.index: Array("<p>panel</p>".utf8)]
+        files: [PanelFile: [UInt8]] = [.index: Array("<p>panel</p>".utf8)], agentAccess: Bool = false
     ) async throws -> (RemoteServer, UInt16, Received) {
         let received = Received()
         let server = RemoteServer(
-            pairing: pairing, ports: [0], files: files,
+            pairing: pairing, ports: [0], agentAccess: agentAccess, files: files,
             allowedHosts: { ["127.0.0.1:\($0)"] },
             deliver: { block in DispatchQueue.global().async(execute: block) },
             onCommand: { command, _ in received.commands.withLock { $0.append(command) } },
@@ -240,6 +240,29 @@ private final class Received: Sendable {
         let after = await waitFor(received) { $0.last == .doubleClick }
         #expect(Array(after.dropFirst(commands.count)) == [.doubleClick])
         #expect(received.events.withLock { $0 }.contains(.refused("message refused: replay")))
+    }
+
+    @Test("An agent's request reaches the app only from a server started with agent access")
+    func agentGate() async throws {
+        for access in [false, true] {
+            let (server, port, received) = try await start(agentAccess: access)
+            defer { server.stop() }
+            let (client, challenge) = try await pair(port: port)
+            client.send(frame(["t": "ui"], challenge: challenge, counter: 1))
+            client.send(frame(["t": "press", "id": "menu.settings"], challenge: challenge, counter: 2))
+            client.send(frame(["t": "c"], challenge: challenge, counter: 3))
+            let commands = await waitFor(received) { $0.last == .click }
+            if access {
+                #expect(
+                    commands == [
+                        .agent(.ui(all: false)), .agent(.press(.identifier("menu.settings"), index: 0)), .click,
+                    ])
+            } else {
+                #expect(commands == [.click], "an ordinary pairing gets nothing but its own commands")
+                #expect(received.events.withLock { $0 }.contains(.refused("agent command without agent access")))
+            }
+            client.close()
+        }
     }
 
     @Test("A message recorded on one connection is refused on the next")

@@ -1,0 +1,169 @@
+#!/usr/bin/env node
+// Agent access (docs/remote.md, docs/testing.md#reading-the-screen-as-text): read what the app
+// shows as text, and press an element by its accessibility identifier or label, over the phone
+// remote's encrypted channel. The app must run with `-WBPhoneRemoteSecret <secret>
+// -WBAgentAccess YES`; `launch` starts it that way and writes the connection file.
+//
+//   node scripts/remote/wb.mjs launch --sim <udid>                   launch in a simulator
+//   node scripts/remote/wb.mjs launch --device <udid> --host <tv-ip> launch on an Apple TV
+//   node scripts/remote/wb.mjs ui [--all]                            what is on screen
+//   node scripts/remote/wb.mjs press <identifier|label> [--nth N]    focus and activate it
+//   node scripts/remote/wb.mjs key playpause|menu                    open the menu / close a panel
+//
+// The connection file (host, port, secret) is WB_AGENT_REMOTE, by default
+// ~/.config/wb-browser/agent-remote.json, mode 0600. It is never printed and never belongs in a
+// repository. Give each agent its own WB_AGENT_REMOTE when several work at once.
+// Node 22 or later. Exit status 1 when the TV refused or could not do what was asked.
+
+import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { b64url, Channel, findPort, pairingKeys, ports, sleep } from './channel.mjs';
+
+const bundle = 'local.appletvbrowser';
+const configPath = process.env.WB_AGENT_REMOTE || join(homedir(), '.config/wb-browser/agent-remote.json');
+const [command, ...rest] = process.argv.slice(2);
+const flag = (name) => {
+  const index = rest.indexOf(`--${name}`);
+  if (index < 0) return undefined;
+  const value = rest[index + 1];
+  rest.splice(index, value && !value.startsWith('--') ? 2 : 1);
+  return value && !value.startsWith('--') ? value : true;
+};
+
+function fail(message, status = 2) {
+  console.error(message);
+  process.exit(status);
+}
+
+function usage() {
+  fail('usage: wb.mjs launch --sim <udid> | launch --device <udid> --host <tv-ip> | ui [--all] | '
+    + 'press <identifier|label> [--nth N] | key playpause|menu');
+}
+
+// ---- launch ----------------------------------------------------------------------------------
+
+/** The port the simulator's app listens on, from its diagnostics log: several simulators share
+ * the Mac's ports, so the first one that answers may be another agent's. */
+async function simulatorPort(udid, logBefore) {
+  const container = execFileSync('xcrun', ['simctl', 'get_app_container', udid, bundle, 'data']).toString().trim();
+  const log = join(container, 'Library/Caches/Diagnostics/wb.log');
+  for (let waited = 0; waited < 20000; waited += 250) {
+    if (existsSync(log)) {
+      const text = readFileSync(log, 'utf8').slice(logBefore);
+      const found = [...text.matchAll(/Server listening on port (\d+)/g)].at(-1);
+      // A launch can land in the background, which stops the server at once (testing.md).
+      if (found && !text.slice(found.index).includes('Server stopped')) return Number(found[1]);
+    }
+    await sleep(250);
+  }
+  return null;
+}
+
+async function launch() {
+  const sim = flag('sim');
+  const device = flag('device');
+  const host = flag('host');
+  if (!(typeof sim === 'string' || (typeof device === 'string' && typeof host === 'string'))) usage();
+  const secret = b64url(randomBytes(32));
+  const appArgs = ['-WBPhoneRemoteSecret', secret, '-WBAgentAccess', 'YES'];
+  let port;
+  if (sim) {
+    let logBefore = 0;
+    try {
+      const container = execFileSync('xcrun', ['simctl', 'get_app_container', sim, bundle, 'data']).toString().trim();
+      logBefore = statSync(join(container, 'Library/Caches/Diagnostics/wb.log')).size;
+    } catch {}
+    // `simctl launch --terminate-running-process` left the app in the background (testing.md).
+    try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
+    execFileSync('xcrun', ['simctl', 'launch', sim, bundle, ...appArgs], { stdio: 'ignore' });
+    port = await simulatorPort(sim, logBefore);
+  } else {
+    execFileSync('xcrun', ['devicectl', 'device', 'process', 'launch', '--terminate-existing', '--device', device,
+      bundle, '--', ...appArgs], { stdio: 'ignore' });
+    port = await findPort(host);
+  }
+  if (!port) fail('The app did not start its remote server (is it in front?).', 1);
+  mkdirSync(dirname(configPath), { recursive: true, mode: 0o700 });
+  writeFileSync(configPath, JSON.stringify({ host: sim ? '127.0.0.1' : host, port, secret }) + '\n', { mode: 0o600 });
+  chmodSync(configPath, 0o600);
+  console.log(`launched with agent access on port ${port}; connection in ${configPath}`);
+}
+
+// ---- requests --------------------------------------------------------------------------------
+
+function readConfig() {
+  if (!existsSync(configPath)) fail(`No ${configPath}: run "wb.mjs launch" or scripts/device/install.sh --agent first.`);
+  if ((statSync(configPath).mode & 0o077) !== 0) fail(`${configPath} is readable by others; chmod 600 it.`);
+  const config = JSON.parse(readFileSync(configPath, 'utf8'));
+  const secret = Buffer.from(config.secret || '', 'base64url');
+  if (!config.host || secret.length !== 32) fail(`${configPath} needs "host" and a 32-byte "secret".`);
+  return { host: config.host, port: config.port, secret: new Uint8Array(secret) };
+}
+
+async function connect() {
+  const config = readConfig();
+  const { key, token } = pairingKeys(config.secret);
+  const port = config.port && ports.includes(config.port) ? config.port : await findPort(config.host, 3000);
+  if (!port) fail(`Nothing answers on ${config.host}:${ports.join('/')}: is the app in front?`, 1);
+  const channel = new Channel({ host: config.host, port, key, token });
+  try {
+    await channel.open();
+  } catch {
+    fail('The TV refused the connection: the app was relaunched without this secret, or without agent access. '
+      + 'Run "wb.mjs launch" again.', 1);
+  }
+  return channel;
+}
+
+/** Sends `message` and waits for the TV's `ui` answer. */
+async function ask(channel, message) {
+  const answer = channel.next((m) => m.t === 'ui', 15000);
+  channel.send(message);
+  const reply = await answer;
+  if (!reply) {
+    fail('No answer in 15 s. An app without agent access ignores these requests: run "wb.mjs launch".', 1);
+  }
+  return reply;
+}
+
+function print(reply) {
+  if (reply.result) console.log(`result: ${reply.result}`);
+  if (reply.error) console.log(`error: ${reply.error}`);
+  console.log(reply.text);
+}
+
+if (command === 'launch') {
+  await launch();
+} else if (command === 'ui') {
+  const channel = await connect();
+  const reply = await ask(channel, { t: 'ui', all: flag('all') === true });
+  channel.close();
+  print(reply);
+} else if (command === 'press') {
+  const nth = flag('nth');
+  const target = rest[0];
+  if (!target) usage();
+  const index = nth === undefined ? 0 : Number(nth);
+  if (!Number.isInteger(index) || index < 0) usage();
+  const channel = await connect();
+  // An identifier first; when nothing has it, the same text as a label.
+  let reply = await ask(channel, { t: 'press', id: target, index });
+  if (reply.error && reply.error.startsWith('nothing on screen has identifier')) {
+    reply = await ask(channel, { t: 'press', label: target, index });
+  }
+  channel.close();
+  print(reply);
+  process.exitCode = reply.error ? 1 : 0;
+} else if (command === 'key') {
+  if (!['playpause', 'menu'].includes(rest[0])) usage();
+  const channel = await connect();
+  const reply = await ask(channel, { t: 'key', key: rest[0] });
+  channel.close();
+  print(reply);
+  process.exitCode = reply.error ? 1 : 0;
+} else {
+  usage();
+}

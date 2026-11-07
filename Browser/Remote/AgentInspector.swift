@@ -1,0 +1,244 @@
+//
+//  AgentInspector.swift
+//  Browser
+//
+//  Agent access (docs/remote.md): what is on screen as text, and pressing an element by its
+//  accessibility identifier or label, for test agents that would otherwise read screenshots and
+//  count arrow presses. Only reached when the app was launched with `-WBAgentAccess YES` and a
+//  test secret (`PhoneRemote`).
+//
+//  The walk starts at the topmost presented controller's view (what is under an over-full-screen
+//  panel cannot take focus) and follows each object's accessibility elements, which is how
+//  SwiftUI exposes its buttons, or else a view's subviews. A press activates the element the way
+//  VoiceOver does (`accessibilityActivate`). It does not move focus: the focus engine ignores a
+//  request for an item outside the focused environment, which `requestFocusUpdate(to:)` on a
+//  SwiftUI button was (simulator, 2026-11-07), and SwiftUI offers no other way in from outside.
+//
+
+import BrowserCore
+import BrowserRemote
+import UIKit
+
+@MainActor
+enum AgentInspector {
+    /// SwiftUI makes accessibility elements only while the app's accessibility runtime runs, which
+    /// tvOS starts only for an assistive technology or a UI test. For agent access the app starts
+    /// it in its own process, the way UIKit does when the system setting turns on
+    /// (`-[UIApplication _updateApplicationAccessibility]`): UIKit's accessibility bundle's
+    /// principal class, then `_accessibilityStartServer`. Private API, so only with agent access;
+    /// no setting is written. Measured in the tvOS 27.2 simulator with the system's
+    /// ApplicationAccessibilityEnabled off (2026-11-07): without it, 0 elements; with it, the menu's 28.
+    static func startAccessibilityIfRequested() {
+        guard PhoneRemote.isAgentAccessRequested else { return }
+        let application = UIApplication.shared
+        let principal = NSSelectorFromString("_accessibilityBundlePrincipalClass")
+        let start = NSSelectorFromString("_accessibilityStartServer")
+        guard application.responds(to: principal),
+            let loader = application.perform(principal)?.takeUnretainedValue() as? NSObject,
+            loader.responds(to: start)
+        else { return Diagnostics.log(.remote, "Agent access: accessibility runtime not available") }
+        _ = loader.perform(start)
+        Diagnostics.log(.remote, "Agent access: accessibility runtime started")
+    }
+
+    /// A snapshot and the objects its elements came from, in the same order.
+    struct Capture {
+        var snapshot: AgentSnapshot
+        var objects: [NSObject]
+    }
+
+    static func capture(_ browser: BrowserViewController) -> Capture {
+        guard let window = browser.view.window else {
+            return Capture(snapshot: AgentSnapshot(screens: ["no window"], page: nil, elements: []), objects: [])
+        }
+        var controllers: [UIViewController] = []
+        var next = window.rootViewController
+        while let controller = next {
+            controllers.append(controller)
+            next = controller.presentedViewController
+        }
+        let top = controllers.last ?? browser
+        var walker = Walker(screen: window.bounds)
+        if let view = top.view { walker.visit(view, depth: 0) }
+        walker.sortByPosition()
+
+        var snapshot = AgentSnapshot(
+            screens: controllers.map { AgentSnapshot.shortTypeName(String(describing: type(of: $0))) },
+            page: page(of: browser), elements: walker.elements)
+        if let focusSystem = UIFocusSystem.focusSystem(for: window), let item = focusSystem.focusedItem {
+            if let index = walker.objects.firstIndex(where: { $0 === (item as AnyObject) }) {
+                snapshot.elements[index].isFocused = true
+            } else if let frame = screenFrame(of: item, in: window),
+                let index = snapshot.bestOverlap(with: frame)
+            {
+                snapshot.elements[index].isFocused = true
+            } else {
+                let frame = screenFrame(of: item, in: window).map { " @\($0.x),\($0.y) \($0.width)x\($0.height)" }
+                snapshot.focusDescription =
+                    AgentSnapshot.shortTypeName(String(describing: type(of: item))) + (frame ?? "")
+            }
+        }
+        return Capture(snapshot: snapshot, objects: walker.objects)
+    }
+
+    private static func page(of browser: BrowserViewController) -> AgentSnapshot.Page? {
+        guard let tab = browser.currentTab else { return nil }
+        let tip = browser.presentedViewController == nil && !browser.isStartPageVisible ? browser.pointerTip : nil
+        return AgentSnapshot.Page(
+            title: tab.displayTitle, url: tab.isStartPage ? nil : tab.url?.absoluteString, isPrivate: tab.isPrivate,
+            isStartPage: browser.isStartPageVisible, pointer: tip.map { (Int($0.x.rounded()), Int($0.y.rounded())) },
+            mode: browser.isStartPageVisible ? nil : String(describing: browser.mode))
+    }
+
+    // MARK: Walk
+
+    private struct Walker {
+        let screen: CGRect
+        var elements: [AgentSnapshot.Element] = []
+        var objects: [NSObject] = []
+        private var seen = Set<ObjectIdentifier>()
+
+        init(screen: CGRect) { self.screen = screen }
+
+        /// Top to bottom, then left to right: a list's cells arrive in no useful order.
+        mutating func sortByPosition() {
+            let order = elements.indices.sorted {
+                let (a, b) = (elements[$0].frame, elements[$1].frame)
+                return a.y != b.y ? a.y < b.y : a.x < b.x
+            }
+            elements = order.map { elements[$0] }
+            objects = order.map { objects[$0] }
+        }
+
+        mutating func visit(_ object: NSObject, depth: Int) {
+            guard depth < 80, objects.count < 2_000, seen.insert(ObjectIdentifier(object)).inserted else { return }
+            if let view = object as? UIView, view.isHidden || view.alpha < 0.01 { return }
+            if object.accessibilityElementsHidden { return }
+            if object.isAccessibilityElement {
+                add(object)
+                return
+            }
+            for child in children(of: object) { visit(child, depth: depth + 1) }
+        }
+
+        private func children(of object: NSObject) -> [NSObject] {
+            if let elements = object.accessibilityElements as? [NSObject], !elements.isEmpty { return elements }
+            let count = object.accessibilityElementCount()
+            if count != NSNotFound, count > 0 {
+                return (0..<count).compactMap { object.accessibilityElement(at: $0) as? NSObject }
+            }
+            return (object as? UIView)?.subviews ?? []
+        }
+
+        private mutating func add(_ object: NSObject) {
+            var frame = object.accessibilityFrame
+            if frame.isEmpty, let view = object as? UIView, let window = view.window {
+                frame = view.convert(view.bounds, to: window)
+            }
+            guard !frame.isEmpty, frame.intersects(screen) else { return }
+            let identifier = Self.identifier(of: object)
+            let label = Self.label(of: object)
+            // A navigation title arrives as a header with nothing to read or press.
+            guard identifier?.isEmpty == false || label?.isEmpty == false || object.accessibilityValue != nil
+            else { return }
+            let traits = object.accessibilityTraits
+            var mapped = Set<AgentSnapshot.Trait>()
+            let pairs: [(UIAccessibilityTraits, AgentSnapshot.Trait)] = [
+                (.button, .button), (.link, .link), (.toggleButton, .toggle), (.searchField, .searchField),
+                (.adjustable, .adjustable), (.header, .header), (.staticText, .staticText), (.image, .image),
+                (.selected, .selected), (.notEnabled, .disabled),
+            ]
+            for (trait, name) in pairs where traits.contains(trait) { mapped.insert(name) }
+            if object is UITextField || object is UITextView { mapped.insert(.textField) }
+            if let control = object as? UIControl {
+                if !(object is UITextField) { mapped.insert(.button) }
+                if !control.isEnabled { mapped.insert(.disabled) }
+            }
+            elements.append(
+                AgentSnapshot.Element(
+                    identifier: identifier, label: label,
+                    value: object.accessibilityValue, traits: mapped,
+                    frame: AgentSnapshot.Frame(
+                        x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)))
+            objects.append(object)
+        }
+
+        private static func identifier(of object: NSObject) -> String? {
+            if let identified = object as? UIAccessibilityIdentification { return identified.accessibilityIdentifier }
+            let selector = NSSelectorFromString("accessibilityIdentifier")
+            guard object.responds(to: selector) else { return nil }
+            return object.perform(selector)?.takeUnretainedValue() as? String
+        }
+
+        private static func label(of object: NSObject) -> String? {
+            if let label = object.accessibilityLabel, !label.isEmpty { return label }
+            if let button = object as? UIButton { return button.currentTitle }
+            if let label = object as? UILabel { return label.text }
+            return nil
+        }
+    }
+
+    /// A focus item's frame in screen points.
+    private static func screenFrame(of item: UIFocusItem, in window: UIWindow) -> AgentSnapshot.Frame? {
+        let rect: CGRect
+        if let view = item as? UIView {
+            rect = view.convert(view.bounds, to: window)
+        } else if let space = item.parentFocusEnvironment?.focusItemContainer?.coordinateSpace {
+            rect = space.convert(item.frame, to: window)
+        } else {
+            return nil
+        }
+        return AgentSnapshot.Frame(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height)
+    }
+
+    // MARK: Press
+
+    /// Activates the element `target` names; what was pressed, or why nothing was.
+    static func press(_ target: AgentTarget, index: Int, in browser: BrowserViewController) -> (
+        result: String?, error: String?
+    ) {
+        let capture = capture(browser)
+        let found: Int
+        switch capture.snapshot.match(target, index: index) {
+        case .notFound(let count):
+            let what =
+                switch target {
+                case .identifier(let id): "identifier \(id)"
+                case .label(let label): "label \"\(label)\""
+                }
+            return (nil, count == 0 ? "nothing on screen has \(what)" : "only \(count) match \(what)")
+        case .found(let index, _):
+            found = index
+        }
+        let element = capture.snapshot.elements[found]
+        let object = capture.objects[found]
+        let description = AgentSnapshot.describe(element)
+        guard !element.traits.contains(.disabled) else { return (nil, "disabled: \(description)") }
+
+        var activated = object.accessibilityActivate()
+        if !activated, let control = object as? UIControl {
+            control.sendActions(for: .primaryActionTriggered)
+            activated = true
+        }
+        Diagnostics.log(.remote, "Agent pressed \(element.identifier ?? "an element without identifier")")
+        return activated ? ("pressed " + description, nil) : (nil, "could not activate " + description)
+    }
+
+    // MARK: Keys
+
+    /// What `key` does for the buttons it stands in for; nil, or why it did nothing.
+    static func key(_ key: AgentKey, in browser: BrowserViewController) -> String? {
+        switch key {
+        case .playPause:
+            guard browser.presentedViewController == nil else { return "something is on screen over the page" }
+            browser.handlePlayPause()
+            return nil
+        case .menu:
+            var top: UIViewController = browser
+            while let presented = top.presentedViewController { top = presented }
+            guard top !== browser else { return "nothing to close: Menu on a page goes back, use pyatv for that" }
+            top.presentingViewController?.dismiss(animated: true)
+            return nil
+        }
+    }
+}
