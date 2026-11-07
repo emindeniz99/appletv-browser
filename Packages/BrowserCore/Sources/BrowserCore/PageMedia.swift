@@ -1,0 +1,157 @@
+//
+//  PageMedia.swift
+//  BrowserCore
+//
+//  What the page's audio and video are doing, for the screen saver, Now Playing and background
+//  audio. A script in WebKit's client world (`PageScripts.mediaState`) reports each media
+//  element's play, pause, end, seek, rate and volume events, from every frame; this keeps the
+//  latest report per element and answers the questions the app asks:
+//
+//  - `keepsScreenAwake`: something plays that a person is watching or listening to. A muted
+//    loop (a page's moving background, a GIF-like preview) does not count.
+//  - `nowPlaying`: the media Now Playing shows: the one that started playing last, among those
+//    that make sound; still there while paused, gone once it ends or its frame unloads.
+//
+
+import Foundation
+
+/// One report from the media state script.
+public struct PageMediaReport: Equatable, Sendable {
+    /// A token for the frame's document, new for every document.
+    public var frame: String
+    /// The element's id within that document.
+    public var id: String
+    /// The DOM event that sent it ("play", "pause", "ended", …; "unload" for the document).
+    public var event: String
+    public var isPlaying: Bool
+    /// Seconds into the media.
+    public var time: Double
+    /// Nil while unknown and for a live stream.
+    public var duration: Double?
+    public var rate: Double
+    public var isVideo: Bool
+    public var isMuted: Bool
+    public var loops: Bool
+
+    public init(
+        frame: String, id: String, event: String, isPlaying: Bool, time: Double, duration: Double?, rate: Double,
+        isVideo: Bool, isMuted: Bool, loops: Bool
+    ) {
+        self.frame = frame
+        self.id = id
+        self.event = event
+        self.isPlaying = isPlaying
+        self.time = time
+        self.duration = duration
+        self.rate = rate
+        self.isVideo = isVideo
+        self.isMuted = isMuted
+        self.loops = loops
+    }
+
+    /// Reads a posted message; nil for anything that is not a report.
+    public init?(body: Any) {
+        guard let message = body as? [String: Any], let frame = message["frame"] as? String,
+            let event = message["event"] as? String
+        else { return nil }
+        func number(_ key: String) -> Double? {
+            guard let value = (message[key] as? NSNumber)?.doubleValue, value.isFinite else { return nil }
+            return value
+        }
+        self.init(
+            frame: frame, id: message["id"] as? String ?? "", event: event,
+            isPlaying: message["playing"] as? Bool ?? false, time: max(0, number("time") ?? 0),
+            duration: number("duration").flatMap { $0 > 0 ? $0 : nil }, rate: number("rate") ?? 1,
+            isVideo: message["video"] as? Bool ?? false, isMuted: message["muted"] as? Bool ?? false,
+            loops: message["loop"] as? Bool ?? false)
+    }
+
+    /// Makes sound a person chose to hear: not muted.
+    public var isAudible: Bool { !isMuted }
+}
+
+/// The page's media, element by element, for one tab.
+public struct PageMediaSession: Equatable, Sendable {
+    public struct Item: Equatable, Sendable {
+        public var report: PageMediaReport
+        /// When the report arrived, to move the position on while it plays.
+        public var received: Date
+        /// When it last started playing, to tell which started last.
+        public var started: Date?
+
+        /// Where it is at `now`: the reported time, moved on at its rate while it plays, and
+        /// never past its end.
+        public func position(at now: Date) -> Double {
+            var time = report.time
+            if report.isPlaying { time += max(0, now.timeIntervalSince(received)) * report.rate }
+            if let duration = report.duration { time = min(time, duration) }
+            return time
+        }
+    }
+
+    private var items: [String: Item] = [:]
+
+    public init() {}
+
+    /// Takes in a report. "ended" and "emptied" end the element's turn; "unload" forgets the
+    /// frame's document.
+    public mutating func record(_ report: PageMediaReport, at now: Date) {
+        if report.event == "unload" {
+            items = items.filter { $0.value.report.frame != report.frame }
+            return
+        }
+        let key = report.frame + ":" + report.id
+        if report.event == "ended" || report.event == "emptied" {
+            items[key] = nil
+            return
+        }
+        var started = items[key]?.started
+        if report.isPlaying, items[key]?.report.isPlaying != true { started = now }
+        items[key] = Item(report: report, received: now, started: started)
+    }
+
+    /// A new document in the main frame: everything the old one played is gone.
+    public mutating func clear() {
+        items = [:]
+    }
+
+    /// Something plays that someone is watching or listening to.
+    public var keepsScreenAwake: Bool {
+        items.values.contains { $0.report.isPlaying && !($0.report.isMuted && $0.report.loops) }
+    }
+
+    /// Something audible plays: the audio session should be active.
+    public var isPlayingAudio: Bool {
+        items.values.contains { $0.report.isPlaying && $0.report.isAudible }
+    }
+
+    /// What Now Playing shows: the audible element that started playing last (paused or not).
+    public var nowPlaying: Item? {
+        items.values.filter { $0.report.isAudible && $0.started != nil }.max {
+            ($0.started ?? .distantPast) < ($1.started ?? .distantPast)
+        }
+    }
+}
+
+/// Commands from Control Center, the iPhone remote and Siri for the page's Now Playing media.
+public enum PageMediaCommand: Equatable, Sendable {
+    case play, pause, togglePlayPause
+    /// Move by this many seconds (negative goes back).
+    case skip(Double)
+    /// Go to this many seconds.
+    case seek(Double)
+
+    /// The script for the media state script's command function, for element `id`.
+    public func script(id: String) -> String {
+        let (name, value): (String, Double) =
+            switch self {
+            case .play: ("play", 0)
+            case .pause: ("pause", 0)
+            case .togglePlayPause: ("toggle", 0)
+            case .skip(let seconds): ("skip", seconds)
+            case .seek(let seconds): ("seek", seconds)
+            }
+        return "(function(){ return window.__wbMediaCommand ? window.__wbMediaCommand("
+            + "\(JavaScript.stringLiteral(id)), '\(name)', \(value.isFinite ? value : 0)) : '0'; })();"
+    }
+}

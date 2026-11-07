@@ -91,9 +91,9 @@ final class NativeVideoPlayer: NSObject {
     var restoreUserInterface: ((AVPlayerViewController, @escaping (Bool) -> Void) -> Void)?
     /// Called once, when the player is closed for good.
     var onFinish: ((Ending) -> Void)?
-    /// Called every 10 s of playback with the position to keep (`PlaybackResume.Checkpoints`), so
-    /// a crash or a kill of the app does not lose it.
-    var onCheckpoint: ((Double) -> Void)?
+    /// Called every 10 s of playback with the position to keep (`PlaybackResume.Checkpoints`) and
+    /// the duration when known, so a crash or a kill of the app does not lose it.
+    var onCheckpoint: ((Double, Double?) -> Void)?
     private var checkpoints = PlaybackResume.Checkpoints()
     /// A failure waiting for the player to be on screen (`PlaybackFailure.Pending`).
     private var failures = PlaybackFailure.Pending()
@@ -158,6 +158,31 @@ final class NativeVideoPlayer: NSObject {
                 self?.playbackFailed(error ?? CocoaError(.fileReadUnknown))
             }
         }
+    }
+
+    /// What Now Playing and the info panel show besides the title: the site, as the subtitle, and
+    /// the page's image. AVKit publishes the item's metadata to Now Playing itself.
+    func setNowPlaying(site: String?, artwork: UIImage?) {
+        guard let item = player.currentItem else { return }
+        var metadata = item.externalMetadata.filter {
+            $0.identifier != .iTunesMetadataTrackSubTitle && $0.identifier != .commonIdentifierArtwork
+        }
+        if let site {
+            let subtitle = AVMutableMetadataItem()
+            subtitle.identifier = .iTunesMetadataTrackSubTitle
+            subtitle.value = site as NSString
+            subtitle.extendedLanguageTag = "und"
+            metadata.append(subtitle)
+        }
+        if let data = artwork?.pngData() {
+            let image = AVMutableMetadataItem()
+            image.identifier = .commonIdentifierArtwork
+            image.value = data as NSData
+            image.dataType = kCMMetadataBaseDataType_PNG as String
+            image.extendedLanguageTag = "und"
+            metadata.append(image)
+        }
+        item.externalMetadata = metadata
     }
 
     /// The player is on screen: a failure that came while it was animating in shows now.
@@ -386,7 +411,7 @@ extension NativeVideoPlayer {
         if let position = checkpoints.position(
             at: CACurrentMediaTime(), time: time, duration: knownDuration, isPlaying: player.rate != 0)
         {
-            onCheckpoint?(position)
+            onCheckpoint?(position, knownDuration)
         }
         let jumped = subtitleLift.observe(media: time, wall: CACurrentMediaTime(), rate: Double(player.rate))
         guard jumped else { return }

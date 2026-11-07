@@ -17,6 +17,8 @@ struct StartPageView: View {
     let onOpen: (URL) -> Void
     let onSearch: () -> Void
     let onAction: (BrowserAction) -> Void
+    /// A Continue Watching video was chosen: open its page and play it from where it stopped.
+    var onResume: (URL) -> Void = { _ in }
 
     /// The search button is where focus lands whenever the page gets it without a choice.
     @FocusState private var searchFocused: Bool
@@ -34,6 +36,9 @@ struct StartPageView: View {
                 VStack(alignment: .leading, spacing: 56) {
                     header
                     searchButton
+                    if !isPrivate {
+                        ContinueWatchingRow(onResume: onResume)
+                    }
                     if !library.favorites.isEmpty {
                         favoritesGrid
                     }

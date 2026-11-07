@@ -409,6 +409,73 @@ enum PageScripts {
         })();
         """#
 
+    /// The script message handler the media state script posts to; only the client world has it.
+    static let mediaBridgeName = "__wbMedia"
+
+    /// Runs at document start in every frame, in the default client world, where the page can
+    /// neither see it nor post to its handler. It reports what each `<audio>` and `<video>` does
+    /// (`PageMediaReport` in BrowserCore): play, pause, end, seek, rate, volume and duration
+    /// events, caught on the document since media events do not bubble, and "unload" when the
+    /// document goes. `window.__wbMediaCommand(id, command, value)` plays, pauses, toggles, skips
+    /// or seeks one element, for Now Playing's remote commands; it lives in the client world too,
+    /// so only the app can call it.
+    static let mediaState = #"""
+        (function(){
+          if (window.__wbMediaCommand) { return; }
+          var handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.__wbMedia;
+          if (!handler) { return; }
+          var frame = Math.random().toString(36).slice(2) + Date.now().toString(36);
+          var ids = new WeakMap(), elements = {}, next = 1;
+          function idOf(m) {
+            var id = ids.get(m);
+            if (!id) { id = String(next++); ids.set(m, id); elements[id] = new WeakRef(m); }
+            return id;
+          }
+          function report(m, event) {
+            try {
+              handler.postMessage({frame: frame, id: idOf(m), event: event, playing: !m.paused && !m.ended,
+                time: m.currentTime || 0, duration: isFinite(m.duration) ? m.duration : -1, rate: m.playbackRate || 1,
+                video: m.tagName === 'VIDEO', muted: m.muted || m.volume === 0, loop: !!m.loop});
+            } catch (err) {}
+          }
+          ['play', 'playing', 'pause', 'ended', 'seeked', 'ratechange', 'volumechange', 'durationchange', 'emptied']
+            .forEach(function(type) {
+              document.addEventListener(type, function(e) {
+                var m = e.target;
+                if (m && (m.tagName === 'VIDEO' || m.tagName === 'AUDIO')) { report(m, type); }
+              }, true);
+            });
+          window.addEventListener('pagehide', function() {
+            try { handler.postMessage({frame: frame, event: 'unload'}); } catch (err) {}
+          });
+          window.__wbMediaCommand = function(id, command, value) {
+            var ref = elements[id], m = ref && ref.deref();
+            if (!m) { return '0'; }
+            try {
+              if (command === 'play' || (command === 'toggle' && (m.paused || m.ended))) {
+                var p = m.play(); if (p && p.catch) { p.catch(function() {}); }
+              } else if (command === 'pause' || command === 'toggle') {
+                m.pause();
+              } else if (command === 'skip') {
+                m.currentTime = Math.max(0, (m.currentTime || 0) + value);
+              } else if (command === 'seek') {
+                m.currentTime = Math.max(0, value);
+              }
+            } catch (err) { return '0'; }
+            return '1';
+          };
+        })();
+        """#
+
+    /// The page's share image (`og:image`, else `twitter:image`) as an absolute address, or ''.
+    static let shareImage = #"""
+        (function(){
+          var m = document.querySelector('meta[property="og:image"], meta[name="og:image"], meta[name="twitter:image"]');
+          if (!m || !m.content) { return ''; }
+          try { return new URL(m.content, document.baseURI).href; } catch (err) { return ''; }
+        })();
+        """#
+
     /// Pauses the page's media and YouTube and Vimeo embeds (`PageFunctions.pauseEverything`), for
     /// a WebKit without `pauseAllMediaPlayback`. Returns "media,embeds".
     static let pauseEverything =
