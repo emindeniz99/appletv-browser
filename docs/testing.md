@@ -412,6 +412,150 @@ What the harness cannot do (simulator, 2026-11-07):
 - A Play/Pause right after a screen change was dropped now and then; the
   tests press once more only when the menu is not on screen at all.
 
+## Sanitizers
+
+`scripts/sanitizers.sh` builds the app and the UI tests in Debug with one
+sanitizer, installs the app in your simulator, runs the monkey test (below)
+and `FocusTransitions` against it, then the BrowserCore package tests with
+the same sanitizer on the Mac:
+
+```bash
+scripts/sanitizers.sh <sim-udid> thread 300     # Thread Sanitizer, a 5-minute monkey
+scripts/sanitizers.sh <sim-udid> address 300    # Address Sanitizer
+scripts/sanitizers.sh <sim-udid> undefined 300  # Undefined Behavior Sanitizer (no package run)
+```
+
+The build lands in `build/DerivedData/sanitizers/<sanitizer>`
+(`WB_DERIVED_DATA` moves it), the reports in
+`build/sanitizers/<sanitizer>-<time>/`. Debug, because Swift's own debug
+checks (overflow, misaligned loads, exclusivity) are compiled out of
+Release; the first run found one of those at launch (BUGS.md, the block
+lists' rule files). Thread, Address and Undefined Behavior Sanitizer all
+build and run for the tvOS simulator (Xcode 27.2); a sanitizer build
+cannot go on the Apple TV.
+
+Every run also turns on, through the app's launch environment:
+
+| Variable | Value | What it does |
+| --- | --- | --- |
+| `DYLD_INSERT_LIBRARIES` | `/usr/lib/libMainThreadChecker.dylib` | Main Thread Checker, from the simulator's runtime; `MTC_RESET_INSERT_LIBRARIES=1` keeps it out of child processes, `MTC_CRASH_ON_REPORT=1` turns a report into a crash |
+| `SWIFT_IS_CURRENT_EXECUTOR_LEGACY_MODE_OVERRIDE` | `isIsolatingCurrentContext` | Swift 6.2's executor check: code that runs on the wrong actor traps, as the Now Playing artwork crash did on the TV (`legacy` turns it into a warning) |
+| `SWIFT_UNEXPECTED_EXECUTOR_LOG_LEVEL` | `2` | a failed dynamic isolation check crashes (`1` warns, `0` is silent) |
+| `SWIFT_DEBUG_VALIDATE_UNCHECKED_CONTINUATIONS` | `1` | an unchecked continuation resumed twice is an error instead of undefined behaviour |
+| `TSAN_OPTIONS` | `halt_on_error=0` | every race is reported, not only the first |
+| `ASAN_OPTIONS` | `halt_on_error=1:detect_stack_use_after_return=1` | the first memory error crashes, with its report |
+
+The Swift variables are documented in the Swift runtime's
+`stdlib/public/runtime/EnvironmentVariables.def` and
+`stdlib/public/Concurrency/Actor.cpp`. The monkey's `--swift-warn` switches
+them to warnings, to list every isolation slip in one run instead of
+stopping at the first.
+
+The monkey launches the app itself, with `simctl launch --stderr`, so the
+sanitizers' and the checkers' reports land in `app.err`, and
+`summary.json` counts each report once, by its first frame in the app's
+code. `FocusTransitions` launches the app through XCUITest, which keeps no
+stderr: it passes `TEST_RUNNER_WB_APP_ENV` (space-separated `NAME=value`)
+to the app, and Thread Sanitizer writes to
+`build/sanitizers/<run>/focus-tsan.<pid>` (`log_path`).
+
+The package alone, on the Mac:
+
+```bash
+swift test --package-path Packages/BrowserCore --sanitize=thread
+swift test --package-path Packages/BrowserCore --sanitize=address
+```
+
+What the app's stderr carries that is not ours: WebKit prints a seven-line
+backtrace ending in `-[WKWebView _setupPageConfiguration:withPool:]` once
+per web view; it is WebKit's own debug report, not a crash.
+
+## Monkey test
+
+`BrowserUITests/Monkey` sends random, weighted Siri Remote input for a set
+time: arrows, Select, Menu, Play/Pause (single, double and held), held
+Select, typing a test page's address into the search screen, and pauses.
+`scripts/monkey/run.mjs` runs it and, at the same time, acts as a phone on
+the remote's channel: pointer moves, scrolls, clicks and double clicks,
+opening test pages (in this tab or a new one), typing into the TV's prompt,
+new, switched and closed tabs, favourites, media play, pause, skip and
+seek, and, through agent access, pressing any control on screen by its
+identifier and the menu and back keys. Every choice comes from a seeded
+generator.
+
+```bash
+# once: build the app and the UI tests (add -enableThreadSanitizer YES for a TSan run)
+xcodebuild build-for-testing -project Browser.xcodeproj -scheme Browser -configuration Debug \
+  -destination 'platform=tvOS Simulator,id=<sim-udid>' -derivedDataPath <dd>
+xcrun simctl install <sim-udid> <dd>/Build/Products/Debug-appletvsimulator/Browser.app
+
+# a 10-minute run with a random seed (printed)
+node scripts/monkey/run.mjs --sim <sim-udid> --derived-data <dd>
+
+# replay: the same seed, stopping the presses where the failing run stopped
+node scripts/monkey/run.mjs --sim <sim-udid> --derived-data <dd> --seed 4242 --seconds 900 --steps 1312
+```
+
+Options: `--seconds` (default 600), `--seed`, `--steps`, `--port` (the test
+server's; started on it when nothing answers; default 8200), `--hang`
+(default 20 s), `--storm` (default 5 per minute), `--no-phone`,
+`--mtc-crash`, `--swift-warn`, `--out` (default `build/monkey/<time>`).
+
+It fails on:
+
+- a crash: a new `Browser-*.ips` for this simulator in
+  `~/Library/Logs/DiagnosticReports` (the summary prints its crashed
+  thread), or the app not running after a press;
+- a hang: one press that takes longer than `--hang` seconds including the
+  accessibility query after it (XCUITest needs the app's main thread to
+  answer), or no answer to the phone side's `ui` request for that long
+  while the app runs (asked every 2 s; the app answers on its main thread);
+- a storm: `--storm` "Web content process ended" lines in the diagnostics
+  log within 60 s.
+
+Crash reports from WebKit's own processes are listed, not failed.
+
+What it writes to `--out`: `xcodebuild.log` (every press as a
+`WB-MONKEY <step> +<seconds>s <input>` line; on a failure the last 50 again
+as `WB-MONKEY-LAST`), `phone.log` and `phone-last.log` (the phone's
+commands), `app.err` (the sanitizer and checker reports), `result.xcresult`
+and `summary.json`: the seed, presses, phone commands, how often the app
+went to the background, web content process ends, the reports by site and
+the findings.
+
+Replaying: the presses replay exactly, in order, because no draw depends on
+the screen; `--steps` stops them at the failing step. The phone's commands
+replay in the same order, but they interleave with the presses by time, so
+a failure that needs both may take a few replays.
+
+Guard rails:
+
+- Menu at the app's root sends it to the home screen. The test counts each
+  time the app went to the background and brings it back with `activate()`;
+  the count is in the summary.
+- Local pages only. The app runs with `-WBLocalOnly YES`, which refuses
+  every page and frame load and every userscript request that is not to a
+  loopback address, and with `-settings.searchSuggestions NO` in the
+  argument domain, so a press in Settings cannot turn suggestions on for
+  the run. Typed text is a test page's address. `/trackers` and `/embeds`
+  are not in the page list. App-level fetches that do not go through a page
+  (block list refreshes, userscript update checks for scripts installed
+  before) are not covered by the switch.
+- Private tabs: the monkey opens them like any other; nothing it does
+  touches the Apple TV, and the simulator's data is the test's own.
+- Simulator only. A UI test puts an Apple TV in Automation Mode, and the
+  monkey would change the owner's settings and tabs.
+- On a Mac shared with other agents, hold `native-tests` for the whole run
+  (`devlock run native-tests "<what>" <ttl> -- timeout <ttl> node scripts/monkey/run.mjs ...`).
+  For an hour, run four quarters with seeds `S`, `S+1`, `S+2` and `S+3`, and
+  let others' tests through in between.
+
+The XCUITest harness has no touch surface; the phone's moves stand in for
+it (they move the same pointer). Its presses go through `XCUIRemote`, so
+the simulator's input wedge after fast bursts (Driving the simulator with
+axe) can look like a hang: a hang finding is checked by hand before it
+counts as an app bug.
+
 ## Touch-surface swipes and clicks: pyatv
 
 `XCUIRemote` has no touch surface, so the pointer cannot move with it.
