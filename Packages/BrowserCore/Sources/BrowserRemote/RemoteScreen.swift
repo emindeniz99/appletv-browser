@@ -1,0 +1,185 @@
+//
+//  RemoteScreen.swift
+//  BrowserRemote
+//
+//  The controls of a screen without the pointer (the menu, the start page, a panel, the tab grid,
+//  the search screen, an alert), as the phone lists them so a tap presses one (docs/remote.md, the
+//  screen list). Built from the same `AgentSnapshot` agent access reads, so what is read and what
+//  a press means are shared; what a paired phone may see is decided here, where it is tested:
+//
+//  - only what a press can act on, and the headers that group it;
+//  - never a field's value;
+//  - never a private tab's title, address or site, on any screen (the tab grid and the menu's
+//    thumbnails show private tabs while a normal one is on screen);
+//  - while a private tab is on screen, only the browser's own controls: those with an
+//    accessibility identifier, which the app's code sets and a page cannot.
+//
+
+import Foundation
+
+public struct RemoteScreen: Codable, Sendable, Equatable {
+    public enum Kind: String, Codable, Sendable {
+        case button, toggle, field, link, adjustable
+    }
+
+    public struct Control: Codable, Sendable, Equatable {
+        public var label: String
+        /// A switch's or a choice's value; never a field's.
+        public var value: String?
+        public var kind: Kind
+        /// Only when true, to keep the message small.
+        public var focused: Bool?
+        public var disabled: Bool?
+        public var selected: Bool?
+
+        public init(
+            label: String, value: String? = nil, kind: Kind, focused: Bool? = nil, disabled: Bool? = nil,
+            selected: Bool? = nil
+        ) {
+            self.label = label
+            self.value = value
+            self.kind = kind
+            self.focused = focused
+            self.disabled = disabled
+            self.selected = selected
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case label = "l"
+            case value = "v"
+            case kind = "k"
+            case focused = "f"
+            case disabled = "d"
+            case selected = "s"
+        }
+    }
+
+    public struct Section: Codable, Sendable, Equatable {
+        /// The header above the controls; nil before the first one.
+        public var title: String?
+        public var controls: [Control]
+
+        public init(title: String?, controls: [Control]) {
+            self.title = title
+            self.controls = controls
+        }
+    }
+
+    /// Changes whenever the list does. A press names it, so a tap on a list the TV has already
+    /// replaced presses nothing.
+    public var id: Int
+    public var sections: [Section]
+
+    public init(id: Int, sections: [Section]) {
+        self.id = id
+        self.sections = sections
+    }
+
+    /// A press's index is below this; more controls are left out.
+    public static let maxControls = 200
+    /// Labels are cut to this many characters.
+    public static let maxLabel = 120
+
+    /// The sections, and for each control, in order across the sections, the index of the
+    /// snapshot element it came from (what a press activates).
+    public struct Listing: Sendable, Equatable {
+        public var sections: [Section]
+        public var elements: [Int]
+    }
+
+    /// What the phone may see of `snapshot`. `hiding` holds the titles, addresses and sites of
+    /// the private tabs: an element whose label or value shows one is left out. With
+    /// `privateOnScreen`, only elements with an identifier are kept.
+    public static func listing(of snapshot: AgentSnapshot, hiding: [String], privateOnScreen: Bool) -> Listing {
+        let hidden = hiding.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }.filter {
+            !$0.isEmpty
+        }
+        let shown = snapshot.elements.indices.filter { index in
+            let element = snapshot.elements[index]
+            guard element.isPressable || element.traits.contains(.header) else { return false }
+            if privateOnScreen, element.identifier?.isEmpty != false { return false }
+            return !reveals(element.label, hidden) && !reveals(value(of: element), hidden)
+        }
+        var sections: [Section] = []
+        var elements: [Int] = []
+        var current = Section(title: nil, controls: [])
+        for index in readingOrder(shown, in: snapshot.elements) {
+            guard elements.count < maxControls else { break }
+            let element = snapshot.elements[index]
+            if element.traits.contains(.header), !element.isPressable {
+                sections.append(current)
+                current = Section(title: element.label.map(short), controls: [])
+                continue
+            }
+            let isField = !element.traits.isDisjoint(with: [.textField, .searchField])
+            let value = value(of: element).map(short)
+            // Without a label, a switch or choice shows its value; a field without one still lists.
+            let label = short(element.label.flatMap { $0.isEmpty ? nil : $0 } ?? value ?? "")
+            if label.isEmpty, !isField { continue }
+            current.controls.append(
+                control(element, label: label, value: value == label ? nil : value, isField: isField))
+            elements.append(index)
+        }
+        sections.append(current)
+        return Listing(sections: sections.filter { !$0.controls.isEmpty }, elements: elements)
+    }
+
+    /// A field's value is never shown: it may hold what was typed.
+    private static func value(of element: AgentSnapshot.Element) -> String? {
+        guard element.traits.isDisjoint(with: [.textField, .searchField]), let value = element.value, !value.isEmpty
+        else { return nil }
+        return value
+    }
+
+    /// Rows top to bottom, each left to right. A row is what shares at least half the height of
+    /// the shorter of two elements, so a section's header beside a row of tall thumbnails (the
+    /// menu) comes before them, and a header above a list (Settings) before the list.
+    static func readingOrder(_ indices: [Int], in elements: [AgentSnapshot.Element]) -> [Int] {
+        var rows: [(top: Int, bottom: Int, members: [Int])] = []
+        for index in indices.sorted(by: { elements[$0].frame.y < elements[$1].frame.y }) {
+            let frame = elements[index].frame
+            let (top, bottom) = (frame.y, frame.y + frame.height)
+            let row = rows.indices.last { row in
+                let shared = min(rows[row].bottom, bottom) - max(rows[row].top, top)
+                return shared > 0 && shared * 2 >= min(frame.height, rows[row].bottom - rows[row].top)
+            }
+            if let row {
+                rows[row].members.append(index)
+                rows[row].top = min(rows[row].top, top)
+                rows[row].bottom = max(rows[row].bottom, bottom)
+            } else {
+                rows.append((top, bottom, [index]))
+            }
+        }
+        return rows.flatMap { row in row.members.sorted { elements[$0].frame.x < elements[$1].frame.x } }
+    }
+
+    private static func control(_ element: AgentSnapshot.Element, label: String, value: String?, isField: Bool)
+        -> Control
+    {
+        let traits = element.traits
+        let kind: Kind =
+            isField
+            ? .field
+            : traits.contains(.toggle)
+                ? .toggle
+                : traits.contains(.adjustable)
+                    ? .adjustable
+                    : traits.contains(.link) && !traits.contains(.button) ? .link : .button
+        return Control(
+            label: label, value: value, kind: kind, focused: element.isFocused ? true : nil,
+            disabled: traits.contains(.disabled) ? true : nil, selected: traits.contains(.selected) ? true : nil)
+    }
+
+    /// Whether `text` shows one of `hidden` (lowercased): contains it, or, for one or two
+    /// characters, is it, so a private tab titled "a" does not hide every label with an a.
+    static func reveals(_ text: String?, _ hidden: [String]) -> Bool {
+        guard let text = text?.lowercased(), !text.isEmpty else { return false }
+        return hidden.contains { $0.count < 3 ? text == $0 : text.contains($0) }
+    }
+
+    private static func short(_ text: String) -> String {
+        let flat = text.replacingOccurrences(of: "\n", with: " ")
+        return flat.count > maxLabel ? String(flat.prefix(maxLabel - 1)) + "…" : flat
+    }
+}

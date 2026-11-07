@@ -468,6 +468,12 @@ Over a private tab the choices show but are dimmed, and Reset too, since a
 private tab writes nothing per site; Answer Cookie Banners and Remove
 Tracking Parameters stay as they were.
 
+What the panel reads, dims and writes lives in `SiteSettingsModel`
+(`Browser/Store`), which the phone remote's Page tab uses too
+([`remote.md`](remote.md#the-page-tab)): the phone changes a choice
+through the same writes, and the page reloads at once for a change that
+needs it, as the panel does when it closes.
+
 On the Apple TV (tvOS 27.2, 2026-11-07, with the choices passed as a
 launch argument so nothing was written): JavaScript and Clear Site Data
 were enabled, so `WKWebpagePreferences` and the data records passed the

@@ -6,6 +6,7 @@
 //  privacy rule lives in one tested place: a private tab is never in it (not its title, address
 //  or existence in the list), nothing about the page on screen is in it while that page is a
 //  private tab's, and a prompt is announced with its label at most, never with what it holds.
+//  Over a private tab the Page tab gets no site name, and no value for a choice it cannot change.
 //
 
 import Foundation
@@ -67,11 +68,54 @@ public struct RemoteState: Codable, Sendable, Equatable {
         }
     }
 
+    /// The page on screen as the phone's Page tab shows it: its zoom, and This Site's choices
+    /// for its site (docs/remote.md). Nil without a page (the start page).
+    public struct Site: Codable, Sendable, Equatable {
+        public struct Setting: Codable, Sendable, Equatable {
+            /// A `SiteSetting`'s name.
+            public var key: String
+            /// The site's own choice (`SiteSetting.choices`); nil is Default.
+            public var value: String?
+            /// What Default means here ("on", "iPad", …), for the label; nil when it says nothing.
+            public var fallback: String?
+            /// False where This Site dims it.
+            public var enabled: Bool
+
+            public init(key: String, value: String?, fallback: String? = nil, enabled: Bool) {
+                self.key = key
+                self.value = value
+                self.fallback = fallback
+                self.enabled = enabled
+            }
+        }
+
+        /// The site ("example.com"); nil in a private tab, or for a page without one.
+        public var name: String?
+        public var isPrivate: Bool
+        /// The page's zoom, 1 being 100%.
+        public var zoom: Double
+        /// Empty for a page without a site.
+        public var settings: [Setting]
+        /// This Site's buttons (`RemoteCommand.SiteAction` names) and whether each is enabled.
+        public var actions: [String: Bool]
+
+        public init(name: String?, isPrivate: Bool, zoom: Double, settings: [Setting], actions: [String: Bool]) {
+            self.name = name
+            self.isPrivate = isPrivate
+            self.zoom = zoom
+            self.settings = settings
+            self.actions = actions
+        }
+    }
+
     public var page: Page?
     public var tabs: [Tab]
     public var favorites: [Favorite]
     public var prompt: Prompt?
     public var media: Media?
+    public var site: Site?
+    /// The screen's controls, while the pointer is not up (`RemoteScreen`).
+    public var screen: RemoteScreen?
 
     /// A tab as the browser knows it.
     public struct TabInput: Sendable {
@@ -89,10 +133,11 @@ public struct RemoteState: Codable, Sendable, Equatable {
     }
 
     /// The state for `tabs`, the one shown being `selected`. `promptTitle` is the open prompt's
-    /// label, if a prompt is open; `media` what plays.
+    /// label, if a prompt is open; `media` what plays; `site` the Page tab's; `screen` the
+    /// controls listed (already filtered by `RemoteScreen.listing`).
     public static func make(
         tabs: [TabInput], selected: UUID?, favorites: [(id: UUID, title: String, url: URL)],
-        prompt: (title: String, secure: Bool)?, media: Media?
+        prompt: (title: String, secure: Bool)?, media: Media?, site: Site? = nil, screen: RemoteScreen? = nil
     ) -> RemoteState {
         let shown = tabs.first { $0.id == selected }
         let shownIsPrivate = shown?.isPrivate ?? false
@@ -102,6 +147,16 @@ public struct RemoteState: Codable, Sendable, Equatable {
         }
         var media = media
         if shownIsPrivate { media?.title = nil }
+        var site = site
+        if var shown = site, shownIsPrivate || shown.isPrivate {
+            shown.isPrivate = true
+            shown.name = nil
+            // What a dimmed choice holds would say something about the site.
+            shown.settings = shown.settings.map {
+                $0.enabled ? $0 : Site.Setting(key: $0.key, value: nil, fallback: nil, enabled: false)
+            }
+            site = shown
+        }
         return RemoteState(
             page: page,
             tabs: tabs.filter { !$0.isPrivate }.map {
@@ -109,7 +164,7 @@ public struct RemoteState: Codable, Sendable, Equatable {
             },
             favorites: favorites.map { Favorite(id: $0.id.uuidString, title: $0.title, url: $0.url.absoluteString) },
             prompt: prompt.map { Prompt(title: shownIsPrivate ? nil : $0.title, secure: $0.secure) },
-            media: media)
+            media: media, site: site, screen: screen)
     }
 
     /// The message the server sends: `{"t":"state", ...}`.

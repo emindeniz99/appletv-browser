@@ -5,7 +5,8 @@
 //  Agent access (docs/remote.md): what is on screen as text, and pressing an element by its
 //  accessibility identifier or label, for test agents that would otherwise read screenshots and
 //  count arrow presses. Only reached when the app was launched with `-WBAgentAccess YES` and a
-//  test secret (`PhoneRemote`).
+//  test secret (`PhoneRemote`). The phone remote's screen list reads the screen the same way
+//  (`PhoneScreen`), and filters what it reads before the phone sees it.
 //
 //  The walk starts at the topmost presented controller's view (what is under an over-full-screen
 //  panel cannot take focus) and follows each object's accessibility elements, which is how
@@ -22,23 +23,37 @@ import UIKit
 @MainActor
 enum AgentInspector {
     /// SwiftUI makes accessibility elements only while the app's accessibility runtime runs, which
-    /// tvOS starts only for an assistive technology or a UI test. For agent access the app starts
-    /// it in its own process, the way UIKit does when the system setting turns on
-    /// (`-[UIApplication _updateApplicationAccessibility]`): UIKit's accessibility bundle's
-    /// principal class, then `_accessibilityStartServer`. Private API, so only with agent access;
-    /// no setting is written. Measured in the tvOS 27.2 simulator with the system's
-    /// ApplicationAccessibilityEnabled off (2026-11-07): without it, 0 elements; with it, the menu's 28.
-    static func startAccessibilityIfRequested() {
-        guard PhoneRemote.isAgentAccessRequested else { return }
+    /// tvOS starts only for an assistive technology or a UI test. Agent access and the phone
+    /// remote's screen list need them, so the app starts it in its own process, the way UIKit does
+    /// when the system setting turns on (`-[UIApplication _updateApplicationAccessibility]`):
+    /// UIKit's accessibility bundle's principal class, then `_accessibilityStartServer`. Private
+    /// API, reached by selector: a tvOS that drops it leaves the lists empty and nothing else.
+    /// No setting is written. Measured in the tvOS 27.2 simulator with the system's
+    /// ApplicationAccessibilityEnabled off (2026-11-07): without it, 0 elements; with it, the menu's
+    /// 28. A hosting view made before it starts lists nothing, so it starts before the first view
+    /// when agent access or the phone remote is on (`startAccessibilityAtLaunch`), and when the
+    /// remote is turned on later, for the screens made after that.
+    static func startAccessibilityAtLaunch() {
+        guard PhoneRemote.wantsScreenList else { return }
+        startAccessibility()
+    }
+
+    private static var isAccessibilityStarted = false
+
+    static func startAccessibility() {
+        guard !isAccessibilityStarted else { return }
+        isAccessibilityStarted = true
+        let started = ProcessInfo.processInfo.systemUptime
         let application = UIApplication.shared
         let principal = NSSelectorFromString("_accessibilityBundlePrincipalClass")
         let start = NSSelectorFromString("_accessibilityStartServer")
         guard application.responds(to: principal),
             let loader = application.perform(principal)?.takeUnretainedValue() as? NSObject,
             loader.responds(to: start)
-        else { return Diagnostics.log(.remote, "Agent access: accessibility runtime not available") }
+        else { return Diagnostics.log(.remote, "Accessibility runtime not available") }
         _ = loader.perform(start)
-        Diagnostics.log(.remote, "Agent access: accessibility runtime started")
+        let milliseconds = Int(((ProcessInfo.processInfo.systemUptime - started) * 1000).rounded())
+        Diagnostics.log(.remote, "Accessibility runtime started in \(milliseconds) ms")
     }
 
     /// A snapshot and the objects its elements came from, in the same order.

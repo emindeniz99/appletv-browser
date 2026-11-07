@@ -350,6 +350,27 @@ the TV was off for every step.
   the simulator and 26/26 on the Apple TV (2026-11-07), and a Mac browser
   paired over the LAN. tvOS showed its local-network prompt once; inbound
   connections worked before it was answered ([`remote.md`](remote.md#local-network-access)).
+- Phone remote, round 2 (branch `feat/phone-remote-2`, owner's design of
+  2026-11-07; [`remote.md`](remote.md)):
+  - A Page tab: Zoom Out, the zoom level and Zoom In, Fit to Width, This
+    Site's choices and switches, Clear Site Data and Reset This Site
+    (asked on the phone first). It goes through `SiteSettingsModel`, now
+    shared with the This Site panel, so private tabs are dimmed the same
+    way. No pinch zoom.
+  - Back, Menu, Home and Select. The phone's Back stops at a tab's first
+    page and does nothing on a new tab's start page, so it never leaves the
+    app.
+  - The screen list (option A): on screens without the pointer the phone
+    lists the controls in sections, marks the focused one and presses one
+    on a tap; the TV pushes a new list when focus moves, a remote button
+    goes down or the top screen changes. The accessibility runtime starts
+    at launch while the phone remote is on: in the simulator 113 to 311 ms
+    and about 4 MB, on the Apple TV under a millisecond. Private tabs'
+    titles, addresses and sites are never listed, field values never.
+  - 66 BrowserRemote tests; `scripts/remote/e2e.mjs` passed 53/53 in the
+    simulator and on the Apple TV (2026-11-07). Not checked: the panel on
+    an iPhone (only in a desktop browser at phone size), the list over
+    the native player and on the search screen's result rows.
 
 - Polish (2026-11-07; details in [`engine.md`](engine.md#cookie-banners),
   privacy in [`privacy.md`](privacy.md)):
@@ -536,7 +557,8 @@ Apple TV and pushed before the next starts. Open bugs in
    list; a table of every remote input per screen
    ([`remote-controls.md`](remote-controls.md)), hold Back for search and a
    quick switch between Move Pointer and Clicks Only.
-3b. **Phone remote, round 2** (owner, 2026-11-07).
+3b. **Phone remote, round 2** (owner, 2026-11-07). Built on
+   `feat/phone-remote-2`, see Done; waits for the owner's merge.
    - A "Page" tab on the phone: zoom out, in and reset, and the per-site
      settings of This Site (Request As, Dark, autoplay, …). Nothing changes
      unless a button is pressed. No pinch zoom: the owner expects to pinch

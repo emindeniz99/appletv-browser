@@ -20,13 +20,32 @@
       padHint: 'Drag to move · tap to click · two fingers to scroll', click: 'Click', speed: 'Speed',
       tvAsks: 'The TV asks for', text: 'text', fill: 'Fill', go: 'Fill and Go',
       openPlaceholder: 'Address or search', open: 'Open', openNewTab: 'Open in New Tab', newTab: 'New Tab',
-      trackpad: 'Trackpad', typeTab: 'Type', tabsTab: 'Tabs', favoritesTab: 'Favorites',
+      typeTab: 'Type', tabsTab: 'Tabs', favoritesTab: 'Favorites',
       noTabs: 'No tabs', noFavorites: 'No favorites yet', sent: 'Sent', opened: 'Opened on the TV',
       openedNewTab: 'Opened in a new tab', close: 'Close',
       inPage: 'In the page', player: 'TV player', live: 'LIVE', video: 'Video',
       'no-prompt': 'The TV is not asking for text', 'tab-gone': 'That tab is gone',
       'no-media': 'Nothing is playing on the TV', 'favorite-gone': 'That favorite is gone',
-      busy: 'The TV is busy, try again'
+      busy: 'The TV is busy, try again',
+      remoteTab: 'Remote', pageTab: 'Page', back: 'Back', menu: 'Menu', home: 'Home', select: 'Select',
+      screenHint: 'On the TV now. Tap one to press it.', screenEmpty: 'Nothing to press on this screen.',
+      field: 'Text field', noPage: 'No page on the TV.', privatePage: 'Private tab',
+      sitePrivate: 'A private tab keeps no settings for a site.', zoomOut: 'Zoom Out', zoomIn: 'Zoom In',
+      fit: 'Fit to Width', clearData: 'Clear Site Data', resetSite: 'Reset This Site',
+      confirmClear: 'Clear this site\'s cookies, caches and stored data? You\'ll be signed out of it.',
+      confirmClearPrivate: 'Clear the cookies and data this site keeps in your private tabs?',
+      confirmReset: 'Every setting for this site goes back to Default, and its hidden elements show again. Reset?',
+      requestAs: 'Request As', dark: 'Dark Pages', pointer: 'Pointer Mode', autoplay: 'Autoplay',
+      popups: 'Pop-ups', javaScript: 'JavaScript', blocking: 'Block Ads and Trackers',
+      cookieBanners: 'Answer Cookie Banners', trackingParameters: 'Remove Tracking Parameters',
+      defaultIs: 'Default ({0})', 'default': 'Default', on: 'On', off: 'Off', allow: 'Allow', block: 'Block',
+      afterClick: 'After a Click', cursor: 'Cursor', scroll: 'Scroll', unchanged: 'Unchanged',
+      appleTV: 'Apple TV', iPhone: 'iPhone', iPad: 'iPad', desktop: 'Desktop',
+      cleared: 'Site data cleared', reset: 'The site follows Settings again',
+      'clear-unsupported': "This version of tvOS can't clear one site's data", 'no-site': 'This page has no site',
+      'no-page': 'No page on the TV', dimmed: 'Not available here', 'screen-changed': 'The TV screen changed, try again',
+      disabled: 'That button is dimmed on the TV', 'not-pressed': 'The TV did not press it',
+      'nothing-focused': 'Nothing is selected on the TV'
     },
     tr: {
       connecting: 'Bağlanıyor…', connected: 'TV’ye bağlı', onTV: 'TV’de: ',
@@ -38,13 +57,32 @@
       click: 'Tıkla', speed: 'Hız',
       tvAsks: 'TV şunu istiyor:', text: 'metin', fill: 'Doldur', go: 'Doldur ve Git',
       openPlaceholder: 'Adres veya arama', open: 'Aç', openNewTab: 'Yeni Sekmede Aç', newTab: 'Yeni Sekme',
-      trackpad: 'İzleme Paneli', typeTab: 'Yaz', tabsTab: 'Sekmeler', favoritesTab: 'Favoriler',
+      typeTab: 'Yaz', tabsTab: 'Sekmeler', favoritesTab: 'Favoriler',
       noTabs: 'Sekme yok', noFavorites: 'Henüz favori yok', sent: 'Gönderildi', opened: 'TV’de açıldı',
       openedNewTab: 'Yeni sekmede açıldı', close: 'Kapat',
       inPage: 'Sayfada', player: 'TV oynatıcısı', live: 'CANLI', video: 'Video',
       'no-prompt': 'TV metin istemiyor', 'tab-gone': 'O sekme artık yok',
       'no-media': 'TV’de oynatılan bir şey yok', 'favorite-gone': 'O favori artık yok',
-      busy: 'TV meşgul, yeniden deneyin'
+      busy: 'TV meşgul, yeniden deneyin',
+      remoteTab: 'Kumanda', pageTab: 'Sayfa', back: 'Geri', menu: 'Menü', home: 'Ana Sayfa', select: 'Seç',
+      screenHint: 'Şu an TV’de. Basmak için birine dokunun.', screenEmpty: 'Bu ekranda basılacak bir şey yok.',
+      field: 'Metin alanı', noPage: 'TV’de sayfa yok.', privatePage: 'Gizli sekme',
+      sitePrivate: 'Gizli sekme bir site için ayar tutmaz.', zoomOut: 'Uzaklaştır', zoomIn: 'Yakınlaştır',
+      fit: 'Genişliğe Sığdır', clearData: 'Site Verilerini Temizle', resetSite: 'Bu Siteyi Sıfırla',
+      confirmClear: 'Bu sitenin çerezleri, önbellekleri ve sakladığı veriler silinsin mi? Siteden çıkış yapmış olursunuz.',
+      confirmClearPrivate: 'Bu sitenin gizli sekmelerinizde tuttuğu çerezler ve veriler silinsin mi?',
+      confirmReset: 'Bu sitenin her ayarı Varsayılan’a döner ve gizlenen öğeleri yeniden görünür. Sıfırlansın mı?',
+      requestAs: 'Şöyle İste', dark: 'Koyu Sayfalar', pointer: 'İmleç Modu', autoplay: 'Otomatik Oynatma',
+      popups: 'Açılır Pencereler', javaScript: 'JavaScript', blocking: 'Reklamları ve İzleyicileri Engelle',
+      cookieBanners: 'Çerez Uyarılarını Yanıtla', trackingParameters: 'İzleme Parametrelerini Kaldır',
+      defaultIs: 'Varsayılan ({0})', 'default': 'Varsayılan', on: 'Açık', off: 'Kapalı', allow: 'İzin Ver',
+      block: 'Engelle', afterClick: 'Tıklamadan Sonra', cursor: 'İmleç', scroll: 'Kaydırma', unchanged: 'Değişmez',
+      appleTV: 'Apple TV', iPhone: 'iPhone', iPad: 'iPad', desktop: 'Masaüstü',
+      cleared: 'Site verileri temizlendi', reset: 'Site yeniden Ayarlar’a uyuyor',
+      'clear-unsupported': 'tvOS’un bu sürümü tek bir sitenin verilerini temizleyemiyor',
+      'no-site': 'Bu sayfanın sitesi yok', 'no-page': 'TV’de sayfa yok', dimmed: 'Burada kullanılamaz',
+      'screen-changed': 'TV ekranı değişti, yeniden deneyin', disabled: 'O düğme TV’de soluk',
+      'not-pressed': 'TV ona basamadı', 'nothing-focused': 'TV’de seçili bir şey yok'
     }
   };
   var lang = (navigator.language || 'en').toLowerCase().indexOf('tr') === 0 ? 'tr' : 'en';
@@ -354,6 +392,131 @@
     send(command);
   }
 
+  // ---- Screen list --------------------------------------------------------------------------
+  // On a screen without the pointer (the menu, the start page, a panel, the tab grid) the TV sends
+  // its controls; a tap presses one, named by the list's id and its place in it, so a tap on a
+  // list the TV has since replaced presses nothing.
+
+  function renderScreen(screen) {
+    $('screen').hidden = !screen;
+    $('pointer').hidden = !!screen;
+    if (!screen) { return; }
+    var list = $('screenList');
+    list.textContent = '';
+    var index = 0;
+    (screen.sections || []).forEach(function (section) {
+      if (section.title) {
+        var h = document.createElement('h2');
+        h.textContent = section.title;
+        list.appendChild(h);
+      }
+      var group = document.createElement('div');
+      group.className = 'controls';
+      section.controls.forEach(function (control) {
+        var place = index++;
+        var button = document.createElement('button');
+        button.type = 'button';
+        if (control.f) { button.className = 'focused'; }
+        button.disabled = !!control.d;
+        var label = document.createElement('span');
+        label.textContent = control.l || (control.k === 'field' ? t('field') : '');
+        button.appendChild(label);
+        var value = control.k === 'toggle' ? (control.v === '1' ? t('on') : control.v === '0' ? t('off') : control.v)
+          : control.v;
+        if (value || control.s) {
+          var detail = document.createElement('span');
+          detail.className = 'value';
+          detail.textContent = value || '✓';
+          button.appendChild(detail);
+        }
+        button.onclick = function () { send({ t: 'ctl', id: screen.id, i: place }); };
+        group.appendChild(button);
+      });
+      list.appendChild(group);
+    });
+    if (!index) {
+      var none = document.createElement('p');
+      none.className = 'muted';
+      none.textContent = t('screenEmpty');
+      list.appendChild(none);
+    }
+  }
+
+  // ---- Page ---------------------------------------------------------------------------------
+  // The page's zoom and This Site's choices for its site. Nothing changes unless a button is
+  // pressed or a choice is picked; the TV dims what This Site dims.
+
+  var CHOICES = {
+    requestAs: ['appleTV', 'iPhone', 'iPad', 'desktop'], dark: ['on', 'off'], pointer: ['cursor', 'scroll'],
+    autoplay: ['block'], popups: ['block', 'allow'], javaScript: ['off']
+  };
+
+  function defaultLabel(setting) {
+    switch (setting.key) {
+      case 'autoplay': return t('allow');
+      case 'javaScript': return t('on');
+      case 'popups': return t('defaultIs').replace('{0}', t('afterClick'));
+      case 'pointer': return t('defaultIs').replace('{0}', t(setting.fallback || 'unchanged'));
+      default: return setting.fallback ? t('defaultIs').replace('{0}', t(setting.fallback)) : t('default');
+    }
+  }
+
+  function settingRow(setting) {
+    var row = document.createElement('label');
+    row.className = 'setting' + (setting.enabled ? '' : ' off');
+    var name = document.createElement('span');
+    name.textContent = t(setting.key);
+    row.appendChild(name);
+    if (!CHOICES[setting.key]) {
+      var box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = setting.value === 'on';
+      box.disabled = !setting.enabled;
+      box.onchange = function () { send({ t: 'site', key: setting.key, value: box.checked ? 'on' : 'off' }); };
+      row.appendChild(box);
+      return row;
+    }
+    var select = document.createElement('select');
+    var options = [[null, defaultLabel(setting)]].concat(CHOICES[setting.key].map(function (value) {
+      return [value, t(value)];
+    }));
+    options.forEach(function (option) {
+      var node = document.createElement('option');
+      node.value = option[0] === null ? '' : option[0];
+      node.textContent = option[1];
+      select.appendChild(node);
+    });
+    select.value = setting.value || '';
+    select.disabled = !setting.enabled;
+    select.onchange = function () { send({ t: 'site', key: setting.key, value: select.value || null }); };
+    row.appendChild(select);
+    return row;
+  }
+
+  var siteKey = null;
+
+  function renderSite(site) {
+    $('pageNone').hidden = !!site;
+    $('pageBody').hidden = !site;
+    if (!site) { siteKey = null; return; }
+    $('siteName').textContent = site.name || (site.isPrivate ? t('privatePage') : '');
+    $('zoomReset').textContent = Math.round(site.zoom * 100) + '%';
+    var actions = site.actions || {};
+    $('fit').disabled = !actions.fit;
+    $('clearData').disabled = !actions.clear;
+    $('resetSite').disabled = !actions.reset;
+    $('sitePrivate').hidden = !site.isPrivate;
+    $('siteData').hidden = !(site.settings || []).length;
+    // Rebuilt only when it changed, so a choice list the user has open is not replaced under them.
+    var key = JSON.stringify([site.name, site.isPrivate, site.settings]);
+    if (key === siteKey) { return; }
+    siteKey = key;
+    var box = $('siteSettings');
+    box.textContent = '';
+    (site.settings || []).forEach(function (setting) { box.appendChild(settingRow(setting)); });
+    box.hidden = !box.children.length;
+  }
+
   // ---- State --------------------------------------------------------------------------------
 
   var state = null, promptKey = null;
@@ -418,6 +581,8 @@
       }
     }
     renderMedia(state.media);
+    renderScreen(state.screen);
+    renderSite(state.site);
   }
 
   // ---- Sections and wiring ------------------------------------------------------------------
@@ -456,6 +621,18 @@
   $('promptGo').onclick = function () { typeText(true); };
   $('promptText').onkeydown = function (event) { if (event.key === 'Enter') { typeText(true); } };
   $('newTab').onclick = function () { send({ t: 'tab', op: 'new' }); };
+  ['back', 'menu', 'home', 'select'].forEach(function (name) {
+    $('key' + name[0].toUpperCase() + name.slice(1)).onclick = function () { flush(); send({ t: 'btn', b: name }); };
+  });
+  $('zoomOut').onclick = function () { send({ t: 'zoom', op: 'out' }); };
+  $('zoomIn').onclick = function () { send({ t: 'zoom', op: 'in' }); };
+  $('zoomReset').onclick = function () { send({ t: 'zoom', op: 'reset' }); };
+  $('fit').onclick = function () { send({ t: 'site', op: 'fit' }); };
+  $('clearData').onclick = function () {
+    var site = state && state.site;
+    if (site && confirm(site.isPrivate ? t('confirmClearPrivate') : t('confirmClear'))) { send({ t: 'site', op: 'clear' }); }
+  };
+  $('resetSite').onclick = function () { if (confirm(t('confirmReset'))) { send({ t: 'site', op: 'reset' }); } };
   $('mediaToggle').onclick = function () { mediaCommand({ t: 'media', op: 'toggle' }); };
   $('mediaBack').onclick = function () { if (media) { mediaCommand({ t: 'media', op: 'skip', by: -10 }, playhead() - 10); } };
   $('mediaForward').onclick = function () { if (media) { mediaCommand({ t: 'media', op: 'skip', by: 10 }, playhead() + 10); } };

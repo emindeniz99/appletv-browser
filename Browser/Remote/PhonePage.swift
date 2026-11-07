@@ -1,0 +1,129 @@
+//
+//  PhonePage.swift
+//  Browser
+//
+//  The phone remote's Page tab (docs/remote.md): the zoom of the page on screen, and This Site's
+//  choices for its site, read and written through the same `SiteSettingsModel` the This Site
+//  panel uses, so the phone dims what This Site dims (a private tab writes nothing per site) and
+//  writes what it writes. Nothing changes unless the phone sends a command for it.
+//
+
+import BrowserCore
+import BrowserRemote
+import UIKit
+
+@MainActor
+enum PhonePage {
+    /// What the Page tab shows; nil without a page on screen.
+    static func state(_ browser: BrowserViewController) -> RemoteState.Site? {
+        guard let tab = browser.currentTab, !browser.isStartPageVisible, tab.url != nil else { return nil }
+        guard let model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate) else {
+            return RemoteState.Site(name: nil, isPrivate: tab.isPrivate, zoom: tab.zoom, settings: [], actions: [:])
+        }
+        let settings = BrowserSettings.shared
+        let own = model.preferences
+        let inherited = model.inherited
+        func onOff(_ value: Bool?) -> String? { value.map { $0 ? "on" : "off" } }
+        func row(_ setting: SiteSetting, _ value: String?, _ fallback: String? = nil, _ enabled: Bool)
+            -> RemoteState.Site.Setting
+        {
+            .init(key: setting.rawValue, value: value, fallback: fallback, enabled: enabled)
+        }
+        return RemoteState.Site(
+            name: model.site, isPrivate: tab.isPrivate, zoom: tab.zoom,
+            settings: [
+                row(
+                    .requestAs, own.requestAs?.rawValue,
+                    inherited.userAgent(settings: settings.userAgentMode, for: model.url).rawValue, model.canChoose),
+                row(.dark, onOff(own.dark), onOff(inherited.isDark(settings: settings.darkPages)), model.canChoose),
+                row(.pointer, own.pointer?.rawValue, inherited.pointer?.rawValue, model.canChoose),
+                row(.autoplay, own.autoplay == false ? "block" : nil, nil, model.canChoose),
+                row(.popups, own.popups?.rawValue, nil, model.canChoose),
+                row(.javaScript, own.javaScript == false ? "off" : nil, nil, model.canTurnOffJavaScript),
+                row(.blocking, onOff(model.blocks), nil, model.canBlock),
+                row(.cookieBanners, onOff(model.answersBanners), nil, model.canAnswerBanners),
+                row(.trackingParameters, onOff(model.removesParameters), nil, true),
+            ],
+            actions: [
+                RemoteCommand.SiteAction.fitToWidth.rawValue: tab.webView != nil,
+                RemoteCommand.SiteAction.clearData.rawValue: model.canClearData,
+                RemoteCommand.SiteAction.reset.rawValue: model.canReset,
+            ])
+    }
+
+    /// Sets one of This Site's choices for the page on screen; nil, or a notice code.
+    static func change(_ setting: SiteSetting, to value: String?, in browser: BrowserViewController) -> String? {
+        guard let tab = browser.currentTab, !browser.isStartPageVisible,
+            var model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate)
+        else { return "no-site" }
+        let changed: Bool
+        switch setting {
+        case .requestAs, .dark, .pointer, .autoplay, .popups:
+            guard model.canChoose else { return "dimmed" }
+            switch setting {
+            case .requestAs: changed = model.set(\.requestAs, to: value.flatMap(UserAgentMode.init(rawValue:)))
+            case .dark: changed = model.set(\.dark, to: value.map { $0 == "on" })
+            case .pointer: changed = model.set(\.pointer, to: value.flatMap(SitePointerMode.init(rawValue:)))
+            case .autoplay: changed = model.set(\.autoplay, to: value == "block" ? false : nil)
+            default: changed = model.set(\.popups, to: value.flatMap(SitePopups.init(rawValue:)))
+            }
+            if changed { browser.applySiteSettings(to: tab, reload: false) }
+            return nil
+        case .javaScript:
+            guard model.canTurnOffJavaScript else { return "dimmed" }
+            changed = model.set(\.javaScript, to: value == "off" ? false : nil)
+        case .blocking:
+            guard model.canBlock else { return "dimmed" }
+            changed = model.setBlocks(value == "on")
+        case .cookieBanners:
+            guard model.canAnswerBanners else { return "dimmed" }
+            changed = model.setAnswersBanners(value == "on")
+        case .trackingParameters:
+            changed = model.setRemovesParameters(value == "on")
+        }
+        // These show only on a new load, as This Site reloads when it closes.
+        if changed { browser.applySiteSettings(to: tab, reload: true) }
+        return nil
+    }
+
+    /// Fit to Width, Clear Site Data (the phone asked first) or Reset This Site (asked too).
+    /// `done` gets nil or a notice code, after Clear Site Data has finished.
+    static func perform(
+        _ action: RemoteCommand.SiteAction, in browser: BrowserViewController, done: @escaping (String?) -> Void
+    ) {
+        guard let tab = browser.currentTab, !browser.isStartPageVisible,
+            var model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate)
+        else { return done("no-site") }
+        switch action {
+        case .fitToWidth:
+            guard tab.webView != nil else { return done("no-site") }
+            browser.fitToWidth(tab)
+            done(nil)
+        case .clearData:
+            guard model.canClearData else { return done("dimmed") }
+            Task {
+                let removed = await model.clearData()
+                browser.applySiteSettings(to: tab, reload: true)
+                done(removed == nil ? "clear-unsupported" : "cleared")
+            }
+        case .reset:
+            guard model.canReset else { return done("dimmed") }
+            model.reset()
+            tab.applyZoom(BrowserSettings.shared.defaultZoom)
+            browser.applySiteSettings(to: tab, reload: true)
+            done("reset")
+        }
+    }
+
+    /// Zoom Out, Zoom In and the zoom level's reset, as in the menu (kept for the site, except in
+    /// a private tab).
+    static func zoom(_ zoom: RemoteCommand.Zoom, in browser: BrowserViewController) -> String? {
+        guard let tab = browser.currentTab, !browser.isStartPageVisible, tab.webView != nil else { return "no-page" }
+        switch zoom {
+        case .zoomOut: browser.run(.zoomOut)
+        case .zoomIn: browser.run(.zoomIn)
+        case .reset: browser.run(.zoomReset)
+        }
+        return nil
+    }
+}
