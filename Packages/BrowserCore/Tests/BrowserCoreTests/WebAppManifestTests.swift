@@ -139,9 +139,15 @@ import Testing
 
     @Test("An icon that would push the favourites past their share is not added; no favourite is dropped for it")
     func budget() {
-        // Favourites up to the share, less twenty: room for a few dozen icons.
-        var marks = DefaultsBudget.trimmed((0..<1_500).map(typical), to: DefaultsBudget.bookmarks)
-        marks.removeLast(20)
+        // Long-titled favourites up to the byte share, less ten: room for a few dozen icons.
+        let long = (0..<1_500).map { n -> Bookmark in
+            var mark = typical(n)
+            mark.title = String(repeating: "A long favourite title ", count: 4) + "\(n)"
+            return mark
+        }
+        var marks = DefaultsBudget.trimmed(long, to: DefaultsBudget.bookmarks)
+        #expect(marks.count < long.count)
+        marks.removeLast(10)
         let count = marks.count
         #expect(DefaultsBudget.fits(marks, in: DefaultsBudget.bookmarks))
         // Give icons until the share is full: the last change that fits is kept, the next refused.
@@ -153,7 +159,7 @@ import Testing
             marks = changed
             added += 1
         }
-        #expect(added > 0 && added < 100)
+        #expect(added > 0 && added < count)
         #expect(marks.count == count)
         #expect(DefaultsBudget.fits(marks, in: DefaultsBudget.bookmarks))
     }
