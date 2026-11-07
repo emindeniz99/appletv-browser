@@ -185,6 +185,16 @@
         }
       }
     },
+    "%@ tried to download a file. Apple TV has nowhere to keep it." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bir dosya indirmeye çalıştı. Apple TV'de onu saklayacak bir yer yok."
+          }
+        }
+      }
+    },
     "%@ — Not Secure" : {
       "localizations" : {
         "tr" : {
@@ -195,12 +205,43 @@
         }
       }
     },
+    "%@ — does nothing: Apple TV has no clipboard" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — bir şey yapmaz: Apple TV'de pano yok"
+          }
+        }
+      }
+    },
+    "%@ — not supported, does nothing" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — desteklenmiyor, bir şey yapmaz"
+          }
+        }
+      }
+    },
     "%@ — not supported, stops with an error" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ — desteklenmiyor, hatayla durur"
+          }
+        }
+      }
+    },
+    "%@ — refused: Apple TV has nowhere to keep files" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — reddedilir: Apple TV'de dosyaları saklayacak yer yok"
           }
         }
       }
@@ -395,6 +436,16 @@
         }
       }
     },
+    "@resource %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@resource %@"
+          }
+        }
+      }
+    },
     "A first compile of these lists takes about %@ s on this Apple TV." : {
       "localizations" : {
         "tr" : {
@@ -426,11 +477,22 @@
       }
     },
     "A script runs only after you install it here or from its address. Opening a .user.js address, typed or sent from the phone remote, shows what it does first." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bir betik ancak burada ya da adresinden kurduktan sonra çalışır. Yazılan ya da telefon kumandasından gönderilen bir .user.js adresi açıldığında önce ne yaptığı gösterilir."
+          }
+        }
+      }
+    },
+    "A script runs only after you install it here or from its address. Opening a .user.js address, typed or sent from the phone remote, shows what it does first. Once a day the browser looks for newer versions; an update installs only from Check for Updates." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir betik yalnızca onu buradan ya da adresinden yükledikten sonra çalışır. Yazılan ya da telefon kumandasından gönderilen bir .user.js adresi önce ne yaptığını gösterir. Tarayıcı günde bir kez yeni sürümlere bakar; bir güncelleme yalnızca Güncellemeleri Denetle'den yüklenir."
           }
         }
       }
@@ -566,6 +628,36 @@
         }
       }
     },
+    "Allow" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzin Ver"
+          }
+        }
+      }
+    },
+    "Also the sites it runs on. Any other site is asked about once, the first time the script tries it. From normal tabs, requests carry your cookies for the site they go to unless the script asks for none; from private tabs, never." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çalıştığı siteler de. Başka bir site için, betik onu ilk denediğinde bir kez sorulur. Normal sekmelerden giden istekler, betik istemediğini söylemedikçe gittikleri sitenin çerezlerini taşır; özel sekmelerden hiçbir zaman."
+          }
+        }
+      }
+    },
+    "And %lld more patterns" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ve %lld desen daha"
+          }
+        }
+      }
+    },
     "Annoyances" : {
       "comment" : "Block list kind",
       "localizations" : {
@@ -647,6 +739,16 @@
         }
       }
     },
+    "As soon as the page has a body" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfanın gövdesi oluşur oluşmaz"
+          }
+        }
+      }
+    },
     "Back" : {
       "localizations" : {
         "tr" : {
@@ -703,6 +805,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Açılır pencere engellendi"
+          }
+        }
+      }
+    },
+    "Blocked a tab %@ tried to open" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ betiğinin açmaya çalıştığı sekme engellendi"
           }
         }
       }
@@ -1353,6 +1465,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "TV'de bir şey yapmaz"
+          }
+        }
+      }
+    },
+    "Don't Allow" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzin Verme"
           }
         }
       }
@@ -2044,6 +2166,7 @@
       }
     },
     "Its @resource files are not fetched; the script gets empty ones." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -2111,6 +2234,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lavanta"
+          }
+        }
+      }
+    },
+    "Let %@ Reach %@?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Let %1$@ Reach %2$@?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@ adresine ulaşsın mı?"
           }
         }
       }
@@ -3116,6 +3255,7 @@
       }
     },
     "Requests go without your cookies." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -3224,6 +3364,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ekran Kenarları"
+          }
+        }
+      }
+    },
+    "Script Commands" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betik Komutları"
           }
         }
       }
@@ -3829,6 +3979,16 @@
         }
       }
     },
+    "The userscript wants to send requests to %@, which it does not name. From a normal tab they carry your cookies for that site. Your answer is kept for this script." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kullanıcı betiği, adını vermediği %@ adresine istek göndermek istiyor. Normal bir sekmeden bu istekler o sitenin çerezlerinizi taşır. Yanıtınız bu betik için saklanır."
+          }
+        }
+      }
+    },
     "The web engine couldn't start." : {
       "localizations" : {
         "tr" : {
@@ -4169,6 +4329,16 @@
         }
       }
     },
+    "Update to %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sürümüne güncelle"
+          }
+        }
+      }
+    },
     "Use your phone as a trackpad and keyboard for this browser." : {
       "localizations" : {
         "tr" : {
@@ -4185,6 +4355,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kullanıcı Adı veya E-posta"
+          }
+        }
+      }
+    },
+    "Userscript updates: %lld. See Settings > Userscripts." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kullanıcı betiği güncellemeleri: %lld. Ayarlar > Kullanıcı Betikleri'ne bakın."
           }
         }
       }
@@ -4256,6 +4436,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Site verileri temizlendi."
+          }
+        }
+      }
+    },
+    "What this page's userscripts offer in their menus. A command may open one tab." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sayfanın kullanıcı betiklerinin menülerinde sunduğu komutlar. Bir komut bir sekme açabilir."
           }
         }
       }
