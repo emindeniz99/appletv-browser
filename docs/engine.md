@@ -362,6 +362,18 @@ places: a button that does not apply is dimmed, never removed.
 Every row and the header are focus sections, so Up and Down move between
 them from any button.
 
+### Settings
+
+A choice row (Search Engine, Cursor Speed, Default Page Zoom and the
+others) shows its value between ‹ › while it has focus: Left and Right
+step it in place, one choice per press, stopping at the first and the
+last (`ChoiceStep`; the choices are often a scale, where wrapping from
+Very Fast to Slow would surprise). Select still opens the list. The Form
+takes the move command, not the row, so the focused row hands the Form
+its stepper (after Nebula's adjustable menu rows). In the simulator, Right
+on Search Engine chose Bing and Left went back, and moving down from On
+Launch through Page Margins to Default Page Zoom, Right set 110%.
+
 ## Website data
 
 Normal tabs share one persistent store, `WebsiteData.persistentStore`. On
