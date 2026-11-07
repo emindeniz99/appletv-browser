@@ -68,6 +68,10 @@ extension UserAgentMode {
     }
 }
 
+extension SiteColor {
+    var color: Color { Color(red: red, green: green, blue: blue) }
+}
+
 /// A site's icon (from FaviconStore) on white, over a coloured monogram that shows until the
 /// icon arrives or when the site has none.
 struct FaviconView: View {

@@ -55,7 +55,8 @@ Only a class that passes adopts its protocol.
   `WKContentWorld` (click and fill scripts run in the page world, no
   scripts in frames), `WKSnapshotConfiguration` (no tab thumbnails), the
   configuration's URL scheme handlers and `WKURLSchemeTaskImpl` (no
-  extensions).
+  extensions), `WKWebView`'s `themeColor` and `underPageBackgroundColor`
+  (the menu's header keeps its default look).
 - Optional protocol members (`pauseAllMediaPlaybackWithCompletionHandler:`,
   per-frame `evaluateJavaScript`, `setWebsiteDataStore:`,
   `nonPersistentDataStore`, `defaultClientWorld`, `worldWithName:`) are not
@@ -74,6 +75,7 @@ with the selector spelled out:
 | Protocol | WebKit type | Used for |
 | --- | --- | --- |
 | `WebKitWebView` | `WKWebView` | create, load, history, KVO state, `customUserAgent`, `evaluateJavaScript` (also in one frame), `takeSnapshot`, `scrollView` |
+| `WebKitWebViewPageColors` | `WKWebView`'s `themeColor`, `underPageBackgroundColor` (iOS 15) | the site's colour in the menu's header and the status capsule |
 | `WebKitWebViewConfiguration` | `WKWebViewConfiguration` | content controller, data store, inline media, autoplay |
 | `WebKitUserContentController` | `WKUserContentController` | user scripts, script message handler, content rule lists |
 | `WebKitUserScript` | `WKUserScript` | scripts at document start |
@@ -358,6 +360,21 @@ gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
   active in the page (the field Send Enter would use), else Play Video when
   the page has a video or a captured stream, else nothing; it keeps its size
   when empty and fills in when the page answers (`MenuContext`).
+  The title and site sit on the site's own colour, with white or black
+  text, whichever contrasts more (`SiteColor` in BrowserCore): the page's
+  `<meta name="theme-color">`, else the colour WebKit draws behind the
+  page (`underPageBackgroundColor`, blended from the page's background).
+  A colour near white (relative luminance above 0.8, most pages) or near
+  black (below 0.015) leaves the default look; between the two the better
+  text colour has at least 4.58:1 contrast (a test sweeps the colour
+  cube). A private tab keeps its purple and never gets one. WebKit reports
+  `themeColor` about a second after the load finishes, so both colours are
+  observed with KVO and the header and capsule follow when it arrives
+  (`/theme-color?late=1` sets it two seconds after the load). The status
+  capsule takes the colour at 60% too, only where white text reads on it
+  (`SiteColor.foreground` light). In the simulator `/theme-color` tinted
+  the header red (`#cc0000`, white text), yellow (`#ffcc00`, black text,
+  set late) and the capsule navy (`#123456`).
 - The address bar, where focus starts.
 - TABS: the four most recent tabs as thumbnails, current first, then by
   last use, then the newest of the rest (`RecentTabs`); New Tab, All Tabs,

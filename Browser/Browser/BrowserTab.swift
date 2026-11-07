@@ -68,6 +68,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// The page's web content process ended twice in a short time; the tab waits for the user
     /// to reload it (`CrashRecovery`).
     private(set) var isPageStopped = false
+    /// The page's own colour for the menu's header and the status capsule (`SiteColor.tint`), nil
+    /// for none, one too light or too dark, and the start page. Set for private tabs too; the
+    /// chrome leaves a private tab purple.
+    private(set) var siteColor: SiteColor?
     var snapshot: UIImage?
 
     /// Page zoom applied with CSS after every load.
@@ -139,12 +143,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         var blockedCount: Int
         var lastError: String?
         var isPageStopped: Bool
+        var siteColor: SiteColor?
     }
 
     var chromeState: ChromeState {
         ChromeState(
             url: url, isStartPage: isStartPage, isLoading: isLoading, progress: progress, blockedCount: blockedCount,
-            lastError: lastError, isPageStopped: isPageStopped)
+            lastError: lastError, isPageStopped: isPageStopped, siteColor: siteColor)
     }
 
     var displayTitle: String {
@@ -554,8 +559,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         // goes back to it.
         guard url != nil else {
             resetProgress()
+            if siteColor != nil { siteColor = nil }
             return
         }
+        let color = isReaderActive ? nil : webView.siteColor
+        if color != siteColor { siteColor = color }
         canGoBack = webView.canGoBack || isReaderActive
         canGoForward = webView.canGoForward
         isLoading = webView.isLoading

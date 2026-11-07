@@ -105,6 +105,9 @@ enum WebKitRuntime {
         .init(
             className: "WKWebsiteDataRecord", proto: WebKitWebsiteDataRecord.self, isRequired: false,
             feature: "clearing one site's data"),
+        .init(
+            className: "WKWebView", proto: WebKitWebViewPageColors.self, isRequired: false,
+            feature: "the site's colour in the menu's header"),
     ]
 
     /// The path that loaded WebKit, or nil when the class was already present or nothing loaded.
@@ -248,6 +251,9 @@ enum WebKitRuntime {
     /// Whether a navigation's page preferences can turn the page's JavaScript off (This Site).
     static var canTurnOffJavaScript: Bool { passes("WKWebpagePreferences", WebKitWebpagePreferences.self) }
 
+    /// Whether a web view tells its page's theme colour and the colour behind the page.
+    static var hasPageColors: Bool { passes("WKWebView", WebKitWebViewPageColors.self) }
+
     /// Whether a data store can list its records and remove some of them (Clear Site Data).
     static var canClearSiteData: Bool {
         websiteDataStore != nil && passes("WKWebsiteDataStore", WebKitWebsiteDataRecords.self)
@@ -300,6 +306,16 @@ enum WebKitRuntime {
     /// Optional, so a WebKit without it is asked through `respondsToSelector:` first.
     @objc(pauseAllMediaPlaybackWithCompletionHandler:)
     optional func pauseAllMediaPlayback(completionHandler: (() -> Void)?)
+}
+
+/// `WKWebView`'s page colours (WKWebView.h, iOS 15), checked on their own: without them the
+/// menu's header keeps its default look. Both are key-value observable; `themeColor` arrives
+/// about a second after the load finishes, so it is observed rather than read at `didFinish`.
+@objc protocol WebKitWebViewPageColors: NSObjectProtocol {
+    /// The page's `<meta name="theme-color">`, nil without one.
+    @objc(themeColor) var themeColor: UIColor? { get }
+    /// What WebKit draws behind the page, blended from the page's own background.
+    @objc(underPageBackgroundColor) var underPageBackgroundColor: UIColor? { get }
 }
 
 /// `WKWebViewConfiguration` (WKWebViewConfiguration.h).

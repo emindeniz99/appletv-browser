@@ -88,3 +88,9 @@ The Polish step's pages (serve them with `--port 8300` when 8000 is taken):
 | 23 | `/video?report=1`, played in the native player for 15 s, closed, then Home | Look at the start page, then choose the Continue Watching tile | The row shows "Video with subtitles", 127.0.0.1's icon, a third of a progress bar and "1 min left"; choosing it opens the page and the native player starts at about 15 s with Start Over offered. |
 | 24 | `/audio?autoplay=1` (an `<audio>` element playing the test tone, reporting every 2 s; without `autoplay=1` a Play button starts it) | Open Control Center (hold the TV button), then press Home | Control Center shows "Audio page" from the Mac's address with the elapsed time; its pause and play reach the page. The `/beacon?audio=playing&hidden=…` lines show whether the audio went on in the background. |
 | 25 | `/video` playing in the page (not the native player) | Leave it 15 minutes past the screen saver delay; then pause it | The screen saver does not start while it plays, and does once it is paused. |
+
+The WebKit UI step's pages (site colour, favourite icons, per-site privacy):
+
+| # | Page | Check | Expect |
+| --- | --- | --- | --- |
+| 30 | `/theme-color?c=%23cc0000` (a `theme-color`; `?late=1` adds it two seconds after the load, `?bg=` sets the page's background instead) | Open the menu; in a private tab too | The header's title and site sit on red with white text; with `c=%23ffcc00` on yellow with black text; with `c=%23ffffff` or none, the default header. The status capsule is navy for `c=%23123456`. A private tab keeps the default header and its purple capsule. |
