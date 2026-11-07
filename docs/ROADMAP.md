@@ -2,7 +2,9 @@
 
 WB (Web Browser) is Webby with a new engine, interface and privacy model.
 [`TARGET.md`](TARGET.md) describes the end state; this file gives the order.
-Every step ends with a launch on the Apple TV (tvOS 27.2) and its own commit.
+All seven steps are done in the tvOS 27.2 simulator. What only the Apple TV
+can prove is listed, in order, in [`device-checklist.md`](device-checklist.md);
+the TV was off for every step.
 
 ## Done
 
@@ -19,10 +21,7 @@ Every step ends with a launch on the Apple TV (tvOS 27.2) and its own commit.
   extension building again under MainActor defaults (`f31391d`), local
   package `Packages/BrowserCore` for URL and search logic (`1cf193c`) and its
   first Swift Testing tests (`6556081`). The tests pass on macOS and in the
-  tvOS 27.2 simulator. Still open: the launch on the TV (it was off; the
-  simulator launch and a signed Release device build pass), and tests for
-  settings and the tab session, which wait until those leave UIKit and
-  Combine in steps 2 and 5.
+  tvOS 27.2 simulator; a signed Release device build passes.
 - Step 2, engine (details in [`engine.md`](engine.md)): WKWebView loaded at
   run time through typed `@objc` protocols, proven in the simulator first
   (`d4b42d4`); page scripts made async, with coalesced hover queries
@@ -33,12 +32,7 @@ Every step ends with a launch on the Apple TV (tvOS 27.2) and its own commit.
   that fails closed, and data clearing through `WKWebsiteDataStore`
   (`dbe52c1`); ad blocking with a compiled content rule list (`e785530`);
   WebKit's broken video full screen blocked (`324867f`); UIWebView and the
-  bridging header deleted (`f575647`). All of it ran in the tvOS 27.2
-  simulator. Still open: the launch on the TV (off again), and on it the
-  checks listed in `engine.md`. Deferred: no JavaScript ad-blocking fallback
-  (none is needed while the rule list store exists); the private blocked-load
-  callback feeds the counter, so a WebKit without it hides the counter;
-  per-tab private mode stays a global setting as in Webby (done in step 3).
+  bridging header deleted (`f575647`).
 - Step 3, privacy (details in [`privacy.md`](privacy.md)): search
   suggestions off by default, sent only to the chosen engine from an
   ephemeral session and never from a private tab (`95a1be2`); site icons from
@@ -49,14 +43,7 @@ Every step ends with a launch on the Apple TV (tvOS 27.2) and its own commit.
   host and binds its fields to the page's origin for AutoFill (`73caa20`);
   https for hosts that only start with "localhost" (`fd6f363`); Clear
   Cookies & Website Data covering the icon cache, the app's sessions and
-  Webby's leftovers (`4a2877c`). Google stays the default engine. All of it
-  ran in the tvOS 27.2 simulator against a logging HTTP server. Still open:
-  the launch on the TV, and on it whether AutoFill offers the logins saved
-  for the page's site. Deferred: the sign-in detection skips fields whose
-  form uses `position: fixed` (it tests `offsetParent`); the Settings panel
-  has no backdrop and is hard to read over a bright page; `.local` hosts get
-  https like any domain; WebKit's fraudulent-website warning keeps its
-  default and is unmeasured.
+  Webby's leftovers (`4a2877c`). Google stays the default engine.
 - Step 4, video and input (details in [`engine.md`](engine.md#video)):
   page videos play in AVPlayerViewController from the page's full-screen
   button, Play Video, or a held Play/Pause, start at the page's time and
@@ -67,88 +54,88 @@ Every step ends with a launch on the Apple TV (tvOS 27.2) and its own commit.
   toast for videos without a source (`57a7751`). Remote input stays on
   UIKit presses, touches and gesture recognizers, with no `sendEvent:`
   swizzling. Media Source is absent on this WebKit even with Nebula's
-  private preferences, so no MSE switch was added; YouTube plays only from
-  its mobile site (iPhone or iPad user agent) at 360p. All of it ran in the
-  tvOS 27.2 simulator. Still open: the launch on the TV, and on it Picture
-  in Picture (the simulator reports it unsupported), touch-surface
-  scrubbing, and subtitle size at TV distance. Deferred: the transport bar
-  covers the subtitle line while it shows; Play Video and holding
-  Play/Pause reach only the main frame's videos (framed players use their
-  own full-screen button); a `blob:` video gets a toast, not Nebula's CSS
-  full-screen fallback; Send Enter submits any form, without the browser
-  rule that skips forms with several fields and no submit button; Find on
-  Page still skips `position: fixed` text (it tests `offsetParent`); the
-  same-site test approximates the Public Suffix List; no resume positions
-  are kept between sessions; a video in a background tab keeps playing.
+  private preferences, so YouTube plays only from its mobile site at 360p.
 - Step 5, interface: models on Observation instead of Combine, with
   `Observations` driving the UIKit root (`0c6ab35`); content panels on a
-  solid background, Settings readable over a bright page, and system
-  Liquid Glass only on controls and chrome (glass buttons, status capsule,
-  toasts, find bar), checked with Reduce Transparency and Increase
-  Contrast (`d7c52d7`); from Nebula, a favorites grid in place of the
-  sideways row, six accent themes and the Yahoo and Startpage engines,
-  plus Settings choices as menus because pushed picker lists showed a
-  blank screen (`5d9b0b4`); YouTube gets the iPhone agent while the
-  setting is Desktop or Apple TV, so its videos play (`ed8e066`); a tab
-  that leaves the screen pauses its media, Find on Page reaches
-  `position: fixed` text, and subtitles move above the transport bar
-  (`00a0eb5`); VoiceOver labels for icon-only controls, the browsing
-  surface and the status capsule, with toasts announced (`fb4a565`).
-  Every text entry was already a system field. All of it ran in the tvOS
-  27.2 simulator. Still open: the launch on the TV, and on it VoiceOver,
-  the iPhone keyboard and dictation, and glass legibility at TV distance.
-  Deferred: larger text is unchecked (the 27.2 simulator runtime has no
-  dynamic text, and most of the app's text uses fixed point sizes, so it
-  would not scale); why a pushed picker list stays blank is unknown;
-  the Desktop setting can no longer reach desktop YouTube; the subtitle
-  lift is a fixed 340 points; tvOS menus draw the accent choices without
-  their colour; the sign-in prompt keeps its blur; Frequently Visited
-  stays a sideways row; after a deep link replaced the start page, the
-  first remote presses twice did not reach the browser in the simulator
-  (cause unknown); Turkish translations wait for a later step.
+  solid background and system Liquid Glass only on controls and chrome,
+  checked with Reduce Transparency and Increase Contrast (`d7c52d7`); from
+  Nebula, a favorites grid, six accent themes and the Yahoo and Startpage
+  engines (`5d9b0b4`); YouTube gets the iPhone agent while the setting is
+  Desktop or Apple TV (`ed8e066`); a tab that leaves the screen pauses its
+  media, Find on Page reaches `position: fixed` text, and subtitles move
+  above the transport bar (`00a0eb5`); VoiceOver labels for icon-only
+  controls, the browsing surface and the status capsule, with toasts
+  announced (`fb4a565`).
+- Step 6, storage (details in [`storage.md`](storage.md)): measured where
+  WebKit keeps cookies and site data in the simulator; history and saved
+  tabs kept to a share of the `UserDefaults` budget (`16f8343`); the iCloud
+  bookmark sync, which could not run without an App ID, removed
+  (`960adbc`).
+- Step 7, finishing:
+  - Logins backed up to the Keychain and restored at launch before the
+    first page loads, deleted with website data (`ebd7c51`). The owner
+    chose this over step 6's measurement, since only the Keychain and
+    `UserDefaults` are promised to stay.
+  - The tab session saved two seconds after any page change, so a kill no
+    longer loses the open page; bookmarks and per-site zoom capped inside
+    the defaults budget (`a2e5e7a`).
+  - Send Enter and the prompts' Go and Sign In follow HTML implicit
+    submission instead of submitting any form (`cf3b762`).
+  - Play Video and a held Play/Pause reach videos in same-origin frames;
+    a `blob:` video fills the screen inside the page, after Nebula's CSS
+    full-screen fallback (`0810776`). A video in a background tab was
+    confirmed paused.
+  - Settings choices push lists built in the app, since SwiftUI's own
+    picker list arrives empty on tvOS 27.2 ("Empty list" in the
+    accessibility tree, even in a minimal stack); the accent list shows
+    its colours; the sign-in prompt is solid like the other panels; Scroll
+    Speed shows its value (`19207bb`).
+  - The last seven swift-format findings cleared (`f6a80f4`).
+  - A fixed list of test pages and a server for the local ones
+    ([`test-pages.md`](test-pages.md), `d240d97`).
+  - An on-device diagnostics log in Caches, capped at 256 KB, read with
+    `devicectl`, with its size and Clear Log in Settings > About
+    (`5d71068`).
+  - Every UI string in the String Catalog, with Turkish for all of them
+    (`9d9e099`).
+  - The device checklist ([`device-checklist.md`](device-checklist.md),
+    `d1a0ad0`).
 
-- Step 6, storage (details in [`storage.md`](storage.md)): measured first.
-  In the tvOS 27.2 simulator WebKit keeps cookies in `Library/Cookies` and
-  site storage in `Library/WebKit`, outside Caches; after we deleted
-  `Library/Caches` and `tmp` with the app stopped, the test site was still
-  signed in and its `localStorage`, the settings, history and saved tabs
-  were back, while site icons and WebKit's HTTP cache were gone. So no
-  Keychain copy of the cookies was built. History and saved tabs keep to
-  a share of the `UserDefaults` budget, by bytes as well as count: a
-  395 KB plist came back as 209 KB, an ordinary 172 KB one unchanged
-  (`16f8343`). The iCloud bookmark sync, which could not run without an
-  App ID, is gone with its switch (`960adbc`). Still open: on the TV,
-  whether a real purge ever deletes `Library/Cookies` or `Library/WebKit`
-  (if it does, back the cookies up to the Keychain), and whether a cookie
-  set just before the app is killed reaches the disk. Deferred: bookmarks
-  and per-site zoom have no cap; the saved session is still written only
-  when tabs change and when the app goes to the background, so a tab's
-  newest page is lost if the app is killed first.
+  Not a bug in the app: after a deep link replaced the start page, remote
+  presses had seemed lost in the simulator. With logging, the presses
+  reached the app's window as UIKit events but no responder; rebooting the
+  simulator ended it, and a start page replaced by a deep link then took
+  every press. The simulator's keyboard input had wedged, not the browser.
+
+## Known limits
+
+These are choices or platform limits, not planned work:
+
+- No Media Source on tvOS WebKit, so YouTube is 360p from its mobile site,
+  and the Desktop setting cannot reach desktop YouTube.
+- A video in a frame from another origin is reached only through its own
+  full-screen button; a `blob:` video there gets a toast.
+- The same-site test for the native player's Referer and cookies
+  approximates the Public Suffix List.
+- No resume positions are kept between sessions.
+- `.local` hosts get https like any domain; WebKit's fraudulent-website
+  warning keeps its default and is unmeasured.
+- The subtitle lift over the transport bar is a fixed 340 points.
+- Frequently Visited stays a sideways row.
+- Larger text is unchecked: most of the app's text uses fixed point sizes.
+- The tvOS 26 floor has no device or simulator to run on.
 
 ## Later
 
-- Turkish translations of the String Catalog.
-- Top Shelf and iCloud sync (both need an explicit App ID).
-- Phone remote with a pairing code.
-- Reader mode improvements.
+Both need an explicit App ID; the app signs with a wildcard profile
+(owner, 2026-11-06):
 
-## Open checks
-
-Each needs a probe on the TV before we rely on it: `WKContentRuleListStore`
-and its blocked-load callback, the non-persistent data store, Picture in
-Picture (the 27.2 simulator reports it unsupported), the Referer sent through
-the undocumented `AVURLAssetHTTPHeaderFieldsKey`, site-bound AutoFill (UIKit
-reads the context in the simulator; the TV must show the site's saved
-logins), Swift Testing on the TV itself (it passes in the simulator), whether a
-storage purge reaches `Library/Cookies` and `Library/WebKit`. The tvOS 26 path has no
-device or simulator to run on.
+- Top Shelf (needs an App Group).
+- iCloud sync of favorites and history.
 
 ## Ongoing
 
 - Review new Webby and Nebula commits line by line before taking anything
   from them.
-- A fixed list of test pages (video, sign-in, heavy JavaScript, forms) to run
-  on the TV after engine and input changes.
-- An on-device diagnostics log for engine and video failures, read back with
-  `devicectl`.
+- Run [`test-pages.md`](test-pages.md) after engine and input changes.
 - CI waits until hosted runners carry an Xcode with the tvOS 27 SDK.

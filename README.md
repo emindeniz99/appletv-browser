@@ -1,7 +1,14 @@
 # Web Browser for Apple TV
 
 A private web browser for Apple TV, built on [Webby](https://github.com/jleybourne/Webby)
-(MIT). It needs tvOS 26 or later.
+(MIT). It needs tvOS 26 or later and runs on the system WebKit, loaded at run
+time because the tvOS SDK has no WebKit headers.
+
+What it does: tabs and private tabs, a pointer and a scroll mode driven by the
+Siri Remote, page videos in the native player with subtitles, sign-in prompts
+that work with AutoFill, ad and tracker blocking, favourites, history, Find on
+Page, a reader view, dark pages, and English and Turkish. Logins are backed up
+to the Keychain, and a small diagnostics log stays on the TV.
 
 ## Build and install
 
@@ -26,7 +33,8 @@ xcrun devicectl device install app --device <apple-tv-udid> <path/to/Browser.app
 Without the TV, run it in a tvOS 27.2 simulator: build with
 `-destination 'platform=tvOS Simulator,id=<sim-udid>'`, then
 `xcrun simctl install <sim-udid> <path/to/Browser.app>` and
-`xcrun simctl launch <sim-udid> local.appletvbrowser`.
+`xcrun simctl launch <sim-udid> local.appletvbrowser`. A link opens in the app
+with `xcrun simctl openurl <sim-udid> "appletvbrowser://open?url=<encoded-url>"`.
 
 ## Tests
 
@@ -39,6 +47,13 @@ swift test --package-path Packages/BrowserCore
 
 They also run in a tvOS simulator: from `Packages/BrowserCore`, run
 `xcodebuild test -scheme BrowserCore -destination 'platform=tvOS Simulator,id=<sim-udid>'`.
+The page scripts' rules (which fields count, what Enter submits, which frame
+owns a video) run in JavaScriptCore against stand-in elements.
+
+For the app itself, [`docs/test-pages.md`](docs/test-pages.md) is the fixed
+list of pages to check after engine and input changes, and
+`/usr/bin/python3 scripts/test-server.py` serves the local ones to the
+simulator or the TV.
 
 ## Names
 
@@ -49,25 +64,46 @@ They also run in a tvOS simulator: from `Packages/BrowserCore`, run
 
 ## Strings
 
-UI text is English and lives in `Browser/Resources/Localizable.xcstrings`.
-After adding or changing text in code, run `bash scripts/strings-sync.sh` to
-pull it into the catalog (Xcode does this itself when you build in the IDE).
+UI text lives in `Browser/Resources/Localizable.xcstrings`, in English and
+Turkish; the Top Shelf extension uses the same catalog. After adding or
+changing text in code, run `bash scripts/strings-sync.sh` to pull it into the
+catalog (Xcode does this itself when you build in the IDE; set `DERIVED_DATA`
+to build somewhere other than `build/strings-sync`), then add the Turkish.
+Log lines for the diagnostics log stay English.
 
 ## Formatting
 
 `.swift-format` (4-space indent, 120 columns) matches the existing code. Format
 with `xcrun swift-format format --in-place --recursive Browser Shared TopShelf Packages scripts`
-and check with `xcrun swift-format lint --recursive Browser Shared TopShelf Packages scripts`.
+and check with `xcrun swift-format lint --recursive Browser Shared TopShelf Packages scripts`,
+which prints nothing today.
+
+## Diagnostics
+
+Engine, page and video failures and a marker per launch go to
+`Library/Caches/Diagnostics/` (at most 256 KB; private tabs' pages are never
+written). Settings > About shows its size and clears it. Copy it off the TV:
+
+```bash
+xcrun devicectl device copy from --device <apple-tv-udid> \
+  --domain-type appDataContainer --domain-identifier local.appletvbrowser \
+  --source Library/Caches/Diagnostics --destination ./wb-diagnostics
+```
 
 ## Docs
 
-- [`docs/TARGET.md`](docs/TARGET.md): where the app is headed, layer by layer.
-- [`docs/ROADMAP.md`](docs/ROADMAP.md): the order we get there in.
-- [`docs/SOURCES.md`](docs/SOURCES.md): the public repositories we track.
-- [`docs/engine.md`](docs/engine.md): how the app loads and drives WebKit.
+- [`docs/TARGET.md`](docs/TARGET.md): the choice made at every layer.
+- [`docs/ROADMAP.md`](docs/ROADMAP.md): the steps, what each one did, the
+  known limits and what waits for an App ID.
+- [`docs/device-checklist.md`](docs/device-checklist.md): what only the
+  Apple TV can prove, in order, with how to check each.
+- [`docs/test-pages.md`](docs/test-pages.md): the fixed test pages.
+- [`docs/engine.md`](docs/engine.md): how the app loads and drives WebKit,
+  and how video works.
 - [`docs/privacy.md`](docs/privacy.md): every request the app makes on its
   own, what it keeps, and what a private tab changes.
-- [`docs/storage.md`](docs/storage.md): where data lands on the TV and what
-  a system purge takes.
+- [`docs/storage.md`](docs/storage.md): where data lands on the TV, the
+  Keychain copy of the logins, the defaults budget and the diagnostics log.
+- [`docs/SOURCES.md`](docs/SOURCES.md): the public repositories we track.
 - [`docs/webby-guide.md`](docs/webby-guide.md): Webby's original guide to how
   the app works.

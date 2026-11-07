@@ -249,6 +249,9 @@ On the `WebBrowser-Testbed` simulator (Apple TV 4K 2nd gen, tvOS 27.2, runtime
 
 ## What still needs the Apple TV
 
+[`device-checklist.md`](device-checklist.md) turns these into ordered checks
+with the test page and the expected result for each.
+
 - The same `dlopen` path on hardware (tvOS 27.2 device build 24K122 ran
   `WKWebView` in the earlier `tvos-browser` project, not this code).
 - `WKContentRuleListStore` and the private blocked-load callback on the

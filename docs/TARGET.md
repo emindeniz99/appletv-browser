@@ -20,7 +20,7 @@ TV before we depend on it.
 | | Own engine (Servo, Ladybird) | n/a | no JIT on tvOS, so JavaScript runs slowly | no |
 | Engine bridge | Swift with typed `@objc` protocols that mirror the WebKit API, class found at runtime, object cast to the protocol | new | the compiler emits each call from the declared signature, so no hand-written casts | **pick**, in use since step 2 ([`engine.md`](engine.md)); runs in the 27.2 simulator, TV run pending |
 | | Objective-C with hand-written `objc_msgSend` casts (Nebula's `BrowserWebView.m`: 1,878 lines, 91 casts in 4 files) | old | one wrong argument type crashes the app | not used |
-| UI | SwiftUI with Liquid Glass (`glassEffect`, `GlassEffectContainer`) | new | tvOS 26+, verified | **pick**, in use for every panel since step 5 |
+| UI | SwiftUI with Liquid Glass (`glassEffect`, `GlassEffectContainer`) | new | tvOS 26+, verified; a `Picker`'s pushed list arrives empty on 27.2, so Settings builds its own lists | **pick**, in use for every panel since step 5 |
 | | UIKit in code | current | what Nebula does today | kept for the web page host until replaced |
 | | Storyboards | old | | no |
 | | TVML / TVMLKit | old | Apple has wound it down | no |
@@ -29,7 +29,7 @@ TV before we depend on it.
 | | KVO and delegates | old | | only inside the engine bridge |
 | Concurrency | Swift 6 strict concurrency, async/await | new | | **pick** |
 | | GCD | old | | bridge only |
-| Settings, favorites, history | `NSUserDefaults` | current | persists; Apple staff once put the budget at ~500 KB | **pick**, in use; history and saved tabs trimmed to a share since step 6 ([`storage.md`](storage.md)) |
+| Settings, favorites, history | `NSUserDefaults` | current | persists; Apple staff once put the budget at ~500 KB | **pick**, in use; history, saved tabs, bookmarks and per-site zoom each kept to a share ([`storage.md`](storage.md)) |
 | Cookies and logins | WebKit's persistent store | current | `Library/Cookies` and `Library/WebKit`, outside Caches; survived a simulated purge in the 27.2 simulator | **pick** (step 6); probe a real purge on the TV |
 | | Keychain backup of the cookies | current | persists | **pick** (owner, 2026-11-07): a copy restored at launch, since only the Keychain is promised to stay |
 | | Cookie copy in `NSUserDefaults` | old | eats the 500 KB budget | no; this app never had one |
@@ -45,10 +45,12 @@ TV before we depend on it.
 | Ad blocking | `WKContentRuleListStore` (compiled rules) | current | not listed for tvOS in Apple's docs; present and blocking in the 27.2 simulator | **pick**, in use; probe on the TV |
 | | Injected JavaScript blocker | old | works anywhere | not built; without the store there is no blocking |
 | Top Shelf | `TVTopShelfContentProvider` extension | current | needs an App Group, so an explicit App ID | **later** (owner, 2026-11-06); only Webby has one |
-| Phone remote | Nebula Remote on Network.framework | current | unauthenticated, cleartext | off by default; pairing code if we keep it |
-| Tests | Swift Testing (`@Test`) | new | runs in the tvOS 27.2 simulator; not yet tried on the TV | **pick** |
+| Phone remote | Nebula Remote on Network.framework | current | unauthenticated, cleartext | not taken; only with a pairing code (open decision below) |
+| Tests | Swift Testing (`@Test`) | new | runs in the tvOS 27.2 simulator; not yet tried on the TV | **pick**; page scripts' rules tested in JavaScriptCore |
+| Diagnostics | A capped log file in Caches, read with `devicectl` | current | Caches can be purged, which a log may lose | **pick** (step 7, [`storage.md`](storage.md#diagnostics-log)) |
+| Strings | String Catalog | new | | **pick**: English and Turkish (step 7) |
 | | XCTest | old | | fallback |
-| Toolchain | Xcode 27.1, tvOS 27.0 SDK, Swift 6.4 compiler, Swift 6 language mode | new | newest installed here (2026-11-06) | **pick** |
+| Toolchain | Xcode 27.2, tvOS 27.2 SDK, Swift 6 language mode | new | pinned in `.xcode-version` | **pick** |
 | Concurrency defaults | `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` + approachable concurrency (Swift 6.2+) | new | UI code is main-actor by default; background work opts out explicitly | **pick** |
 | Liquid Glass placement | Glass from system components only (tab bar, toolbars, sheets); content surfaces stay solid | current Apple HIG | Stack `design.md` rule | **pick**, in use: glass on controls and chrome, solid panels |
 | Deployment target | tvOS 26.0, tvOS 27 APIs behind `#available` | current | adds Apple TV HD and 4K 1st gen; no tvOS 26 device or simulator to test on | **pick** (owner, 2026-11-06) |
@@ -65,20 +67,22 @@ Each source must pass a line-by-line audit before anything comes over.
 | Native video player with scrubbing and WebVTT subtitles | Nebula (code may be copied) |
 | Cursor and scroll modes, user-agent switch, font size | Webby (have); Nebula for refinements |
 | Private tabs on a non-persistent data store | ours in nebula-browser `3d45067` (ported in step 2, per tab since step 3) |
-| Privacy fixes: no capture hook, cookie-timeout guard, Clear Cookies clears the copy, https defaults | ours, port from `tvos-browser` |
+| Privacy fixes: no capture hook, cookie-timeout guard, Clear Cookies clears the copy, https defaults | ours, from `tvos-browser`: https defaults in step 3; the Keychain cookie copy with a 3 s launch guard, deleted by Clear Cookies, in step 7; this app injects no request-capture hook |
 | Privacy fixes for Webby: no Google suggestions or favicons by default, AutoFill bound to the site | ours, from the Webby audit (done in step 3) |
 | Content blocker | Webby (after audit) |
-| Top Shelf (later) | Webby has the only one; needs an App ID |
-| Hold Play/Pause for the native player, "Send Enter", re-entrancy guard for the run-loop pump | ideas from PR #2, rewritten by us |
-| Reader mode | new |
-| iPhone password AutoFill into page fields | new, probe first |
+| Top Shelf (later) | Webby's extension still builds; it needs an App ID and an App Group to show anything |
+| Hold Play/Pause for the native player, "Send Enter", re-entrancy guard for the run-loop pump | ideas from PR #2, rewritten by us (step 4; no run-loop pump left to guard) |
+| In-page full screen for `blob:` videos | Nebula's CSS fallback, rewritten (step 7) |
+| Reader mode | Webby's reader view (have); improvements not planned |
+| iPhone password AutoFill into page fields | ours: system fields bound to the page's site (step 3); probe on the TV |
 | iCloud sync of favorites and history | new, only with an App ID |
 
 ## Open decisions
 
 - ~~Register an explicit App ID?~~ Decided 2026-11-06: stay on the wildcard
   team profile. iCloud sync and Top Shelf wait until we change that.
-- Keep Nebula Remote (with pairing), or drop it?
+- Take Nebula Remote with a pairing code, or leave it out? It is not in the
+  app; the Siri Remote and the iPhone's Remote app cover input today.
 
 ## Sources
 

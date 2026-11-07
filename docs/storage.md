@@ -130,6 +130,8 @@ register an explicit App ID.
 
 ## What still needs the Apple TV
 
+Items 6 to 10 of [`device-checklist.md`](device-checklist.md) cover these.
+
 - Whether tvOS 27 ever deletes `Library/Cookies` or `Library/WebKit` under
   storage pressure, and whether the Keychain copy then signs the user back
   in. A probe: sign in to a test site, fill the disk until tvOS purges,

@@ -59,7 +59,7 @@ turns purple), the menu header, its start page and its card.
   memory and ends with the last private tab.
 
 Bookmarking a page from a private tab is your explicit choice: the bookmark
-behaves like any other, including Top Shelf and iCloud.
+behaves like any other, Top Shelf included.
 
 The old global Private Browsing setting is gone. A TV that had it on opens
 its first tab as a private one after the update, once.
