@@ -433,6 +433,22 @@ Apple TV and pushed before the next starts. Open bugs in
    background page), since WebKit's own WKWebExtension is compiled out of
    tvOS. AdGuard Extra and AdGuard Popup Blocker ship as built-in scripts.
    An element picker hides a chosen element on a site for good.
+   **Built** (details in [`engine.md`](engine.md#userscripts-and-extensions),
+   [`privacy.md`](privacy.md#userscripts-and-extensions) and
+   [`storage.md`](storage.md#userscripts-and-extensions)): userscripts with
+   Greasemonkey/Tampermonkey metadata, a GM API subset and a per-script
+   content world, installed from a `.user.js` address through an install
+   sheet, updated only by hand; per-site CSS; AdGuard Popup Blocker built
+   in and AdGuard Extra installed from AdGuard's server (no licence to ship
+   it); an extension host for content-script extensions (`.crx`, `.xpi`,
+   `.zip`; `chrome.runtime`, `storage`, `i18n`, a little of `tabs`,
+   `alarms`; a hidden background page), proved with Dark Reader 4.9.135;
+   Hide an Element in This Site. Known limits: no `@resource`, menu
+   commands or `GM_openInTab`; no `runtime.connect` ports,
+   `tabs.executeScript`, `webRequest`, `declarativeNetRequest`, popups or
+   options pages; background pages stop after five idle minutes; CRX
+   signatures are not checked; Dark Reader runs with its default settings.
+   Running in full screen (entering and leaving it) was not built.
 5. **More languages** after English and Turkish: German, Spanish, French
    and others.
 6. **Design pass.** Review every screen against the tvOS guidelines:

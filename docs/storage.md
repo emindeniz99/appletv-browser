@@ -16,9 +16,11 @@ So the app splits its data by whether losing it is acceptable (owner,
 | Survives | Where |
 | --- | --- |
 | Settings | `UserDefaults` |
-| Bookmarks and favourites, up to 1,500 typical ones | `UserDefaults`, 336 KB share |
+| Bookmarks and favourites, up to 1,500 typical ones | `UserDefaults`, 328 KB share |
 | Per-site zoom, 200 sites | `UserDefaults`, 16 KB share |
-| Fallback tabs: the selected tab and the 20 opened most recently, address and title only | `UserDefaults` key `tabs.fallback`, 16 KB share |
+| Fallback tabs: the selected tab and the 20 opened most recently, address and title only | `UserDefaults` key `tabs.fallback`, 8 KB share |
+| Installed userscripts and extensions: name, version, where from, digests, the two switches | `UserDefaults` keys `userscripts.installed` and `extensions.installed`, one 5 KB share for both |
+| Per-site CSS and the elements hidden with the element picker | `UserDefaults` key `addOns.siteRules`, 3 KB share |
 | Sites with ad blocking off, 200 sites | `UserDefaults` key `blocking.offSites`, 8 KB share |
 | Which block lists are on, each fetched list's ETag, version and last fetch, each group's compile time | `UserDefaults` key `blocking.lists`, 8 KB share |
 | A copy of the persistent cookies | the Keychain, at most 256 KB; deleted at the first launch after a reinstall |
@@ -29,6 +31,8 @@ So the app splits its data by whether losing it is acceptable (owner,
 | The full tab session, every normal tab | the store |
 | Where the native player stopped in each video, the newest 500 | the store |
 | WebKit's HTTP cache, site icons, the diagnostics log | `Library/Caches` |
+| The code of installed userscripts (with their `@require` files) and extensions (the downloaded file) | `Library/Application Support/Userscripts/<id>/` and `Library/Application Support/Extensions/<id>.bin`, each pinned by SHA-256 in its record (see [Userscripts and extensions](#userscripts-and-extensions)) |
+| What userscripts (`GM_setValue`) and extensions (`storage.local`, `storage.sync`) store, at most 256 KB, 64 KB per value and 500 keys each | the store, `Library/Caches/Store/wb.store` |
 | Local storage and IndexedDB of normal tabs | `Library/Caches/WebKit/WebsiteData` (the only place they survive a relaunch on the TV; see [Site storage on the Apple TV](#site-storage-on-the-apple-tv)) |
 | Compiled block lists (77 MB for the first three groups; the `hosts` group was not measured), the refreshed catalogs and lists, groups converted on the TV, and the advanced-rule engine | `Library/Caches/ContentRuleLists`, `Library/Caches/Blocklists`; the app compiles again from its bundled lists |
 
@@ -158,11 +162,15 @@ far below the 512 KB warning, measured as the app encodes them:
 
 | Share | Items | Bytes | Largest item |
 | --- | --- | --- | --- |
-| Bookmarks | 1,500 | 336 KB | 2 KB |
-| Fallback tabs | 21 | 16 KB | 4 KB |
+| Bookmarks | 1,500 | 328 KB | 2 KB |
+| Fallback tabs | 21 | 8 KB | 4 KB |
 | Per-site zoom | 200 | 16 KB | 320 bytes |
 | Sites with ad blocking off | 200 | 8 KB | 256 bytes |
 | Block list choices, validators and compile times | 120 | 8 KB | 512 bytes |
+| Sites with cookie banners left alone | 100 | 4 KB | 256 bytes |
+| Sites that keep their tracking parameters | 100 | 4 KB | 256 bytes |
+| Installed userscripts and extensions | 12 | 5 KB | 1 KB |
+| Per-site CSS and hidden elements | 60 | 3 KB | 512 bytes |
 | Left for the settings | | 16 KB | |
 
 A typical bookmark (a 35-character title, an 80-character URL) takes about
@@ -192,6 +200,38 @@ largest keys to the diagnostics log and cuts the fallback to the selected
 tab for the rest of the run (`DefaultsSize`, `TabManager.shrinkFallback`).
 Since the app's own shares stay under 400 KB, the log line is what tells
 which key grew.
+
+## Userscripts and extensions
+
+Their records must survive, so they sit in `UserDefaults`; their code is too
+large for it and lives in `Library/Application Support`, which tvOS does not
+empty with Caches (Apple staff say any file outside `UserDefaults` and the
+Keychain may still go). A record keeps the SHA-256 of what was installed; at
+the first use in a launch the app hashes the files again, and a missing or
+changed file is not run: Settings marks the script or extension "Needs
+Reinstalling" and the diagnostics log names it. The code was fetched once,
+when the user confirmed the install sheet; nothing fetches it again except
+Check for Updates (userscripts) or installing again (extensions), which show
+the sheet first.
+
+The two records share one 5 KB share (12 items, 1 KB each; a userscript with
+two `@require` files takes about 600 bytes). Past it, the install sheet says
+there is no room. The share came out of the fallback tabs', which held 21
+typical tabs in 3 KB of its 16. Site rules have their own 3 KB, which holds
+about 40 hidden elements; past it, Hide an Element says so and nothing
+already there is dropped.
+
+What scripts and extensions store goes to the store in Caches as JSON text,
+owner by owner (`userscript:<id>`, `extension:<id>`, with `local:` and
+`sync:` keys for an extension). It may be lost like history. Each owner has
+`ScriptStorageBudget`: 256 KB, 64 KB a value, 500 keys; a write past it is
+refused in the page and again in the app. `storage.session` stays in memory.
+What a script or extension stores from a private tab stays in memory for the
+run and is never written. Deleting a script or an extension deletes its
+values.
+
+Built-in userscripts (AdGuard Popup Blocker) live in the app bundle; only
+their switches are stored.
 
 ## The store in Caches
 

@@ -45,10 +45,20 @@ would require offering its whole source under the GPL.
 | AdGuard Extended CSS 2.3.0, <https://github.com/AdguardTeam/ExtendedCss> | `Browser/Resources/AdGuard/extended-css` (licence next to it) | GNU General Public License v3.0 |
 | DuckDuckGo autoconsent 17.2.0 (`autoconsent.playwright.js` and `compact-rules.json`), Duck Duck Go, Inc., <https://github.com/duckduckgo/autoconsent> | `Browser/Resources/Autoconsent` (licence next to it), unchanged | Mozilla Public License 2.0 |
 | ClearURLs rules (`data.min.json`) at `c080ff4`, Kevin Röbert and the ClearURLs contributors, <https://gitlab.com/ClearURLs/rules> | `Browser/Resources/ClearURLs` (licence next to it), unchanged | GNU Lesser General Public License v3.0 |
+| AdGuard Popup Blocker 2.5.117 (`popupblocker.user.js`), AdGuard, <https://github.com/AdguardTeam/PopupBlocker> | `Browser/Resources/Userscripts` (licence next to it as `popupblocker.LICENSE`), unchanged | GNU Lesser General Public License v3.0 |
 | PunycodeSwift 3.0.0, Gumob, <https://github.com/gumob/PunycodeSwift> | SwiftPM | MIT |
 | swift-psl 1.1.193, Andrey Meshkov, <https://github.com/ameshkov/swift-psl> | SwiftPM | MIT; its data is the Public Suffix List, Mozilla Public License 2.0 (<https://publicsuffix.org/>) |
 | tweetnacl-js 1.0.3 (`nacl.js`), Dmitry Chestnykh, Devi Mandiri and the TweetNaCl-js contributors, <https://github.com/dchest/tweetnacl-js>; the phone remote serves it to phones | `Packages/BrowserCore/Sources/BrowserRemote/Panel` (licence next to it as `nacl.LICENSE`), unchanged | The Unlicense (public domain) |
 | TweetNaCl 20140427's `crypto_secretbox`, ported to Swift for the phone remote, Daniel J. Bernstein, Bernard van Gastel, Wesley Janssen, Tanja Lange, Peter Schwabe and Sjaak Smetsers, <https://tweetnacl.cr.yp.to> | `Packages/BrowserCore/Sources/BrowserRemote/SecretBox.swift` | Public domain |
+
+## Fetched on request, not shipped
+
+AdGuard Extra (<https://github.com/AdguardTeam/AdGuardExtra>) has no
+licence in its repository or its script, so the app does not contain it.
+Settings > Userscripts lists it, and installing it fetches it from
+`userscripts.adtidy.org`; it then stays on the TV like any script the user
+installs. Extensions the user installs, such as Dark Reader (MIT), are
+fetched the same way and keep their own licences.
 
 ## Build tool
 

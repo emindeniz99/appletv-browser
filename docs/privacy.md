@@ -16,6 +16,10 @@ storage, no URL cache and no credential storage
 | Site icons | A tile, tab card, history row or Top Shelf tile needs an icon the cache lacks, or a normal tab finishes loading a site with no cached icon | The site itself: the icon the page declares (Apple touch icon first; it can sit on the site's CDN), then `/apple-touch-icon.png`, then `/favicon.ico` on the page's origin. Never over http for an https page | never fetched; icons already in the cache still show |
 | Block list catalogs | At launch or when the app returns to the front, at most every 7 days | `raw.githubusercontent.com` (uBlock Origin's `assets.json`) and `filters.adtidy.org` (AdGuard's Safari `filters.json`) | not per tab |
 | Block lists | At launch, on return to the front and when you turn a list on or off: each list that is on and past its `! Expires:` interval, and its `!#include` files whenever its group is converted | Each list's own server: `ublockorigin.github.io`, `easylist.to`, `pgl.yoyo.org` and `filters.adtidy.org` for the defaults, plus the server of any list you turn on in Settings > Ad Blocking | not per tab |
+| A userscript and its `@require` files | You open a `.user.js` address (typed, clicked, or sent from the phone remote), choose a script in Settings > Userscripts > More Scripts, or install from an address there; and Check for Updates | The script's own server, and each `@require` file's (https only, or http on the script's own host for a local test server). AdGuard Extra comes from `userscripts.adtidy.org` | same; the sheet is the same |
+| `GM_xmlhttpRequest` | A userscript you installed calls it | Only the hosts in the script's `@connect` (shown on the install sheet), redirects included; no cookies; the tab's user agent | same |
+| An extension | You open a `.crx` or `.xpi` address, or install a `.crx`, `.xpi` or `.zip` from Settings > Extensions | The extension's server | same |
+| An extension's background `fetch` | An extension's background page fetches an http(s) address its host permissions cover (Dark Reader: a page's cross-origin style sheets and images, and `darkreader.org/blog/posts.json` for its news) | That address; no cookies | not per tab |
 | Video in the native player | You choose Play Video, hold Play/Pause, or click a page's full-screen button | The video URL the page plays, or for a `blob:` video the stream the page loaded for it (see below), through AVPlayer. On the page's own site it carries the tab's cookies for that URL and a Referer: the full page URL for the page's own origin, the page's origin alone for another host or port of the site. Another site, or http from an https page, gets neither | same, with the private tab's in-memory cookies; nothing reaches disk |
 
 Each suggestion and icon request opts out of cookies, so a site cannot tie
@@ -43,6 +47,41 @@ out). Raw JavaScript rules from the lists are never run. Private tabs get
 the same scripts: they record nothing. WebKit's own defaults, such as its fraudulent-website warning, stay as
 WebKit ships them; we have not measured what they send on tvOS.
 
+## Userscripts and extensions
+
+Nothing a third party wrote runs unless you installed it. Opening a
+userscript (`.user.js`) or an extension (`.crx`, `.xpi`) address shows an
+install sheet with what it runs on, what it may use, the hosts it may reach,
+its size and SHA-256; nothing in it has run, and only Install keeps it.
+Built-in scripts are off until you turn them on. Updates are never fetched
+by themselves: Check for Updates shows the sheet for the new version.
+
+- Private tabs run no userscript or extension until you turn it on for that
+  script or extension. What one stores from a private tab stays in memory
+  for the run.
+- A userscript with `@grant none` runs among the page's scripts with no way
+  to reach the app. One that asks for `unsafeWindow` runs there too, because
+  that is the page's JavaScript; its GM functions post to a handler named at
+  random for each script and launch, and the app answers only that script's
+  storage and its `@connect` hosts, so a page that found the name could at
+  most write to that script's values or send requests the script itself was
+  allowed. Any other script, and every extension's content scripts, runs in
+  a WebKit content world of its own, which shares the page's DOM but not its
+  JavaScript; its handler exists only in that world.
+- The browser's own handlers (`__wbBridge`, `__wbVideo`, the cookie banner,
+  stream and media handlers) are never added to a userscript's or an
+  extension's world, and its own isolated scripts (the click and the sign-in
+  form's origin binding, the fill scripts) stay in WebKit's default client
+  world, which no userscript or extension is given. A script whose world
+  this WebKit cannot make does not run; it never falls back to another world.
+- An extension's background page is a hidden web view on `wbext://<id>/`
+  with a non-persistent data store. Its cross-origin requests go through the
+  app only within its host permissions, without cookies. Tabs can load only
+  what an extension lists as web-accessible.
+- AdGuard Popup Blocker, when on, sends one `GET` of the page you are on (with
+  `no-cache` headers) when its lists change, and its notice's settings button
+  opens AdGuard's options page in a tab.
+
 ## What stays on the TV
 
 | What | Where | Cleared by |
@@ -58,6 +97,9 @@ WebKit ships them; we have not measured what they send on tvOS.
 | History (no count limit) and every saved normal tab | the store in `Caches/Store`, which tvOS may empty ([`storage.md`](storage.md#the-store-in-caches)) | History: Clear History (Settings or the History panel) and Reset Everything. Saved tabs: closing them |
 | Where the native player stopped in each video of normal tabs, the newest 500 | the store in `Caches/Store` | Clear History and Reset Everything; watching a video to the end |
 | The stream addresses the page loaded (`.m3u8`, `.mpd`, `.mp4`, `.m4v`, `.mov` from `fetch` and `XMLHttpRequest`, and the `src` of `<video>` elements), with the kind, the host of the frame that loaded them (as WebKit reports it) and the time, the newest 50 per tab | memory, per tab | the next page in that tab (a committed navigation), closing the tab, quitting the app. Never written to disk or the log, private tabs included |
+| Installed userscripts and extensions, and the switches for the built-in ones | records in `UserDefaults`, code in `Library/Application Support` ([`storage.md`](storage.md#userscripts-and-extensions)) | deleting the script or extension in Settings |
+| What userscripts and extensions stored | the store in `Caches/Store`, 256 KB each at most | deleting the script or extension; tvOS may empty Caches |
+| Per-site CSS and hidden elements (site and selector) | `UserDefaults`, at most 3 KB | deleting the rule in Settings > Userscripts |
 | Recently Closed (normal tabs only) | memory, for this session | Clear History, Reset Everything, quitting the app |
 | Top Shelf tiles | the app group folder (unused until Top Shelf has an App ID) | removing the favourite |
 
