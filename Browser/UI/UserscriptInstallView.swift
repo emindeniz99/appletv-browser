@@ -124,14 +124,20 @@ struct UserscriptInstallView: View {
 
             Section("Runs On") {
                 if metadata.matches.isEmpty, metadata.includes.isEmpty {
-                    Text("Every website")
+                    Text("Every website").infoRow()
                 }
-                ForEach(metadata.matches + metadata.includes, id: \.self) { Text($0) }
-                ForEach(metadata.excludes + metadata.excludeMatches, id: \.self) { pattern in
-                    Text("Except \(pattern)").foregroundStyle(.secondary)
+                ForEach(Self.capped(metadata.matches + metadata.includes), id: \.self) { Text($0).infoRow() }
+                ForEach(Self.capped(metadata.excludes + metadata.excludeMatches), id: \.self) { pattern in
+                    Text("Except \(pattern)").foregroundStyle(.secondary).infoRow()
+                }
+                let hidden =
+                    Self.hiddenCount(metadata.matches + metadata.includes)
+                    + Self.hiddenCount(metadata.excludes + metadata.excludeMatches)
+                if hidden > 0 {
+                    Text("And \(hidden) more patterns").foregroundStyle(.secondary).infoRow()
                 }
                 ForEach(matcher.invalid, id: \.self) { pattern in
-                    Text("Ignored, not a valid pattern: \(pattern)").foregroundStyle(.orange)
+                    Text("Ignored, not a valid pattern: \(pattern)").foregroundStyle(.orange).infoRow()
                 }
                 LabeledContent("When", value: runAtText(metadata.runAt))
                 LabeledContent(
@@ -144,13 +150,14 @@ struct UserscriptInstallView: View {
             Section {
                 LabeledContent("Runs In", value: worldText(metadata))
                 if metadata.grantsNone {
-                    Text("No special permissions")
+                    Text("No special permissions").infoRow()
                 } else {
                     ForEach(metadata.grants, id: \.self) { grant in
                         if metadata.unsupportedGrants.contains(where: { grantName(grant) == $0 }) {
                             Text("\(grant) — not supported, stops with an error").foregroundStyle(.orange)
+                                .infoRow()
                         } else {
-                            Text(grant)
+                            Text(grant).infoRow()
                         }
                     }
                 }
@@ -166,7 +173,7 @@ struct UserscriptInstallView: View {
 
             Section {
                 if metadata.connects.isEmpty {
-                    Text("No other website")
+                    Text("No other website").infoRow()
                 } else {
                     ForEach(metadata.connects, id: \.self) { host in
                         Text(
@@ -175,6 +182,7 @@ struct UserscriptInstallView: View {
                                 : host == "self" ? String(localized: "The page's own site") : host
                         )
                         .foregroundStyle(host == "*" ? .orange : .primary)
+                        .infoRow()
                     }
                 }
             } header: {
@@ -194,16 +202,18 @@ struct UserscriptInstallView: View {
                 }
                 if !metadata.resources.isEmpty {
                     Text("Its @resource files are not fetched; the script gets empty ones.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.secondary).infoRow()
                 }
                 if let curated = CuratedUserscript.reviewed(prepared.sourceURL) {
                     if curated.reviewedSHA256 == prepared.sha256 {
                         Text("The same file we reviewed (version \(curated.reviewedVersion)).").foregroundStyle(.green)
+                            .infoRow()
                     } else {
                         Text(
                             "Not the file we reviewed (version \(curated.reviewedVersion)): AdGuard has changed it since."
                         )
                         .foregroundStyle(.orange)
+                        .infoRow()
                     }
                 }
             } header: {
@@ -213,6 +223,13 @@ struct UserscriptInstallView: View {
             }
         }
     }
+
+    /// Long pattern lists (AdGuard's scripts have hundreds) show their first few.
+    static let shownPatterns = 8
+
+    static func capped(_ patterns: [String]) -> [String] { Array(patterns.prefix(shownPatterns)) }
+
+    static func hiddenCount(_ patterns: [String]) -> Int { max(0, patterns.count - shownPatterns) }
 
     private func install(_ prepared: PreparedUserscript) {
         do {
@@ -242,5 +259,13 @@ struct UserscriptInstallView: View {
         UserscriptRuntime.runsInPageWorld(metadata)
             ? String(localized: "The page's own scripts")
             : String(localized: "Its own space, apart from the page's scripts")
+    }
+}
+
+extension View {
+    /// An information row in a Form on tvOS: focusable, so the remote can reach and scroll to
+    /// every row of a long sheet (the Form scrolls only to what can take focus).
+    func infoRow() -> some View {
+        focusable()
     }
 }

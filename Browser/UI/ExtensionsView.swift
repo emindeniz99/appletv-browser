@@ -75,7 +75,7 @@ struct ExtensionInstallView: View {
             }
 
             Section("Runs On") {
-                if manifest.contentScripts.isEmpty { Text("No page: it has no content scripts") }
+                if manifest.contentScripts.isEmpty { Text("No page: it has no content scripts").infoRow() }
                 ForEach(manifest.contentScripts.indices, id: \.self) { index in
                     let entry = manifest.contentScripts[index]
                     VStack(alignment: .leading, spacing: 4) {
@@ -85,6 +85,7 @@ struct ExtensionInstallView: View {
                         )
                         .font(.caption).foregroundStyle(.secondary)
                     }
+                    .infoRow()
                 }
                 LabeledContent("Private Tabs", value: String(localized: "Off until you turn them on"))
             }
@@ -94,6 +95,7 @@ struct ExtensionInstallView: View {
                 ForEach(manifest.hostPermissions, id: \.self) { host in
                     Text(host == "<all_urls>" ? String(localized: "Can read and send requests to every website") : host)
                         .foregroundStyle(host == "<all_urls>" ? .orange : .primary)
+                        .infoRow()
                 }
                 ForEach(support, id: \.permission) { item in
                     LabeledContent(item.permission, value: supportText(item.support))
