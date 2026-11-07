@@ -1028,6 +1028,16 @@ and `<ip>.nip.io` does not resolve there (the network's DNS drops names
 that point at private addresses), so no host on the LAN could fail https
 on purpose.
 
+A typed address whose host cannot be found, or where nothing answers
+(after the http fallback, when there was one), asks "Search for '…'
+instead?" with a button for the search engine from Settings, since a word
+that looks like a host ("node.js") opens as an address
+(`URLResolver.searchOffer`). Other failures, a search that fails and a
+link that fails keep the error toast; a tab in the background gets a toast
+instead of the question. In the simulator, `nosuchhost.invalid` typed in
+the search screen showed the question over the page, and Search opened
+DuckDuckGo.
+
 ## Page margins
 
 Pages reach the screen's edges: the web view's scroll view uses
