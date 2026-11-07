@@ -113,6 +113,12 @@ enum WebKitRuntime {
             feature: "page full screen"),
         .init(
             className: "WKWebView", proto: WebKitWebViewFullscreen.self, isRequired: false, feature: "page full screen"),
+        .init(
+            className: "WKWebView", proto: WebKitWebViewInteractionState.self, isRequired: false,
+            feature: "Back and Forward after a relaunch, a dropped engine or a crash"),
+        .init(
+            className: "WKWebView", proto: WebKitWebViewData.self, isRequired: false,
+            feature: "a tab's session storage after a relaunch or a dropped engine"),
     ]
 
     /// The path that loaded WebKit, or nil when the class was already present or nothing loaded.
@@ -262,6 +268,20 @@ enum WebKitRuntime {
             && passes("WKWebsiteDataRecord", WebKitWebsiteDataRecord.self)
     }
 
+    /// Whether a web view can hand out its back and forward list and take one back.
+    static var canKeepTabHistory: Bool { isAvailable && passes("WKWebView", WebKitWebViewInteractionState.self) }
+
+    /// Whether a web view can hand out its session storage and take it back.
+    static var canKeepSessionStorage: Bool { isAvailable && passes("WKWebView", WebKitWebViewData.self) }
+
+    /// The WebKit that runs, for `TabHistory`: its bundle version and the OS build it shipped
+    /// with. WebKit's saved state is its own format, so a state from another build is dropped.
+    static let version: String = {
+        let bundle = NSClassFromString("WKWebView").map { Bundle(for: $0) }
+        let build = bundle?.infoDictionary?["CFBundleVersion"] as? String ?? "unknown"
+        return "\(build) \(ProcessInfo.processInfo.operatingSystemVersionString)"
+    }()
+
     /// Whether a page can make an element full screen (`requestFullscreen`) in WebKit's own
     /// full-screen window, and the browser can watch and end it.
     static var canShowElementFullscreen: Bool {
@@ -350,6 +370,21 @@ enum WebKitRuntime {
     @objc(fullscreenState) var fullscreenState: Int { get }
     @objc(closeAllMediaPresentationsWithCompletionHandler:)
     func closeAllMediaPresentations(completionHandler: (() -> Void)?)
+}
+
+/// `WKWebView.interactionState` (iOS 15): the back and forward list and each page's state, in
+/// WebKit's own format (an `NSData` on tvOS 27.2). Setting it on a new web view shows the current
+/// page with its history.
+@objc protocol WebKitWebViewInteractionState: NSObjectProtocol {
+    @objc(interactionState) var interactionState: Any? { get set }
+}
+
+/// `WKWebView`'s data blobs (iOS 26): `WKWebViewDataType` 1 is session storage, the only type.
+@objc protocol WebKitWebViewData: NSObjectProtocol {
+    @objc(fetchDataOfTypes:completionHandler:)
+    func fetchData(ofTypes types: UInt, completionHandler: @escaping (Data?, (any Error)?) -> Void)
+    @objc(restoreData:completionHandler:)
+    func restoreData(_ data: Data, completionHandler: @escaping ((any Error)?) -> Void)
 }
 
 /// `WKUserContentController` (WKUserContentController.h).

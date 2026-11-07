@@ -1792,6 +1792,7 @@ final class BrowserViewController: UIViewController {
         CookieBanners.clearOffSites()
         TrackingParameterRemoval.clearKeptSites()
         tabManager.clearRecentlyClosed()
+        tabManager.forgetTabHistory()
     }
 
     /// Clear History On Exit, as the app goes to the background or is quit: the visited pages, the
@@ -1801,6 +1802,7 @@ final class BrowserViewController: UIViewController {
         guard settings.clearHistoryOnExit else { return }
         library.clearHistory()
         tabManager.clearRecentlyClosed()
+        tabManager.forgetTabHistory()
         Diagnostics.log(.storage, "Cleared history on exit")
     }
 

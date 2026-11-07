@@ -133,6 +133,7 @@ Updates shows the sheet for the new one.
 | Site icons | `Caches/Favicons`, one PNG per site, hashed file names, at most 200 | Clear Cookies & Website Data |
 | Bookmarks, settings, per-site zoom, the selected tab and the 20 opened most recently (address and title) | `UserDefaults`, kept to a 400 KB budget ([`storage.md`](storage.md#userdefaults-budget)) | Per-site zoom: Clear History and Reset Everything, which keep bookmarks |
 | History (no count limit) and every saved normal tab | the store in `Caches/Store`, which tvOS may empty ([`storage.md`](storage.md#the-store-in-caches)) | History: Clear History (Settings or the History panel), Reset Everything, and Clear History On Exit. Saved tabs: closing them |
+| Each normal tab's Back and Forward list (WebKit's `interactionState`: the addresses, titles and form state of the pages behind and ahead) and its session storage, at most 64 KB each | the store in `Caches/Store`, with the tab ([`storage.md`](storage.md#tab-history)) | The list: Clear History, Reset Everything, Clear History On Exit, closing the tab. Session storage: Clear Cookies & Website Data and any Clear Site Data in a normal tab. Private tabs: never written |
 | Where the native player stopped in each video of normal tabs, the newest 500, with the page's address and title and the video's length (the start page's Continue Watching row) | the store in `Caches/Store` | Clear History, Reset Everything and Clear History On Exit; watching a video to the end |
 | What the page's audio and video are doing (play state, time, rate, per element) | memory, per tab | the next page in that tab, closing the tab. Never written to disk or the log |
 | The stream addresses the page loaded (`.m3u8`, `.mpd`, `.mp4`, `.m4v`, `.mov` from `fetch` and `XMLHttpRequest`, and the `src` of `<video>` elements), with the kind, the host of the frame that loaded them (as WebKit reports it) and the time, the newest 50 per tab | memory, per tab | the next page in that tab (a committed navigation), closing the tab, quitting the app. Never written to disk or the log, private tabs included |
@@ -177,7 +178,8 @@ turns purple), the menu header, its start page and its card.
   non-persistent store, the tab shows a message and loads nothing.
 - A private tab writes no history, per-site zoom, site icon or video
   position (so it never shows in Continue Watching), never enters Recently
-  Closed, and is left out of the saved session. Its start page has no
+  Closed, and is left out of the saved session, Back and Forward list and
+  session storage included. Its start page has no
   Continue Watching row. A video in a private tab never resumes from a position a normal
   tab saved.
 - It sends no suggestions and fetches no icons.

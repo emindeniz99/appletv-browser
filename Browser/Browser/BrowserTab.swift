@@ -111,16 +111,33 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Where the page was scrolled when its engine was dropped or it was reloaded, put back once
     /// the same page has loaded again (`ScrollRestore`).
     @ObservationIgnored private var scrollRestore: ScrollRestore?
+    /// Back and Forward as WebKit last had them (`TabHistory`), given to the next web view this
+    /// tab makes: after a relaunch, a dropped engine or a crash. Never for a private tab.
+    @ObservationIgnored private var history: TabHistory?
+    /// The session storage last read from the live web view, saved with `history`.
+    @ObservationIgnored private var sessionStorage: Data?
+    /// Clear History ran while this tab's engine was live: its back list is not saved until the
+    /// engine is replaced (the list itself stays in memory, as before).
+    @ObservationIgnored private var keepsNoHistory = false
+    /// Putting back `history` on a new web view: session storage first, then the list.
+    @ObservationIgnored private var historyRestore: Task<Void, Never>?
 
     @ObservationIgnored private let settings = BrowserSettings.shared
     @ObservationIgnored private let library = LibraryStore.shared
 
-    init(id: UUID = UUID(), opened: Int, url: URL? = nil, title: String = "", isPrivate: Bool = false) {
+    init(
+        id: UUID = UUID(), opened: Int, url: URL? = nil, title: String = "", isPrivate: Bool = false,
+        history: TabHistory? = nil
+    ) {
         self.id = id
         self.opened = opened
         self.isPrivate = isPrivate
         self.zoom = BrowserSettings.shared.defaultZoom
+        self.history = isPrivate ? nil : history
+        self.sessionStorage = isPrivate ? nil : history?.sessionStorage
         super.init()
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(websiteDataDidClear), name: .websiteDataDidClear, object: nil)
         // A new tab's page (a link opened in a new tab, a deep link) loads without its tracking
         // parameters, as `load(_:)` does.
         let url = url.map(TrackingParameterRemoval.cleaned)
@@ -183,16 +200,82 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         view.delegate = self
         view.fillsScreen = settings.pageMargins == .fullScreen
         webView = view
+        keepsNoHistory = false
         if let pendingURL {
             self.pendingURL = nil
-            view.load(URLRequest(url: pendingURL))
+            if !restoreHistory(in: view, page: pendingURL) { view.load(URLRequest(url: pendingURL)) }
         }
         return view
     }
 
-    /// Drops the engine; the current page loads again in a new one when the tab is next shown.
+    /// Gives a new web view the tab's saved Back and Forward list, and its session storage before
+    /// that, so WebKit loads `page` with its history. False when there is nothing to give, or
+    /// the list comes from another WebKit build: the caller then loads `page` itself. A list
+    /// whose current page is not `page` is kept below it: `page` loads on top.
+    private func restoreHistory(in view: BrowserWebView, page: URL) -> Bool {
+        guard !isPrivate, let state = history?.interactionState(currentWebKit: WebKitRuntime.version) else {
+            return false
+        }
+        let storage = sessionStorage
+        historyRestore?.cancel()
+        historyRestore = Task { [weak self, weak view] in
+            if let storage, let view, await !view.restoreSessionStorage(storage) {
+                Diagnostics.log(.storage, "A tab's session storage could not be restored")
+            }
+            guard let self, let view, view === self.webView, !Task.isCancelled else { return }
+            self.historyRestore = nil
+            let restored = view.restore(interactionState: state)
+            guard restored,
+                view.url?.normalizedForComparison == page.normalizedForComparison
+            else {
+                Diagnostics.log(.storage, "A tab's saved history did not match its page; loaded the page")
+                view.load(URLRequest(url: page))
+                return
+            }
+        }
+        return true
+    }
+
+    /// What `TabManager` saves for this tab: the live engine's list, read now, else the one kept
+    /// from the last engine. Nil for a private tab, the start page, after Clear History, and when
+    /// this WebKit has no `interactionState`.
+    func historyForSaving() -> TabHistory? {
+        guard !isPrivate, !keepsNoHistory, url != nil else { return nil }
+        if let webView, historyRestore == nil, webView.url != nil {
+            history = TabHistory(
+                interactionState: webView.interactionState, webKit: WebKitRuntime.version,
+                sessionStorage: sessionStorage)
+        }
+        return history
+    }
+
+    /// Reads the live engine's session storage, for the next save.
+    func refreshSessionStorage() async {
+        guard !isPrivate, let webView, historyRestore == nil, webView.url != nil else { return }
+        let storage = await webView.sessionStorage()
+        guard webView === self.webView else { return }
+        sessionStorage = storage
+    }
+
+    /// Clear History: the saved list goes, and the live engine's is not saved again.
+    func forgetHistory() {
+        history = nil
+        keepsNoHistory = webView != nil
+    }
+
+    /// Website data was cleared: session storage is website data.
+    @objc private func websiteDataDidClear() {
+        sessionStorage = nil
+        history?.sessionStorage = nil
+    }
+
+    /// Drops the engine; the current page loads again in a new one when the tab is next shown,
+    /// with its Back and Forward list.
     func rebuildWebView() {
         rememberScroll()
+        _ = historyForSaving()
+        historyRestore?.cancel()
+        historyRestore = nil
         let current = url
         webView?.delegate = nil
         webView?.stopLoading()
@@ -260,6 +343,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Loads `url` without its tracking parameters (`TrackingParameterRemoval`).
     func load(_ url: URL) {
         let url = TrackingParameterRemoval.cleaned(url)
+        // The user went somewhere else before the saved list was put back.
+        historyRestore?.cancel()
+        historyRestore = nil
         if scrollRestore?.belongs(to: url) != true { scrollRestore = nil }
         httpFallback = nil
         typedInput = nil

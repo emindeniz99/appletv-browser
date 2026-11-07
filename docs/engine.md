@@ -130,7 +130,10 @@ shows. It wraps one `WKWebView` and gives `BrowserTab` a small Swift API:
 - `snapshot(maxWidth:) async` wraps `takeSnapshot` for tab thumbnails.
 
 Only the four most recently used tabs keep a web view (`LiveEngines` in
-BrowserCore). A tab past the limit that is still loading keeps its web
+BrowserCore). A tab whose web view is dropped, or which comes back after a
+relaunch or a crash, gets its Back and Forward list and session storage
+back (`WKWebView.interactionState`, `fetchDataOfTypes:` and `restoreData:`,
+each an optional bridge part; [`storage.md`](storage.md#tab-history)). A tab past the limit that is still loading keeps its web
 view for now but stays in the order, and is suspended on the next tab
 switch or when its page finishes loading.
 

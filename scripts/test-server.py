@@ -76,6 +76,7 @@ def index(handler, query):
             ("/frame-video", "Video in a same-origin frame"),
             ("/blob-video", "Video from a blob: URL"),
             ("/fullscreen", "Custom players whose button and double click call requestFullscreen on a container"),
+            ("/session-storage", "Counts visits in sessionStorage and moves on to /find (tab history after a relaunch)"),
             ("/page-fullscreen", "A box without a video that goes full screen, with a button to click inside it"),
             ("/multi-video", "Several videos: a large paused one, a muted looping preview, a smaller one with a control bar"),
             ("/lazy-video?kind=overlay", "A video that gets its source only from its play overlay (?kind=preload: on play)"),
@@ -346,6 +347,22 @@ def page_fullscreen(handler, query):
         "<p>Expect: Full Screen fills the screen with the box (<code>pfs=change&amp;element=box</code>); "
         "the pointer clicks Click me there (<code>pfs=click&amp;full=true</code>); Menu, or Exit Full "
         "Screen, brings the page back (<code>element=none</code>).</p>",
+    )
+
+
+@route("/session-storage")
+def session_storage(handler, query):
+    # Counts its visits in sessionStorage, reports the count (/beacon?ss=N) and moves on to /find
+    # a second later, so the tab has a page to go back to. After a relaunch, Back to this page
+    # reports the next count only when the tab's session storage came back with its history.
+    return page(
+        "Session storage",
+        "<p id=n></p><script>var n = (parseInt(sessionStorage.getItem('n'), 10) || 0) + 1;"
+        "sessionStorage.setItem('n', String(n)); document.getElementById('n').textContent = 'visit ' + n;"
+        "fetch('/beacon?ss=' + n); if (!location.search) { setTimeout(function() {"
+        "location.href = '/find?from=session-storage'; }, 1000); }</script>"
+        "<p>Expect: <code>ss=1</code>, then /find. After a relaunch, Back returns here with "
+        "<code>ss=2</code>.</p>",
     )
 
 

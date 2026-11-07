@@ -171,6 +171,28 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         store.saveSession(saved)
         #expect(store.session() == saved)
     }
+
+    @Test("A tab's Back and Forward list and session storage come back with it, and a save can drop them")
+    func historyComesBack() {
+        let store = BrowserStore.inMemory()
+        var saved = session(3, selected: 1)
+        saved.tabs[1].history = TabHistory(state: Data([1, 2, 3]), webKit: "622", sessionStorage: Data([9]))
+        store.saveSession(saved)
+        #expect(store.session() == saved)
+        saved.tabs[1].history = nil
+        store.saveSession(saved)
+        #expect(store.session()?.tabs[1].history == nil)
+    }
+
+    @Test("Clearing website data takes the tabs' session storage and leaves their history")
+    func sessionStorageGoesWithWebsiteData() {
+        let store = BrowserStore.inMemory()
+        var saved = session(2, selected: 0)
+        saved.tabs[0].history = TabHistory(state: Data([1, 2, 3]), webKit: "622", sessionStorage: Data([9]))
+        store.saveSession(saved)
+        store.removeTabSessionStorage()
+        #expect(store.session()?.tabs[0].history == TabHistory(state: Data([1, 2, 3]), webKit: "622"))
+    }
 }
 
 /// Video positions may be lost like the rest of the store, but they must not grow without end, and

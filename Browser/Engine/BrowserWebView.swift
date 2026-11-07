@@ -331,6 +331,64 @@ final class BrowserWebView: UIView {
         }
     }
 
+    // MARK: History
+
+    /// WebKit's back and forward list for this view (`interactionState`), or nil.
+    var interactionState: Any? {
+        guard WebKitRuntime.canKeepTabHistory, let engine = (engine as AnyObject) as? WebKitWebViewInteractionState,
+            (engine as AnyObject).responds(to: #selector(getter: WebKitWebViewInteractionState.interactionState))
+        else { return nil }
+        return engine.interactionState
+    }
+
+    /// Gives a new view a saved back and forward list; WebKit then loads its current page.
+    /// Returns false when this WebKit cannot take one.
+    func restore(interactionState state: Any) -> Bool {
+        guard WebKitRuntime.canKeepTabHistory, let engine = (engine as AnyObject) as? WebKitWebViewInteractionState,
+            (engine as AnyObject).responds(to: #selector(setter: WebKitWebViewInteractionState.interactionState))
+        else { return false }
+        engine.interactionState = state
+        return true
+    }
+
+    /// The view's session storage as WebKit serialises it, or nil (none, an error, or a WebKit
+    /// without the call). A private view never hands it out.
+    func sessionStorage() async -> Data? {
+        guard !isPrivate, WebKitRuntime.canKeepSessionStorage,
+            let data = (engine as AnyObject) as? WebKitWebViewData,
+            (engine as AnyObject).responds(to: #selector(WebKitWebViewData.fetchData(ofTypes:completionHandler:)))
+        else { return nil }
+        return await withCheckedContinuation { continuation in
+            data.fetchData(ofTypes: 1, completionHandler: Self.dataReply(continuation))
+        }
+    }
+
+    /// Puts saved session storage back, before the view loads a page. Returns whether WebKit took it.
+    func restoreSessionStorage(_ blob: Data) async -> Bool {
+        guard !isPrivate, WebKitRuntime.canKeepSessionStorage,
+            let data = (engine as AnyObject) as? WebKitWebViewData,
+            (engine as AnyObject).responds(to: #selector(WebKitWebViewData.restoreData(_:completionHandler:)))
+        else { return false }
+        return await withCheckedContinuation { continuation in
+            data.restoreData(blob, completionHandler: Self.errorReply(continuation))
+        }
+    }
+
+    /// WebKit's completion for `fetchData`, made outside the main actor (docs/crash-audit.md): it
+    /// resumes the continuation wherever WebKit calls it.
+    nonisolated private static func dataReply(
+        _ continuation: CheckedContinuation<Data?, Never>
+    ) -> @Sendable (Data?, (any Error)?) -> Void {
+        { data, _ in continuation.resume(returning: data) }
+    }
+
+    /// WebKit's completion for `restoreData`, made outside the main actor; true without an error.
+    nonisolated private static func errorReply(
+        _ continuation: CheckedContinuation<Bool, Never>
+    ) -> @Sendable ((any Error)?) -> Void {
+        { error in continuation.resume(returning: error == nil) }
+    }
+
     // MARK: Navigation
 
     func load(_ request: URLRequest) { engine.load(request) }

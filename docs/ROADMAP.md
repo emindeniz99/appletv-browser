@@ -450,6 +450,10 @@ the TV was off for every step.
     menu work there; a video player's full-screen button makes its
     container full screen under the native player, so `fullscreenchange`
     fires both ways ([`engine.md`](engine.md#page-full-screen)).
+  - Tab history across a relaunch, a dropped engine and a crash: each
+    normal tab's `interactionState` (secure-coded, per WebKit build, 64 KB
+    at most) and session storage in the store
+    ([`storage.md`](storage.md#tab-history)).
 
 ## Known limits
 
