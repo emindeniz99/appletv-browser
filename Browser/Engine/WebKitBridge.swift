@@ -180,7 +180,7 @@ enum WebKitRuntime {
 
 /// `WKContentRuleListStore` (WKContentRuleListStore.h).
 @objc protocol WebKitContentRuleListStore: NSObjectProtocol {
-    @objc(defaultStore) static func defaultStore() -> WebKitContentRuleListStore
+    @objc(storeWithURL:) static func store(with url: URL) -> WebKitContentRuleListStore
     @objc(compileContentRuleListForIdentifier:encodedContentRuleList:completionHandler:)
     func compileContentRuleList(
         forIdentifier identifier: String, encodedContentRuleList: String,

@@ -42,14 +42,26 @@ enum ContentBlocker {
     /// `contentBlockerDidChange` arrives.
     static func prepare(enabled: Bool) {
         isEnabled = enabled
-        guard let storeClass = WebKitRuntime.contentRuleListStore else { return }
-        storeClass.defaultStore().compileContentRuleList(
+        guard let storeClass = WebKitRuntime.contentRuleListStore, let url = storeURL else { return }
+        storeClass.store(with: url).compileContentRuleList(
             forIdentifier: identifier, encodedContentRuleList: ContentRuleList.json()
         ) { list, error in
-            if let error { Diagnostics.log(.engine, "Compiling the block list failed: \(error.localizedDescription)") }
+            if let error = error as NSError? {
+                Diagnostics.log(
+                    .engine, "Compiling the block list failed: \(error.domain) \(error.code) \(error.userInfo)")
+            }
             guard let list else { return }
             ruleList = list
             NotificationCenter.default.post(name: .contentBlockerDidChange, object: nil)
         }
+    }
+
+    /// The compiled list lives in Caches. WebKit's default store (under Library/WebKit) fails
+    /// to compile on an Apple TV ("Unspecified error during compile", tvOS 27.2) while it works
+    /// in the simulator; a store in Caches works on both. A purge only costs a recompile, which
+    /// happens at every launch anyway.
+    private static var storeURL: URL? {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("ContentRuleLists", isDirectory: true)
     }
 }

@@ -173,6 +173,12 @@ views.
 there is no blocking and no fallback: the toggle is disabled and Settings says
 so.
 
+The compiled list lives in a store at `Library/Caches/ContentRuleLists`
+(`storeWithURL:`), not in WebKit's default store. On the Apple TV (tvOS 27.2)
+the default store fails every compile with `WKErrorDomain` 6, "Unspecified
+error during compile", while the simulator compiles there without complaint.
+A purge only costs a recompile, and the list is compiled at every launch.
+
 The blocked counter counts only loads WebKit reports through the private
 `_webView:contentRuleListWithIdentifier:performedAction:forURL:` delegate
 method. If WebKit stops calling it, the counter stays hidden.
