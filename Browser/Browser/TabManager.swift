@@ -29,6 +29,7 @@ final class TabManager {
     @ObservationIgnored private let settings = BrowserSettings.shared
     @ObservationIgnored private lazy var liveEngines = LiveEngines<UUID>(limit: maxLiveEngines)
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
+    @ObservationIgnored private var saveSchedule = SaveSchedule(delay: 2, maxWait: 10)
 
     private struct SavedTab: Codable {
         var id: UUID
@@ -75,11 +76,13 @@ final class TabManager {
     }
 
     /// Saves the session two seconds after the last call, so the page loads of a navigation
-    /// write it once, and a kill soon after still finds the newest page.
+    /// write it once, and a kill soon after still finds the newest page. Changes that keep
+    /// coming are still saved at least every 10 seconds (`SaveSchedule`).
     func scheduleSave() {
+        let due = saveSchedule.changed(at: Date())
         pendingSave?.cancel()
         pendingSave = Task {
-            try? await Task.sleep(for: .seconds(2))
+            try? await Task.sleep(for: .seconds(max(0, due.timeIntervalSinceNow)))
             guard !Task.isCancelled else { return }
             saveSession()
         }
@@ -89,6 +92,7 @@ final class TabManager {
     func saveSession() {
         pendingSave?.cancel()
         pendingSave = nil
+        saveSchedule.saved()
         let saved = PrivateTabs.savedSession(tabs: tabs.map { ($0.id, $0.isPrivate) }, selected: selectedID)
         // Kept to its share of the defaults budget; a tab with a huge URL is not restored.
         let savedTabs = DefaultsBudget.trimmed(

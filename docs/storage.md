@@ -84,8 +84,10 @@ one zoomed longest ago. That leaves about 150 KB for the settings
 themselves.
 
 The tab session is saved two seconds after the last page change of any
-tab, as well as when tabs change and when the app goes to the background,
-so a kill loses at most the last two seconds. In the simulator a tab that
+tab, and at least every 10 seconds while changes keep coming
+(`SaveSchedule` in BrowserCore), as well as when tabs change and when the
+app goes to the background. A kill loses at most the last two seconds
+after a pause, and at most 10 seconds on a page that never stops changing. In the simulator a tab that
 went from one test page to another by itself, killed with `kill -9` four
 seconds later, came back on the second page.
 
