@@ -362,7 +362,7 @@ enum UserscriptHost {
         _ url: URL, page: URL?, record: InstalledUserscript, script: UserscriptLibrary.Loaded, isPrivate: Bool,
         from webView: BrowserWebView
     ) async -> Bool {
-        guard let host = url.host()?.lowercased() else { return false }
+        guard let host = url.host()?.lowercased(), TestMode.allows(url) else { return false }
         switch ConnectPolicy.decide(
             url, connects: script.metadata.connects, page: page, ownHosts: script.ownHosts,
             answers: answers(for: record.id))
