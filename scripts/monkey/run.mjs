@@ -212,6 +212,11 @@ const pages = ['/find', '/video', '/frame-video', '/blob-video', '/video?autopla
   '/dblclick', '/frames', '/late-button', '/storage', '/userscripts', '/extension', '/article', '/narrow',
   '/next?to=/find', '/cookie-banner', '/tracking-links', '/multi-video', '/lazy-video', '/fullscreen', '/stream',
   '/hls/', '/codecs', '/userscripts/sample.user.js', '/extension/sample.crx'];
+/** This Site's choices the phone can set (RemoteCommand.SiteSetting); null is Default. */
+const siteChoices = [['requestAs', 'iPhone'], ['requestAs', null], ['dark', 'on'], ['dark', null], ['pointer', 'scroll'],
+  ['pointer', null], ['autoplay', 'block'], ['autoplay', null], ['popups', 'allow'], ['popups', null],
+  ['javaScript', 'off'], ['javaScript', null], ['blocking', 'off'], ['blocking', 'on'], ['cookieBanners', 'off'],
+  ['cookieBanners', 'on'], ['trackingParameters', 'off'], ['trackingParameters', 'on']];
 const recent = [];
 let phoneSent = 0;
 let phoneReconnects = 0;
@@ -260,7 +265,20 @@ function phoneCommand(next) {
   if (roll < 75) return { t: 'media', op: 'skip', by: a / 25 };
   if (roll < 76) return { t: 'media', op: 'seek', to: Math.abs(b) / 20 };
   if (roll < 77) { const fav = pick(phone?.state?.favorites || []); return fav ? { t: 'fav', id: fav.id } : { t: 'k' }; }
-  if (roll < 92) return ids.length ? { t: 'press', id: ids[index % ids.length] } : { t: 'ui' };
+  // The phone's own buttons, Page tab and screen list (docs/remote.md).
+  if (roll < 80) return { t: 'btn', b: ['back', 'menu', 'home', 'select'][index % 4] };
+  if (roll < 82) return { t: 'zoom', op: ['out', 'in', 'reset'][index % 3] };
+  if (roll < 84) {
+    const [key, value] = siteChoices[index % siteChoices.length];
+    return { t: 'site', key, value };
+  }
+  if (roll < 85) return { t: 'site', op: ['fit', 'clear', 'reset'][index % 3] };
+  if (roll < 89) {
+    const screen = phone?.state?.screen;
+    const count = (screen?.sections || []).reduce((sum, section) => sum + section.controls.length, 0);
+    return screen && count ? { t: 'ctl', id: screen.id, i: index % count } : { t: 'k' };
+  }
+  if (roll < 96) return ids.length ? { t: 'press', id: ids[index % ids.length] } : { t: 'ui' };
   return { t: 'key', key: a > 0 ? 'playpause' : 'menu' };
 }
 
@@ -305,31 +323,61 @@ const xctestrun = readdirSync(join(derived, 'Build/Products')).filter((n) => n.e
   .map((n) => join(derived, 'Build/Products', n)).sort((x, y) => statSync(y).mtimeMs - statSync(x).mtimeMs)[0];
 if (!xctestrun) { console.error(`No .xctestrun in ${derived}/Build/Products: build-for-testing first.`); process.exit(2); }
 const testLog = createWriteStream(join(out, 'xcodebuild.log'));
-const test = spawn('xcrun', ['xcodebuild', 'test-without-building', '-xctestrun', xctestrun,
-  '-destination', `id=${sim}`, '-only-testing:BrowserUITests/Monkey/testMonkey',
-  '-resultBundlePath', join(out, 'result.xcresult')], {
-  env: {
-    ...process.env, TEST_RUNNER_WB_MONKEY_SECONDS: String(seconds), TEST_RUNNER_WB_MONKEY_SEED: String(seed),
-    TEST_RUNNER_WB_MONKEY_HANG: String(hang), TEST_RUNNER_WB_MONKEY_ATTACH: '1', TEST_RUNNER_WB_SERVER: server,
-    ...(Number.isFinite(maxSteps) ? { TEST_RUNNER_WB_MONKEY_STEPS: String(maxSteps) } : {}),
-  },
-  stdio: ['ignore', 'pipe', 'pipe'],
-});
 let testText = '';
 let pidChecked = false;
-for (const stream of [test.stdout, test.stderr]) {
-  stream.on('data', (chunk) => {
-    testLog.write(chunk);
-    testText += chunk;
-    // The test attaches to the app launched above; a relaunch would drop the checks' environment.
-    if (!pidChecked && testText.includes('WB-MONKEY-SEED')) {
-      pidChecked = true;
-      const pid = appPid();
-      if (pid !== firstPid) finding('setup', `the test run relaunched the app (pid ${firstPid} -> ${pid})`);
-    }
+let harnessRestarts = 0;
+/** One test run from step `first` for `remaining` seconds; resolves with its exit status and output. */
+function runTest(first, remaining, round) {
+  const test = spawn('xcrun', ['xcodebuild', 'test-without-building', '-xctestrun', xctestrun,
+    '-destination', `id=${sim}`, '-only-testing:BrowserUITests/Monkey/testMonkey',
+    '-resultBundlePath', join(out, `result-${round}.xcresult`)], {
+    env: {
+      ...process.env, TEST_RUNNER_WB_MONKEY_SECONDS: String(remaining), TEST_RUNNER_WB_MONKEY_SEED: String(seed),
+      TEST_RUNNER_WB_MONKEY_FIRST: String(first), TEST_RUNNER_WB_MONKEY_HANG: String(hang),
+      TEST_RUNNER_WB_MONKEY_ATTACH: '1', TEST_RUNNER_WB_SERVER: server,
+      ...(Number.isFinite(maxSteps) ? { TEST_RUNNER_WB_MONKEY_STEPS: String(maxSteps) } : {}),
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
   });
+  let text = '';
+  for (const stream of [test.stdout, test.stderr]) {
+    stream.on('data', (chunk) => {
+      testLog.write(chunk);
+      text += chunk;
+      testText += chunk;
+      // The test attaches to the app launched above; a relaunch would drop the checks' environment.
+      if (!pidChecked && testText.includes('WB-MONKEY-SEED')) {
+        pidChecked = true;
+        const pid = appPid();
+        if (pid !== firstPid) finding('setup', `the test run relaunched the app (pid ${firstPid} -> ${pid})`);
+      }
+    });
+  }
+  return new Promise((resolve) => test.on('exit', (status) => resolve({ status, text })));
 }
-const testDone = new Promise((resolve) => test.on('exit', resolve));
+/** Runs the test until the time is up. XCUITest ends a test method when an element it acts on
+ * is gone (a phone command closed the screen first); that is the harness, not the app, so the
+ * test starts again at the next step. An unexpected failure ends the run. */
+async function runTests() {
+  let first = 1;
+  for (let round = 1; ; round++) {
+    const remaining = seconds - (Date.now() - started) / 1000;
+    if (remaining < 5 || crashed) return 0;
+    const { status, text } = await runTest(first, Math.round(remaining), round);
+    const failures = [...text.matchAll(/error: -\[BrowserUITests\.Monkey testMonkey\] : (.*)$/gm)].map((m) => m[1]);
+    const unexpected = failures.filter((line) => !/expected failure/i.test(line)
+      && !/No matches found|Neither element nor any descendant has keyboard focus|Failed to synthesize event/.test(line));
+    for (const line of unexpected) finding('test', line);
+    if (text.includes('WB-MONKEY-DONE') || unexpected.length) return status;
+    if (!appPid()) return status;
+    const last = Math.max(first - 1, ...[...text.matchAll(/^WB-MONKEY (\d+) /gm)].map((m) => Number(m[1])));
+    if (Number.isFinite(maxSteps) && last >= maxSteps) return status;
+    harnessRestarts++;
+    console.log(`harness: the test stopped at step ${last} (${failures.at(-1) || `exit ${status}`}); going on`);
+    first = last + 1;
+  }
+}
+
 
 // ---- Watch -----------------------------------------------------------------------------------
 
@@ -349,7 +397,7 @@ const watcher = (async () => {
   }
 })();
 const phoneDone = usePhone ? phoneLoop(started + seconds * 1000 + 30000) : Promise.resolve();
-const status = await testDone;
+const status = await runTests();
 const endedAt = Date.now();
 await sleep(3000); // a crash report lands a moment after the process ends
 readDiagnostics();
@@ -370,10 +418,7 @@ serverProcess?.kill();
 
 const steps = [...testText.matchAll(/^WB-MONKEY (\d+) /gm)].map((m) => Number(m[1]));
 const backgrounds = [...testText.matchAll(/^WB-MONKEY \d+ background/gm)].length;
-const testFailures = [...testText.matchAll(/error: -\[BrowserUITests\.Monkey testMonkey\] : (.*)$/gm)].map((m) => m[1])
-  .filter((line) => !/expected failure/i.test(line));
-for (const failure of testFailures) finding('test', failure);
-if (status !== 0 && !testFailures.length) finding('test', `xcodebuild exited ${status}; see xcodebuild.log`);
+if (status !== 0 && !findings.some((f) => f.kind === 'test')) finding('test', `xcodebuild exited ${status}; see xcodebuild.log`);
 const err = existsSync(join(out, 'app.err')) ? readFileSync(join(out, 'app.err'), 'utf8') : '';
 /** Each report's first frame in the app's own code, so repeats of one race count once. */
 const sites = (pattern) => {
@@ -388,7 +433,7 @@ const sites = (pattern) => {
 };
 const summary = {
   seed, seconds, ranSeconds: Math.round((endedAt - started) / 1000), xctestrun, checksLoaded,
-  presses: steps.length ? Math.max(...steps) : 0, backgrounds,
+  presses: steps.length ? Math.max(...steps) : 0, backgrounds, harnessRestarts,
   phoneCommands: phoneSent,
   phoneConnections: phoneReconnects, webContentProcessEnds: processEndCount,
   threadSanitizer: sites(/WARNING: ThreadSanitizer: /), addressSanitizer: sites(/ERROR: AddressSanitizer: /),

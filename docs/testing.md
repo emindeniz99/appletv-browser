@@ -479,8 +479,10 @@ Select, typing a test page's address into the search screen, and pauses.
 the remote's channel: pointer moves, scrolls, clicks and double clicks,
 opening test pages (in this tab or a new one), typing into the TV's prompt,
 new, switched and closed tabs, favourites, media play, pause, skip and
-seek, and, through agent access, pressing any control on screen by its
-identifier and the menu and back keys. Every choice comes from a seeded
+seek, the phone's own Back, Menu, Home and Select buttons, page zoom, This
+Site's choices and buttons, a control from the phone's screen list, and,
+through agent access, pressing any control on screen by its identifier and
+the menu and back keys. Every choice comes from a seeded
 generator.
 
 ```bash
@@ -513,7 +515,16 @@ It fails on:
 - a storm: `--storm` "Web content process ended" lines in the diagnostics
   log within 60 s.
 
-Crash reports from WebKit's own processes are listed, not failed.
+Crash reports from other processes (WebKit's, and the simulator's screen
+saver, `IdleScreen`, which crashed by itself during runs) are listed, not
+failed.
+
+XCUITest ends a test method when an element it acts on is gone, which
+happens when a phone command closes the screen between the check and the
+press. That is the harness, not the app: `run.mjs` starts the test again at
+the next step (`WB_MONKEY_FIRST`, which skips the seed's draws for the steps
+already sent) and counts it as `harnessRestarts`. Any other failure ends
+the run.
 
 What it writes to `--out`: `xcodebuild.log` (every press as a
 `WB-MONKEY <step> +<seconds>s <input>` line; on a failure the last 50 again

@@ -15,6 +15,8 @@
 //      WB_MONKEY_SECONDS   how long to run (default 600)
 //      WB_MONKEY_SEED      the generator's seed (default: random, printed)
 //      WB_MONKEY_STEPS     stop after this many inputs (for replaying up to a failure)
+//      WB_MONKEY_FIRST     the first step's number (default 1): run.mjs restarts the test where
+//                          XCUITest interrupted it, and the seed's sequence goes on from there
 //      WB_MONKEY_HANG      seconds one input may take before it counts as a hang (default 20)
 //      WB_MONKEY_ATTACH    1: drive the app already running (run.mjs launched it); otherwise
 //                          launch it here with WB_LAUNCH_ARGS and WB_APP_ENV
@@ -91,6 +93,7 @@ nonisolated final class Monkey: XCTestCase {
         let seconds = Double(environment["WB_MONKEY_SECONDS"] ?? "") ?? 600
         let seed = UInt64(environment["WB_MONKEY_SEED"] ?? "") ?? UInt64.random(in: 1...999_999)
         let maxSteps = Int(environment["WB_MONKEY_STEPS"] ?? "") ?? .max
+        let first = max(1, Int(environment["WB_MONKEY_FIRST"] ?? "") ?? 1)
         let hangLimit = Double(environment["WB_MONKEY_HANG"] ?? "") ?? 20
         let server = environment["WB_SERVER"] ?? "http://127.0.0.1:8200"
         print("WB-MONKEY-SEED \(seed) seconds \(seconds)")
@@ -110,10 +113,12 @@ nonisolated final class Monkey: XCTestCase {
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20), "the app is not in front")
 
         var generator = Generator(state: seed)
+        // Each step draws three numbers (input, page, pause); skip the steps already sent.
+        for _ in 0..<(3 * (first - 1)) { _ = generator.next() }
         let total = Input.allCases.reduce(0) { $0 + $1.weight }
         let remote = XCUIRemote.shared
         let start = Date()
-        var step = 0
+        var step = first - 1
         var backgrounds = 0
         while Date().timeIntervalSince(start) < seconds, step < maxSteps {
             step += 1
