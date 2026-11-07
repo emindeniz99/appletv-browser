@@ -264,6 +264,11 @@ final class BrowserViewController: UIViewController {
                 self?.cursor.accentColor = theme.uiColor
             })
         observe(
+            { [settings] in settings.pageMargins }, skipFirst: true,
+            onChange: { [weak self] margins in
+                for tab in self?.tabManager.tabs ?? [] { tab.webView?.fillsScreen = margins == .fullScreen }
+            })
+        observe(
             { [settings] in settings.darkPages }, skipFirst: true,
             onChange: { [weak self] on in
                 for tab in self?.tabManager.tabs ?? [] { tab.applyDarkPages(on) }

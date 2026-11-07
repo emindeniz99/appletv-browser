@@ -102,6 +102,9 @@ struct SettingsView: View {
                     Toggle("Open Pop-ups in New Tabs", isOn: $settings.openPopupsInNewTab)
                     Toggle("Restore Tabs on Launch", isOn: $settings.restoreTabs)
                     ChoiceRow(
+                        "Page Margins", selection: $settings.pageMargins,
+                        choices: PageMargins.allCases.map { ($0.localizedName, $0) })
+                    ChoiceRow(
                         "Default Page Zoom", selection: $settings.defaultZoom,
                         choices: zooms.map { (String(localized: "\(Int(($0 * 100).rounded()))%"), $0) })
                 }

@@ -152,6 +152,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
         view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.delegate = self
+        view.fillsScreen = settings.pageMargins == .fullScreen
         webView = view
         if let pendingURL {
             self.pendingURL = nil

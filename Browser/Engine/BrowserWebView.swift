@@ -212,8 +212,24 @@ final class BrowserWebView: UIView {
 
     var scrollView: UIScrollView { engine.scrollView }
 
+    /// Page Margins: true (Full Screen) lets the page reach the screen's edges; false (Safe Area)
+    /// keeps it inside the TV's safe area, for a TV that overscans. Only the page: the browser's
+    /// own chrome stays inside the safe area either way.
+    var fillsScreen = false {
+        didSet {
+            guard fillsScreen != oldValue else { return }
+            let behavior: UIScrollView.ContentInsetAdjustmentBehavior = fillsScreen ? .never : .automatic
+            // While a video fills the page, the setting applies when it ends.
+            if reachesScreenEdges {
+                insetBehaviorBeforeEdges = behavior
+            } else {
+                scrollView.contentInsetAdjustmentBehavior = behavior
+            }
+        }
+    }
+
     /// While a page video fills the screen, the page's viewport reaches the screen's edges
-    /// instead of stopping at the TV's safe area, so the video has no white frame.
+    /// whatever Page Margins says, so the video has no white frame.
     var reachesScreenEdges = false {
         didSet {
             guard reachesScreenEdges != oldValue else { return }

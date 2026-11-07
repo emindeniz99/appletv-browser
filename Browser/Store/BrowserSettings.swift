@@ -49,6 +49,8 @@ final class BrowserSettings {
     var darkPages: Bool { didSet { defaults.set(darkPages, forKey: Keys.darkPages) } }
     /// The phone remote's server runs only while this is on and the app is in front (PhoneRemote).
     var phoneRemote: Bool { didSet { defaults.set(phoneRemote, forKey: Keys.phoneRemote) } }
+    /// Whether pages reach the screen's edges or stop at the TV's safe area.
+    var pageMargins: PageMargins { didSet { defaults.set(pageMargins.rawValue, forKey: Keys.pageMargins) } }
     /// Answer Cookie Banners: autoconsent rejects consent pop-ups (`CookieBanners`), from the
     /// next page on. A site can be switched off on its own.
     var answerCookieBanners: Bool {
@@ -85,6 +87,7 @@ final class BrowserSettings {
         static let darkPages = "settings.darkPages"
         static let phoneRemote = "settings.phoneRemote"
         static let answerCookieBanners = "settings.answerCookieBanners"
+        static let pageMargins = "settings.pageMargins"
         /// The iCloud bookmark sync switch, which is gone; deleted at launch.
         static let removedICloudSync = "settings.iCloudSync"
         static let siteZooms = "settings.siteZoomList"
@@ -114,6 +117,7 @@ final class BrowserSettings {
             Keys.darkPages: false,
             Keys.phoneRemote: false,
             Keys.answerCookieBanners: true,
+            Keys.pageMargins: PageMargins.fullScreen.rawValue,
         ])
         searchEngine = SearchEngine(rawValue: defaults.string(forKey: Keys.searchEngine) ?? "") ?? .default
         userAgentMode = UserAgentMode(rawValue: defaults.string(forKey: Keys.userAgent) ?? "") ?? .desktop
@@ -136,6 +140,7 @@ final class BrowserSettings {
         darkPages = defaults.bool(forKey: Keys.darkPages)
         phoneRemote = defaults.bool(forKey: Keys.phoneRemote)
         answerCookieBanners = defaults.bool(forKey: Keys.answerCookieBanners)
+        pageMargins = PageMargins(rawValue: defaults.string(forKey: Keys.pageMargins) ?? "") ?? .fullScreen
         defaults.removeObject(forKey: Keys.removedICloudSync)
         if let data = defaults.data(forKey: Keys.siteZooms),
             let stored = try? JSONDecoder().decode(SiteZooms.self, from: data)
@@ -185,6 +190,21 @@ enum ArrowButtons: String, CaseIterable {
         switch self {
         case .movePointer: String(localized: "Move Pointer", comment: "Arrow Buttons setting")
         case .scrollPage: String(localized: "Scroll Page", comment: "Arrow Buttons setting")
+        }
+    }
+}
+
+/// Where a page ends: at the screen's edges, or at the TV's safe area.
+enum PageMargins: String, CaseIterable {
+    /// The page fills the whole screen.
+    case fullScreen
+    /// The page stops at the safe area, for a TV that overscans and would cut its edges off.
+    case safeArea
+
+    var localizedName: String {
+        switch self {
+        case .fullScreen: String(localized: "Full Screen", comment: "Page Margins setting")
+        case .safeArea: String(localized: "Safe Area", comment: "Page Margins setting")
         }
     }
 }
