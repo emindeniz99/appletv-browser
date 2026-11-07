@@ -4635,6 +4635,16 @@
         }
       }
     },
+    "Touch Surface: %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokunma Yüzeyi: %@"
+          }
+        }
+      }
+    },
     "Tracking Parameters" : {
       "localizations" : {
         "tr" : {

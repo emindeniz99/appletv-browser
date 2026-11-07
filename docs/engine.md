@@ -186,7 +186,8 @@ before it looks for the element under the point.
 
 `BrowserViewController` turns the Siri Remote (and a keyboard) into a mouse.
 The rules are pure functions in BrowserCore, each with tests; the numbers here
-are their constants.
+are their constants. [`remote-controls.md`](remote-controls.md) maps every
+remote input against every screen, with the free slots.
 
 ### Moving the pointer
 
@@ -344,6 +345,13 @@ so the page stays visible. Layout (owner, 2026-11-07): no row scrolls
 sideways, no row has more than eight stops, every button has a text label,
 switches are drawn in the accent colour while on, and buttons keep their
 places: a button that does not apply is dimmed, never removed.
+
+On a page the menu opens 0.25 s after Play/Pause comes up
+(`DoublePress.window`): a second press within that time switches
+Settings > Siri Remote > Touch Surface between Move Pointer and Clicks Only
+instead, with a toast, and opens no menu. A held Play/Pause still plays the
+video. On the start page the menu opens at once. Why this slot and not a
+double click: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
 
 - Header: the page's title, its site, a lock for https, the blocked count
   (the switch for blocking on this site, where that applies), This Site
