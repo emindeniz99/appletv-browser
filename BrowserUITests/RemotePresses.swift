@@ -11,6 +11,7 @@
 //      double:home                                 two quick presses (the app switcher)
 //      wait:2                                      pause 2 s
 //      type:example.com/a                          type into the focused text field
+//      tree                                        print the accessibility tree
 //
 //  Steps are separated by commas, so typed text cannot contain one.
 //  The app is brought to the front as it is, never relaunched, so the page and tabs a check
@@ -41,6 +42,10 @@ nonisolated final class RemotePresses: XCTestCase {
                 app.typeText(String(step.dropFirst("type:".count)))
             case "wait":
                 Thread.sleep(forTimeInterval: Double(parts.dropFirst().first ?? "1") ?? 1)
+            case "tree":
+                // The accessibility tree, for what a device screenshot leaves out (AVKit's
+                // controls) and for the labels VoiceOver reads.
+                print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END")
             case "double":
                 // Two quick presses, e.g. double:home for the app switcher.
                 let button = try Self.button(parts.count > 1 ? parts[1] : "")
@@ -54,6 +59,22 @@ nonisolated final class RemotePresses: XCTestCase {
             }
             Thread.sleep(forTimeInterval: 0.4)
         }
+    }
+
+    /// Runs Apple's accessibility audit on whatever the app shows now and prints every issue
+    /// (WB-AUDIT lines) instead of failing on the first, so one run lists them all.
+    @MainActor
+    func testAccessibilityAudit() throws {
+        let app = XCUIApplication(bundleIdentifier: "local.appletvbrowser")
+        app.activate()
+        var count = 0
+        try app.performAccessibilityAudit(for: .all) { issue in
+            count += 1
+            let element = issue.element.map { "\($0.elementType.rawValue) '\($0.label)'" } ?? "none"
+            print("WB-AUDIT \(issue.auditType.rawValue) | \(issue.compactDescription) | \(element)")
+            return true
+        }
+        print("WB-AUDIT-COUNT \(count)")
     }
 
     private static func button(_ name: String) throws -> XCUIRemote.Button {
