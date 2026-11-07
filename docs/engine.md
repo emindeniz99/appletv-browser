@@ -1745,6 +1745,17 @@ the screen's edges went from two to none on bbc, cnn and the Guardian.
 A full run on edition.cnn.com (831 text elements) took 268 ms in the
 simulator.
 
+On the Apple TV (tvOS 27.2, 2026-11-07; private tabs, the four choices
+passed as launch arguments, so nothing was written): no bridge line, so
+`WKPreferences` and the private switch passed the check. `/readability`
+read as in the simulator: 12 → 18px, 14 → 21px, 18 → 27px, the page 1,920
+pixels wide; the thin sample at 400 in `rgb(102,102,102)`; scrolled to
+1,500, the header, the sub-navigation, the late bar and the header that
+turns fixed were off the screen and the footer hidden, while the privacy
+notice and the mini player stayed. On news.ycombinator.com text elements
+under 18 pixels went from 318 to none and 270 grey ones got their
+contrast, and the page stayed 1,920 pixels wide.
+
 Limits: text in frames gets WebKit's minimum but not the script's size,
 weight or colours; an element whose page script changes its class keeps
 the size it was given; the script reads each element once, so text the

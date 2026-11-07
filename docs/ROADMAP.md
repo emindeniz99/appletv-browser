@@ -448,7 +448,8 @@ the TV was off for every step.
   once its text autosizing is off (a private switch, in the bridge check);
   a client-world script does the rest. WebKit's text zoom and
   `text-size-adjust` were measured and do nothing on tvOS 27.2. Checked in
-  the simulator on `/readability` and five news and reference sites.
+  the simulator on `/readability` and five news and reference sites, and
+  on the Apple TV on `/readability` and news.ycombinator.com.
 
 ## Known limits
 
