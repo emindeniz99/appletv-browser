@@ -97,6 +97,8 @@ xcrun devicectl device copy from --device <apple-tv-udid> \
   known limits and what waits for an App ID.
 - [`docs/device-checklist.md`](docs/device-checklist.md): what only the
   Apple TV can prove, in order, with how to check each.
+- [`docs/testing.md`](docs/testing.md): setting up the tools, the
+  simulator, the test server and the Apple TV for testing.
 - [`docs/test-pages.md`](docs/test-pages.md): the fixed test pages.
 - [`docs/engine.md`](docs/engine.md): how the app loads and drives WebKit,
   and how video works.

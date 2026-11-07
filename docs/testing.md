@@ -1,0 +1,105 @@
+# Testing setup
+
+How to set up everything this project is tested with, from a fresh Mac. The
+README has the build and unit test commands; this page covers the rest: the
+simulator, driving it from the command line, the test server, and the Apple
+TV itself. What to check lives in [`test-pages.md`](test-pages.md) and
+[`device-checklist.md`](device-checklist.md).
+
+## Tools
+
+| Tool | What for | Install |
+| --- | --- | --- |
+| Xcode (version in `.xcode-version`) | build, simulator, `devicectl`, `xcstringstool`, `swift-format` | Mac App Store or `xcodes install` |
+| tvOS simulator runtime | the simulator | Xcode > Settings > Components |
+| [axe](https://github.com/cameroncooke/AXe) | remote presses, screenshots and the accessibility tree in the simulator | `brew install cameroncooke/axe/axe` |
+| ffmpeg | renders the test video on the server's first run | `brew install ffmpeg` |
+| `/usr/bin/python3` | the test server (standard library only) | ships with macOS |
+
+## A dedicated simulator
+
+Use a simulator of your own, so tests never disturb one you or another tool
+is using:
+
+```bash
+xcrun simctl create WebBrowser-Testbed "Apple TV 4K (2nd generation)" com.apple.CoreSimulator.SimRuntime.tvOS-27-2
+xcrun simctl boot WebBrowser-Testbed
+```
+
+Build, install and launch as the README shows. Open a page from the Mac
+with the app's URL scheme (the URL is percent-encoded):
+
+```bash
+xcrun simctl openurl WebBrowser-Testbed "appletvbrowser://open?url=http%3A%2F%2F127.0.0.1%3A8000%2Fvideo"
+```
+
+## Driving the simulator with axe
+
+`axe` sends remote presses as keyboard keycodes, takes screenshots and
+dumps the accessibility tree, without a window in front. The simulator maps
+keys to the Siri Remote: 40 (Return) is select, 41 (Escape) is Menu, 44
+(Space) is Play/Pause, and 79 to 82 are right, left, down and up.
+
+```bash
+axe key 41 --duration 0.15 --udid <sim-udid>   # Menu
+axe key 40 --udid <sim-udid>                   # select
+axe screenshot --udid <sim-udid> --output shot.png
+axe describe-ui --udid <sim-udid>
+```
+
+Traps found while testing this app:
+
+- Hold Menu and the player's keys for `--duration 0.1` or more; shorter
+  presses are dropped. Arrows and select work without it.
+- Fast bursts of presses can wedge the simulator's input: the window gets
+  the events but nothing responds. Reboot the simulator before calling it an
+  app bug.
+- Typing through `axe` drops characters now and then. Check what landed.
+- To change the app's settings from outside, edit the plist in the app's
+  data container (`xcrun simctl get_app_container <udid> local.appletvbrowser data`)
+  and restart `cfprefsd` in the simulator. `xcrun simctl spawn … defaults write`
+  writes outside the container, so the app never sees it.
+
+## The test server
+
+```bash
+/usr/bin/python3 scripts/test-server.py
+```
+
+See [`test-pages.md`](test-pages.md). Use the system Python: Homebrew's
+3.15 did not accept the simulator's connections once, for reasons not
+found. `/login?user=<name>` signs in with one request, so a scripted check
+needs no typing.
+
+## The Apple TV
+
+Pair it once in Xcode (Window > Devices and Simulators; on the TV, Settings >
+Remotes and Devices > Remote App and Devices). Then, with its UDID from
+`xcrun devicectl list devices`:
+
+```bash
+# install the Release build
+xcrun devicectl device install app --device <udid> <path/to/Browser.app>
+
+# launch, or kill and relaunch, with a page
+xcrun devicectl device process launch --device <udid> --terminate-existing \
+  --payload-url "appletvbrowser://open?url=http%3A%2F%2F<mac-lan-ip>%3A8000%2Fsignin" \
+  local.appletvbrowser
+
+# screenshot (comes out at the TV's output resolution)
+xcrun devicectl device capture screenshot --device <udid> --destination tv.png
+
+# the diagnostics log
+xcrun devicectl device copy from --device <udid> \
+  --domain-type appDataContainer --domain-identifier local.appletvbrowser \
+  --source Library/Caches/Diagnostics --destination ./wb-diagnostics
+```
+
+`--terminate-existing` kills the app the way the app switcher does, which
+is what the cookie and session checks need. Deep links, the server log and
+the diagnostics log cover every check that needs no remote press. The rest
+need the Siri Remote; [`device-checklist.md`](device-checklist.md) marks
+which.
+
+Xcode's device-interaction tools (its MCP server) only drive simulators;
+they do not offer a physical Apple TV.
