@@ -86,6 +86,14 @@ with `xcrun swift-format format --in-place --recursive Browser Shared TopShelf P
 and check with `xcrun swift-format lint --recursive Browser Shared TopShelf Packages scripts`,
 which prints nothing today.
 
+`/usr/bin/python3 scripts/lint/concurrency-callbacks.py` checks for code that can
+stop the app: closures handed from main-actor code to system APIs that call
+back on their own queues (the Now Playing artwork crash), every
+`MainActor.assumeIsolated`, and `try!`, `as!`, `fatalError`, force unwraps
+and the like outside tests. It prints nothing today; a finding is fixed, or
+listed with its reason in `scripts/lint/concurrency-callbacks.allow`
+([`docs/crash-audit.md`](docs/crash-audit.md)).
+
 ## Diagnostics
 
 Engine, page and video failures and a marker per launch go to

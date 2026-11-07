@@ -53,9 +53,14 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     var browser: BrowserViewController? { window?.rootViewController as? BrowserViewController }
 
+    func sceneWillEnterForeground(_ scene: UIScene) {
+        Diagnostics.runInFront(build: SettingsView.version)
+    }
+
     func sceneDidEnterBackground(_ scene: UIScene) {
         LibraryStore.shared.saveNow()
         (window?.rootViewController as? BrowserViewController)?.tabManager.saveSession()
+        Diagnostics.runLeftFront()
     }
 
     private func open(_ contexts: Set<UIOpenURLContext>) {

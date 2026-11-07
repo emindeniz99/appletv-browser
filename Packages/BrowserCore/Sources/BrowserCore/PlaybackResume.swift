@@ -134,6 +134,6 @@ public struct WatchEntry: Identifiable, Equatable, Sendable {
 
     /// The time left, rounded up to a whole minute, at least one.
     public var minutesLeft: Int {
-        max(1, Int((max(0, duration - position) / 60).rounded(.up)))
+        max(1, Int(saturating: (max(0, duration - position) / 60).rounded(.up)))
     }
 }

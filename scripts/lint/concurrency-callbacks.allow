@@ -1,0 +1,83 @@
+# Reviewed findings of scripts/lint/concurrency-callbacks.py: path | rule | the line, trimmed.
+# Each entry covers one occurrence; the comment above it says why it cannot trap.
+# docs/crash-audit.md has the full audit these come from.
+
+# --- MainActor.assumeIsolated: each one runs only on the main thread ---
+
+# addPeriodicTimeObserver(queue: .main).
+Browser/Video/NativeVideoPlayer.swift | assume-isolated | MainActor.assumeIsolated { self?.playbackTimeChanged(to: time.seconds) }
+# failedToPlayToEndTimeNotification observer, queue: .main.
+Browser/Video/NativeVideoPlayer.swift | assume-isolated | MainActor.assumeIsolated {
+# Caption style notification observer, queue: .main.
+Browser/Video/NativeVideoPlayer.swift | assume-isolated | MainActor.assumeIsolated {
+# Guarded by Thread.isMainThread; off the main thread the command hops instead.
+Browser/Video/PageMediaCenter.swift | assume-isolated | if Thread.isMainThread { return MainActor.assumeIsolated { send(pageCommand) } }
+# Timer.scheduledTimer from main-actor code: the main run loop fires it.
+Browser/Extensions/ExtensionBackground.swift | assume-isolated | MainActor.assumeIsolated { self?.checkIdle() }
+# didEnterBackground observer, queue: .main.
+Browser/Browser/BrowserViewController.swift | assume-isolated | ) { [weak self] _ in MainActor.assumeIsolated { self?.applicationDidEnterBackground() } }
+# willTerminate observer, queue: .main.
+Browser/Browser/BrowserViewController.swift | assume-isolated | ) { [weak self] _ in MainActor.assumeIsolated { self?.clearHistoryIfLeaving() } }
+# didBecomeActive observer, queue: .main.
+Browser/Browser/BrowserViewController.swift | assume-isolated | MainActor.assumeIsolated {
+# UserDefaults.sizeLimitExceededNotification observer, queue: .main (the system may post it
+# from any thread; the queue moves it).
+Browser/Browser/BrowserViewController.swift | assume-isolated | ) { [weak self] _ in MainActor.assumeIsolated { self?.defaultsPassedSizeLimit() } }
+# KVO of WKWebView's title, URL, progress and history flags: WebKit changes them on the main
+# thread only (its API is main-thread only).
+Browser/Engine/BrowserWebView.swift | assume-isolated | MainActor.assumeIsolated {
+# willEnterForeground observer, queue: .main.
+Browser/Store/BlocklistLibrary.swift | assume-isolated | MainActor.assumeIsolated { BlocklistLibrary.shared.refreshIfDue() }
+# didEnterBackground and willEnterForeground observers, queue: .main.
+Browser/Remote/PhoneRemote.swift | assume-isolated | [weak self] _ in MainActor.assumeIsolated { self?.setInFront(false) }
+Browser/Remote/PhoneRemote.swift | assume-isolated | [weak self] _ in MainActor.assumeIsolated { self?.setInFront(true) }
+# RemoteServer's onCommand runs through `deliver`, DispatchQueue.main.async by default.
+Browser/Remote/PhoneRemote.swift | assume-isolated | MainActor.assumeIsolated { PhoneRemote.shared.perform(command, from: client) }
+# onEvent comes on the server's queue; this hops to the main queue first.
+Browser/Remote/PhoneRemote.swift | assume-isolated | DispatchQueue.main.async { MainActor.assumeIsolated { PhoneRemote.shared.handle(event) } }
+# A Timer added to RunLoop.main.
+Browser/Remote/PhoneRemote.swift | assume-isolated | MainActor.assumeIsolated { PhoneRemote.shared.tick() }
+# UIFocusSystem.didUpdateNotification observer, queue: .main.
+Browser/Remote/PhoneScreen.swift | assume-isolated | ) { _ in MainActor.assumeIsolated { PhoneRemote.shared.screenMayHaveChanged() } }
+
+# --- @unchecked Sendable ---
+
+# Wraps a WebKit object from a content rule list store completion, which WebKit calls on the
+# main thread; it never crosses threads.
+Browser/Engine/ContentBlocker.swift | unchecked-sendable | private struct MainThreadValue<Value>: @unchecked Sendable {
+# All state is touched on the server's serial queue; the command inbox is a Mutex.
+Packages/BrowserCore/Sources/BrowserRemote/RemoteServer.swift | unchecked-sendable | public final class RemoteServer: @unchecked Sendable {
+Packages/BrowserCore/Sources/BrowserRemote/RemoteServer.swift | unchecked-sendable | private final class Client: @unchecked Sendable {
+# Immutable after the build; FilterEngine is not thread-safe, so the app uses it from the main
+# actor only (its header comment).
+Packages/BrowserCore/Sources/BrowserBlocking/AdvancedRulesEngine.swift | unchecked-sendable | public final class AdvancedRulesEngine: @unchecked Sendable {
+# Immutable after init: lets and NSRegularExpression, which is thread-safe.
+Packages/BrowserCore/Sources/BrowserCore/CookieBanners.swift | unchecked-sendable | public final class CookieBannerRules: @unchecked Sendable {
+Packages/BrowserCore/Sources/BrowserCore/TrackingParameters.swift | unchecked-sendable | public final class TrackingParameters: @unchecked Sendable {
+
+# --- Traps that cannot fire ---
+
+# An in-memory SwiftData store with a fixed schema has no file to fail on; the on-disk store
+# never throws to the app (BrowserStore.open falls back to this one).
+Packages/BrowserCore/Sources/BrowserStore/BrowserStore.swift | try-bang | let container = try! ModelContainer(for: schema, configurations: configuration)
+# The nonce and key lengths are fixed by the callers (RemoteChannel); a wrong length is a
+# programming error, not input.
+Packages/BrowserCore/Sources/BrowserRemote/SecretBox.swift | precondition | precondition(nonce.count == nonceLength && key.count == keyLength)
+# Literal addresses.
+Browser/UI/UserscriptInstallView.swift | force-unwrap | url: URL(string: "https://userscripts.adtidy.org/release/adguard-extra/1.0/adguard-extra.user.js")!,
+Packages/BrowserCore/Sources/BrowserCore/BlocklistCatalog.swift | force-unwrap | string: "https://raw.githubusercontent.com/gorhill/uBlock/master/assets/assets.json")!
+Packages/BrowserCore/Sources/BrowserCore/BlocklistCatalog.swift | force-unwrap | public static let adGuardCatalogURL = URL(string: "https://filters.adtidy.org/extension/safari/filters.json")!
+# `list(...)` is called only with literal addresses, in `defaults`.
+Packages/BrowserCore/Sources/BrowserCore/BlocklistCatalog.swift | force-unwrap | id: id, title: title, url: URL(string: url)!, kind: kind, group: group, isExceptionList: exceptions,
+Packages/BrowserCore/Sources/BrowserCore/SearchEngine.swift | force-unwrap | return URL(string: string) ?? URL(string: "https://duckduckgo.com")!
+# Set two lines above when missing.
+Browser/Extensions/ExtensionHost.swift | force-unwrap | let frame = tabFrames[message.frame]!
+# Behind `value == nil ||`.
+Browser/Extensions/ExtensionHost.swift | force-unwrap | guard value == nil || ScriptStorageBudget.allows(setting: key, to: value!, in: sessionValues[id] ?? [:])
+# Every case is in allCases.
+Packages/BrowserCore/Sources/BrowserRemote/AgentAccess.swift | force-unwrap | allCases.firstIndex(of: lhs)! < allCases.firstIndex(of: rhs)!
+Packages/BrowserCore/Sources/BrowserCore/SitePreferences.swift | force-unwrap | allCases.firstIndex(of: lhs)! < allCases.firstIndex(of: rhs)!
+# A secret of exactly secretLength random bytes, which RemotePairing(secret:) accepts.
+Packages/BrowserCore/Sources/BrowserRemote/RemotePairing.swift | force-unwrap | secret: (0..<secretLength).map { _ in UInt8.random(in: .min ... .max, using: &generator) })!
+# NWEndpoint.Port(rawValue:) for a non-zero port (the zero case takes the other branch).
+Packages/BrowserCore/Sources/BrowserRemote/RemoteServer.swift | force-unwrap | ? NWListener(using: parameters) : NWListener(using: parameters, on: .init(rawValue: wanted)!)

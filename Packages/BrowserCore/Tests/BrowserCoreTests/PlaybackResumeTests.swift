@@ -84,6 +84,20 @@ import Testing
         #expect(PlaybackResume.resumeTime(saved: 1_190, pageStart: 0, duration: 1_200) == nil)
         #expect(PlaybackResume.resumeTime(saved: 2, pageStart: 0, duration: 1_200) == nil)
     }
+
+    @Test("Minutes left never trap, whatever length a stored entry claims")
+    func minutesLeftNeverTraps() throws {
+        // The start page reads this for every Continue Watching card on every launch, so a
+        // trap here would crash the app at each start until the store is cleared.
+        let page = try #require(URL(string: "https://video.example/watch"))
+        func entry(_ position: Double, _ duration: Double) -> WatchEntry {
+            WatchEntry(key: "k", page: page, title: "T", position: position, duration: duration, updated: Date())
+        }
+        #expect(entry(30, 3_630).minutesLeft == 60)
+        #expect(entry(0, 1e300).minutesLeft == Int.max)
+        #expect(entry(0, .infinity).minutesLeft == Int.max)
+        #expect(entry(.nan, 600).minutesLeft == 1)
+    }
 }
 
 /// A crash or a kill of the app while the native player plays must not lose the position, so it is
