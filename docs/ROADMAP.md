@@ -502,6 +502,11 @@ the TV was off for every step.
   - HTTPS first for every navigation (WebKit's automatic fallback), and
     Settings > Privacy > HTTPS-Only with an Open over HTTP Once alert
     ([`engine.md`](engine.md#https-first)).
+  - Media suspended, not paused, in background tabs and under the menu
+    and panels, resuming where it was; WebKit's playback state checks the
+    page script's reports; Now Playing left to WebKit alone, after the
+    simulator showed two publishers for one sound
+    ([`engine.md`](engine.md#page-media)).
   - Global Privacy Control, on by default, in Settings > Privacy (tvOS 27)
     ([`privacy.md`](privacy.md)).
 

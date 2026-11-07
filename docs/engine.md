@@ -1587,9 +1587,11 @@ own AVPlayerViewController
   keyboard press always reaches the app. So a held Play/Pause over a page
   video that is already playing pauses it, and only the second hold
   plays it.
-- A tab that leaves the screen pauses its media: in the simulator a muted
+- A tab that leaves the screen has its media suspended, and it plays on
+  from where it was when the tab is shown again ([Page media](#page-media)).
+  A WebKit without suspension pauses it instead: in the simulator a muted
   autoplaying video reported `paused=true` at 7.5 s once another tab was
-  selected, and stayed there. This uses WebKit's
+  selected, and stayed there. That uses WebKit's
   `pauseAllMediaPlayback`. Without it, a script in the client world
   (`PageFunctions.pauseEverything`) pauses the media of the page and its
   same-origin frames and sends YouTube embeds (`/embed/` on youtube.com
@@ -1825,21 +1827,61 @@ document. `PageMediaCenter` turns that into:
   the shown tab and the app is in front. A muted loop (a page's moving
   background) does not count. Pausing, the end, another tab or the
   background lets the TV sleep again.
-- Now Playing (`MPNowPlayingInfoCenter`) shows the audible element that
-  started playing last, paused or not, until it ends or its document goes:
-  the tab's title, the site, the page's `og:image` (fetched once per page
-  from an ephemeral session, no cookies) or else its cached icon, the
-  duration (or live), the position and the rate. `MPRemoteCommandCenter`
-  play, pause, toggle, skip ±10 s and seek go to that element through
-  `window.__wbMediaCommand`, which lives in the client world, so only the
-  app can call it. A private tab shows only "Private Tab", with no site
-  and no image.
+- Now Playing is WebKit's (decided 2026-11-07, see below).
 - The audio session is `.playback` and active while something audible
   plays, and is let go when nothing does, so audio can go on in the
   background (`UIBackgroundModes` has `audio`).
 
-On the Apple TV the media reports arrive (the diagnostics log reads "Now
-Playing: the page's audio" for `/audio?autoplay=1`), and the audio went on
+Every update checks the script's reports against WebKit's own state
+(`requestMediaPlaybackStateWithCompletionHandler:`, an optional bridge
+part): when WebKit says nothing plays (no media, paused or suspended),
+every element counts as paused, so a report the page left saying
+"playing" (an element suspended without a `pause` event, a frame that went
+without `unload`) cannot keep the TV awake or the audio session active
+(`PageMediaSession.confirmed`).
+
+**Suspended, not paused.** A tab that goes to the background, and the page
+under the menu, a panel or the search screen, have their media suspended
+(`setAllMediaPlaybackSuspended:completionHandler:`): it stops where it is,
+the page cannot start it again, and it plays on from there when the tab is
+shown or the screen closes. Before, a background tab's media was paused
+and stayed paused, and the menu left the page playing under it. A text
+prompt, an alert and the native player do not suspend (the player pauses
+the page's video itself). Suspensions come in pairs: the tab keeps its
+reasons (background, covered) and resumes when none is left. A WebKit
+without the call, or a launch with `-WBScriptMediaPause YES`, pauses a
+background tab as before and leaves the menu alone. In the simulator
+(2026-11-07), `/audio?autoplay=1`: under the menu for 7 s its reports
+stopped at 5.2 s and went on at 7.9 s after it closed; with a new tab in
+front for 8 s they stopped at 21.9 s and went on at 23.2 s when the tab
+closed.
+
+**Now Playing has one owner: WebKit.** WebKit's GPU process publishes the
+page's media to MediaRemote on its own, as a player under the app
+(`com.apple.WebKit.GPU/local.appletvbrowser` in the simulator's
+`mediaremoted` log): the document's title, or the page's Media Session
+metadata and artwork when it sets them, the duration, position and the
+real playback state, and the remote's commands go straight to the element
+(which is why a held Play/Pause over a playing page video pauses it, see
+Video). Until 2026-11-07 the app published a second player from the page
+script's reports (`MPNowPlayingInfoCenter`, with the site and the page's
+`og:image`, and `MPRemoteCommandCenter` commands through a page script).
+The simulator's log showed both setting a Now Playing item for one sound,
+and the system UI resolving to the app's own player, which it reported as
+"Paused" while the page played: tvOS reads the state from
+`MPNowPlayingInfoCenter.playbackState`, which the app never set. Only
+WebKit knows the element's real state, honours the page's Media Session
+actions and already gets the hardware button, so the app's publisher is
+gone; the system UI then saw "Playing" from WebKit's player alone. For a
+private tab WebKit publishes an empty title (checked in the log with
+`-WBTestPrivate YES`), so no page title leaves the tab; before, the app
+showed "Private Tab". What the TV's Control Center shows is still
+unchecked on the device (it showed no tile for either publisher on
+2026-11-07).
+
+On the Apple TV the media reports arrive (the diagnostics log reads "Page
+media playing" for `/audio?autoplay=1`; before 2026-11-07, "Now
+Playing: the page's audio"), and the audio went on
 after the TV button took the app to the home screen, `document.hidden`
 true, until the app was stopped. tvOS 27.2's Control Center showed no
 Now Playing tile, neither for the page's audio nor for AVKit's own

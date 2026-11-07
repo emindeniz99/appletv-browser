@@ -104,6 +104,15 @@ final class BrowserViewController: UIViewController {
     /// False until the launch has put back the backed-up cookies; no page loads before that,
     /// so the first request of a restored tab already carries its login.
     private var isEngineReady = false
+    /// The menu or panel last presented over the page (`presentPanel`, `presentSearch`): while it
+    /// is on screen the page's media is suspended, and it plays on when it closes.
+    private weak var coveringScreen: UIViewController?
+    /// Whether the covering screen is on screen, as last seen.
+    private var isPageCovered = false
+    /// The tab whose media the covering screen suspended.
+    private weak var coveredTab: BrowserTab?
+    /// The newest Now Playing update, so an older answer from WebKit is dropped.
+    private var mediaUpdate = 0
     /// True while an element of the page is full screen in WebKit's own window and the browser's
     /// window sits over it, clear, so the pointer, the remote and the menu keep working.
     private var isOverPageFullscreen = false
@@ -1163,6 +1172,7 @@ final class BrowserViewController: UIViewController {
             restoreFocusIfLost()
         }
         if isOverPageFullscreen { keepWindowOverPageFullscreen() }
+        followCoveringScreen()
         // A screen over the page gets the arrows' releases, so nothing it covers stays held.
         releaseLostArrows(all: presentedViewController != nil || isStartPageVisible)
         guard presentedViewController == nil, !isStartPageVisible else { return }
@@ -1501,7 +1511,26 @@ final class BrowserViewController: UIViewController {
         host.modalTransitionStyle = .crossDissolve
         host.view.backgroundColor = .clear
         present(host, animated: animated)
+        coveringScreen = host
         return host
+    }
+
+    /// The menu, a panel or the search screen covers the page: its media is suspended while they
+    /// show, and plays on, from where it was, when they close (`BrowserTab.suspendMedia`). A text
+    /// prompt, an alert and the native player do not count: the first two are the page's own,
+    /// the player pauses the page itself. Checked on every frame, so every way a screen closes is
+    /// covered.
+    private func followCoveringScreen() {
+        let covers = coveringScreen?.presentingViewController != nil
+        guard covers != isPageCovered else { return }
+        isPageCovered = covers
+        if covers, let tab = currentTab, !tab.isStartPage {
+            coveredTab = tab.suspendMedia(true, for: .covered) ? tab : nil
+        } else if !covers {
+            coveredTab?.suspendMedia(false, for: .covered)
+            coveredTab = nil
+        }
+        updateMedia()
     }
 
     private func presentSearch() {
@@ -1518,6 +1547,7 @@ final class BrowserViewController: UIViewController {
             dismiss: { [weak self] in self?.dismiss(animated: true) }
         )
         present(search, animated: true)
+        coveringScreen = search
     }
 
     /// Opens a site from outside the browser (a Top Shelf favourite, `appletvbrowser://open`): in
@@ -2388,9 +2418,18 @@ extension BrowserViewController: BrowserTabDelegate {
     /// Tells the system about the shown tab's media: whether the screen may sleep, and what Now
     /// Playing shows (`PageMediaCenter`).
     func updateMedia() {
-        mediaCenter.update(
-            tab: currentTab, isAppActive: UIApplication.shared.applicationState == .active,
-            isNativePlayerShown: nativePlayer != nil)
+        mediaUpdate += 1
+        let update = mediaUpdate
+        let tab = currentTab
+        Task {
+            // WebKit's own state is checked against the page script's reports
+            // (`PageMediaSession.confirmed`); nil on a WebKit that cannot tell.
+            let state = await tab?.webView?.mediaPlaybackState()
+            guard update == mediaUpdate else { return }
+            mediaCenter.update(
+                tab: tab, webKitState: state, isAppActive: UIApplication.shared.applicationState == .active,
+                isNativePlayerShown: nativePlayer != nil)
+        }
     }
 
     /// A typed address whose host could not be found: offer to search for the text instead, with

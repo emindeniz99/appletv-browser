@@ -472,6 +472,45 @@ final class BrowserWebView: UIView {
         }
     }
 
+    /// Whether this view's media is suspended (`setMediaSuspended`).
+    private(set) var isMediaSuspended = false
+
+    /// Suspends every audio and video element of the page, so it stays where it is and the page
+    /// cannot start it, or resumes it, so what was playing plays on from there. Returns false on
+    /// a WebKit without the call (the caller pauses instead). Calls come in pairs: a second
+    /// suspend or resume in a row does nothing.
+    @discardableResult
+    func setMediaSuspended(_ suspended: Bool) -> Bool {
+        guard WebKitRuntime.canSuspendMedia, let media = (engine as AnyObject) as? WebKitWebViewMediaPlayback,
+            (engine as AnyObject).responds(
+                to: #selector(WebKitWebViewMediaPlayback.setAllMediaPlaybackSuspended(_:completionHandler:)))
+        else { return false }
+        guard suspended != isMediaSuspended else { return true }
+        isMediaSuspended = suspended
+        media.setAllMediaPlaybackSuspended(suspended, completionHandler: nil)
+        return true
+    }
+
+    /// What WebKit says the page's media is doing, or nil on a WebKit that cannot tell.
+    func mediaPlaybackState() async -> MediaPlaybackState? {
+        guard WebKitRuntime.canSuspendMedia, let media = (engine as AnyObject) as? WebKitWebViewMediaPlayback,
+            (engine as AnyObject).responds(
+                to: #selector(WebKitWebViewMediaPlayback.requestMediaPlaybackState(completionHandler:)))
+        else { return nil }
+        let raw = await withCheckedContinuation { continuation in
+            media.requestMediaPlaybackState(completionHandler: Self.stateReply(continuation))
+        }
+        return MediaPlaybackState(rawValue: raw)
+    }
+
+    /// WebKit's completion for the playback state, made outside the main actor
+    /// (docs/crash-audit.md).
+    nonisolated private static func stateReply(_ continuation: CheckedContinuation<Int, Never>)
+        -> @Sendable (Int) -> Void
+    {
+        { continuation.resume(returning: $0) }
+    }
+
     /// Attaches the compiled block lists and the page's advanced rules, or removes them, to match
     /// the setting and the page's site. Applies to loads from now on. New lists go on before old
     /// ones come off, so a refreshed list never leaves a gap.

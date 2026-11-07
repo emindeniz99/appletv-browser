@@ -123,6 +123,9 @@ enum WebKitRuntime {
             className: "WKWebpagePreferences", proto: WebKitWebpagePreferencesPrivacy.self, isRequired: false,
             feature: "Global Privacy Control"),
         .init(
+            className: "WKWebView", proto: WebKitWebViewMediaPlayback.self, isRequired: false,
+            feature: "suspending media under the menu and in background tabs, and WebKit's playback state"),
+        .init(
             className: "WKContentWorldConfiguration", proto: WebKitContentWorldConfiguration.self, isRequired: false,
             feature: "the pointer inside closed shadow roots"),
         .init(
@@ -333,6 +336,9 @@ enum WebKitRuntime {
         return worldClass.world(configuration: configuration)
     }()
 
+    /// Whether a web view can suspend and resume all its media, and say what its media is doing.
+    static var canSuspendMedia: Bool { isAvailable && passes("WKWebView", WebKitWebViewMediaPlayback.self) }
+
     /// Whether a navigation's page preferences can ask WebKit to try https first.
     static var canPreferHTTPS: Bool {
         isAvailable && passes("WKWebpagePreferences", WebKitWebpagePreferencesHTTPS.self)
@@ -474,6 +480,17 @@ enum WebKitRuntime {
     @objc(fullscreenState) var fullscreenState: Int { get }
     @objc(closeAllMediaPresentationsWithCompletionHandler:)
     func closeAllMediaPresentations(completionHandler: (() -> Void)?)
+}
+
+/// `WKWebView`'s media playback controls (WKWebView.h, iOS 15), checked on their own. Suspended,
+/// media is paused and the page cannot start it again until it is resumed; resumed, what was
+/// playing plays on from where it was. `WKMediaPlaybackState`: 0 none, 1 playing, 2 paused,
+/// 3 suspended.
+@objc protocol WebKitWebViewMediaPlayback: NSObjectProtocol {
+    @objc(setAllMediaPlaybackSuspended:completionHandler:)
+    func setAllMediaPlaybackSuspended(_ suspended: Bool, completionHandler: (() -> Void)?)
+    @objc(requestMediaPlaybackStateWithCompletionHandler:)
+    func requestMediaPlaybackState(completionHandler: @escaping (Int) -> Void)
 }
 
 /// `WKWebView.interactionState` (iOS 15): the back and forward list and each page's state, in

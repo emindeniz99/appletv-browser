@@ -222,6 +222,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         view.fillsScreen = settings.pageMargins == .fullScreen
         webView = view
         keepsNoHistory = false
+        if !mediaSuspensions.isEmpty { view.setMediaSuspended(true) }
         if let pendingURL {
             self.pendingURL = nil
             if !restoreHistory(in: view, page: pendingURL) { view.load(URLRequest(url: pendingURL)) }
@@ -438,9 +439,32 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     func goForward() { webView?.goForward() }
 
-    /// Pauses the page's audio and video, so a tab that leaves the screen goes quiet.
+    /// Pauses the page's audio and video (the native player takes over a video it cannot pause
+    /// itself, and a WebKit that cannot suspend media).
     func pauseMedia() {
         webView?.pauseAllMedia()
+    }
+
+    /// Why the page's media is suspended: its tab is in the background, or the menu or a panel
+    /// covers it. The media plays on when no reason remains.
+    enum MediaSuspension: Hashable {
+        case background, covered
+    }
+
+    @ObservationIgnored private var mediaSuspensions = Set<MediaSuspension>()
+
+    /// Suspends the page's media for `reason`, or takes the reason back. Suspended media stays
+    /// where it is, and the page cannot start it; resumed, what was playing plays on from there.
+    /// Returns false when this WebKit cannot suspend media (or the script pause is being
+    /// tested); the caller then pauses instead, as before.
+    @discardableResult
+    func suspendMedia(_ suspended: Bool, for reason: MediaSuspension) -> Bool {
+        guard WebKitRuntime.canSuspendMedia, !UserDefaults.standard.bool(forKey: "WBScriptMediaPause") else {
+            return false
+        }
+        if suspended { mediaSuspensions.insert(reason) } else { mediaSuspensions.remove(reason) }
+        webView?.setMediaSuspended(!mediaSuspensions.isEmpty)
+        return true
     }
 
     func reload() {
@@ -726,13 +750,6 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     func restoreVideo(_ video: PageVideo, time: Double?, rate: Double?, in frame: WebKitFrameInfo?) async {
         lastMediaGesture = Date()
         _ = await webView?.evaluate(PageScripts.restoreVideo(id: video.id, time: time, rate: rate), in: frame)
-    }
-
-    /// Sends a Now Playing command to the page's media `item`, in the frame it plays in.
-    func send(_ command: PageMediaCommand, to item: PageMediaSession.Item) {
-        guard let webView, let frame = mediaFrames[item.report.frame] else { return }
-        lastMediaGesture = Date()
-        Task { _ = await webView.evaluateIsolated(command.script(id: item.report.id), in: frame) }
     }
 
     /// The page's share image address (`og:image`), or nil.

@@ -22,7 +22,7 @@ storage, no URL cache and no credential storage
 | `GM_xmlhttpRequest` | A userscript you installed calls it | The hosts in the script's `@connect` and the sites its own patterns name, and any other host you allowed for that script when it asked; redirects only to the same; the tab's user agent. From a normal tab, the tab's cookies for that address unless the script asks for `anonymous` | same, but never with cookies; hosts allowed there are remembered for the run only |
 | An extension | You open a `.crx` or `.xpi` address, or install a `.crx`, `.xpi` or `.zip` from Settings > Extensions | The extension's server | same |
 | An extension's background `fetch` | An extension's background page fetches an http(s) address its host permissions cover (Dark Reader: a page's cross-origin style sheets and images, and `darkreader.org/blog/posts.json` for its news) | That address; no cookies | not per tab |
-| Now Playing image | A page's audio or video plays (or the native player opens) in a normal tab, once per page | The address in the page's `og:image` (or `twitter:image`) meta tag, often the site's CDN; no cookies, at most 4 MB. Without one, the site icon already cached is used and nothing is sent | never fetched; Now Playing shows only "Private Tab" |
+| Now Playing image | The native player opens in a normal tab, once per page | The address in the page's `og:image` (or `twitter:image`) meta tag, often the site's CDN; no cookies, at most 4 MB. Without one, the site icon already cached is used and nothing is sent | never fetched; Now Playing shows only "Private Tab" |
 | Video in the native player | You choose Play Video, hold Play/Pause, or click a page's full-screen button | The video URL the page plays, or for a `blob:` video the stream the page loaded for it (see below), through AVPlayer. It carries the Referer a browser would send (strict-origin-when-cross-origin) from the document that loaded the video, which is the video's frame when it sits in one: that document's full address for its own origin, its origin alone (scheme, host, port) for any other origin, another site included, and nothing for http from an https page. The tab's cookies for that URL go only when the video, its frame and the page are one site, and not over http from an https page. The user agent is the page's own. Subtitle files follow the same rules from the video's frame. An address whose path names no media type is read once first (its first 1 KB, same headers), to tell an HLS playlist served as text from a file | same, with the private tab's in-memory cookies; nothing reaches disk |
 
 Each suggestion and icon request opts out of cookies, so a site cannot tie
@@ -61,9 +61,12 @@ only when https cannot connect; a toast says so. Links and addresses typed
 with a scheme load as they are.
 
 Now Playing: while a page's audio or video plays, Control Center, the
-iPhone remote and anyone with the TV's Control Center see the tab's title,
-the site and the page's image. In a private tab they see only "Private
-Tab". Nothing about it is stored.
+iPhone remote and anyone with the TV's Control Center see what WebKit
+publishes for it: the document's title, or the page's own Media Session
+metadata and artwork. For a private tab WebKit publishes an empty title.
+The native player shows the tab's title, the site and the page's image
+("Private Tab" alone in a private tab). Nothing about it is stored
+([`engine.md`](engine.md#page-media)).
 
 The advanced rules do put code into pages. For each page the app injects
 the scriptlets its lists name for that site (code from AdGuard's scriptlet
