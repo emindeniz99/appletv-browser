@@ -370,7 +370,8 @@ serverProcess?.kill();
 
 const steps = [...testText.matchAll(/^WB-MONKEY (\d+) /gm)].map((m) => Number(m[1]));
 const backgrounds = [...testText.matchAll(/^WB-MONKEY \d+ background/gm)].length;
-const testFailures = [...testText.matchAll(/error: -\[BrowserUITests\.Monkey testMonkey\] : (.*)$/gm)].map((m) => m[1]);
+const testFailures = [...testText.matchAll(/error: -\[BrowserUITests\.Monkey testMonkey\] : (.*)$/gm)].map((m) => m[1])
+  .filter((line) => !/expected failure/i.test(line));
 for (const failure of testFailures) finding('test', failure);
 if (status !== 0 && !testFailures.length) finding('test', `xcodebuild exited ${status}; see xcodebuild.log`);
 const err = existsSync(join(out, 'app.err')) ? readFileSync(join(out, 'app.err'), 'utf8') : '';

@@ -73,7 +73,9 @@ nonisolated final class Monkey: XCTestCase {
     private var recent: [String] = []
 
     override func setUp() {
-        continueAfterFailure = false
+        // Crashes and hangs end the test themselves (XCTFail, then return); this keeps an expected
+        // failure (a typing race, below) from stopping the run.
+        continueAfterFailure = true
     }
 
     override func tearDown() {
@@ -174,17 +176,27 @@ nonisolated final class Monkey: XCTestCase {
         print("WB-MONKEY-DONE steps \(step) backgrounds \(backgrounds) seconds \(Int(Date().timeIntervalSince(start)))")
     }
 
-    /// Opens the menu, chooses the address bar and types `address` with a return, when the
+    /// Opens the menu, chooses the address bar and types `url` with a return, when the
     /// screen allows it; on any other screen the presses land wherever focus is, like a person's.
     @MainActor
-    private func typeAddress(_ address: String, in app: XCUIApplication) -> Bool {
+    private func typeAddress(_ url: String, in app: XCUIApplication) -> Bool {
         XCUIRemote.shared.press(.playPause)
-        let field = app.descendants(matching: .any)["menu.address"]
-        guard field.waitForExistence(timeout: 2), field.hasFocus else { return false }
+        // Only queries that cannot fail: reading a property of an element that a phone command has
+        // just removed fails the test (seed 1001: the menu closed between the check and hasFocus).
+        let address = NSPredicate(format: "identifier == 'menu.address' AND hasFocus == true")
+        guard app.descendants(matching: .any).matching(address).firstMatch.waitForExistence(timeout: 2) else {
+            return false
+        }
         XCUIRemote.shared.press(.select)
-        // typeText fails the test when no field has keyboard focus, so only type into one.
-        guard app.keyboards.firstMatch.waitForExistence(timeout: 2) else { return false }
-        app.typeText(address + "\n")
+        // typeText fails the test when no field has keyboard focus, so only type into one. A phone
+        // command can still move focus between the check and the typing (seed 1001, 2026-11-07):
+        // that failure is the harness's, so it is expected and does not fail the run.
+        let typing = app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true"))
+            .firstMatch
+        guard typing.waitForExistence(timeout: 2) else { return false }
+        XCTExpectFailure("focus left the field while typing", options: .nonStrict()) {
+            typing.typeText(url + "\n")
+        }
         return true
     }
 
