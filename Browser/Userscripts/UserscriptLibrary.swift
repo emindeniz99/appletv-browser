@@ -183,7 +183,7 @@ final class UserscriptLibrary {
     /// and each frame checks its own address.
     func injections(for page: URL, isPrivate: Bool) -> [(id: String, injection: UserscriptInjection)] {
         var result: [(String, UserscriptInjection)] = []
-        for record in scripts where record.runs(isPrivateTab: isPrivate) {
+        for record in scripts where record.runs(isPrivateTab: isPrivate && !TestMode.privateTabs) {
             guard let script = load(record) else { continue }
             let matchesPage = script.matcher.matches(page)
             if script.metadata.noframes, !matchesPage { continue }

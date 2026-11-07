@@ -1431,7 +1431,9 @@ final class BrowserViewController: UIViewController {
         }
         let load = { [weak self] in
             guard let self else { return }
-            if let tab = self.currentTab, tab.isStartPage, !tab.isPrivate {
+            if TestMode.privateTabs {
+                self.tabManager.newTab(url: url, isPrivate: true)
+            } else if let tab = self.currentTab, tab.isStartPage, !tab.isPrivate {
                 tab.load(url)
             } else {
                 self.tabManager.newTab(url: url)

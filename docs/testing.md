@@ -197,6 +197,18 @@ ads:
 ... local.appletvbrowser -- -WBPageProbe '(function(){var r=window.ytInitialPlayerResponse;return JSON.stringify({adPlacements:r?typeof r.adPlacements:"n/a",playerAds:r?typeof r.playerAds:"n/a"})})()'
 ```
 
+`-WBPageProbeDelay <seconds>` waits that long after the load before it
+evaluates the probe, for what a page or a userscript adds later (YouTube's
+player, a script at `document-idle` that waits for an element).
+
+`-WBTestPrivate YES` is for checks on the owner's TV that must leave nothing
+behind: every `appletvbrowser://open` page opens in a new private tab,
+userscripts run in private tabs whatever their In Private Tabs switch says,
+and `-WBPageProbe` reads private tabs too (it logs the host and the value,
+nothing else). A relaunch with `--terminate-existing` drops those tabs. The
+userscript corpus ([`userscript-compat.md`](userscript-compat.md)) is run
+this way.
+
 `--terminate-existing` kills the app the way the app switcher does, which
 is what the cookie and session checks need.
 
