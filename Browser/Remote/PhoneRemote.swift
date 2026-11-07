@@ -6,7 +6,8 @@
 //  on and the app is in front, turns the phone's commands into the same pointer, click and scroll
 //  calls the Siri Remote makes, and tells the phone what it may know (RemoteState: never a private
 //  tab, never a field's value). The pairing secret lives in the Keychain; Forget Paired Phones
-//  replaces it.
+//  replaces it. The Page tab is `PhonePage`; the list of a screen's controls, and the remote's
+//  buttons on those screens, are `PhoneScreen`.
 //
 //  Testing: `-WBPhoneRemoteSecret <base64url of 32 bytes>` turns the remote on for that launch
 //  with that secret, not stored (scripts/remote/e2e.mjs, docs/testing.md). With it, and only with
@@ -50,6 +51,7 @@ final class PhoneRemote {
     @ObservationIgnored private var pageMedia: RemoteState.Media?
     @ObservationIgnored private var isReadingPageMedia = false
     @ObservationIgnored private var publishSoon = false
+    @ObservationIgnored private let screen = PhoneScreen()
 
     private init() {
         let arguments = ProcessInfo.processInfo.arguments
@@ -62,6 +64,19 @@ final class PhoneRemote {
         }
         pairing = testPairing ?? PairingKeychain.load() ?? PairingKeychain.makeNew()
         agentAccess = testPairing != nil && Self.isAgentAccessRequested
+        screen.onChange = { [weak self] in self?.schedulePublish() }
+    }
+
+    /// Whether this launch should start the accessibility runtime before the first view: the
+    /// remote is on in Settings, or a test secret turns it on (`AgentInspector`).
+    static var wantsScreenList: Bool {
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-WBPhoneRemoteSecret"), index + 1 < arguments.count,
+            let bytes = Base64URL.decode(arguments[index + 1]), RemotePairing(secret: bytes) != nil
+        {
+            return true
+        }
+        return BrowserSettings.shared.phoneRemote
     }
 
     /// `-WBAgentAccess YES` with a valid `-WBPhoneRemoteSecret`: this launch is for a test agent.
@@ -137,6 +152,8 @@ final class PhoneRemote {
 
     private func start() {
         failed = false
+        // Turned on after launch: panels made from now on list their controls.
+        AgentInspector.startAccessibility()
         Diagnostics.log(
             .remote,
             testPairing == nil
@@ -160,6 +177,7 @@ final class PhoneRemote {
     }
 
     private func stop() {
+        screen.stop()
         server?.stop()
         server = nil
         timer?.invalidate()
@@ -184,6 +202,8 @@ final class PhoneRemote {
             // An agent connects for every command; a toast each time would land in its screenshots.
             if count > phones, !agentAccess { browser?.toast.show(String(localized: "Phone remote connected")) }
             phones = count
+            if count > 0, let browser, !screen.isStarted { screen.start(browser) }
+            if count == 0 { screen.stop() }
             // A new phone needs the whole state at once.
             sent = nil
             publish()
@@ -248,12 +268,66 @@ final class PhoneRemote {
             whenFree(browser, client) { browser in browser.currentTab?.load(favorite.url) }
         case .media(let media):
             control(media, in: browser, client: client)
+        case .button(let button):
+            press(button, in: browser, client: client)
+        case .zoom(let zoom):
+            if let code = PhonePage.zoom(zoom, in: browser) { notice(code, to: client) }
+        case .siteSetting(let setting, let value):
+            if let code = PhonePage.change(setting, to: value, in: browser) { notice(code, to: client) }
+        case .siteAction(let action):
+            PhonePage.perform(action, in: browser) { [weak self] code in
+                if let code { self?.notice(code, to: client) }
+                self?.schedulePublish()
+            }
+        case .control(let id, let index):
+            if let code = screen.press(id: id, index: index) { notice(code, to: client) }
         case .keepAlive:
             break
         case .agent(let request):
             return answer(request, in: browser, client: client)
         }
         schedulePublish()
+    }
+
+    // MARK: Buttons
+
+    /// The Siri Remote's buttons from the phone. Over a page they call what the remote's presses
+    /// call; on other screens Select and Back go through accessibility (`PhoneScreen`). Back never
+    /// leaves the app: over a page it stops at the tab's first page.
+    private func press(_ button: RemoteCommand.Button, in browser: BrowserViewController, client: Int) {
+        switch button {
+        case .back:
+            if browser.presentedViewController == nil, let tab = browser.currentTab {
+                browser.back(in: tab)
+            } else if browser.presentedViewController !== browser.nativePlayer?.controller {
+                PhoneScreen.back(in: browser)
+            } else {
+                // The native player: Back closes it, as the remote's second Back does.
+                browser.dismiss(animated: true)
+            }
+        case .menu:
+            // Play/Pause: opens the menu over the page or the start page, and closes it again.
+            if browser.presentedViewController == nil {
+                browser.handlePlayPause()
+            } else if let menu = browser.menuController, PhoneScreen.top(of: browser) === menu {
+                browser.dismiss(animated: true)
+            }
+        case .home:
+            whenFree(browser, client) { $0.run(.home) }
+        case .select:
+            if canTakePointer(browser) {
+                browser.handleSelectTap()
+            } else if !PhoneScreen.select(in: browser) {
+                notice("nothing-focused", to: client)
+            }
+        }
+        screen.refresh(after: 0.6)
+    }
+
+    /// Something may have changed what is on screen: focus moved, or a remote button went down.
+    func screenMayHaveChanged(after delay: Double = 0.25) {
+        guard phones > 0 else { return }
+        screen.refresh(after: delay)
     }
 
     // MARK: Agent access
@@ -309,8 +383,11 @@ final class PhoneRemote {
         browser.tabManager.tabs.first { $0.id == id && !$0.isPrivate }
     }
 
+    /// Codes that report something done rather than refused.
+    private static let doneNotices: Set<String> = ["cleared", "reset"]
+
     private func notice(_ code: String, to client: Int) {
-        server?.send(["t": "notice", "code": code], to: client)
+        server?.send(["t": "notice", "code": code, "warn": !Self.doneNotices.contains(code)], to: client)
     }
 
     // MARK: Media
@@ -381,6 +458,7 @@ final class PhoneRemote {
     private func tick() {
         guard phones > 0, let browser else { return }
         readPageMedia(browser)
+        screen.checkTop()
         publish()
     }
 
@@ -394,7 +472,8 @@ final class PhoneRemote {
             },
             selected: manager.selectedTab?.id,
             favorites: LibraryStore.shared.favorites.map { ($0.id, $0.title, $0.url) },
-            prompt: entry?.remoteDescription, media: currentMedia(browser))
+            prompt: entry?.remoteDescription, media: currentMedia(browser), site: PhonePage.state(browser),
+            screen: screen.current)
         let now = ProcessInfo.processInfo.systemUptime
         var withoutMedia = state
         withoutMedia.media = sent?.media

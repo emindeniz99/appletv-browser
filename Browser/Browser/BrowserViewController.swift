@@ -730,7 +730,8 @@ final class BrowserViewController: UIViewController {
 
     // MARK: Remote input — presses
 
-    @objc private func handleSelectTap() {
+    /// Also the phone's Select over a page (`PhoneRemote`).
+    @objc func handleSelectTap() {
         guard !isStartPageVisible else { return }
         switch mode {
         case .scroll:
@@ -865,27 +866,9 @@ final class BrowserViewController: UIViewController {
         }
         switch type {
         case .menu:
-            if inPageVideoTab === tab {
-                inPageVideoTab = nil
-                tab.webView?.reachesScreenEdges = false
-                tab.run(PageScripts.unfillVideo)
-                return true
-            }
-            if isStartPageVisible {
-                return tab.resumeFromStartPage()
-            }
-            if mode == .scroll {
-                setMode(.cursor)
-                return true
-            }
-            if mode == .drag {
-                endGrab()
-                return true
-            }
-            if tab.canGoBack || tab.webView?.canGoBack == true {
-                tab.goBack()
-                return true
-            }
+            // On the start page with nothing to go back to, tvOS leaves the app.
+            let handled = back(in: tab)
+            if handled || isStartPageVisible { return handled }
             if tabManager.tabs.count > 1 {
                 tabManager.close(tab)
                 toast.show(String(localized: "Closed Tab"))
@@ -919,6 +902,40 @@ final class BrowserViewController: UIViewController {
         default:
             return false
         }
+    }
+
+    /// Back over a page, up to the tab's first page: what Back on the Siri Remote does before it
+    /// closes the tab, shows the start page or lets tvOS leave the app. The phone's Back stops
+    /// here, so it never leaves the app (owner, 2026-11-07). False when there was nothing to do.
+    @discardableResult
+    func back(in tab: BrowserTab) -> Bool {
+        if isPicking {
+            stopElementPicker()
+            toast.show(String(localized: "Hide an Element stopped"))
+            return true
+        }
+        if inPageVideoTab === tab {
+            inPageVideoTab = nil
+            tab.webView?.reachesScreenEdges = false
+            tab.run(PageScripts.unfillVideo)
+            return true
+        }
+        if isStartPageVisible {
+            return tab.resumeFromStartPage()
+        }
+        if mode == .scroll {
+            setMode(.cursor)
+            return true
+        }
+        if mode == .drag {
+            endGrab()
+            return true
+        }
+        if tab.canGoBack || tab.webView?.canGoBack == true {
+            tab.goBack()
+            return true
+        }
+        return false
     }
 
     /// Select came up. Its tap fires around now; if no click has started a moment later (a hold,
@@ -1435,8 +1452,11 @@ final class BrowserViewController: UIViewController {
                 self?.dismiss(animated: true) { self?.run(action) }
             },
             onDismiss: { [weak self] in self?.dismiss(animated: true) })
-        presentPanel(menu, animated: true)
+        menuController = presentPanel(menu, animated: true)
     }
+
+    /// The menu while it is on screen (the phone's Menu button closes it, as Play/Pause does).
+    private(set) weak var menuController: UIViewController?
 
     /// The menu's tab thumbnails (`RecentTabs`).
     private func recentMenuTabs() -> [MenuTab] {
@@ -1680,17 +1700,7 @@ final class BrowserViewController: UIViewController {
                 SiteSettingsView(
                     site: site, url: url, isPrivate: tab.isPrivate, page: page,
                     dismiss: { [weak self, weak tab] changed in
-                        self?.dismiss(animated: true) {
-                            guard let self else { return }
-                            // Other tabs of the site take a new agent or Dark Pages at once too.
-                            for other in self.tabManager.tabs where other !== tab { other.applySiteSettings() }
-                            guard let tab else { return }
-                            if !tab.applySiteSettings(), changed {
-                                tab.resetBlockedCount()
-                                tab.reload()
-                            }
-                            self.syncContent()
-                        }
+                        self?.dismiss(animated: true) { self?.applySiteSettings(to: tab, reload: changed) }
                     }))
         case .nextTab:
             tabManager.selectNext(offset: 1)
@@ -1723,9 +1733,22 @@ final class BrowserViewController: UIViewController {
             on ? String(localized: "Dark Pages On for \(site)") : String(localized: "Dark Pages Off for \(site)"))
     }
 
+    /// After This Site's choices changed (the panel closing, or the phone's Page tab): every tab
+    /// takes a new agent or Dark Pages at once, and `tab`, the page they were made over, reloads
+    /// when `reload` says a change needs it and the new agent did not already reload it.
+    func applySiteSettings(to tab: BrowserTab?, reload: Bool) {
+        for other in tabManager.tabs where other !== tab { other.applySiteSettings() }
+        guard let tab else { return }
+        if !tab.applySiteSettings(), reload {
+            tab.resetBlockedCount()
+            tab.reload()
+        }
+        syncContent()
+    }
+
     /// This Site > Fit to Width: zooms the page so its content fills the screen's width
     /// (`FitToWidth.zoom`), and keeps the zoom for the site like Zoom In and Out do.
-    private func fitToWidth(_ tab: BrowserTab) {
+    func fitToWidth(_ tab: BrowserTab) {
         Task {
             guard let layout = await tab.measureLayout(), let fit = FitToWidth.zoom(for: layout) else {
                 toast.show(String(localized: "This page already fills the screen's width."))
