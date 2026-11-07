@@ -39,7 +39,7 @@ echo "build: $(cat "$app/build-info.json")"
 
 pids() {
     xcrun devicectl device info processes --device "$udid" 2>/dev/null \
-        | awk '/Browser\.app\/Browser$/ { print $1 }'
+        | awk '/Browser\.app\/Browser[[:space:]]*$/ { print $1 }'  # devicectl pads lines with spaces
 }
 for pid in $(pids); do
     xcrun devicectl device process terminate --device "$udid" --pid "$pid" >/dev/null 2>&1 || true
