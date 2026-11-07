@@ -83,8 +83,6 @@ struct SettingsView: View {
                     Toggle("Dark Pages", isOn: $settings.darkPages)
                     Toggle("Open Pop-ups in New Tabs", isOn: $settings.openPopupsInNewTab)
                     Toggle("Restore Tabs on Launch", isOn: $settings.restoreTabs)
-                    Toggle("Sync Bookmarks with iCloud", isOn: $settings.iCloudSync)
-                        .onChange(of: settings.iCloudSync) { _, on in if on { library.syncWithCloud() } }
                     ChoiceRow(
                         "Default Page Zoom", selection: $settings.defaultZoom,
                         choices: zooms.map { ("\(Int(($0 * 100).rounded()))%", $0) })
