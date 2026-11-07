@@ -3,13 +3,14 @@
 //  blocklist-builder
 //
 //  Fetches the default filter lists and both catalogs, converts each group of lists into WebKit
-//  content rule list JSON with ConverterTool, and writes the files the app bundles:
-//  blocklist-<group>.json, blocklist-catalog-*.json and blocklist-manifest.json. Run it through
-//  build.sh, which builds the pinned ConverterTool first.
+//  content rule list JSON with SafariConverterLib (linked through BrowserBlocking, the converter
+//  the app runs on the TV), and writes the files the app bundles: blocklist-<group>.json,
+//  blocklist-catalog-*.json and blocklist-manifest.json. Run it through build.sh.
 //
-//  usage: blocklist-builder --converter <ConverterTool> --converter-label <text> --output <dir> --work <dir>
+//  usage: blocklist-builder --converter-label <text> --output <dir> --work <dir>
 //
 
+import BrowserBlocking
 import BrowserCore
 import Foundation
 
@@ -40,40 +41,18 @@ func fetch(_ url: URL, maxBytes: Int) async throws -> (data: Data, response: HTT
     return (data, http)
 }
 
-struct Conversion {
-    var json: String
-    var rules: Int
-    var discarded: Int
-    var errors: Int
-}
-
-/// Runs ConverterTool on `input` and reads its result from standard output.
-func convert(_ input: URL, converter: String) throws -> Conversion {
-    let process = Process()
-    process.executableURL = URL(fileURLWithPath: converter)
-    process.arguments = ["convert", "--safari-version", "26", "--input-path", input.path]
-    let output = Pipe()
-    process.standardOutput = output
-    process.standardError = FileHandle.nullDevice
-    try process.run()
-    let data = output.fileHandleForReading.readDataToEndOfFile()
-    process.waitUntilExit()
-    guard process.terminationStatus == 0,
-        let result = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-        let json = result["safariRulesJSON"] as? String, let rules = result["safariRulesCount"] as? Int
-    else { throw Failure("ConverterTool failed on \(input.lastPathComponent) (\(process.terminationStatus))") }
-    // The JSON must be what WebKit expects: an array with the stated number of rules.
-    guard let array = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [Any], array.count == rules else {
-        throw Failure("ConverterTool output for \(input.lastPathComponent) is not an array of \(rules) rules")
-    }
-    return Conversion(
-        json: json, rules: rules, discarded: result["discardedSafariRules"] as? Int ?? 0,
-        errors: result["errorsCount"] as? Int ?? 0)
+/// Converts `text` as the app does on the TV, and checks the JSON is what WebKit expects: an
+/// array with the stated number of rules.
+func convert(_ text: String, label: String) async throws -> ConvertedRules {
+    let result = try await SafariListConverter().convert(text)
+    guard let array = try JSONSerialization.jsonObject(with: Data(result.json.utf8)) as? [Any],
+        array.count == result.rules
+    else { throw Failure("the converter's output for \(label) is not an array of \(result.rules) rules") }
+    return result
 }
 
 func megabytes(_ bytes: Int) -> String { String(format: "%.1f MB", Double(bytes) / 1_048_576) }
 
-let converter = try argument("--converter")
 let converterLabel = try argument("--converter-label")
 let output = URL(fileURLWithPath: try argument("--output"), isDirectory: true)
 let work = URL(fileURLWithPath: try argument("--work"), isDirectory: true)
@@ -113,9 +92,8 @@ for list in BlocklistCatalog.defaults {
         return text
     }
     texts[list.id] = text
-    let file = work.appendingPathComponent("\(list.id).txt")
-    try text.write(to: file, atomically: true, encoding: .utf8)
-    let alone = try convert(file, converter: converter)
+    try text.write(to: work.appendingPathComponent("\(list.id).txt"), atomically: true, encoding: .utf8)
+    let alone = try await convert(text, label: list.id)
     sources.append(
         .init(
             id: list.id, title: list.title, url: list.url, fetched: now,
@@ -132,10 +110,9 @@ let counts = Dictionary(uniqueKeysWithValues: sources.map { ($0.id, $0.converted
 let groups = BlocklistGrouping.groups(for: BlocklistCatalog.defaults.map { ($0, counts[$0.id] ?? 0) })
 var manifestGroups: [BlocklistManifest.Group] = []
 for group in groups {
-    let input = work.appendingPathComponent("group-\(group.name).txt")
-    try group.listIDs.compactMap { texts[$0] }.joined(separator: "\n").write(
-        to: input, atomically: true, encoding: .utf8)
-    let result = try convert(input, converter: converter)
+    let text = group.listIDs.compactMap { texts[$0] }.joined(separator: "\n")
+    try text.write(to: work.appendingPathComponent("group-\(group.name).txt"), atomically: true, encoding: .utf8)
+    let result = try await convert(text, label: "group \(group.name)")
     guard result.rules <= BlocklistGrouping.ruleLimit else {
         throw Failure("group \(group.name) has \(result.rules) rules, over WebKit's limit")
     }

@@ -10,9 +10,8 @@
 import Foundation
 
 /// Turns the filter text of one group (lists joined, conditions and includes applied) into the
-/// JSON WebKit compiles. The engine that does it on the device is the owner's call (2026-11-07):
-/// SafariConverterLib as a package, or a converter of our own. Until then the app has none, and
-/// only the groups built into it can block.
+/// JSON WebKit compiles. On the TV and in the build it is SafariConverterLib
+/// (`SafariListConverter` in BrowserBlocking, the owner's option A of 2026-11-07).
 public protocol ListConverter: Sendable {
     func convert(_ text: String) async throws -> ConvertedRules
 }
@@ -20,10 +19,16 @@ public protocol ListConverter: Sendable {
 public struct ConvertedRules: Equatable, Sendable {
     public var json: String
     public var rules: Int
+    /// Rules past WebKit's limit, left out.
+    public var discarded: Int
+    /// Lines the converter could not read or translate.
+    public var errors: Int
 
-    public init(json: String, rules: Int) {
+    public init(json: String, rules: Int, discarded: Int = 0, errors: Int = 0) {
         self.json = json
         self.rules = rules
+        self.discarded = discarded
+        self.errors = errors
     }
 }
 

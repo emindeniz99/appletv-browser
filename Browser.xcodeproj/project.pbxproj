@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		5C1D7E2A9B3F4A6C8D0E1F21 /* BrowserStore in Frameworks */ = {isa = PBXBuildFile; productRef = 5C1D7E2A9B3F4A6C8D0E1F22 /* BrowserStore */; };
+		7B2E9C41D3A85F6E1C0B4A31 /* BrowserBlocking in Frameworks */ = {isa = PBXBuildFile; productRef = 7B2E9C41D3A85F6E1C0B4A32 /* BrowserBlocking */; };
 		BA4F007B416760DB2FC7A039 /* BrowserCore in Frameworks */ = {isa = PBXBuildFile; productRef = A2839A20BF1470D74B89976E /* BrowserCore */; };
 		BB0ED3AB4C613944A9AEE7A8 /* BrowserCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9A30EC32F7417A40732A2C36 /* BrowserCore */; };
 /* End PBXBuildFile section */
@@ -96,6 +97,7 @@
 			files = (
 				BA4F007B416760DB2FC7A039 /* BrowserCore in Frameworks */,
 				5C1D7E2A9B3F4A6C8D0E1F21 /* BrowserStore in Frameworks */,
+				7B2E9C41D3A85F6E1C0B4A31 /* BrowserBlocking in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -187,6 +189,7 @@
 			packageProductDependencies = (
 				A2839A20BF1470D74B89976E /* BrowserCore */,
 				5C1D7E2A9B3F4A6C8D0E1F22 /* BrowserStore */,
+				7B2E9C41D3A85F6E1C0B4A32 /* BrowserBlocking */,
 			);
 			productName = Browser;
 			productReference = 6E4D251D8ED5A9F1E05F3C33 /* Browser.app */;
@@ -655,6 +658,10 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		7B2E9C41D3A85F6E1C0B4A32 /* BrowserBlocking */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = BrowserBlocking;
+		};
 		5C1D7E2A9B3F4A6C8D0E1F22 /* BrowserStore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = BrowserStore;

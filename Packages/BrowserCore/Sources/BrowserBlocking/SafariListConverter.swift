@@ -1,0 +1,37 @@
+//
+//  SafariListConverter.swift
+//  BrowserBlocking
+//
+//  The block list converter on the TV: AdGuard's SafariConverterLib, linked at the commit the
+//  build used to run as ConverterTool (v4.3.1). The block list builder (scripts/blocklists) calls
+//  this same code, so a group converted on the TV is the group the build would make from the
+//  same text. Audit: docs/audits/2026-11-07-safariconverterlib.md.
+//
+
+import BrowserCore
+import ContentBlockerConverter
+import Foundation
+
+public struct SafariListConverter: ListConverter {
+    /// The Safari version the rules are written for: the tvOS 26 floor's WebKit. ConverterTool
+    /// was run with `--safari-version 26`; the library's own default is Safari 13.
+    public static let safariVersion: Double = 26
+
+    public init() {}
+
+    /// Converts on a thread with a large stack (see `LargeStack`), off the caller's.
+    public func convert(_ text: String) async throws -> ConvertedRules {
+        try await LargeStack.run { Self.convertNow(text) }
+    }
+
+    /// What `ConverterTool convert --safari-version 26` does with a file of `text`, without the
+    /// lines `ConverterInput` drops. Runs on the calling thread.
+    public static func convertNow(_ text: String) -> ConvertedRules {
+        let result = ContentBlockerConverter().convertArray(
+            rules: ConverterInput.lines(from: text), safariVersion: SafariVersion(safariVersion),
+            advancedBlocking: false, maxJsonSizeBytes: nil)
+        return ConvertedRules(
+            json: result.safariRulesJSON, rules: result.safariRulesCount, discarded: result.discardedSafariRules,
+            errors: result.errorsCount)
+    }
+}
