@@ -22,8 +22,9 @@ public enum DefaultsBudget {
     /// about 225 bytes, so 1,500 fit.
     public static let bookmarks = Share(maxItems: 1_500, maxBytes: 328 * 1024, maxItemBytes: 2 * 1024)
     /// The tabs kept in case tvOS empties Caches (`FallbackSession`): the selected tab and the
-    /// 20 opened most recently, address and title only. A typical tab takes about 130 bytes.
-    public static let fallbackSession = Share(maxItems: 21, maxBytes: 16 * 1024, maxItemBytes: 4 * 1024)
+    /// 20 opened most recently, address and title only. A typical tab takes about 130 bytes, so
+    /// 21 take about 3 KB; the rest of the share is for long addresses.
+    public static let fallbackSession = Share(maxItems: 21, maxBytes: 8 * 1024, maxItemBytes: 4 * 1024)
     /// Per-site zoom, most recently set first. A host name is at most 253 characters.
     public static let siteZooms = Share(maxItems: 200, maxBytes: 16 * 1024, maxItemBytes: 320)
 
@@ -39,10 +40,17 @@ public enum DefaultsBudget {
     /// Sites whose addresses keep their tracking parameters (`TrackingParameterSites`).
     public static let trackingParameterSites = Share(maxItems: 100, maxBytes: 4 * 1024, maxItemBytes: 256)
 
+    /// Installed userscripts and extensions (`InstalledUserscript`, `InstalledExtension`): name,
+    /// version, where from, digests and switches, about 350 bytes each. Their code lives in files.
+    public static let addOns = Share(maxItems: 12, maxBytes: 5 * 1024, maxItemBytes: 1024)
+    /// Per-site CSS and the elements hidden with the element picker (`SiteStyleRules`), newest
+    /// first. A hidden element ("example.com", a selector) takes about 80 bytes.
+    public static let siteRules = Share(maxItems: 60, maxBytes: 3 * 1024, maxItemBytes: 512)
+
     /// Every share; with `settingsRoom` they add up to at most `total`.
     public static let shares = [
         bookmarks, fallbackSession, siteZooms, blockingOffSites, blocklistState, cookieBannerOffSites,
-        trackingParameterSites,
+        trackingParameterSites, addOns, siteRules,
     ]
 
     public struct Share: Sendable {

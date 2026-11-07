@@ -28,6 +28,9 @@ protocol BrowserTabDelegate: AnyObject {
     func tab(_ tab: BrowserTab, showsNotice message: String)
     /// The page's audio or video started, stopped or moved (`media`).
     func tabMediaDidChange(_ tab: BrowserTab)
+    /// The tab was about to open a userscript (`.user.js`) or an extension (`.crx`, `.xpi`); the
+    /// install sheet shows instead.
+    func tab(_ tab: BrowserTab, requestsInstallOf url: URL)
 }
 
 @Observable
@@ -551,6 +554,19 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     ) -> Bool {
         guard let target = request.url else { return true }
         guard NavigationPolicy.allows(target) else { return false }
+        // A userscript or an extension (.crx, .xpi) opens the install sheet, whether typed, sent
+        // from the phone or clicked.
+        // Nothing is fetched or run until the user confirms there.
+        if destination != .subframe, request.httpMethod ?? "GET" == "GET",
+            UserscriptAddress.isInstallable(target) || ExtensionAddress.opensInstallSheet(target)
+        {
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.showPageAfterIntercept()
+                self.delegate?.tab(self, requestsInstallOf: target)
+            }
+            return false
+        }
         // A link the user clicked opens without its tracking parameters. Only clicks: a redirect
         // or a script that put them back would otherwise go round in a loop.
         if destination == .mainFrame, kind == .linkActivated, request.httpMethod ?? "GET" == "GET" {
@@ -663,6 +679,22 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         typedInput = nil
         lastError = nsError.localizedDescription
         delegate?.tabDidUpdate(self)
+    }
+
+    /// A load that did not happen (a userscript's address, which opens the install sheet): the
+    /// tab shows the page it had, or the start page when it had none.
+    private func showPageAfterIntercept() {
+        if let current = webView?.url, let scheme = current.scheme?.lowercased(), scheme == "http" || scheme == "https"
+        {
+            url = current
+            syncFromEngine()
+        } else {
+            url = nil
+            pendingURL = nil
+            title = ""
+            resetProgress()
+            delegate?.tabDidUpdate(self)
+        }
     }
 
     /// Starts the count again, as when blocking is turned off or on for the site.

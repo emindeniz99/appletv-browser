@@ -53,11 +53,15 @@ Only a class that passes adopts its protocol.
   default store, whose site storage does not survive a relaunch on the TV),
   `_WKContentRuleListAction` (no blocked counter),
   `WKContentWorld` (click and fill scripts run in the page world, no
-  scripts in frames), `WKSnapshotConfiguration` (no tab thumbnails).
+  scripts in frames), `WKSnapshotConfiguration` (no tab thumbnails), the
+  configuration's URL scheme handlers and `WKURLSchemeTaskImpl` (no
+  extensions).
 - Optional protocol members (`pauseAllMediaPlaybackWithCompletionHandler:`,
   per-frame `evaluateJavaScript`, `setWebsiteDataStore:`,
-  `nonPersistentDataStore`, `defaultClientWorld`) are not part of the
-  check; each call site asks for them and does without.
+  `nonPersistentDataStore`, `defaultClientWorld`, `worldWithName:`) are not
+  part of the check; each call site asks for them and does without (without
+  `worldWithName:`, userscripts that need their own world and extensions do
+  not run).
 
 Each failure writes one `engine` line to the diagnostics log naming the
 class, the protocol, the missing selectors and what was turned off.
@@ -75,7 +79,8 @@ with the selector spelled out:
 | `WebKitUserScript` | `WKUserScript` | scripts at document start |
 | `WebKitWebsiteDataStore` | `WKWebsiteDataStore` | default and non-persistent stores, clearing data |
 | `WebKitHTTPCookieStore` | `WKHTTPCookieStore` | the tab's cookies for the native video player |
-| `WebKitContentWorld` | `WKContentWorld` | the page world, for scripts run in one frame |
+| `WebKitContentWorld` | `WKContentWorld` | the page world, for scripts run in one frame; named worlds for userscripts and extensions |
+| `WebKitURLSchemeHandlers`, `WebKitURLSchemeTask`, `WebKitURLSchemeHandler` | `WKWebViewConfiguration`'s `setURLSchemeHandler:forURLScheme:`, `WKURLSchemeTaskImpl` (`WKURLSchemeTask`), `WKURLSchemeHandler` | extensions' `wbext:` files |
 | `WebKitContentRuleListStore`, `WebKitContentRuleList` | `WKContentRuleListStore`, `WKContentRuleList` | compiling the block lists |
 | `WebKitContentRuleListCache` | `WKContentRuleListStore` | looking up, listing and removing compiled lists |
 | `WebKitWebsiteDataStoreConfiguration`, `WebKitWebsiteDataStoreWithConfiguration` | `_WKWebsiteDataStoreConfiguration`, `-[WKWebsiteDataStore _initWithConfiguration:]` (private) | the persistent store with site storage in Caches |
@@ -749,6 +754,225 @@ the URL just counted from a list that has not reported it yet counts as the
 same load (`BlockedLoadCounter`). If WebKit stops calling the method, the
 counter stays hidden. On the TV: `/trackers` 2, the BBC front page 23, a
 YouTube watch page 11, which still played in the native player.
+
+## Userscripts and extensions
+
+WebKit's own `WKWebExtension` and `WKWebExtensionController` are compiled
+out of tvOS: the classes exist, and `[WKWebExtensionController new]`
+returns nil. So the browser hosts userscripts and a small subset of
+extensions itself, on the same user scripts, content worlds and message
+handlers as its own page scripts. Code is in `Browser/Userscripts`,
+`Browser/Extensions` and the pure parts in BrowserCore (`Userscript*`,
+`Extension*`, `SiteStyleRules`, `ElementPicker`). Kagi's Orion does the same
+on WebKit (it reimplements the WebExtensions APIs and says about 70% of
+them work); it publishes nothing on how, so none of this comes from it.
+
+### When add-on scripts go in
+
+`PageAddOns.scripts(for:isPrivate:log:)` decides a page's scripts at each
+main-frame navigation, before its first request, together with the
+advanced block-list rules (`BrowserWebView.applyPageScripts`): WebKit can
+only remove all user scripts, so the base ones go back first. Each script
+names its world and is never moved to another:
+
+| What | World | Handler |
+| --- | --- | --- |
+| Advanced rules: scriptlets | page | none |
+| Advanced rules: CSS, extended CSS; the user's site CSS and hidden elements | WebKit's default client world | none |
+| Userscript with `@grant none` (or no `@grant`) | page | none |
+| Userscript with `@grant unsafeWindow` | page | `__wbUS_<launch token>_<id>`, page world |
+| Any other userscript | `wb-userscript-<id>` | `__wbUS_<launch token>_<id>`, that world only |
+| Extension content scripts | `wb-extension-<id>` (or the page for MV3 `world: "MAIN"`) | `__wbExt_<launch token>_<id>`, that world only |
+| Extension background page | its own hidden web view | `__wbExtBg`, its page only |
+
+The browser's own isolated scripts (click, fill, the sign-in form's origin
+binding, Send Enter, the cookie banner, stream and media scripts) live in
+the default client world, which no userscript or extension is given; their
+handlers are added only there or in the page world as before. A WebKit
+without `+[WKContentWorld worldWithName:]` runs no script that needs its
+own world. Settings changes reach pages from their next load
+(`.addOnsDidChange`).
+
+### Userscripts
+
+The metadata block is read as Greasemonkey and Tampermonkey read it
+(`UserscriptMetadata`): `@name` (and `@name:<lang>` for the first preferred
+language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
+`@exclude-match`, `@run-at`, `@grant`, `@require`, `@resource` (listed,
+not fetched), `@connect`, `@noframes`, `@updateURL`, `@downloadURL`.
+
+- **Patterns** (`UserscriptMatching`). `@match` and `@exclude-match` are
+  Chrome match patterns: scheme `*` is http and https, a host `*.x.com`
+  covers `x.com` and its subdomains and nothing that only ends in it, a
+  pattern without a port matches any port, the path is matched against
+  path and query, never the fragment. `@include` and `@exclude` are
+  Greasemonkey globs (`*` anything, `.tld` a top-level domain such as `com`
+  or `co.uk`, case-insensitive) or `/regular expressions/`. No `@match` or
+  `@include` means every page; patterns that are all invalid mean none, and
+  the sheet lists the invalid ones. Each pattern becomes one regular
+  expression that runs the same in Swift and JavaScript: Swift decides for
+  the main frame, and each subframe checks its own address with the same
+  expressions, since WebKit injects into every frame or only the main one.
+- **Timing.** `document-start` is `AtDocumentStart`; `document-end` and
+  `document-idle` are `AtDocumentEnd`, idle one turn of the event loop
+  later. `@noframes` is main frame only. `context-menu` never runs.
+- **Code.** The `@require` files and the script run inside one function
+  that takes the granted names as parameters, with `this` and
+  `unsafeWindow` the window of the script's world. A thrown error is logged
+  to the diagnostics log through the handler (`Userscript <name> stopped
+  with an error`).
+- **GM API** (`UserscriptRuntime`): `GM_getValue`, `GM_setValue`,
+  `GM_deleteValue`, `GM_listValues`, `GM_addValueChangeListener` (changes
+  in the same frame), `GM_addStyle`, `GM_addElement`, `GM_xmlhttpRequest`,
+  `GM_info`, `GM_log`, and the `GM.*` promise forms. `GM_registerMenuCommand`
+  does nothing (no menu); `GM_getResourceURL` and `GM_getResourceText` give
+  empty strings. Any other granted function (`GM_openInTab`,
+  `GM_setClipboard`, `GM_download`, `GM_notification`, `GM_cookie`…) throws
+  "… is not supported by this browser", and the install sheet says so.
+- **Storage.** The API is synchronous, so the script starts with a copy of
+  its values taken when the page began to load; a write changes that copy
+  at once and goes to the store by message. Two frames of one page start
+  from the same copy. Values stay within `ScriptStorageBudget` (256 KB,
+  64 KB a value, 500 keys), checked in the page and again in the app.
+- **`GM_xmlhttpRequest`** goes through the app (`UserscriptHost`): only to
+  the `@connect` hosts (a domain covers its subdomains, `self` is the
+  page's host, `*` any host), redirects checked against the same list, from
+  an ephemeral session without cookies, with the tab's user agent, at most
+  5 MB back. Methods are GET, HEAD, POST, PUT, DELETE, PATCH, OPTIONS;
+  `Cookie`, `Host`, `Content-Length`, `Sec-*` and `Proxy-*` headers from the
+  script are dropped. `responseType` `json`, `arraybuffer`, `blob` and
+  `document` work; a request body other than a string is sent as JSON.
+- **Installing.** A main-frame load of a `.user.js` address is cancelled
+  and the install sheet opens (one at a time; the same address again within
+  10 s of closing it is ignored), whether typed, clicked or sent from the
+  phone remote; an `appletvbrowser://open` link to one opens the sheet
+  without a tab. The sheet's rows all take focus, so the remote can scroll
+  to every one; a pattern list shows its first eight. The sheet fetches the script and its `@require` files
+  (https, or http on the script's own host) and shows the patterns, timing,
+  frames, world, grants, `@connect` hosts, size and SHA-256. `@require`
+  addresses with `#sha256=` must match. Updates are only by Check for
+  Updates: `@updateURL` (or `@downloadURL`, or the install address) is read,
+  and a newer `@version` (Greasemonkey's comparison) shows the sheet again.
+- **Built in.** AdGuard Popup Blocker 2.5.117, off by default. It grants
+  `unsafeWindow`, so it runs among the page's scripts in every frame. On a
+  window asked for without any event it does nothing, and the browser's own
+  gate blocks it; it stops windows a click on the document or `body` opens
+  (click hijacking), which the gate lets through because they follow a
+  click. Checked in the simulator with `/popups?hijack=1`: its notice showed
+  and `window.open` returned its stand-in window; `/popups` still opened
+  one tab per click. AdGuard Extra is listed and installed from AdGuard's
+  server (see [`SOURCES.md`](SOURCES.md)).
+
+### Extensions
+
+For extensions that are mostly content scripts. Install from a `.crx` or
+`.xpi` address (the sheet opens like a userscript's) or a `.crx`, `.xpi` or
+`.zip` address in Settings > Extensions.
+
+- **Archive** (`ExtensionArchive`). A CRX2 or CRX3 header is skipped (the
+  signature is not checked); the ZIP is read from its central directory,
+  stored and deflated entries only (`compression_decode_buffer`, raw
+  DEFLATE), each checked against its CRC-32. A path with `..`, a leading
+  `/`, a backslash or NUL refuses the whole file, as does more than 64 MB
+  unpacked or 4,000 files. The downloaded file is kept and hashed at each
+  launch's first use; the files live in memory while it runs.
+- **Manifest** (`ExtensionManifest`), MV2 and MV3: `content_scripts`
+  (`matches`, `exclude_matches`, `include_globs`, `exclude_globs`, `js`,
+  `css`, `run_at`, `all_frames`, `world`), `background` (`scripts`, `page`,
+  `service_worker`), `web_accessible_resources` (MV2 strings, MV3 objects
+  with `matches`), `default_locale` with `_locales/<locale>/messages.json`
+  (`__MSG_name__`, placeholders, the user's first language then the
+  default), `permissions` and `host_permissions`.
+- **Content scripts.** The shim goes first in the extension's world, then
+  each entry's CSS (a style element at document start) and each file as its
+  own user script. A file starts with a guard that throws in a frame the
+  entry does not cover, so its top-level declarations keep their meaning (a
+  leading `"use strict"` stays first). `document_idle` runs at document end.
+  `match_about_blank` is ignored.
+- **The shim** (`ExtensionRuntime.shim`), on `chrome` (and `browser` for a
+  Firefox build): `runtime.id`, `getURL`, `getManifest`, `sendMessage` (to
+  the background), `onMessage`, `lastError`, `onInstalled` (`install` once),
+  `onStartup` (once a launch); `storage.local` and `storage.sync` (both on
+  the TV, in the store in Caches, separate areas) with `get` and its
+  defaults object, `set`, `remove`, `clear`, `getBytesInUse` and
+  `onChanged` everywhere the extension runs; `storage.session` in memory;
+  `i18n.getMessage`, `getUILanguage`; in the background, `tabs.query`
+  (`active`, `currentWindow`, `url`), `tabs.get`, `tabs.sendMessage` (to
+  every frame of the tab that has the extension, or `frameId` or
+  `documentId`; the first answer wins) and `alarms` (timers in the page);
+  `extension.getURL`. Calls take a callback or return a promise.
+  `browserAction`, `action`, `pageAction`, `commands`, `contextMenus`,
+  `menus`, `permissions` and `fontSettings` calls do nothing (callbacks get
+  nothing, `permissions.contains` true). Forty other namespaces
+  (`webRequest`, `declarativeNetRequest`, `notifications`, `cookies`,
+  `scripting`, `windows`…) throw "… is not supported by this browser"; the
+  other `tabs` methods (`create`, `executeScript`…) fail through `lastError`
+  or a rejected promise. Unknown names stay undefined, so feature detection
+  works. `runtime.connect` (ports) is not supported. The install sheet lists
+  the permissions as works, does nothing or not supported, and the
+  namespaces the code calls that would throw.
+- **Background page** (`ExtensionBackground`): a hidden, one-point,
+  transparent web view in the window (WebKit throttles one outside a
+  window) with a non-persistent data store. It loads `wbext://<id>/` plus
+  the manifest's page, or a page the browser makes for MV2 scripts or the
+  MV3 service worker (run as a page script, a module one as a module; no
+  `importScripts`). It starts at the first message from a content script,
+  waits for `load` before taking messages, and stops after five minutes
+  without one, persistent or not, so state kept only in memory is lost.
+  Its `fetch` of an http(s) address within the host permissions goes
+  through the app without cookies, as an extension's would skip CORS in
+  Chrome; anything else is WebKit's own.
+- **`wbext:`** (`ExtensionSchemeHandler`, a `WKURLSchemeHandler` through
+  the bridge, checked by BridgeCheck as `WebKitURLSchemeHandlers` on
+  `WKWebViewConfiguration` and `WebKitURLSchemeTask` on
+  `WKURLSchemeTaskImpl`). A background page's handler serves its own
+  extension's files only. Every tab has the shared handler, which serves
+  only what an extension lists as web-accessible (MV3: to the pages its
+  entry names), and 403 otherwise.
+- **Senders.** Tabs are numbered from 1 (`ExtensionHost.tabID`); the top
+  frame is frame 0 and each other frame that says hello gets the next
+  number; `documentId` is a random token per frame. The numbers last until
+  the page commits a new document.
+
+Proved with Dark Reader 4.9.135, the unchanged Chrome MV2 release: in the
+simulator and on the Apple TV it installed (850 KB, 2 content scripts, a
+background page, `alarms`/`storage`/`tabs` working, `fontSettings` doing
+nothing) and turned `/article` and the test pages dark. Not provided for it: its popup and
+options pages (there is no toolbar), its keyboard shortcuts and context
+menu, and re-injection into tabs open before the install
+(`tabs.executeScript`): those tabs darken on their next load. What it
+stores lives in the store in Caches.
+
+### Hide an Element
+
+This Site > Hide an Element (the menu's LIBRARY and PAGE rows already have
+eight buttons each) starts the picker: the element under the pointer gets
+a red outline, Up selects its parent (never `body`), Down goes back toward
+the element first pointed at, a click asks, Menu stops. The scripts
+(`ElementPicker`) run in the client world, so the page cannot read or steer
+the selection. The selector is the shortest path from the element up that
+matches only it, at most six parts, using an id or classes unless they look
+generated (four digits in a row, hashes, `css-`/`sc-` prefixes), else
+`:nth-of-type`. An element inside a frame counts as its frame. The rule
+(`site##selector`) joins the site CSS (`SiteStyleRules`, 3 KB in
+`UserDefaults`), applies to the site and its subdomains in normal and
+private tabs, and is injected as `selector { display: none !important; }`
+from the next load and at once on the page. This Site shows the count and
+Show Hidden Elements Again; Settings > Userscripts lists every rule. The
+picker starts over only when the pointer reaches another element: its own
+outline is a DOM change that makes the browser check the pointer again, and
+on the TV that first undid every Up.
+
+### Checked on the Apple TV
+
+Release build `66212df`, tvOS 27.2, 2026-11-07, test server on the Mac's LAN
+address: the sample userscript installed from its address through the sheet
+and its page logged `us=top-world-isolated`, `bridge-hidden`, `lib-ok`,
+`xhr-200-true` and `xhr-other-refused`, the same for the frame; AdGuard
+Popup Blocker, switched on in Settings, stopped `/popups?hijack=1`'s window
+(`popups-hijack-returned=object`, its notice shown) with Dark Reader on;
+Dark Reader turned `/article` dark; Hide an Element hid a paragraph after
+the confirmation. Everything was deleted afterwards.
 
 ## Video
 

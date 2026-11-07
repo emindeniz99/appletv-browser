@@ -109,6 +109,26 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.adBlocking")
                     Toggle("Answer Cookie Banners", isOn: $settings.answerCookieBanners)
                         .accessibilityIdentifier("settings.answerCookieBanners")
+                    NavigationLink {
+                        UserscriptsView(library: UserscriptLibrary.shared)
+                    } label: {
+                        HStack {
+                            Text("Userscripts")
+                            Spacer()
+                            Text(userscriptsValue).foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityIdentifier("settings.userscripts")
+                    NavigationLink {
+                        ExtensionsView(library: ExtensionLibrary.shared)
+                    } label: {
+                        HStack {
+                            Text("Extensions")
+                            Spacer()
+                            Text(extensionsValue).foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityIdentifier("settings.extensions")
                     Toggle("Dark Pages", isOn: $settings.darkPages)
                         .accessibilityIdentifier("settings.darkPages")
                     Toggle("Open Pop-ups in New Tabs", isOn: $settings.openPopupsInNewTab)
@@ -248,6 +268,16 @@ struct SettingsView: View {
             .environment(choiceStepper)
             .task { logBytes = await Diagnostics.size() }
         }
+    }
+
+    private var userscriptsValue: String {
+        let on = UserscriptLibrary.shared.scripts.filter(\.isEnabled).count
+        return on == 0 ? String(localized: "Off") : String(localized: "\(on) On")
+    }
+
+    private var extensionsValue: String {
+        let on = ExtensionLibrary.shared.extensions.filter(\.isEnabled).count
+        return on == 0 ? String(localized: "Off") : String(localized: "\(on) On")
     }
 
     private var adBlockingValue: String {

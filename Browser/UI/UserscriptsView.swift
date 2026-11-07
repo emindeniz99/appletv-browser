@@ -1,0 +1,247 @@
+//
+//  UserscriptsView.swift
+//  Browser
+//
+//  Settings > Userscripts: the built-in scripts' switches, the installed scripts (on or off, in
+//  private tabs or not, size, digest, Check for Updates, Delete), installing from an address or
+//  from the curated list, and the user's own CSS and hidden elements per site.
+//
+
+import BrowserCore
+import SwiftUI
+
+struct UserscriptsView: View {
+    @Bindable var library: UserscriptLibrary
+    @State private var address = ""
+    @State private var siteRules = PageAddOns.siteRules
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(library.scripts.filter(\.isBuiltIn)) { script in
+                    Toggle(
+                        script.name,
+                        isOn: Binding(get: { script.isEnabled }, set: { library.setEnabled($0, for: script.id) }))
+                    NavigationLink("About \(script.name)") { UserscriptDetailView(library: library, id: script.id) }
+                }
+            } header: {
+                Text("Built In")
+            } footer: {
+                Text(
+                    "Off until you turn them on. They come with the app and update with it. The pop-up blocker works beside the browser's own: a page still gets a window only right after you click."
+                )
+            }
+
+            Section {
+                ForEach(library.scripts.filter { !$0.isBuiltIn }) { script in
+                    NavigationLink {
+                        UserscriptDetailView(library: library, id: script.id)
+                    } label: {
+                        HStack {
+                            Text(script.name)
+                            Spacer()
+                            if library.broken.contains(script.id) {
+                                Text("Needs Reinstalling").foregroundStyle(.orange)
+                            } else {
+                                Text(script.isEnabled ? String(localized: "On") : String(localized: "Off"))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+                TextField("Address of a .user.js file", text: $address)
+                    .textContentType(.URL)
+                    .keyboardType(.URL)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                if let url = installURL {
+                    NavigationLink("Install from \(url.host() ?? url.absoluteString)") {
+                        InstallPage(url: url, updating: nil)
+                    }
+                }
+            } header: {
+                Text("Installed")
+            } footer: {
+                Text(
+                    "A script runs only after you install it here or from its address. Opening a .user.js address, typed or sent from the phone remote, shows what it does first."
+                )
+            }
+
+            Section {
+                ForEach(CuratedUserscript.all) { curated in
+                    NavigationLink {
+                        InstallPage(url: curated.url, updating: nil)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(curated.name)
+                            Text(curated.summary).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            } header: {
+                Text("More Scripts")
+            }
+
+            Section {
+                ForEach(siteRules.rules) { rule in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(rule.site)
+                            Text(rule.kind == .hide ? "Hide \(rule.text)" : rule.text)
+                                .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                        Spacer()
+                        Button {
+                            PageAddOns.siteRules.remove(id: rule.id)
+                            siteRules = PageAddOns.siteRules
+                        } label: {
+                            DestructiveLabel("Delete", systemImage: "trash")
+                        }
+                    }
+                }
+                NavigationLink("Add CSS for a Site") {
+                    SiteCSSEditor { siteRules = PageAddOns.siteRules }
+                }
+            } header: {
+                Text("Site Styles and Hidden Elements")
+            } footer: {
+                Text(
+                    "Hide an Element in a site's menu adds a rule here. Each applies to its site and its subdomains, in normal and private tabs."
+                )
+            }
+        }
+        .navigationTitle("Userscripts")
+        .onAppear { siteRules = PageAddOns.siteRules }
+    }
+
+    private var installURL: URL? {
+        let text = address.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return nil }
+        let url = URL(string: text.contains("://") ? text : "https://" + text)
+        guard let url, let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https", url.host() != nil
+        else { return nil }
+        return url
+    }
+}
+
+/// The install sheet inside Settings: closing it goes back.
+private struct InstallPage: View {
+    let url: URL
+    let updating: InstalledUserscript?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        UserscriptInstallView(url: url, updating: updating) { _ in dismiss() }
+            .navigationTitle(updating == nil ? "Install Userscript" : "Check for Updates")
+    }
+}
+
+struct UserscriptDetailView: View {
+    @Bindable var library: UserscriptLibrary
+    let id: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var storedBytes = 0
+
+    var body: some View {
+        if let script = library.scripts.first(where: { $0.id == id }) {
+            Form {
+                Section {
+                    Toggle(
+                        "On", isOn: Binding(get: { script.isEnabled }, set: { library.setEnabled($0, for: script.id) }))
+                    Toggle(
+                        "In Private Tabs",
+                        isOn: Binding(
+                            get: { script.runsInPrivateTabs }, set: { library.setRunsInPrivateTabs($0, for: script.id) }
+                        ))
+                } footer: {
+                    if library.broken.contains(script.id) {
+                        Text(
+                            "Its files are missing or changed on disk, so it does not run. Install it again from its address."
+                        )
+                        .foregroundStyle(.orange)
+                    } else {
+                        Text("In private tabs it can read what it stored, but nothing it stores there is kept.")
+                    }
+                }
+                Section("About") {
+                    LabeledContent("Version", value: script.version)
+                    if !script.namespace.isEmpty { LabeledContent("Namespace", value: script.namespace) }
+                    if let source = script.sourceURL { LabeledContent("From", value: source) }
+                    LabeledContent("Size", value: script.totalBytes.formatted(.byteCount(style: .file)))
+                    LabeledContent("SHA-256", value: script.sha256)
+                    ForEach(script.requires, id: \.url) { pin in
+                        LabeledContent("@require", value: "\(pin.url) (\(pin.sha256.prefix(12))…)")
+                    }
+                    LabeledContent("Stored Data", value: storedBytes.formatted(.byteCount(style: .file)))
+                }
+                if !script.isBuiltIn {
+                    Section {
+                        if let source = script.sourceURL, let url = URL(string: source) {
+                            if library.broken.contains(script.id) {
+                                NavigationLink("Install Again from Its Address") {
+                                    InstallPage(url: url, updating: nil)
+                                }
+                            } else {
+                                NavigationLink("Check for Updates") { InstallPage(url: url, updating: script) }
+                            }
+                        }
+                        Button {
+                            library.remove(script.id)
+                            dismiss()
+                        } label: {
+                            DestructiveLabel("Delete Script", systemImage: "trash")
+                        }
+                    } footer: {
+                        Text("Deleting it also deletes what it stored.")
+                    }
+                }
+            }
+            .navigationTitle(script.name)
+            .onAppear { storedBytes = library.storedBytes(script.id) }
+        }
+    }
+}
+
+/// Adds a hand-written style sheet for one site.
+private struct SiteCSSEditor: View {
+    let saved: () -> Void
+    @State private var site = ""
+    @State private var css = ""
+    @State private var message: String?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Site, e.g. example.com", text: $site)
+                    .keyboardType(.URL)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                TextField("CSS, e.g. .banner { display: none }", text: $css)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                Button("Add") { add() }
+            } footer: {
+                if let message { Text(message).foregroundStyle(.orange) }
+            }
+        }
+        .navigationTitle("Add CSS for a Site")
+    }
+
+    private func add() {
+        let host = site.trimmingCharacters(in: .whitespaces).lowercased()
+        guard let url = URL(string: host.contains("://") ? host : "https://" + host),
+            let name = BlockingOffSites.site(of: url)
+        else {
+            message = String(localized: "Type a site such as example.com.")
+            return
+        }
+        switch PageAddOns.siteRules.add(SiteStyleRule(site: name, kind: .css, text: css)) {
+        case .added, .exists:
+            saved()
+            dismiss()
+        case .full: message = String(localized: "There's no room for more site rules. Delete one first.")
+        case .invalid: message = String(localized: "Type the CSS to add.")
+        }
+    }
+}

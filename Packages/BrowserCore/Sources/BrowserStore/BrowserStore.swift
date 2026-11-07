@@ -35,7 +35,7 @@ import SwiftData
     let context: ModelContext
     private let container: ModelContainer
 
-    private static let schema = Schema([VisitRecord.self, TabRecord.self, ResumeRecord.self])
+    private static let schema = Schema([VisitRecord.self, TabRecord.self, ResumeRecord.self, ScriptValueRecord.self])
 
     private init(container: ModelContainer, opening: Opening) {
         self.container = container
@@ -324,5 +324,48 @@ import SwiftData
         }
         for record in byID.values { context.delete(record) }
         saveOrReport("the tab session")
+    }
+
+    // MARK: Script values
+
+    /// Every value `owner` stored, key to JSON text.
+    public func scriptValues(owner: String) -> [String: String] {
+        let records =
+            (try? context.fetch(FetchDescriptor<ScriptValueRecord>(predicate: #Predicate { $0.owner == owner }))) ?? []
+        return Dictionary(records.map { ($0.key, $0.value) }, uniquingKeysWith: { _, last in last })
+    }
+
+    /// Stores `value` (JSON text) under `key` for `owner`, or refuses it when the owner's values
+    /// would leave `ScriptStorageBudget`. Returns whether it was kept.
+    @discardableResult
+    public func setScriptValue(_ value: String, forKey key: String, owner: String) -> Bool {
+        let records =
+            (try? context.fetch(FetchDescriptor<ScriptValueRecord>(predicate: #Predicate { $0.owner == owner }))) ?? []
+        let values = Dictionary(records.map { ($0.key, $0.value) }, uniquingKeysWith: { _, last in last })
+        guard ScriptStorageBudget.allows(setting: key, to: value, in: values) else { return false }
+        if let record = records.first(where: { $0.key == key }) {
+            guard record.value != value else { return true }
+            record.value = value
+        } else {
+            context.insert(ScriptValueRecord(owner: owner, key: key, value: value))
+        }
+        saveOrReport("a script value")
+        return true
+    }
+
+    public func removeScriptValue(forKey key: String, owner: String) {
+        try? context.delete(model: ScriptValueRecord.self, where: #Predicate { $0.owner == owner && $0.key == key })
+        saveOrReport("a removed script value")
+    }
+
+    /// Removes every value of `owner` (a script or extension that was deleted).
+    public func removeScriptValues(owner: String) {
+        try? context.delete(model: ScriptValueRecord.self, where: #Predicate { $0.owner == owner })
+        saveOrReport("removed script values")
+    }
+
+    /// The bytes `owner`'s values take, keys included.
+    public func scriptValueBytes(owner: String) -> Int {
+        scriptValues(owner: owner).reduce(0) { $0 + $1.key.utf8.count + $1.value.utf8.count }
     }
 }

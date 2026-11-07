@@ -1,0 +1,297 @@
+//
+//  ExtensionLibrary.swift
+//  Browser
+//
+//  The installed extensions. Each one's record lives in UserDefaults within the add-ons' share;
+//  the downloaded file itself is kept in `Library/Caches/AddOns/Extensions/<id>.bin`,
+//  pinned by its SHA-256, and unpacked in memory when the extension is first needed in a launch:
+//  a file that no longer matches is not run. Rules in docs/engine.md (Extensions).
+//
+
+import BrowserCore
+import BrowserStore
+import Foundation
+import Observation
+
+/// An extension fetched for the install sheet; nothing of it has run.
+struct PreparedExtension {
+    let sourceURL: URL
+    let data: Data
+    let archive: ExtensionArchive
+    let manifest: ExtensionManifest
+    /// The namespaces its code calls that the host does not provide.
+    let missingNamespaces: [String]
+    let replaces: InstalledExtension?
+    var sha256: String { RuleListIdentifier.sha256(data) }
+    var unpackedBytes: Int { archive.files.values.reduce(0) { $0 + $1.count } }
+}
+
+@MainActor @Observable
+final class ExtensionLibrary {
+    static let shared = ExtensionLibrary()
+
+    private(set) var extensions: [InstalledExtension] = []
+    /// Extensions whose file is missing or changed on disk; they do not run.
+    private(set) var broken: Set<String> = []
+
+    @ObservationIgnored let launchToken = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+
+    struct Loaded {
+        let record: InstalledExtension
+        let manifest: ExtensionManifest
+        /// manifest.json as it came, for `runtime.getManifest`.
+        let manifestJSON: String
+        let messages: ExtensionMessages
+        let files: [String: Data]
+    }
+
+    @ObservationIgnored private var loaded: [String: Loaded] = [:]
+    /// Extensions installed in this launch that have not yet had `runtime.onInstalled`.
+    @ObservationIgnored var pendingInstallEvents: Set<String> = []
+
+    @ObservationIgnored private let defaults: UserDefaults
+    private static let key = "extensions.installed"
+
+    /// `Library/Caches/AddOns/Extensions`: on the Apple TV an app can write only in Caches (writing
+    /// under Application Support failed there), so tvOS may empty it; a missing file is then
+    /// reported, never fetched again without the install sheet.
+    static let folder: URL? = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+        .appending(path: "AddOns/Extensions", directoryHint: .isDirectory)
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        extensions =
+            defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode([InstalledExtension].self, from: $0) }
+            ?? []
+    }
+
+    private func save() {
+        defaults.set(try? JSONEncoder().encode(extensions), forKey: Self.key)
+        NotificationCenter.default.post(name: .addOnsDidChange, object: nil)
+    }
+
+    /// The add-ons' share holds userscripts and extensions together.
+    func hasRoom(for record: InstalledExtension) -> Bool {
+        let others = extensions.filter { $0.id != record.id }
+        guard let scripts = try? JSONEncoder().encode(UserscriptLibrary.shared.scripts),
+            let mine = try? JSONEncoder().encode(others + [record])
+        else { return false }
+        return scripts.count + mine.count <= DefaultsBudget.addOns.maxBytes
+            && UserscriptLibrary.shared.scripts.count + others.count + 1 <= DefaultsBudget.addOns.maxItems
+    }
+
+    private func file(for id: String) -> URL? { Self.folder?.appending(path: id + ".bin") }
+
+    static func owner(_ id: String) -> String { "extension:" + id }
+
+    // MARK: Loading
+
+    func record(_ id: String) -> InstalledExtension? { extensions.first { $0.id == id } }
+
+    /// The extension's files and manifest, read once per launch, or nil when it cannot run.
+    func load(_ id: String) -> Loaded? {
+        if let cached = loaded[id] { return cached }
+        guard let record = record(id), !broken.contains(id) else { return nil }
+        func fail(_ why: String) -> Loaded? {
+            broken.insert(id)
+            Diagnostics.log(.engine, "Extension \(record.name): \(why); not run")
+            return nil
+        }
+        guard let url = file(for: id), let data = try? Data(contentsOf: url) else { return fail("its file is missing") }
+        guard RuleListIdentifier.sha256(data) == record.sha256 else {
+            return fail("its file no longer matches its digest")
+        }
+        guard let archive = try? ExtensionArchive(data: data), let manifestData = archive.files["manifest.json"]
+        else { return fail("its file does not unpack") }
+        let messages = ExtensionMessages(
+            files: archive.files, preferred: Locale.preferredLanguages,
+            defaultLocale: ExtensionManifest.defaultLocale(in: manifestData))
+        guard case .success(let manifest) = ExtensionManifest.parse(manifestData, messages: messages) else {
+            return fail("its manifest does not read")
+        }
+        let result = Loaded(
+            record: record, manifest: manifest, manifestJSON: String(decoding: manifestData, as: UTF8.self),
+            messages: messages, files: archive.files)
+        loaded[id] = result
+        return result
+    }
+
+    // MARK: Pages
+
+    static func worldName(_ id: String) -> String { "wb-extension-" + id }
+    func handlerName(_ id: String) -> String { ExtensionHost.handlerPrefix + launchToken + "_" + id }
+    func replyName(_ id: String) -> String { "__wbExtReply_" + launchToken + "_" + id }
+
+    /// The content scripts of every extension that runs on `page`: the shim, then each entry's
+    /// CSS and files, in the extension's own world (or the page's for `world: "MAIN"`).
+    func pageScripts(for page: URL, isPrivate: Bool) -> [PageScript] {
+        guard WebKitRuntime.canHostExtensions else { return [] }
+        var scripts: [PageScript] = []
+        for record in extensions where record.runs(isPrivateTab: isPrivate) {
+            guard let loaded = load(record.id) else { continue }
+            let entries = loaded.manifest.contentScripts
+            guard entries.contains(where: { $0.allFrames || $0.matcher.matches(page) }) else { continue }
+            let world = PageScript.World.named(Self.worldName(record.id))
+            let anyAllFrames = entries.contains(where: \.allFrames)
+            let context = ExtensionRuntime.Context(
+                id: record.id, manifestJSON: loaded.manifestJSON, messages: loaded.messages,
+                uiLanguage: Locale.preferredLanguages.first ?? "en", handlerName: handlerName(record.id),
+                replyName: replyName(record.id), isBackground: false, isFirefoxBuild: loaded.manifest.isFirefoxBuild,
+                isPrivateTab: isPrivate)
+            scripts.append(
+                PageScript(
+                    source: ExtensionRuntime.shim(context), injectionTime: 0, mainFrameOnly: !anyAllFrames,
+                    world: world,
+                    handlerName: handlerName(record.id)))
+            for entry in entries {
+                guard entry.allFrames || entry.matcher.matches(page) else { continue }
+                let entryWorld: PageScript.World = entry.mainWorld ? .page : world
+                for path in entry.css {
+                    guard let css = loaded.files[path] else { continue }
+                    scripts.append(
+                        PageScript(
+                            source: ExtensionRuntime.contentCSS(
+                                String(decoding: css, as: UTF8.self), matcher: entry.matcher, allFrames: entry.allFrames
+                            ),
+                            injectionTime: 0, mainFrameOnly: !entry.allFrames, world: entryWorld))
+                }
+                for path in entry.js {
+                    guard let code = loaded.files[path] else {
+                        Diagnostics.log(.engine, "Extension \(record.name): content script \(path) is not in its file")
+                        continue
+                    }
+                    scripts.append(
+                        PageScript(
+                            source: ExtensionRuntime.contentFile(
+                                String(decoding: code, as: UTF8.self), matcher: entry.matcher,
+                                allFrames: entry.allFrames),
+                            injectionTime: entry.runAt == .documentStart ? 0 : 1, mainFrameOnly: !entry.allFrames,
+                            world: entryWorld))
+                }
+            }
+        }
+        return scripts
+    }
+
+    // MARK: Changes
+
+    enum InstallError: Error {
+        case full
+        case files(String)
+    }
+
+    /// Installs `prepared`, or replaces the extension from the same address, keeping its switches
+    /// and stored data.
+    @discardableResult
+    func install(_ prepared: PreparedExtension) throws -> InstalledExtension {
+        let id = ExtensionID.make(from: prepared.sourceURL.absoluteString)
+        let existing = record(id)
+        let record = InstalledExtension(
+            id: id, name: prepared.manifest.name, version: prepared.manifest.version,
+            sourceURL: prepared.sourceURL.absoluteString, sha256: prepared.sha256, bytes: prepared.data.count,
+            isEnabled: existing?.isEnabled ?? true, runsInPrivateTabs: existing?.runsInPrivateTabs ?? false)
+        guard hasRoom(for: record) else { throw InstallError.full }
+        guard let url = file(for: id) else { throw InstallError.files("no Caches folder") }
+        do {
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try prepared.data.write(to: url, options: .atomic)
+        } catch {
+            Diagnostics.log(.storage, "Saving an add-on's files failed: \(error)")
+            throw InstallError.files(String(describing: error))
+        }
+        ExtensionHost.stopBackground(id)
+        loaded[id] = nil
+        broken.remove(id)
+        extensions.removeAll { $0.id == id }
+        extensions.insert(record, at: 0)
+        if existing == nil { pendingInstallEvents.insert(id) }
+        save()
+        Diagnostics.log(.engine, "Extension \(record.name) \(record.version) installed (\(record.bytes) bytes)")
+        return record
+    }
+
+    func remove(_ id: String) {
+        ExtensionHost.stopBackground(id)
+        extensions.removeAll { $0.id == id }
+        loaded[id] = nil
+        broken.remove(id)
+        if let url = file(for: id) { try? FileManager.default.removeItem(at: url) }
+        BrowserStore.shared.removeScriptValues(owner: Self.owner(id))
+        save()
+    }
+
+    func setEnabled(_ on: Bool, for id: String) {
+        guard let index = extensions.firstIndex(where: { $0.id == id }) else { return }
+        extensions[index].isEnabled = on
+        if !on { ExtensionHost.stopBackground(id) }
+        save()
+    }
+
+    func setRunsInPrivateTabs(_ on: Bool, for id: String) {
+        guard let index = extensions.firstIndex(where: { $0.id == id }) else { return }
+        extensions[index].runsInPrivateTabs = on
+        save()
+    }
+}
+
+enum ExtensionInstaller {
+    /// The most a downloaded extension may weigh.
+    static let maxBytes = 32 * 1024 * 1024
+
+    /// Fetches and reads the extension at `url` for the install sheet.
+    static func prepare(from url: URL) async throws -> PreparedExtension {
+        var request = URLRequest(url: url)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        let (data, response) = try await UserscriptInstaller.session.data(for: request)
+        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            throw UserscriptFetchError.badResponse(url, http.statusCode)
+        }
+        guard data.count <= maxBytes else { throw UserscriptFetchError.tooLarge(url) }
+        let archive = try ExtensionArchive(data: data)
+        guard let manifestData = archive.files["manifest.json"] else { throw ExtensionPrepareError.noManifest }
+        let messages = ExtensionMessages(
+            files: archive.files, preferred: Locale.preferredLanguages,
+            defaultLocale: ExtensionManifest.defaultLocale(in: manifestData))
+        let manifest: ExtensionManifest
+        switch ExtensionManifest.parse(manifestData, messages: messages) {
+        case .success(let parsed): manifest = parsed
+        case .failure(let error): throw ExtensionPrepareError.manifest(error)
+        }
+        let code = archive.files.filter { $0.key.hasSuffix(".js") }.values.map { String(decoding: $0, as: UTF8.self) }
+            .joined(separator: "\n")
+        let id = ExtensionID.make(from: url.absoluteString)
+        return PreparedExtension(
+            sourceURL: url, data: data, archive: archive, manifest: manifest,
+            missingNamespaces: ExtensionManifest.missingNamespaces(in: code),
+            replaces: ExtensionLibrary.shared.record(id))
+    }
+}
+
+enum ExtensionPrepareError: LocalizedError {
+    case noManifest
+    case manifest(ExtensionManifest.ParseError)
+
+    var errorDescription: String? {
+        switch self {
+        case .noManifest: String(localized: "This file has no manifest.json, so it is not an extension.")
+        case .manifest(.unsupportedVersion(let version)):
+            String(localized: "Manifest version \(version) is not supported.")
+        case .manifest: String(localized: "Its manifest.json could not be read.")
+        }
+    }
+}
+
+extension ExtensionInstaller {
+    /// What the install sheet says when the file could not be read.
+    static func message(for error: any Error) -> String {
+        guard let archive = error as? ExtensionArchiveError else { return error.localizedDescription }
+        switch archive {
+        case .notAnArchive: return String(localized: "This file is not a .crx, .xpi or .zip extension.")
+        case .unsafePath(let path): return String(localized: "It contains a file outside its folder (\(path)).")
+        case .tooLarge, .tooManyFiles: return String(localized: "It is too large to unpack.")
+        case .checksum(let path): return String(localized: "\(path) is damaged.")
+        default: return String(localized: "It could not be unpacked.")
+        }
+    }
+}
