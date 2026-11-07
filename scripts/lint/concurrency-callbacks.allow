@@ -37,6 +37,8 @@ Browser/Remote/PhoneRemote.swift | assume-isolated | MainActor.assumeIsolated { 
 Browser/Remote/PhoneRemote.swift | assume-isolated | DispatchQueue.main.async { MainActor.assumeIsolated { PhoneRemote.shared.handle(event) } }
 # A Timer added to RunLoop.main.
 Browser/Remote/PhoneRemote.swift | assume-isolated | MainActor.assumeIsolated { PhoneRemote.shared.tick() }
+# UIFocusSystem.didUpdateNotification observer, queue: .main.
+Browser/Remote/PhoneScreen.swift | assume-isolated | ) { _ in MainActor.assumeIsolated { PhoneRemote.shared.screenMayHaveChanged() } }
 
 # --- @unchecked Sendable ---
 
