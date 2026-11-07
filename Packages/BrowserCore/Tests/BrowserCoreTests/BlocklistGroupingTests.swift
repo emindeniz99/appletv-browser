@@ -12,27 +12,46 @@ import Testing
             isExceptionList: exceptions)
     }
 
-    @Test("The default lists make the owner's four groups, each carrying uBlock's Unbreak exceptions")
+    @Test("The default lists make the owner's six groups, each carrying uBlock's Unbreak exceptions")
     func defaultGroups() {
-        let counts: [String: Int] = [
-            "ublock-filters": 3_000, "ublock-quick-fixes": 200, "ublock-unbreak": 1_400, "easylist": 60_000,
-            "adguard-13": 3_800, "easyprivacy": 56_000, "ublock-privacy": 1_000, "plowe-0": 3_600,
-            "ublock-badware": 4_800, "adguard-11": 5_000, "adguard-15": 116_000,
-        ]
-        let groups = BlocklistGrouping.groups(
-            for: BlocklistCatalog.defaults.map { ($0, counts[$0.id] ?? 0) })
-        #expect(groups.map(\.name) == ["ads", "privacy", "badware", "hosts"])
+        let groups = BlocklistGrouping.groups(for: BlocklistCatalog.defaults.map { ($0, Self.measured[$0.id] ?? 0) })
+        #expect(groups.map(\.name) == ["ads", "privacy", "privacy-2", "badware", "annoyances", "hosts"])
         #expect(
             groups[0].listIDs == [
-                "ublock-filters", "ublock-quick-fixes", "easylist", "adguard-13", "adguard-11", "ublock-unbreak",
+                "ublock-filters", "ublock-quick-fixes", "easylist", "adguard-13", "adguard-11", "adguard-2",
+                "ublock-unbreak",
             ])
         #expect(groups[1].listIDs == ["easyprivacy", "ublock-privacy", "plowe-0", "ublock-unbreak"])
-        #expect(groups[2].listIDs == ["ublock-badware", "ublock-unbreak"])
+        #expect(groups[2].listIDs == ["adguard-3", "ublock-unbreak"])
+        #expect(groups[3].listIDs == ["ublock-badware", "ublock-unbreak"])
+        #expect(groups[4].listIDs == ["adguard-4", "ublock-unbreak"])
         // The DNS filter, pruned to fit, after the groups it is pruned against.
-        #expect(groups[3].listIDs == ["adguard-15", "ublock-unbreak"])
-        #expect(!groups[3].isOverLimit)
-        #expect(groups.allSatisfy { $0.listIDs.last == "ublock-unbreak" })
-        #expect(groups[0].estimatedRules == 3_000 + 200 + 60_000 + 3_800 + 5_000 + 1_400)
+        #expect(groups[5].listIDs == ["adguard-15", "ublock-unbreak"])
+        #expect(groups.allSatisfy { $0.listIDs.last == "ublock-unbreak" && !$0.isOverLimit })
+        #expect(groups[0].estimatedRules == 10_915 + 175 + 60_045 + 3_816 + 4_954 + 39_349 + 1_443)
+    }
+
+    /// Each default list's rules after conversion on its own (build of 2026-11-07); the DNS filter's
+    /// after pruning.
+    private static let measured: [String: Int] = [
+        "ublock-filters": 10_915, "ublock-quick-fixes": 175, "ublock-unbreak": 1_443, "easylist": 60_045,
+        "adguard-13": 3_816, "easyprivacy": 56_479, "ublock-privacy": 984, "plowe-0": 3_559,
+        "ublock-badware": 4_767, "adguard-11": 4_954, "adguard-2": 39_349, "adguard-3": 113_126, "adguard-4": 8_526,
+        "adguard-15": 32_498,
+    ]
+
+    /// AdGuard Base's exceptions fix its own rules and, as AdGuard's apps compile them, the ad lists
+    /// beside it; Tracking Protection's fix Tracking Protection's. Neither list may be split from its
+    /// exceptions, and Base must share the ad group so uBlock's and EasyList's exceptions reach it too.
+    @Test("AdGuard Base joins the ad lists; Tracking Protection, too big to join EasyPrivacy, gets a group")
+    func adGuardListsKeepTheirExceptions() {
+        let groups = BlocklistGrouping.groups(for: BlocklistCatalog.defaults.map { ($0, Self.measured[$0.id] ?? 0) })
+        let base = groups.filter { $0.listIDs.contains("adguard-2") }
+        #expect(base.map(\.name) == ["ads"])
+        #expect(base.first?.listIDs.contains("easylist") == true)
+        let tracking = groups.filter { $0.listIDs.contains("adguard-3") }
+        #expect(tracking.map(\.listIDs) == [["adguard-3", "ublock-unbreak"]])
+        #expect(groups.allSatisfy { $0.estimatedRules <= BlocklistGrouping.ruleLimit })
     }
 
     @Test("A group that would pass the limit goes on in a second list, and the exceptions come along to both")

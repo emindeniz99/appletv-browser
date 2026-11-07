@@ -67,7 +67,9 @@ public enum BlocklistCatalog {
     /// catalog points EasyList and EasyPrivacy at its own mirror and Peter Lowe at a hosts file;
     /// these are the publishers' own Adblock Plus versions. AdGuard's DNS filter and Mobile Ads
     /// filter joined them the same day: the hosts they list (OEM telemetry, app ad networks)
-    /// are what the browser lists miss and AdGuard's DNS protection blocks on an iPhone.
+    /// are what the browser lists miss and AdGuard's DNS protection blocks on an iPhone. AdGuard
+    /// Base, Tracking Protection and Social Media followed, to come close to AdGuard on the
+    /// owner's iPhone.
     public static let defaults: [Blocklist] = {
         func list(
             _ id: String, _ title: String, _ url: String, _ kind: BlocklistKind, group: String? = nil,
@@ -109,6 +111,18 @@ public enum BlocklistCatalog {
             list(
                 "adguard-11", "AdGuard Mobile Ads filter",
                 "https://filters.adtidy.org/extension/safari/filters/11_optimized.txt", .ads,
+                homepage: "https://adguard.com/kb/general/ad-filtering/adguard-filters/"),
+            list(
+                "adguard-2", "AdGuard Base filter",
+                "https://filters.adtidy.org/extension/safari/filters/2_optimized.txt", .ads,
+                homepage: "https://adguard.com/kb/general/ad-filtering/adguard-filters/"),
+            list(
+                "adguard-3", "AdGuard Tracking Protection filter",
+                "https://filters.adtidy.org/extension/safari/filters/3_optimized.txt", .privacy,
+                homepage: "https://adguard.com/kb/general/ad-filtering/adguard-filters/"),
+            list(
+                "adguard-4", "AdGuard Social Media filter",
+                "https://filters.adtidy.org/extension/safari/filters/4_optimized.txt", .social,
                 homepage: "https://adguard.com/kb/general/ad-filtering/adguard-filters/"),
             list(
                 "adguard-15", "AdGuard DNS filter",
