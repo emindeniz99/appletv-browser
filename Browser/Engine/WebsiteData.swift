@@ -19,7 +19,14 @@
 //
 
 import BrowserCore
+import BrowserStore
 import Foundation
+
+extension Notification.Name {
+    /// Website data was cleared, all of it or one site's: tabs drop the session storage they keep
+    /// for the next relaunch (`TabHistory`).
+    static let websiteDataDidClear = Notification.Name("WBWebsiteDataDidClear")
+}
 
 enum WebsiteData {
 
@@ -109,6 +116,13 @@ enum WebsiteData {
                 continuation.resume()
             }
         }
+        forgetTabSessionStorage()
+    }
+
+    /// The tabs' saved session storage is website data too, whichever site it holds.
+    private static func forgetTabSessionStorage() {
+        BrowserStore.shared.removeTabSessionStorage()
+        NotificationCenter.default.post(name: .websiteDataDidClear, object: nil)
     }
 
     /// This Site > Clear Site Data: removes every kind of data (cookies, caches, local storage,
@@ -122,6 +136,7 @@ enum WebsiteData {
             let records = (store as AnyObject) as? WebKitWebsiteDataRecords
         else { return nil }
         let types = storeClass.allWebsiteDataTypes()
+        if !isPrivate { forgetTabSessionStorage() }
         return await withCheckedContinuation { continuation in
             records.fetchDataRecords(ofTypes: types) { all in
                 let matching = all.filter { record in

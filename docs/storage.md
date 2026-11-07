@@ -306,7 +306,9 @@ a small indexed query or one session write.
 - **Saving.** History is saved as each visit is recorded. The session is
   saved on the schedule below; a save updates the rows of tabs that changed,
   removes those of closed tabs, and writes the fallback only when it
-  changed. Every normal tab is saved: the 500-tab limit of the old session
+  changed. Each normal tab's Back and Forward list goes with it
+  ([Tab history](#tab-history)); the fallback keeps addresses and titles
+  only. Every normal tab is saved: the 500-tab limit of the old session
   is gone, since it existed only to fit the defaults budget.
 - **History.** One record per page (`URL.normalizedForComparison`), no count
   limit. The address bar asks the store for the newest 8 matches of title
@@ -340,6 +342,42 @@ a small indexed query or one session write.
 - **CloudKit later.** Every property has a default, nothing is
   `@Attribute(.unique)` and there are no relationships, the shapes SwiftData
   can mirror to CloudKit. Uniqueness is kept by the code that writes.
+
+### Tab history
+
+Each normal tab's row also keeps its Back and Forward list and its session
+storage (`TabHistory` in BrowserCore), so a tab that comes back after a
+relaunch, a dropped engine (past the four live tabs) or a content-process
+crash goes back as it did before; before, it came back with its page alone.
+
+- The list is WebKit's `WKWebView.interactionState`, an `NSData` in WebKit's
+  own format on tvOS 27.2. It is archived with `NSKeyedArchiver` and secure
+  coding and read back allowing only property-list classes, so a damaged or
+  planted file cannot make the app decode another class. It carries the
+  WebKit build that wrote it (WebKit's bundle version and the OS build);
+  another build's list is dropped and the tab loads its page as before.
+- Session storage comes from `-[WKWebView fetchDataOfTypes:completionHandler:]`
+  (tvOS 26 API), read from the live tabs before each scheduled session save
+  and when a tab's engine is dropped, and put back with `restoreData:`
+  before the list, so the page reads it on its first load.
+- Each blob is kept only up to 64 KB; past it the list is not saved (the
+  tab comes back with its page) or the session storage is dropped. A tab
+  with about fifty pages behind it takes some 25 KB, so 500 tabs at the
+  limit would take 32 MB of Caches.
+- When a tab's web view is made, the saved list goes to it instead of a
+  load; when the list's current page is not the tab's page, the page loads
+  on top of it. A load the user starts first wins.
+- Private tabs never write either. Clear History, Reset Everything and
+  Clear History On Exit drop every saved list; a tab whose engine is live
+  then keeps its list in memory, as before, but it is not saved again until
+  its engine is replaced. Clear Cookies & Website Data and Clear Site Data
+  in a normal tab drop every tab's session storage, store and memory.
+
+In the simulator (tvOS 27.2, 2026-11-07), `/session-storage` (visit 1,
+then it moves on to `/find`), then a kill and relaunch: the restored list
+was 1,274 bytes and the session storage 100; the tab showed `/find` with
+Back enabled, and Back loaded `/session-storage`, which reported visit 2
+(`/beacon?ss=2`): its session storage had come back too.
 
 ### The old keys
 

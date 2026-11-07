@@ -298,9 +298,13 @@ import SwiftData
         let records = (try? context.fetch(FetchDescriptor<TabRecord>(sortBy: [SortDescriptor(\.position)]))) ?? []
         guard !records.isEmpty else { return nil }
         return SavedSession(
-            tabs: records.map {
+            tabs: records.map { record in
                 SavedSession.Tab(
-                    id: $0.id, url: $0.address.flatMap(URL.init(string:)), title: $0.title, opened: $0.opened)
+                    id: record.id, url: record.address.flatMap(URL.init(string:)), title: record.title,
+                    opened: record.opened,
+                    history: record.historyState.map {
+                        TabHistory(state: $0, webKit: record.historyWebKit, sessionStorage: record.sessionStorage)
+                    })
             },
             selected: records.first(where: \.isSelected)?.id)
     }
@@ -321,9 +325,21 @@ import SwiftData
             if record.position != position { record.position = position }
             let isSelected = tab.id == session.selected
             if record.isSelected != isSelected { record.isSelected = isSelected }
+            let history = tab.history
+            if record.historyState != history?.state { record.historyState = history?.state }
+            if record.historyWebKit != history?.webKit ?? "" { record.historyWebKit = history?.webKit ?? "" }
+            if record.sessionStorage != history?.sessionStorage { record.sessionStorage = history?.sessionStorage }
         }
         for record in byID.values { context.delete(record) }
         saveOrReport("the tab session")
+    }
+
+    /// Forgets every tab's session storage (website data was cleared); Back and Forward stay.
+    public func removeTabSessionStorage() {
+        let records =
+            (try? context.fetch(FetchDescriptor<TabRecord>(predicate: #Predicate { $0.sessionStorage != nil }))) ?? []
+        for record in records { record.sessionStorage = nil }
+        saveOrReport("cleared tab session storage")
     }
 
     // MARK: Script values

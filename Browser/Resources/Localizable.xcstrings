@@ -99,6 +99,26 @@
         }
       }
     },
+    "%@ has no secure connection" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ güvenli bağlantı sunmuyor"
+          }
+        }
+      }
+    },
+    "%@ has no secure connection. HTTPS-Only stopped it." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ güvenli bağlantı sunmuyor. Yalnızca HTTPS sayfayı açmadı."
+          }
+        }
+      }
+    },
     "%@ has no secure connection. Opened over HTTP." : {
       "localizations" : {
         "tr" : {
@@ -2119,6 +2139,16 @@
         }
       }
     },
+    "Global Privacy Control" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Küresel Gizlilik Denetimi"
+          }
+        }
+      }
+    },
     "Go" : {
       "localizations" : {
         "tr" : {
@@ -2196,6 +2226,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Günaydın"
+          }
+        }
+      }
+    },
+    "HTTPS-Only" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca HTTPS"
+          }
+        }
+      }
+    },
+    "HTTPS-Only is on in Settings, so the page did not open. Over HTTP, what you send and see on it can be read and changed on the way." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayarlar'da Yalnızca HTTPS açık olduğu için sayfa açılmadı. HTTP üzerinden gönderdikleriniz ve gördükleriniz yolda okunabilir ve değiştirilebilir."
           }
         }
       }
@@ -3178,6 +3228,16 @@
         }
       }
     },
+    "Open over HTTP Once" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir Kez HTTP ile Aç"
+          }
+        }
+      }
+    },
     "Open the menu: address bar, tabs, favorites & tools" : {
       "localizations" : {
         "tr" : {
@@ -3306,6 +3366,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld kalıba uyan sayfalar"
+          }
+        }
+      }
+    },
+    "Pages open only over HTTPS. A site without it shows an error, with a choice to open it over HTTP once." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfalar yalnızca HTTPS ile açılır. HTTPS sunmayan bir site hata gösterir ve bir kez HTTP ile açma seçeneği sunar."
           }
         }
       }
@@ -4252,6 +4322,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Site, örn. example.com"
+          }
+        }
+      }
+    },
+    "Sites are asked not to sell or share your data. Some laws make them honour it." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitelerden verilerinizi satmamaları ve paylaşmamaları istenir. Bazı yasalar buna uymalarını zorunlu kılar."
           }
         }
       }

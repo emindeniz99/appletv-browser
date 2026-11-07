@@ -25,16 +25,24 @@ extension PageFunctions {
     /// its CSS width (`innerWidth` plus border and padding). A frame from another origin has no
     /// `contentDocument` (or throws), so the walk stops at the frame element, as a closed shadow
     /// root stops at its host.
+    ///
+    /// Run in a world made with `allowAccessingClosedShadowRoots` (tvOS 27), `shadowRoot` also
+    /// answers for closed roots, so the walk reaches them, and for the user agent's own roots
+    /// inside `<input>`, `<textarea>`, `<video>` and the like, where it must not go: the field's
+    /// inner text box is not the field, and a click there opened no keyboard (simulator, tvOS
+    /// 27.2). So only a host that a page may give a shadow root is entered: a custom element (a
+    /// name with a hyphen) or one of the elements `attachShadow` accepts.
     public static let deepElement = """
         function(doc, x, y) {
           var el = doc.elementFromPoint(x, y), s = 1, ox = 0, oy = 0;
+          var hosts = /^(ARTICLE|ASIDE|BLOCKQUOTE|BODY|DIV|FOOTER|H[1-6]|HEADER|MAIN|NAV|P|SECTION|SPAN)$/;
           for (var depth = 0; el && depth < 16; depth++) {
+            var tag = (el.tagName || '').toUpperCase();
             var root = el.shadowRoot;
-            if (root && root.elementFromPoint) {
+            if (root && root.elementFromPoint && (tag.indexOf('-') > 0 || hosts.test(tag))) {
               var inner = root.elementFromPoint(x, y);
               if (inner && inner !== el) { el = inner; continue; }
             }
-            var tag = (el.tagName || '').toUpperCase();
             if (tag !== 'IFRAME' && tag !== 'FRAME') { break; }
             var sub = null;
             try { sub = el.contentDocument; } catch (err) { sub = null; }

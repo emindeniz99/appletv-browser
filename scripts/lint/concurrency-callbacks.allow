@@ -10,8 +10,6 @@ Browser/Video/NativeVideoPlayer.swift | assume-isolated | MainActor.assumeIsolat
 Browser/Video/NativeVideoPlayer.swift | assume-isolated | MainActor.assumeIsolated {
 # Caption style notification observer, queue: .main.
 Browser/Video/NativeVideoPlayer.swift | assume-isolated | MainActor.assumeIsolated {
-# Guarded by Thread.isMainThread; off the main thread the command hops instead.
-Browser/Video/PageMediaCenter.swift | assume-isolated | if Thread.isMainThread { return MainActor.assumeIsolated { send(pageCommand) } }
 # Timer.scheduledTimer from main-actor code: the main run loop fires it.
 Browser/Extensions/ExtensionBackground.swift | assume-isolated | MainActor.assumeIsolated { self?.checkIdle() }
 # didEnterBackground observer, queue: .main.

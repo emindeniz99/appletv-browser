@@ -256,6 +256,12 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.clearHistory")
                     Toggle("Clear History On Exit", isOn: $settings.clearHistoryOnExit)
                         .accessibilityIdentifier("settings.clearHistoryOnExit")
+                    Toggle("HTTPS-Only", isOn: $settings.httpsOnly)
+                        .accessibilityIdentifier("settings.httpsOnly")
+                    if WebKitRuntime.canSendGlobalPrivacyControl {
+                        Toggle("Global Privacy Control", isOn: $settings.globalPrivacyControl)
+                            .accessibilityIdentifier("settings.globalPrivacyControl")
+                    }
                     Toggle("Block All Cookies", isOn: $settings.blockAllCookies)
                         .disabled(!WebKitRuntime.canBlockCookies)
                         .accessibilityIdentifier("settings.blockAllCookies")
@@ -267,10 +273,22 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         if let status {
                             Text(status).foregroundStyle(.green)
-                        } else if settings.clearHistoryOnExit {
-                            Text(
-                                "History, Continue Watching and Recently Closed are cleared when you leave the app. Cookies and open tabs stay."
-                            )
+                        } else {
+                            if settings.clearHistoryOnExit {
+                                Text(
+                                    "History, Continue Watching and Recently Closed are cleared when you leave the app. Cookies and open tabs stay."
+                                )
+                            }
+                            if settings.globalPrivacyControl, WebKitRuntime.canSendGlobalPrivacyControl {
+                                Text(
+                                    "Sites are asked not to sell or share your data. Some laws make them honour it."
+                                )
+                            }
+                            if settings.httpsOnly {
+                                Text(
+                                    "Pages open only over HTTPS. A site without it shows an error, with a choice to open it over HTTP once."
+                                )
+                            }
                         }
                         Text(
                             "Block All Cookies applies to every site and to private tabs, not to one site: no site can set a cookie, so sign-ins and saved choices stop working. Cookies already saved are still sent until you clear them."

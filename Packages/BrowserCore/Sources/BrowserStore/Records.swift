@@ -45,6 +45,12 @@ import SwiftData
     /// The tab's place in the tab strip.
     var position = 0
     var isSelected = false
+    /// `TabHistory`: WebKit's back and forward list, archived; nil when not kept.
+    var historyState: Data?
+    /// The WebKit build that wrote `historyState`.
+    var historyWebKit = ""
+    /// The tab's session storage as WebKit serialised it, or nil.
+    var sessionStorage: Data?
 
     init(id: UUID) {
         self.id = id

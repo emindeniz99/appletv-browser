@@ -19,12 +19,16 @@ public struct SavedSession: Equatable, Sendable {
         /// The tab's place in the order tabs were opened, higher for newer. Missing from
         /// sessions saved before tabs had it.
         public var opened: Int?
+        /// Back and Forward (and session storage) as WebKit last had them; nil when unknown. Only
+        /// the store keeps it, never the fallback in UserDefaults.
+        public var history: TabHistory?
 
-        public init(id: UUID, url: URL?, title: String, opened: Int?) {
+        public init(id: UUID, url: URL?, title: String, opened: Int?, history: TabHistory? = nil) {
             self.id = id
             self.url = url
             self.title = title
             self.opened = opened
+            self.history = history
         }
     }
 

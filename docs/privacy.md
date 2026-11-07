@@ -22,7 +22,7 @@ storage, no URL cache and no credential storage
 | `GM_xmlhttpRequest` | A userscript you installed calls it | The hosts in the script's `@connect` and the sites its own patterns name, and any other host you allowed for that script when it asked; redirects only to the same; the tab's user agent. From a normal tab, the tab's cookies for that address unless the script asks for `anonymous` | same, but never with cookies; hosts allowed there are remembered for the run only |
 | An extension | You open a `.crx` or `.xpi` address, or install a `.crx`, `.xpi` or `.zip` from Settings > Extensions | The extension's server | same |
 | An extension's background `fetch` | An extension's background page fetches an http(s) address its host permissions cover (Dark Reader: a page's cross-origin style sheets and images, and `darkreader.org/blog/posts.json` for its news) | That address; no cookies | not per tab |
-| Now Playing image | A page's audio or video plays (or the native player opens) in a normal tab, once per page | The address in the page's `og:image` (or `twitter:image`) meta tag, often the site's CDN; no cookies, at most 4 MB. Without one, the site icon already cached is used and nothing is sent | never fetched; Now Playing shows only "Private Tab" |
+| Now Playing image | The native player opens in a normal tab, once per page | The address in the page's `og:image` (or `twitter:image`) meta tag, often the site's CDN; no cookies, at most 4 MB. Without one, the site icon already cached is used and nothing is sent | never fetched; Now Playing shows only "Private Tab" |
 | Video in the native player | You choose Play Video, hold Play/Pause, or click a page's full-screen button | The video URL the page plays, or for a `blob:` video the stream the page loaded for it (see below), through AVPlayer. It carries the Referer a browser would send (strict-origin-when-cross-origin) from the document that loaded the video, which is the video's frame when it sits in one: that document's full address for its own origin, its origin alone (scheme, host, port) for any other origin, another site included, and nothing for http from an https page. The tab's cookies for that URL go only when the video, its frame and the page are one site, and not over http from an https page. The user agent is the page's own. Subtitle files follow the same rules from the video's frame. An address whose path names no media type is read once first (its first 1 KB, same headers), to tell an HLS playlist served as text from a file | same, with the private tab's in-memory cookies; nothing reaches disk |
 
 Each suggestion and icon request opts out of cookies, so a site cannot tie
@@ -61,9 +61,12 @@ only when https cannot connect; a toast says so. Links and addresses typed
 with a scheme load as they are.
 
 Now Playing: while a page's audio or video plays, Control Center, the
-iPhone remote and anyone with the TV's Control Center see the tab's title,
-the site and the page's image. In a private tab they see only "Private
-Tab". Nothing about it is stored.
+iPhone remote and anyone with the TV's Control Center see what WebKit
+publishes for it: the document's title, or the page's own Media Session
+metadata and artwork. For a private tab WebKit publishes an empty title.
+The native player shows the tab's title, the site and the page's image
+("Private Tab" alone in a private tab). Nothing about it is stored
+([`engine.md`](engine.md#page-media)).
 
 The advanced rules do put code into pages. For each page the app injects
 the scriptlets its lists name for that site (code from AdGuard's scriptlet
@@ -135,6 +138,7 @@ Updates shows the sheet for the new one.
 | Favourites' large icons, and the site's colour and short name from its manifest | the icons in `Caches/FavoriteIcons` (one PNG per distinct icon, named by its hash); the colour, the name and the icon's file name in the bookmark | removing the bookmark (its icon file goes at the next save); tvOS may empty Caches |
 | Bookmarks, settings, per-site zoom, the selected tab and the 20 opened most recently (address and title) | `UserDefaults`, kept to a 400 KB budget ([`storage.md`](storage.md#userdefaults-budget)) | Per-site zoom: Clear History and Reset Everything, which keep bookmarks |
 | History (no count limit) and every saved normal tab | the store in `Caches/Store`, which tvOS may empty ([`storage.md`](storage.md#the-store-in-caches)) | History: Clear History (Settings or the History panel), Reset Everything, and Clear History On Exit. Saved tabs: closing them |
+| Each normal tab's Back and Forward list (WebKit's `interactionState`: the addresses, titles and form state of the pages behind and ahead) and its session storage, at most 64 KB each | the store in `Caches/Store`, with the tab ([`storage.md`](storage.md#tab-history)) | The list: Clear History, Reset Everything, Clear History On Exit, closing the tab. Session storage: Clear Cookies & Website Data and any Clear Site Data in a normal tab. Private tabs: never written |
 | Where the native player stopped in each video of normal tabs, the newest 500, with the page's address and title and the video's length (the start page's Continue Watching row) | the store in `Caches/Store` | Clear History, Reset Everything and Clear History On Exit; watching a video to the end |
 | What the page's audio and video are doing (play state, time, rate, per element) | memory, per tab | the next page in that tab, closing the tab. Never written to disk or the log |
 | The stream addresses the page loaded (`.m3u8`, `.mpd`, `.mp4`, `.m4v`, `.mov` from `fetch` and `XMLHttpRequest`, and the `src` of `<video>` elements), with the kind, the host of the frame that loaded them (as WebKit reports it) and the time, the newest 50 per tab | memory, per tab | the next page in that tab (a committed navigation), closing the tab, quitting the app. Never written to disk or the log, private tabs included |
@@ -165,6 +169,29 @@ History also takes. tvOS can end a background app without warning, so the
 clearing runs on the way to the background, not only on quit. In the
 simulator (2026-11-07): with it on, a page visited before leaving was gone
 from the start page and Continue Watching was empty on the next launch.
+
+Settings > Privacy > HTTPS-Only (off by default): every page opens over
+https or not at all; a site without https shows an alert with Open over HTTP
+Once. With it off, http links and redirects are still tried over https
+first and fall back to http by themselves
+([`engine.md`](engine.md#https-first)). Local hosts (localhost, IP
+addresses, `.local` names) keep http either way.
+
+Settings > Privacy > Global Privacy Control (on by default, tvOS 27 and
+later; the row is absent on tvOS 26, whose WebKit lacks it): every
+navigation's requests carry `Sec-GPC: 1` and pages read
+`navigator.globalPrivacyControl` as true
+(`WKWebpagePreferences.globalPrivacyControlEnabled`, set in the navigation
+delegate). It asks sites not to sell or share the user's data, and some
+laws (California's CCPA, Colorado's privacy act) make that request binding.
+It is on by default because a browser that blocks trackers by default
+should also say so where the law listens; it costs one header and leaves
+no trace the user would not want. Safari turns it on in private browsing
+only; this app has no reason to send less in a normal tab. The flag is
+the same for every site, so it adds no identifying bit beyond saying the
+browser supports it. In the simulator (2026-11-07) the test server saw
+`gpc=1` on `/find?gpc=1` and a page probe read
+`navigator.globalPrivacyControl` as true.
 
 Deleting the app removes its container, `UserDefaults` included. Keychain
 items can outlive it (the simulator kept the cookie copy through a delete),
@@ -223,7 +250,8 @@ turns purple), the menu header, its start page and its card.
   non-persistent store, the tab shows a message and loads nothing.
 - A private tab writes no history, per-site zoom, site icon or video
   position (so it never shows in Continue Watching), never enters Recently
-  Closed, and is left out of the saved session. Its start page has no
+  Closed, and is left out of the saved session, Back and Forward list and
+  session storage included. Its start page has no
   Continue Watching row. A video in a private tab never resumes from a position a normal
   tab saved.
 - It sends no suggestions and fetches no icons or manifests; a favourite

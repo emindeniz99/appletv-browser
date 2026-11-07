@@ -60,8 +60,19 @@ Only a class that passes adopts its protocol.
   extensions), `WKWebView`'s `themeColor` and `underPageBackgroundColor`
   (the menu's header keeps its default look), `WKWebpagePreferences`'
   `securityRestrictionMode` (Strict Security dimmed) and `overrideReferrer`
-  (Referrer dimmed), and `WKHTTPCookieStore`'s `setCookiePolicy:` (Block
-  All Cookies dimmed).
+  (Referrer dimmed), `WKHTTPCookieStore`'s `setCookiePolicy:` (Block
+  All Cookies dimmed), the configuration's `preferences`, `WKPreferences`'
+  element full screen and `WKWebView`'s `fullscreenState` and
+  `closeAllMediaPresentationsWithCompletionHandler:` (no page full
+  screen: full-screen requests go to the native player alone, as before),
+  `WKContentWorldConfiguration` and `+[WKContentWorld
+  worldWithConfiguration:]` (tvOS 27; the pointer stops at closed shadow
+  roots), `WKWebView.interactionState` (tabs come back without Back and
+  Forward) and its `fetchDataOfTypes:` and `restoreData:` (tvOS 26; no
+  session storage after a relaunch), `WKWebpagePreferences`'
+  `preferredHTTPSNavigationPolicy` (tvOS 18.2; links and redirects load as
+  asked, no HTTPS-Only) and `globalPrivacyControlEnabled` (tvOS 27; no
+  Global Privacy Control, and its Settings row is hidden).
 - Optional protocol members (`pauseAllMediaPlaybackWithCompletionHandler:`,
   per-frame `evaluateJavaScript`, `setWebsiteDataStore:`,
   `nonPersistentDataStore`, `defaultClientWorld`, `worldWithName:`) are not
@@ -137,7 +148,10 @@ shows. It wraps one `WKWebView` and gives `BrowserTab` a small Swift API:
 - `snapshot(maxWidth:) async` wraps `takeSnapshot` for tab thumbnails.
 
 Only the four most recently used tabs keep a web view (`LiveEngines` in
-BrowserCore). A tab past the limit that is still loading keeps its web
+BrowserCore). A tab whose web view is dropped, or which comes back after a
+relaunch or a crash, gets its Back and Forward list and session storage
+back (`WKWebView.interactionState`, `fetchDataOfTypes:` and `restoreData:`,
+each an optional bridge part; [`storage.md`](storage.md#tab-history)). A tab past the limit that is still loading keeps its web
 view for now but stays in the order, and is suspended on the next tab
 switch or when its page finishes loading.
 
@@ -179,8 +193,10 @@ WebKit's default client world through
 the page's DOM but not its JavaScript, so a page cannot replace
 `JSON.stringify` to forge the click's answer or plant the field the fill
 writes into. A WebKit without content worlds runs them in the page world.
-The hover test, Find, zoom, Dark Pages and the video scripts stay in the
-page world.
+On tvOS 27 they, the hover test and Snap to Links run in the pointer world
+instead, which shares the page's DOM the same way and reaches closed shadow
+roots ([What the pointer reaches](#what-the-pointer-reaches)). Find, zoom,
+Dark Pages and the video scripts stay in the page world.
 
 The display link asks the page what is under the pointer at most about 8 times
 a second, and only after the previous answer came back. An answer for a tab
@@ -263,10 +279,32 @@ frame's box, border and padding and divides by the frame's scale. With the
 browser's page zoom (CSS `zoom` on the root) the parent's boxes are zoomed
 while the frame's document keeps its own pixels; on the TV at 200% a frame's
 box was 1864 wide for an `innerWidth` of 900 plus 32 of border and padding.
-A frame from another origin, and a closed shadow root, stop the walk at the
-frame or host. After Nebula's `resolvedElementScriptForPoint`. A click goes
-on into a frame from another origin (next section); hover, Snap to Links and
-drag still stop at it.
+A frame from another origin stops the walk at the frame. After Nebula's
+`resolvedElementScriptForPoint`. A click goes on into a frame from another
+origin (next section); hover, Snap to Links and drag still stop at it.
+
+Closed shadow roots: on tvOS 27 the pointer scripts (the hover test, Snap
+to Links, the click and the fill, select and Send Enter scripts that act on
+what it found, and Drag mode) run in a content world made with
+`WKContentWorldConfiguration.allowAccessingClosedShadowRoots`
+(`WebKitRuntime.pointerWorld`, made once with `+[WKContentWorld
+worldWithConfiguration:]`). There `shadowRoot` answers for a closed root
+too, so the walk goes on inside it. The world shares only the page's DOM,
+like the client world. It also exposes the user agent's own roots inside
+`<input>`, `<textarea>`, `<video>` and the like, which are no target: a
+click on a field there opened no keyboard. So `deepElement` enters only a
+host a page may give a root (a custom element, or an element
+`attachShadow` accepts). Both classes are iOS and tvOS 27 API and the
+floor is tvOS 26, so they are an optional bridge part; without them the
+hover test and Snap to Links run in the page world and the rest in the
+client world, as before, and a closed root stops the walk at its host.
+
+In the simulator (tvOS 27.2, 2026-11-07), on `/shadow`: the pointer turned
+blue over the button inside the closed root, Snap to Links moved onto it,
+and a click reached it (`shadow=closed-click`); the field inside the closed
+root opened the keyboard prompt and the fill reached it
+(`shadow=closed-input`; the typed text was lost to the simulator keyboard,
+so the value was empty).
 
 ### Clicks
 
@@ -1315,8 +1353,10 @@ the confirmation. Everything was deleted afterwards.
 WebKit's own video full screen fails on tvOS 27.2: `webkitEnterFullscreen()`
 makes WebKit call `-[AVPlayerViewController enterFullScreenAnimated:completionHandler:]`,
 which answers "the feature is not supported", and the page then believes its
-video is full screen. Element full screen is off (`requestFullscreen` is
-undefined). So the browser plays videos in its own AVPlayerViewController
+video is full screen. Element full screen is on ([Page full
+screen](#page-full-screen)), but a page's video plays best in AVKit, with
+the TV's subtitles, speeds and resume. So the browser plays videos in its
+own AVPlayerViewController
 (`Browser/Video/NativeVideoPlayer.swift`, after Nebula's native player):
 
 - `PageScripts.videoBridge` runs in every frame. It replaces
@@ -1324,18 +1364,25 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   source (`currentSrc`, then its `<source>` children), time, duration, play
   state and text tracks, and reports `webkitSupportsFullscreen` as true, so
   players show their full-screen button.
-- The same script defines `Element.prototype.requestFullscreen` (and
-  `webkitRequestFullscreen`), `document.fullscreenEnabled` (true),
-  `fullscreenElement` (always null) and a no-op `exitFullscreen`, after
-  Nebula's `BrowserFakeFullscreenScript`. A request posts the same message
-  for the video it means (`PageFunctions.fullscreenVideo`): the element
+- The same script wraps `Element.prototype.requestFullscreen` (and
+  `webkitRequestFullscreen`): the element goes full screen in WebKit, and
+  the request also posts the same message for the video it means
+  (`PageFunctions.fullscreenVideo`), so the native player opens over the
+  full-screen page and ends its full screen when it closes. The page gets
+  `fullscreenchange` both ways and `fullscreenElement` in between, so a
+  player that waits for them keeps its button right. A WebKit without
+  element full screen gets the old stand-ins instead, after Nebula's
+  `BrowserFakeFullscreenScript`: `document.fullscreenEnabled` (true),
+  `fullscreenElement` (always null), a no-op `exitFullscreen`, and a
+  request that only posts the message. The video it means: the element
   when it is a video, else its only video, else, walking up from what the
   last pointerdown hit, the first ancestor holding exactly one video, else
-  the element's first video, else the page's first. `requestFullscreen`
-  resolves when it found a video and rejects otherwise. The page never
-  enters full screen itself, so no `fullscreenchange` fires. With the
-  browser's double click, a player that goes full screen on `dblclick`
-  opens the native player too. On the TV (`/fullscreen`), player 1's button
+  the element's first video, else the page's first. Without element full
+  screen, `requestFullscreen` resolves when it found a video and rejects
+  otherwise. With the browser's double click, a player that goes full
+  screen on `dblclick` opens the native player too. A request whose video
+  the player cannot open (a `blob:` source, none yet) leaves the page full
+  screen with its own player, with no toast and no in-page enlarging. On the TV (`/fullscreen`), player 1's button
   and a double click on it, and a double click on player 2 whose handler
   asks for the container of both players, each opened the player's own
   video. Each video gets an id in a WeakMap
@@ -1540,9 +1587,11 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   keyboard press always reaches the app. So a held Play/Pause over a page
   video that is already playing pauses it, and only the second hold
   plays it.
-- A tab that leaves the screen pauses its media: in the simulator a muted
+- A tab that leaves the screen has its media suspended, and it plays on
+  from where it was when the tab is shown again ([Page media](#page-media)).
+  A WebKit without suspension pauses it instead: in the simulator a muted
   autoplaying video reported `paused=true` at 7.5 s once another tab was
-  selected, and stayed there. This uses WebKit's
+  selected, and stayed there. That uses WebKit's
   `pauseAllMediaPlayback`. Without it, a script in the client world
   (`PageFunctions.pauseEverything`) pauses the media of the page and its
   same-origin frames and sends YouTube embeds (`/embed/` on youtube.com
@@ -1590,6 +1639,43 @@ audio session `.playback` with `.moviePlayback`, `audio` background mode in
 Info.plist). The 27.2 simulator reports
 `AVPictureInPictureController.isPictureInPictureSupported()` as false and the
 transport bar shows no Picture in Picture button, so it has not started yet.
+
+## Page full screen
+
+Element full screen (`WKPreferences.isElementFullscreenEnabled`) is on for
+every web view, so a page's `requestFullscreen` works: a game, a slide
+show, a map or a player's container fills the screen, and the page sees
+`fullscreenElement`, `:fullscreen` and `fullscreenchange` as in any
+browser. Before, the preference was off and the request went to the
+native player alone; the page never saw full screen, so a player that
+waits for `fullscreenchange` could leave its button in the wrong state.
+
+WebKit shows the element in a window of its own over the browser's, with
+an × button, and makes that window key: the remote's presses would reach
+WebKit's window, not the browser, and Menu left the app. So while
+`fullscreenState` is not 0 (observed with KVO), the browser's window goes
+back over WebKit's, one level higher, with its own background clear and
+the web view's container hidden (WebKit leaves a snapshot of the page
+there, which would cover the element). The pointer, clicks, Snap to Links,
+Menu, the menu and the panels then work as on any page; the pointer turns
+screen points into page points through both windows. Back ends the full
+screen first (`closeAllMediaPresentationsWithCompletionHandler:`, which
+fires the page's `fullscreenchange`), so does switching tabs, and a tab in
+the background that asks for full screen is sent out of it at once. Other
+windows can take the key status back after the browser's window took it:
+WebKit's own at the end of its animation, and an empty window at level 9
+when the element holds a video and the native player opens over it
+(simulator, tvOS 27.2); with that one key, Back reached nothing and tvOS
+sent the app to the background. The display link makes the browser's
+window key again whenever it loses it during full screen.
+
+In the simulator (2026-11-07), on `/page-fullscreen`: Full Screen filled
+the screen with the box (`pfs=change&element=box`), WebKit's × showed at
+the top left under the browser's pointer, a click on Click me inside the
+full-screen box reached the page (`pfs=click&full=true`), and Back brought
+the page back (`element=none`). On `/fullscreen`, player 1's Full button
+made `p1` full screen and opened the native player over it; Back closed the
+player and the page left full screen (`fs=change&element=none`).
 
 ## Cookie banners
 
@@ -1658,14 +1744,41 @@ loaded `/tracking-links`, and a click on its first link loaded
 
 ## HTTPS first
 
-A host typed without a scheme opens over https (`URLResolver.resolve`).
-If that load fails because the server refused or dropped the connection,
-did not answer, or its TLS failed (no certificate, an untrusted or expired
-one), the tab loads the same address over http and shows "<host> has no
-secure connection. Opened over HTTP." A host that does not exist fails the
-same way over http, so it does not fall back. `localhost`, IP addresses and
-`.local` names open over http directly. An address typed with its scheme,
-and every link, loads as it is.
+Every main-frame navigation to an http address, a link or a redirect as
+much as a typed address, is tried over https first: the navigation
+delegate sets `WKWebpagePreferences.preferredHTTPSNavigationPolicy`
+(iOS and tvOS 18.2 API, an optional bridge part) to automatic fallback,
+so WebKit loads the https address and, when that fails, the http one
+(`HTTPSFirst` in BrowserCore). WebKit applies it to the main frame only.
+Local hosts (localhost and `*.localhost`, IP addresses, `.local` names and
+names without a dot) load as asked: LAN devices rarely serve https.
+
+A host typed without a scheme still opens over https directly
+(`URLResolver.resolve`), since an explicit https address gets no help from
+WebKit's upgrade. If that load fails because the server refused or dropped
+the connection, did not answer, or its TLS failed (no certificate, an
+untrusted or expired one), the tab loads the same address over http and
+shows "<host> has no secure connection. Opened over HTTP." That http load
+is marked as the tab's allowed http host, so WebKit does not try https a
+second time. A host that does not exist fails the same way over http, so
+it does not fall back. `localhost`, IP addresses and `.local` names typed
+bare open over http directly.
+
+Settings > Privacy > HTTPS-Only (off by default) asks WebKit for an error
+instead of the fallback. A page without https then does not open: an
+alert says "<host> has no secure connection", explains that over HTTP what
+is sent and shown can be read and changed on the way, and offers Open over
+HTTP Once (a tab in the background, or under a screen, gets a toast). The
+choice holds for that host in that tab until the tab commits a page of
+another host. A typed bare host whose https fails gets the same alert
+instead of the fallback.
+
+In the simulator (2026-11-07), with `-WBPageProbe location.href`:
+`http://example.com/` loaded as `https://example.com/`,
+`http://httpforever.com/` (no https) fell back to http, and
+`http://127.0.0.1:8470/find` stayed http. With HTTPS-Only on,
+`http://httpforever.com/` failed with -1200 (a TLS error) and showed the
+alert; Open over HTTP Once loaded it over http.
 
 Only the unit tests cover the fallback itself. On the Apple TV,
 `neverssl.com` typed bare opened without needing it (its https answers),
@@ -1714,21 +1827,61 @@ document. `PageMediaCenter` turns that into:
   the shown tab and the app is in front. A muted loop (a page's moving
   background) does not count. Pausing, the end, another tab or the
   background lets the TV sleep again.
-- Now Playing (`MPNowPlayingInfoCenter`) shows the audible element that
-  started playing last, paused or not, until it ends or its document goes:
-  the tab's title, the site, the page's `og:image` (fetched once per page
-  from an ephemeral session, no cookies) or else its cached icon, the
-  duration (or live), the position and the rate. `MPRemoteCommandCenter`
-  play, pause, toggle, skip ±10 s and seek go to that element through
-  `window.__wbMediaCommand`, which lives in the client world, so only the
-  app can call it. A private tab shows only "Private Tab", with no site
-  and no image.
+- Now Playing is WebKit's (decided 2026-11-07, see below).
 - The audio session is `.playback` and active while something audible
   plays, and is let go when nothing does, so audio can go on in the
   background (`UIBackgroundModes` has `audio`).
 
-On the Apple TV the media reports arrive (the diagnostics log reads "Now
-Playing: the page's audio" for `/audio?autoplay=1`), and the audio went on
+Every update checks the script's reports against WebKit's own state
+(`requestMediaPlaybackStateWithCompletionHandler:`, an optional bridge
+part): when WebKit says nothing plays (no media, paused or suspended),
+every element counts as paused, so a report the page left saying
+"playing" (an element suspended without a `pause` event, a frame that went
+without `unload`) cannot keep the TV awake or the audio session active
+(`PageMediaSession.confirmed`).
+
+**Suspended, not paused.** A tab that goes to the background, and the page
+under the menu, a panel or the search screen, have their media suspended
+(`setAllMediaPlaybackSuspended:completionHandler:`): it stops where it is,
+the page cannot start it again, and it plays on from there when the tab is
+shown or the screen closes. Before, a background tab's media was paused
+and stayed paused, and the menu left the page playing under it. A text
+prompt, an alert and the native player do not suspend (the player pauses
+the page's video itself). Suspensions come in pairs: the tab keeps its
+reasons (background, covered) and resumes when none is left. A WebKit
+without the call, or a launch with `-WBScriptMediaPause YES`, pauses a
+background tab as before and leaves the menu alone. In the simulator
+(2026-11-07), `/audio?autoplay=1`: under the menu for 7 s its reports
+stopped at 5.2 s and went on at 7.9 s after it closed; with a new tab in
+front for 8 s they stopped at 21.9 s and went on at 23.2 s when the tab
+closed.
+
+**Now Playing has one owner: WebKit.** WebKit's GPU process publishes the
+page's media to MediaRemote on its own, as a player under the app
+(`com.apple.WebKit.GPU/local.appletvbrowser` in the simulator's
+`mediaremoted` log): the document's title, or the page's Media Session
+metadata and artwork when it sets them, the duration, position and the
+real playback state, and the remote's commands go straight to the element
+(which is why a held Play/Pause over a playing page video pauses it, see
+Video). Until 2026-11-07 the app published a second player from the page
+script's reports (`MPNowPlayingInfoCenter`, with the site and the page's
+`og:image`, and `MPRemoteCommandCenter` commands through a page script).
+The simulator's log showed both setting a Now Playing item for one sound,
+and the system UI resolving to the app's own player, which it reported as
+"Paused" while the page played: tvOS reads the state from
+`MPNowPlayingInfoCenter.playbackState`, which the app never set. Only
+WebKit knows the element's real state, honours the page's Media Session
+actions and already gets the hardware button, so the app's publisher is
+gone; the system UI then saw "Playing" from WebKit's player alone. For a
+private tab WebKit publishes an empty title (checked in the log with
+`-WBTestPrivate YES`), so no page title leaves the tab; before, the app
+showed "Private Tab". What the TV's Control Center shows is still
+unchecked on the device (it showed no tile for either publisher on
+2026-11-07).
+
+On the Apple TV the media reports arrive (the diagnostics log reads "Page
+media playing" for `/audio?autoplay=1`; before 2026-11-07, "Now
+Playing: the page's audio"), and the audio went on
 after the TV button took the app to the home screen, `document.hidden`
 true, until the app was stopped. tvOS 27.2's Control Center showed no
 Now Playing tile, neither for the page's audio nor for AVKit's own

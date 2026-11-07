@@ -76,6 +76,9 @@ def index(handler, query):
             ("/frame-video", "Video in a same-origin frame"),
             ("/blob-video", "Video from a blob: URL"),
             ("/fullscreen", "Custom players whose button and double click call requestFullscreen on a container"),
+            ("/shadow", "A button and a field in an open shadow root and in a closed one"),
+            ("/session-storage", "Counts visits in sessionStorage and moves on to /find (tab history after a relaunch)"),
+            ("/page-fullscreen", "A box without a video that goes full screen, with a button to click inside it"),
             ("/multi-video", "Several videos: a large paused one, a muted looping preview, a smaller one with a control bar"),
             ("/lazy-video?kind=overlay", "A video that gets its source only from its play overlay (?kind=preload: on play)"),
             ("/site-captions", "A player that draws its own captions: its captions button is on, no track shows"),
@@ -341,9 +344,84 @@ def fullscreen(handler, query):
         "document.getElementById('p1').addEventListener('dblclick', function() { beacon('dblclick&player=1'); full(1, this); });"
         "document.getElementById('p2').addEventListener('dblclick', function() {"
         "beacon('dblclick&player=2'); full(2, document.getElementById('stage')); });"
+        "document.addEventListener('fullscreenchange', function() { var e = document.fullscreenElement;"
+        "beacon('change&element=' + (e ? e.id : 'none')); });"
         "</script>"
         "<p>Expect: each Full button, and a double click on either player, opens the native player with "
-        "that player's video (the log shows <code>/test.mp4?player=N</code> from the player).</p>",
+        "that player's video (the log shows <code>/test.mp4?player=N</code> from the player). With element "
+        "full screen the page goes full screen under the player (<code>fs=change&amp;element=p1</code>) and "
+        "comes back when it closes (<code>element=none</code>).</p>",
+    )
+
+
+@route("/page-fullscreen")
+def page_fullscreen(handler, query):
+    # A box with no video that asks for full screen, with buttons to click while it is full
+    # screen. Every step goes to the server log (/beacon?pfs=...).
+    return page(
+        "Page full screen",
+        '<div id=box style="background:#234; color:#fff; padding:40px; width:700px">'
+        "<p>A box that goes full screen.</p>"
+        '<button id=enter onclick="go()">Full Screen</button> '
+        '<button id=inside onclick="hit()">Click me</button> '
+        '<button id=leave onclick="document.exitFullscreen()">Exit Full Screen</button>'
+        "<p id=count>clicks: 0</p></div>"
+        "<script>var clicks = 0; function beacon(q) { fetch('/beacon?pfs=' + q); }"
+        "function go() { beacon('request'); document.getElementById('box').requestFullscreen().then("
+        "function() { beacon('resolved'); }, function(e) { beacon('rejected&e=' + encodeURIComponent(e)); }); }"
+        "function hit() { clicks++; document.getElementById('count').textContent = 'clicks: ' + clicks;"
+        "beacon('click&n=' + clicks + '&full=' + !!document.fullscreenElement); }"
+        "document.addEventListener('fullscreenchange', function() { var e = document.fullscreenElement;"
+        "beacon('change&element=' + (e ? e.id : 'none')); });"
+        "beacon('enabled-' + document.fullscreenEnabled);</script>"
+        "<p>Expect: Full Screen fills the screen with the box (<code>pfs=change&amp;element=box</code>); "
+        "the pointer clicks Click me there (<code>pfs=click&amp;full=true</code>); Menu, or Exit Full "
+        "Screen, brings the page back (<code>element=none</code>).</p>",
+    )
+
+
+@route("/shadow")
+def shadow(handler, query):
+    # Two web components, one with an open shadow root and one with a closed one, each holding a
+    # button and a text field in the middle of the screen. Clicks and field changes go to the
+    # server log (/beacon?shadow=...), so a check needs no screenshot.
+    def component(name, mode):
+        return (
+            f"customElements.define('{name}', class extends HTMLElement {{ constructor() {{ super();"
+            f"var root = this.attachShadow({{mode: '{mode}'}}); var b = document.createElement('button');"
+            f"b.textContent = 'Button in a {mode} shadow root'; b.style.cssText = 'font-size:32px;margin:20px';"
+            f"b.onclick = function() {{ fetch('/beacon?shadow={mode}-click'); b.textContent = '{mode}: clicked'; }};"
+            f"var f = document.createElement('input'); f.placeholder = 'Field in a {mode} shadow root';"
+            f"f.style.cssText = 'font-size:28px;margin:20px';"
+            f"f.addEventListener('change', function() {{ fetch('/beacon?shadow={mode}-input&v=' + "
+            f"encodeURIComponent(f.value)); }}); root.appendChild(b); root.appendChild(f); }} }});"
+        )
+
+    return page(
+        "Shadow roots",
+        '<div style="margin:120px 0 0 500px"><open-part></open-part><br><closed-part></closed-part></div>'
+        f"<script>{component('open-part', 'open')}{component('closed-part', 'closed')}"
+        "document.addEventListener('click', function(e) { fetch('/beacon?shadow=document-click&target=' + "
+        "e.target.tagName.toLowerCase()); });</script>"
+        "<p>Expect: each button reports <code>shadow=open-click</code> or <code>closed-click</code>; a "
+        "field opens the keyboard and its text arrives as <code>closed-input</code>. On a WebKit without "
+        "closed-root access, the closed component's clicks land on its host (<code>target=closed-part</code>).</p>",
+    )
+
+
+@route("/session-storage")
+def session_storage(handler, query):
+    # Counts its visits in sessionStorage, reports the count (/beacon?ss=N) and moves on to /find
+    # a second later, so the tab has a page to go back to. After a relaunch, Back to this page
+    # reports the next count only when the tab's session storage came back with its history.
+    return page(
+        "Session storage",
+        "<p id=n></p><script>var n = (parseInt(sessionStorage.getItem('n'), 10) || 0) + 1;"
+        "sessionStorage.setItem('n', String(n)); document.getElementById('n').textContent = 'visit ' + n;"
+        "fetch('/beacon?ss=' + n); if (!location.search) { setTimeout(function() {"
+        "location.href = '/find?from=session-storage'; }, 1000); }</script>"
+        "<p>Expect: <code>ss=1</code>, then /find. After a relaunch, Back returns here with "
+        "<code>ss=2</code>.</p>",
     )
 
 
@@ -1461,9 +1539,11 @@ class Handler(BaseHTTPRequestHandler):
     def log_request(self, code="-", size="-"):
         cookie = self.headers.get("Cookie")
         referer = self.headers.get("Referer")
+        # Global Privacy Control, only when the browser sends it.
+        gpc = f" gpc={self.headers.get('Sec-GPC')}" if self.headers.get("Sec-GPC") else ""
         print(
             f"{self.command} {self.path} -> {code} cookie={cookie!r} referer={referer!r} "
-            f"ua={(self.headers.get('User-Agent') or '')[:60]!r}",
+            f"ua={(self.headers.get('User-Agent') or '')[:60]!r}{gpc}",
             flush=True,
         )
 
