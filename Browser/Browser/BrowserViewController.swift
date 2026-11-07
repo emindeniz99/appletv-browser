@@ -209,6 +209,9 @@ final class BrowserViewController: UIViewController {
         NotificationCenter.default.addObserver(
             forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.applicationDidEnterBackground() } }
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.restoreFocusIfLost() } }
 
         tabManager.restoreSession()
         Task {
@@ -242,6 +245,18 @@ final class BrowserViewController: UIViewController {
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
         if let host = startPageHost { return [host.view] }
         return [surface]
+    }
+
+    /// On the Apple TV the start page was once left with nothing focused, after the app came
+    /// back to the front, and then no press did anything. Whenever nothing on screen holds
+    /// focus, hand it back to the start page or the browsing surface.
+    private func restoreFocusIfLost() {
+        guard presentedViewController == nil, UIFocusSystem.focusSystem(for: view)?.focusedItem == nil else {
+            return
+        }
+        Diagnostics.log(.input, "Nothing was focused; focus handed back")
+        setNeedsFocusUpdate()
+        updateFocusIfNeeded()
     }
 
     /// Calls `onChange` on the main actor each time `value` changes, once the change is complete
@@ -309,6 +324,8 @@ final class BrowserViewController: UIViewController {
             lastHUDKey = ""
             // Moving between two start pages keeps the host; give it the new tab's look.
             startPageHost?.rootView = makeStartPage(for: tab)
+            // A new root view can drop the focused button with it; check once SwiftUI is done.
+            DispatchQueue.main.async { [weak self] in self?.restoreFocusIfLost() }
         }
         syncContent()
     }

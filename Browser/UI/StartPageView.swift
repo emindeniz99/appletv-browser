@@ -18,6 +18,9 @@ struct StartPageView: View {
     let onSearch: () -> Void
     let onAction: (BrowserAction) -> Void
 
+    /// The search button is where focus lands whenever the page gets it without a choice.
+    @FocusState private var searchFocused: Bool
+
     var body: some View {
         ZStack {
             Theme.backdrop.ignoresSafeArea()
@@ -49,6 +52,7 @@ struct StartPageView: View {
                 .padding(.vertical, 70)
             }
         }
+        .defaultFocus($searchFocused, true)
     }
 
     private var header: some View {
@@ -105,6 +109,7 @@ struct StartPageView: View {
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.card)
+        .focused($searchFocused)
     }
 
     /// Every favorite at once, five to a row, so the focus engine moves in both directions and
