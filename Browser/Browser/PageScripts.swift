@@ -86,10 +86,12 @@ enum PageScripts {
           function tracks(v) {
             var out = [], elements = v.querySelectorAll('track'), list = v.textTracks || [];
             for (var i = 0; i < list.length; i++) {
-              var t = list[i], src = null;
-              for (var j = 0; j < elements.length; j++) { if (elements[j].track === t) { src = elements[j].src || null; } }
+              var t = list[i], src = null, isDefault = false;
+              for (var j = 0; j < elements.length; j++) {
+                if (elements[j].track === t) { src = elements[j].src || null; isDefault = !!elements[j].default; }
+              }
               var item = {kind: t.kind || '', label: t.label || '', language: t.language || '', src: src,
-                          showing: t.mode === 'showing'};
+                          showing: t.mode === 'showing', isDefault: isDefault};
               if (!src && t.cues && t.cues.length) {
                 item.cues = [];
                 for (var k = 0; k < t.cues.length && k < 5000; k++) {

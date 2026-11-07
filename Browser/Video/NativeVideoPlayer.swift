@@ -473,6 +473,23 @@ extension NativeVideoPlayer: AVPlayerViewControllerDelegate {
     }
 }
 
+// MARK: - System caption choices
+
+extension NativeVideoPlayer {
+    /// Settings > Accessibility > Subtitles and Captioning > Closed Captions and SDH (the user
+    /// asked for captions everywhere). AVKit's `appliesMediaSelectionCriteriaAutomatically`
+    /// applies this to a stream's own text tracks; the page's WebVTT tracks are drawn by the
+    /// browser, so it reads the setting itself.
+    static var systemCaptionsAlwaysOn: Bool {
+        MACaptionAppearanceGetDisplayType(.user) == .alwaysOn
+    }
+
+    /// The user's caption languages, most preferred first.
+    static var systemCaptionLanguages: [String] {
+        (MACaptionAppearanceCopySelectedLanguages(.user).takeRetainedValue() as? [String]) ?? []
+    }
+}
+
 // MARK: - System caption style
 
 extension CaptionStyle.System {

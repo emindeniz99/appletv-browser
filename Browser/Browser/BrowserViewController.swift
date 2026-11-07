@@ -1494,7 +1494,10 @@ final class BrowserViewController: UIViewController {
             autoplays: NativePlayback.autoplays(trigger: trigger, pageWasPaused: video.paused),
             headers: MediaRequest.headers(mediaURL: url, pageURL: pageURL), cookies: cookies,
             userAgent: tab.webView?.customUserAgent, subtitles: subtitles,
-            initialSubtitles: video.initialSubtitleIndex, isResuming: resumeTime != nil,
+            initialSubtitles: video.startingSubtitleIndex(
+                captionsAlwaysOn: NativeVideoPlayer.systemCaptionsAlwaysOn,
+                preferredLanguages: NativeVideoPlayer.systemCaptionLanguages),
+            isResuming: resumeTime != nil,
             rate: PlaybackSpeed.startRate(pageRate: video.rate))
         guard tab === currentTab, presentedViewController == nil, nativePlayer == nil else { return }
         await tab.pauseVideo(video, in: frame)

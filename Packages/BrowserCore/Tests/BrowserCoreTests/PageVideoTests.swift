@@ -150,3 +150,59 @@ import Testing
         #expect(PageVideo(id: "1", src: "data:video/mp4;base64,AAAA").playback == .unavailable)
     }
 }
+
+/// With "Closed Captions and SDH" on, the user asked for captions everywhere, so a page video
+/// with subtitle tracks must start with one on: the user's language first, then the page's own
+/// default. A track the page already shows must never be swapped, and without the setting
+/// nothing turns on by itself.
+@Suite struct StartingSubtitleTests {
+    private func video(_ tracks: [PageTextTrack]) -> PageVideo {
+        PageVideo(id: "1", src: "https://e.com/v.mp4", tracks: tracks)
+    }
+
+    private let english = PageTextTrack(
+        kind: "subtitles", label: "English", language: "en", src: "https://e.com/en.vtt")
+    private let turkish = PageTextTrack(kind: "captions", label: "Türkçe", language: "tr", src: "https://e.com/tr.vtt")
+    private let german = PageTextTrack(
+        kind: "subtitles", label: "Deutsch", language: "de", src: "https://e.com/de.vtt", isDefault: true)
+
+    @Test("Without the system setting, subtitles start off")
+    func offByDefault() {
+        #expect(
+            video([english, turkish]).startingSubtitleIndex(captionsAlwaysOn: false, preferredLanguages: ["tr"]) == nil)
+    }
+
+    @Test("A track the page shows wins, setting or not")
+    func pageChoiceWins() {
+        var shown = english
+        shown.showing = true
+        let v = video([turkish, shown])
+        #expect(v.startingSubtitleIndex(captionsAlwaysOn: true, preferredLanguages: ["tr"]) == 1)
+        #expect(v.startingSubtitleIndex(captionsAlwaysOn: false, preferredLanguages: []) == 1)
+    }
+
+    @Test("With the setting on, the user's caption language comes first, matched on the language")
+    func preferredLanguage() {
+        let v = video([english, german, turkish])
+        #expect(v.startingSubtitleIndex(captionsAlwaysOn: true, preferredLanguages: ["tr-TR", "en"]) == 2)
+    }
+
+    @Test("Then the page's default track, then the first")
+    func defaultThenFirst() {
+        #expect(
+            video([english, german]).startingSubtitleIndex(captionsAlwaysOn: true, preferredLanguages: ["fr"]) == 1)
+        #expect(video([english, turkish]).startingSubtitleIndex(captionsAlwaysOn: true, preferredLanguages: []) == 0)
+    }
+
+    @Test("A video without subtitle tracks stays without")
+    func noTracks() {
+        #expect(video([]).startingSubtitleIndex(captionsAlwaysOn: true, preferredLanguages: ["en"]) == nil)
+    }
+
+    @Test("The default flag is read from the page's JSON, and missing means false")
+    func decodesDefault() throws {
+        let json = #"[{"kind":"subtitles","isDefault":true},{"kind":"captions"}]"#
+        let tracks = try JSONDecoder().decode([PageTextTrack].self, from: Data(json.utf8))
+        #expect(tracks.map(\.isDefault) == [true, false])
+    }
+}

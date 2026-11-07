@@ -112,6 +112,24 @@ public struct PageVideo: Decodable, Equatable, Sendable {
         subtitleTracks.firstIndex { $0.showing }
     }
 
+    /// The subtitle track the native player starts with (an index into `subtitleTracks`), or nil
+    /// for off. A track the page shows always wins. Otherwise, with the system's "Closed Captions
+    /// and SDH" on (`captionsAlwaysOn`), a track starts on anyway: the first in one of the user's
+    /// caption languages (`preferredLanguages`, matched on the language alone, so "en" takes
+    /// "en-GB"), else the page's default track (`<track default>`), else the first.
+    public func startingSubtitleIndex(captionsAlwaysOn: Bool, preferredLanguages: [String]) -> Int? {
+        if let showing = initialSubtitleIndex { return showing }
+        let tracks = subtitleTracks
+        guard captionsAlwaysOn, !tracks.isEmpty else { return nil }
+        func base(_ code: String) -> String {
+            String(code.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first ?? "")
+        }
+        for language in preferredLanguages.map(base) where !language.isEmpty {
+            if let match = tracks.firstIndex(where: { base($0.language) == language }) { return match }
+        }
+        return tracks.firstIndex { $0.isDefault } ?? 0
+    }
+
     /// Where the native player starts: where the page video is, except that a video that
     /// played to its end starts over, as a play button on an ended video does.
     public var startTime: Double {
@@ -132,19 +150,37 @@ public struct PageTextTrack: Decodable, Equatable, Sendable {
     public var src: String?
     /// True when the page shows this track (`mode == "showing"`).
     public var showing: Bool
+    /// True for a `<track default>`: the page's own choice when the user wants captions.
+    public var isDefault: Bool
     /// Cues the page already loaded, for tracks the page built in script without a file.
     public var cues: [SubtitleCue]?
 
     public init(
         kind: String, label: String = "", language: String = "", src: String? = nil, showing: Bool = false,
-        cues: [SubtitleCue]? = nil
+        isDefault: Bool = false, cues: [SubtitleCue]? = nil
     ) {
         self.kind = kind
         self.label = label
         self.language = language
         self.src = src
         self.showing = showing
+        self.isDefault = isDefault
         self.cues = cues
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try container.decodeIfPresent(String.self, forKey: .kind) ?? ""
+        label = try container.decodeIfPresent(String.self, forKey: .label) ?? ""
+        language = try container.decodeIfPresent(String.self, forKey: .language) ?? ""
+        src = try container.decodeIfPresent(String.self, forKey: .src)
+        showing = try container.decodeIfPresent(Bool.self, forKey: .showing) ?? false
+        isDefault = try container.decodeIfPresent(Bool.self, forKey: .isDefault) ?? false
+        cues = try container.decodeIfPresent([SubtitleCue].self, forKey: .cues)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case kind, label, language, src, showing, isDefault, cues
     }
 
     /// The WebVTT file to fetch, when it is an http(s) URL.
