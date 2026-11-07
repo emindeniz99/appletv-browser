@@ -112,6 +112,13 @@ Record the tvOS build (Settings > General > About) with every result.
 24. **Turkish.** Set the TV's language to Türkçe and relaunch: the menu,
     Settings, toasts and the start page are Turkish; switch back.
 
+## Privacy
+
+25. **App switcher snapshot of a private tab.** Open a private tab on test
+    page 13, then double-press the TV button to open the app switcher: the
+    app's card is plain black, not the page. Back in the app, the page
+    shows again. With a normal tab the card shows the page.
+
 ## Not on this TV
 
 - The tvOS 26 floor: neither a tvOS 26 device nor a tvOS 26 simulator is

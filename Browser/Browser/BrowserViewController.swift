@@ -62,6 +62,8 @@ final class BrowserViewController: UIViewController {
     /// The tab whose page shows a video enlarged to fill the screen (a `blob:` source the native
     /// player cannot open). Back puts it back.
     private weak var inPageVideoTab: BrowserTab?
+    /// A plain view over everything while the app is inactive with a private tab on screen.
+    private var privacyCover: UIView?
     /// False until the launch has put back the backed-up cookies; no page loads before that,
     /// so the first request of a restored tab already carries its login.
     private var isEngineReady = false
@@ -272,6 +274,22 @@ final class BrowserViewController: UIViewController {
             await CookieVault.backUpNow()
             UIApplication.shared.endBackgroundTask(task)
         }
+    }
+
+    /// Covers the window with a plain view when the tab on screen is private, so the app
+    /// switcher's snapshot of the app never shows a private page.
+    func coverIfPrivate() {
+        guard currentTab?.isPrivate == true, privacyCover == nil, let window = view.window else { return }
+        let cover = UIView(frame: window.bounds)
+        cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        cover.backgroundColor = .black
+        window.addSubview(cover)
+        privacyCover = cover
+    }
+
+    func removePrivacyCover() {
+        privacyCover?.removeFromSuperview()
+        privacyCover = nil
     }
 
     // MARK: Tab display

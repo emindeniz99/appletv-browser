@@ -27,6 +27,17 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         open(urlContexts)
     }
 
+    /// The app switcher takes its snapshot after this; a private page must not be in it.
+    func sceneWillResignActive(_ scene: UIScene) {
+        browser?.coverIfPrivate()
+    }
+
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        browser?.removePrivacyCover()
+    }
+
+    private var browser: BrowserViewController? { window?.rootViewController as? BrowserViewController }
+
     func sceneDidEnterBackground(_ scene: UIScene) {
         LibraryStore.shared.saveNow()
         (window?.rootViewController as? BrowserViewController)?.tabManager.saveSession()

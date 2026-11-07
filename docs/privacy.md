@@ -55,6 +55,10 @@ turns purple), the menu header, its start page and its card.
 - A private tab writes no history, per-site zoom or site icon, never enters
   Recently Closed, and is left out of the saved session.
 - It sends no suggestions and fetches no icons.
+- When the app stops being active (the app switcher, the TV's Home
+  button) with a private tab on screen, a plain black view covers the
+  window, so the system's snapshot of the app shows no private page. It
+  goes when the app is active again.
 - Top Shelf links never open in a private tab.
 - Clear Cookies & Website Data leaves the private store alone: it lives in
   memory and ends with the last private tab.
