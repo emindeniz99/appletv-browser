@@ -17,7 +17,7 @@ So the app splits its data by whether losing it is acceptable (owner,
 | --- | --- |
 | Settings | `UserDefaults` |
 | Bookmarks and favourites, up to 1,500 typical ones | `UserDefaults`, 328 KB share |
-| Per-site zoom, 200 sites | `UserDefaults`, 16 KB share |
+| Per-site zoom, 200 sites (This Site > Fit to Width writes here too, so it needs no list of its own) | `UserDefaults`, 16 KB share |
 | Fallback tabs: the selected tab and the 20 opened most recently, address and title only | `UserDefaults` key `tabs.fallback`, 16 KB share |
 | Sites with ad blocking off, 200 sites | `UserDefaults` key `blocking.offSites`, 8 KB share |
 | Sites with Answer Cookie Banners off, 100 sites | `UserDefaults` key `cookieBanners.offSites`, 4 KB share |
@@ -35,7 +35,13 @@ So the app splits its data by whether losing it is acceptable (owner,
 | Compiled block lists (77 MB for the first three groups; the `hosts` group was not measured), the refreshed catalogs and lists, groups converted on the TV, and the advanced-rule engine | `Library/Caches/ContentRuleLists`, `Library/Caches/Blocklists`; the app compiles again from its bundled lists |
 
 Private tabs are written nowhere. Recently Closed lives in memory only, as
-before. WebKit's cookie file sits outside Caches (next section).
+before, and so does each tab's scroll position (`ScrollRestore`). With
+Settings > Privacy > Clear History On Exit on, the history and the video
+positions are deleted from the store whenever the app goes to the
+background ([`privacy.md`](privacy.md)). The Small items step's settings
+(Touch Surface, On Launch, which keeps the old `settings.restoreTabs` key,
+Clear History On Exit and Fit Narrow Pages to Width) are a few bytes each
+in the settings' 16 KB. WebKit's cookie file sits outside Caches (next section).
 
 ## Where things land
 
