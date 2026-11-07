@@ -82,6 +82,7 @@ def index(handler, query):
             ("/trackers", "Tracker page (ad blocking)"),
             ("/find", "Find on Page: fixed text"),
             ("/next?to=/find", "A page that moves on by itself (session saving)"),
+            ("/late-title", "A page that sets its title two seconds after it loaded (history titles)"),
         ]
     )
     remote = (
@@ -97,11 +98,14 @@ def index(handler, query):
 def video(handler, query):
     # /video?autoplay=1 starts muted and reports the video's state to the server log every two
     # seconds (/beacon), which shows whether a tab sent to the background stops its video.
+    # /video?report=1 reports the same, plus the speed, without autoplay: it shows the position
+    # and playbackRate the native player handed back.
     autoplay = query.get("autoplay", [""])[0] == "1"
     report = (
         "<script>setInterval(function() { var v = document.getElementById('v');"
-        "fetch('/beacon?paused=' + v.paused + '&t=' + v.currentTime.toFixed(1)); }, 2000);</script>"
-        if autoplay
+        "fetch('/beacon?paused=' + v.paused + '&t=' + v.currentTime.toFixed(1) + '&rate=' + v.playbackRate); }, 2000);"
+        "</script>"
+        if autoplay or query.get("report", [""])[0] == "1"
         else ""
     )
     return page(
@@ -110,6 +114,17 @@ def video(handler, query):
         '<track kind=subtitles label="English" srclang=en src="/test.vtt" default></video>'
         "<p>Expect: Play Video or a held Play/Pause opens the native player at the page's time, "
         "with the subtitle lines and a Subtitles menu.</p>" + report,
+    )
+
+
+@route("/late-title")
+def late_title(handler, query):
+    # No <title> at load; script sets one two seconds later, after the load has finished.
+    return (
+        "<!doctype html><html><head><meta charset=utf-8></head><body style=\"font: 28px sans-serif; margin: 60px\">"
+        "<h1>Late title</h1><p>Expect: after two seconds the tab and its history entry are titled "
+        "\"Late Title Arrived\".</p><script>setTimeout(function() { document.title = 'Late Title Arrived'; }, 2000);"
+        "</script></body></html>"
     )
 
 
