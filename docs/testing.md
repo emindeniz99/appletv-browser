@@ -244,6 +244,7 @@ and writes the connection file; in a simulator, `wb.mjs launch` does both:
 WB_ATV_UDID=<udid> WB_ATV_IP=<tv-ip> scripts/device/install.sh --agent
 node scripts/remote/wb.mjs launch --sim <sim-udid>   # simulator
 node scripts/remote/wb.mjs launch --device <udid> --host <tv-ip>   # relaunch, no install
+node scripts/remote/wb.mjs launch --device <udid> --host <tv-ip> -- -WBTestPrivate YES   # with launch arguments
 
 node scripts/remote/wb.mjs ui            # what is on screen
 node scripts/remote/wb.mjs ui --all      # also plain text and images
