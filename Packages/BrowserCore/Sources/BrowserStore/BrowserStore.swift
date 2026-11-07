@@ -263,6 +263,19 @@ import SwiftData
         return entries
     }
 
+    /// Takes `page` off Continue Watching: every video position recorded on it goes, so another
+    /// video of the same page does not take its place. The page comes back once a video on it is
+    /// watched again.
+    public func removeFromContinueWatching(page: URL) {
+        let target = page.normalizedForComparison
+        let withPage = FetchDescriptor<ResumeRecord>(predicate: #Predicate { $0.pageAddress != "" })
+        let records = (try? context.fetch(withPage)) ?? []
+        for record in records where URL(string: record.pageAddress)?.normalizedForComparison == target {
+            context.delete(record)
+        }
+        saveOrReport("a page removed from Continue Watching")
+    }
+
     public func removePlaybackPosition(forKey key: String) {
         try? context.delete(model: ResumeRecord.self, where: #Predicate { $0.key == key })
         saveOrReport("a removed video position")

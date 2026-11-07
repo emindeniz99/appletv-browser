@@ -134,7 +134,34 @@ every install, background start and stop is logged.
 
 Pair it once in Xcode (Window > Devices and Simulators; on the TV, Settings >
 Remotes and Devices > Remote App and Devices). Then, with its UDID from
-`xcrun devicectl list devices`:
+`xcrun devicectl list devices`, put a build on it with one script:
+
+```bash
+WB_ATV_UDID=<udid> scripts/device/install.sh
+```
+
+It builds Release from the checkout it sits in, stamps the build with its
+commit (`-dirty` when the checkout has uncommitted changes, new files
+included), branch and UTC time, stops every running copy, installs,
+launches and fails unless exactly one copy runs. Settings shows the stamp
+next to the version, and so does the `launch` line in the diagnostics log:
+read it there before comparing runs, because a branch name says nothing
+once the branch has moved. `--no-build` installs the last build again;
+`WB_DERIVED_DATA` moves the build folder. Xcode's script sandbox cannot
+read a worktree's git folder, so a build from Xcode itself in a worktree
+says `unknown`; the script reads git outside the sandbox and passes the
+commit in.
+
+The Apple TV is the owner's own: their tabs, history, favorites and
+Continue Watching live on it. Test there in a Private tab unless the check
+needs a normal one (cookies that must survive, Continue Watching, the
+session); then close the tabs you opened and remove what the test left on
+the start page (Play/Pause on a Continue Watching card). Never close or
+change the owner's tabs or settings, and put back any setting a test
+changed. Take the `appletv` lock with `devlock` first: the owner may be
+watching.
+
+The steps it runs, and the other device commands:
 
 ```bash
 # install the Release build

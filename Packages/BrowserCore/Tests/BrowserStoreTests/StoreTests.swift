@@ -227,6 +227,22 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         #expect(store.continueWatching(limit: 1).map(\.key) == ["old"])
     }
 
+    @Test("Removing a page from Continue Watching removes all its videos, so none takes its place")
+    func removeFromContinueWatching() throws {
+        let store = BrowserStore.inMemory()
+        let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        let page = try #require(URL(string: "https://video.example/watch?v=AbC"))
+        let other = try #require(URL(string: "https://other.example/film"))
+        store.setPlaybackPosition(60, forKey: "a", page: page, title: "A", duration: 600, at: start)
+        store.setPlaybackPosition(70, forKey: "b", page: page, title: "B", duration: 600, at: start + 1)
+        store.setPlaybackPosition(1_800, forKey: "film", page: other, title: "Film", duration: 5_400, at: start + 2)
+        store.removeFromContinueWatching(page: page)
+        #expect(store.continueWatching(limit: 10).map(\.key) == ["film"])
+        // Watching a video on the page again brings it back.
+        store.setPlaybackPosition(80, forKey: "a", page: page, title: "A", duration: 600, at: start + 3)
+        #expect(store.continueWatching(limit: 10).map(\.key) == ["a", "film"])
+    }
+
     @Test("Clear History On Exit leaves the next launch its tabs but no visits and no Continue Watching")
     func clearOnExitKeepsTabs() {
         let store = BrowserStore.inMemory()

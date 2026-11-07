@@ -187,6 +187,7 @@
 				17936A6276A7FFEBC4B8CC68 /* Sources */,
 				F6D76AC73A10A20272326755 /* Resources */,
 				E50B6681570CA00E912C30C3 /* Frameworks */,
+				B10C1157C4EC000000000002 /* Stamp Build ID */,
 			);
 			buildRules = (
 			);
@@ -322,6 +323,28 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "dir=\"${SRCROOT}/Browser/Resources/Blocklists\"\nif [ ! -f \"${dir}/blocklist-manifest.json\" ]; then\n    echo \"error: The block lists are missing from Browser/Resources/Blocklists. Run scripts/blocklists/build.sh (see docs/testing.md, Block lists).\"\n    exit 1\nfi\nif [ -n \"$(find \"${dir}/blocklist-manifest.json\" -mtime +14)\" ]; then\n    echo \"note: The bundled block lists are more than 14 days old; scripts/blocklists/build.sh fetches new ones.\"\nfi\n";
+			showEnvVarsInLog = 0;
+		};
+		B10C1157C4EC000000000002 /* Stamp Build ID */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/scripts/device/stamp-build-id.sh",
+			);
+			name = "Stamp Build ID";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/build-info.json",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${SRCROOT}/scripts/device/stamp-build-id.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
 /* End PBXShellScriptBuildPhase section */
