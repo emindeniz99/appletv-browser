@@ -153,8 +153,14 @@ struct UserscriptInstallView: View {
                     Text("No special permissions").infoRow()
                 } else {
                     ForEach(metadata.grants, id: \.self) { grant in
-                        if metadata.unsupportedGrants.contains(where: { grantName(grant) == $0 }) {
-                            Text("\(grant) — not supported, stops with an error").foregroundStyle(.orange)
+                        let name = UserscriptMetadata.functionName(grant)
+                        if let name, metadata.unsupportedGrants.contains(name) {
+                            Text("\(grant) — not supported, does nothing").foregroundStyle(.orange).infoRow()
+                        } else if name == "GM_setClipboard" {
+                            Text("\(grant) — does nothing: Apple TV has no clipboard").foregroundStyle(.secondary)
+                                .infoRow()
+                        } else if name == "GM_download" {
+                            Text("\(grant) — refused: Apple TV has nowhere to keep files").foregroundStyle(.secondary)
                                 .infoRow()
                         } else {
                             Text(grant).infoRow()
@@ -188,7 +194,9 @@ struct UserscriptInstallView: View {
             } header: {
                 Text("Can Send Requests To")
             } footer: {
-                Text("Requests go without your cookies.")
+                Text(
+                    "Also the sites it runs on. Any other site is asked about once, the first time the script tries it. From normal tabs, requests carry your cookies for the site they go to unless the script asks for none; from private tabs, never."
+                )
             }
 
             Section {
@@ -200,9 +208,14 @@ struct UserscriptInstallView: View {
                         "@require \(URL(string: file.pin.url)?.host() ?? file.pin.url)",
                         value: file.data.count.formatted(.byteCount(style: .file)))
                 }
-                if !metadata.resources.isEmpty {
-                    Text("Its @resource files are not fetched; the script gets empty ones.")
-                        .foregroundStyle(.secondary).infoRow()
+                ForEach(prepared.resources, id: \.name) { resource in
+                    LabeledContent(
+                        "@resource \(resource.name)",
+                        value: resource.file.data.count.formatted(.byteCount(style: .file)))
+                }
+                ForEach(prepared.missingResources, id: \.self) { name in
+                    Text("@resource \(name) could not be fetched; the script gets none").foregroundStyle(.orange)
+                        .infoRow()
                 }
                 if let curated = CuratedUserscript.reviewed(prepared.sourceURL) {
                     if curated.reviewedSHA256 == prepared.sha256 {
@@ -241,17 +254,12 @@ struct UserscriptInstallView: View {
         }
     }
 
-    private func grantName(_ grant: String) -> String {
-        guard grant.hasPrefix("GM.") else { return grant }
-        let member = String(grant.dropFirst(3))
-        return member == "xmlHttpRequest" ? "GM_xmlhttpRequest" : "GM_" + member
-    }
-
     private func runAtText(_ runAt: UserscriptMetadata.RunAt) -> String {
         switch runAt {
         case .documentStart: String(localized: "Before the page's own scripts")
         case .documentEnd: String(localized: "When the page has been read")
         case .documentIdle: String(localized: "Once the page is ready")
+        case .documentBody: String(localized: "As soon as the page has a body")
         }
     }
 

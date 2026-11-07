@@ -973,6 +973,92 @@ document.addEventListener('DOMContentLoaded', function () {
 """
 
 
+GM2_USERSCRIPT = """// ==UserScript==
+// @name         WB GM2 Sample
+// @namespace    wb-test
+// @version      1.0
+// @description  Calls every GM function round 2 added and reports each to the server log
+// @match        http://*/userscripts/gm2*
+// @grant        GM_registerMenuCommand
+// @grant        GM_openInTab
+// @grant        GM_notification
+// @grant        GM_setClipboard
+// @grant        GM_download
+// @grant        GM_getTab
+// @grant        GM_saveTab
+// @grant        GM_addStyle
+// @grant        GM_addElement
+// @grant        GM_getResourceText
+// @grant        GM.getResourceUrl
+// @grant        GM_xmlhttpRequest
+// @grant        GM_cookie
+// @grant        window.onurlchange
+// @resource     css /userscripts/res.css
+// @resource     img /userscripts/res.svg
+// @connect      self
+// @run-at       document-body
+// @noframes
+// ==/UserScript==
+var report = function (q) { fetch('/beacon?gm2=' + q); };
+report('body-' + !!document.body);
+GM_addStyle('#gm2-style { color: rgb(0, 128, 0) !important; }');
+setTimeout(function () {
+  var el = document.getElementById('gm2-style');
+  report('style-' + (el ? getComputedStyle(el).color.replace(/ /g, '') : 'missing'));
+}, 1500);
+GM_addElement('script', { textContent: "fetch('/beacon?gm2=addelement-script-ran-' + typeof window.gm2PageGlobal);" });
+report('res-' + (GM_getResourceText('css') || '').trim());
+GM.getResourceUrl('img').then(function (url) {
+  var img = document.createElement('img');
+  img.onload = function () { report('img-loaded-' + url.slice(0, 5)); };
+  img.onerror = function () { report('img-failed-' + url.slice(0, 5)); };
+  img.src = url;
+  document.body.appendChild(img);
+});
+GM_registerMenuCommand('Open the article in a new tab', function () {
+  report('menu-ran');
+  GM_openInTab('/article', { active: false });
+});
+GM_notification({ title: 'WB GM2', text: 'Hello from a userscript' });
+report('clipboard-' + typeof GM_setClipboard('x'));
+GM_download({ url: '/test.mp4', name: 'x.mp4', onerror: function (e) { report('download-' + e.error); } });
+GM_saveTab({ n: 1 });
+GM_getTab(function (t) { report('tab-' + t.n); });
+var states = [];
+GM_xmlhttpRequest({ method: 'POST', url: '/userscripts/echo', data: new Uint8Array([1, 2, 3]), responseType: 'arraybuffer',
+  onreadystatechange: function (r) { states.push(r.readyState); },
+  onload: function (r) { report('bin-' + new Uint8Array(r.response).join('.') + '-states-' + states.join('')); } });
+var form = new FormData();
+form.append('a', '1');
+form.append('f', new Blob(['xyz'], { type: 'text/plain' }), 'f.txt');
+GM_xmlhttpRequest({ method: 'POST', url: '/userscripts/echo', data: form,
+  onload: function (r) { report('form-' + r.responseText.split(';')[0]); } });
+GM_xmlhttpRequest({ url: '/userscripts/echo', onload: function (r) { report('cookie-' + (r.responseText.indexOf('gm2=1') >= 0)); } });
+GM_xmlhttpRequest({ url: '/userscripts/echo', anonymous: true, onload: function (r) { report('anonymous-' + (r.responseText.indexOf('gm2=1') >= 0)); } });
+GM_cookie.list({ name: 'gm2' }, function (list, error) { report('cookie-list-' + (list ? list.length : error)); });
+window.addEventListener('urlchange', function (e) { report('urlchange-' + encodeURIComponent(e.url.split('/').pop())); });
+"""
+
+
+@route("/userscripts/gm2")
+def userscripts_gm2(handler, query):
+    # Sent with a strict Content-Security-Policy (do_GET): inline styles and scripts without the
+    # nonce are refused, so GM_addStyle needs its constructed style sheet and GM_addElement's
+    # script has to run from the app.
+    return (
+        "<!doctype html><html><head><meta charset=utf-8><title>Userscripts GM2</title></head><body>"
+        "<h1>Userscripts GM2</h1><p id=gm2-style>Green when GM_addStyle got past the CSP.</p>"
+        '<p><a href="/userscripts/gm2.user.js">Install WB GM2 Sample</a></p>'
+        "<script nonce=gm2>document.cookie = 'gm2=1; path=/'; window.gm2PageGlobal = 'page';"
+        "setTimeout(function () { history.pushState({}, '', '/userscripts/gm2?pushed=1'); }, 2500);</script>"
+        "<p>Expect in the server log: gm2=body-true, style-rgb(0,128,0), addelement-script-ran-string, res-a{}, "
+        "img-loaded-blob:, clipboard-undefined, download-not_supported, tab-1, bin-1.2.3-states-1234, "
+        "form-multipart/form-data, cookie-true, anonymous-false, cookie-list-1, urlchange-gm2%3Fpushed%3D1; "
+        "a toast for the notification; This Site lists the command, which logs menu-ran and opens /article "
+        "in a background tab.</p></body></html>"
+    )
+
+
 @route("/userscripts")
 def userscripts(handler, query):
     frame = query.get("frame", [""])[0] == "1"
@@ -1170,6 +1256,18 @@ class Handler(BaseHTTPRequestHandler):
             import struct
             with open(os.environ["WB_DARKREADER_ZIP"], "rb") as f:
                 return self.send(200, b"Cr24" + struct.pack("<II", 3, 0) + f.read(), "application/x-chrome-extension")
+        if url.path == "/userscripts/gm2":
+            csp = "default-src 'self'; style-src 'self'; script-src 'self' 'nonce-gm2'; img-src 'self' blob:"
+            return self.send(200, userscripts_gm2(self, {}), headers=[("Content-Security-Policy", csp)])
+        if url.path == "/userscripts/gm2.user.js":
+            return self.send(200, GM2_USERSCRIPT, "text/javascript; charset=utf-8")
+        if url.path == "/userscripts/res.css":
+            return self.send(200, "a{}\n", "text/css")
+        if url.path == "/userscripts/res.svg":
+            svg = "<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><rect width='40' height='40' fill='green'/></svg>"
+            return self.send(200, svg, "image/svg+xml")
+        if url.path == "/userscripts/echo":
+            return self.send(200, "GET;cookie=" + (self.headers.get("Cookie") or ""), "text/plain")
         if url.path == "/userscripts/page.user.js":
             return self.send(200, PAGE_USERSCRIPT, "text/javascript; charset=utf-8")
         if url.path == "/userscripts/lib.js":
@@ -1186,8 +1284,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length") or 0)
-        form = parse_qs(self.rfile.read(length).decode())
         path = urlparse(self.path).path
+        if path == "/userscripts/echo":
+            # Echoes the body: the bytes for a binary body, the type for a form.
+            data = self.rfile.read(length)
+            kind = self.headers.get("Content-Type") or ""
+            if kind.startswith("multipart/form-data"):
+                return self.send(200, kind.split(";")[0] + ";" + str(len(data)), "text/plain")
+            return self.send(200, data, "application/octet-stream")
+        form = parse_qs(self.rfile.read(length).decode())
         if path == "/login":
             return self.sign_in(form.get("user", [""])[0])
         if path == "/logout":

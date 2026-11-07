@@ -42,6 +42,8 @@ struct UserscriptsView: View {
                             Spacer()
                             if library.broken.contains(script.id) {
                                 Text("Needs Reinstalling").foregroundStyle(.orange)
+                            } else if let version = library.availableUpdates[script.id] {
+                                Text("Update to \(version)").foregroundStyle(.tint)
                             } else {
                                 Text(script.isEnabled ? String(localized: "On") : String(localized: "Off"))
                                     .foregroundStyle(.secondary)
@@ -63,7 +65,7 @@ struct UserscriptsView: View {
                 Text("Installed")
             } footer: {
                 Text(
-                    "A script runs only after you install it here or from its address. Opening a .user.js address, typed or sent from the phone remote, shows what it does first."
+                    "A script runs only after you install it here or from its address. Opening a .user.js address, typed or sent from the phone remote, shows what it does first. Once a day the browser looks for newer versions; an update installs only from Check for Updates."
                 )
             }
 

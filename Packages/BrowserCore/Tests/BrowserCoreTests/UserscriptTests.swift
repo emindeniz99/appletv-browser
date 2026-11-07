@@ -85,12 +85,48 @@ import Testing
         ).get()
         #expect(UserscriptRuntime.runsInPageWorld(page))
         #expect(UserscriptRuntime.needsBridge(page))
+        // GM_openInTab reaches past the page, so `auto` keeps the script out of the page's world.
         let isolated = try UserscriptMetadata.parse(
             "// ==UserScript==\n// @name A\n// @grant GM_addStyle\n// @grant GM_download\n// @grant GM.openInTab\n// ==/UserScript=="
         ).get()
         #expect(!UserscriptRuntime.runsInPageWorld(isolated))
-        #expect(!UserscriptRuntime.needsBridge(isolated))
-        #expect(isolated.unsupportedGrants == ["GM_download", "GM_openInTab"])
+        #expect(UserscriptRuntime.needsBridge(isolated))
+        #expect(isolated.unsupportedGrants.isEmpty)
+        let local = try UserscriptMetadata.parse(
+            "// ==UserScript==\n// @name A\n// @grant GM_addStyle\n// @grant GM_getValue\n// ==/UserScript=="
+        ).get()
+        #expect(UserscriptRuntime.runsInPageWorld(local))
+        #expect(!UserscriptRuntime.needsBridge(local))
+    }
+
+    @Test("@inject-into picks the world over the grants; @unwrap is the page's world without the API")
+    func injectInto() throws {
+        func parse(_ lines: String) throws -> UserscriptMetadata {
+            try UserscriptMetadata.parse("// ==UserScript==\n// @name A\n\(lines)// ==/UserScript==").get()
+        }
+        let content = try parse("// @grant none\n// @inject-into content\n")
+        #expect(content.injectInto == .content)
+        #expect(!UserscriptRuntime.runsInPageWorld(content))
+        let page = try parse("// @grant GM_xmlhttpRequest\n// @inject-into page\n")
+        #expect(UserscriptRuntime.runsInPageWorld(page))
+        let unknown = try parse("// @inject-into somewhere\n")
+        #expect(unknown.injectInto == .auto)
+        let unwrap = try parse("// @grant GM_setValue\n// @unwrap\n")
+        #expect(unwrap.unwrap)
+        #expect(UserscriptRuntime.runsInPageWorld(unwrap))
+        #expect(!UserscriptRuntime.needsBridge(unwrap))
+        let body = try parse("// @run-at document-body\n")
+        #expect(body.runAt == .documentBody)
+    }
+
+    @Test("GM.* grants map to the underscore names, GM.getResourceUrl included")
+    func promiseNames() throws {
+        let metadata = try UserscriptMetadata.parse(
+            "// ==UserScript==\n// @name A\n// @grant GM.getResourceUrl\n// @grant GM.xmlHttpRequest\n// @grant GM.cookie\n// @grant GM_cookie.list\n// @grant window.onurlchange\n// ==/UserScript=="
+        ).get()
+        #expect(metadata.grantedFunctions == ["GM_cookie", "GM_getResourceURL", "GM_xmlhttpRequest"])
+        #expect(metadata.unsupportedGrants.isEmpty)
+        #expect(metadata.grantsURLChange)
     }
 
     @Test("Versions compare part by part as numbers, and a suffix sorts before the release")
@@ -262,9 +298,11 @@ extension ScriptMatcher {
         var messages: [[String: Any]] = []
     }
 
+    static let channel = UserscriptChannel(handlerName: "__wbUS_tok", hookName: "__wbUSReply_hook", secret: "s3cret")
+
     private func run(
         _ grants: [String], code: String, values: [String: String] = [:], href: String = "https://a.test/x",
-        extra: String = "", runAt: String = "document-start"
+        extra: String = "", runAt: String = "document-start", resources: [String: UserscriptResource] = [:]
     ) throws -> (JSContext, Posted, UserscriptInjection) {
         let header =
             "// ==UserScript==\n// @name T\n// @match https://a.test/*\n// @run-at \(runAt)\n"
@@ -272,18 +310,28 @@ extension ScriptMatcher {
         let metadata = try UserscriptMetadata.parse(header).get()
         let injection = try #require(
             UserscriptRuntime.injection(
-                metadata: metadata, matcher: ScriptMatcher(userscript: metadata), id: "id1", token: "tok",
-                code: [code], values: values, metadataBlock: "meta"))
+                metadata: metadata, matcher: ScriptMatcher(userscript: metadata), id: "id1", channel: Self.channel,
+                code: [code], values: values, resources: resources, metadataBlock: "meta"))
         let context = try #require(JSContext())
         let posted = Posted()
         let post: @convention(block) ([String: Any]) -> Void = { posted.messages.append($0) }
         context.setObject(post, forKeyedSubscript: "__post" as NSString)
+        let btoa: @convention(block) (String) -> String = {
+            Data($0.unicodeScalars.map { UInt8($0.value & 0xff) }).base64EncodedString()
+        }
+        let atob: @convention(block) (String) -> String = {
+            String((Data(base64Encoded: $0) ?? Data()).map { Character(Unicode.Scalar($0)) })
+        }
+        context.setObject(btoa, forKeyedSubscript: "__btoa" as NSString)
+        context.setObject(atob, forKeyedSubscript: "__atob" as NSString)
         context.evaluateScript(
             """
             var window = this;
             var location = { href: \(JavaScript.stringLiteral(href)) };
             var queued = [];
             var setTimeout = function (f) { queued.push(f); };
+            var flush = function () { while (queued.length) { queued.shift()(); } };
+            var btoa = function (s) { return __btoa(s); }, atob = function (s) { return __atob(s); };
             var errors = [];
             var console = { log: function () {}, warn: function (m) { errors.push(String(m)); }, error: function (m, e) { errors.push(String(m) + String(e || '')); } };
             window.webkit = { messageHandlers: { __wbUS_tok: { postMessage: function (m) { __post(m); } } } };
@@ -308,7 +356,8 @@ extension ScriptMatcher {
                 window.keys = GM_listValues().sort().join(',');
                 window.fallback = GM_getValue('missing', 'dflt');
                 """, values: ["count": "41", "gone": "true"])
-        #expect(injection.world == .isolated(name: "wb-userscript-id1"))
+        // Only values: a page-safe grant, so the page's world.
+        #expect(injection.world == .page)
         #expect(injection.handlerName == "__wbUS_tok")
         #expect(injection.injectionTime == 0)
         #expect(context.objectForKeyedSubscript("before").toInt32() == 41)
@@ -341,11 +390,16 @@ extension ScriptMatcher {
         #expect(context.objectForKeyedSubscript("kinds").toString() == "object,undefined,T")
     }
 
-    @Test("A granted function the browser lacks throws a clear error instead of doing nothing")
+    @Test("A granted function the browser lacks returns undefined and is reported once, never throws")
     func unsupported() throws {
-        let (context, _, _) = try run(
-            ["GM_download"], code: "try { GM_download('x'); } catch (e) { window.message = e.message; }")
-        #expect(context.objectForKeyedSubscript("message").toString() == "GM_download is not supported by this browser")
+        let (context, posted, _) = try run(
+            ["GM_setValue", "GM_fancyThing"],
+            code: "window.first = typeof GM_fancyThing(); GM_fancyThing(); window.done = true;")
+        #expect(context.objectForKeyedSubscript("first").toString() == "undefined")
+        #expect(context.objectForKeyedSubscript("done").toBool())
+        let reports = posted.messages.filter { $0["op"] as? String == "unsupported" }
+        #expect(reports.count == 1)
+        #expect(reports.first?["name"] as? String == "GM_fancyThing")
     }
 
     @Test("A frame the patterns do not match runs nothing")
@@ -390,13 +444,206 @@ extension ScriptMatcher {
         let response = UserscriptResponse(
             status: 200, statusText: "OK", headers: "", finalURL: "https://api.test/x", mimeType: "application/json",
             body: Data(#"{"ok":true}"#.utf8))
-        context.evaluateScript(
-            UserscriptRuntime.reply(injection.replyName, id: parsed.id, response: response, binary: false))
+        #expect(injection.world == .isolated(name: "wb-userscript-id1"))
+        let secondID = try #require((posted.messages[1]["id"] as? NSNumber)?.intValue)
+        context.evaluateScript(UserscriptRuntime.reply(Self.channel, id: parsed.id, response: response, binary: false))
         #expect(context.objectForKeyedSubscript("loaded").toString() == "200:true")
-        context.evaluateScript(UserscriptRuntime.reply(injection.replyName, id: 2, error: "Not in @connect"))
+        context.evaluateScript(UserscriptRuntime.reply(Self.channel, id: secondID, error: "Not in @connect"))
         // The promise settles on the next microtask.
         context.evaluateScript("")
         #expect(context.objectForKeyedSubscript("failed").toString() == "Not in @connect")
+    }
+}
+
+extension UserscriptRuntimeTests {
+    private func ops(_ posted: Posted) -> [String] { posted.messages.compactMap { $0["op"] as? String } }
+
+    @Test("Functions that used to throw now do their part: tabs, notifications, clipboard, downloads")
+    func formerlyUnsupported() throws {
+        let (context, posted, _) = try run(
+            ["GM_openInTab", "GM_notification", "GM_setClipboard", "GM_download"],
+            code: """
+                var tab = GM_openInTab('/next', { active: false, insert: false });
+                window.closedBefore = tab.closed;
+                tab.onclose = function () { window.onclosed = true; };
+                tab.close();
+                GM_notification({ title: 'T', text: 'Hello' });
+                GM_notification('Plain', 'Title');
+                window.copied = typeof GM_setClipboard('x');
+                GM_download({ url: 'https://a.test/f.zip', onerror: function (e) { window.refused = e.error; } });
+                """)
+        context.evaluateScript("flush();")
+        #expect(ops(posted) == ["openTab", "closeTab", "notify", "notify", "download"])
+        #expect(
+            posted.messages[0]["url"] as? String == "/next"
+                || posted.messages[0]["url"] as? String == "https://a.test/next")
+        #expect(posted.messages[0]["active"] as? Bool == false)
+        #expect(posted.messages[0]["insert"] as? Bool == false)
+        #expect(context.objectForKeyedSubscript("closedBefore").toBool() == false)
+        #expect(context.objectForKeyedSubscript("onclosed").toBool())
+        #expect(posted.messages[3]["title"] as? String == "Title")
+        #expect(posted.messages[3]["text"] as? String == "Plain")
+        #expect(context.objectForKeyedSubscript("copied").toString() == "undefined")
+        #expect(context.objectForKeyedSubscript("refused").toString() == "not_supported")
+    }
+
+    @Test("Menu commands are registered with the app and run when the app says so, with the secret only")
+    func menuCommands() throws {
+        let (context, posted, _) = try run(
+            ["GM_registerMenuCommand", "GM_unregisterMenuCommand"],
+            code: """
+                window.runs = 0;
+                var id = GM_registerMenuCommand('Do it', function () { window.runs += 1; });
+                var gone = GM_registerMenuCommand('Gone', function () { window.runs += 100; });
+                GM_unregisterMenuCommand(gone);
+                window.firstID = id;
+                """)
+        #expect(ops(posted) == ["menu", "menu", "unmenu"])
+        #expect(posted.messages[0]["title"] as? String == "Do it")
+        let id = try #require(context.objectForKeyedSubscript("firstID").toString())
+        context.evaluateScript(UserscriptRuntime.deliver(Self.channel, kind: "menu", id: id))
+        context.evaluateScript(UserscriptRuntime.deliver(Self.channel, kind: "menu", id: "2"))
+        let forged = UserscriptChannel(handlerName: "x", hookName: Self.channel.hookName, secret: "guess")
+        context.evaluateScript(UserscriptRuntime.deliver(forged, kind: "menu", id: id))
+        #expect(context.objectForKeyedSubscript("runs").toInt32() == 1)
+        // The hook cannot be replaced by the page.
+        context.evaluateScript("window.__wbUSReply_hook = function () { window.hijacked = true; };")
+        context.evaluateScript(UserscriptRuntime.deliver(Self.channel, kind: "menu", id: id))
+        #expect(context.objectForKeyedSubscript("runs").toInt32() == 2)
+        #expect(context.objectForKeyedSubscript("hijacked").isUndefined)
+    }
+
+    @Test("A value another tab wrote reaches the listeners with remote set, and the copy follows")
+    func remoteValues() throws {
+        let (context, posted, _) = try run(
+            [
+                "GM_getValue", "GM_setValue", "GM_addValueChangeListener", "GM_getValues", "GM_setValues",
+                "GM_deleteValues",
+            ],
+            code: """
+                window.seen = [];
+                GM_addValueChangeListener('k', function (key, oldValue, newValue, remote) { seen.push([key, oldValue, newValue, remote].join('|')); });
+                GM_setValues({ k: 1, j: 'x' });
+                window.batch = JSON.stringify(GM_getValues(['k', 'j']));
+                window.defaults = JSON.stringify(GM_getValues({ missing: 5 }));
+                GM_deleteValues(['j']);
+                window.read = GM_getValue;
+                """)
+        #expect(ops(posted) == ["set", "set", "delete"])
+        #expect(context.objectForKeyedSubscript("batch").toString() == #"{"k":1,"j":"x"}"#)
+        #expect(context.objectForKeyedSubscript("defaults").toString() == #"{"missing":5}"#)
+        context.evaluateScript(
+            UserscriptRuntime.deliver(Self.channel, kind: "value", id: 0, payload: ["key": "k", "value": "2"]))
+        context.evaluateScript("window.now = read('k');")
+        #expect(context.objectForKeyedSubscript("now").toInt32() == 2)
+        #expect(context.evaluateScript("seen.join(';')").toString() == "k||1|false;k|1|2|true")
+    }
+
+    @Test("Tab objects and cookies come back through calls the app answers")
+    func calls() throws {
+        let (context, posted, _) = try run(
+            ["GM_getTab", "GM_saveTab", "GM_getTabs", "GM_cookie"],
+            code: """
+                GM_saveTab({ a: 1 });
+                GM_getTab(function (t) { window.tab = JSON.stringify(t); });
+                GM_getTabs(function (all) { window.tabs = JSON.stringify(all); });
+                GM_cookie.list({ name: 'sid' }, function (list, error) { window.cookie = list[0].value; });
+                GM_cookie('set', { name: 'x' }, function (error) { window.setError = error; });
+                """)
+        #expect(ops(posted) == ["saveTab", "getTab", "getTabs", "cookie"])
+        func id(_ index: Int) -> Int { (posted.messages[index]["id"] as? NSNumber)?.intValue ?? -1 }
+        context.evaluateScript(
+            UserscriptRuntime.deliver(Self.channel, kind: "call", id: id(1), payload: ["value": #"{"a":1}"#]))
+        context.evaluateScript(
+            UserscriptRuntime.deliver(Self.channel, kind: "call", id: id(2), payload: ["tabs": ["3": #"{"b":2}"#]]))
+        context.evaluateScript(
+            UserscriptRuntime.deliver(
+                Self.channel, kind: "call", id: id(3), payload: ["cookies": [["name": "sid", "value": "v1"]]]))
+        context.evaluateScript("flush();")
+        #expect(context.objectForKeyedSubscript("tab").toString() == #"{"a":1}"#)
+        #expect(context.objectForKeyedSubscript("tabs").toString() == #"{"3":{"b":2}}"#)
+        #expect(context.objectForKeyedSubscript("cookie").toString() == "v1")
+        #expect(context.objectForKeyedSubscript("setError").toString() == "This browser only lists cookies")
+        #expect(posted.messages[3]["name"] as? String == "sid")
+    }
+
+    @Test("Resources pinned at install come back as text; a missing one is null")
+    func resources() throws {
+        let (context, _, _) = try run(
+            ["GM_getResourceText", "GM.getResourceUrl"],
+            code: """
+                window.css = GM_getResourceText('style');
+                window.missing = GM_getResourceText('nope') === null;
+                window.data = GM_getResourceURL('style', false);
+                window.hasPromise = typeof GM.getResourceUrl;
+                """,
+            resources: ["style": UserscriptResource(mimeType: "text/css", data: Data("a{b:c}".utf8))])
+        #expect(context.objectForKeyedSubscript("css").toString() == "a{b:c}")
+        #expect(context.objectForKeyedSubscript("missing").toBool())
+        #expect(context.objectForKeyedSubscript("data").toString() == "data:text/css;base64,YXtiOmN9")
+        #expect(context.objectForKeyedSubscript("hasPromise").toString() == "function")
+    }
+
+    @Test("Requests send binary bodies as base64, credentials as Basic, and walk the ready states")
+    func requestDetails() throws {
+        let (context, posted, _) = try run(
+            ["GM_xmlhttpRequest"],
+            code: """
+                window.states = [];
+                GM_xmlhttpRequest({ method: 'PUT', url: 'https://api.test/b', data: new Uint8Array([0, 255, 7]),
+                  user: 'me', password: 'pw', anonymous: true, overrideMimeType: 'text/plain; charset=x-user-defined',
+                  responseType: 'arraybuffer',
+                  onreadystatechange: function (r) { states.push(r.readyState); },
+                  onprogress: function (r) { window.progress = r.loaded + '/' + r.total; },
+                  onload: function (r) { window.bytes = Array.prototype.slice.call(new Uint8Array(r.response)).join(','); } });
+                """)
+        let message = posted.messages[0]
+        #expect(message["dataBase64"] as? String == "AP8H")
+        #expect((message["headers"] as? [String: String])?["Authorization"] == "Basic bWU6cHc=")
+        #expect(message["anonymous"] as? Bool == true)
+        guard case .request(let request) = try #require(UserscriptMessage(body: message)) else {
+            Issue.record("not a request")
+            return
+        }
+        #expect(request.body == Data([0, 255, 7]))
+        #expect(request.anonymous)
+        #expect(request.wantsBinary)
+        context.evaluateScript("flush();")
+        let response = UserscriptResponse(
+            status: 200, statusText: "OK", headers: "", finalURL: "https://api.test/b",
+            mimeType: "application/octet-stream",
+            body: Data([1, 2]))
+        context.evaluateScript(UserscriptRuntime.reply(Self.channel, id: request.id, response: response, binary: true))
+        #expect(context.objectForKeyedSubscript("bytes").toString() == "1,2")
+        #expect(context.objectForKeyedSubscript("progress").toString() == "2/2")
+        #expect(context.evaluateScript("states.join(',')").toString() == "1,2,3,4")
+    }
+
+    @Test("@unwrap runs the code as written, at the top level, and stops in a frame it does not match")
+    func unwrap() throws {
+        let header = "// ==UserScript==\n// @name U\n// @match https://a.test/*\n// @unwrap\n// ==/UserScript=="
+        let metadata = try UserscriptMetadata.parse(header).get()
+        let injection = try #require(
+            UserscriptRuntime.injection(
+                metadata: metadata, matcher: ScriptMatcher(userscript: metadata), id: "u", channel: Self.channel,
+                code: ["var topLevel = 42;"], values: [:], metadataBlock: ""))
+        #expect(injection.world == .page)
+        #expect(injection.handlerName == nil)
+        let context = try #require(JSContext())
+        context.evaluateScript("var location = { href: 'https://a.test/' };")
+        context.evaluateScript(injection.source)
+        #expect(context.objectForKeyedSubscript("topLevel").toInt32() == 42)
+        let other = try #require(JSContext())
+        other.evaluateScript("var location = { href: 'https://b.test/' };")
+        other.evaluateScript(injection.source)
+        #expect(other.objectForKeyedSubscript("topLevel").isUndefined)
+    }
+
+    @Test("The script's code sees its parameters, not the runtime's variables")
+    func scope() throws {
+        let (context, _, _) = try run(
+            ["GM_setValue"], code: "window.leaks = [typeof values, typeof post, typeof C, typeof api].join(',');")
+        #expect(context.objectForKeyedSubscript("leaks").toString() == "undefined,undefined,undefined,undefined")
     }
 }
 
@@ -429,6 +676,67 @@ extension ScriptMatcher {
         #expect(ConnectPolicy.allows(URL(string: "https://site.test/data")!, connects: connects, page: page))
         #expect(!ConnectPolicy.allows(URL(string: "https://a.test/")!, connects: [], page: page))
         #expect(ConnectPolicy.allows(URL(string: "https://a.test/")!, connects: ["*"], page: page))
+    }
+
+    @Test("Unlisted hosts: the script's own sites go, a site-for-everything pattern counts for nothing, others ask")
+    func connectDecisions() throws {
+        let metadata = try UserscriptMetadata.parse(
+            "// ==UserScript==\n// @name A\n// @match https://*.youtube.com/*\n// @match *://*/*\n// @include *://www.baidu.com/*\n// @include *://*.google*/search*\n// ==/UserScript=="
+        ).get()
+        let own = ConnectPolicy.ownHosts(of: metadata)
+        #expect(own == ["youtube.com", "www.baidu.com"])
+        let page = URL(string: "https://m.youtube.com/watch")
+        func decide(_ address: String, _ answers: [String: Bool] = [:]) -> ConnectPolicy.Decision {
+            ConnectPolicy.decide(
+                URL(string: address)!, connects: ["api.test"], page: page, ownHosts: own, answers: answers)
+        }
+        #expect(decide("https://api.test/x") == .allowed)
+        #expect(decide("https://i.youtube.com/x") == .allowed)
+        #expect(decide("https://other.test/x") == .ask)
+        #expect(decide("https://other.test/x", ["other.test": false]) == .denied)
+        #expect(decide("https://other.test/x", ["other.test": true]) == .allowed)
+        #expect(decide("https://sub.other.test/x", ["other.test": true]) == .ask)
+    }
+
+    @Test("A request carries the cookies a browser would send it: domain, path, secure, expiry")
+    func cookies() throws {
+        func cookie(_ name: String, domain: String, path: String = "/", secure: Bool = false, expires: Date? = nil)
+            -> HTTPCookie
+        {
+            var properties: [HTTPCookiePropertyKey: Any] = [
+                .name: name, .value: "v", .domain: domain, .path: path,
+            ]
+            if secure { properties[.secure] = "TRUE" }
+            if let expires { properties[.expires] = expires }
+            return HTTPCookie(properties: properties)!
+        }
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let jar = [
+            cookie("site", domain: ".a.test"), cookie("host", domain: "a.test"), cookie("sub", domain: "x.a.test"),
+            cookie("deep", domain: ".a.test", path: "/app"), cookie("safe", domain: ".a.test", secure: true),
+            cookie("old", domain: ".a.test", expires: now.addingTimeInterval(-1)),
+        ]
+        #expect(CookieMatch.header(jar, for: URL(string: "http://a.test/")!, now: now) == "site=v; host=v")
+        #expect(
+            CookieMatch.header(jar, for: URL(string: "https://x.a.test/app/1")!, now: now)
+                == "site=v; sub=v; deep=v; safe=v")
+        #expect(
+            CookieMatch.header(jar, for: URL(string: "https://a.test/application")!, now: now)
+                == "site=v; host=v; safe=v")
+        #expect(CookieMatch.header(jar, for: URL(string: "https://b.test/")!, now: now) == nil)
+    }
+
+    @Test("Response text follows overrideMimeType's charset, then the server's, then UTF-8")
+    func charsets() {
+        let latin = UserscriptResponse(
+            status: 200, statusText: "", headers: "", finalURL: "", mimeType: "text/plain",
+            textEncodingName: "iso-8859-1",
+            body: Data([0x63, 0x61, 0x66, 0xE9]))
+        #expect(latin.text(overrideMimeType: nil) == "café")
+        let utf8 = UserscriptResponse(
+            status: 200, statusText: "", headers: "", finalURL: "", mimeType: "text/plain", body: Data("ş".utf8))
+        #expect(utf8.text(overrideMimeType: nil) == "ş")
+        #expect(utf8.text(overrideMimeType: "text/plain; charset=windows-1252") == "ÅŸ")
     }
 
     @Test("A @require with an integrity fragment must match it")

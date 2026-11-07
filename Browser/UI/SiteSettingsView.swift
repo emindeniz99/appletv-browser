@@ -23,6 +23,9 @@ struct SitePageActions {
     let hideElement: () -> Void
     /// Zooms the page now, and keeps the zoom for the site (the default zoom forgets it).
     let applyZoom: (Double) -> Void
+    /// The page's userscripts' menu commands, and what runs one.
+    var scriptCommands: [UserscriptHost.Command] = []
+    var runScriptCommand: (UserscriptHost.Command) -> Void = { _ in }
 }
 
 /// The panel over a page.
@@ -85,6 +88,7 @@ struct SiteSettingsForm: View {
     var body: some View {
         Form {
             pageSection
+            if let page { ScriptCommandsSection(commands: page.scriptCommands, run: page.runScriptCommand) }
             contentSection
             dataSection
         }

@@ -33,6 +33,13 @@ protocol BrowserTabDelegate: AnyObject {
     /// The tab was about to open a userscript (`.user.js`) or an extension (`.crx`, `.xpi`); the
     /// install sheet shows instead.
     func tab(_ tab: BrowserTab, requestsInstallOf url: URL)
+    /// A userscript on the tab's page opened `url` (`GM_openInTab`); returns the new tab.
+    func tab(_ tab: BrowserTab, opensScriptTab url: URL, active: Bool, insert: Bool) -> BrowserTab?
+    /// A userscript closed a tab it opened.
+    func tab(_ tab: BrowserTab, closesScriptTab other: BrowserTab)
+    /// A userscript wants to reach `host`, which it does not name. Reply true or false to keep
+    /// the answer, nil when nobody could be asked.
+    func tab(_ tab: BrowserTab, asksToReach host: String, script: String, answer: OnceReply<Bool?>)
     /// A page of another site than the last one committed in the tab (This Site > Pointer Mode).
     func tabDidOpenSite(_ tab: BrowserTab)
 }
@@ -655,16 +662,22 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             fetchSiteIcon(for: url)
             // The page may have signed the user in; keep the Keychain copy current.
             CookieVault.scheduleBackup()
-            // Testing: `-WBPageProbe '<expression>'` logs the expression's value, evaluated in
-            // the page's world, for every page a normal tab loads (docs/testing.md). Read from
-            // the arguments, not UserDefaults, which parses a value starting with "(" as a plist.
-            let arguments = ProcessInfo.processInfo.arguments
-            if let index = arguments.firstIndex(of: "-WBPageProbe"), index + 1 < arguments.count {
-                let probe = arguments[index + 1]
-                Task {
-                    let value = await webView.evaluate(probe)
-                    Diagnostics.log(.navigation, "Probe on \(url.host() ?? ""): \(value ?? "no value")")
-                }
+        }
+        // Testing: `-WBPageProbe '<expression>'` logs the expression's value, evaluated in the
+        // page's world `-WBPageProbeDelay` seconds after a normal tab (or, with `-WBTestPrivate`,
+        // a private one) finishes loading a page (docs/testing.md). Read from the arguments, not
+        // UserDefaults, which parses a value starting with "(" as a plist.
+        let arguments = ProcessInfo.processInfo.arguments
+        if !isReaderActive, let url, !isPrivate || TestMode.privateTabs,
+            let index = arguments.firstIndex(of: "-WBPageProbe"), index + 1 < arguments.count
+        {
+            let probe = arguments[index + 1]
+            let delay = UserDefaults.standard.double(forKey: "WBPageProbeDelay")
+            Task { [weak webView] in
+                if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+                guard let webView else { return }
+                let value = await webView.evaluate(probe)
+                Diagnostics.log(.navigation, "Probe on \(url.host() ?? ""): \(value ?? "no value")")
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.captureSnapshot() }
@@ -775,6 +788,45 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                 guard let self, let webView, webView === self.webView else { return }
                 self.rebuildWebView()
             }
+        }
+    }
+
+    // MARK: Userscripts
+
+    /// The user ran a script's menu command (This Site): one tab it opens is let through, as
+    /// after a click into the page.
+    func noteScriptCommand() {
+        popupActivation = Date()
+    }
+
+    /// `GM_openInTab`, under the same rule as a page's windows: one tab right after a click into
+    /// the page or a script command, none from a timer or a load.
+    func userscriptOpensTab(_ url: URL, active: Bool, insert: Bool, script: String) -> BrowserTab? {
+        guard PopupPolicy.allows(at: Date(), lastClick: popupActivation) else {
+            delegate?.tab(self, showsNotice: String(localized: "Blocked a tab \(script) tried to open"))
+            return nil
+        }
+        usedPopupActivation = popupActivation
+        popupActivation = nil
+        return delegate?.tab(self, opensScriptTab: url, active: active, insert: insert)
+    }
+
+    func userscriptClosesTab(_ other: BrowserTab) {
+        delegate?.tab(self, closesScriptTab: other)
+    }
+
+    /// `GM_notification` and the like: a toast while the tab is on screen.
+    func userscriptNotice(_ text: String) {
+        delegate?.tab(self, showsNotice: text)
+    }
+
+    /// Asks the user whether a script may reach `host`; nil when nobody could be asked.
+    func userscriptAsksToReach(_ host: String, script: String) async -> Bool? {
+        guard let delegate else { return nil }
+        return await withCheckedContinuation { continuation in
+            delegate.tab(
+                self, asksToReach: host, script: script,
+                answer: OnceReply<Bool?>(fallback: nil) { continuation.resume(returning: $0) })
         }
     }
 

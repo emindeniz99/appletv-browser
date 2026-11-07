@@ -25,6 +25,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         if let address = UserDefaults.standard.string(forKey: "WBOpenURL"), let url = URL(string: address) {
             browser?.open(url)
         }
+        // Userscripts' update check, once a day, a little after launch so it does not compete
+        // with the first page.
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(20))
+            guard let count = await UserscriptLibrary.shared.checkForUpdatesIfDue(), count > 0 else { return }
+            self?.browser?.toast.show(String(localized: "Userscript updates: \(count). See Settings > Userscripts."))
+        }
     }
 
     /// Top Shelf favourites open as `appletvbrowser://open?url=…`.
