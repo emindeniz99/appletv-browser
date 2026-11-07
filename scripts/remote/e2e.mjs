@@ -331,8 +331,9 @@ check('the phone\'s Back on a tab\'s first page leaves the tab and the app alone
 
 // Menu opens the browser's menu; the phone then lists its controls, focus marked, in sections.
 phone.send({ t: 'btn', b: 'menu' });
-state = await phone.until((s) => s.screen && s.screen.sections.flatMap((section) => section.controls).length > 10);
 const controls = () => (phone.state?.screen?.sections || []).flatMap((section) => section.controls);
+// Focus reaches the address bar a moment after the menu appears; the list follows it.
+state = await phone.until((s) => s.screen && controls().length > 10 && controls().some((c) => c.f));
 check('Menu opens the menu, and the phone lists its controls in sections',
   !!state && phone.state.screen.sections.filter((section) => section.title).length >= 3 && controls().some((c) => c.f),
   `${controls().length} controls, ${phone.state?.screen?.sections.length} sections`);
