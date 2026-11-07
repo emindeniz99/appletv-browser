@@ -7,15 +7,28 @@ entry with the commit that fixed it. Planned features live in
 
 ## Open
 
+### kur.doviz.com's page process ends every minute or two (2026-11-07)
+
+The diagnostics log shows `Web content process ended on
+https://kur.doviz.com/serbest-piyasa/amerikan-dolari; reloading` three
+times between 16:03 and 16:06 UTC, while the owner was on the page; the app
+reloaded it each time. That was G's build at `03da5f5`. Not traced yet:
+check whether it repeats on main, then whether WebKit's process was killed
+for memory (the live chart and its ads) or crashed, and whether the
+reload loses the user's place.
+
 ### Typing from the iPhone keyboard loses characters (2026-11-07, reopened)
 
-**Reopened 2026-11-07, evening.** With `98c3fa4` installed (the build G put
-on the TV at 18:39), the owner still sees the text on the iPhone jump back
-while typing. Apple's own apps' search on the same TV, typed from the same
-iPhone, works. So the fix below removed one cause but not the one the owner
-hits, and the pyatv `keys:` test, which passes, does not send what the
-iPhone sends. Next: record what the TV sends to a passive keyboard session
-while the owner types on the real iPhone, and compare with Apple's app.
+**Reopened 2026-11-07 evening, then found to be the wrong build.** The
+owner saw the text jump back again, and a passive recorder (`atv.py`
+`listen:` step) showed the TV sending each key's text back twice, the
+second copy up to 0.9 s late, while Apple's Search app on the same TV sent
+none. That build was G's branch at `03da5f5`, installed at 18:39, which did
+not contain `98c3fa4` (committed 18:40): the check that said it did looked
+at the branch as it was later. On a build from main with `98c3fa4`
+(19:17), three search sessions typed from the iPhone got no text back from
+the TV at all, like Apple's app. Open until the owner confirms that typing
+feels right.
 
 
 Typing into the search screen from the iPhone's Apple TV keyboard lost
@@ -59,6 +72,11 @@ away from where the arrows put it.
   travel instead of 8 (`ArrowTouchGuard`, [`engine.md`](engine.md#moving-the-pointer)).
   Settings > Siri Remote > Touch Surface > Clicks Only stops touch moving
   the pointer at all.
+- On the Apple TV (2026-11-07, pyatv, `/heavy`): five `key:right` taps
+  moved the pointer about 90 points in a straight line; a 150-unit swipe
+  still moved it about 500 points; a 20-unit swipe sent right after
+  `key:down` moved nothing, and the same swipe a second later moved it
+  about 23 points.
 - pyatv cannot brush the surface the way a thumb does, so this stays open
   until the owner has run this on the TV:
   1. Open a page with small links close together (a news site's list).

@@ -10,6 +10,8 @@ pointer moves and swipe scrubbing go through this. See docs/testing.md for the s
     atv.py steps "key:play_pause,wait:1,key:down,key:select:hold"
     atv.py steps "key:play_pause:hold"            hold Play/Pause for a second (plays a page's video)
     atv.py steps "click,wait:1,text:hello"        type into the text field the keyboard shows
+    atv.py steps "listen:30"                     print what the TV tells keyboards about the field
+                                                  for 30 s, while someone types from the iPhone
     atv.py steps "keys:merhaba dünya,expect:merhaba dünya"
                                                   type key by key as the iPhone's keyboard does, then
                                                   check the field holds exactly that; exit 1 if not, or
@@ -64,6 +66,44 @@ def went_back(before, after):
         return False
     head = after[: max(1, len(after) - 2)]
     return not (len(after) < len(before) and before.find(head) > 0)
+
+
+async def listen(atv, seconds):
+    """Joins the TV's text input session without typing and prints, with the time, every
+    text update the TV sends to keyboards while someone types from the iPhone. A text that
+    goes back to an older one is the field changing under the iPhone's keyboard."""
+    api = atv.keyboard.main_instance.api
+    # Never stops a session: the iPhone may be typing into it.
+    uuid, text = session_of((await api._text_input_start()).get("_c"))
+    t0 = time.monotonic()
+    if uuid is None:
+        print(f"listening {seconds} s; no text field yet, waiting for one", flush=True)
+    else:
+        print(f"listening {seconds} s; the field holds {text!r}", flush=True)
+    last = text
+    received = api.event_received
+
+    def record(name, data):
+        nonlocal last
+        if name.startswith("_ti"):
+            shown = None
+            if isinstance(data.get("_tiD"), bytes):
+                (shown,) = keyed_archiver.read_archive_properties(
+                    data["_tiD"], ["documentState", "docSt", "contextBeforeInput"]
+                )
+            mark = ""
+            if name == "_tiStarted":
+                _, shown = session_of(data)
+            elif shown is not None and last is not None and went_back(last, shown):
+                mark = "  <- went back"
+            print(f"{time.monotonic() - t0:7.3f} {name} {shown!r}{mark}", flush=True)
+            if shown is not None:
+                last = shown
+        received(name, data)
+
+    api.event_received = record
+    await asyncio.sleep(seconds)
+    api.event_received = received
 
 
 async def type_keys(atv, text):
@@ -188,6 +228,8 @@ async def run(loop, storage, steps):
             elif name == "text":
                 # Replaces the text of the focused text field (the system keyboard must show).
                 await atv.keyboard.text_set(step.split(":", 1)[1])
+            elif name == "listen":
+                await listen(atv, float(args[0]))
             elif name == "keys":
                 await type_keys(atv, step.split(":", 1)[1])
             elif name == "expect":

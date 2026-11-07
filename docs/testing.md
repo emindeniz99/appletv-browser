@@ -333,6 +333,13 @@ report every event to the server log, which is the surest check.
 
 Things that misled checks on 2026-11-07:
 
+- pyatv swipes reach the browsing surface (the pointer moves) but moved
+  no focus in a SwiftUI panel: in the Tabs grid neither a left nor an up
+  swipe did anything. Use `key:` steps to move focus there, and do not
+  read a swipe's silence in a panel as an app bug.
+- On a site's front page This Site's Go to is dimmed, so focus starts on
+  Fit to Width, not Go to; one `key:down` too many lands on a per-site
+  switch and `select` flips it. Screenshot before each `select` there.
 - `open?url=` with `--terminate-existing` twice left the TV on its home
   screen, with the app not in front. Take a screenshot before sending
   `select`: on the home screen it opens whatever app has focus.
@@ -395,6 +402,21 @@ only the text near the cursor once it is long; `expect:` then checks that
 the field ends with it. A text field gives the keyboard no input while the
 screen saver is up (`No text field is being edited`): press `key:menu`
 once to wake it.
+
+`keys:` sends what pyatv can send, which is not everything the iPhone's
+keyboard sends. To check the real phone, run `listen:` and type on the
+iPhone: it joins the TV's text session without typing or stopping it and
+prints, with the time, every update the TV sends to keyboards, marking one
+that goes back to an older text. A healthy field sends no text back while
+you type (Apple's Search app sends none); one text update per key, or two,
+is the bug.
+
+```bash
+~/.venvs/wb-pyatv/bin/python -I scripts/touch/atv.py steps "listen:300"
+```
+
+Before you compare runs, check which commit is on the TV: a branch name is
+not enough, because the branch may have moved since the install.
 
 In the simulator, `scripts/typing/field-writes.sh` types into the search
 screen under lldb and fails when anything sets the field's text meanwhile,

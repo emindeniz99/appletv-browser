@@ -357,6 +357,10 @@ places: a button that does not apply is dimmed, never removed.
   A swipe can move focus to the card above before it ends, so the swipe
   closes the card that had focus when the thumb landed (a recognizer on
   the window notes it). Long-pressing a card still offers Close Tab.
+  On the Apple TV (2026-11-07) Play/Pause closed two cards in a row and
+  focus went to the card before each. The swipe is unchecked there: pyatv
+  swipes moved neither focus nor anything else in the Tabs grid (left or
+  up), so they say nothing about a thumb; it needs the owner's remote.
 - GO: Back, Forward, Reload (Stop while loading), Home, Top, Bottom.
 - PAGE: Find, Reader, Dark, Mobile (iPad or iPhone agent on, Desktop off),
   Zoom Out, the zoom level (resets to 100%), Zoom In, Scroll Mode.
@@ -1389,8 +1393,11 @@ steps, between 50% and 300% (`FitToWidth`).
 In the simulator (2026-11-07), `/narrow` (a 1,000-pixel column in a body
 with margins) went to 155% automatically and its column ended inside the
 screen; before the margins were counted, 185% pushed it past the right
-edge. A focus UI test chooses Fit to Width in This Site. hurriyet.com.tr
-itself is a check for the Apple TV.
+edge. A focus UI test chooses Fit to Width in This Site. On the Apple TV
+(2026-11-07), This Site > Fit to Width took hurriyet.com.tr's front page
+(a centred column about 1,230 points wide at 100%) to 150%, with the
+column across the whole screen and nothing cut off; the zoom was then
+reset to 100%.
 
 ## Scroll position
 
