@@ -150,13 +150,9 @@ nonisolated final class FocusTransitions: XCTestCase {
     func testTabSwitch() {
         let app = launch(page: "/find")
         openNewTab(app)
-        // The new tab shows the start page; switch back to the page's tab in the overview.
+        // The menu's first thumbnail is the current tab (the new one); the second, the page's.
         openMenu(app)
-        choose(app, "menu.tabs")
-        let pageCard = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Find on Page'")).firstMatch
-        XCTAssertTrue(pageCard.waitForExistence(timeout: 3), "the page's tab card is missing")
-        moveFocus(app, to: pageCard)
-        XCUIRemote.shared.press(.select)
+        choose(app, "menu.tab.1")
         expectFocus(app, on: Self.surface, "the page after switching tabs")
     }
 
@@ -175,6 +171,88 @@ nonisolated final class FocusTransitions: XCTestCase {
             expectFocus(app, notOn: Self.surface, "the start page after Up")
         }
         expectFocus(app, on: "start.search", "the search field after Up to the top")
+    }
+
+    // MARK: The menu
+
+    @MainActor
+    func testMenuRowsUpAndDown() {
+        let app = launch(page: "/find")
+        openMenu(app)
+        let rows: [(String, Set<String>)] = [
+            (
+                "TABS",
+                ["menu.tab.0", "menu.tab.1", "menu.tab.2", "menu.tab.3", "menu.newTab", "menu.tabs", "menu.closeTab"]
+            ),
+            (
+                "GO",
+                [
+                    "menu.back", "menu.forward", "menu.reload", "menu.stop", "menu.home", "menu.scrollToTop",
+                    "menu.scrollToBottom",
+                ]
+            ),
+            (
+                "PAGE",
+                [
+                    "menu.find", "menu.reader", "menu.toggleDarkPages", "menu.toggleMobile", "menu.zoomOut",
+                    "menu.zoomReset", "menu.zoomIn", "menu.toggleMode",
+                ]
+            ),
+            (
+                "LIBRARY",
+                [
+                    "menu.toggleBookmark", "menu.bookmarks", "menu.history", "menu.newPrivateTab", "menu.showQRCode",
+                    "menu.phoneRemote", "menu.settings", "menu.controls",
+                ]
+            ),
+        ]
+        for (name, members) in rows {
+            XCUIRemote.shared.press(.down)
+            expectFocus(app, onAnyOf: members, "the \(name) row after Down")
+        }
+        for (name, members) in rows.reversed().dropFirst() {
+            XCUIRemote.shared.press(.up)
+            expectFocus(app, onAnyOf: members, "the \(name) row after Up")
+        }
+        XCUIRemote.shared.press(.up)
+        expectFocus(app, on: "menu.address", "the address bar after Up")
+        // Above it, the header: the blocked count (the site's blocking switch) and the context slot.
+        XCUIRemote.shared.press(.up)
+        expectFocus(app, onAnyOf: ["menu.blocking", "menu.context"], "the header after Up")
+        XCUIRemote.shared.press(.down)
+        expectFocus(app, on: "menu.address", "the address bar after Down from the header")
+    }
+
+    @MainActor
+    func testContextSlotPlaysVideo() {
+        let app = launch(page: "/video")
+        openMenu(app)
+        let slot = app.buttons["menu.context"].firstMatch
+        XCTAssertTrue(slot.waitForExistence(timeout: 4), "the context slot is empty on a page with a video")
+        XCTAssertEqual(slot.label, "Play Video")
+        moveFocus(app, to: slot)
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, notOn: Self.surface, "the native player from the context slot", timeout: 10)
+        Thread.sleep(forTimeInterval: 1)
+        pressMenu(app, until: [Self.surface])
+    }
+
+    @MainActor
+    func testContextSlotSendsEnter() {
+        // The page focuses a field of its form B as it loads.
+        let app = launch(page: "/forms?focus=B")
+        openMenu(app)
+        let slot = app.buttons["menu.context"].firstMatch
+        XCTAssertTrue(slot.waitForExistence(timeout: 4), "the context slot is empty with a field active")
+        XCTAssertEqual(slot.label, "Send Enter")
+    }
+
+    @MainActor
+    func testContextSlotEmptyWithoutVideoOrField() {
+        let app = launch(page: "/find")
+        openMenu(app)
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertFalse(app.buttons["menu.context"].exists, "the context slot offers something on a plain page")
     }
 
     // MARK: Helpers

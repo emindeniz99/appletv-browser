@@ -1273,16 +1273,34 @@ final class BrowserViewController: UIViewController {
             userAgent: settings.userAgentMode,
             tabCount: tabManager.tabs.count,
             isPrivate: tab.isPrivate,
-            canReopenTab: !tabManager.recentlyClosed.isEmpty,
-            isDarkPages: settings.darkPages
+            isDarkPages: settings.darkPages,
+            recentTabs: recentMenuTabs()
         )
         let menu = BrowserMenuView(
             state: state,
+            loadContext: { [weak tab] in
+                guard let tab, !tab.isStartPage else { return nil }
+                let hasField = await tab.evaluate(PageScripts.hasActiveField) == "1"
+                let hasVideo = tab.streams.preferred != nil ? true : await tab.pickVideo(at: nil) != nil
+                return MenuContext.pick(hasActiveField: hasField, hasVideo: hasVideo)
+            },
             onAction: { [weak self] action in
                 self?.dismiss(animated: true) { self?.run(action) }
             },
             onDismiss: { [weak self] in self?.dismiss(animated: true) })
         presentPanel(menu, animated: true)
+    }
+
+    /// The menu's tab thumbnails (`RecentTabs`).
+    private func recentMenuTabs() -> [MenuTab] {
+        let ids = RecentTabs.pick(
+            current: currentTab?.id, used: tabManager.recentlyUsedIDs, all: tabManager.tabs.map(\.id))
+        return ids.compactMap { id in
+            guard let tab = tabManager.tabs.first(where: { $0.id == id }) else { return nil }
+            return MenuTab(
+                id: id, title: tab.displayTitle, url: tab.url, snapshot: tab.snapshot, isPrivate: tab.isPrivate,
+                isCurrent: tab === currentTab)
+        }
     }
 
     private func presentPanel<Content: View>(_ content: Content, animated: Bool = true) {
@@ -1449,8 +1467,8 @@ final class BrowserViewController: UIViewController {
             toast.show(String(localized: "Zoom \(Int((tab.zoom * 100).rounded()))%"))
         case .toggleMode:
             if mode == .drag { endGrab() } else { setMode(mode == .cursor ? .scroll : .cursor) }
-        case .toggleDesktop:
-            settings.userAgentMode = settings.userAgentMode == .desktop ? .iPad : .desktop
+        case .toggleMobile:
+            settings.userAgentMode = settings.userAgentMode.toggledMobile
         case .newPrivateTab:
             let newTab = tabManager.newTab(url: settings.homePageURL, select: true, after: tab, isPrivate: true)
             if newTab.url == nil { presentSearch() }
@@ -1469,6 +1487,11 @@ final class BrowserViewController: UIViewController {
             tabManager.selectNext(offset: 1)
         case .previousTab:
             tabManager.selectNext(offset: -1)
+        case .selectTab(let id):
+            if let target = tabManager.tabs.first(where: { $0.id == id }) { tabManager.select(target) }
+        case .phoneRemote:
+            // The phone remote (roadmap step 8) is built separately; this is its hook.
+            toast.show(String(localized: "Phone Remote is coming soon"))
         }
     }
 

@@ -130,43 +130,12 @@
         }
       }
     },
-    "%lld tabs" : {
-      "comment" : "Number of open tabs",
+    "%lld open" : {
       "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld tab"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld tabs"
-                }
-              }
-            }
-          }
-        },
         "tr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld sekme"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld sekme"
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld açık"
           }
         }
       }
@@ -248,6 +217,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reklamlar"
+          }
+        }
+      }
+    },
+    "All Tabs" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm Sekmeler"
           }
         }
       }
@@ -349,16 +328,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Engelleme Kapalı"
-          }
-        }
-      }
-    },
-    "Blocking On" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Engelleme Açık"
           }
         }
       }
@@ -731,6 +700,16 @@
         }
       }
     },
+    "Dark" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koyu"
+          }
+        }
+      }
+    },
     "Dark Pages" : {
       "localizations" : {
         "tr" : {
@@ -798,16 +777,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Masaüstü (Mac Safari)"
-          }
-        }
-      }
-    },
-    "Desktop Site" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Masaüstü Sitesi"
           }
         }
       }
@@ -946,16 +915,6 @@
         }
       }
     },
-    "Favorited" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Favorilerde"
-          }
-        }
-      }
-    },
     "Favorites" : {
       "localizations" : {
         "tr" : {
@@ -982,6 +941,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ indiriliyor…"
+          }
+        }
+      }
+    },
+    "Find" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bul"
           }
         }
       }
@@ -1076,6 +1045,16 @@
         }
       }
     },
+    "Help" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yardım"
+          }
+        }
+      }
+    },
     "History" : {
       "localizations" : {
         "tr" : {
@@ -1137,6 +1116,16 @@
         }
       }
     },
+    "Library" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kitaplık"
+          }
+        }
+      }
+    },
     "Lists turned off keep blocking until the Apple TV has converted the lists without them." : {
       "localizations" : {
         "tr" : {
@@ -1185,16 +1174,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mobil"
-          }
-        }
-      }
-    },
-    "Mobile Site" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mobil Site"
           }
         }
       }
@@ -1318,6 +1297,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Normal"
+          }
+        }
+      }
+    },
+    "Not Secure" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güvenli Değil"
           }
         }
       }
@@ -1464,6 +1453,16 @@
         }
       }
     },
+    "Page" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfa"
+          }
+        }
+      }
+    },
     "Pages in this tab leave no history, cookies or saved tabs." : {
       "localizations" : {
         "tr" : {
@@ -1490,6 +1489,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Parola"
+          }
+        }
+      }
+    },
+    "Phone Remote" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefon Kumandası"
+          }
+        }
+      }
+    },
+    "Phone Remote is coming soon" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefon Kumandası yakında geliyor"
           }
         }
       }
@@ -1625,6 +1644,16 @@
         }
       }
     },
+    "QR Code" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR Kodu"
+          }
+        }
+      }
+    },
     "QR code of %@" : {
       "localizations" : {
         "tr" : {
@@ -1722,16 +1751,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kapatılan Sekmeyi Yeniden Aç"
-          }
-        }
-      }
-    },
-    "Reopen Tab" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sekmeyi Geri Aç"
           }
         }
       }
@@ -1991,16 +2010,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Daha Eski Sayfaları Göster"
-          }
-        }
-      }
-    },
-    "Show QR Code" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "QR Kodu Göster"
           }
         }
       }
@@ -2384,6 +2393,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En Üst"
+          }
+        }
+      }
+    },
+    "Turns blocking on or off for this site" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sitede engellemeyi açar veya kapatır"
           }
         }
       }
