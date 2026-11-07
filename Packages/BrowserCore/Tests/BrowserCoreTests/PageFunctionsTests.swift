@@ -313,3 +313,58 @@ private func run(_ script: String) throws -> JSValue {
         #expect(try run("(\(PageFunctions.labelText))(\(doc), {id: 'x'})").toString() == "")
     }
 }
+
+/// Players ask for full screen on a container, not on the video, and the browser must open the
+/// native player with the video the user meant: in a grid of players sharing one container, the
+/// one whose control was pressed.
+@Suite struct FullscreenVideoTests {
+    /// Stand-in elements: `tagName`, `parentElement`, and `querySelectorAll('video')` over the
+    /// descendants in document order. `name` identifies each in the result.
+    private let setup = """
+        function node(tag, name, children) {
+          var el = {tagName: tag, name: name, parentElement: null, children: children || []};
+          el.children.forEach(function(c) { c.parentElement = el; });
+          el.querySelectorAll = function(sel) {
+            var out = [];
+            (function walk(n) { n.children.forEach(function(c) { if (c.tagName === 'VIDEO') { out.push(c); } walk(c); }); })(el);
+            return out;
+          };
+          el.querySelector = function(sel) { return el.querySelectorAll(sel)[0] || null; };
+          return el;
+        }
+        var v1 = node('VIDEO', 'v1'), v2 = node('VIDEO', 'v2');
+        var button1 = node('BUTTON', 'button1'), button2 = node('BUTTON', 'button2');
+        var bar2 = node('DIV', 'bar2', [button2]);
+        var tile1 = node('DIV', 'tile1', [v1, node('DIV', 'bar1', [button1])]);
+        var tile2 = node('DIV', 'tile2', [v2, bar2]);
+        var grid = node('DIV', 'grid', [tile1, tile2]);
+        var empty = node('DIV', 'empty');
+        var doc = node('#document', 'doc', [node('HTML', 'html', [grid, empty])]);
+        """
+
+    private func video(_ call: String) throws -> String {
+        try run(
+            "(function(){ \(setup) var v = (\(PageFunctions.fullscreenVideo))(\(call)); return v ? v.name : 'none'; })()"
+        )
+        .toString()
+    }
+
+    @Test("A video asking for itself, or a container with one video, means that video")
+    func ownVideo() throws {
+        #expect(try video("v2, null, doc") == "v2")
+        #expect(try video("tile2, null, doc") == "v2")
+    }
+
+    @Test("A container of several players means the one whose control the last pointerdown hit")
+    func gridTile() throws {
+        #expect(try video("grid, button2, doc") == "v2")
+        #expect(try video("grid, button1, doc") == "v1")
+    }
+
+    @Test("Without a pointerdown inside one player, the container's first video; with none, the page's first")
+    func fallbacks() throws {
+        #expect(try video("grid, null, doc") == "v1")
+        #expect(try video("empty, null, doc") == "v1")
+        #expect(try video("null, null, doc") == "none")
+    }
+}

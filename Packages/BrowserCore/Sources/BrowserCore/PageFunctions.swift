@@ -111,6 +111,29 @@ public enum PageFunctions {
         }
         """
 
+    /// `function(element, lastDown, document) -> video | null`: the video a page's full-screen
+    /// request means. Players ask for full screen on their container, not the video, so: the
+    /// element itself when it is a video; else its only video; else, walking up from what the
+    /// last pointerdown hit, the first ancestor that holds exactly one video (the tile of a grid
+    /// of players whose shared container asked); else the element's first video; else the
+    /// document's first. After Nebula's `videoForElement` and Eugene's `findVideoForFullscreen`.
+    public static let fullscreenVideo = """
+        function(el, last, doc) {
+          if (!el) { return null; }
+          if (el.tagName === 'VIDEO') { return el; }
+          var inside = el.querySelectorAll ? el.querySelectorAll('video') : [];
+          if (inside.length === 1) { return inside[0]; }
+          for (var n = last; n; n = n.parentElement) {
+            if (n.tagName === 'VIDEO') { return n; }
+            var held = n.querySelectorAll ? n.querySelectorAll('video') : [];
+            if (held.length === 1) { return held[0]; }
+            if (held.length > 1) { break; }
+          }
+          if (inside.length) { return inside[0]; }
+          return doc && doc.querySelector ? doc.querySelector('video') : null;
+        }
+        """
+
     /// `function(window, id) -> {win, id} | null`: finds the frame window that owns a video id
     /// made by `videoID`, walking `frames[i]` from `window`, and the id within that frame. Null
     /// when a frame on the way is gone or cannot be reached (another origin now).

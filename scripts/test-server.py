@@ -74,6 +74,7 @@ def index(handler, query):
             ("/video", "Video: MP4 with a WebVTT track"),
             ("/frame-video", "Video in a same-origin frame"),
             ("/blob-video", "Video from a blob: URL"),
+            ("/fullscreen", "Custom players whose button and double click call requestFullscreen on a container"),
             ("/stream", "A blob: video filled after loading an HLS master and variant (stream capture; ?frame=1 in another origin's frame)"),
             ("/signin", "Sign-in form with position: fixed fields (30-day cookie)"),
             ("/signin-race", "Sign-in form whose page starts a slow load to another host"),
@@ -263,6 +264,43 @@ def video_frame(handler, query):
         "<!doctype html><body style='margin:0'>"
         '<video controls playsinline width=960 src="/test.mp4">'
         '<track kind=subtitles label="English" srclang=en src="/test.vtt"></video></body>'
+    )
+
+
+@route("/fullscreen")
+def fullscreen(handler, query):
+    # Two custom players (no native controls) in one stage, like a site's own player. Player 1's
+    # button and a double click on it ask for full screen on player 1's container; player 2's
+    # button and double click ask on the stage, which holds both videos, so the browser must take
+    # the video of the player that was pressed. Each step goes to the server log (/beacon?fs=...).
+    def player(n, target):
+        return (
+            f'<div id=p{n} class=player style="display:inline-block; vertical-align:top; width:360px; '
+            f'margin:0 20px 20px 0; background:#000"><video id=v{n} playsinline width=360 '
+            f'src="/test.mp4?player={n}"></video><div style="background:#333; padding:6px">'
+            f'<button onclick="toggle({n})">Play</button>'
+            f'<button onclick="full({n}, {target})">Full</button></div></div>'
+        )
+
+    players = player(1, "document.getElementById('p1')") + player(2, "document.getElementById('stage')")
+    return page(
+        "Full-screen requests",
+        f"<div id=stage>{players}</div>"
+        "<p id=state>fullscreenEnabled: <span id=fe></span></p>"
+        "<script>function beacon(q) { fetch('/beacon?fs=' + q); }"
+        "document.getElementById('fe').textContent = String(document.fullscreenEnabled);"
+        "beacon('enabled-' + document.fullscreenEnabled + '&element=' + document.fullscreenElement);"
+        "function toggle(n) { var v = document.getElementById('v' + n); if (v.paused) { v.play(); } else { v.pause(); } }"
+        "function full(n, el) { beacon('request&player=' + n + '&target=' + el.id);"
+        "var r = el.requestFullscreen ? el.requestFullscreen() : (el.webkitRequestFullscreen(), null);"
+        "if (r && r.then) { r.then(function() { beacon('resolved&player=' + n); },"
+        "function(e) { beacon('rejected&player=' + n + '&e=' + encodeURIComponent(e)); }); } }"
+        "document.getElementById('p1').addEventListener('dblclick', function() { beacon('dblclick&player=1'); full(1, this); });"
+        "document.getElementById('p2').addEventListener('dblclick', function() {"
+        "beacon('dblclick&player=2'); full(2, document.getElementById('stage')); });"
+        "</script>"
+        "<p>Expect: each Full button, and a double click on either player, opens the native player with "
+        "that player's video (the log shows <code>/test.mp4?player=N</code> from the player).</p>",
     )
 
 

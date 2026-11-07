@@ -247,6 +247,38 @@ enum PageScripts {
             Object.defineProperty(proto, 'webkitSupportsFullscreen', {get: function() { return true; }, configurable: true});
             Object.defineProperty(proto, 'webkitDisplayingFullscreen', {get: function() { return !!this.__wbNative; }, configurable: true});
           } catch (err) {}
+          // Element full screen is off in tvOS WebKit (requestFullscreen is undefined), so players
+          // hide their full-screen button or fail. Each request goes to the native player, with
+          // the video it means (`PageFunctions.fullscreenVideo`); the page never enters full
+          // screen itself, so fullscreenElement stays null and no fullscreenchange fires.
+          var fullscreenVideo = \#(PageFunctions.fullscreenVideo), lastDown = null;
+          ['pointerdown', 'mousedown'].forEach(function(type) {
+            document.addEventListener(type, function(e) { lastDown = e.target; }, true);
+          });
+          function requestFull(el) {
+            var v = fullscreenVideo(el, lastDown && lastDown.isConnected ? lastDown : null, document);
+            if (v) { enter.call(v); }
+            return !!v;
+          }
+          var ep = window.Element && Element.prototype, dp = window.Document && Document.prototype;
+          if (ep) {
+            ep.requestFullscreen = function() {
+              return requestFull(this) ? Promise.resolve() : Promise.reject(new TypeError('No video to show full screen'));
+            };
+            ep.webkitRequestFullscreen = ep.webkitRequestFullScreen = function() { requestFull(this); };
+          }
+          if (dp) {
+            try {
+              ['fullscreenEnabled', 'webkitFullscreenEnabled'].forEach(function(name) {
+                Object.defineProperty(dp, name, {get: function() { return true; }, configurable: true});
+              });
+              ['fullscreenElement', 'webkitFullscreenElement', 'webkitCurrentFullScreenElement'].forEach(function(name) {
+                Object.defineProperty(dp, name, {get: function() { return null; }, configurable: true});
+              });
+            } catch (err) {}
+            dp.exitFullscreen = function() { return Promise.resolve(); };
+            dp.webkitExitFullscreen = dp.webkitCancelFullScreen = function() {};
+          }
         })();
         """#
 

@@ -503,9 +503,24 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   `webkitEnterFullscreen` with a message to the browser carrying the video's
   source (`currentSrc`, then its `<source>` children), time, duration, play
   state and text tracks, and reports `webkitSupportsFullscreen` as true, so
-  players show their full-screen button. Each video gets an id in a WeakMap
+  players show their full-screen button.
+- The same script defines `Element.prototype.requestFullscreen` (and
+  `webkitRequestFullscreen`), `document.fullscreenEnabled` (true),
+  `fullscreenElement` (always null) and a no-op `exitFullscreen`, after
+  Nebula's `BrowserFakeFullscreenScript`. A request posts the same message
+  for the video it means (`PageFunctions.fullscreenVideo`): the element
+  when it is a video, else its only video, else, walking up from what the
+  last pointerdown hit, the first ancestor holding exactly one video, else
+  the element's first video, else the page's first. `requestFullscreen`
+  resolves when it found a video and rejects otherwise. The page never
+  enters full screen itself, so no `fullscreenchange` fires. With the
+  browser's double click, a player that goes full screen on `dblclick`
+  opens the native player too. On the TV (`/fullscreen`), player 1's button
+  and a double click on it, and a double click on player 2 whose handler
+  asks for the container of both players, each opened the player's own
+  video. Each video gets an id in a WeakMap
   so the browser can find it again.
-- Three ways in: the page's full-screen button, Play Video in the menu, and
+- Three ways in: the page's full-screen button (either kind of request), Play Video in the menu, and
   holding Play/Pause (the video under the pointer, else the playing one,
   else the largest). A page's request counts only within 5 s of a click the
   browser sent (`NativePlayback` in BrowserCore). Play Video and the held
