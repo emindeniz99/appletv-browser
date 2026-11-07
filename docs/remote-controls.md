@@ -80,8 +80,9 @@ Play/Pause, Page Up, Page Down and two buttons of other TV remotes
 
 Back held, measured in the tvOS 27.2 simulator with `XCUIRemote`
 (2026-11-07): held 0.6 s the app stayed in front; held 1.0 s and 2.0 s
-tvOS sent it to the background (diagnostics: `App in the background`).
-Not yet tried on the Apple TV.
+tvOS sent it to the background (diagnostics: `App in the background`). On
+the Apple TV (tvOS 27.2, pyatv `key:menu:hold`, one second) the press-down
+Back closed the test tab and tvOS then showed the Home Screen.
 
 While a page's video plays with sound, tvOS may send Play/Pause to the
 video instead of the app ([`device-checklist.md`](device-checklist.md),
@@ -157,7 +158,10 @@ opening Settings. Two places were weighed:
 The window counts from the first press coming up to the second going
 down. `XCUIRemote`'s double press left 0.17 to 0.20 s there (simulator); a
 0.2 s window missed one double in four, 0.25 s none in four runs of the
-UI test. The model is `DoublePress` in BrowserCore, with tests; the UI test
+UI test. On the Apple TV, pyatv's `key:play_pause` twice switched the touch
+surface once in two tries; the other time the presses came too far apart
+and the menu opened, so pyatv is no measure of a thumb. The model is
+`DoublePress` in BrowserCore, with tests; the UI test
 is `testDoublePlayPauseSwitchesTouchSurface`. The switch shows a toast,
 "Touch Surface: Clicks Only" or "Touch Surface: Move Pointer", and
 changes the setting itself, so Settings shows the new value. Scroll as a

@@ -91,6 +91,8 @@ still held.
   dropped press is logged (`An arrow's release never arrived; let go of
   it`), so the diagnostics log shows whether this happens on the TV
   (`7a8b67e`).
+- With the fix on the Apple TV (`4b0b459`, the same pyatv taps): 180
+  points per round of ten, no glide, and no `release never arrived` line.
 - To check on the TV: tap the clickpad's right edge ten times as fast as
   you can, then let go. The pointer stops within a frame; if it glides,
   copy the diagnostics log.
