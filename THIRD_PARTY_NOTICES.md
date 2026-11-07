@@ -1,6 +1,7 @@
 # Third-party notices
 
-The app bundles ad and tracker block lists that `scripts/blocklists/build.sh`
+The app bundles tweetnacl-js for the phone remote's page (below) and ad
+and tracker block lists that `scripts/blocklists/build.sh`
 converts from public filter lists, and it can fetch and use any other list
 in uBlock Origin's and AdGuard's catalogs. The converted rules are derived
 from those lists and keep their licences. The app's own code is under
@@ -34,3 +35,11 @@ its authors give it.
 AdGuard's SafariConverterLib (GPL-3.0,
 <https://github.com/AdguardTeam/SafariConverterLib>) converts the lists at
 build time. It runs on the build machine only; the app does not contain it.
+
+## Phone remote
+
+| Component | Authors | Licence |
+| --- | --- | --- |
+| tweetnacl-js 1.0.3, `nacl.js`, served to phones unmodified (`Packages/BrowserCore/Sources/BrowserRemote/Panel/nacl.js`) | Dmitry Chestnykh, Devi Mandiri and the TweetNaCl-js contributors, <https://github.com/dchest/tweetnacl-js> | The Unlicense (public domain); text next to the file as `nacl.LICENSE` |
+| `SecretBox.swift`, a Swift port of TweetNaCl's `crypto_secretbox` | port of TweetNaCl 20140427 by Daniel J. Bernstein, Bernard van Gastel, Wesley Janssen, Tanja Lange, Peter Schwabe and Sjaak Smetsers, <https://tweetnacl.cr.yp.to> | TweetNaCl is public domain |
+

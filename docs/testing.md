@@ -276,3 +276,41 @@ Other routes, checked on 2026-11-07:
   they do not offer a physical Apple TV.
 - Appium's tvOS driver wraps `XCUIRemote` and says gestures do not work on
   tvOS, so it adds nothing here.
+
+## Phone remote
+
+`scripts/remote/e2e.mjs` acts as a phone against the running app. It
+launches the installed app with `-WBPhoneRemoteSecret <random secret>`,
+which turns the remote on with that secret for one launch (not stored),
+then serves a test page from the Mac, opens it on the TV and checks the
+effects through the state the TV publishes: the page's title changes when
+the TV clicks a quadrant (with the click's `detail`), scrolls, or submits
+the field the phone filled. It also checks Now Playing on a 30-second clip
+that ffmpeg renders, and sends the requests an attacker would (wrong Host,
+a GET that acts, a POST, another origin, cross-site, wrong and missing
+token, a replay, a wrong key). Node 22 or later.
+
+```bash
+# simulator: install the build first
+xcrun simctl install <sim-udid> <path/to/Browser.app>
+node scripts/remote/e2e.mjs --sim <sim-udid>
+
+# Apple TV (the Mac and the TV on the same network)
+node scripts/remote/e2e.mjs --device <tv-udid> --host <tv-ip>
+```
+
+Things that misled checks on 2026-11-07:
+
+- `xcrun simctl launch --terminate-running-process` left the new instance
+  in the background, so its server stopped at once. `simctl terminate` and
+  then `simctl launch` works; the script does that.
+- The owner's Default Page Zoom of 200% makes `vw` and `vh` twice as
+  large, so the test page divides the zoom back out.
+- A TV whose display sleeps puts the app in the background, which stops
+  the server; wake it (`scripts/touch/atv.py steps key:menu`) and relaunch.
+- The built-in browser pane of the Claude app cannot open LAN addresses;
+  `open "http://<tv-ip>:47801/#s=…"` pairs the Mac's default browser.
+
+`node scripts/remote/vectors.cjs` regenerates the interop vectors the Swift
+tests hold, from the vendored `nacl.js`.
+

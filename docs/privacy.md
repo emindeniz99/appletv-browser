@@ -157,3 +157,37 @@ requests:
   after quitting the app no file in the simulator contained that cookie,
   and a cookie a video response set during native playback reached neither
   WebKit's cookie file nor the app's own cookie storage.
+
+## Phone remote
+
+Off by default. While it is on and the app is in front, the TV runs a
+small web server on the local network (port 47801, or 47802 or 47803), and
+a phone that scanned the pairing code in the menu's Phone Remote can drive
+the browser ([`remote.md`](remote.md)). It stops when the app leaves the
+front. Nothing is sent anywhere: the TV only answers phones that connect
+to it, and everything after the page itself is encrypted with the pairing
+key.
+
+What a paired phone is told:
+
+- the page on screen (title and address), unless it is a private tab's;
+- the normal tabs (title and address); private tabs are left out
+  entirely, not just their pages;
+- the favorites;
+- that the TV is asking for text, with the field's label (no label in a
+  private tab), and whether it hides what is typed. Never what a field
+  holds;
+- what plays: the title (not in a private tab), position, length, rate.
+
+What it can do: move the pointer, click, scroll, type into the TV's open
+prompt, open an address or search, switch, open and close normal tabs,
+open favorites, and play, pause, skip and seek. It cannot read a page,
+bookmarks other than favorites, history, cookies or settings, and cannot
+select or close a private tab.
+
+What stays on the TV: the pairing secret, in the Keychain on this device
+only. Forget Paired Phones in Settings replaces it, which disconnects every
+phone. The diagnostics log records the server starting and stopping and
+refused requests (the reason only, no address or secret). On the phone, the
+panel keeps the secret in the TV page's `localStorage`.
+

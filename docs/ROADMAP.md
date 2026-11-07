@@ -282,6 +282,21 @@ the TV was off for every step.
     an http(s) source that the native player plays (Al Jazeera English
     live, sharp at 1080p output, with no capture fallback in the log), so
     it would add nothing. The source address itself was not logged.
+- Phone remote (Next step 8, branch `feat/phone-remote`; design and threat
+  model in [`remote.md`](remote.md)). A server on the Network framework,
+  on only while Settings > Phone Remote is on and the app is in front; a QR
+  code with the pairing secret in its fragment; every message sealed with
+  `nacl.secretbox` (tweetnacl-js 1.0.3 in the panel, a Swift port of
+  TweetNaCl's secretbox on the TV, checked against NaCl's vector and boxes
+  from the vendored `nacl.js`). Exact Host, own Origin only, no GET that
+  acts, per-connection challenge and counter against replays, rate limits,
+  Forget Paired Phones. The panel: trackpad (frame-batched moves that keep
+  their fraction, tap, double tap, two-finger scroll), Type box, the TV's
+  text prompt, tabs, favorites, Now Playing. Private tabs and field values
+  are never sent. 46 Swift tests; `scripts/remote/e2e.mjs` passed 26/26 in
+  the simulator and 26/26 on the Apple TV (2026-11-07), and a Mac browser
+  paired over the LAN. tvOS showed its local-network prompt once; inbound
+  connections worked before it was answered ([`remote.md`](remote.md#local-network-access)).
 
 ## Known limits
 
@@ -388,7 +403,8 @@ Apple TV and pushed before the next starts.
    scales text rather than the whole page.
 7. **SponsorBlock.** Skip sponsor segments of YouTube videos in the native
    player, asking the SponsorBlock API by a hash prefix of the video id.
-8. **Phone remote** (design chosen by the owner, 2026-11-07: a web page,
+8. **Phone remote** (built on `feat/phone-remote`, see Done; the menu entry
+   moves into the redesigned menu's LIBRARY row) (design chosen by the owner, 2026-11-07: a web page,
    no app to install). The TV app runs a small HTTP and WebSocket server
    (Network framework) only while the user has turned it on and the app is
    in front. "Phone Remote" in the menu shows a QR code; the phone's
