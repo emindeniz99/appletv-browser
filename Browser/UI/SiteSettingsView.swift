@@ -16,16 +16,19 @@ struct SiteSettingsView: View {
     let url: URL
     /// Called when the panel closes; `changed` is true when a switch moved.
     let dismiss: (_ changed: Bool) -> Void
+    /// Opens the site's front page in the tab (Go to).
+    let goTo: (URL) -> Void
 
     @State private var answersBanners: Bool
     private let initialAnswersBanners: Bool
     @State private var removesParameters: Bool
     private let initialRemovesParameters: Bool
 
-    init(site: String, url: URL, dismiss: @escaping (_ changed: Bool) -> Void) {
+    init(site: String, url: URL, dismiss: @escaping (_ changed: Bool) -> Void, goTo: @escaping (URL) -> Void) {
         self.site = site
         self.url = url
         self.dismiss = dismiss
+        self.goTo = goTo
         let banners = !CookieBanners.offSites.isOff(for: url)
         _answersBanners = State(initialValue: banners)
         initialAnswersBanners = banners
@@ -37,6 +40,19 @@ struct SiteSettingsView: View {
     var body: some View {
         PanelContainer(title: "\(site)", dismiss: close) {
             Form {
+                Section {
+                    // Dimmed, not removed, on the front page itself: buttons keep their places.
+                    let root = SiteRoot.url(of: url)
+                    Button {
+                        if let root { goTo(root) }
+                    } label: {
+                        Label("Go to \(URLResolver.displayHost(url))", systemImage: "house")
+                    }
+                    .disabled(root == nil)
+                    .accessibilityIdentifier("site.goToRoot")
+                } footer: {
+                    Text("Opens the site's front page.")
+                }
                 Section {
                     Toggle("Answer Cookie Banners", isOn: $answersBanners)
                         .onChange(of: answersBanners) { _, on in CookieBanners.setAnswering(on, for: url) }

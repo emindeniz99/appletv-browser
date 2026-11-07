@@ -74,6 +74,25 @@ nonisolated final class FocusTransitions: XCTestCase {
     }
 
     @MainActor
+    func testGoToSiteRoot() {
+        let app = launch(page: "/find")
+        openMenu(app)
+        choose(app, "menu.siteSettings")
+        // Go to is the panel's first row, so it has focus; XCUITest reports the Form's cell as
+        // focused, not the button inside it, so the choose helper cannot steer to it.
+        let goTo = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Go to'")
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(goTo).firstMatch.waitForExistence(timeout: 5),
+            "Go to is not focused first in This Site")
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, on: Self.surface, "the site's front page")
+        Thread.sleep(forTimeInterval: 1.5)
+        openMenu(app)
+        let address = app.buttons["menu.address"].label
+        XCTAssertTrue(address.hasSuffix("/") && !address.contains("/find"), "not the site's root: \(address)")
+    }
+
+    @MainActor
     func testCloseTabFromMenu() {
         let app = launch(page: "/find")
         openNewTab(app)

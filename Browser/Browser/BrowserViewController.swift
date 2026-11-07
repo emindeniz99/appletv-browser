@@ -1550,6 +1550,9 @@ final class BrowserViewController: UIViewController {
                     site: site, url: url,
                     dismiss: { [weak self, weak tab] changed in
                         self?.dismiss(animated: true) { if changed { tab?.reload() } }
+                    },
+                    goTo: { [weak self, weak tab] root in
+                        self?.dismiss(animated: true) { tab?.load(root) }
                     }))
         case .nextTab:
             tabManager.selectNext(offset: 1)

@@ -338,7 +338,8 @@ places: a button that does not apply is dimmed, never removed.
 
 - Header: the page's title, its site, a lock for https, the blocked count
   (the switch for blocking on this site, where that applies), This Site
-  (the per-site switches) and the context slot at the right. The slot shows Send Enter when a text field is
+  (Go to, which opens the site's front page, dimmed on the front page
+  itself, then the per-site switches) and the context slot at the right. The slot shows Send Enter when a text field is
   active in the page (the field Send Enter would use), else Play Video when
   the page has a video or a captured stream, else nothing; it keeps its size
   when empty and fills in when the page answers (`MenuContext`).
