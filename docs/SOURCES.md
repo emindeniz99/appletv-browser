@@ -15,6 +15,24 @@ file notes its source path and commit in a header comment.
 | [jacknjill1689/appletv-nebula-browser](https://github.com/jacknjill1689/appletv-nebula-browser) | none | A public Nebula fork with video playback changes. We don't install its prebuilt builds. |
 | [stormychel/AeroTV](https://github.com/stormychel/AeroTV) | none | A Swift port of tvOSBrowser; its remote-input handling avoids swizzling. |
 | [steventroughtonsmith/tvOSBrowser](https://github.com/steventroughtonsmith/tvOSBrowser) | none | The original 2015 project. |
+| [eugenezimin/AppleTVBrowser](https://github.com/eugenezimin/AppleTVBrowser) | MIT for its own changes; the tvOSBrowser code under it has none | Ideas, rewritten in Swift: compiled lists named by a digest of their JSON, looked up before compiling, old names removed, unfinished compiles swept at launch (`BrowserContentBlocker.m`), and building lists with a pinned `ConverterTool` (`update-content-blockers.sh`). |
+| [AdguardTeam/SafariConverterLib](https://github.com/AdguardTeam/SafariConverterLib) | GPL-3.0 | Build tool only: `scripts/blocklists/build.sh` builds its `ConverterTool` at `1cfdcaf` (v4.3.1), outside the repo, and runs it on the filter lists. Nothing of it is linked into the app; the converted lists carry the lists' own licences ([`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)). |
+
+## Filter lists
+
+The app bundles these, converted at build time, and the user can turn on
+any other list in the two catalogs. Each list keeps its own licence;
+[`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) has the notices.
+
+| List | Address | Licence |
+| --- | --- | --- |
+| uBlock filters, with quick fixes, unbreak, privacy and badware risks | `https://ublockorigin.github.io/uAssets/filters/` (`filters.txt` and its `!#include` files, `quick-fixes.txt`, `unbreak.txt`, `privacy.txt`, `badware.txt`) | GPL-3.0 |
+| EasyList | `https://easylist.to/easylist/easylist.txt` | GPL-3.0 or CC BY-SA 3.0 |
+| EasyPrivacy | `https://easylist.to/easylist/easyprivacy.txt` | GPL-3.0 or CC BY-SA 3.0 |
+| Peter Lowe's ad and tracking server list | `https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&showintro=1&mimetype=plaintext` | none stated |
+| AdGuard Turkish filter | `https://filters.adtidy.org/extension/safari/filters/13_optimized.txt` | GPL-3.0 |
+| uBlock Origin's catalog | `https://raw.githubusercontent.com/gorhill/uBlock/master/assets/assets.json` | GPL-3.0 (uBlock Origin) |
+| AdGuard's Safari catalog | `https://filters.adtidy.org/extension/safari/filters.json` | AdGuard's filter metadata, no licence stated |
 
 Several of these have no license, so this repository stays private.
 
@@ -26,11 +44,8 @@ something from it.
 
 | Repository | License | What it is | Worth a look |
 | --- | --- | --- | --- |
-| [eugenezimin/AppleTVBrowser](https://github.com/eugenezimin/AppleTVBrowser) | MIT for its own changes; the tvOSBrowser code under it has none | Objective-C WKWebView browser for tvOS 26 (a tvOSBrowser fork) | Its `Scripts/update-content-blockers.sh` builds EasyList, EasyPrivacy and uBO lists into content rules with a pinned SafariConverterLib; also its native player hand-off and pointer acceleration. |
 | [johncapfull/tvbro](https://github.com/johncapfull/tvbro) | none | WKWebView browser (a tvOSBrowser fork) with Liquid Glass | Its focus-driven top bar and tab overview, as ideas. |
 | [never88gone/HSBTVBrowser](https://github.com/never88gone/HSBTVBrowser) | closed source | Docs for a TestFlight browser ("Tanghulu"); no code | Ideas only: a native click mode for CAPTCHAs, a script manager, a drag mode. We don't install its builds. |
-| [AdguardTeam/SafariConverterLib](https://github.com/AdguardTeam/SafariConverterLib) | GPL-3.0 | Converts AdGuard/Adblock Plus rules to WebKit content rules; has a `ConverterTool` command | As a build-time tool only, so nothing GPL is linked into the app. |
-| [uBlockOrigin/uAssets](https://github.com/uBlockOrigin/uAssets) | GPL-3.0 (uBO lists); EasyList and EasyPrivacy under their own licence | uBlock Origin's filter lists, with copies of EasyList and EasyPrivacy | Filter lists for the block list. Converted rules carry the lists' licences, so they need a NOTICE. |
 | [Moballo-LLC/tvOS-Browser](https://github.com/Moballo-LLC/tvOS-Browser) | none | The old UIWebView browser | Nothing: UIWebView is gone. Its forks [DsafLove](https://github.com/DsafLove/tvos-browser), [MichelLopez](https://github.com/MichelLopez/tvOS-Browser), [hypery2k](https://github.com/hypery2k/tvOS-Browser) and [kasimok](https://github.com/kasimok/tvOS-Browser), and the copy [npwski/tvOSBrowser](https://github.com/npwski/tvOSBrowser), add nothing. |
 | [roto31/TV-Safari](https://github.com/roto31/TV-Safari) | MIT | A file manager with a browser shell and no web engine; jailbreak-style helpers | Nothing. |
 | [bilipp/Lume](https://github.com/bilipp/Lume), [l984-451/Rivulet](https://github.com/l984-451/Rivulet) | AGPL-3.0; PolyForm Noncommercial | Video players (IPTV; Plex and Jellyfin), not browsers | Nothing for a browser. |
@@ -53,7 +68,7 @@ we last read through; anything between the two is unread.
 | eugenezimin/AppleTVBrowser | master | `1e4fb82` (2026-10-21) | `1e4fb82` (all 10 of Eugene's commits read 2026-11-07) |
 | johncapfull/tvbro | jay | `2cfd08e` (2026-05-16) | `2cfd08e` |
 | truefedex/tv-bro (Android TV Bro) | master | `c9b109e` (2026-11-02) | not read; its D-pad pointer is the model for ours |
-| AdguardTeam/SafariConverterLib | master | `1cfdcaf` (2026-10-15) | not read |
+| AdguardTeam/SafariConverterLib | master | `1cfdcaf` (2026-10-15) | `1cfdcaf` for side effects only (2026-11-07): `Package.swift` and `Package.resolved`, the `GenerateVersion` plugin (reads `CHANGELOG.md` and `Extension/package.json`, writes one Swift file), `CommandLineWrapper` (reads the input file, writes the output files), the converter's entry point, and the three dependencies' manifests. No network access, no process spawning; file writes only in `FilterEngine`, which `convert` does not use. The rule conversion itself was not reviewed. |
 | uBlockOrigin/uAssets | master | `32e4fa4` (2026-11-07) | lists only, no code |
 
 To see what is new since the commit we read through:

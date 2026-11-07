@@ -47,7 +47,11 @@ Only a class that passes adopts its protocol.
   nothing), `WKHTTPCookieStore` (no cookie backup, no cookies for the
   native player), the controller's rule list methods, `WKContentRuleListStore`
   and `WKContentRuleList` (no ad blocking; the setting says it is not
-  supported), `_WKContentRuleListAction` (no blocked counter),
+  supported), the store's lookup, list and remove methods (every launch
+  compiles the block lists), `_WKWebsiteDataStoreConfiguration` and
+  `-[WKWebsiteDataStore _initWithConfiguration:]` (normal tabs use the
+  default store, whose site storage does not survive a relaunch on the TV),
+  `_WKContentRuleListAction` (no blocked counter),
   `WKContentWorld` (click and fill scripts run in the page world, no
   scripts in frames), `WKSnapshotConfiguration` (no tab thumbnails).
 - Optional protocol members (`pauseAllMediaPlaybackWithCompletionHandler:`,
@@ -72,7 +76,9 @@ with the selector spelled out:
 | `WebKitWebsiteDataStore` | `WKWebsiteDataStore` | default and non-persistent stores, clearing data |
 | `WebKitHTTPCookieStore` | `WKHTTPCookieStore` | the tab's cookies for the native video player |
 | `WebKitContentWorld` | `WKContentWorld` | the page world, for scripts run in one frame |
-| `WebKitContentRuleListStore`, `WebKitContentRuleList` | `WKContentRuleListStore`, `WKContentRuleList` | compiling the block list |
+| `WebKitContentRuleListStore`, `WebKitContentRuleList` | `WKContentRuleListStore`, `WKContentRuleList` | compiling the block lists |
+| `WebKitContentRuleListCache` | `WKContentRuleListStore` | looking up, listing and removing compiled lists |
+| `WebKitWebsiteDataStoreConfiguration`, `WebKitWebsiteDataStoreWithConfiguration` | `_WKWebsiteDataStoreConfiguration`, `-[WKWebsiteDataStore _initWithConfiguration:]` (private) | the persistent store with site storage in Caches |
 | `WebKitSnapshotConfiguration` | `WKSnapshotConfiguration` | thumbnail width |
 | `WebKitNavigationAction`, `WebKitFrameInfo`, `WebKitSecurityOrigin`, `WebKitScriptMessage` | `WKNavigationAction`, `WKFrameInfo`, `WKSecurityOrigin`, `WKScriptMessage` | objects WebKit hands to delegates |
 | `WebKitContentRuleListAction` | `_WKContentRuleListAction` (private) | the blocked-load counter |
@@ -281,7 +287,22 @@ checks this ignores the clicks and drags, and HTML drag and drop
 
 ## Website data
 
-Normal tabs use WebKit's default persistent store.
+Normal tabs share one persistent store, `WebsiteData.persistentStore`. On
+the Apple TV (tvOS 27.2) WebKit's default store kept localStorage and
+IndexedDB in memory only: no `Library/WebKit` folder appeared, and test page
+`/storage` found both empty after a kill and relaunch, even a minute after
+writing them. Cookies survived. So the app makes the store with the private
+`_WKWebsiteDataStoreConfiguration` and `-[WKWebsiteDataStore
+_initWithConfiguration:]`, its site storage in `Caches/WebKit/WebsiteData`
+(general storage in `Default`, the old LocalStorage, IndexedDB and service
+worker folders beside it) and its HTTP and Cache API caches in
+`Caches/WebKit`. With those folders under `Library/WebKit/WebsiteData`
+WebKit wrote nothing and the data was gone after a relaunch; in Caches the
+probe read both values back after a kill 2 s after writing them. Cookies
+stay in `Library/Cookies`, where WebKit keeps them for the app: a signed-in
+test site stayed signed in across a relaunch with the new store. Without the
+private API, normal tabs use the default store and a `storage` line says so.
+The cookie backup and Clear Cookies & Website Data use the same store.
 
 Private tabs use one shared `nonPersistentDataStore`
 (`Browser/Engine/WebsiteData.swift`, after nebula-browser `3d45067`):
@@ -306,26 +327,168 @@ app makes outside WebKit and what a private tab changes.
 
 ## Content blocking
 
-`ContentBlocker` compiles Webby's 174-domain list into a content rule list at
-launch (JSON from `ContentRuleList` in BrowserCore). Each domain gets one rule:
-block loads from the domain and its subdomains when they are third-party. The
-page the user opened always loads. Normal and private web views attach the
-list while "Block Ads & Trackers" is on; the setting adds or removes it on live
-views.
+### The lists
 
-`WKContentRuleListStore` is not in the tvOS SDK. If the run-time lookup fails,
-there is no blocking and no fallback: the toggle is disabled and Settings says
-so.
+The app bundles three compiled-list inputs, built by
+`scripts/blocklists/build.sh` (see [`testing.md`](testing.md#block-lists))
+from the default lists the owner chose:
 
-The compiled list lives in a store at `Library/Caches/ContentRuleLists`
-(`storeWithURL:`), not in WebKit's default store. On the Apple TV (tvOS 27.2)
-the default store fails every compile with `WKErrorDomain` 6, "Unspecified
-error during compile", while the simulator compiles there without complaint.
-A purge only costs a recompile, and the list is compiled at every launch.
+| Group | Lists | WebKit rules | JSON |
+| --- | --- | --- | --- |
+| `ads` | uBlock filters (with its 10 `!#include` files), uBlock quick fixes, EasyList, AdGuard Turkish, uBlock Unbreak | 75,897 | 9.6 MB |
+| `privacy` | EasyPrivacy, uBlock privacy, Peter Lowe's list, uBlock Unbreak | 62,291 | 6.6 MB |
+| `badware` | uBlock badware risks, uBlock Unbreak | 6,164 | 0.8 MB |
 
-The blocked counter counts only loads WebKit reports through the private
+Measured 2026-11-07 with SafariConverterLib v4.3.1 and
+`--safari-version 26`. The converter drops what WebKit cannot express
+(scriptlets, extended CSS, HTML filtering), about 3,600 source rules across
+the three groups.
+
+Three WebKit rules decide the grouping (`BlocklistGrouping` in
+BrowserCore):
+
+- A compiled list holds at most 150,000 rules.
+- An `ignore-previous-rules` exception applies only to the rules before it
+  in the same list, and the converter also drops a rule that an exception
+  in the same input overrides. So uBlock's own fixes must sit next to the
+  EasyList rules they fix: lists of a kind share one group, and the
+  exception-only Unbreak list joins every group.
+- A trigger takes one of `if-domain`, `unless-domain`, `if-top-url` or
+  `if-frame-url`. The converter handles that.
+
+A group past 150,000 rules continues in `ads-2` and so on, with Unbreak
+again; a single list larger than that gets a group of its own, and
+Settings warns that rules past the limit are left out. Kinds map to groups
+as ads, regional and other to `ads`; privacy to `privacy`; malware to
+`badware`; annoyances and social widgets to `annoyances`.
+
+uBlock's lists use its preprocessor. The builder and the app read it the
+same way (`FilterListText`): `!#include` pulls in a file from the same
+folder on the same server, at most two levels deep, and a list whose
+include fails is not used at all; `!#if` keeps the branches that are on
+when only `env_safari` is true (WebKit, desktop pages, no scriptlets).
+Without the includes, uBlock filters had 6,072 rules instead of 23,539.
+
+### Compiling once
+
+Each group compiles under `wb-blocklist-<group>-<first 8 bytes of the
+SHA-256 of its JSON>` (`RuleListIdentifier`), after Eugene Zimin's
+AppleTVBrowser fork. For a bundled group the digest comes from
+`blocklist-manifest.json`, so a warm launch never reads the JSON. At launch
+`ContentBlocker`:
+
+1. deletes what a compile cut short left behind: in the store's folder every
+   file not named `ContentRuleList-<identifier>`, and in `tmp` every file
+   starting with `ContentRuleList`;
+2. for each group, looks the name up (`lookUpContentRuleListForIdentifier:`)
+   and compiles only on a miss, one group at a time, with the JSON read off
+   the main thread and checked against its digest;
+3. hands each list to live web views as it arrives
+   (`contentBlockerDidChange`); a web view adds new lists before it removes
+   old ones, so a swapped list leaves no gap;
+4. removes our other names from the store (`getAvailableContentRuleListIdentifiers:`
+   and `removeContentRuleListForIdentifier:`), the old single list
+   `wb-block-list` included, and never touches a name that is not ours.
+
+The three cache selectors form their own protocol,
+`WebKitContentRuleListCache`, checked by `BridgeCheck` as an optional part:
+without them every launch compiles, as before.
+
+On the Apple TV (tvOS 27.2) the first launch compiled ads in 7.1 s, privacy
+in 3.7 s and badware in 0.8 s, and the store then held 48.3, 25 and 3.8 MB.
+The next launch found all three by name within the launch second. While
+they compile, the first page loads unblocked: after an install or a purge
+of Caches, the first 12 s or so of browsing go without blocking. The app's
+memory footprint went from 9 to 16 MB during the cold compile and from 9 to
+10 MB on a warm launch (`memory` lines in the diagnostics log). The web
+content processes' memory was not measured: `devicectl` reports no memory
+and `xctrace` did not attach to the TV.
+
+The compiled lists live in a store at `Library/Caches/ContentRuleLists`
+(`storeWithURL:`), not in WebKit's default store. On the Apple TV the
+default store fails every compile with `WKErrorDomain` 6, "Unspecified
+error during compile", while the simulator compiles there without
+complaint. WebKit's processes cannot write under `Library` on the TV; site
+storage hit the same wall ([`storage.md`](storage.md)).
+
+`WKContentRuleListStore` is not in the tvOS SDK. If the run-time lookup
+fails, there is no blocking and no fallback: the switch is disabled and
+Settings says so.
+
+### Choosing lists
+
+Settings > Ad Blocking has the global switch, the compiled groups with
+their rule counts and this TV's compile times, and a switch for every list
+in uBlock Origin's `assets.json` and AdGuard's Safari `filters.json`,
+grouped by kind (`BlocklistCatalog`). The owner's nine lists are on by
+default and exist even without a catalog. A list both catalogs name appears
+once: uBlock's copy of an AdGuard list gives way to AdGuard's Safari build,
+and the same address in both catalogs keeps uBlock's entry. The app bundles
+both catalogs and fetches them again every 7 days.
+
+Each group uses, in order: JSON converted on the TV from exactly its lists,
+the bundled JSON built from exactly its lists, or the bundled group of the
+same name (`BlocklistPlan`). So until the TV can convert lists, a list
+switched on that the build did not convert waits, a list switched off in a
+bundled group keeps blocking, and a group with no bundled JSON
+(`annoyances`) compiles nothing. Settings says which. A group whose lists
+are all off goes at once.
+
+### Refreshing
+
+At launch and whenever the app comes back to the front, `BlocklistLibrary`
+fetches what is past its interval: a list's own `! Expires:` line (kept
+between 1 hour and 14 days), else the catalog's interval, else 4 days;
+7 days for the catalogs. A list never fetched on the TV counts from the
+build that bundled it. After a failed fetch the next try waits an hour.
+Requests go over the app's ephemeral session with `If-None-Match` and
+`If-Modified-Since` when a cached copy exists, and refuse bodies over
+10 MB (lists) or 1 MB (catalogs), HTML, and text without rules. Any
+failure keeps the last good copy (`BlocklistRefresh`). The launch argument
+`-WBBlocklistExpiry <seconds>` shortens every interval: with `1`, the TV
+fetched both catalogs into `Caches/Blocklists`.
+
+The lists themselves refresh only through a `ListConverter`, which turns a
+group's text into JSON on the TV. Which engine does that (SafariConverterLib
+as a package, or a converter of our own) is the owner's open decision, so
+the app ships without one and refreshes only the catalogs. The code for the
+rest is in place: fetch each due list, keep its text in
+`Caches/Blocklists/lists`, convert every group with a changed list, write the
+JSON to `Caches/Blocklists/groups` under its identifier, compile it under the
+new name and swap it into live web views; on any failure the last good JSON
+stays, and the bundled one below it. `BGAppRefreshTask` exists on tvOS
+(BackgroundTasks, tvOS 13 and later) but is not wired: without a converter
+it would only refresh the catalogs.
+
+### Blocking on This Site
+
+The menu's Blocking On button (Blocking Off while off) turns blocking off
+for the page's site: its host without `www.`, and its subdomains
+(`BlockingOffSites`). The sites live in `UserDefaults` (`blocking.offSites`,
+8 KB share). The tab reloads, its count starts again, and the status capsule
+shows a crossed-out shield. Private tabs follow the list but offer no
+switch, since they write nothing. Clear History empties it.
+
+A tab detaches its compiled lists when WebKit asks about a main-frame
+navigation to such a site and the browser allows it, before the first
+request goes out, and attaches them again for the next site. The other way
+would append an `ignore-previous-rules` rule with `if-top-url` for the
+allowed sites to every group, since exceptions apply only within their
+list. It matches by top URL inside WebKit, but every toggle would change
+every group's JSON and recompile about 144,000 rules (12 s on the TV),
+leaving the old state in force meanwhile. On the TV, `/trackers` loaded both
+scripts with blocking off and blocked both with it on again.
+
+### The counter
+
+The count comes from the private
 `_webView:contentRuleListWithIdentifier:performedAction:forURL:` delegate
-method. If WebKit stops calling it, the counter stays hidden.
+method. WebKit calls it once for each list that blocked a load, and a
+tracker is often in two lists (EasyPrivacy and Peter Lowe), so a report for
+the URL just counted from a list that has not reported it yet counts as the
+same load (`BlockedLoadCounter`). If WebKit stops calling the method, the
+counter stays hidden. On the TV: `/trackers` 2, the BBC front page 23, a
+YouTube watch page 11, which still played in the native player.
 
 ## Video
 
@@ -514,10 +677,9 @@ with the test page and the expected result for each.
 
 - The same `dlopen` path on hardware (tvOS 27.2 device build 24K122 ran
   `WKWebView` in the earlier `tvos-browser` project, not this code).
-- `WKContentRuleListStore` and the private blocked-load callback on the
-  device.
 - The non-persistent store on the device, and what the persistent store keeps
-  across restarts and storage pressure.
+  under storage pressure (it keeps cookies and site storage across restarts;
+  site storage now sits in Caches).
 - The native player on the device: touch-surface scrubbing (the simulator
   was driven with arrow presses), subtitles at TV distance, and whether
   Picture in Picture starts.

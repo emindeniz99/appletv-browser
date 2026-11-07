@@ -29,11 +29,13 @@ Record the tvOS build (Settings > General > About) with every result.
    diagnostics log: its `launch` line names the WebKit path that loaded
    (the simulator used `/System/Library/Frameworks/WebKit.framework/WebKit`).
    "Web Engine Unavailable" means neither path loaded.
-2. **Content rule list and the blocked-load callback.** Test page 12 with
+2. **Content rule lists and the blocked-load callback.** Test page 12 with
    Block Ads & Trackers on: both lines say "blocked" and the status capsule
-   counts 2. If the toggle is greyed out, `WKContentRuleListStore` is
+   counts 2. If the switch is greyed out, `WKContentRuleListStore` is
    missing; if the lines say blocked but the capsule shows nothing, only
-   the private callback is missing.
+   the private callback is missing. The diagnostics log names each group,
+   "compiled ... in N s" on the first launch after an install and "from the
+   store" after that.
 3. **Private store.** Open a private tab, sign in on test page 8; a normal
    tab on the same page stays signed out; a second private tab is signed
    in; after closing every private tab, a new one is signed out.
@@ -65,6 +67,9 @@ Record the tvOS build (Settings > General > About) with every result.
    relaunch stays signed out (the copy went too).
 10. **Tab session after a kill.** Test page 14: wait 3 s, force-quit,
     reopen: the tab shows `/find`.
+10a. **Site storage after a kill.** Test page 19 (`/storage?reset=1`), then
+    kill the app and open `/storage`: both lines show the first visit's
+    time.
 
 ## Video
 
@@ -138,7 +143,7 @@ bottom, so an edge missing from a screenshot is not a layout bug.
 | # | Result | What was seen |
 | --- | --- | --- |
 | 1 | Pass | Pages render; the launch line reads "WebKit from the process". |
-| 2 | Pass after a fix | WebKit's default rule list store failed every compile (`WKErrorDomain` 6); the list now compiles in a Caches store (2d08101). Both trackers blocked; the capsule counted 26 on BBC. |
+| 2 | Pass after a fix | WebKit's default rule list store failed every compile (`WKErrorDomain` 6); the list now compiles in a Caches store (2d08101). Both trackers blocked; the capsule counted 26 on BBC. Again with the three bundled groups (2026-11-07): first launch compiled ads 7.1 s, privacy 3.7 s, badware 0.8 s; the next launch found all three in the store; page 12 counted 2, BBC 23, a YouTube watch page 11. |
 | 3 | Pass, in part | A private tab sent no cookie, signed in as its own user, and normal tabs kept theirs. Not run: a second private tab, and closing all of them. |
 | 4 | Pass, in part | Four heavy tabs open, then 24 tabs: two memory warnings, background tabs suspended, no crash. No crash-reload seen. |
 | 5 | Pass, in part | Touch swipes move the pointer, the hover ring lights on a button, and a touch click lands on it. Latency was not measured. |
@@ -146,6 +151,7 @@ bottom, so an edge missing from a screenshot is not a layout bug.
 | 7 | Pass | Signed in by `/login`, killed 2 s later, relaunched: still signed in. |
 | 9 | Pass | Clear Cookies & Website Data: the next request and the one after a relaunch carried no cookie, so the Keychain copy went too. |
 | 10 | Pass | Killed 3 s after `/next` moved on: the tab came back on `/find`. |
+| 10a | Pass after a fix | WebKit's default store kept localStorage and IndexedDB in memory only: empty after a kill, also a minute later. With the site storage configured under `Library` still empty; under `Caches/WebKit/WebsiteData` both came back, also when killed 2 s after writing ([`storage.md`](storage.md#site-storage-on-the-apple-tv)). |
 | 11 | Pass, in part | Page 1 opens in the native player with the subtitle track. After closing it, the page shows the subtitle line of the new time but the video frame of the old one (seen once). Not run: pages 2, 5, 6, 7. |
 | 12 | Pass | The player's requests carry the page's Referer, cookie and agent (not AVFoundation's), so the header key works on the device. |
 | 13 | Pass | Paused at 2 s, two swipes and a click: playback resumed at 16 s. |

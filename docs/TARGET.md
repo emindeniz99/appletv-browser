@@ -30,7 +30,7 @@ TV before we depend on it.
 | Concurrency | Swift 6 strict concurrency, async/await | new | | **pick** |
 | | GCD | old | | bridge only |
 | Settings, favorites | `NSUserDefaults` | current | persists; on tvOS a warning at 512 KB, the app ended at 1 MB | **pick**, in use; bookmarks, per-site zoom and 21 fallback tabs each kept to a share of 400 KB ([`storage.md`](storage.md)) |
-| Cookies and logins | WebKit's persistent store | current | `Library/Cookies` and `Library/WebKit`, outside Caches; survived a simulated purge in the 27.2 simulator | **pick** (step 6); probe a real purge on the TV |
+| Cookies and logins | WebKit's persistent store | current | Cookies in `Library/Cookies`, outside Caches; survived a simulated purge in the 27.2 simulator. Site storage sits in `Caches/WebKit/WebsiteData`, the only place it survives a relaunch on the TV | **pick** (step 6); probe a real purge on the TV |
 | | Keychain backup of the cookies | current | persists | **pick** (owner, 2026-11-07): a copy restored at launch, since only the Keychain is promised to stay |
 | | Cookie copy in `NSUserDefaults` | old | eats the 500 KB budget | no; this app never had one |
 | Site data cache | WebKit's HTTP cache and Cache API in Caches | current | tvOS can empty Caches at any time | keep, treat as a cache |
@@ -42,7 +42,7 @@ TV before we depend on it.
 | Text entry | Native `UITextField` with `textContentType` | current | Continuity keyboard and iPhone password AutoFill (tvOS 15+); sign-in fields also pass the page's origin through UIKit's private `_autofillContext`, which the 27.2 runtime reads ([`privacy.md`](privacy.md)) | **pick**, in use; probe site matching on the TV |
 | Video | AVKit `AVPlayerViewController` with Picture in Picture | current | PiP API on tvOS 14+; the 27.2 simulator reports PiP unsupported | **pick**, in use since step 4; probe PiP on the TV |
 | | In-page HTML5 video | current | inline playback works in the 27.2 simulator; WebKit's video full screen fails there and goes to the native player; Media Source and ManagedMediaSource are absent, even with WebKit's private preferences on | inline only |
-| Ad blocking | `WKContentRuleListStore` (compiled rules) | current | not listed for tvOS in Apple's docs; present and blocking in the 27.2 simulator | **pick**, in use; probe on the TV |
+| Ad blocking | `WKContentRuleListStore` (compiled rules) | current | not listed for tvOS in Apple's docs; present and blocking in the 27.2 simulator and on the Apple TV | **pick**, in use: three groups of up to 150,000 rules, compiled once per content digest |
 | | Injected JavaScript blocker | old | works anywhere | not built; without the store there is no blocking |
 | Top Shelf | `TVTopShelfContentProvider` extension | current | needs an App Group, so an explicit App ID | **later** (owner, 2026-11-06); only Webby has one |
 | Phone remote | Nebula Remote on Network.framework | current | unauthenticated, cleartext | not taken; only with a pairing code (open decision below) |

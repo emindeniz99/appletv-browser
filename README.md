@@ -114,6 +114,9 @@ xcrun devicectl device copy from --device <apple-tv-udid> \
   own, what it keeps, and what a private tab changes.
 - [`docs/storage.md`](docs/storage.md): where data lands on the TV, the
   Keychain copy of the logins, the defaults budget and the diagnostics log.
-- [`docs/SOURCES.md`](docs/SOURCES.md): the public repositories we track.
+- [`docs/SOURCES.md`](docs/SOURCES.md): the public repositories we track,
+  and the filter lists the app blocks with.
+- [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md): the filter lists'
+  licences.
 - [`docs/webby-guide.md`](docs/webby-guide.md): Webby's original guide to how
   the app works.

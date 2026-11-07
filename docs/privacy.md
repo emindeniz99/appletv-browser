@@ -14,22 +14,31 @@ storage, no URL cache and no credential storage
 | --- | --- | --- | --- |
 | Search suggestions | You turned on Settings > Search Suggestions (off by default) and typed two or more characters that are not an address | The chosen engine only: `suggestqueries.google.com`, `duckduckgo.com/ac`, `www.bing.com/osjson.aspx`, `search.brave.com/api/suggest`, `ac.ecosia.org/autocomplete` or `search.yahoo.com/sugg/os`; Startpage has no endpoint, so nothing is sent | never |
 | Site icons | A tile, tab card, history row or Top Shelf tile needs an icon the cache lacks, or a normal tab finishes loading a site with no cached icon | The site itself: the icon the page declares (Apple touch icon first; it can sit on the site's CDN), then `/apple-touch-icon.png`, then `/favicon.ico` on the page's origin. Never over http for an https page | never fetched; icons already in the cache still show |
+| Block list catalogs | At launch or when the app returns to the front, at most every 7 days | `raw.githubusercontent.com` (uBlock Origin's `assets.json`) and `filters.adtidy.org` (AdGuard's Safari `filters.json`) | not per tab |
+| Block lists | Not yet: only once the TV can convert lists (the owner's open decision). Then at launch or on return to the front, when a list that is on is past its `! Expires:` interval | Each list's own server: `ublockorigin.github.io`, `easylist.to`, `pgl.yoyo.org` and `filters.adtidy.org` for the defaults, plus the server of any list you turn on in Settings > Ad Blocking | not per tab |
 | Video in the native player | You choose Play Video, hold Play/Pause, or click a page's full-screen button | The video URL the page plays, through AVPlayer. On the page's own site it carries the tab's cookies for that URL and a Referer: the full page URL for the page's own origin, the page's origin alone for another host or port of the site. Another site, or http from an https page, gets neither | same, with the private tab's in-memory cookies; nothing reaches disk |
 
 Each suggestion and icon request opts out of cookies, so a site cannot tie
-it to your signed-in session. The suggestion endpoints all answer in the
+it to your signed-in session. The block list servers see the TV's IP
+address, the time, the app's URL session user agent (app name, build,
+CFNetwork and Darwin versions) and, for a list the TV already has, its ETag
+or Last-Modified date. They get no cookies and nothing about the pages you
+visit. The suggestion endpoints all answer in the
 OpenSearch format; Ecosia's answers come from Bing. Yahoo and Startpage
 joined the engine list in step 5 (from Nebula); Google stays the default.
 
-The ad and tracker block list compiles on the TV and fetches nothing.
-WebKit's own defaults, such as its fraudulent-website warning, stay as
+The blocking itself happens on the TV: a blocked load never leaves it, and
+nothing reports what was blocked. WebKit's own defaults, such as its fraudulent-website warning, stay as
 WebKit ships them; we have not measured what they send on tvOS.
 
 ## What stays on the TV
 
 | What | Where | Cleared by |
 | --- | --- | --- |
-| Cookies, cache, local storage, IndexedDB of normal tabs | WebKit's persistent store: cookies in `Library/Cookies`, site storage in `Library/WebKit`, the HTTP cache in `Caches/<bundle id>/WebKit` ([`storage.md`](storage.md)) | Clear Cookies & Website Data |
+| Cookies, cache, local storage, IndexedDB of normal tabs | The app's persistent store: cookies in `Library/Cookies`, site storage in `Caches/WebKit/WebsiteData`, the HTTP cache in `Caches/WebKit` ([`storage.md`](storage.md)) | Clear Cookies & Website Data; tvOS may empty Caches |
+| Sites with ad blocking turned off (Blocking On in the menu) | `UserDefaults`, at most 200 sites | Clear History and Reset Everything |
+| Which block lists are on, and the ETag, version and last fetch of each list fetched on the TV | `UserDefaults`, at most 8 KB | turning a list back to its default |
+| Compiled block lists, refreshed catalogs (and later the lists themselves) | `Caches/ContentRuleLists`, `Caches/Blocklists` | tvOS may empty Caches; the app compiles again from its bundled lists |
 | A copy of the persistent cookies of normal tabs | the Keychain, this device only, at most 256 KB ([`storage.md`](storage.md#keychain-copy-of-the-cookies)) | Clear Cookies & Website Data; deleting the app (the next install's first launch deletes it before anything is restored) |
 | A log of engine, page and video failures and launches; pages as scheme, host and path, private tabs as "(private tab)" | `Caches/Diagnostics`, at most 256 KB ([`storage.md`](storage.md#diagnostics-log)) | Clear Log in Settings > About; tvOS may empty Caches |
 | Site icons | `Caches/Favicons`, one PNG per site, hashed file names, at most 200 | Clear Cookies & Website Data |

@@ -233,6 +233,24 @@ the TV was off for every step.
     every arrow press's begin and end showed normal pairs, and it did not
     happen again. The note in `6d455c2` that a held arrow's late release
     caused it was not confirmed by that log.
+- Next step 1, ad blocking, all but the on-device converter (2026-11-07;
+  details in [`engine.md`](engine.md#content-blocking)):
+  - Block lists built from their sources at build time (`024fc2c`):
+    uBlock filters with its includes, quick fixes, unbreak, privacy and
+    badware, EasyList, EasyPrivacy, Peter Lowe and AdGuard Turkish, in
+    three groups of 75,897, 62,291 and 6,164 rules. Webby's 174 domains
+    went.
+  - Compiled once by content digest, several lists per web view, a
+    deduplicated counter and Settings > Ad Blocking with the uBlock and
+    AdGuard catalogs (`29894cd`, `60d0aeb`). TV: first launch compiled the
+    groups in 7.1, 3.7 and 0.8 s; the next launch found them in the store;
+    `/trackers` counted 2, BBC 23, YouTube 11 and still played; the catalogs
+    refreshed with `-WBBlocklistExpiry 1`.
+  - Blocking on This Site (`8395d09`). TV: `/trackers` loaded both scripts
+    with it off and blocked both with it on again.
+  - localStorage and IndexedDB survive a relaunch on the TV (`5abe905`):
+    WebKit's default store kept them in memory only; the app's store keeps
+    them in `Caches/WebKit/WebsiteData`, since `Library` does not work.
 
 ## Known limits
 
@@ -264,6 +282,12 @@ These are choices or platform limits, not planned work:
 - With a single site's cookies backed up, signing out of that site and
   then losing the app within 5 s looks like a purge, and the next launch
   signs back in.
+- After an install or a purge of Caches, the block lists compile for about
+  12 s and pages load unblocked meanwhile.
+- Sites' localStorage and IndexedDB live in Caches on the TV, the only place
+  WebKit writes them there, so a purge takes them.
+- The converter drops rules WebKit cannot express: scriptlets, extended CSS
+  and HTML filtering, about 3,600 of the default lists' rules.
 - The crash recovery (reload once, then stop) has run only in unit tests:
   the simulator's web content process could not be killed from this
   session.
@@ -273,8 +297,12 @@ These are choices or platform limits, not planned work:
 In this order (owner, 2026-11-07). Each step is built, checked on the
 Apple TV and pushed before the next starts.
 
-1. **Ad blocking.** Lists built into the app at build time from the
-   newest sources, with uBlock filters, EasyList, EasyPrivacy, Peter Lowe
+1. **Ad blocking.** Done except the on-device converter, which waits for
+   the owner's choice (SafariConverterLib as a package, or a converter of
+   our own); the `ListConverter` protocol takes either. With it come the list
+   refresh and swap on the TV (the code is in place), `BGAppRefreshTask`,
+   and the forced-refresh check. The original plan: lists built into the
+   app at build time from the newest sources, with uBlock filters, EasyList, EasyPrivacy, Peter Lowe
    and AdGuard Turkish on by default. A catalog from uBlock Origin's
    `assets.json` and AdGuard's Safari `filters.json` gives a switch per
    list in Settings. The app refreshes the lists while it runs and keeps

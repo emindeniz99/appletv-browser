@@ -19,6 +19,8 @@ So the app splits its data by whether losing it is acceptable (owner,
 | Bookmarks and favourites, up to 1,500 typical ones | `UserDefaults`, 336 KB share |
 | Per-site zoom, 200 sites | `UserDefaults`, 16 KB share |
 | Fallback tabs: the selected tab and the 20 opened most recently, address and title only | `UserDefaults` key `tabs.fallback`, 16 KB share |
+| Sites with ad blocking off, 200 sites | `UserDefaults` key `blocking.offSites`, 8 KB share |
+| Which block lists are on, each fetched list's ETag, version and last fetch, each group's compile time | `UserDefaults` key `blocking.lists`, 8 KB share |
 | A copy of the persistent cookies | the Keychain, at most 256 KB; deleted at the first launch after a reinstall |
 
 | Fine to lose | Where |
@@ -27,10 +29,11 @@ So the app splits its data by whether losing it is acceptable (owner,
 | The full tab session, every normal tab | the store |
 | Where the native player stopped in each video, the newest 500 | the store |
 | WebKit's HTTP cache, site icons, the diagnostics log | `Library/Caches` |
+| Local storage and IndexedDB of normal tabs | `Library/Caches/WebKit/WebsiteData` (the only place they survive a relaunch on the TV; see [Site storage on the Apple TV](#site-storage-on-the-apple-tv)) |
+| Compiled block lists (77 MB for the three groups) and the refreshed catalogs | `Library/Caches/ContentRuleLists`, `Library/Caches/Blocklists`; the app compiles again from its bundled lists |
 
 Private tabs are written nowhere. Recently Closed lives in memory only, as
-before. WebKit's own cookie and site-data files sit outside Caches (next
-section).
+before. WebKit's cookie file sits outside Caches (next section).
 
 ## Where things land
 
@@ -41,8 +44,10 @@ after signing in to a local test site that sets a 30-day cookie and writes
 | What | Where | Purgeable |
 | --- | --- | --- |
 | Cookies of normal tabs | `Library/Cookies/Cookies.binarycookies` (WebKit's network process writes it) | no |
-| Local storage, IndexedDB | `Library/WebKit/<bundle id>/WebsiteData/Default/<origin hash>/` | no |
-| Compiled ad block list | `Library/WebKit/<bundle id>/ContentRuleLists/` | no |
+| Local storage, IndexedDB (this build) | `Library/Caches/WebKit/WebsiteData/Default/<salt>/<origin hash>/<origin hash>/LocalStorage` and `.../IndexedDB` | yes |
+| Local storage, IndexedDB (WebKit's default store, before this build) | simulator: `Library/WebKit/<bundle id>/WebsiteData/Default/<origin hash>/`; Apple TV: memory only | simulator: no |
+| Compiled block lists | `Library/Caches/ContentRuleLists/ContentRuleList-wb-blocklist-<group>-<digest>` | yes |
+| Block list catalogs fetched on the TV | `Library/Caches/Blocklists/` | yes |
 | WebKit's HTTP cache, Cache API, HTTP/3 hints | `Library/Caches/<bundle id>/WebKit/` (`NetworkCache`, `CacheStorage`, `AlternativeServices`) | yes |
 | WebKit's shader cache | `Library/Caches/com.apple.WebKit.GPU/` | yes |
 | Site icons | `Library/Caches/Favicons/` | yes |
@@ -52,6 +57,27 @@ after signing in to a local test site that sets a 30-day cookie and writes
 | History, the full tab session, video positions | `Library/Caches/Store/wb.store`, with `-wal` and `-shm` | yes |
 | Tab snapshots | memory only | n/a |
 | Private tabs | memory only (non-persistent data store) | n/a |
+
+## Site storage on the Apple TV
+
+Test page `/storage` writes a time stamp to localStorage and IndexedDB on
+its first visit (or with `?reset=1`) and reports what it finds on each
+visit to the server log as `/beacon?storage=1&ls=...&idb=...`. On the Apple
+TV (tvOS 27.2) on 2026-11-07, killing the app with `devicectl
+--terminate-existing` between visits:
+
+| Store | Second visit, same run | After a kill and relaunch |
+| --- | --- | --- |
+| WebKit's default store | both values | both empty, also a minute after writing; no `Library/WebKit` folder on the TV |
+| Configured store, folders under `Library/WebKit/WebsiteData` | not run | both empty; WebKit created no folder |
+| Configured store, folders under `Caches/WebKit/WebsiteData` (shipped) | both values | both values, also when killed 2 s after writing |
+
+Cookies survived in every case: the test site's session cookie came back
+after each relaunch. WebKit's processes on the TV cannot write under
+`Library` (the content rule list store fails there too), so `Caches` is the
+only place site storage persists, and tvOS may empty it. The owner asked
+for `Library`; whether to keep `Caches` or go back to memory-only storage is
+the owner's call.
 
 ## What a purge takes
 
@@ -132,7 +158,9 @@ far below the 512 KB warning, measured as the app encodes them:
 | Bookmarks | 1,500 | 336 KB | 2 KB |
 | Fallback tabs | 21 | 16 KB | 4 KB |
 | Per-site zoom | 200 | 16 KB | 320 bytes |
-| Left for the settings | | 32 KB | |
+| Sites with ad blocking off | 200 | 8 KB | 256 bytes |
+| Block list choices, validators and compile times | 120 | 8 KB | 512 bytes |
+| Left for the settings | | 16 KB | |
 
 A typical bookmark (a 35-character title, an 80-character URL) takes about
 225 bytes, so 1,500 fit. Past the share a new favourite is refused with a
@@ -141,6 +169,13 @@ build let grow past it. Per-site zoom is kept most recently set first, so a
 new site pushes out the one zoomed longest ago. The settings themselves take
 about 1 KB. A test checks that the shares and the settings' room add up to
 400 KB at most.
+
+The two block list shares make room the same way: a new site with blocking
+off pushes out the one turned off longest ago, and past 8 KB the block list
+state drops the validators of lists that are off first, then the oldest
+(each costs one full download), while the on and off choices stay. The
+settings room went from 32 to 16 KB to make room for both shares; the
+settings take about 1 KB.
 
 The fallback tabs are the selected tab plus the 20 tabs opened most
 recently, in tab order (`FallbackSession`, which uses
@@ -285,7 +320,7 @@ register an explicit App ID.
 
 Items 6 to 10 of [`device-checklist.md`](device-checklist.md) cover these.
 
-- Whether tvOS 27 ever deletes `Library/Cookies` or `Library/WebKit` under
+- Whether tvOS 27 ever deletes `Library/Cookies` under
   storage pressure, and whether the Keychain copy then signs the user back
   in. A probe: sign in to a test site, fill the disk until tvOS purges,
   relaunch, and check the cookie.
@@ -294,5 +329,7 @@ Items 6 to 10 of [`device-checklist.md`](device-checklist.md) cover these.
 - Whether tvOS 27 empties `Library/Caches/Store` at a reboot or under
   storage pressure, and whether the fallback tabs then come back as they
   did in the simulator.
+- Whether tvOS 27 empties `Library/Caches/WebKit/WebsiteData` the same way,
+  taking sites' local storage and IndexedDB with it.
 - Whether Keychain items outlive deleting the app on the Apple TV, as they
   did in the simulator.
