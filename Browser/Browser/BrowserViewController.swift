@@ -59,7 +59,7 @@ final class BrowserViewController: UIViewController {
     private let surface = RemoteSurfaceView()
     private let cursor = CursorView()
     private let hud = StatusHUDView()
-    private let toast = ToastView()
+    let toast = ToastView()
     private let progressBar = UIProgressView(progressViewStyle: .default)
     /// Over a page whose web content process ended twice in a short time.
     private let stoppedNotice = UILabel()
@@ -72,7 +72,7 @@ final class BrowserViewController: UIViewController {
     private var lastHUDKey = ""
     private var lastShownError: String?
     /// The native video session, kept while it plays full screen or in Picture in Picture.
-    private var nativePlayer: NativeVideoPlayer?
+    private(set) var nativePlayer: NativeVideoPlayer?
     /// The tab whose page shows a video enlarged to fill the screen (a `blob:` source the native
     /// player cannot open). Back puts it back.
     private weak var inPageVideoTab: BrowserTab?
@@ -157,8 +157,8 @@ final class BrowserViewController: UIViewController {
         return hold
     }()
 
-    private var currentTab: BrowserTab? { tabManager.selectedTab }
-    private var isStartPageVisible: Bool { startPageHost != nil }
+    var currentTab: BrowserTab? { tabManager.selectedTab }
+    var isStartPageVisible: Bool { startPageHost != nil }
 
     // MARK: Lifecycle
 
@@ -272,6 +272,8 @@ final class BrowserViewController: UIViewController {
             isEngineReady = true
             syncContent()
         }
+
+        PhoneRemote.shared.attach(to: self)
 
         let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
         link.add(to: .main, forMode: .common)
@@ -522,7 +524,7 @@ final class BrowserViewController: UIViewController {
 
     // MARK: Modes
 
-    private func setMode(_ newMode: InputMode, announce: Bool = true) {
+    func setMode(_ newMode: InputMode, announce: Bool = true) {
         guard newMode != mode else { return }
         mode = newMode
         scrollVelocity = .zero
@@ -898,7 +900,7 @@ final class BrowserViewController: UIViewController {
         scrollVelocity = CGPoint(x: max(-cap, min(cap, scrollVelocity.x)), y: max(-cap, min(cap, scrollVelocity.y)))
     }
 
-    private func moveCursor(by delta: CGPoint) {
+    func moveCursor(by delta: CGPoint) {
         let bounds = view.bounds
         var point = cursor.hotspot
         point.x = max(bounds.minX + 4, min(bounds.maxX - 4, point.x + delta.x))
@@ -913,7 +915,7 @@ final class BrowserViewController: UIViewController {
         snapTask = nil
     }
 
-    private func scroll(by delta: CGPoint, animated: Bool) {
+    func scroll(by delta: CGPoint, animated: Bool) {
         guard let scrollView = currentTab?.webView?.scrollView else { return }
         let inset = scrollView.adjustedContentInset
         let range = PageGeometry.scrollRange(
@@ -1082,15 +1084,18 @@ final class BrowserViewController: UIViewController {
         }
     }
 
-    private func performClick() {
+    /// Clicks what is under the pointer. The phone remote passes `detail` itself (its taps cross
+    /// the network, so their timing here says nothing); the remote's clicks are counted here.
+    func performClick(detail override: Int? = nil) {
         guard let tab = currentTab, let webView = tab.webView else { return }
         cursor.pulse()
         tab.noteUserClick()
         let point = pagePoint(for: cursor.hotspot, in: webView)
         // In Double Click mode a double click switches modes, so the page never gets one.
         let detail =
-            settings.modeSwitch == .doubleClick
-            ? 1 : clickCounter.register(at: CACurrentMediaTime(), point: cursor.hotspot)
+            override
+            ?? (settings.modeSwitch == .doubleClick
+                ? 1 : clickCounter.register(at: CACurrentMediaTime(), point: cursor.hotspot))
         isClickInFlight = true
         Task {
             let json = await tab.evaluateIsolated(
@@ -1434,6 +1439,8 @@ final class BrowserViewController: UIViewController {
             tabManager.selectNext(offset: 1)
         case .previousTab:
             tabManager.selectNext(offset: -1)
+        case .phoneRemote:
+            PhoneRemote.shared.present(from: self)
         }
     }
 

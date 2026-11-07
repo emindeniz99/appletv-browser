@@ -16,6 +16,7 @@ enum BrowserAction {
     case toggleMode, toggleDesktop, newPrivateTab, controls
     case nextTab, previousTab
     case toggleSiteBlocking
+    case phoneRemote
 }
 
 struct MenuState {
@@ -235,6 +236,7 @@ struct BrowserMenuView: View {
                 ChromeButton(
                     title: "Show QR Code", systemImage: "qrcode", isEnabled: PageQRCode.payload(for: state.url) != nil
                 ) { onAction(.showQRCode) }),
+            AnyView(ChromeButton(title: "Phone Remote", systemImage: "iphone") { onAction(.phoneRemote) }),
             AnyView(ChromeButton(title: "Controls", systemImage: "appletvremote.gen4.fill") { onAction(.controls) }),
             AnyView(ChromeButton(title: "Settings", systemImage: "gearshape.fill") { onAction(.settings) }),
         ]

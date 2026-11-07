@@ -1,0 +1,428 @@
+//
+//  PhoneRemote.swift
+//  Browser
+//
+//  The phone remote (docs/remote.md): runs BrowserRemote's server while Settings > Phone Remote is
+//  on and the app is in front, turns the phone's commands into the same pointer, click and scroll
+//  calls the Siri Remote makes, and tells the phone what it may know (RemoteState: never a private
+//  tab, never a field's value). The pairing secret lives in the Keychain; Forget Paired Phones
+//  replaces it.
+//
+//  Testing: `-WBPhoneRemoteSecret <base64url of 32 bytes>` turns the remote on for that launch
+//  with that secret, not stored (scripts/remote/e2e.mjs, docs/testing.md).
+//
+
+import AVKit
+import BrowserCore
+import BrowserRemote
+import Observation
+import SwiftUI
+import UIKit
+
+@Observable
+final class PhoneRemote {
+    static let shared = PhoneRemote()
+
+    /// The QR code's address, with the secret in its fragment; nil while the server is not up.
+    private(set) var pairingURL: String?
+    /// The address without the secret, to show under the code.
+    private(set) var address: String?
+    /// Phones connected now.
+    private(set) var phones = 0
+    /// No port could be opened.
+    private(set) var failed = false
+
+    var isOn: Bool { settings.phoneRemote || testPairing != nil }
+
+    @ObservationIgnored private let settings = BrowserSettings.shared
+    @ObservationIgnored private weak var browser: BrowserViewController?
+    @ObservationIgnored private var server: RemoteServer?
+    @ObservationIgnored private var pairing: RemotePairing
+    @ObservationIgnored private let testPairing: RemotePairing?
+    @ObservationIgnored private var isInFront = true
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var sent: RemoteState?
+    @ObservationIgnored private var sentAt: Double = 0
+    @ObservationIgnored private var pageMedia: RemoteState.Media?
+    @ObservationIgnored private var isReadingPageMedia = false
+    @ObservationIgnored private var publishSoon = false
+
+    private init() {
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-WBPhoneRemoteSecret"), index + 1 < arguments.count,
+            let bytes = Base64URL.decode(arguments[index + 1]), let test = RemotePairing(secret: bytes)
+        {
+            testPairing = test
+        } else {
+            testPairing = nil
+        }
+        pairing = testPairing ?? PairingKeychain.load() ?? PairingKeychain.makeNew()
+    }
+
+    /// Called once by the browser; from then on the server follows the setting and the app's state.
+    func attach(to browser: BrowserViewController) {
+        self.browser = browser
+        let center = NotificationCenter.default
+        center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) {
+            [weak self] _ in MainActor.assumeIsolated { self?.setInFront(false) }
+        }
+        center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) {
+            [weak self] _ in MainActor.assumeIsolated { self?.setInFront(true) }
+        }
+        update()
+    }
+
+    func setOn(_ on: Bool) {
+        settings.phoneRemote = on
+        update()
+    }
+
+    /// Makes a new secret: every phone paired so far is disconnected and must scan the new code.
+    func forgetPairedPhones() {
+        pairing = testPairing ?? PairingKeychain.makeNew()
+        server?.replacePairing(with: pairing)
+        refreshAddress(port: currentPort)
+        Diagnostics.log(.remote, "Paired phones forgotten")
+    }
+
+    /// Shows the Phone Remote panel: the switch, and the code while the server runs.
+    func present(from controller: UIViewController) {
+        let host = UIHostingController(
+            rootView: PhoneRemoteView(
+                remote: self, dismiss: { [weak controller] in controller?.dismiss(animated: true) }))
+        host.modalPresentationStyle = .overFullScreen
+        host.modalTransitionStyle = .crossDissolve
+        host.view.backgroundColor = .clear
+        controller.present(host, animated: true)
+    }
+
+    // MARK: Server
+
+    @ObservationIgnored private var currentPort: UInt16?
+
+    private func setInFront(_ inFront: Bool) {
+        Diagnostics.log(
+            .remote,
+            "App \(inFront ? "in front" : "in the background"), state \(UIApplication.shared.applicationState.rawValue)"
+        )
+        isInFront = inFront
+        update()
+    }
+
+    private func update() {
+        let wanted = isOn && isInFront && browser != nil
+        if wanted, server == nil {
+            start()
+        } else if !wanted, server != nil {
+            stop()
+        }
+    }
+
+    private func start() {
+        failed = false
+        Diagnostics.log(.remote, testPairing == nil ? "Server starting" : "Server starting with the test secret")
+        let server = RemoteServer(
+            pairing: pairing,
+            onCommand: { command, client in
+                MainActor.assumeIsolated { PhoneRemote.shared.perform(command, from: client) }
+            },
+            onEvent: { event in
+                DispatchQueue.main.async { MainActor.assumeIsolated { PhoneRemote.shared.handle(event) } }
+            })
+        self.server = server
+        server.start()
+        let timer = Timer(timeInterval: 0.5, repeats: true) { _ in
+            MainActor.assumeIsolated { PhoneRemote.shared.tick() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    private func stop() {
+        server?.stop()
+        server = nil
+        timer?.invalidate()
+        timer = nil
+        currentPort = nil
+        pairingURL = nil
+        address = nil
+        phones = 0
+        sent = nil
+        Diagnostics.log(.remote, "Server stopped")
+    }
+
+    private func handle(_ event: RemoteServer.Event) {
+        guard server != nil else { return }
+        switch event {
+        case .ready(let port):
+            currentPort = port
+            failed = port == nil
+            refreshAddress(port: port)
+            Diagnostics.log(.remote, port.map { "Server listening on port \($0)" } ?? "Server could not open a port")
+        case .phonesChanged(let count):
+            if count > phones { browser?.toast.show(String(localized: "Phone remote connected")) }
+            phones = count
+            // A new phone needs the whole state at once.
+            sent = nil
+            publish()
+        case .refused(let reason):
+            Diagnostics.log(.remote, "Refused: \(reason)")
+        }
+    }
+
+    private func refreshAddress(port: UInt16?) {
+        guard let port, let host = LocalAddresses.preferred(from: LocalAddresses.ipv4()) else {
+            pairingURL = nil
+            address = nil
+            return
+        }
+        pairingURL = pairing.pairingURL(host: host, port: port)
+        address = "http://\(host):\(port)"
+    }
+
+    // MARK: Commands
+
+    private func perform(_ command: RemoteCommand, from client: Int) {
+        guard let browser else { return }
+        switch command {
+        case .move(let dx, let dy):
+            guard canTakePointer(browser) else { return }
+            if browser.mode == .scroll { browser.setMode(.cursor, announce: false) }
+            browser.moveCursor(by: CGPoint(x: dx, y: dy))
+        case .scroll(let dx, let dy):
+            guard canTakePointer(browser) else { return }
+            browser.scroll(by: CGPoint(x: dx * settings.scrollSpeed, y: dy * settings.scrollSpeed), animated: false)
+        case .click, .doubleClick:
+            guard canTakePointer(browser), browser.mode != .drag else { return }
+            if browser.mode == .scroll { browser.setMode(.cursor, announce: false) }
+            browser.performClick(detail: command == .click ? 1 : 2)
+        case .open(let text, let newTab):
+            whenFree(browser, client) { browser in
+                if newTab {
+                    browser.tabManager.newTab(select: true, after: browser.currentTab).load(input: text)
+                } else {
+                    browser.currentTab?.load(input: text)
+                }
+            }
+        case .type(let text, let submit):
+            guard let entry = browser.presentedViewController as? PageEntryViewController else {
+                return notice("no-prompt", to: client)
+            }
+            entry.fillFromRemote(text, submit: submit)
+        case .selectTab(let id):
+            guard let tab = normalTab(id, in: browser) else { return notice("tab-gone", to: client) }
+            browser.tabManager.select(tab)
+        case .closeTab(let id):
+            guard let tab = normalTab(id, in: browser) else { return notice("tab-gone", to: client) }
+            browser.tabManager.close(tab)
+        case .newTab:
+            whenFree(browser, client) { browser in
+                _ = browser.tabManager.newTab(url: self.settings.homePageURL, select: true, after: browser.currentTab)
+            }
+        case .openFavorite(let id):
+            guard let favorite = LibraryStore.shared.favorites.first(where: { $0.id == id }) else {
+                return notice("favorite-gone", to: client)
+            }
+            whenFree(browser, client) { browser in browser.currentTab?.load(favorite.url) }
+        case .media(let media):
+            control(media, in: browser, client: client)
+        case .keepAlive:
+            break
+        }
+        schedulePublish()
+    }
+
+    /// The pointer only moves over a page with nothing presented over it, as with the Siri Remote.
+    private func canTakePointer(_ browser: BrowserViewController) -> Bool {
+        browser.presentedViewController == nil && !browser.isStartPageVisible && browser.currentTab?.webView != nil
+    }
+
+    /// Runs `action` once the menu or a panel is out of the way. The native player stays: the phone
+    /// would otherwise close a video the user is watching.
+    private func whenFree(
+        _ browser: BrowserViewController, _ client: Int, _ action: @escaping (BrowserViewController) -> Void
+    ) {
+        guard let presented = browser.presentedViewController else { return action(browser) }
+        if presented === browser.nativePlayer?.controller { return notice("busy", to: client) }
+        browser.dismiss(animated: true) { [weak browser] in if let browser { action(browser) } }
+    }
+
+    /// A tab the phone may know about: never a private one.
+    private func normalTab(_ id: UUID, in browser: BrowserViewController) -> BrowserTab? {
+        browser.tabManager.tabs.first { $0.id == id && !$0.isPrivate }
+    }
+
+    private func notice(_ code: String, to client: Int) {
+        server?.send(["t": "notice", "code": code], to: client)
+    }
+
+    // MARK: Media
+
+    private func control(_ media: RemoteCommand.Media, in browser: BrowserViewController, client: Int) {
+        if let player = browser.nativePlayer?.controller.player {
+            switch media {
+            case .toggle: if player.rate == 0 { player.play() } else { player.pause() }
+            case .skip(let seconds): seek(player, to: player.currentTime().seconds + seconds)
+            case .seek(let seconds): seek(player, to: seconds)
+            }
+            return
+        }
+        guard pageMedia != nil, let tab = browser.currentTab else { return notice("no-media", to: client) }
+        Task {
+            let json = await tab.evaluateIsolated(PhoneRemoteScripts.media(media))
+            self.pageMedia = PhoneRemoteScripts.decode(json, title: tab.displayTitle)
+            self.schedulePublish()
+        }
+    }
+
+    private func seek(_ player: AVPlayer, to seconds: Double) {
+        var target = max(0, seconds)
+        if let duration = player.currentItem?.duration.seconds, duration.isFinite { target = min(target, duration) }
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
+    }
+
+    private func currentMedia(_ browser: BrowserViewController) -> RemoteState.Media? {
+        if let player = browser.nativePlayer?.controller.player, let item = player.currentItem {
+            return RemoteState.Media(
+                title: browser.currentTab?.displayTitle, playing: player.rate != 0,
+                time: player.currentTime().seconds.isFinite ? player.currentTime().seconds : 0,
+                duration: item.duration.seconds, rate: Double(player.rate == 0 ? player.defaultRate : player.rate),
+                native: true)
+        }
+        return pageMedia
+    }
+
+    /// Asks the page on screen for its main video, at most one question at a time.
+    private func readPageMedia(_ browser: BrowserViewController) {
+        guard !isReadingPageMedia else { return }
+        guard browser.nativePlayer == nil, !browser.isStartPageVisible, let tab = browser.currentTab,
+            tab.webView != nil
+        else {
+            pageMedia = nil
+            return
+        }
+        isReadingPageMedia = true
+        Task {
+            let json = await tab.evaluateIsolated(PhoneRemoteScripts.mediaState)
+            self.isReadingPageMedia = false
+            guard tab === self.browser?.currentTab else { return }
+            self.pageMedia = PhoneRemoteScripts.decode(json, title: tab.displayTitle)
+        }
+    }
+
+    // MARK: State
+
+    private func schedulePublish() {
+        guard !publishSoon else { return }
+        publishSoon = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            self?.publishSoon = false
+            self?.publish()
+        }
+    }
+
+    private func tick() {
+        guard phones > 0, let browser else { return }
+        readPageMedia(browser)
+        publish()
+    }
+
+    private func publish() {
+        guard phones > 0, let server, let browser else { return }
+        let manager = browser.tabManager
+        let entry = browser.presentedViewController as? PageEntryViewController
+        let state = RemoteState.make(
+            tabs: manager.tabs.map {
+                RemoteState.TabInput(id: $0.id, title: $0.displayTitle, url: $0.url, isPrivate: $0.isPrivate)
+            },
+            selected: manager.selectedTab?.id,
+            favorites: LibraryStore.shared.favorites.map { ($0.id, $0.title, $0.url) },
+            prompt: entry?.remoteDescription, media: currentMedia(browser))
+        let now = ProcessInfo.processInfo.systemUptime
+        var withoutMedia = state
+        withoutMedia.media = sent?.media
+        guard
+            sent == nil || withoutMedia != sent
+                || MediaClock.needsUpdate(
+                    sent: sent?.media, sentAt: sentAt, current: state.media, now: now)
+        else { return }
+        sent = state
+        sentAt = now
+        server.broadcast(state.message)
+    }
+}
+
+/// The page's main video for Now Playing: the largest playing one, else the largest one with
+/// data. Run in the isolated world, so the page's own scripts cannot answer for it.
+enum PhoneRemoteScripts {
+    private static func script(_ command: String) -> String {
+        """
+        (function(){
+          var all = Array.prototype.slice.call(document.querySelectorAll('video'));
+          function area(v) { var r = v.getBoundingClientRect(); return r.width * r.height; }
+          var playing = all.filter(function (v) { return !v.paused && !v.ended; });
+          var pool = playing.length ? playing : all.filter(function (v) { return v.readyState > 0 && area(v) > 0; });
+          if (!pool.length) { return ''; }
+          pool.sort(function (a, b) { return area(b) - area(a); });
+          var v = pool[0];
+          \(command)
+          return JSON.stringify({t: v.currentTime || 0, d: isFinite(v.duration) ? v.duration : null,
+                                 p: !v.paused && !v.ended, r: v.playbackRate || 1});
+        })();
+        """
+    }
+
+    static let mediaState = script("")
+
+    static func media(_ command: RemoteCommand.Media) -> String {
+        switch command {
+        case .toggle: script("if (v.paused || v.ended) { v.play(); } else { v.pause(); }")
+        case .skip(let seconds): script("v.currentTime = Math.max(0, v.currentTime + (\(seconds)));")
+        case .seek(let seconds): script("v.currentTime = \(seconds);")
+        }
+    }
+
+    static func decode(_ json: String?, title: String) -> RemoteState.Media? {
+        guard let json, let data = json.data(using: .utf8),
+            let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let time = object["t"] as? Double
+        else { return nil }
+        return RemoteState.Media(
+            title: title, playing: object["p"] as? Bool ?? false, time: time, duration: object["d"] as? Double,
+            rate: object["r"] as? Double ?? 1, native: false)
+    }
+}
+
+/// The pairing secret in the Keychain, so a phone stays paired across launches.
+private enum PairingKeychain {
+    private static let service = "local.appletvbrowser.phone-remote"
+    private static let account = "pairing"
+
+    static func load() -> RemotePairing? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+            kSecAttrAccount as String: account, kSecReturnData as String: true,
+        ]
+        var result: AnyObject?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else {
+            return nil
+        }
+        return RemotePairing(secret: Array(data))
+    }
+
+    /// A new secret, stored in place of the old one.
+    static func makeNew() -> RemotePairing {
+        let pairing = RemotePairing.generate()
+        let match: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+        SecItemDelete(match as CFDictionary)
+        var add = match
+        add[kSecValueData as String] = Data(pairing.secret)
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        let status = SecItemAdd(add as CFDictionary, nil)
+        if status != errSecSuccess { Diagnostics.log(.remote, "Could not store the pairing secret (\(status))") }
+        return pairing
+    }
+}

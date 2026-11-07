@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		5C1D7E2A9B3F4A6C8D0E1F21 /* BrowserStore in Frameworks */ = {isa = PBXBuildFile; productRef = 5C1D7E2A9B3F4A6C8D0E1F22 /* BrowserStore */; };
 		7B2E9C41D3A85F6E1C0B4A31 /* BrowserBlocking in Frameworks */ = {isa = PBXBuildFile; productRef = 7B2E9C41D3A85F6E1C0B4A32 /* BrowserBlocking */; };
+		8C3F1D52E4B96A7F2D1C5B41 /* BrowserRemote in Frameworks */ = {isa = PBXBuildFile; productRef = 8C3F1D52E4B96A7F2D1C5B42 /* BrowserRemote */; };
 		BA4F007B416760DB2FC7A039 /* BrowserCore in Frameworks */ = {isa = PBXBuildFile; productRef = A2839A20BF1470D74B89976E /* BrowserCore */; };
 		BB0ED3AB4C613944A9AEE7A8 /* BrowserCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9A30EC32F7417A40732A2C36 /* BrowserCore */; };
 /* End PBXBuildFile section */
@@ -106,6 +107,7 @@
 				BA4F007B416760DB2FC7A039 /* BrowserCore in Frameworks */,
 				5C1D7E2A9B3F4A6C8D0E1F21 /* BrowserStore in Frameworks */,
 				7B2E9C41D3A85F6E1C0B4A31 /* BrowserBlocking in Frameworks */,
+				8C3F1D52E4B96A7F2D1C5B41 /* BrowserRemote in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -198,6 +200,7 @@
 				A2839A20BF1470D74B89976E /* BrowserCore */,
 				5C1D7E2A9B3F4A6C8D0E1F22 /* BrowserStore */,
 				7B2E9C41D3A85F6E1C0B4A32 /* BrowserBlocking */,
+				8C3F1D52E4B96A7F2D1C5B42 /* BrowserRemote */,
 			);
 			productName = Browser;
 			productReference = 6E4D251D8ED5A9F1E05F3C33 /* Browser.app */;
@@ -673,6 +676,10 @@
 		7B2E9C41D3A85F6E1C0B4A32 /* BrowserBlocking */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = BrowserBlocking;
+		};
+		8C3F1D52E4B96A7F2D1C5B42 /* BrowserRemote */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = BrowserRemote;
 		};
 		9A30EC32F7417A40732A2C36 /* BrowserCore */ = {
 			isa = XCSwiftPackageProductDependency;
