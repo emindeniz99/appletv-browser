@@ -443,6 +443,16 @@
         }
       }
     },
+    "Can't Play This Video" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Video Oynatılamıyor"
+          }
+        }
+      }
+    },
     "Cancel" : {
       "localizations" : {
         "tr" : {

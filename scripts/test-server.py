@@ -78,6 +78,7 @@ def index(handler, query):
             ("/multi-video", "Several videos: a large paused one, a muted looping preview, a smaller one with a control bar"),
             ("/lazy-video?kind=overlay", "A video that gets its source only from its play overlay (?kind=preload: on play)"),
             ("/site-captions", "A player that draws its own captions: its captions button is on, no track shows"),
+            ("/broken-video", "A video whose file is not a video (the native player's failure alert)"),
             ("/stream", "A blob: video filled after loading an HLS master and variant (stream capture; ?frame=1 in another origin's frame)"),
             ("/signin", "Sign-in form with position: fixed fields (30-day cookie)"),
             ("/signin-race", "Sign-in form whose page starts a slow load to another host"),
@@ -370,6 +371,16 @@ def site_captions(handler, query):
         "<track kind=subtitles label=English srclang=en src=/test.vtt></video>"
         f'<div><button class="player-subtitles-button{state}">CC</button></div>'
         "<p>Expect: Play Video shows \"First subtitle line\" from 1 s, with the system's captions setting off.</p>",
+    )
+
+
+@route("/broken-video")
+def broken_video(handler, query):
+    return page(
+        "A video that cannot play",
+        '<video playsinline controls width=640 height=360 src="/broken.mp4" style="background:#000"></video>'
+        "<p>Expect: Play Video opens the player, which shows an alert with the reason and the host; OK "
+        "closes it.</p>",
     )
 
 
@@ -740,6 +751,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.sign_in(parse_qs(url.query).get("user", [""])[0])
         if url.path == "/beacon":
             return self.send(204, "")
+        if url.path == "/broken.mp4":
+            # Says it is an MP4 but holds no video, so AVPlayer fails to open it.
+            return self.send(200, b"not a video " * 4096, "video/mp4")
         if url.path.startswith("/hls/"):
             return self.send_hls(os.path.basename(url.path))
         if url.path == "/test.vtt":

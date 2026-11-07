@@ -95,6 +95,10 @@ final class NativeVideoPlayer: NSObject {
     /// a crash or a kill of the app does not lose it.
     var onCheckpoint: ((Double) -> Void)?
     private var checkpoints = PlaybackResume.Checkpoints()
+    /// A failure waiting for the player to be on screen (`PlaybackFailure.Pending`).
+    private var failures = PlaybackFailure.Pending()
+    private let sourceURL: URL
+    private var failureObserver: (any NSObjectProtocol)?
 
     init(source: Source) {
         var options: [String: Any] = [:]
@@ -113,6 +117,7 @@ final class NativeVideoPlayer: NSObject {
         item.externalMetadata = [title]
         player = AVPlayer(playerItem: item)
         subtitles = source.subtitles
+        sourceURL = source.url
         super.init()
 
         controller.player = player
@@ -135,9 +140,8 @@ final class NativeVideoPlayer: NSObject {
         let isResuming = source.isResuming
         statusObservation = item.observe(\.status) { [weak self] item, _ in
             Task { @MainActor in
-                if item.status == .failed, let error = item.error as NSError? {
-                    Diagnostics.log(
-                        .video, "Native player failed: \(error.domain) \(error.code) \(error.localizedDescription)")
+                if item.status == .failed, let error = item.error {
+                    self?.playbackFailed(error)
                 }
                 guard let self, item.status == .readyToPlay, self.statusObservation != nil else { return }
                 self.statusObservation = nil
@@ -145,6 +149,44 @@ final class NativeVideoPlayer: NSObject {
                 if isResuming { self.offerStartOver() }
             }
         }
+        // A stream that breaks off midway (a segment that no longer loads) fails here instead.
+        failureObserver = NotificationCenter.default.addObserver(
+            forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: .main
+        ) { [weak self] notification in
+            let error = notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? any Error
+            MainActor.assumeIsolated {
+                self?.playbackFailed(error ?? CocoaError(.fileReadUnknown))
+            }
+        }
+    }
+
+    /// The player is on screen: a failure that came while it was animating in shows now.
+    func playerDidAppear() {
+        if let failure = failures.playerAppeared() { showFailure(failure) }
+    }
+
+    /// AVPlayer cannot play the video: logs it and tells the user, once, with the reason and the
+    /// host, as soon as the player is on screen.
+    private func playbackFailed(_ error: any Error) {
+        let nsError = error as NSError
+        Diagnostics.log(
+            .video, "Native player failed: \(nsError.domain) \(nsError.code) \(nsError.localizedDescription)")
+        guard !hasFinished,
+            let failure = failures.failed(PlaybackFailure(reason: nsError.localizedDescription, url: sourceURL))
+        else { return }
+        showFailure(failure)
+    }
+
+    /// An alert over the player; OK closes the player too, since there is nothing to watch.
+    private func showFailure(_ failure: PlaybackFailure) {
+        let alert = UIAlertController(
+            title: String(localized: "Can't Play This Video"), message: failure.message, preferredStyle: .alert)
+        alert.addAction(
+            UIAlertAction(title: String(localized: "OK"), style: .default) { [weak self] _ in
+                guard let self else { return }
+                self.controller.presentingViewController?.dismiss(animated: true) { self.finish() }
+            })
+        controller.present(alert, animated: true)
     }
 
     private func startPlayback(at start: Double, autoplays: Bool) {
@@ -209,6 +251,8 @@ final class NativeVideoPlayer: NSObject {
         timeObserver = nil
         if let captionStyleObserver { NotificationCenter.default.removeObserver(captionStyleObserver) }
         captionStyleObserver = nil
+        if let failureObserver { NotificationCenter.default.removeObserver(failureObserver) }
+        failureObserver = nil
         let time = player.currentTime().seconds
         let duration = player.currentItem?.duration.seconds
         player.pause()

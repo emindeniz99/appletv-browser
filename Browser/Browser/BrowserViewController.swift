@@ -1592,7 +1592,7 @@ final class BrowserViewController: UIViewController {
             Task { await tab.restoreVideo(video, time: ending.handbackTime, rate: rate, in: frame) }
         }
         nativePlayer = player
-        present(player.controller, animated: true)
+        present(player.controller, animated: true) { player.playerDidAppear() }
     }
 
     /// Keeps where the player stopped for the next time this video opens, or forgets a video that

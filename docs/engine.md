@@ -574,6 +574,14 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   action is "Play From Beginning" (`infoViewActions`). So the player shows
   a Start Over contextual action (`contextualActions`, the control behind
   "Skip Intro") for 12 seconds, and the info panel keeps its own action.
+- When AVPlayer cannot play the video (the item fails, or fails to play
+  to the end), the player shows "Can't Play This Video" with the error's
+  own description and the video's host; OK closes the player. A failure
+  that comes while the player is still animating in waits until it shows,
+  and one alert is shown per session (`PlaybackFailure` in BrowserCore,
+  after Eugene's `pendingFailureError`). Before, failures went only to
+  the diagnostics log. On the TV, `/broken-video` showed "Operation
+  Stopped" and the Mac's address, and OK returned to the page.
 - Speed: AVKit's own speed control (`AVPlayerViewController.speeds`, in the
   tvOS SDK since tvOS 16) offers 0.5×, 1×, 1.25×, 1.5× and 2×
   (`PlaybackSpeed` in BrowserCore); a rate in
