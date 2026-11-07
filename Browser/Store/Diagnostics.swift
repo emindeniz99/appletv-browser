@@ -51,6 +51,43 @@ nonisolated enum Diagnostics {
         }
     }
 
+    // MARK: Crash marker
+
+    /// `running.json` next to the log while the app is in front (`RunMarker`).
+    private static var marker: URL? { folder?.appending(path: "running.json") }
+
+    /// At launch: logs a marker the previous run left behind, then writes this run's.
+    static func startRun(build: String) {
+        let now = Date()
+        queue.async {
+            let left = marker.flatMap { try? Data(contentsOf: $0) }
+            if let line = RunMarker.previousRunLine(left) {
+                append(Data(DiagnosticsLog.line(.launch, line, at: now).utf8))
+            }
+            writeMarker(RunMarker.contents(inFront: now, build: build))
+        }
+    }
+
+    /// The app came to the front again.
+    static func runInFront(build: String) {
+        let data = RunMarker.contents(inFront: Date(), build: build)
+        queue.async { writeMarker(data) }
+    }
+
+    /// The app went to the background (or quits): the run ended cleanly so far. Waits for the
+    /// file, because the app may be suspended as soon as this returns.
+    static func runLeftFront() {
+        queue.sync {
+            if let marker { try? FileManager.default.removeItem(at: marker) }
+        }
+    }
+
+    private static func writeMarker(_ data: Data) {
+        guard let folder, let marker else { return }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? data.write(to: marker, options: .atomic)
+    }
+
     private static func append(_ data: Data) {
         guard let folder, let current, let previous else { return }
         let files = FileManager.default
