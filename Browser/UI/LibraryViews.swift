@@ -7,6 +7,7 @@
 
 import BrowserCore
 import SwiftUI
+import UIKit
 
 // MARK: - Tabs
 
@@ -19,6 +20,10 @@ struct TabSwitcherView: View {
     let dismiss: () -> Void
 
     private let columns = Array(repeating: GridItem(.fixed(380), spacing: 50), count: 4)
+    /// The card with focus, and the one that had it when the thumb landed: a swipe up closes
+    /// that one, since the swipe itself may already have moved focus to the card above.
+    @FocusState private var focusedCard: UUID?
+    @State private var cardAtTouchStart: UUID?
 
     var body: some View {
         PanelContainer(title: "Tabs", dismiss: dismiss) {
@@ -56,19 +61,105 @@ struct TabSwitcherView: View {
                 LazyVGrid(columns: columns, spacing: 60) {
                     ForEach(tabManager.tabs) { tab in
                         TabCard(tab: tab, isSelected: tab.id == tabManager.selectedTab?.id) { onSelect(tab) }
+                            .focused($focusedCard, equals: tab.id)
+                            .onPlayPauseCommand { close(tab) }
                             .contextMenu {
                                 Button(role: .destructive) {
-                                    tabManager.close(tab)
+                                    close(tab)
                                 } label: {
                                     Label("Close Tab", systemImage: "xmark")
                                 }
                             }
+                            .transition(
+                                .asymmetric(insertion: .opacity, removal: .move(edge: .top).combined(with: .opacity)))
                     }
                 }
                 .padding(.vertical, 40)
             }
             // Let the focused card's lift effect draw past the scroll view's edges.
             .scrollClipDisabled()
+            .background {
+                SwipeUpDetector(
+                    onTouchStart: { cardAtTouchStart = focusedCard },
+                    onSwipeUp: {
+                        guard let id = cardAtTouchStart, let tab = tabManager.tabs.first(where: { $0.id == id })
+                        else { return }
+                        close(tab)
+                    })
+            }
+        }
+    }
+
+    /// Closes `tab` with its card sliding up and out, and keeps focus in the grid on the card that
+    /// takes its place (the last card when it was the last).
+    private func close(_ tab: BrowserTab) {
+        guard let index = tabManager.tabs.firstIndex(where: { $0 === tab }) else { return }
+        withAnimation(.easeInOut(duration: 0.3)) { tabManager.close(tab) }
+        let tabs = tabManager.tabs
+        guard !tabs.isEmpty else { return }
+        focusedCard = tabs[min(index, tabs.count - 1)].id
+    }
+}
+
+/// Watches the touch surface while the Tabs grid shows: tells when a touch starts, and when it
+/// ends in a swipe up. Attached to the window, since a touch on tvOS goes to the focused view and
+/// its ancestors, never to a background view; removed when the grid goes.
+private struct SwipeUpDetector: UIViewRepresentable {
+    let onTouchStart: () -> Void
+    let onSwipeUp: () -> Void
+
+    func makeUIView(context: Context) -> DetectorView {
+        let view = DetectorView()
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ view: DetectorView, context: Context) {
+        view.onTouchStart = onTouchStart
+        view.onSwipeUp = onSwipeUp
+    }
+
+    final class DetectorView: UIView {
+        var onTouchStart: () -> Void = {}
+        var onSwipeUp: () -> Void = {}
+        private lazy var swipe: UISwipeGestureRecognizer = {
+            let swipe = UISwipeGestureRecognizer(target: self, action: #selector(swiped))
+            swipe.direction = .up
+            swipe.cancelsTouchesInView = false
+            return swipe
+        }()
+        private lazy var touchStart: TouchStartRecognizer = {
+            let recognizer = TouchStartRecognizer { [weak self] in self?.onTouchStart() }
+            recognizer.cancelsTouchesInView = false
+            recognizer.delaysTouchesBegan = false
+            return recognizer
+        }()
+
+        override func willMove(toWindow newWindow: UIWindow?) {
+            super.willMove(toWindow: newWindow)
+            window?.removeGestureRecognizer(swipe)
+            window?.removeGestureRecognizer(touchStart)
+            newWindow?.addGestureRecognizer(swipe)
+            newWindow?.addGestureRecognizer(touchStart)
+        }
+
+        @objc private func swiped(_ recognizer: UISwipeGestureRecognizer) {
+            if recognizer.state == .recognized { onSwipeUp() }
+        }
+    }
+
+    /// Reports a touch landing, then steps aside: it never recognizes, so nothing else waits on it.
+    final class TouchStartRecognizer: UIGestureRecognizer {
+        private let began: () -> Void
+
+        init(began: @escaping () -> Void) {
+            self.began = began
+            super.init(target: nil, action: nil)
+        }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            began()
+            state = .failed
         }
     }
 }
@@ -114,6 +205,7 @@ private struct TabCard: View {
             }
         }
         .buttonStyle(.card)
+        .accessibilityIdentifier("tabs.card")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

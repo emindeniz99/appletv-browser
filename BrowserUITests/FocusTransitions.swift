@@ -59,6 +59,21 @@ nonisolated final class FocusTransitions: XCTestCase {
     }
 
     @MainActor
+    func testPlayPauseClosesTabCard() {
+        let app = launch(page: "/find")
+        openNewTab(app)
+        openMenu(app)
+        choose(app, "menu.tabs")
+        let cards = app.buttons.matching(identifier: "tabs.card")
+        expectFocus(app, on: "tabs.card", "a card in the tab overview")
+        XCTAssertEqual(cards.count, 2)
+        XCUIRemote.shared.press(.playPause)
+        let gone = NSPredicate(format: "count == 1")
+        wait(for: [XCTNSPredicateExpectation(predicate: gone, object: cards)], timeout: 5)
+        expectFocus(app, on: "tabs.card", "the card that took the closed card's place")
+    }
+
+    @MainActor
     func testCloseTabFromMenu() {
         let app = launch(page: "/find")
         openNewTab(app)

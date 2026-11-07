@@ -346,6 +346,11 @@ places: a button that does not apply is dimmed, never removed.
 - TABS: the four most recent tabs as thumbnails, current first, then by
   last use, then the newest of the rest (`RecentTabs`); New Tab, All Tabs,
   Close Tab. Reopen Closed Tab is in All Tabs.
+  In All Tabs, Play/Pause or a swipe up on a card closes that tab: the
+  card slides up and out, and focus moves to the card that takes its place.
+  A swipe can move focus to the card above before it ends, so the swipe
+  closes the card that had focus when the thumb landed (a recognizer on
+  the window notes it). Long-pressing a card still offers Close Tab.
 - GO: Back, Forward, Reload (Stop while loading), Home, Top, Bottom.
 - PAGE: Find, Reader, Dark, Mobile (iPad or iPhone agent on, Desktop off),
   Zoom Out, the zoom level (resets to 100%), Zoom In, Scroll Mode.
