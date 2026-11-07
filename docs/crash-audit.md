@@ -33,7 +33,7 @@ its type is `@Sendable` (then it is not main-actor code and must hop itself).
 | Where | What calls it, and on which queue | Verdict | Commit |
 | --- | --- | --- | --- |
 | `Browser/Video/PageMediaCenter.swift:125` `MPMediaItemArtwork` handler | MediaPlayer, its own queue (the crash) | Fixed: made in a `nonisolated` function | `fc6de83` |
-| `Browser/Video/PageMediaCenter.swift:141` six `MPRemoteCommand` handlers | MediaPlayer; no queue is documented | Risk: main-actor closures calling `assumeIsolated`. Fixed: made in a `nonisolated` function, hop when off the main thread, and log it | `1de2f42` |
+| `Browser/Video/PageMediaCenter.swift:149` six `MPRemoteCommand` handlers | MediaPlayer; no queue is documented | Risk: main-actor closures calling `assumeIsolated`. Fixed: made in a `nonisolated` function, hop when off the main thread, and log it | `1de2f42` |
 | `Browser/Video/NativeVideoPlayer.swift:131` `addPeriodicTimeObserver` | AVPlayer, `queue: .main` | Safe | |
 | `Browser/Video/NativeVideoPlayer.swift:141` `AVPlayerItem.status` KVO | any thread; the SDK types the handler `@Sendable` | Safe: hops with `Task { @MainActor in }` | |
 | `Browser/Video/NativeVideoPlayer.swift:153` `failedToPlayToEndTimeNotification` | `queue: .main` | Safe | |
@@ -41,11 +41,11 @@ its type is `@Sendable` (then it is not main-actor code and must hop itself).
 | `Browser/Video/NativeVideoPlayer.swift:549` `AVPlayerViewControllerDelegate` | AVKit, main thread | Safe | |
 | `Browser/Engine/BrowserWebView.swift:190` selector observers of `.contentBlockerDidChange`, `.addOnsDidChange` | every poster is main-actor code (ContentBlocker, AdvancedBlocker, ExtensionLibrary, UserscriptLibrary, PageAddOns) | Safe | |
 | `Browser/Engine/BrowserWebView.swift:531` KVO of `WKWebView` title, URL, progress, history | WebKit, main thread | Safe (`assumeIsolated`, allowlisted) | |
-| `Browser/Engine/BrowserWebView.swift:522` navigation, UI and script message delegates | WebKit, main thread | Safe. The JavaScript panels' completion handlers go through `OnceReply`, so each is called exactly once even when the dialog is never shown | |
-| `Browser/Extensions/ExtensionSchemeHandler.swift:30` `WKURLSchemeHandler` | WebKit, main thread | Safe: answers inside `start`, so nothing is sent to a stopped task (which raises) | |
-| `Browser/Engine/ContentBlocker.swift:243` rule list store completions; cookie store, data store, snapshot and `evaluateJavaScript` completions | WebKit, main thread | Safe | |
+| `Browser/Engine/BrowserWebView.swift:526` navigation, UI and script message delegates | WebKit, main thread | Safe. The JavaScript panels' completion handlers go through `OnceReply`, so each is called exactly once even when the dialog is never shown | |
+| `Browser/Extensions/ExtensionSchemeHandler.swift:31` `WKURLSchemeHandler` | WebKit, main thread | Safe: answers inside `start`, so nothing is sent to a stopped task (which raises) | |
+| `Browser/Engine/ContentBlocker.swift:250` rule list store completions; cookie store, data store, snapshot and `evaluateJavaScript` completions | WebKit, main thread | Safe | |
 | `Packages/BrowserCore/Sources/BrowserRemote/RemoteServer.swift` `NWListener`, `NWConnection`, `DispatchSource` handlers | Network and GCD, the server's serial queue | Safe: nonisolated package code, all state on that queue, commands reach the app through `DispatchQueue.main.async` | |
-| `Browser/Remote/PhoneRemote.swift:83` observers, `:155` timer | `queue: .main`; `RunLoop.main` | Safe | |
+| `Browser/Remote/PhoneRemote.swift:98` observers, `:172` timer | `queue: .main`; `RunLoop.main` | Safe | |
 | `Browser/Browser/BrowserViewController.swift:300` four app observers, one of them `UserDefaults.sizeLimitExceededNotification` | `queue: .main` | Safe | |
 | `Browser/Browser/BrowserViewController.swift:327` `CADisplayLink` | main run loop | Safe | |
 | `Browser/Store/BlocklistLibrary.swift:96` foreground observer | `queue: .main` | Safe | |
@@ -89,12 +89,12 @@ be any of those.
 
 | Where | Input | Verdict | Commit |
 | --- | --- | --- | --- |
-| `Packages/BrowserCore/Sources/BrowserCore/WebVTT.swift:96` | a page's subtitle file: hours times 3600 in `Int` | Bug: an hour count past 2.5e15 overflowed and stopped the app with the native player open. Fixed: the time is computed in `Double` | `23a8cec` |
+| `Packages/BrowserCore/Sources/BrowserCore/WebVTT.swift:98` | a page's subtitle file: hours times 3600 in `Int` | Bug: an hour count past 2.5e15 overflowed and stopped the app with the native player open. Fixed: the time is computed in `Double` | `23a8cec` |
 | `Packages/BrowserCore/Sources/BrowserCore/CookieBanners.swift:167` | a duration posted by the cookie banner script in the page | Bug: 1e300 or an infinite value trapped `Int(_:)`. Fixed: `Int(saturating:)` | `d6b79c1` |
-| `Packages/BrowserCore/Sources/BrowserRemote/AgentAccess.swift:112` | focus item frames from UIKit for the phone's screen list | Bug: `CGRect.null` is infinite and NaN is possible; both trapped. Fixed: 0 for those, held to a billion points so `intersection` cannot overflow | `89ed0a5` |
+| `Packages/BrowserCore/Sources/BrowserRemote/AgentAccess.swift:111` | focus item frames from UIKit for the phone's screen list | Bug: `CGRect.null` is infinite and NaN is possible; both trapped. Fixed: 0 for those, held to a billion points so `intersection` cannot overflow | `89ed0a5` |
 | `Packages/BrowserCore/Sources/BrowserCore/PlaybackResume.swift:137` `minutesLeft` | a stored video length, read for every Continue Watching card at each launch | Latent: today's lengths come from `CMTime`, at most 9.2e18 s, which fits. `WatchEntry` is public with any `Double`, and a trap here would crash every launch, so it saturates now | `23a8cec` |
 | Zoom percentages (`BrowserMenuView`, `SettingsView`, `SiteSettingsView`, `BrowserViewController`) | the tab's zoom | Safe: clamped to 0.5 to 3 (`BrowserTab.swift:414`); Fit to Width clamps its own and maps NaN to the minimum | |
-| `Browser/Remote/AgentInspector.swift:89` pointer | the pointer position, inside the screen | Safe | |
+| `Browser/Remote/AgentInspector.swift:104` pointer | the pointer position, inside the screen | Safe | |
 | `ExtensionArchive`, `WebSocketFrame`, `HTTPRequest` offsets | downloaded archives, phone frames | Safe: every offset is checked against the buffer before it is read; `UInt64` shifts do not trap | |
 | `Task.sleep(for: .seconds(x))`, `DispatchTime + x` | wall-clock differences and constants | Safe: finite | |
 
