@@ -260,7 +260,7 @@ struct ControlsGuideView: View {
         ("hand.tap.fill", "Click", "Click links, buttons and text fields under the pointer"),
         (
             "hand.point.up.left.fill", "Click & Hold",
-            "Grab a slider, map or canvas to drag it; a click drops it. Elsewhere, switch to Scroll mode"
+            "Drag a slider, map or canvas, or switch to Scroll mode"
         ),
         ("playpause.fill", "Play / Pause", "Open the menu: address bar, tabs, favorites & tools"),
         ("play.rectangle.fill", "Hold Play / Pause", "Play the video under the pointer full screen"),

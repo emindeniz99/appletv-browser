@@ -634,6 +634,16 @@
         }
       }
     },
+    "Drag a slider, map or canvas, or switch to Scroll mode" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydırıcıyı, haritayı veya tuvali sürükler ya da Kaydırma moduna geçer"
+          }
+        }
+      }
+    },
     "Dragging — click to drop" : {
       "localizations" : {
         "tr" : {
@@ -822,16 +832,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Günaydın"
-          }
-        }
-      }
-    },
-    "Grab a slider, map or canvas to drag it; a click drops it. Elsewhere, switch to Scroll mode" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kaydırıcıyı, haritayı veya tuvali tutup sürükler; tıklayınca bırakır. Başka yerde Kaydırma moduna geçer"
           }
         }
       }
