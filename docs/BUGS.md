@@ -72,6 +72,11 @@ phone remote's panel was not involved.
 - The page text prompt (`PageEntryViewController`) never had this: the
   system keyboard edits its own field and the app writes nothing until
   Done (checked with the same breakpoint).
+- Find on Page's field and Settings' Home Page field were checked the same
+  way (2026-11-07, simulator, the same breakpoints driven by
+  `RemotePresses`): each got one write, SwiftUI setting the new field up
+  before the keyboard opened, and none while the text went in. The Home
+  Page text landed whole. Nothing to fix there.
 
 ### The TV ignored every press after an install (2026-11-07)
 
