@@ -1354,9 +1354,11 @@ class Handler(BaseHTTPRequestHandler):
     def log_request(self, code="-", size="-"):
         cookie = self.headers.get("Cookie")
         referer = self.headers.get("Referer")
+        # Global Privacy Control, only when the browser sends it.
+        gpc = f" gpc={self.headers.get('Sec-GPC')}" if self.headers.get("Sec-GPC") else ""
         print(
             f"{self.command} {self.path} -> {code} cookie={cookie!r} referer={referer!r} "
-            f"ua={(self.headers.get('User-Agent') or '')[:60]!r}",
+            f"ua={(self.headers.get('User-Agent') or '')[:60]!r}{gpc}",
             flush=True,
         )
 

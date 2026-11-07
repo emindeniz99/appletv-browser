@@ -470,6 +470,8 @@ the TV was off for every step.
   - HTTPS first for every navigation (WebKit's automatic fallback), and
     Settings > Privacy > HTTPS-Only with an Open over HTTP Once alert
     ([`engine.md`](engine.md#https-first)).
+  - Global Privacy Control, on by default, in Settings > Privacy (tvOS 27)
+    ([`privacy.md`](privacy.md)).
 
 ## Known limits
 

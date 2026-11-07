@@ -161,6 +161,22 @@ first and fall back to http by themselves
 ([`engine.md`](engine.md#https-first)). Local hosts (localhost, IP
 addresses, `.local` names) keep http either way.
 
+Settings > Privacy > Global Privacy Control (on by default, tvOS 27 and
+later; the row is absent on tvOS 26, whose WebKit lacks it): every
+navigation's requests carry `Sec-GPC: 1` and pages read
+`navigator.globalPrivacyControl` as true
+(`WKWebpagePreferences.globalPrivacyControlEnabled`, set in the navigation
+delegate). It asks sites not to sell or share the user's data, and some
+laws (California's CCPA, Colorado's privacy act) make that request binding.
+It is on by default because a browser that blocks trackers by default
+should also say so where the law listens; it costs one header and leaves
+no trace the user would not want. Safari turns it on in private browsing
+only; this app has no reason to send less in a normal tab. The flag is
+the same for every site, so it adds no identifying bit beyond saying the
+browser supports it. In the simulator (2026-11-07) the test server saw
+`gpc=1` on `/find?gpc=1` and a page probe read
+`navigator.globalPrivacyControl` as true.
+
 Deleting the app removes its container, `UserDefaults` included. Keychain
 items can outlive it (the simulator kept the cookie copy through a delete),
 so the first launch after an install deletes the app's Keychain items before

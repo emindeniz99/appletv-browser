@@ -2087,6 +2087,16 @@
         }
       }
     },
+    "Global Privacy Control" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Küresel Gizlilik Denetimi"
+          }
+        }
+      }
+    },
     "Go" : {
       "localizations" : {
         "tr" : {
@@ -4238,6 +4248,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Site, örn. example.com"
+          }
+        }
+      }
+    },
+    "Sites are asked not to sell or share your data. Some laws make them honour it." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitelerden verilerinizi satmamaları ve paylaşmamaları istenir. Bazı yasalar buna uymalarını zorunlu kılar."
           }
         }
       }

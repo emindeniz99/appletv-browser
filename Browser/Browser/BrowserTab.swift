@@ -1053,6 +1053,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         settings.sitePreferences(for: page).allowsJavaScript
     }
 
+    var sendsGlobalPrivacyControl: Bool { settings.globalPrivacyControl }
+
     /// HTTPS first for every main-frame navigation (`HTTPSFirst`); remembers an HTTPS-Only load
     /// so its failure can offer http once.
     func webView(_ webView: BrowserWebView, httpsPolicyFor url: URL?) -> HTTPSFirst.Policy {

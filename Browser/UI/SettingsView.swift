@@ -258,6 +258,10 @@ struct SettingsView: View {
                         .accessibilityIdentifier("settings.clearHistoryOnExit")
                     Toggle("HTTPS-Only", isOn: $settings.httpsOnly)
                         .accessibilityIdentifier("settings.httpsOnly")
+                    if WebKitRuntime.canSendGlobalPrivacyControl {
+                        Toggle("Global Privacy Control", isOn: $settings.globalPrivacyControl)
+                            .accessibilityIdentifier("settings.globalPrivacyControl")
+                    }
                     Button("Reset Everything", role: .destructive) { confirmClearAll = true }
                         .accessibilityIdentifier("settings.resetEverything")
                 } header: {
@@ -270,6 +274,11 @@ struct SettingsView: View {
                             if settings.clearHistoryOnExit {
                                 Text(
                                     "History, Continue Watching and Recently Closed are cleared when you leave the app. Cookies and open tabs stay."
+                                )
+                            }
+                            if settings.globalPrivacyControl, WebKitRuntime.canSendGlobalPrivacyControl {
+                                Text(
+                                    "Sites are asked not to sell or share your data. Some laws make them honour it."
                                 )
                             }
                             if settings.httpsOnly {

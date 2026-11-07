@@ -120,6 +120,9 @@ enum WebKitRuntime {
             className: "WKWebpagePreferences", proto: WebKitWebpagePreferencesHTTPS.self, isRequired: false,
             feature: "https first for links and redirects, and HTTPS-Only"),
         .init(
+            className: "WKWebpagePreferences", proto: WebKitWebpagePreferencesPrivacy.self, isRequired: false,
+            feature: "Global Privacy Control"),
+        .init(
             className: "WKContentWorldConfiguration", proto: WebKitContentWorldConfiguration.self, isRequired: false,
             feature: "the pointer inside closed shadow roots"),
         .init(
@@ -308,6 +311,11 @@ enum WebKitRuntime {
     /// Whether a navigation's page preferences can ask WebKit to try https first.
     static var canPreferHTTPS: Bool {
         isAvailable && passes("WKWebpagePreferences", WebKitWebpagePreferencesHTTPS.self)
+    }
+
+    /// Whether a navigation's page preferences can send Global Privacy Control (tvOS 27).
+    static var canSendGlobalPrivacyControl: Bool {
+        isAvailable && passes("WKWebpagePreferences", WebKitWebpagePreferencesPrivacy.self)
     }
 
     /// Whether a web view can hand out its back and forward list and take one back.
@@ -656,6 +664,13 @@ enum WebKitRuntime {
 /// WebKit applies it to main-frame navigations only.
 @objc protocol WebKitWebpagePreferencesHTTPS: NSObjectProtocol {
     @objc(preferredHTTPSNavigationPolicy) var preferredHTTPSNavigationPolicy: Int { get set }
+}
+
+/// `WKWebpagePreferences.globalPrivacyControlEnabled` (WKWebpagePreferences.h, iOS 27), checked
+/// on its own: with it on, the navigation's requests carry `Sec-GPC: 1` and its pages read
+/// `navigator.globalPrivacyControl` as true, subframes and subresources included.
+@objc protocol WebKitWebpagePreferencesPrivacy: NSObjectProtocol {
+    @objc(globalPrivacyControlEnabled) var globalPrivacyControlEnabled: Bool { get set }
 }
 
 /// `WKScriptMessage` (WKScriptMessage.h).

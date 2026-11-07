@@ -48,6 +48,12 @@ final class BrowserSettings {
     var httpsOnly: Bool {
         didSet { defaults.set(httpsOnly, forKey: Keys.httpsOnly) }
     }
+    /// Settings > Privacy > Global Privacy Control (on by default): pages get `Sec-GPC: 1` and
+    /// `navigator.globalPrivacyControl`, a request not to sell or share the user's data that
+    /// some laws make binding (docs/privacy.md).
+    var globalPrivacyControl: Bool {
+        didSet { defaults.set(globalPrivacyControl, forKey: Keys.globalPrivacyControl) }
+    }
     var clearHistoryOnExit: Bool {
         didSet { defaults.set(clearHistoryOnExit, forKey: Keys.clearHistoryOnExit) }
     }
@@ -114,6 +120,7 @@ final class BrowserSettings {
         static let popups = "settings.popups"
         static let clearHistoryOnExit = "settings.clearHistoryOnExit"
         static let httpsOnly = "settings.httpsOnly"
+        static let globalPrivacyControl = "settings.globalPrivacyControl"
         static let cursorSpeed = "settings.cursorSpeed"
         static let scrollSpeed = "settings.scrollSpeed"
         static let edgeScrolling = "settings.edgeScrolling"
@@ -152,6 +159,7 @@ final class BrowserSettings {
             Keys.popups: true,
             Keys.clearHistoryOnExit: false,
             Keys.httpsOnly: false,
+            Keys.globalPrivacyControl: true,
             Keys.cursorSpeed: 1.6,
             // "Normal" in Settings; 1.4 matched no choice, so the row showed no value.
             Keys.scrollSpeed: 1.6,
@@ -184,6 +192,7 @@ final class BrowserSettings {
         openPopupsInNewTab = defaults.bool(forKey: Keys.popups)
         clearHistoryOnExit = defaults.bool(forKey: Keys.clearHistoryOnExit)
         httpsOnly = defaults.bool(forKey: Keys.httpsOnly)
+        globalPrivacyControl = defaults.bool(forKey: Keys.globalPrivacyControl)
         cursorSpeed = defaults.double(forKey: Keys.cursorSpeed)
         scrollSpeed = defaults.double(forKey: Keys.scrollSpeed)
         edgeScrolling = defaults.bool(forKey: Keys.edgeScrolling)

@@ -40,6 +40,9 @@ protocol BrowserWebViewDelegate: AnyObject {
     /// Whether the page's own JavaScript may run on `page` (This Site > JavaScript), asked for
     /// each navigation the browser allows.
     func webView(_ webView: BrowserWebView, allowsJavaScriptOn page: URL?) -> Bool
+    /// Whether pages ask sites not to sell or share the user's data (Settings > Privacy > Global
+    /// Privacy Control).
+    var sendsGlobalPrivacyControl: Bool { get }
     /// The https upgrade for a main-frame navigation to `url` the browser allows (`HTTPSFirst`).
     func webView(_ webView: BrowserWebView, httpsPolicyFor url: URL?) -> HTTPSFirst.Policy
     /// The page's web content process ended (often memory on Apple TV); the view shows nothing.
@@ -727,6 +730,13 @@ final class BrowserWebView: UIView {
                 https.preferredHTTPSNavigationPolicy =
                     delegate.webView(owner, httpsPolicyFor: action.request.url)
                     .rawValue
+            }
+            if allow, WebKitRuntime.canSendGlobalPrivacyControl, let delegate = owner?.delegate,
+                let privacy = preferences as? WebKitWebpagePreferencesPrivacy,
+                preferences.responds(
+                    to: #selector(setter: WebKitWebpagePreferencesPrivacy.globalPrivacyControlEnabled))
+            {
+                privacy.globalPrivacyControlEnabled = delegate.sendsGlobalPrivacyControl
             }
             decisionHandler(allow ? 1 : 0, preferences)
         }

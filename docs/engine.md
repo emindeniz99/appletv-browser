@@ -65,7 +65,10 @@ Only a class that passes adopts its protocol.
   worldWithConfiguration:]` (tvOS 27; the pointer stops at closed shadow
   roots), `WKWebView.interactionState` (tabs come back without Back and
   Forward) and its `fetchDataOfTypes:` and `restoreData:` (tvOS 26; no
-  session storage after a relaunch).
+  session storage after a relaunch), `WKWebpagePreferences`'
+  `preferredHTTPSNavigationPolicy` (tvOS 18.2; links and redirects load as
+  asked, no HTTPS-Only) and `globalPrivacyControlEnabled` (tvOS 27; no
+  Global Privacy Control, and its Settings row is hidden).
 - Optional protocol members (`pauseAllMediaPlaybackWithCompletionHandler:`,
   per-frame `evaluateJavaScript`, `setWebsiteDataStore:`,
   `nonPersistentDataStore`, `defaultClientWorld`, `worldWithName:`) are not
