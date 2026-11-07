@@ -558,6 +558,13 @@ Apple TV and pushed before the next starts. Open bugs in
    Browser"). App Intents need no App ID; check first how far tvOS 27.2's
    Siri supports app phrases. The Siri button itself stays the system's:
    apps never receive it, and it dictates into any open text field.
+   *Built (branch `feat/siri`, 2026-11-07):* five App Shortcuts (open a
+   favourite by name, search, open a website, new private tab, start page)
+   in English and Turkish; tvOS registers them in the simulator. A search
+   or an address cannot ride in the first sentence, so Siri asks for it.
+   Whether the Siri Remote runs third-party phrases at all is undocumented;
+   the owner's voice test (device checklist 34) decides. See
+   [`engine.md`](engine.md#siri).
 5. **More languages** after English and Turkish: German, Spanish, French
    and others.
 6. **Design pass.** Review every screen against the tvOS guidelines:
