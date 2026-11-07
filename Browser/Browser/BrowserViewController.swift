@@ -60,8 +60,10 @@ final class BrowserViewController: UIViewController {
     /// a click hides, Menu stops (`ElementPicker`).
     private var isPicking = false
 
-    /// The userscript install sheet is on screen (`tab(_:requestsInstallOf:)`).
-    private var isShowingInstallSheet = false
+    /// The install sheet's controller while it is presented (`presentInstallSheet`). Anything
+    /// that dismisses it (a deep link, the menu) ends it, so a stale flag cannot block the next.
+    private weak var installSheet: UIViewController?
+    private var isShowingInstallSheet: Bool { installSheet?.presentingViewController != nil }
     /// The last install sheet's address and when it closed.
     private var lastInstallRequest: (url: URL, closed: Date)?
 
@@ -1392,12 +1394,14 @@ final class BrowserViewController: UIViewController {
         }
     }
 
-    private func presentPanel<Content: View>(_ content: Content, animated: Bool = true) {
+    @discardableResult
+    private func presentPanel<Content: View>(_ content: Content, animated: Bool = true) -> UIViewController {
         let host = UIHostingController(rootView: content)
         host.modalPresentationStyle = .overFullScreen
         host.modalTransitionStyle = .crossDissolve
         host.view.backgroundColor = .clear
         present(host, animated: animated)
+        return host
     }
 
     private func presentSearch() {
@@ -1419,6 +1423,12 @@ final class BrowserViewController: UIViewController {
     /// Opens a site from outside the browser (a Top Shelf favourite, `appletvbrowser://open`): in
     /// the current tab if it's a normal tab showing the start page, otherwise in a new normal tab.
     func open(_ url: URL) {
+        // A userscript or an extension from outside (the phone, a deep link) goes straight to the
+        // install sheet, without a tab that would be left empty.
+        if UserscriptAddress.isInstallable(url) || ExtensionAddress.opensInstallSheet(url) {
+            presentInstallSheet(url)
+            return
+        }
         let load = { [weak self] in
             guard let self else { return }
             if let tab = self.currentTab, tab.isStartPage, !tab.isPrivate {
@@ -2027,22 +2037,26 @@ extension BrowserViewController: BrowserTabDelegate {
     /// A `.user.js`, `.crx` or `.xpi` address opened in a tab: the install sheet, one at a time. A page that sends
     /// itself to the same script again right after the sheet closed gets nothing.
     func tab(_ tab: BrowserTab, requestsInstallOf url: URL) {
-        guard tab === currentTab, !isShowingInstallSheet,
+        guard tab === currentTab else { return }
+        presentInstallSheet(url)
+    }
+
+    private func presentInstallSheet(_ url: URL) {
+        guard !isShowingInstallSheet,
             !(lastInstallRequest?.url == url
                 && Date().timeIntervalSince(lastInstallRequest?.closed ?? .distantPast) < 10)
         else { return }
-        isShowingInstallSheet = true
         let close: (String?) -> Void = { [weak self] installed in
             self?.closeInstallSheet(url, installed: installed)
         }
         let present = { [weak self] () -> Void in
             if ExtensionAddress.opensInstallSheet(url) {
-                self?.presentPanel(
+                self?.installSheet = self?.presentPanel(
                     PanelContainer(title: "Install Extension", dismiss: { close(nil) }) {
                         ExtensionInstallView(url: url) { installed in close(installed.map(\.name)) }
                     })
             } else {
-                self?.presentPanel(
+                self?.installSheet = self?.presentPanel(
                     PanelContainer(title: "Install Userscript", dismiss: { close(nil) }) {
                         UserscriptInstallView(url: url) { installed in close(installed?.name) }
                     })
@@ -2055,7 +2069,6 @@ extension BrowserViewController: BrowserTabDelegate {
     private func closeInstallSheet(_ url: URL, installed: String?) {
         lastInstallRequest = (url, Date())
         dismiss(animated: true) { [weak self] in
-            self?.isShowingInstallSheet = false
             if let installed {
                 self?.toast.show(String(localized: "Installed \(installed). It runs from the next page load."))
             }
