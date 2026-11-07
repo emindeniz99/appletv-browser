@@ -100,6 +100,9 @@ struct SettingsView: View {
                 Section("Siri Remote") {
                     ChoiceRow("Cursor Speed", selection: $settings.cursorSpeed, choices: speeds)
                     ChoiceRow("Scroll Speed", selection: $settings.scrollSpeed, choices: speeds)
+                    ChoiceRow(
+                        "Arrow Buttons", selection: $settings.arrowButtons,
+                        choices: ArrowButtons.allCases.map { ($0.localizedName, $0) })
                     Toggle("Scroll at Screen Edges", isOn: $settings.edgeScrolling)
                     Button("Remote Controls Guide", action: onShowControls)
                 }
@@ -255,7 +258,10 @@ struct ControlsGuideView: View {
         ("playpause.fill", "Play / Pause", "Open the menu: address bar, tabs, favorites & tools"),
         ("play.rectangle.fill", "Hold Play / Pause", "Play the video under the pointer full screen"),
         ("arrow.uturn.backward", "Back / Menu", "Go back a page. On the start page, return to your page"),
-        ("arrow.up.and.down.and.arrow.left.and.right", "D-pad Edges", "Jump a page up, down, left or right"),
+        (
+            "arrow.up.and.down.and.arrow.left.and.right", "D-pad Edges",
+            "Move the pointer a step, or hold to glide. In Scroll mode, jump a page"
+        ),
         (
             "rectangle.portrait.arrowtriangle.2.outward", "Screen Edges",
             "Push the pointer to an edge to scroll that way"

@@ -37,6 +37,8 @@ final class BrowserSettings {
     var cursorSpeed: Double { didSet { defaults.set(cursorSpeed, forKey: Keys.cursorSpeed) } }
     var scrollSpeed: Double { didSet { defaults.set(scrollSpeed, forKey: Keys.scrollSpeed) } }
     var edgeScrolling: Bool { didSet { defaults.set(edgeScrolling, forKey: Keys.edgeScrolling) } }
+    /// What the clickpad's edges and a keyboard's arrow keys do while the pointer shows.
+    var arrowButtons: ArrowButtons { didSet { defaults.set(arrowButtons.rawValue, forKey: Keys.arrowButtons) } }
     var defaultZoom: Double { didSet { defaults.set(defaultZoom, forKey: Keys.defaultZoom) } }
     var showHints: Bool { didSet { defaults.set(showHints, forKey: Keys.showHints) } }
     var darkPages: Bool { didSet { defaults.set(darkPages, forKey: Keys.darkPages) } }
@@ -63,6 +65,7 @@ final class BrowserSettings {
         static let cursorSpeed = "settings.cursorSpeed"
         static let scrollSpeed = "settings.scrollSpeed"
         static let edgeScrolling = "settings.edgeScrolling"
+        static let arrowButtons = "settings.arrowButtons"
         static let defaultZoom = "settings.defaultZoom"
         static let showHints = "settings.showHints"
         static let darkPages = "settings.darkPages"
@@ -87,6 +90,7 @@ final class BrowserSettings {
             // "Normal" in Settings; 1.4 matched no choice, so the row showed no value.
             Keys.scrollSpeed: 1.6,
             Keys.edgeScrolling: true,
+            Keys.arrowButtons: ArrowButtons.movePointer.rawValue,
             Keys.defaultZoom: 1.0,
             Keys.showHints: true,
             Keys.darkPages: false,
@@ -104,6 +108,7 @@ final class BrowserSettings {
         cursorSpeed = defaults.double(forKey: Keys.cursorSpeed)
         scrollSpeed = defaults.double(forKey: Keys.scrollSpeed)
         edgeScrolling = defaults.bool(forKey: Keys.edgeScrolling)
+        arrowButtons = ArrowButtons(rawValue: defaults.string(forKey: Keys.arrowButtons) ?? "") ?? .movePointer
         defaultZoom = defaults.double(forKey: Keys.defaultZoom)
         showHints = defaults.bool(forKey: Keys.showHints)
         darkPages = defaults.bool(forKey: Keys.darkPages)
@@ -142,5 +147,20 @@ final class BrowserSettings {
         let trimmed = homePage.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         return URLResolver.url(from: trimmed, engine: searchEngine)
+    }
+}
+
+/// What the arrow buttons do in Cursor mode. In Scroll mode they always jump the page.
+enum ArrowButtons: String, CaseIterable {
+    /// Move the pointer: a step on a tap, gliding faster while held (`PointerKeys`).
+    case movePointer
+    /// Jump the page up, down, left or right, as before.
+    case scrollPage
+
+    var localizedName: String {
+        switch self {
+        case .movePointer: String(localized: "Move Pointer", comment: "Arrow Buttons setting")
+        case .scrollPage: String(localized: "Scroll Page", comment: "Arrow Buttons setting")
+        }
     }
 }

@@ -179,6 +179,16 @@
         }
       }
     },
+    "Arrow Buttons" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yön Tuşları"
+          }
+        }
+      }
+    },
     "Back" : {
       "localizations" : {
         "tr" : {
@@ -833,16 +843,6 @@
         }
       }
     },
-    "Jump a page up, down, left or right" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bir sayfa yukarı, aşağı, sola veya sağa atlar"
-          }
-        }
-      }
-    },
     "Lavender" : {
       "comment" : "Accent color name",
       "localizations" : {
@@ -891,6 +891,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mobil Site"
+          }
+        }
+      }
+    },
+    "Move Pointer" : {
+      "comment" : "Arrow Buttons setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmleci Taşı"
+          }
+        }
+      }
+    },
+    "Move the pointer a step, or hold to glide. In Scroll mode, jump a page" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmleci bir adım taşır, basılı tutunca kayarak ilerletir. Kaydırma modunda bir sayfa atlar"
           }
         }
       }
@@ -1476,6 +1497,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kaydırma Modu: kaydırmak için parmağınızı sürükleyin"
+          }
+        }
+      }
+    },
+    "Scroll Page" : {
+      "comment" : "Arrow Buttons setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfayı Kaydır"
           }
         }
       }

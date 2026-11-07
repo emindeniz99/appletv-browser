@@ -12,7 +12,9 @@
 //    • Play/Pause       open the menu
 //    • Hold Play/Pause  play the video under the pointer in the native player
 //    • Menu / Back      go back (or leave Scroll mode / return from the start page)
-//    • D-pad edges      page up / down / left / right
+//    • D-pad edges      move the pointer: a step per tap, gliding faster while held (Settings >
+//                       Arrow Buttons > Scroll Page jumps the page instead); in Scroll mode, and
+//                       with a keyboard's Page Up / Page Down, jump a page
 //
 
 import AVKit
@@ -81,6 +83,11 @@ final class BrowserViewController: UIViewController {
     /// The hover query waiting for the page; a new one starts only after it answers.
     private var hoverTask: Task<Void, Never>?
     private var consumedPresses = Set<UIPress.PressType>()
+    /// Arrow buttons held down while they move the pointer, when the hold began, and how far
+    /// the pointer has gone since (`PointerKeys`).
+    private var heldArrows = Set<UIPress.PressType>()
+    private var arrowHoldStart: CFTimeInterval = 0
+    private var arrowTravelled: Double = 0
 
     private lazy var selectTap: UITapGestureRecognizer = {
         let tap = UITapGestureRecognizer(target: self, action: #selector(handleSelectTap))
@@ -452,6 +459,7 @@ final class BrowserViewController: UIViewController {
         guard newMode != mode else { return }
         mode = newMode
         scrollVelocity = .zero
+        heldArrows.removeAll()
         UIView.animate(withDuration: 0.2) {
             self.cursor.alpha = newMode == .cursor ? 1 : 0
         }
@@ -510,11 +518,13 @@ final class BrowserViewController: UIViewController {
     }
 
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        for press in presses { heldArrows.remove(press.type) }
         if let press = presses.first, consumedPresses.remove(press.type) != nil { return }
         super.pressesEnded(presses, with: event)
     }
 
     override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        for press in presses { heldArrows.remove(press.type) }
         if let press = presses.first, consumedPresses.remove(press.type) != nil { return }
         super.pressesCancelled(presses, with: event)
     }
@@ -553,6 +563,12 @@ final class BrowserViewController: UIViewController {
             return false
         case .upArrow, .downArrow, .leftArrow, .rightArrow, .pageUp, .pageDown:
             guard !isStartPageVisible, let scrollView = tab.webView?.scrollView else { return false }
+            // Arrow buttons move the pointer while it shows (TV Bro style). Page Up and Page
+            // Down, and every arrow in Scroll mode, still jump the page.
+            if mode != .scroll, settings.arrowButtons == .movePointer, type != .pageUp, type != .pageDown {
+                beginArrowMove(type)
+                return true
+            }
             let page = scrollView.bounds.size
             let delta: CGPoint
             switch type {
@@ -568,6 +584,30 @@ final class BrowserViewController: UIViewController {
         default:
             return false
         }
+    }
+
+    /// An arrow press moves the pointer one step at once; held, `tick` glides it on. A second
+    /// arrow held with the first (a keyboard's diagonal) only turns the glide.
+    private func beginArrowMove(_ type: UIPress.PressType) {
+        let wasIdle = heldArrows.isEmpty
+        heldArrows.insert(type)
+        guard wasIdle else { return }
+        arrowHoldStart = CACurrentMediaTime()
+        arrowTravelled = PointerKeys.distance(heldFor: 0, scale: arrowScale)
+        moveCursor(along: arrowDirection, by: arrowTravelled)
+    }
+
+    /// Cursor Speed, with Normal (1.6) as 1.
+    private var arrowScale: Double { settings.cursorSpeed / 1.6 }
+
+    private var arrowDirection: CGVector {
+        PointerKeys.direction(
+            up: heldArrows.contains(.upArrow), down: heldArrows.contains(.downArrow),
+            left: heldArrows.contains(.leftArrow), right: heldArrows.contains(.rightArrow))
+    }
+
+    private func moveCursor(along direction: CGVector, by distance: Double) {
+        moveCursor(by: CGPoint(x: direction.dx * distance, y: direction.dy * distance))
     }
 
     // MARK: Remote input — touches
@@ -590,6 +630,12 @@ final class BrowserViewController: UIViewController {
         }
         let point = touch.location(in: view)
         let delta = CGPoint(x: point.x - last.x, y: point.y - last.y)
+        // A thumb on the clickpad's edge, pressing an arrow, must not also drag the pointer.
+        if !heldArrows.isEmpty {
+            lastTouchPoint = point
+            lastTouchTimestamp = touch.timestamp
+            return
+        }
         let dt = max(touch.timestamp - lastTouchTimestamp, 1.0 / 240.0)
         lastTouchPoint = point
         lastTouchTimestamp = touch.timestamp
@@ -696,8 +742,15 @@ final class BrowserViewController: UIViewController {
             scrollVelocity = CGPoint(x: scrollVelocity.x * decay, y: scrollVelocity.y * decay)
         }
 
+        // A held arrow glides the pointer on.
+        if !heldArrows.isEmpty, mode != .scroll {
+            let travelled = PointerKeys.distance(heldFor: link.timestamp - arrowHoldStart, scale: arrowScale)
+            moveCursor(along: arrowDirection, by: travelled - arrowTravelled)
+            arrowTravelled = travelled
+        }
+
         // Edge scrolling: push the pointer against an edge to scroll that way.
-        if mode == .cursor, isTouching, settings.edgeScrolling {
+        if mode == .cursor, isTouching || !heldArrows.isEmpty, settings.edgeScrolling {
             let margin: CGFloat = 70
             let bounds = view.bounds
             let p = cursor.hotspot
