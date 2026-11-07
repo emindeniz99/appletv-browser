@@ -158,7 +158,11 @@ needs a normal one (cookies that must survive, Continue Watching, the
 session); then close the tabs you opened and remove what the test left on
 the start page (Play/Pause on a Continue Watching card). Never close or
 change the owner's tabs or settings, and put back any setting a test
-changed. Take the `appletv` lock with `devlock` first: the owner may be
+changed. Hold the `appletv` lock for every TV step, through `devlock run
+appletv "<reason>" <ttl> -- <command>`: it waits while someone else holds
+the TV and runs nothing until it is free. A bare `devlock acquire` whose
+exit status is not checked once let an agent install its build and a test
+script while the owner was testing (2026-11-07). The owner may be
 watching. A branch build stays on the TV only while you test it: before
 you release the lock, install main again (a checkout of origin/main,
 `scripts/device/install.sh`), so the owner never ends up on an agent's
