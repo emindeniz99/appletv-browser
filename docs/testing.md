@@ -306,6 +306,13 @@ report every event to the server log, which is the surest check.
 
 Things that misled checks on 2026-11-07:
 
+- pyatv swipes reach the browsing surface (the pointer moves) but moved
+  no focus in a SwiftUI panel: in the Tabs grid neither a left nor an up
+  swipe did anything. Use `key:` steps to move focus there, and do not
+  read a swipe's silence in a panel as an app bug.
+- On a site's front page This Site's Go to is dimmed, so focus starts on
+  Fit to Width, not Go to; one `key:down` too many lands on a per-site
+  switch and `select` flips it. Screenshot before each `select` there.
 - `open?url=` with `--terminate-existing` twice left the TV on its home
   screen, with the app not in front. Take a screenshot before sending
   `select`: on the home screen it opens whatever app has focus.

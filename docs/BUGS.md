@@ -72,6 +72,11 @@ away from where the arrows put it.
   travel instead of 8 (`ArrowTouchGuard`, [`engine.md`](engine.md#moving-the-pointer)).
   Settings > Siri Remote > Touch Surface > Clicks Only stops touch moving
   the pointer at all.
+- On the Apple TV (2026-11-07, pyatv, `/heavy`): five `key:right` taps
+  moved the pointer about 90 points in a straight line; a 150-unit swipe
+  still moved it about 500 points; a 20-unit swipe sent right after
+  `key:down` moved nothing, and the same swipe a second later moved it
+  about 23 points.
 - pyatv cannot brush the surface the way a thumb does, so this stays open
   until the owner has run this on the TV:
   1. Open a page with small links close together (a news site's list).
