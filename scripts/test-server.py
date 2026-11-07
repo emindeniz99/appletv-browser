@@ -83,6 +83,7 @@ def index(handler, query):
             ("/find", "Find on Page: fixed text"),
             ("/next?to=/find", "A page that moves on by itself (session saving)"),
             ("/late-title", "A page that sets its title two seconds after it loaded (history titles)"),
+            ("/drag", "Drag mode: a range slider, a box moved by mouse handlers, a canvas to draw on"),
             ("/dblclick", "Clicks with detail, double clicks, and a link set on mousemove"),
             ("/late-button", "A button that appears under the resting pointer 3 s after the load (hover refresh)"),
             ("/frames", "A field and a button in a same-origin frame, and a button in a shadow root"),
@@ -149,6 +150,48 @@ def frame_inner(handler, query):
         "<script>document.getElementById('b').onclick = function() { fetch('/beacon?frame=click'); };"
         "document.getElementById('f').addEventListener('change', function(e) {"
         "fetch('/beacon?frame=input&v=' + encodeURIComponent(e.target.value)); });</script></body></html>"
+    )
+
+
+@route("/drag")
+def drag(handler, query):
+    # Three things to drag, each reporting to the server log (/beacon): a range slider, a box
+    # moved by mouse handlers (it starts under the pointer, in the middle of the screen), and a
+    # canvas that draws a stroke. The box and the canvas only move while buttons === 1, as real
+    # drag code checks.
+    return page(
+        "Drag",
+        '<input id=range type=range min=0 max=100 value=10 style="position:fixed; left:5%; top:28%; width:30%; height:40px">'
+        '<div id=box style="position:fixed; left:50%; top:50%; width:120px; height:120px; margin:-60px 0 0 -60px; '
+        'background:#4a90e2; cursor:grab; color:#fff; font-size:24px; display:flex; align-items:center; '
+        'justify-content:center; user-select:none">Box</div>'
+        '<canvas id=canvas width=300 height=180 style="position:fixed; right:2%; top:58%; border:3px solid #888; '
+        'background:#fafafa"></canvas>'
+        "<script>"
+        "function beacon(q) { fetch('/beacon?' + q); }"
+        "var range = document.getElementById('range');"
+        "range.addEventListener('input', function() { beacon('drag=range-input&v=' + range.value); });"
+        "range.addEventListener('change', function() { beacon('drag=range-change&v=' + range.value); });"
+        "var box = document.getElementById('box'), start = null, moves = 0;"
+        "box.addEventListener('mousedown', function(e) { start = {x: e.clientX, y: e.clientY, l: box.offsetLeft, "
+        "t: box.offsetTop}; moves = 0; beacon('drag=box-down'); });"
+        "document.addEventListener('mousemove', function(e) { if (!start || e.buttons !== 1) { return; } moves++;"
+        "box.style.left = (start.l + e.clientX - start.x + 60) + 'px'; box.style.top = (start.t + e.clientY - start.y + 60) + 'px'; });"
+        "document.addEventListener('mouseup', function(e) { if (!start) { return; } beacon('drag=box-up&dx=' + "
+        "Math.round(e.clientX - start.x) + '&dy=' + Math.round(e.clientY - start.y) + '&moves=' + moves); start = null; });"
+        "var canvas = document.getElementById('canvas'), ctx = canvas.getContext('2d'), drawing = false, points = 0;"
+        "ctx.lineWidth = 6; ctx.strokeStyle = '#d33';"
+        "canvas.addEventListener('mousedown', function(e) { drawing = true; points = 1; ctx.beginPath(); "
+        "ctx.moveTo(e.offsetX, e.offsetY); });"
+        "canvas.addEventListener('mousemove', function(e) { if (!drawing || e.buttons !== 1) { return; } points++; "
+        "ctx.lineTo(e.offsetX, e.offsetY); ctx.stroke(); });"
+        "document.addEventListener('mouseup', function() { if (drawing) { beacon('drag=canvas&points=' + points); } "
+        "drawing = false; });"
+        "</script>"
+        "<p style=\"margin-top:60%\">Expect: click and hold on the box, the slider or the canvas starts a drag "
+        "(\"Dragging — click to drop\"); moving drags it and a click drops it. The log shows "
+        "<code>drag=box-up</code> with the distance and moves, <code>drag=range-change</code> with the value, "
+        "and <code>drag=canvas</code> with the points drawn.</p>",
     )
 
 

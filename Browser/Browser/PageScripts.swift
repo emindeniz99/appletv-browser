@@ -387,6 +387,53 @@ enum PageScripts {
         """
     }
 
+    /// Drag mode: grabs what is under page point (x, y) with pointerdown and mousedown, if it is
+    /// something that is dragged (`PageFunctions.grabKind`), or anything with `force` (Double Click
+    /// mode's Drag). Returns the kind grabbed, "forced", or "" when nothing was grabbed. The grab
+    /// is kept on the client world's `window` for `dragStep`; run both there.
+    static func grabStart(x: Double, y: Double, force: Bool) -> String {
+        """
+        (function(x,y,force){
+          window.__wbGrab = null;
+          x -= window.scrollX;
+          y -= window.scrollY;
+          var hit = (\(PageFunctions.deepElement))(document, x, y);
+          if (!hit) { return ''; }
+          var el = hit.el, view = (el.ownerDocument && el.ownerDocument.defaultView) || window;
+          var kind = (\(PageFunctions.grabKind))(el, view);
+          if (!kind && !force) { return ''; }
+          if (kind === 'range') { el = el.closest('input[type=range]'); }
+          var g = {el: el, view: view, kind: kind, s: hit.s, ox: hit.ox, oy: hit.oy};
+          window.__wbGrab = g;
+          try { (\(PageFunctions.dragStep))(\(PageFunctions.rangeValue), g, 'down', el, hit.x, hit.y); } catch (err) {}
+          return kind || 'forced';
+        })(\(x),\(y),\(force ? "true" : "false"));
+        """
+    }
+
+    /// Moves the grab to page point (x, y) (`phase` "move"), or drops it there ("up"). The events
+    /// go to the element under the point when it is in the grabbed element's document, else to
+    /// the grabbed element; a range input always gets them. Returns "1", or "0" when the page no
+    /// longer holds a grab (it navigated, or the element went away).
+    static func dragStep(x: Double, y: Double, phase: String) -> String {
+        """
+        (function(x,y,phase){
+          var g = window.__wbGrab;
+          if (!g || !g.el || !g.el.isConnected) { window.__wbGrab = null; return '0'; }
+          x -= window.scrollX;
+          y -= window.scrollY;
+          var target = g.el;
+          if (g.kind !== 'range') {
+            var hit = (\(PageFunctions.deepElement))(document, x, y);
+            if (hit && hit.el.ownerDocument === g.el.ownerDocument) { target = hit.el; }
+          }
+          try { (\(PageFunctions.dragStep))(\(PageFunctions.rangeValue), g, phase, target, (x - g.ox) / g.s, (y - g.oy) / g.s); } catch (err) {}
+          if (phase === 'up') { window.__wbGrab = null; }
+          return '1';
+        })(\(x),\(y),\(JavaScript.stringLiteral(phase)));
+        """
+    }
+
     /// Presses Enter in the field the user last clicked (or the page's focused field, or the
     /// sign-in form's password field). Returns "submitted", "sent", or "none" without a field.
     static let sendEnter = """

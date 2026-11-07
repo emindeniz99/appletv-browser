@@ -319,3 +319,121 @@ func runPointerScript(_ script: String) throws -> JSValue {
         #expect(types == ["mouseover", "mousemove", "mousedown", "focus", "mouseup", "click"])
     }
 }
+
+/// Click-and-hold grabs what can be dragged and only that: anything else must keep switching to
+/// Scroll mode, as it always did.
+@Suite struct GrabKindTests {
+    private func kind(_ matches: [String], cursor: String = "auto") throws -> String {
+        let list = matches.map { "'\($0)'" }.joined(separator: ",")
+        return try runPointerScript(
+            """
+            (function(){
+              var hits = [\(list)];
+              var el = {closest: function(sel) {
+                return sel.split(',').some(function(s) { return hits.indexOf(s) >= 0; }) ? el : null; }};
+              var view = {getComputedStyle: function() { return {cursor: '\(cursor)'}; }};
+              return (\(PageFunctions.grabKind))(el, view);
+            })()
+            """
+        ).toString()
+    }
+
+    @Test("Sliders, draggable elements, canvases, maps and SVG are grabbed")
+    func grabbable() throws {
+        #expect(try kind(["input[type=range]"]) == "range")
+        #expect(try kind(["[role=slider]"]) == "slider")
+        #expect(try kind(["[draggable=true]"]) == "draggable")
+        #expect(try kind(["canvas"]) == "canvas")
+        #expect(try kind([".leaflet-container", "svg"]) == "map", "a map's own SVG is the map")
+        #expect(try kind(["svg"]) == "svg")
+        #expect(try kind([], cursor: "grab") == "cursor")
+        #expect(try kind([], cursor: "move") == "cursor")
+    }
+
+    @Test("Text, links and buttons are not grabbed")
+    func notGrabbable() throws {
+        #expect(try kind([]) == "")
+        #expect(try kind([], cursor: "pointer") == "")
+    }
+}
+
+/// A native range slider ignores untrusted mouse events, so a drag sets its value from where the
+/// pointer is, the way the slider itself would.
+@Suite struct RangeValueTests {
+    private func value(x: Double, min: String = "''", max: String = "''", step: String = "''") throws -> Double {
+        try runPointerScript(
+            """
+            (\(PageFunctions.rangeValue))({min: \(min), max: \(max), step: \(step),
+              getBoundingClientRect: function() { return {left: 100, width: 400}; }}, \(x))
+            """
+        ).toDouble()
+    }
+
+    @Test("The value follows the point along the slider, 0 to 100 by default")
+    func defaults() throws {
+        #expect(try value(x: 100) == 0)
+        #expect(try value(x: 300) == 50)
+        #expect(try value(x: 500) == 100)
+    }
+
+    @Test("Points past either end stop at the ends")
+    func clamped() throws {
+        #expect(try value(x: 20) == 0)
+        #expect(try value(x: 900) == 100)
+    }
+
+    @Test("min, max and step are honoured")
+    func range() throws {
+        #expect(try value(x: 300, min: "'10'", max: "'20'") == 15)
+        #expect(try value(x: 233, min: "'0'", max: "'10'", step: "'2'") == 4)
+        #expect(try value(x: 233, min: "'0'", max: "'10'", step: "'any'") == 3.325)
+    }
+}
+
+/// While dragging, the page must see the button held (`buttons` 1) on every move and released on
+/// the drop, or handlers that check `buttons` ignore the drag.
+@Suite struct DragStepTests {
+    @Test("Down and move carry the held button, up releases it")
+    func buttons() throws {
+        let sent = try runPointerScript(
+            """
+            (function(){
+              function Mouse(type, init) { this.type = type; this.init = init; }
+              function Pointer(type, init) { this.type = type; this.init = init; }
+              var el = element('CANVAS', {});
+              var g = {el: el, view: {MouseEvent: Mouse, PointerEvent: Pointer}, kind: 'canvas'};
+              var step = \(PageFunctions.dragStep), rv = \(PageFunctions.rangeValue);
+              step(rv, g, 'down', el, 10, 20);
+              step(rv, g, 'move', el, 15, 25);
+              step(rv, g, 'up', el, 15, 25);
+              return el.events.map(function(e) { return e.type + ':' + e.init.buttons + ':' + e.init.clientX; }).join(' ');
+            })()
+            """
+        ).toString()
+        #expect(
+            sent
+                == "pointerdown:1:10 mousedown:1:10 pointermove:1:15 mousemove:1:15 pointerup:0:15 mouseup:0:15")
+    }
+
+    @Test("A range input takes its value from the point, with input on change and change on release")
+    func range() throws {
+        let sent = try runPointerScript(
+            """
+            (function(){
+              function Mouse(type, init) { this.type = type; }
+              function Ev(type) { this.type = type; }
+              var el = element('INPUT', {value: '0', min: '', max: '', step: '',
+                getBoundingClientRect: function() { return {left: 0, width: 200}; }});
+              var g = {el: el, view: {MouseEvent: Mouse, Event: Ev}, kind: 'range'};
+              var step = \(PageFunctions.dragStep), rv = \(PageFunctions.rangeValue);
+              step(rv, g, 'down', el, 50, 5);
+              step(rv, g, 'move', el, 50, 5);
+              step(rv, g, 'move', el, 150, 5);
+              step(rv, g, 'up', el, 150, 5);
+              return el.value + ' ' + el.events.map(function(e) { return e.type; }).join(',');
+            })()
+            """
+        ).toString()
+        #expect(sent == "75 mousedown,input,mousemove,mousemove,input,mouseup,change")
+    }
+}

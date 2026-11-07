@@ -8,7 +8,10 @@
 //  Remote controls
 //    • Swipe            move the pointer (Cursor mode) or scroll (Scroll mode)
 //    • Click            click whatever is under the pointer
-//    • Click & hold     toggle Cursor / Scroll mode
+//    • Click & hold     on a slider, map, canvas or other draggable thing: grab it (Drag mode;
+//                       moves drag it, a click or Menu drops it); elsewhere toggle Cursor /
+//                       Scroll mode. Settings > Switch Modes With > Double Click: a double click
+//                       cycles Cursor → Scroll → Drag instead, and holding does nothing
 //    • Play/Pause       open the menu
 //    • Hold Play/Pause  play the video under the pointer in the native player
 //    • Menu / Back      go back (or leave Scroll mode / return from the start page)
@@ -25,11 +28,19 @@ import SwiftUI
 import UIKit
 
 enum InputMode {
-    case cursor, scroll
+    /// The pointer moves and clicks.
+    case cursor
+    /// Swipes scroll the page; the pointer is hidden.
+    case scroll
+    /// The pointer holds what it grabbed: moves drag it, a click drops it.
+    case drag
 
     var label: String {
-        self == .cursor
-            ? String(localized: "Cursor", comment: "Input mode") : String(localized: "Scroll", comment: "Input mode")
+        switch self {
+        case .cursor: String(localized: "Cursor", comment: "Input mode")
+        case .scroll: String(localized: "Scroll", comment: "Input mode")
+        case .drag: String(localized: "Drag", comment: "Input mode")
+        }
     }
 }
 
@@ -101,12 +112,23 @@ final class BrowserViewController: UIViewController {
     private var arrowHoldStart: CFTimeInterval = 0
     private var arrowTravelled: Double = 0
 
-    private lazy var selectTap: UITapGestureRecognizer = {
-        let tap = UITapGestureRecognizer(target: self, action: #selector(handleSelectTap))
+    private lazy var selectTap = makeSelectTap()
+
+    /// Double Click mode's mode switch; off with Click & Hold.
+    private lazy var selectDoubleTap: UITapGestureRecognizer = {
+        let tap = UITapGestureRecognizer(target: self, action: #selector(handleSelectDoubleTap))
         tap.allowedPressTypes = [NSNumber(value: UIPress.PressType.select.rawValue)]
         tap.allowedTouchTypes = []
+        tap.numberOfTapsRequired = 2
         return tap
     }()
+
+    /// The tab that holds the grab in Drag mode, and its address when the grab began.
+    private weak var grabTab: BrowserTab?
+    private var grabURL: URL?
+    /// A drag move waits for the one before it; the newest position goes next.
+    private var isDragStepInFlight = false
+    private var hasPendingDragStep = false
 
     private lazy var selectHold: UILongPressGestureRecognizer = {
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(handleSelectHold(_:)))
@@ -197,9 +219,13 @@ final class BrowserViewController: UIViewController {
             stoppedNotice.heightAnchor.constraint(equalToConstant: 160),
         ])
 
-        selectTap.require(toFail: selectHold)
         surface.addGestureRecognizer(selectTap)
         surface.addGestureRecognizer(selectHold)
+        surface.addGestureRecognizer(selectDoubleTap)
+        observe(
+            { [settings] in settings.modeSwitch }, skipFirst: true,
+            onChange: { [weak self] _ in self?.applyModeSwitch() })
+        applyModeSwitch()
         playPauseTap.require(toFail: playPauseHold)
         view.addGestureRecognizer(playPauseTap)
         view.addGestureRecognizer(playPauseHold)
@@ -318,6 +344,7 @@ final class BrowserViewController: UIViewController {
     }
 
     private func applicationDidEnterBackground() {
+        cancelGrab()
         tabManager.saveSession()
         library.saveNow()
         // tvOS may empty WebKit's files while the app is away; the Keychain copy is what stays.
@@ -350,6 +377,7 @@ final class BrowserViewController: UIViewController {
         guard let tab = currentTab else { return }
         if observedTab !== tab {
             observedTab = tab
+            cancelGrab()
             inPageVideoTab?.webView?.reachesScreenEdges = false
             inPageVideoTab = nil
             tabObservation?.cancel()
@@ -402,11 +430,15 @@ final class BrowserViewController: UIViewController {
             url: tab.url, isPrivate: tab.isPrivate, isLoading: tab.isLoading, blocked: tab.blockedCount,
             mode: mode.label)
         surface.accessibilityLabel = hud.accessibilityLabel
-        surface.accessibilityHint =
-            mode == .cursor
-            ? String(
+        switch mode {
+        case .cursor:
+            surface.accessibilityHint = String(
                 localized: "Swipe to move the pointer, click to open what it points at. Play/Pause opens the menu.")
-            : String(localized: "Swipe to scroll the page. Click to return to the pointer.")
+        case .scroll:
+            surface.accessibilityHint = String(localized: "Swipe to scroll the page. Click to return to the pointer.")
+        case .drag:
+            surface.accessibilityHint = String(localized: "Swipe to drag what the pointer holds. Click to drop it.")
+        }
         let key = "\(tab.url?.host ?? "")|\(tab.isLoading)|\(mode)"
         if key != lastHUDKey, !isStartPageVisible {
             lastHUDKey = key
@@ -462,7 +494,8 @@ final class BrowserViewController: UIViewController {
             cursor.isHidden = mode == .scroll
         }
         selectTap.isEnabled = !visible
-        selectHold.isEnabled = !visible
+        selectHold.isEnabled = !visible && settings.modeSwitch == .clickAndHold
+        selectDoubleTap.isEnabled = !visible && settings.modeSwitch == .doubleClick
         setNeedsFocusUpdate()
         updateFocusIfNeeded()
     }
@@ -475,24 +508,131 @@ final class BrowserViewController: UIViewController {
         scrollVelocity = .zero
         heldArrows.removeAll()
         UIView.animate(withDuration: 0.2) {
-            self.cursor.alpha = newMode == .cursor ? 1 : 0
+            self.cursor.alpha = newMode == .scroll ? 0 : 1
         }
         cursor.isHidden = isStartPageVisible
+        cursor.isGrabbing = newMode == .drag
         if announce {
-            toast.show(
-                newMode == .cursor
-                    ? String(localized: "Cursor Mode") : String(localized: "Scroll Mode — swipe to scroll"))
+            switch newMode {
+            case .cursor: toast.show(String(localized: "Cursor Mode"))
+            case .scroll: toast.show(String(localized: "Scroll Mode — swipe to scroll"))
+            case .drag: toast.show(String(localized: "Dragging — click to drop"), duration: 2.4)
+            }
         }
+        if newMode == .cursor { hoverNeedsCheck = true }
         syncContent()
+    }
+
+    /// A tap recognizer for Select. In Double Click mode it waits until a second tap is ruled
+    /// out, so the double tap can switch modes; with Click & Hold it waits only for the hold.
+    private func makeSelectTap() -> UITapGestureRecognizer {
+        let tap = UITapGestureRecognizer(target: self, action: #selector(handleSelectTap))
+        tap.allowedPressTypes = [NSNumber(value: UIPress.PressType.select.rawValue)]
+        tap.allowedTouchTypes = []
+        if settings.modeSwitch == .doubleClick {
+            tap.require(toFail: selectDoubleTap)
+        } else {
+            tap.require(toFail: selectHold)
+        }
+        return tap
+    }
+
+    /// Settings > Switch Modes With changed (or the app started): a new tap recognizer with the
+    /// matching wait, and only the matching mode gesture on.
+    private func applyModeSwitch() {
+        let enabled = selectTap.isEnabled
+        surface.removeGestureRecognizer(selectTap)
+        selectTap = makeSelectTap()
+        selectTap.isEnabled = enabled
+        surface.addGestureRecognizer(selectTap)
+        selectHold.isEnabled = !isStartPageVisible && settings.modeSwitch == .clickAndHold
+        selectDoubleTap.isEnabled = !isStartPageVisible && settings.modeSwitch == .doubleClick
+        clickCounter.reset()
+    }
+
+    // MARK: Drag mode
+
+    /// Grabs what is under the pointer and enters Drag mode. Without `force`, only something that
+    /// is dragged is grabbed (`PageFunctions.grabKind`), and anything else calls `otherwise`.
+    private func beginGrab(force: Bool, otherwise: @escaping () -> Void) {
+        guard let tab = currentTab, let webView = tab.webView, !isStartPageVisible else { return }
+        let point = pagePoint(for: cursor.hotspot, in: webView)
+        Task {
+            let kind = await tab.evaluateIsolated(
+                PageScripts.grabStart(x: Double(point.x), y: Double(point.y), force: force))
+            guard let kind, !kind.isEmpty else {
+                if tab === currentTab, presentedViewController == nil { otherwise() }
+                return
+            }
+            guard tab === currentTab, presentedViewController == nil, mode != .drag else {
+                // Too late: let go of it again.
+                tab.runIsolated(PageScripts.dragStep(x: Double(point.x), y: Double(point.y), phase: "up"))
+                return
+            }
+            grabTab = tab
+            grabURL = tab.url
+            setMode(.drag)
+        }
+    }
+
+    /// Sends the pointer's position to the grab; a move waits for the one before it.
+    private func stepGrab() {
+        guard mode == .drag, let tab = grabTab, let webView = tab.webView else { return }
+        guard !isDragStepInFlight else {
+            hasPendingDragStep = true
+            return
+        }
+        isDragStepInFlight = true
+        let point = pagePoint(for: cursor.hotspot, in: webView)
+        Task {
+            let held = await tab.evaluateIsolated(
+                PageScripts.dragStep(x: Double(point.x), y: Double(point.y), phase: "move"))
+            isDragStepInFlight = false
+            // The page let go (it navigated, or the element went away).
+            if held != "1", mode == .drag, tab === grabTab {
+                grabTab = nil
+                setMode(.cursor, announce: false)
+                return
+            }
+            if hasPendingDragStep {
+                hasPendingDragStep = false
+                stepGrab()
+            }
+        }
+    }
+
+    /// Drops the grab where the pointer is (pointerup, mouseup) and goes back to Cursor mode.
+    private func endGrab(announce: Bool = false) {
+        guard mode == .drag else { return }
+        if let tab = grabTab, let webView = tab.webView {
+            let point = pagePoint(for: cursor.hotspot, in: webView)
+            tab.runIsolated(PageScripts.dragStep(x: Double(point.x), y: Double(point.y), phase: "up"))
+        }
+        grabTab = nil
+        grabURL = nil
+        hasPendingDragStep = false
+        setMode(.cursor, announce: announce)
+    }
+
+    /// Navigation, a tab switch, the menu or the app going away ends a drag cleanly.
+    private func cancelGrab() {
+        endGrab()
     }
 
     // MARK: Remote input — presses
 
     @objc private func handleSelectTap() {
         guard !isStartPageVisible else { return }
-        if mode == .scroll {
+        switch mode {
+        case .scroll:
             setMode(.cursor)
             return
+        case .drag:
+            pointerFreeze.release()
+            endGrab()
+            return
+        case .cursor:
+            break
         }
         if let tab = currentTab, tab.isPageStopped {
             tab.reload()
@@ -504,10 +644,29 @@ final class BrowserViewController: UIViewController {
     @objc private func handleSelectHold(_ gesture: UILongPressGestureRecognizer) {
         guard gesture.state == .began, !isStartPageVisible else { return }
         pointerFreeze.release()
-        setMode(mode == .cursor ? .scroll : .cursor)
+        switch mode {
+        case .cursor: beginGrab(force: false) { [weak self] in self?.setMode(.scroll) }
+        case .scroll: setMode(.cursor)
+        case .drag: endGrab()
+        }
+    }
+
+    /// Double Click mode: Cursor, then Scroll, then Drag (whatever is under the pointer), then
+    /// Cursor again. The double click is the mode switch, so the page gets no click from it.
+    @objc private func handleSelectDoubleTap() {
+        guard !isStartPageVisible else { return }
+        pointerFreeze.release()
+        switch mode {
+        case .cursor: setMode(.scroll)
+        case .scroll:
+            setMode(.cursor, announce: false)
+            beginGrab(force: true) { [weak self] in self?.toast.show(String(localized: "Cursor Mode")) }
+        case .drag: endGrab(announce: true)
+        }
     }
 
     @objc private func handlePlayPause() {
+        cancelGrab()
         if presentedViewController == nil { presentMenu() }
     }
 
@@ -516,6 +675,7 @@ final class BrowserViewController: UIViewController {
         guard gesture.state == .began, presentedViewController == nil, !isStartPageVisible,
             let tab = currentTab, let webView = tab.webView
         else { return }
+        cancelGrab()
         let point = mode == .cursor ? pagePoint(for: cursor.hotspot, in: webView) : nil
         playPageVideo(in: tab, at: point)
     }
@@ -568,6 +728,10 @@ final class BrowserViewController: UIViewController {
                 setMode(.cursor)
                 return true
             }
+            if mode == .drag {
+                endGrab()
+                return true
+            }
             if tab.canGoBack || tab.webView?.canGoBack == true {
                 tab.goBack()
                 return true
@@ -616,12 +780,12 @@ final class BrowserViewController: UIViewController {
         }
     }
 
-    /// An arrow press moves the pointer one step at once; held, `tick` glides it on. A second
-    /// arrow held with the first (a keyboard's diagonal) only turns the glide.
+    /// An arrow press moves the pointer one step at once; held, `tick` glides it on. Every new
+    /// press starts over from a step, even while another arrow is still held (a keyboard's
+    /// diagonal, or a release that arrives late): on the TV, taps that followed a held arrow
+    /// otherwise went on at the held arrow's full speed.
     private func beginArrowMove(_ type: UIPress.PressType) {
-        let wasIdle = heldArrows.isEmpty
         heldArrows.insert(type)
-        guard wasIdle else { return }
         arrowHoldStart = CACurrentMediaTime()
         arrowTravelled = PointerKeys.distance(heldFor: 0, scale: arrowScale)
         moveCursor(along: arrowDirection, by: arrowTravelled)
@@ -674,7 +838,7 @@ final class BrowserViewController: UIViewController {
         lastMoveTime = CACurrentMediaTime()
 
         switch mode {
-        case .cursor:
+        case .cursor, .drag:
             let move = touchPointer.move(
                 dx: Double(delta.x), dy: Double(delta.y), dt: dt, multiplier: settings.cursorSpeed)
             if move != .zero { moveCursor(by: CGPoint(x: move.dx, y: move.dy)) }
@@ -722,6 +886,7 @@ final class BrowserViewController: UIViewController {
         cursor.hotspot = point
         hoverNeedsCheck = true
         lastPointerMove = CACurrentMediaTime()
+        if mode == .drag { stepGrab() }
         if delta != .zero { lastPointerHeading = CGVector(dx: delta.x, dy: delta.y) }
         hasLookedForSnap = false
         snapTask?.cancel()
@@ -789,7 +954,7 @@ final class BrowserViewController: UIViewController {
         }
 
         // Edge scrolling: push the pointer against an edge to scroll that way.
-        if mode == .cursor, isTouching || !heldArrows.isEmpty, settings.edgeScrolling {
+        if mode != .scroll, isTouching || !heldArrows.isEmpty, settings.edgeScrolling {
             let margin: CGFloat = 70
             let bounds = view.bounds
             let p = cursor.hotspot
@@ -799,7 +964,11 @@ final class BrowserViewController: UIViewController {
             if p.y > bounds.maxY - margin { delta.y = maxSpeed * (1 - (bounds.maxY - p.y) / margin) * dt }
             if p.x < bounds.minX + margin { delta.x = -maxSpeed * (1 - (p.x - bounds.minX) / margin) * dt }
             if p.x > bounds.maxX - margin { delta.x = maxSpeed * (1 - (bounds.maxX - p.x) / margin) * dt }
-            if delta != .zero { scroll(by: delta, animated: false) }
+            if delta != .zero {
+                scroll(by: delta, animated: false)
+                // The page moved under a held grab.
+                if mode == .drag { stepGrab() }
+            }
         }
 
         // Snap to Links, once the pointer has come to rest after the user moved it.
@@ -890,7 +1059,10 @@ final class BrowserViewController: UIViewController {
         cursor.pulse()
         tab.noteUserClick()
         let point = pagePoint(for: cursor.hotspot, in: webView)
-        let detail = clickCounter.register(at: CACurrentMediaTime(), point: cursor.hotspot)
+        // In Double Click mode a double click switches modes, so the page never gets one.
+        let detail =
+            settings.modeSwitch == .doubleClick
+            ? 1 : clickCounter.register(at: CACurrentMediaTime(), point: cursor.hotspot)
         isClickInFlight = true
         Task {
             let json = await tab.evaluateIsolated(
@@ -1210,7 +1382,7 @@ final class BrowserViewController: UIViewController {
             tab.applyZoom(1.0)
             toast.show(String(localized: "Zoom \(Int((tab.zoom * 100).rounded()))%"))
         case .toggleMode:
-            setMode(mode == .cursor ? .scroll : .cursor)
+            if mode == .drag { endGrab() } else { setMode(mode == .cursor ? .scroll : .cursor) }
         case .toggleDesktop:
             settings.userAgentMode = settings.userAgentMode == .desktop ? .iPad : .desktop
         case .newPrivateTab:
@@ -1450,6 +1622,8 @@ extension BrowserViewController: BrowserTabDelegate {
         // A background tab that was loading when it fell past the live-engine limit can go now.
         if !tab.isLoading, tab !== currentTab { tabManager.suspendSurplusEngines() }
         guard tab === currentTab else { return }
+        // A drag ends when its page navigates away.
+        if mode == .drag, tab === grabTab, tab.url != grabURL { cancelGrab() }
         // The page under the pointer may have changed, so refresh its hover state.
         hoverNeedsCheck = true
         syncContent()

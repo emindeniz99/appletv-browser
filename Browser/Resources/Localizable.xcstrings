@@ -370,6 +370,7 @@
       }
     },
     "Click & Hold" : {
+      "comment" : "Switch Modes With setting",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -611,6 +612,38 @@
         }
       }
     },
+    "Double Click" : {
+      "comment" : "Switch Modes With setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çift Tıklama"
+          }
+        }
+      }
+    },
+    "Drag" : {
+      "comment" : "Input mode",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sürükleme"
+          }
+        }
+      }
+    },
+    "Dragging — click to drop" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sürükleniyor — bırakmak için tıklayın"
+          }
+        }
+      }
+    },
     "Emerald" : {
       "comment" : "Accent color name",
       "localizations" : {
@@ -789,6 +822,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Günaydın"
+          }
+        }
+      }
+    },
+    "Grab a slider, map or canvas to drag it; a click drops it. Elsewhere, switch to Scroll mode" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydırıcıyı, haritayı veya tuvali tutup sürükler; tıklayınca bırakır. Başka yerde Kaydırma moduna geçer"
           }
         }
       }
@@ -1830,6 +1873,16 @@
         }
       }
     },
+    "Swipe to drag what the pointer holds. Click to drop it." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmlecin tuttuğunu sürüklemek için kaydırın. Bırakmak için tıklayın."
+          }
+        }
+      }
+    },
     "Swipe to move the pointer, click to open what it points at. Play/Pause opens the menu." : {
       "localizations" : {
         "tr" : {
@@ -1850,12 +1903,12 @@
         }
       }
     },
-    "Switch between Cursor and Scroll mode" : {
+    "Switch Modes With" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "İmleç ve Kaydırma modu arasında geçer"
+            "value" : "Mod Geçişi"
           }
         }
       }

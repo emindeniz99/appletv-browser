@@ -40,6 +40,8 @@ final class BrowserSettings {
     /// What the clickpad's edges and a keyboard's arrow keys do while the pointer shows.
     /// Snap to Links: a pointer coming to rest beside something clickable eases onto it.
     var snapToLinks: Bool { didSet { defaults.set(snapToLinks, forKey: Keys.snapToLinks) } }
+    /// What switches between Cursor, Scroll and Drag mode.
+    var modeSwitch: ModeSwitch { didSet { defaults.set(modeSwitch.rawValue, forKey: Keys.modeSwitch) } }
     var arrowButtons: ArrowButtons { didSet { defaults.set(arrowButtons.rawValue, forKey: Keys.arrowButtons) } }
     var defaultZoom: Double { didSet { defaults.set(defaultZoom, forKey: Keys.defaultZoom) } }
     var showHints: Bool { didSet { defaults.set(showHints, forKey: Keys.showHints) } }
@@ -69,6 +71,7 @@ final class BrowserSettings {
         static let edgeScrolling = "settings.edgeScrolling"
         static let arrowButtons = "settings.arrowButtons"
         static let snapToLinks = "settings.snapToLinks"
+        static let modeSwitch = "settings.modeSwitch"
         static let defaultZoom = "settings.defaultZoom"
         static let showHints = "settings.showHints"
         static let darkPages = "settings.darkPages"
@@ -95,6 +98,7 @@ final class BrowserSettings {
             Keys.edgeScrolling: true,
             Keys.arrowButtons: ArrowButtons.movePointer.rawValue,
             Keys.snapToLinks: true,
+            Keys.modeSwitch: ModeSwitch.clickAndHold.rawValue,
             Keys.defaultZoom: 1.0,
             Keys.showHints: true,
             Keys.darkPages: false,
@@ -113,6 +117,7 @@ final class BrowserSettings {
         scrollSpeed = defaults.double(forKey: Keys.scrollSpeed)
         edgeScrolling = defaults.bool(forKey: Keys.edgeScrolling)
         snapToLinks = defaults.bool(forKey: Keys.snapToLinks)
+        modeSwitch = ModeSwitch(rawValue: defaults.string(forKey: Keys.modeSwitch) ?? "") ?? .clickAndHold
         arrowButtons = ArrowButtons(rawValue: defaults.string(forKey: Keys.arrowButtons) ?? "") ?? .movePointer
         defaultZoom = defaults.double(forKey: Keys.defaultZoom)
         showHints = defaults.bool(forKey: Keys.showHints)
@@ -166,6 +171,22 @@ enum ArrowButtons: String, CaseIterable {
         switch self {
         case .movePointer: String(localized: "Move Pointer", comment: "Arrow Buttons setting")
         case .scrollPage: String(localized: "Scroll Page", comment: "Arrow Buttons setting")
+        }
+    }
+}
+
+/// What switches the pointer's modes.
+enum ModeSwitch: String, CaseIterable {
+    /// Click & hold grabs what can be dragged (Drag mode), or else toggles Cursor and Scroll mode.
+    case clickAndHold
+    /// A double click cycles Cursor, Scroll and Drag; holding Select does nothing. Every single
+    /// click then waits a moment, in case a second one follows.
+    case doubleClick
+
+    var localizedName: String {
+        switch self {
+        case .clickAndHold: String(localized: "Click & Hold", comment: "Switch Modes With setting")
+        case .doubleClick: String(localized: "Double Click", comment: "Switch Modes With setting")
         }
     }
 }

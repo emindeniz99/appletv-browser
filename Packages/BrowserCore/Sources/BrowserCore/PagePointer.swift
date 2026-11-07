@@ -147,4 +147,77 @@ extension PageFunctions {
           if (detail === 2) { mouse('dblclick', 0, 2); }
         }
         """
+
+    /// `function(element, view) -> string`: what kind of thing a click-and-hold on `element` can
+    /// grab, or '' for none (then the hold switches to Scroll mode). Listeners cannot be read from
+    /// a page, so it goes by what is usually dragged: a range input, a `role=slider`, a
+    /// `draggable=true` element, a canvas, a map container (Leaflet, Google Maps, Mapbox,
+    /// OpenLayers), an SVG, or anything whose cursor is `grab`, `grabbing` or `move`.
+    public static let grabKind = """
+        function(el, view) {
+          if (!el || !el.closest) { return ''; }
+          if (el.closest('input[type=range]')) { return 'range'; }
+          if (el.closest('[role=slider]')) { return 'slider'; }
+          if (el.closest('[draggable=true]')) { return 'draggable'; }
+          if (el.closest('canvas')) { return 'canvas'; }
+          if (el.closest('.leaflet-container,.gm-style,.mapboxgl-canvas,.mapboxgl-map,.ol-viewport')) { return 'map'; }
+          if (el.closest('svg')) { return 'svg'; }
+          try {
+            var cursor = view.getComputedStyle(el).cursor;
+            if (cursor === 'grab' || cursor === 'grabbing' || cursor === 'move') { return 'cursor'; }
+          } catch (err) {}
+          return '';
+        }
+        """
+
+    /// `function(input, x) -> number`: the value of range input `input` for viewport x `x` of its
+    /// frame: where x falls along the input's box, between its `min` (0 by default) and `max`
+    /// (100), on its `step` (1; `any` for none), as the browser's own slider would set it.
+    public static let rangeValue = """
+        function(input, x) {
+          var r = input.getBoundingClientRect();
+          var min = parseFloat(input.min), max = parseFloat(input.max);
+          if (isNaN(min)) { min = 0; }
+          if (isNaN(max)) { max = 100; }
+          if (max < min) { max = min; }
+          var f = r.width > 0 ? (x - r.left) / r.width : 0;
+          f = Math.max(0, Math.min(1, f));
+          var v = min + f * (max - min);
+          var step = String(input.step).toLowerCase() === 'any' ? 0 : parseFloat(input.step);
+          if (isNaN(step)) { step = 1; }
+          if (step > 0) { v = min + Math.round((v - min) / step) * step; }
+          return Math.max(min, Math.min(max, v));
+        }
+        """
+
+    /// `function(rangeValue, grab, phase, target, x, y)`: one step of a drag (`down`, `move` or
+    /// `up`) at viewport point (x, y) of the grabbed element's frame. `grab` is `{el, view, kind}`.
+    /// It sends pointerdown and mousedown, pointermove and mousemove, or pointerup and mouseup to
+    /// `target`, with `buttons` 1 while the button is held and 0 on release. A range input also
+    /// gets its value from the point (`rangeValue`), with an `input` event, and `change` on
+    /// release: untrusted mouse events do not move a native slider.
+    public static let dragStep = """
+        function(rangeValue, g, phase, target, x, y) {
+          var view = g.view || window;
+          var Mouse = view.MouseEvent || MouseEvent;
+          var Pointer = view.PointerEvent || (typeof PointerEvent !== 'undefined' ? PointerEvent : null);
+          var buttons = phase === 'up' ? 0 : 1;
+          var init = {bubbles: true, cancelable: true, composed: true, view: view, clientX: x, clientY: y, screenX: x,
+                      screenY: y, button: 0, buttons: buttons, detail: phase === 'move' ? 0 : 1, pointerId: 1,
+                      pointerType: 'mouse', isPrimary: true, width: 1, height: 1, pressure: buttons ? 0.5 : 0};
+          var names = phase === 'down' ? ['pointerdown', 'mousedown'] : phase === 'up' ? ['pointerup', 'mouseup'] : ['pointermove', 'mousemove'];
+          if (Pointer) { target.dispatchEvent(new Pointer(names[0], init)); }
+          target.dispatchEvent(new Mouse(names[1], init));
+          if (g.kind === 'range') {
+            var el = g.el, value = String(rangeValue(el, x));
+            if (String(el.value) !== value) {
+              var proto = view.HTMLInputElement && view.HTMLInputElement.prototype;
+              var setter = proto && Object.getOwnPropertyDescriptor(proto, 'value');
+              if (setter && setter.set) { setter.set.call(el, value); } else { el.value = value; }
+              el.dispatchEvent(new (view.Event || Event)('input', {bubbles: true}));
+            }
+            if (phase === 'up') { el.dispatchEvent(new (view.Event || Event)('change', {bubbles: true})); }
+          }
+        }
+        """
 }

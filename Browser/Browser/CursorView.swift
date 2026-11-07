@@ -15,12 +15,27 @@ final class CursorView: UIView {
 
     private let disc = UIView()
     private let ring = UIView()
+    /// Four arrows on the disc while something is grabbed (Drag mode).
+    private let grabIcon = UIImageView(
+        image: UIImage(
+            systemName: "arrow.up.and.down.and.arrow.left.and.right",
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .bold)))
 
     /// The theme's accent, used for the hover ring and tint.
     var accentColor: UIColor = .systemBlue {
         didSet {
             ring.layer.borderColor = accentColor.cgColor
             applyState()
+        }
+    }
+
+    /// Drag mode: the pointer holds what it grabbed.
+    var isGrabbing = false {
+        didSet {
+            guard oldValue != isGrabbing else { return }
+            UIView.animate(withDuration: 0.18, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+                self.applyState()
+            }
         }
     }
 
@@ -55,6 +70,10 @@ final class CursorView: UIView {
         disc.layer.shadowRadius = 8
         disc.layer.shadowOffset = CGSize(width: 0, height: 3)
         addSubview(disc)
+        grabIcon.tintColor = .white
+        grabIcon.center = CGPoint(x: disc.bounds.midX, y: disc.bounds.midY)
+        grabIcon.alpha = 0
+        disc.addSubview(grabIcon)
         applyState()
     }
 
@@ -83,7 +102,13 @@ final class CursorView: UIView {
     }
 
     private func applyState() {
-        if isHoveringInteractive {
+        grabIcon.alpha = isGrabbing ? 1 : 0
+        if isGrabbing {
+            disc.transform = CGAffineTransform(scaleX: 1.4, y: 1.4)
+            disc.backgroundColor = accentColor.withAlphaComponent(0.9)
+            ring.alpha = 0.9
+            ring.transform = .identity
+        } else if isHoveringInteractive {
             disc.transform = CGAffineTransform(scaleX: 1.35, y: 1.35)
             disc.backgroundColor = accentColor.withAlphaComponent(0.55)
             ring.alpha = 0.9

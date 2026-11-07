@@ -105,6 +105,9 @@ struct SettingsView: View {
                         choices: ArrowButtons.allCases.map { ($0.localizedName, $0) })
                     Toggle("Scroll at Screen Edges", isOn: $settings.edgeScrolling)
                     Toggle("Snap to Links", isOn: $settings.snapToLinks)
+                    ChoiceRow(
+                        "Switch Modes With", selection: $settings.modeSwitch,
+                        choices: ModeSwitch.allCases.map { ($0.localizedName, $0) })
                     Button("Remote Controls Guide", action: onShowControls)
                 }
 
@@ -255,7 +258,10 @@ struct ControlsGuideView: View {
     private let rows: [(String, LocalizedStringKey, LocalizedStringKey)] = [
         ("hand.draw.fill", "Swipe", "Move the pointer — or scroll the page in Scroll mode"),
         ("hand.tap.fill", "Click", "Click links, buttons and text fields under the pointer"),
-        ("hand.point.up.left.fill", "Click & Hold", "Switch between Cursor and Scroll mode"),
+        (
+            "hand.point.up.left.fill", "Click & Hold",
+            "Grab a slider, map or canvas to drag it; a click drops it. Elsewhere, switch to Scroll mode"
+        ),
         ("playpause.fill", "Play / Pause", "Open the menu: address bar, tabs, favorites & tools"),
         ("play.rectangle.fill", "Hold Play / Pause", "Play the video under the pointer full screen"),
         ("arrow.uturn.backward", "Back / Menu", "Go back a page. On the start page, return to your page"),
