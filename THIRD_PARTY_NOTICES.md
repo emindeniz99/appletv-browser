@@ -44,6 +44,7 @@ would require offering its whole source under the GPL.
 | AdGuard Scriptlets 2.5.1, <https://github.com/AdguardTeam/Scriptlets> | `Browser/Resources/AdGuard/scriptlets` (licence next to it) | GNU General Public License v3.0 |
 | AdGuard Extended CSS 2.3.0, <https://github.com/AdguardTeam/ExtendedCss> | `Browser/Resources/AdGuard/extended-css` (licence next to it) | GNU General Public License v3.0 |
 | DuckDuckGo autoconsent 17.2.0 (`autoconsent.playwright.js` and `compact-rules.json`), Duck Duck Go, Inc., <https://github.com/duckduckgo/autoconsent> | `Browser/Resources/Autoconsent` (licence next to it), unchanged | Mozilla Public License 2.0 |
+| ClearURLs rules (`data.min.json`) at `c080ff4`, Kevin Röbert and the ClearURLs contributors, <https://gitlab.com/ClearURLs/rules> | `Browser/Resources/ClearURLs` (licence next to it), unchanged | GNU Lesser General Public License v3.0 |
 | PunycodeSwift 3.0.0, Gumob, <https://github.com/gumob/PunycodeSwift> | SwiftPM | MIT |
 | swift-psl 1.1.193, Andrey Meshkov, <https://github.com/ameshkov/swift-psl> | SwiftPM | MIT; its data is the Public Suffix List, Mozilla Public License 2.0 (<https://publicsuffix.org/>) |
 

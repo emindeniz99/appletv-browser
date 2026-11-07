@@ -19,6 +19,8 @@ struct SiteSettingsView: View {
 
     @State private var answersBanners: Bool
     private let initialAnswersBanners: Bool
+    @State private var removesParameters: Bool
+    private let initialRemovesParameters: Bool
 
     init(site: String, url: URL, dismiss: @escaping (_ changed: Bool) -> Void) {
         self.site = site
@@ -27,6 +29,9 @@ struct SiteSettingsView: View {
         let banners = !CookieBanners.offSites.isOff(for: url)
         _answersBanners = State(initialValue: banners)
         initialAnswersBanners = banners
+        let parameters = !TrackingParameterRemoval.keptSites.isOff(for: url)
+        _removesParameters = State(initialValue: parameters)
+        initialRemovesParameters = parameters
     }
 
     var body: some View {
@@ -43,12 +48,20 @@ struct SiteSettingsView: View {
                         Text("Answer Cookie Banners is off in Settings.")
                     }
                 }
+                Section {
+                    Toggle("Remove Tracking Parameters", isOn: $removesParameters)
+                        .onChange(of: removesParameters) { _, on in TrackingParameterRemoval.setRemoving(on, for: url) }
+                } footer: {
+                    Text(
+                        "Takes utm_, fbclid, gclid and other tracking parameters out of this site's addresses before they load. Turn it off if the site's links stop working."
+                    )
+                }
             }
             .frame(maxWidth: 1100)
         }
     }
 
     private func close() {
-        dismiss(answersBanners != initialAnswersBanners)
+        dismiss(answersBanners != initialAnswersBanners || removesParameters != initialRemovesParameters)
     }
 }

@@ -21,6 +21,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         ContentBlocker.isEnabled = settings.blockAds
         BlocklistLibrary.shared.start()
         CookieBanners.prepare()
+        TrackingParameterRemoval.prepare()
         TopShelfPublisher.shared.start(library: LibraryStore.shared)
         // The window and URL opening live in SceneDelegate.
         return true

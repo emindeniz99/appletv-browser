@@ -86,6 +86,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         self.isPrivate = isPrivate
         self.zoom = BrowserSettings.shared.defaultZoom
         super.init()
+        // A new tab's page (a link opened in a new tab, a deep link) loads without its tracking
+        // parameters, as `load(_:)` does.
+        let url = url.map(TrackingParameterRemoval.cleaned)
         self.url = url
         self.title = title
         self.pendingURL = url
@@ -198,7 +201,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     // MARK: Navigation
 
+    /// Loads `url` without its tracking parameters (`TrackingParameterRemoval`).
     func load(_ url: URL) {
+        let url = TrackingParameterRemoval.cleaned(url)
         httpFallback = nil
         lastError = nil
         isPageStopped = false
@@ -439,6 +444,15 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     ) -> Bool {
         guard let target = request.url else { return true }
         guard NavigationPolicy.allows(target) else { return false }
+        // A link the user clicked opens without its tracking parameters. Only clicks: a redirect
+        // or a script that put them back would otherwise go round in a loop.
+        if destination == .mainFrame, kind == .linkActivated, request.httpMethod ?? "GET" == "GET" {
+            let cleaned = TrackingParameterRemoval.cleaned(target)
+            if cleaned != target {
+                DispatchQueue.main.async { [weak self] in self?.load(cleaned) }
+                return false
+            }
+        }
         // A new window: WebKit asks for a web view next, and that request becomes a tab (or is
         // blocked). This tab's address and user agent stay as they are.
         if destination == .newWindow { return true }

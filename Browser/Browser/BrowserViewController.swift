@@ -1453,6 +1453,7 @@ final class BrowserViewController: UIViewController {
         settings.clearSiteZooms()
         ContentBlocker.clearOffSites()
         CookieBanners.clearOffSites()
+        TrackingParameterRemoval.clearKeptSites()
         tabManager.clearRecentlyClosed()
     }
 

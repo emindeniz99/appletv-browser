@@ -99,6 +99,7 @@ def index(handler, query):
             ("/frames", "A field and a button in a same-origin frame, and a button in a shadow root"),
             ("/storage", "localStorage and IndexedDB: written on the first visit, read back on later ones"),
             ("/cookie-banner", "A cookie consent pop-up with Accept all and Reject all (Answer Cookie Banners)"),
+            ("/tracking-links", "Links with tracking parameters, and one through Google's /url redirect"),
         ]
     )
     remote = (
@@ -771,6 +772,20 @@ def cookie_banner(handler, query):
         "document.getElementById('banner').style.display = 'none'; }"
         "document.getElementById('accept').onclick = function() { choose('accept'); };"
         "document.getElementById('reject').onclick = function() { choose('reject'); };</script>",
+    )
+
+
+@route("/tracking-links")
+def tracking_links(handler, query):
+    # Each link carries tracking parameters; the server log shows what the browser asked for.
+    big = 'style="display:block;font-size:44px;margin:40px 0"'
+    return page(
+        "Tracking links",
+        f'<a {big} href="/find?id=5&utm_source=news&utm_medium=email&fbclid=IwAR0">'
+        "/find?id=5 with utm_source, utm_medium and fbclid</a>"
+        f'<a {big} href="https://www.google.com/url?q=http://{html.escape(handler.headers.get("Host", ""))}'
+        '/find%3Fvia%3Dgoogle%26gclid%3Dx&amp;sa=D">/find?via=google through google.com/url</a>'
+        "<p>Expect /find?id=5 and /find?via=google in the log, without the trackers.</p>",
     )
 
 
