@@ -159,7 +159,10 @@ session); then close the tabs you opened and remove what the test left on
 the start page (Play/Pause on a Continue Watching card). Never close or
 change the owner's tabs or settings, and put back any setting a test
 changed. Take the `appletv` lock with `devlock` first: the owner may be
-watching.
+watching. A branch build stays on the TV only while you test it: before
+you release the lock, install main again (a checkout of origin/main,
+`scripts/device/install.sh`), so the owner never ends up on an agent's
+branch. `install.sh` refuses a checkout that lacks a commit of origin/main.
 
 The steps it runs, and the other device commands:
 
