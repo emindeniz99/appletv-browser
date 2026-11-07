@@ -39,7 +39,6 @@ enum ContentBlocker {
         var list: WebKitContentRuleList
         /// Seconds the compile took in this run; nil when the store already had it.
         var compileSeconds: Double?
-        var isApproximate: Bool
     }
 
     /// What became of a wanted group, for Settings.
@@ -47,7 +46,6 @@ enum ContentBlocker {
         var group: BlocklistGroup
         var source: GroupSource?
         var compileSeconds: Double?
-        var isApproximate: Bool
         /// Nothing to compile yet (a group of lists the app was not built with), or every
         /// candidate failed to compile.
         var failure: Failure?
@@ -172,7 +170,7 @@ enum ContentBlocker {
         _ plan: [BlocklistPlan.Entry], json: @escaping @Sendable (GroupSource) async throws -> String
     ) async -> [Outcome] {
         guard let store else {
-            return plan.map { Outcome(group: $0.group, isApproximate: false, failure: .didNotCompile) }
+            return plan.map { Outcome(group: $0.group, failure: .didNotCompile) }
         }
         let footprintBefore = memoryFootprint()
         var outcomes: [Outcome] = []
@@ -182,23 +180,21 @@ enum ContentBlocker {
             {
                 outcomes.append(
                     Outcome(
-                        group: entry.group, source: current.source, compileSeconds: current.compileSeconds,
-                        isApproximate: entry.isApproximate))
+                        group: entry.group, source: current.source, compileSeconds: current.compileSeconds))
                 continue
             }
             guard !entry.candidates.isEmpty else {
-                outcomes.append(Outcome(group: entry.group, isApproximate: false, failure: .notConverted))
+                outcomes.append(Outcome(group: entry.group, failure: .notConverted))
                 continue
             }
-            var outcome = Outcome(group: entry.group, isApproximate: entry.isApproximate, failure: .didNotCompile)
+            var outcome = Outcome(group: entry.group, failure: .didNotCompile)
             for candidate in entry.candidates {
                 guard let (list, seconds) = await load(candidate, store: store, json: json) else { continue }
                 install(
                     CompiledGroup(
-                        group: entry.group, source: candidate, list: list, compileSeconds: seconds,
-                        isApproximate: entry.isApproximate))
+                        group: entry.group, source: candidate, list: list, compileSeconds: seconds))
                 outcome = Outcome(
-                    group: entry.group, source: candidate, compileSeconds: seconds, isApproximate: entry.isApproximate)
+                    group: entry.group, source: candidate, compileSeconds: seconds)
                 break
             }
             outcomes.append(outcome)

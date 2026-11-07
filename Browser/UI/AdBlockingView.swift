@@ -121,14 +121,18 @@ struct AdBlockingView: View {
                         "The lists that are on need \(library.plannedGroups.count) compiled lists; each one adds to memory use and compile time."
                 ))
         }
-        if library.outcomes.contains(where: { $0.failure == .notConverted }) {
+        // What the compiled lists hold, against what is on: a list on but in no compiled list
+        // waits for conversion; a list off but still in one keeps blocking.
+        let compiledIDs = Set(library.outcomes.compactMap(\.source).flatMap(\.listIDs))
+        let enabledIDs = Set(library.enabledLists.map(\.id))
+        if !enabledIDs.subtracting(compiledIDs).isEmpty {
             result.append(
                 String(
                     localized:
                         "Some lists that are on are not in this build. They start blocking once the Apple TV can convert lists."
                 ))
         }
-        if library.outcomes.contains(where: \.isApproximate) {
+        if !compiledIDs.subtracting(enabledIDs).isEmpty {
             result.append(
                 String(
                     localized:
