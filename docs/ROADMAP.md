@@ -467,6 +467,9 @@ the TV was off for every step.
     fields and Drag mode run in a world with
     `allowAccessingClosedShadowRoots` on tvOS 27, unchanged on 26
     ([`engine.md`](engine.md#what-the-pointer-reaches)).
+  - HTTPS first for every navigation (WebKit's automatic fallback), and
+    Settings > Privacy > HTTPS-Only with an Open over HTTP Once alert
+    ([`engine.md`](engine.md#https-first)).
 
 ## Known limits
 

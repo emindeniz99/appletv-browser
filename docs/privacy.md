@@ -154,6 +154,13 @@ clearing runs on the way to the background, not only on quit. In the
 simulator (2026-11-07): with it on, a page visited before leaving was gone
 from the start page and Continue Watching was empty on the next launch.
 
+Settings > Privacy > HTTPS-Only (off by default): every page opens over
+https or not at all; a site without https shows an alert with Open over HTTP
+Once. With it off, http links and redirects are still tried over https
+first and fall back to http by themselves
+([`engine.md`](engine.md#https-first)). Local hosts (localhost, IP
+addresses, `.local` names) keep http either way.
+
 Deleting the app removes its container, `UserDefaults` included. Keychain
 items can outlive it (the simulator kept the cookie copy through a delete),
 so the first launch after an install deletes the app's Keychain items before

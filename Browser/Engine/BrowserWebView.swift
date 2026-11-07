@@ -40,6 +40,8 @@ protocol BrowserWebViewDelegate: AnyObject {
     /// Whether the page's own JavaScript may run on `page` (This Site > JavaScript), asked for
     /// each navigation the browser allows.
     func webView(_ webView: BrowserWebView, allowsJavaScriptOn page: URL?) -> Bool
+    /// The https upgrade for a main-frame navigation to `url` the browser allows (`HTTPSFirst`).
+    func webView(_ webView: BrowserWebView, httpsPolicyFor url: URL?) -> HTTPSFirst.Policy
     /// The page's web content process ended (often memory on Apple TV); the view shows nothing.
     func webViewContentProcessDidTerminate(_ webView: BrowserWebView)
     /// The page entered, left or is moving in or out of element full screen (`fullscreenState`).
@@ -708,12 +710,23 @@ final class BrowserWebView: UIView {
             decisionHandler: @escaping (Int, AnyObject) -> Void
         ) {
             let allow = decide(action)
+            let isMain = action.targetFrame?.isMainFrame == true
             if allow, WebKitRuntime.canTurnOffJavaScript, let owner, let delegate = owner.delegate,
                 let page = preferences as? WebKitWebpagePreferences
             {
-                let isMain = action.targetFrame?.isMainFrame == true
                 page.allowsContentJavaScript = delegate.webView(
                     owner, allowsJavaScriptOn: isMain ? action.request.url : owner.blockingPage)
+            }
+            // HTTPS first for every main-frame navigation: links and redirects as well as typed
+            // addresses. WebKit ignores the policy in subframes.
+            if allow, isMain, WebKitRuntime.canPreferHTTPS, let owner, let delegate = owner.delegate,
+                let https = preferences as? WebKitWebpagePreferencesHTTPS,
+                preferences.responds(
+                    to: #selector(setter: WebKitWebpagePreferencesHTTPS.preferredHTTPSNavigationPolicy))
+            {
+                https.preferredHTTPSNavigationPolicy =
+                    delegate.webView(owner, httpsPolicyFor: action.request.url)
+                    .rawValue
             }
             decisionHandler(allow ? 1 : 0, preferences)
         }

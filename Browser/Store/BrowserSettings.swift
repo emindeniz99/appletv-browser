@@ -43,6 +43,11 @@ final class BrowserSettings {
     }
     /// Clear History On Exit: history, video positions and Recently Closed go when the app leaves
     /// the screen. Cookies, tabs and per-site settings stay.
+    /// Settings > Privacy > HTTPS-Only: an http page that has no https fails with an error and
+    /// an offer to open it over http once, instead of falling back by itself.
+    var httpsOnly: Bool {
+        didSet { defaults.set(httpsOnly, forKey: Keys.httpsOnly) }
+    }
     var clearHistoryOnExit: Bool {
         didSet { defaults.set(clearHistoryOnExit, forKey: Keys.clearHistoryOnExit) }
     }
@@ -108,6 +113,7 @@ final class BrowserSettings {
         static let restoreTabs = "settings.restoreTabs"
         static let popups = "settings.popups"
         static let clearHistoryOnExit = "settings.clearHistoryOnExit"
+        static let httpsOnly = "settings.httpsOnly"
         static let cursorSpeed = "settings.cursorSpeed"
         static let scrollSpeed = "settings.scrollSpeed"
         static let edgeScrolling = "settings.edgeScrolling"
@@ -145,6 +151,7 @@ final class BrowserSettings {
             Keys.restoreTabs: OnLaunch.default.restoresSession,
             Keys.popups: true,
             Keys.clearHistoryOnExit: false,
+            Keys.httpsOnly: false,
             Keys.cursorSpeed: 1.6,
             // "Normal" in Settings; 1.4 matched no choice, so the row showed no value.
             Keys.scrollSpeed: 1.6,
@@ -176,6 +183,7 @@ final class BrowserSettings {
         restoreTabs = defaults.bool(forKey: Keys.restoreTabs)
         openPopupsInNewTab = defaults.bool(forKey: Keys.popups)
         clearHistoryOnExit = defaults.bool(forKey: Keys.clearHistoryOnExit)
+        httpsOnly = defaults.bool(forKey: Keys.httpsOnly)
         cursorSpeed = defaults.double(forKey: Keys.cursorSpeed)
         scrollSpeed = defaults.double(forKey: Keys.scrollSpeed)
         edgeScrolling = defaults.bool(forKey: Keys.edgeScrolling)

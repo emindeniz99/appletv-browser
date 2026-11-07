@@ -1600,14 +1600,41 @@ loaded `/tracking-links`, and a click on its first link loaded
 
 ## HTTPS first
 
-A host typed without a scheme opens over https (`URLResolver.resolve`).
-If that load fails because the server refused or dropped the connection,
-did not answer, or its TLS failed (no certificate, an untrusted or expired
-one), the tab loads the same address over http and shows "<host> has no
-secure connection. Opened over HTTP." A host that does not exist fails the
-same way over http, so it does not fall back. `localhost`, IP addresses and
-`.local` names open over http directly. An address typed with its scheme,
-and every link, loads as it is.
+Every main-frame navigation to an http address, a link or a redirect as
+much as a typed address, is tried over https first: the navigation
+delegate sets `WKWebpagePreferences.preferredHTTPSNavigationPolicy`
+(iOS and tvOS 18.2 API, an optional bridge part) to automatic fallback,
+so WebKit loads the https address and, when that fails, the http one
+(`HTTPSFirst` in BrowserCore). WebKit applies it to the main frame only.
+Local hosts (localhost and `*.localhost`, IP addresses, `.local` names and
+names without a dot) load as asked: LAN devices rarely serve https.
+
+A host typed without a scheme still opens over https directly
+(`URLResolver.resolve`), since an explicit https address gets no help from
+WebKit's upgrade. If that load fails because the server refused or dropped
+the connection, did not answer, or its TLS failed (no certificate, an
+untrusted or expired one), the tab loads the same address over http and
+shows "<host> has no secure connection. Opened over HTTP." That http load
+is marked as the tab's allowed http host, so WebKit does not try https a
+second time. A host that does not exist fails the same way over http, so
+it does not fall back. `localhost`, IP addresses and `.local` names typed
+bare open over http directly.
+
+Settings > Privacy > HTTPS-Only (off by default) asks WebKit for an error
+instead of the fallback. A page without https then does not open: an
+alert says "<host> has no secure connection", explains that over HTTP what
+is sent and shown can be read and changed on the way, and offers Open over
+HTTP Once (a tab in the background, or under a screen, gets a toast). The
+choice holds for that host in that tab until the tab commits a page of
+another host. A typed bare host whose https fails gets the same alert
+instead of the fallback.
+
+In the simulator (2026-11-07), with `-WBPageProbe location.href`:
+`http://example.com/` loaded as `https://example.com/`,
+`http://httpforever.com/` (no https) fell back to http, and
+`http://127.0.0.1:8470/find` stayed http. With HTTPS-Only on,
+`http://httpforever.com/` failed with -1200 (a TLS error) and showed the
+alert; Open over HTTP Once loaded it over http.
 
 Only the unit tests cover the fallback itself. On the Apple TV,
 `neverssl.com` typed bare opened without needing it (its https answers),

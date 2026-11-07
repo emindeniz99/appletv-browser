@@ -117,6 +117,9 @@ enum WebKitRuntime {
         .init(
             className: "WKWebView", proto: WebKitWebViewFullscreen.self, isRequired: false, feature: "page full screen"),
         .init(
+            className: "WKWebpagePreferences", proto: WebKitWebpagePreferencesHTTPS.self, isRequired: false,
+            feature: "https first for links and redirects, and HTTPS-Only"),
+        .init(
             className: "WKContentWorldConfiguration", proto: WebKitContentWorldConfiguration.self, isRequired: false,
             feature: "the pointer inside closed shadow roots"),
         .init(
@@ -301,6 +304,11 @@ enum WebKitRuntime {
         configuration.allowAccessingClosedShadowRoots = true
         return worldClass.world(configuration: configuration)
     }()
+
+    /// Whether a navigation's page preferences can ask WebKit to try https first.
+    static var canPreferHTTPS: Bool {
+        isAvailable && passes("WKWebpagePreferences", WebKitWebpagePreferencesHTTPS.self)
+    }
 
     /// Whether a web view can hand out its back and forward list and take one back.
     static var canKeepTabHistory: Bool { isAvailable && passes("WKWebView", WebKitWebViewInteractionState.self) }
@@ -640,6 +648,14 @@ enum WebKitRuntime {
     /// iOS 14: false keeps the page's own scripts from running; the app's user scripts and
     /// `evaluateJavaScript` still run.
     @objc(allowsContentJavaScript) var allowsContentJavaScript: Bool { get set }
+}
+
+/// `WKWebpagePreferences.preferredHTTPSNavigationPolicy` (WKWebpagePreferences.h, iOS 18.2),
+/// checked on its own. `WKWebpagePreferencesUpgradeToHTTPSPolicy`: 0 keep as requested, 1 https
+/// with automatic fallback to http, 2 with a warning page (not used), 3 an error on failure.
+/// WebKit applies it to main-frame navigations only.
+@objc protocol WebKitWebpagePreferencesHTTPS: NSObjectProtocol {
+    @objc(preferredHTTPSNavigationPolicy) var preferredHTTPSNavigationPolicy: Int { get set }
 }
 
 /// `WKScriptMessage` (WKScriptMessage.h).

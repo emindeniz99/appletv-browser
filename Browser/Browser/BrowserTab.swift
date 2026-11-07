@@ -44,6 +44,9 @@ protocol BrowserTabDelegate: AnyObject {
     func tabDidOpenSite(_ tab: BrowserTab)
     /// The page entered or left element full screen, or is on its way.
     func tabFullscreenDidChange(_ tab: BrowserTab)
+    /// HTTPS-Only: `url` has no https; offer to open it over http once
+    /// (`BrowserTab.openOverHTTPOnce`).
+    func tab(_ tab: BrowserTab, refusesInsecure url: URL)
 }
 
 @Observable
@@ -103,6 +106,12 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// HTTPS first: the http address to try when the https load of a host typed without a scheme
     /// cannot connect (`URLResolver.resolve`). Kept until that load commits or the user goes on.
     @ObservationIgnored private var httpFallback: URL?
+    /// The host the user chose to open over http once; WebKit's https upgrade leaves it alone
+    /// until the tab commits a page of another host (`HTTPSFirst`).
+    @ObservationIgnored private var httpAllowedHost: String?
+    /// The http address of the main-frame load WebKit tries over https with an error on failure
+    /// (HTTPS-Only), until it commits or fails.
+    @ObservationIgnored private var httpsOnlyLoad: URL?
     /// What the user typed for the load in progress, to offer a search when its host cannot be
     /// found (`URLResolver.searchOffer`). Kept until a page commits or another load starts.
     @ObservationIgnored private var typedInput: String?
@@ -389,6 +398,14 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         load(resolution.url)
         httpFallback = resolution.httpFallback
         typedInput = input
+    }
+
+    /// HTTPS-Only's escape: loads `url` over http, and pages of its host while the tab stays
+    /// there.
+    func openOverHTTPOnce(_ url: URL) {
+        httpAllowedHost = url.host()?.lowercased()
+        Diagnostics.log(.navigation, "Opened over http once: \(DiagnosticsLog.page(url, isPrivate: isPrivate))")
+        load(url)
     }
 
     func goBack() {
@@ -808,7 +825,21 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         let nsError = error as NSError
         // Cancellations happen constantly (redirects, blocked trackers, user stops).
         guard !LoadError.isSilent(domain: nsError.domain, code: nsError.code) else { return }
-        if let plain = httpFallback, URLResolver.fallsBackToHTTP(errorDomain: nsError.domain, code: nsError.code) {
+        let failedSecurely = URLResolver.fallsBackToHTTP(errorDomain: nsError.domain, code: nsError.code)
+        // HTTPS-Only: WebKit tried https for an http address and failed; nothing falls back.
+        if let plain = httpsOnlyLoad ?? (settings.httpsOnly ? httpFallback : nil), failedSecurely {
+            httpsOnlyLoad = nil
+            httpFallback = nil
+            typedInput = nil
+            Diagnostics.log(
+                .navigation,
+                "HTTPS-Only: no https on \(DiagnosticsLog.page(plain, isPrivate: isPrivate)) (\(nsError.code))")
+            delegate?.tab(self, refusesInsecure: plain)
+            return
+        }
+        if let plain = httpFallback, failedSecurely {
+            // WebKit's own upgrade must not try https again for the http address.
+            httpAllowedHost = plain.host()?.lowercased()
             Diagnostics.log(
                 .navigation,
                 "HTTPS failed on \(DiagnosticsLog.page(plain, isPrivate: isPrivate)) (\(nsError.code)); opened over http"
@@ -1022,6 +1053,14 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         settings.sitePreferences(for: page).allowsJavaScript
     }
 
+    /// HTTPS first for every main-frame navigation (`HTTPSFirst`); remembers an HTTPS-Only load
+    /// so its failure can offer http once.
+    func webView(_ webView: BrowserWebView, httpsPolicyFor url: URL?) -> HTTPSFirst.Policy {
+        let policy = HTTPSFirst.policy(for: url, httpsOnly: settings.httpsOnly, httpAllowedHost: httpAllowedHost)
+        httpsOnlyLoad = policy == .errorOnFailure ? url : nil
+        return policy
+    }
+
     /// A new document: what the old one loaded no longer belongs to the tab.
     func webViewDidCommitLoad(_ webView: BrowserWebView) {
         let site = BlockingOffSites.site(of: webView.url)
@@ -1030,6 +1069,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             if site != nil { delegate?.tabDidOpenSite(self) }
         }
         httpFallback = nil
+        httpsOnlyLoad = nil
+        if let allowed = httpAllowedHost, webView.url?.host()?.lowercased() != allowed { httpAllowedHost = nil }
         typedInput = nil
         // The new document got the reading script at its start (`PageAddOns`), where the WebKit
         // can give each page its own scripts; otherwise `applyReading` runs it once it has loaded.

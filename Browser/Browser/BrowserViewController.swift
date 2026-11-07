@@ -2360,6 +2360,29 @@ extension BrowserViewController: BrowserTabDelegate {
         present(alert, animated: true)
     }
 
+    /// HTTPS-Only refused an http page that has no https: say so, and offer it over http once.
+    /// A tab in the background, or with something on screen, gets a toast.
+    func tab(_ tab: BrowserTab, refusesInsecure url: URL) {
+        let host = URLResolver.displayHost(url)
+        guard tab === currentTab, !isStartPageVisible, presentedViewController == nil, view.window != nil else {
+            toast.show(String(localized: "\(host) has no secure connection. HTTPS-Only stopped it."), duration: 3)
+            return
+        }
+        let alert = UIAlertController(
+            title: String(localized: "\(host) has no secure connection"),
+            message: String(
+                localized:
+                    "HTTPS-Only is on in Settings, so the page did not open. Over HTTP, what you send and see on it can be read and changed on the way."
+            ),
+            preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        alert.addAction(
+            UIAlertAction(title: String(localized: "Open over HTTP Once"), style: .destructive) { [weak tab] _ in
+                tab?.openOverHTTPOnce(url)
+            })
+        present(alert, animated: true)
+    }
+
     func tab(_ tab: BrowserTab, showsNotice message: String) {
         guard tab === currentTab else { return }
         toast.show(message, duration: 3)
