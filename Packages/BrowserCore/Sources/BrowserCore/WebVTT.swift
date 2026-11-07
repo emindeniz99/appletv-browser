@@ -94,7 +94,8 @@ public enum WebVTT {
             hours = value
         }
         guard seconds >= 0, minutes >= 0, hours >= 0, millis >= 0 else { return nil }
-        return Double(hours * 3600 + minutes * 60 + seconds) + Double(millis) / 1000
+        // In Double: the file is the page's, and its hours times 3600 can overflow Int.
+        return Double(hours) * 3600 + Double(minutes * 60 + seconds) + Double(millis) / 1000
     }
 
     /// Cue text without markup: tags (`<v Name>`, `<i>`, `<c.yellow>`, `<00:00:01.000>`) go,
