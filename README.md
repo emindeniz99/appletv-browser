@@ -8,7 +8,8 @@ What it does: tabs and private tabs, a pointer driven by the Siri Remote's
 touch surface or its clickpad's edges, with scroll and drag modes, page videos in the native player with subtitles in the system
 caption style, playback speeds and resume positions, sign-in prompts that work
 with AutoFill, ad and tracker blocking, favourites, history, Find on Page, a
-reader view, dark pages, Top and Bottom, a QR code of the page for a phone,
+reader view, dark pages, larger and bolder text
+without sticky bars (Reading), Top and Bottom, a QR code of the page for a phone,
 and English and Turkish. Logins are backed up
 to the Keychain, and a small diagnostics log stays on the TV.
 

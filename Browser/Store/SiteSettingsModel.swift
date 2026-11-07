@@ -53,8 +53,8 @@ struct SiteSettingsModel {
 
     // MARK: What is dimmed
 
-    /// The choices of the site's own record (Request As, Dark Pages, Pointer Mode, Autoplay,
-    /// Pop-ups) and the page zoom.
+    /// The choices of the site's own record (Request As, Dark Pages, the reading choices, Pointer
+    /// Mode, Autoplay, Pop-ups) and the page zoom.
     var canChoose: Bool { !isPrivate }
     var canBlock: Bool { !isPrivate && ContentBlocker.isSupported && settings.blockAds }
     var canAnswerBanners: Bool { settings.answerCookieBanners }
