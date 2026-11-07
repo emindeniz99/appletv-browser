@@ -46,7 +46,13 @@ enum InputMode {
 
 /// Invisible, focusable layer that receives Siri Remote touches and presses while a page is shown.
 final class RemoteSurfaceView: UIView {
-    override var canBecomeFocused: Bool { true }
+    /// True while the start page covers it. A covered surface that can take focus keeps it, or
+    /// gets it back when a presented screen closes (UIKit restores the item focused before), and
+    /// then every press goes to a view nobody can see: Home from the menu, and closing the
+    /// search screen of a new tab, both left the start page with nothing highlighted that way.
+    var isCovered = false
+
+    override var canBecomeFocused: Bool { !isCovered }
 }
 
 final class BrowserViewController: UIViewController {
@@ -93,10 +99,9 @@ final class BrowserViewController: UIViewController {
     private var displayLink: CADisplayLink?
     private var hoverNeedsCheck = false
     private var lastHoverCheck: CFTimeInterval = 0
-    /// The focus guard in `tick`: when it last looked, and whether focus was already missing then
-    /// (so a loss is logged once, not twice a second).
+    /// The focus guard in `tick`: when it last looked, and how long focus has been lost.
     private var lastFocusCheck: CFTimeInterval = 0
-    private var focusWasLost = false
+    private var focusGuard = FocusGuard()
     /// The hover query waiting for the page; a new one starts only after it answers.
     private var hoverTask: Task<Void, Never>?
     /// When the user last moved the pointer, and whether Snap to Links has looked since.
@@ -177,6 +182,7 @@ final class BrowserViewController: UIViewController {
         // The surface holds focus while a page shows, so VoiceOver reads it: the page and mode
         // from the status capsule, and how the remote drives the pointer.
         surface.isAccessibilityElement = true
+        surface.accessibilityIdentifier = "browser.surface"
         view.addSubview(surface)
 
         progressBar.translatesAutoresizingMaskIntoConstraints = false
@@ -306,23 +312,53 @@ final class BrowserViewController: UIViewController {
         return [surface]
     }
 
-    /// On the Apple TV the start page was once left with nothing focused, after the app came
-    /// back to the front, and then no press did anything. Whenever nothing on screen holds
-    /// focus, hand it back to the start page or the browsing surface.
+    /// The controller whose screen is on top: the newest one presented, or the browser itself.
+    private var topController: UIViewController {
+        var top: UIViewController = self
+        while let next = top.presentedViewController { top = next }
+        return top
+    }
+
+    /// Focus guard. Focus was lost on more than one path (the app coming back, a root view
+    /// swapped, Home from the menu), and each fix covered only its own path. On the Home path
+    /// nothing was unfocused: focus stayed on `surface`, which the start page had just covered
+    /// while it faded in (the focus engine skips a transparent view), so every press went to a
+    /// view nobody could see, and the old check for "nothing focused" never fired (measured in
+    /// the simulator with UIFocusDebugger, 2026-11-07). The surface now refuses focus while
+    /// covered; this guard asks where focus is for every other path: it belongs inside the
+    /// screen on top (a presented screen, else the start page or the surface). When it has been
+    /// elsewhere for `FocusGuard.grace`, focus is handed back to that screen.
     private func restoreFocusIfLost() {
-        guard presentedViewController == nil, UIFocusSystem.focusSystem(for: view)?.focusedItem == nil else {
-            focusWasLost = false
-            return
+        let top = topController
+        let home: UIView = top === self ? (startPageHost?.view ?? surface) : top.view
+        let focusSystem = UIFocusSystem.focusSystem(for: view)
+        let holder: FocusGuard.Holder
+        if let item = focusSystem?.focusedItem {
+            holder = Self.environment(item, isInside: home) ? .onTop : .covered
+        } else {
+            holder = .none
         }
-        if !focusWasLost {
-            Diagnostics.log(.input, "Nothing was focused; focus handed back")
-            focusWasLost = true
+        let isSettled =
+            UIApplication.shared.applicationState == .active && !top.isBeingPresented && !top.isBeingDismissed
+        guard case .recover(let log) = focusGuard.check(holder: holder, isSettled: isSettled, now: CACurrentMediaTime())
+        else { return }
+        if log {
+            Diagnostics.log(
+                .input,
+                "Focus was \(holder == .none ? "on nothing" : "on a covered view"); handed back to \(type(of: top))")
         }
-        // With nothing focused, `setNeedsFocusUpdate` alone did not bring focus back (measured in
-        // the simulator); asking the focus system directly does.
-        UIFocusSystem.focusSystem(for: view)?.requestFocusUpdate(to: self)
-        setNeedsFocusUpdate()
-        updateFocusIfNeeded()
+        focusSystem?.requestFocusUpdate(to: top)
+    }
+
+    /// Whether `environment` is `container` or lies inside it, following the focus environment
+    /// chain (SwiftUI's focus items are not views, but their chain leads to their hosting view).
+    private static func environment(_ environment: UIFocusEnvironment, isInside container: UIView) -> Bool {
+        var current: UIFocusEnvironment? = environment
+        while let item = current {
+            if item === container { return true }
+            current = item.parentFocusEnvironment
+        }
+        return false
     }
 
     /// tvOS warned that the app's defaults passed 512 KB (it ends the app at 1 MB). Log what takes
@@ -500,10 +536,12 @@ final class BrowserViewController: UIViewController {
                     self?.updateFocusIfNeeded()
                 })
             startPageHost = host
+            surface.isCovered = true
             cursor.isHidden = true
             hud.alpha = 0
         } else if let host = startPageHost {
             startPageHost = nil
+            surface.isCovered = false
             host.willMove(toParent: nil)
             UIView.animate(
                 withDuration: 0.2, animations: { host.view.alpha = 0 },
@@ -956,13 +994,10 @@ final class BrowserViewController: UIViewController {
     }
 
     @objc private func tick(_ link: CADisplayLink) {
-        // Focus guard. Focus has been lost on more than one path (a view fading in, a root view
-        // swapped, the app coming back), and each fix covered only its own path. Twice a second,
-        // while the app is in front with nothing presented over it, an empty focus is handed back
-        // to the start page or the browsing surface, whatever path lost it.
+        // Focus guard, twice a second (`restoreFocusIfLost`), whatever path lost it.
         if link.timestamp - lastFocusCheck > 0.5 {
             lastFocusCheck = link.timestamp
-            if UIApplication.shared.applicationState == .active { restoreFocusIfLost() }
+            restoreFocusIfLost()
         }
         guard presentedViewController == nil, !isStartPageVisible else { return }
         let dt = max(link.targetTimestamp - link.timestamp, 1.0 / 120.0)
