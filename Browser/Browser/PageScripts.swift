@@ -59,7 +59,9 @@ enum PageScripts {
     /// full-screen request goes to the browser, which plays the video's source in its own
     /// AVPlayerViewController and writes the position back afterwards. `window.__wbVideo`
     /// gives the browser's scripts the frame's videos; an id per element (in a WeakMap, so a
-    /// removed video can go) finds the same one again for the handback.
+    /// removed video can go) finds the same one again for the handback. The page gets no
+    /// `webkitbeginfullscreen` or `webkitendfullscreen`: in tvOS 27.2, one fired from script
+    /// stops WebKit drawing that video (see `PageFunctions.restoreEnlarged`).
     static let videoBridge = #"""
         (function(){
           var proto = window.HTMLVideoElement && HTMLVideoElement.prototype;
@@ -71,7 +73,6 @@ enum PageScripts {
             for (var i = 0; i < all.length; i++) { if (ids.get(all[i]) === id) { return all[i]; } }
             return null;
           }
-          function fire(v, name) { try { v.dispatchEvent(new Event(name, {bubbles: true})); } catch (err) {} }
           // Text tracks: a <track> element's file, or the cues of a track built in script.
           function tracks(v) {
             var out = [], elements = v.querySelectorAll('track'), list = v.textTracks || [];
@@ -112,6 +113,7 @@ enum PageScripts {
             document.documentElement.style.overflow = 'hidden';
           }
           var route = \#(PageFunctions.videoRoute), makeID = \#(PageFunctions.videoID);
+          var restoreEnlarged = \#(PageFunctions.restoreEnlarged);
           // The videos of `win` and of its same-origin frames, with rectangles in this window's
           // viewport. Another origin's frame throws on access and is left to its own button.
           function gather(win, path, ox, oy, depth, out) {
@@ -178,7 +180,6 @@ enum PageScripts {
               if (!v) { return '0'; }
               v.pause();
               v.__wbNative = true;
-              fire(v, 'webkitbeginfullscreen');
               return '1';
             },
             restore: function(id, time) {
@@ -188,7 +189,6 @@ enum PageScripts {
               if (!v) { return '0'; }
               v.__wbNative = false;
               if (time >= 0) { try { v.currentTime = time; } catch (err) {} }
-              fire(v, 'webkitendfullscreen');
               return '1';
             },
             // The in-page full screen for a video AVPlayer cannot open (a blob: source): the
@@ -212,17 +212,12 @@ enum PageScripts {
               enlarge(v);
               v.controls = true;
               try { var p = v.play(); if (p && p.catch) { p.catch(function() {}); } } catch (err) {}
-              fire(v, 'webkitbeginfullscreen');
               return '1';
             },
             enlargeFrame: function(el) { enlarge(el); },
             // Undoes `fill` here and in every same-origin frame.
             unfill: function() {
-              while (enlarged.length) {
-                var item = enlarged.pop();
-                if (item[1] === null) { item[0].removeAttribute('style'); } else { item[0].setAttribute('style', item[1]); }
-                if (item[0].tagName === 'VIDEO') { fire(item[0], 'webkitendfullscreen'); }
-              }
+              restoreEnlarged(enlarged);
               if (savedOverflow !== null) { document.documentElement.style.overflow = savedOverflow; savedOverflow = null; }
               for (var j = 0; j < window.frames.length; j++) {
                 try { if (window.frames[j].__wbVideo) { window.frames[j].__wbVideo.unfill(); } } catch (err) {}

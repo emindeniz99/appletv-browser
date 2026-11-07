@@ -207,14 +207,21 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   frame's own id), which the pause and handback scripts route back to that
   frame (`PageFunctions.videoRoute`). A frame from another origin is reached
   only through its own full-screen button.
-- The browser pauses the page video, fires `webkitbeginfullscreen`, and
-  starts the native player at the page's time; it plays unless the page's
-  own button asked for a paused video. AVKit's transport bar gives play,
-  pause, skip and scrubbing with the Siri Remote.
+- The browser pauses the page video and starts the native player at the
+  page's time; it plays unless the page's own button asked for a paused
+  video. AVKit's transport bar gives play, pause, skip and scrubbing with
+  the Siri Remote.
 - When the player closes (or Picture in Picture ends without coming back),
-  the page video moves to the native position and gets
-  `webkitendfullscreen`. For a video in a subframe this runs in that frame
-  through `evaluateJavaScript:inFrame:inContentWorld:completionHandler:`.
+  the page video moves to the native position. For a video in a subframe
+  this runs in that frame through
+  `evaluateJavaScript:inFrame:inContentWorld:completionHandler:`.
+- The page gets no `webkitbeginfullscreen` or `webkitendfullscreen`. In
+  tvOS 27.2, on the Apple TV and in the simulator, a `webkitendfullscreen`
+  dispatched from script on a video makes WebKit stop drawing it: the
+  video stays blank in the page, and black when enlarged again, while its
+  time still runs, until `load()` starts its media again. A test page that
+  enlarged and restored its own video kept it with the same CSS and no
+  event, and lost it with the event alone.
 - `<track kind=subtitles|captions>` files are fetched from an ephemeral
   session and parsed by `WebVTT` in BrowserCore; tracks a page built in
   script send their cues. The player draws the current cue over the video

@@ -227,6 +227,44 @@ private func run(_ script: String) throws -> JSValue {
     }
 }
 
+/// Back from a `blob:` video enlarged in the page. In tvOS 27.2 a fired `webkitendfullscreen` left the video
+/// blank in the page, and black when it was enlarged again.
+@Suite struct RestoreEnlargedTests {
+    /// Enlarges a video (style attribute before: none) inside a frame element (before: 'width:50%'), restores
+    /// both, and reports the video's paused state, both style attributes, every event fired and what is left.
+    private func restore() throws -> String {
+        try run(
+            """
+            (function(){
+              var events = [];
+              function Event(type) { this.type = type; }
+              function element(tag) {
+                return {tagName: tag, style: 'enlarged', paused: false,
+                        removeAttribute: function(name) { if (name === 'style') { this.style = null; } },
+                        setAttribute: function(name, value) { if (name === 'style') { this.style = value; } },
+                        pause: function() { this.paused = true; },
+                        dispatchEvent: function(e) { events.push(e.type); return true; }};
+              }
+              var frame = element('IFRAME'), video = element('VIDEO');
+              var enlarged = [[frame, 'width:50%'], [video, null]];
+              (\(PageFunctions.restoreEnlarged))(enlarged);
+              return [video.paused, String(video.style), frame.paused, frame.style, events.join('+'), enlarged.length].join('|');
+            })()
+            """
+        ).toString()
+    }
+
+    @Test("Back fires no fullscreen event: in tvOS 27.2 one fired from script stops WebKit drawing the video")
+    func firesNoEvent() throws {
+        #expect(try restore().split(separator: "|", omittingEmptySubsequences: false)[4] == "")
+    }
+
+    @Test("Every enlarged element gets its own style attribute back")
+    func restoresStyles() throws {
+        #expect(try restore() == "false|null|false|width:50%||0")
+    }
+}
+
 /// A text field's prompt is titled with its `<label for=...>`. Building a `label[for="..."]` selector from the
 /// id threw on ids holding a quote or a backslash, which broke the whole click on such a field.
 @Suite struct LabelTextTests {

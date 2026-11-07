@@ -93,6 +93,20 @@ public enum PageFunctions {
         function(path, id) { return path.length ? path.join('.') + ':' + id : id; }
         """
 
+    /// `function(enlarged)`: undoes the in-page full screen in one document. `enlarged` holds
+    /// `[element, styleAttribute]` pairs from before; each element gets its style attribute
+    /// back and the list ends empty. No `webkitendfullscreen` is fired: in tvOS 27.2, on the
+    /// Apple TV and in the simulator, one dispatched from script makes WebKit stop drawing the
+    /// video (blank in the page, black when enlarged again) until its source loads again.
+    public static let restoreEnlarged = """
+        function(enlarged) {
+          while (enlarged.length) {
+            var item = enlarged.pop(), el = item[0];
+            if (item[1] === null) { el.removeAttribute('style'); } else { el.setAttribute('style', item[1]); }
+          }
+        }
+        """
+
     /// `function(window, id) -> {win, id} | null`: finds the frame window that owns a video id
     /// made by `videoID`, walking `frames[i]` from `window`, and the id within that frame. Null
     /// when a frame on the way is gone or cannot be reached (another origin now).
