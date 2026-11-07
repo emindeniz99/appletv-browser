@@ -1,0 +1,236 @@
+//
+//  BrowserStore.swift
+//  BrowserStore
+//
+//  The data the user can afford to lose: full history and the full tab session. It lives in a
+//  SwiftData store in Library/Caches, which tvOS may empty at a reboot or under storage
+//  pressure; what must survive stays in UserDefaults (DefaultsBudget in BrowserCore). Every
+//  call runs on the main actor with the main context: each one is a small indexed query or a
+//  write of at most one session, so nothing here needs a background actor.
+//
+
+import BrowserCore
+import Foundation
+import SwiftData
+
+@MainActor public final class BrowserStore {
+
+    /// How `open(at:)` got its store; the app writes anything but `.opened` to its diagnostics log.
+    public enum Opening: Equatable, Sendable {
+        /// The file was there and opened.
+        case opened
+        /// There was no file (first launch, or tvOS emptied Caches); a new empty store.
+        case created
+        /// The file did not open (the error); it was deleted and a new empty store made.
+        case recreated(String)
+        /// Not even a new file opened (the error); this run keeps its data in memory only.
+        case inMemory(String)
+    }
+
+    public let opening: Opening
+    /// Called with a message when a save fails; the app writes it to its diagnostics log.
+    public var onError: (String) -> Void = { _ in }
+
+    let context: ModelContext
+    private let container: ModelContainer
+
+    private static let schema = Schema([VisitRecord.self, TabRecord.self])
+
+    private init(container: ModelContainer, opening: Opening) {
+        self.container = container
+        self.opening = opening
+        context = container.mainContext
+        context.autosaveEnabled = false
+    }
+
+    /// Opens the store at `url`, creating its folder. A store that is missing is created empty; one
+    /// that does not open (a corrupt file, a schema from a newer build) is deleted and created
+    /// empty, since everything in it may be lost. Never throws: the app must start.
+    public static func open(at url: URL) -> BrowserStore {
+        let files = FileManager.default
+        let existed = files.fileExists(atPath: url.path)
+        let firstError: String
+        do {
+            try files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            return BrowserStore(container: try container(at: url), opening: existed ? .opened : .created)
+        } catch {
+            firstError = String(describing: error)
+        }
+        for suffix in ["", "-wal", "-shm"] {
+            try? files.removeItem(atPath: url.path + suffix)
+        }
+        do {
+            return BrowserStore(container: try container(at: url), opening: .recreated(firstError))
+        } catch {
+            return inMemory(opening: .inMemory(String(describing: error)))
+        }
+    }
+
+    /// A store that keeps nothing on disk.
+    public static func inMemory(opening: Opening = .created) -> BrowserStore {
+        let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+        // The schema is fixed and an in-memory store has no file to fail on.
+        let container = try! ModelContainer(for: schema, configurations: configuration)
+        return BrowserStore(container: container, opening: opening)
+    }
+
+    private static func container(at url: URL) throws -> ModelContainer {
+        let configuration = ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
+        let container = try ModelContainer(for: schema, configurations: configuration)
+        // SwiftData opens the file lazily; a fetch makes a corrupt file fail here, not later.
+        _ = try container.mainContext.fetchCount(FetchDescriptor<TabRecord>())
+        return container
+    }
+
+    func save() throws {
+        guard context.hasChanges else { return }
+        try context.save()
+    }
+
+    private func saveOrReport(_ what: String) {
+        do {
+            try save()
+        } catch {
+            context.rollback()
+            onError("Store could not save \(what): \(error)")
+        }
+    }
+
+    // MARK: History
+
+    /// Counts a visit to `url`, newest first; one record per page however often it is visited.
+    public func recordVisit(title: String, url: URL, at date: Date = Date()) {
+        let key = url.normalizedForComparison
+        if let record = visit(key: key) {
+            record.lastVisited = date
+            record.visitCount += 1
+            if !title.isEmpty { record.title = title }
+            record.address = url.absoluteString
+        } else {
+            context.insert(
+                VisitRecord(
+                    id: UUID(), key: key, address: url.absoluteString, title: title, lastVisited: date,
+                    visitCount: 1))
+        }
+        saveOrReport("a visit")
+    }
+
+    public func updateTitle(_ title: String, for url: URL) {
+        guard !title.isEmpty, let record = visit(key: url.normalizedForComparison), record.title != title else {
+            return
+        }
+        record.title = title
+        saveOrReport("a title")
+    }
+
+    public func removeVisit(id: UUID) {
+        try? context.delete(model: VisitRecord.self, where: #Predicate { $0.id == id })
+        saveOrReport("a removed visit")
+    }
+
+    public func clearHistory() {
+        try? context.delete(model: VisitRecord.self)
+        saveOrReport("cleared history")
+    }
+
+    public func historyCount() -> Int {
+        (try? context.fetchCount(FetchDescriptor<VisitRecord>())) ?? 0
+    }
+
+    /// The newest `limit` visits, from `offset`.
+    public func recentHistory(limit: Int, offset: Int = 0) -> [HistoryEntry] {
+        var descriptor = FetchDescriptor<VisitRecord>(sortBy: [SortDescriptor(\.lastVisited, order: .reverse)])
+        descriptor.fetchLimit = limit
+        descriptor.fetchOffset = offset
+        return entries(descriptor)
+    }
+
+    /// The newest `limit` visits whose title or address contains `query`, ignoring case and
+    /// diacritics. The database filters and stops at `limit`; nothing else is loaded.
+    public func historyMatches(_ query: String, limit: Int) -> [HistoryEntry] {
+        let query = query.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return recentHistory(limit: limit) }
+        var descriptor = FetchDescriptor<VisitRecord>(
+            predicate: #Predicate {
+                $0.title.localizedStandardContains(query) || $0.address.localizedStandardContains(query)
+            },
+            sortBy: [SortDescriptor(\.lastVisited, order: .reverse)])
+        descriptor.fetchLimit = limit
+        return entries(descriptor)
+    }
+
+    /// The most visited pages, one per host, for "Frequently Visited". Reads the most visited
+    /// records in pages of 200 and stops after `scanLimit`, so a history of tens of thousands of
+    /// pages on a few hosts costs a bounded read.
+    public func topSites(limit: Int, scanLimit: Int = 2_000) -> [HistoryEntry] {
+        var descriptor = FetchDescriptor<VisitRecord>(sortBy: [
+            SortDescriptor(\.visitCount, order: .reverse), SortDescriptor(\.lastVisited, order: .reverse),
+        ])
+        let page = 200
+        descriptor.fetchLimit = page
+        var seenHosts = Set<String>()
+        var sites: [HistoryEntry] = []
+        var offset = 0
+        while sites.count < limit, offset < scanLimit {
+            descriptor.fetchOffset = offset
+            let batch = entries(descriptor)
+            for entry in batch where sites.count < limit {
+                if seenHosts.insert(entry.url.host ?? entry.url.absoluteString).inserted { sites.append(entry) }
+            }
+            guard batch.count == page else { break }
+            offset += page
+        }
+        return sites
+    }
+
+    private func visit(key: String) -> VisitRecord? {
+        var descriptor = FetchDescriptor<VisitRecord>(predicate: #Predicate { $0.key == key })
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
+    private func entries(_ descriptor: FetchDescriptor<VisitRecord>) -> [HistoryEntry] {
+        ((try? context.fetch(descriptor)) ?? []).compactMap { record in
+            URL(string: record.address).map {
+                HistoryEntry(
+                    id: record.id, title: record.title, url: $0, lastVisited: record.lastVisited,
+                    visitCount: record.visitCount)
+            }
+        }
+    }
+
+    // MARK: Session
+
+    /// The saved session, or nil when the store has none (a new or emptied store).
+    public func session() -> SavedSession? {
+        let records = (try? context.fetch(FetchDescriptor<TabRecord>(sortBy: [SortDescriptor(\.position)]))) ?? []
+        guard !records.isEmpty else { return nil }
+        return SavedSession(
+            tabs: records.map {
+                SavedSession.Tab(
+                    id: $0.id, url: $0.address.flatMap(URL.init(string:)), title: $0.title, opened: $0.opened)
+            },
+            selected: records.first(where: \.isSelected)?.id)
+    }
+
+    /// Replaces the saved session with `session`, all of its tabs. Records of tabs that stay are
+    /// updated in place, so a save after a page change writes one row.
+    public func saveSession(_ session: SavedSession) {
+        let records = (try? context.fetch(FetchDescriptor<TabRecord>())) ?? []
+        var byID = Dictionary(records.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        for (position, tab) in session.tabs.enumerated() {
+            let record = byID.removeValue(forKey: tab.id) ?? TabRecord(id: tab.id)
+            if record.modelContext == nil { context.insert(record) }
+            let address = tab.url?.absoluteString
+            if record.address != address { record.address = address }
+            if record.title != tab.title { record.title = tab.title }
+            let opened = tab.opened ?? position
+            if record.opened != opened { record.opened = opened }
+            if record.position != position { record.position = position }
+            let isSelected = tab.id == session.selected
+            if record.isSelected != isSelected { record.isSelected = isSelected }
+        }
+        for record in byID.values { context.delete(record) }
+        saveOrReport("the tab session")
+    }
+}

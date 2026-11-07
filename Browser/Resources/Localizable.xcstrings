@@ -1566,6 +1566,16 @@
         }
       }
     },
+    "Show Older Pages" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha Eski Sayfaları Göster"
+          }
+        }
+      }
+    },
     "Show on Start Page" : {
       "localizations" : {
         "tr" : {

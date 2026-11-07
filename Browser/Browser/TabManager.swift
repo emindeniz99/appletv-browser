@@ -4,6 +4,7 @@
 //
 
 import BrowserCore
+import BrowserStore
 import Foundation
 import Observation
 
@@ -25,6 +26,8 @@ final class TabManager {
     let maxLiveEngines = 4
 
     @ObservationIgnored private let defaults: UserDefaults
+    /// Holds the whole session; tvOS may empty it (docs/storage.md).
+    @ObservationIgnored private let store: BrowserStore
     @ObservationIgnored private let settings = BrowserSettings.shared
     @ObservationIgnored private lazy var liveEngines = LiveEngines<UUID>(limit: maxLiveEngines)
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
@@ -32,25 +35,23 @@ final class TabManager {
     /// The next tab's `opened`.
     @ObservationIgnored private var nextOpened = 0
 
-    private struct SavedTab: Codable {
-        var id: UUID
-        var url: URL?
-        var title: String
-        /// Missing from sessions saved before tabs had it.
-        var opened: Int?
-    }
-    private struct SavedSession: Codable {
-        var tabs: [SavedTab]
-        var selected: UUID?
-    }
-    private static let sessionKey = "tabs.session"
+    /// The few tabs kept in UserDefaults in case tvOS empties the store (`FallbackSession`).
+    private static let fallbackKey = "tabs.fallback"
+    /// The session before it moved to the store; deleted at launch, not moved (owner, 2026-11-07).
+    private static let removedSessionKey = "tabs.session"
+    /// The fallback last written, so an unchanged one is not written again.
+    @ObservationIgnored private var writtenFallback: Data?
+    /// Its share; smaller after tvOS warned that the defaults outgrew their limit.
+    @ObservationIgnored private var fallbackShare = DefaultsBudget.fallbackSession
 
     @ObservationIgnored weak var tabDelegate: BrowserTabDelegate? {
         didSet { for tab in tabs { tab.delegate = tabDelegate } }
     }
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, store: BrowserStore = .shared) {
         self.defaults = defaults
+        self.store = store
+        defaults.removeObject(forKey: Self.removedSessionKey)
     }
 
     var selectedTab: BrowserTab? {
@@ -64,11 +65,11 @@ final class TabManager {
 
     // MARK: Session
 
+    /// Brings back the tabs from the store, or from the fallback in UserDefaults when the store
+    /// has no session (tvOS emptied Caches). Then writes both, so the fallback exists from the
+    /// first launch of this build on.
     func restoreSession() {
-        if settings.restoreTabs,
-            let data = defaults.data(forKey: Self.sessionKey),
-            let session = try? JSONDecoder().decode(SavedSession.self, from: data), !session.tabs.isEmpty
-        {
+        if settings.restoreTabs, let session = store.session() ?? fallbackSession(), !session.tabs.isEmpty {
             // A session saved before tabs had `opened` takes tab order for it.
             tabs = session.tabs.enumerated().map { index, saved in
                 BrowserTab(id: saved.id, opened: saved.opened ?? index, url: saved.url, title: saved.title)
@@ -79,7 +80,18 @@ final class TabManager {
         }
         if tabs.isEmpty {
             _ = newTab(url: settings.homePageURL, select: true, isPrivate: settings.openedWithLegacyPrivateBrowsing)
+        } else {
+            saveSession()
         }
+    }
+
+    private func fallbackSession() -> SavedSession? {
+        guard let data = defaults.data(forKey: Self.fallbackKey),
+            let fallback = try? JSONDecoder().decode(FallbackSession.self, from: data), !fallback.tabs.isEmpty
+        else { return nil }
+        Diagnostics.log(
+            .storage, "No tabs in the store; restored \(fallback.tabs.count) from the UserDefaults fallback")
+        return fallback.session
     }
 
     /// Saves the session two seconds after the last call, so the page loads of a navigation
@@ -95,24 +107,34 @@ final class TabManager {
         }
     }
 
-    /// Writes the normal tabs; private tabs never reach the disk (PrivateTabs in BrowserCore).
+    /// Writes the normal tabs, all of them to the store and a few to the fallback in UserDefaults;
+    /// private tabs never reach the disk (PrivateTabs in BrowserCore).
     func saveSession() {
         pendingSave?.cancel()
         pendingSave = nil
         saveSchedule.saved()
         let saved = PrivateTabs.savedSession(tabs: tabs.map { ($0.id, $0.isPrivate) }, selected: selectedID)
-        // Kept to its share of the defaults budget: the selected tab and the newest tabs stay, and
-        // a tab with a huge URL is not restored.
-        let normalTabs = tabs.filter { saved.ids.contains($0.id) }.map {
-            SavedTab(id: $0.id, url: $0.url, title: $0.title, opened: $0.opened)
+        let session = SavedSession(
+            tabs: tabs.filter { saved.ids.contains($0.id) }.map {
+                SavedSession.Tab(id: $0.id, url: $0.url, title: $0.title, opened: $0.opened)
+            },
+            selected: saved.selected)
+        store.saveSession(session)
+        // The selected tab and the 20 opened most recently, kept to their share of the defaults
+        // budget; a tab with a huge URL is left out.
+        if let data = try? JSONEncoder().encode(FallbackSession(session, share: fallbackShare)), data != writtenFallback
+        {
+            defaults.set(data, forKey: Self.fallbackKey)
+            writtenFallback = data
         }
-        let savedTabs = DefaultsBudget.trimmedSession(
-            normalTabs, selected: normalTabs.firstIndex { $0.id == saved.selected }, opened: { $0.opened ?? 0 },
-            to: DefaultsBudget.session)
-        let session = SavedSession(tabs: savedTabs, selected: saved.selected)
-        if let data = try? JSONEncoder().encode(session) {
-            defaults.set(data, forKey: Self.sessionKey)
-        }
+    }
+
+    /// tvOS warned that the app's defaults passed 512 KB: keep only the selected tab in the
+    /// fallback for the rest of this run. The store still has every tab.
+    func shrinkFallback() {
+        fallbackShare = DefaultsBudget.Share(
+            maxItems: 1, maxBytes: fallbackShare.maxBytes, maxItemBytes: fallbackShare.maxItemBytes)
+        saveSession()
     }
 
     // MARK: Tabs

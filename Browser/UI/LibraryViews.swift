@@ -182,10 +182,15 @@ struct HistoryView: View {
     let dismiss: () -> Void
 
     @State private var confirmClear = false
+    /// The newest visits shown; history has no count limit, so the panel shows a page at a time.
+    @State private var entries: [HistoryEntry] = []
+    @State private var limit = Self.pageSize
+
+    private static let pageSize = 300
 
     var body: some View {
         PanelContainer(title: "History", dismiss: dismiss) {
-            if !library.history.isEmpty {
+            if !entries.isEmpty {
                 Button {
                     confirmClear = true
                 } label: {
@@ -193,7 +198,7 @@ struct HistoryView: View {
                 }
             }
         } content: {
-            if library.history.isEmpty {
+            if entries.isEmpty {
                 emptyState(icon: "clock", text: "Pages you visit will appear here.")
             } else {
                 List {
@@ -215,13 +220,25 @@ struct HistoryView: View {
                             }
                         }
                     }
+                    if entries.count == limit {
+                        Button("Show Older Pages") {
+                            limit += Self.pageSize
+                            reload()
+                        }
+                    }
                 }
             }
         }
+        .onAppear(perform: reload)
+        .onChange(of: library.historyRevision) { reload() }
         .alert("Clear all browsing history?", isPresented: $confirmClear) {
             Button("Clear", role: .destructive) { onClear() }
             Button("Cancel", role: .cancel) {}
         }
+    }
+
+    private func reload() {
+        entries = library.history(limit: limit)
     }
 
     private func row(_ entry: HistoryEntry) -> some View {
@@ -250,7 +267,7 @@ struct HistoryView: View {
         var week: [HistoryEntry] = []
         var older: [HistoryEntry] = []
         let weekAgo = calendar.date(byAdding: .day, value: -7, to: Date()) ?? Date()
-        for entry in library.history {
+        for entry in entries {
             if calendar.isDateInToday(entry.lastVisited) {
                 today.append(entry)
             } else if calendar.isDateInYesterday(entry.lastVisited) {

@@ -2,9 +2,9 @@ import BrowserCore
 import Foundation
 import Testing
 
-/// UserDefaults is the only storage tvOS keeps for us, and it has a budget near 500 KB. History and the tab
-/// session grow without the user doing anything, so they must stay inside their share however long the URLs
-/// get, while an ordinary amount of browsing is kept whole.
+/// UserDefaults is one of the two stores tvOS keeps for us, and past 512 KB tvOS warns, past 1 MB it ends the
+/// app. Whatever is written there must stay inside its share however long the URLs get, while an ordinary
+/// amount is kept whole.
 @Suite struct DefaultsBudgetTests {
     private struct Entry: Codable, Equatable {
         var id = UUID()
@@ -30,7 +30,7 @@ import Testing
         #expect(try bytes(Array(items.prefix(kept.count + 1))) > share.maxBytes)
     }
 
-    @Test("When history is over its share the newest visits stay and the oldest go")
+    @Test("When items are over the share the leading (newest) stay and the trailing go")
     func keepsTheNewest() {
         let share = DefaultsBudget.Share(maxItems: 1_000, maxBytes: 4 * 1024, maxItemBytes: 2 * 1024)
         let newestFirst = (0..<100).map { entry($0) }
@@ -41,7 +41,7 @@ import Testing
 
     @Test("One huge URL is left out instead of pushing out the pages around it")
     func dropsAnOversizedItem() {
-        let share = DefaultsBudget.history
+        let share = DefaultsBudget.Share(maxItems: 400, maxBytes: 160 * 1024, maxItemBytes: 2 * 1024)
         let items = [entry(0), entry(1, urlLength: 60_000), entry(2)]
         #expect(DefaultsBudget.trimmed(items, to: share) == [items[0], items[2]])
     }
@@ -51,78 +51,74 @@ import Testing
         let share = DefaultsBudget.Share(maxItems: 3, maxBytes: 1024 * 1024, maxItemBytes: 2 * 1024)
         #expect(DefaultsBudget.trimmed((0..<10).map { entry($0) }, to: share).count == 3)
     }
-
-    @Test("400 visits to pages with ordinary URLs are all kept")
-    func ordinaryHistoryIsKeptWhole() {
-        let history = (0..<400).map { entry($0, urlLength: 220) }
-        #expect(DefaultsBudget.trimmed(history, to: DefaultsBudget.history).count == 400)
-    }
-
 }
 
-/// Tabs have no count limit, so the saved session can hold more tabs than its byte share. A relaunch must then
-/// bring back the tab the user was on and the tabs they opened most recently, not whichever happen to sit first
-/// in the strip: a page's window and a reopened tab go next to the current tab, wherever that is.
-@Suite struct SessionBudgetTests {
-    /// As the app saves a tab.
-    private struct Tab: Codable, Equatable {
-        var id = UUID()
-        var url: URL?
-        var title: String
-        var opened: Int?
-    }
-
-    private func tab(opened: Int, pathLength: Int = 30) -> Tab {
+/// The full session lives in Caches, which tvOS may empty. A few tabs are kept in UserDefaults too, and they
+/// must be the ones the user would miss: the tab they were on and the ones they opened last. Tab order cannot
+/// tell which those are, since a page's window and a reopened tab go next to the current tab, wherever it is.
+@Suite struct FallbackSessionTests {
+    private func tab(opened: Int, pathLength: Int = 30) -> SavedSession.Tab {
         let path = String(repeating: "a", count: pathLength)
-        return Tab(
-            url: URL(string: "https://www.example.com/news/\(opened)/\(path)"),
+        return SavedSession.Tab(
+            id: UUID(), url: URL(string: "https://www.example.com/news/\(opened)/\(path)"),
             title: "A typical article title, page \(opened)", opened: opened)
     }
 
-    private func trimmed(_ tabs: [Tab], selected: Tab?, to share: DefaultsBudget.Share = DefaultsBudget.session)
-        -> [Tab]
-    {
-        DefaultsBudget.trimmedSession(
-            tabs, selected: tabs.firstIndex { $0 == selected }, opened: { $0.opened ?? 0 }, to: share)
+    @Test("The selected tab and the 20 opened most recently are kept, in tab order")
+    func keepsSelectedAndNewest20() throws {
+        // 30 tabs opened one after another, then 10 windows a page in the first tab opened, each next to it.
+        var tabs = (0..<30).map { tab(opened: $0) }
+        for opened in 30..<40 { tabs.insert(tab(opened: opened), at: 1) }
+        let selected = tabs.first { $0.opened == 3 }!  // old, far down the strip
+        let fallback = FallbackSession(SavedSession(tabs: tabs, selected: selected.id))
+
+        let kept = tabs.filter { tab in fallback.tabs.contains { $0.url == tab.url } }
+        #expect(fallback.tabs.count == 21)
+        #expect(Set(kept.compactMap(\.opened)) == Set([3] + Array(20..<40)))
+        #expect(fallback.tabs.map(\.url) == kept.map(\.url))
+        #expect(fallback.selected.map { fallback.tabs[$0].url } == selected.url)
+        #expect(try JSONEncoder().encode(fallback.tabs).count <= DefaultsBudget.fallbackSession.maxBytes)
     }
 
-    @Test("500 typical tabs are saved whole, as many as Safari on iPhone keeps open")
-    func manyTabsAreSaved() throws {
-        let tabs = (0..<500).map { tab(opened: $0) }
-        let size = try JSONEncoder().encode(tabs[150]).count
-        #expect((150...250).contains(size))
-        #expect(trimmed(tabs, selected: tabs[3]) == tabs)
+    @Test("Only the address and title are written")
+    func addressAndTitleOnly() throws {
+        let fallback = FallbackSession(SavedSession(tabs: [tab(opened: 0)], selected: nil))
+        let json = try #require(String(data: try JSONEncoder().encode(fallback.tabs), encoding: .utf8))
+        #expect(!json.contains("id"))
+        #expect(!json.contains("opened"))
     }
 
-    @Test("Past 500 tabs the session drops the oldest, even when every tab is small")
-    func keepsTheNewest500() {
-        let tabs = (0..<520).map { tab(opened: $0) }
-        let kept = trimmed(tabs, selected: tabs[519])
-        #expect(kept.count == 500)
-        #expect(kept.compactMap(\.opened).min() == 20)
+    @Test("Long URLs stop at the byte share, and the selected tab is the one that stays")
+    func longTabsStopAtBytes() throws {
+        let tabs = (0..<21).map { tab(opened: $0, pathLength: 2_500) }
+        let fallback = FallbackSession(SavedSession(tabs: tabs, selected: tabs[0].id))
+        #expect(fallback.tabs.count < 21)
+        #expect(fallback.tabs.first?.url == tabs[0].url)
+        #expect(fallback.selected == 0)
+        #expect(try JSONEncoder().encode(fallback.tabs).count <= DefaultsBudget.fallbackSession.maxBytes)
     }
 
-    @Test("Past the share the tabs opened longest ago go first, the selected tab stays, and tab order is kept")
-    func dropsTheOldestKeepsTheSelected() throws {
-        // 40 tabs opened one after another, then 20 windows a page in the first tab opened, each next to it.
-        var tabs = (0..<40).map { tab(opened: $0, pathLength: 2_500) }
-        for opened in 40..<60 { tabs.insert(tab(opened: opened, pathLength: 2_500), at: 1) }
-        let selected = tabs.first { $0.opened == 1 }  // the second oldest, far down the strip
-        let kept = trimmed(tabs, selected: selected)
+    @Test("Restoring gives the kept tabs in order with the same tab selected")
+    func restores() {
+        let tabs = (0..<5).map { tab(opened: $0) }
+        let restored = FallbackSession(SavedSession(tabs: tabs, selected: tabs[3].id)).session
+        #expect(restored.tabs.map(\.url) == tabs.map(\.url))
+        #expect(restored.tabs.map(\.title) == tabs.map(\.title))
+        #expect(restored.selected == restored.tabs[3].id)
+    }
 
-        let dropped = tabs.filter { !kept.contains($0) }
-        #expect(!dropped.isEmpty)
-        #expect(try JSONEncoder().encode(kept).count <= DefaultsBudget.session.maxBytes)
-        #expect(kept.contains { $0 == selected })
-        let oldestKept = kept.filter { $0 != selected }.compactMap(\.opened).min() ?? .max
-        let newestDropped = dropped.compactMap(\.opened).max() ?? .min
-        #expect(oldestKept > newestDropped)
-        #expect(kept == tabs.filter { kept.contains($0) })
+    @Test("A session saved before tabs had `opened` takes tab order for it")
+    func legacyTabsWithoutOpened() {
+        let tabs = (0..<30).map {
+            SavedSession.Tab(id: UUID(), url: URL(string: "https://e.com/\($0)"), title: "", opened: nil)
+        }
+        let fallback = FallbackSession(SavedSession(tabs: tabs, selected: nil))
+        #expect(fallback.tabs.map(\.url) == tabs.suffix(21).map(\.url))
     }
 }
 
 /// Bookmarks and per-site zoom grow with the user's own choices. Without a cap enough of them would push the
-/// app's defaults past the budget, and tvOS could then refuse to keep settings at all.
+/// app's defaults past 512 KB, and at 1 MB tvOS ends the app.
 @Suite struct ChosenDataBudgetTests {
     private struct Mark: Codable {
         var id = UUID()
@@ -138,12 +134,21 @@ import Testing
             url: "https://example.com/" + String(repeating: "b", count: urlLength))
     }
 
-    @Test("Every share together leaves room for the settings themselves")
+    @Test("Every share together leaves room for the settings, and the whole stays at 400 KB, far below 512 KB")
     func allSharesFit() {
-        let shares = [
-            DefaultsBudget.history, DefaultsBudget.session, DefaultsBudget.bookmarks, DefaultsBudget.siteZooms,
-        ]
-        #expect(shares.map(\.maxBytes).reduce(0, +) <= DefaultsBudget.total - 100 * 1024)
+        #expect(DefaultsBudget.total <= 400 * 1024)
+        #expect(
+            DefaultsBudget.shares.map(\.maxBytes).reduce(0, +) + DefaultsBudget.settingsRoom <= DefaultsBudget.total)
+        #expect(DefaultsBudget.settingsRoom >= 16 * 1024)
+    }
+
+    @Test("1,500 typical bookmarks fit")
+    func fifteenHundredBookmarks() {
+        var marks: [Mark] = []
+        while marks.count < 1_500, DefaultsBudget.canAdd(mark(marks.count), to: marks, in: DefaultsBudget.bookmarks) {
+            marks.insert(mark(marks.count), at: 0)
+        }
+        #expect(marks.count == 1_500)
     }
 
     @Test("Ordinary bookmarks are accepted up to the count cap and refused after it, inside the byte share")

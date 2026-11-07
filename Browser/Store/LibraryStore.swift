@@ -2,11 +2,13 @@
 //  LibraryStore.swift
 //  Browser
 //
-//  Bookmarks, favourites and history. Persisted as compact JSON in
-//  UserDefaults (the persistent store available to tvOS apps).
+//  Bookmarks, favourites and history. Bookmarks must survive, so they stay in UserDefaults as
+//  compact JSON, inside their share of the defaults budget. History may be lost, has no count
+//  limit, and lives in the store in Caches (BrowserStore); nothing here holds all of it.
 //
 
 import BrowserCore
+import BrowserStore
 import Foundation
 import Observation
 
@@ -18,37 +20,36 @@ struct Bookmark: Codable, Identifiable, Hashable {
     var dateAdded = Date()
 }
 
-struct HistoryEntry: Codable, Identifiable, Hashable {
-    var id = UUID()
-    var title: String
-    var url: URL
-    var lastVisited: Date
-    var visitCount: Int
-}
-
 @Observable
 final class LibraryStore {
     static let shared = LibraryStore()
 
     private(set) var bookmarks: [Bookmark] = []
-    private(set) var history: [HistoryEntry] = []
+    /// Bumped whenever history changes, so a view showing part of it fetches again.
+    private(set) var historyRevision = 0
+    /// The start page's "Frequently Visited", fetched again when history changes.
+    private(set) var topSites: [HistoryEntry] = []
 
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let store: BrowserStore
     @ObservationIgnored private var saveWorkItem: DispatchWorkItem?
 
     private enum Keys {
         static let bookmarks = "library.bookmarks"
-        static let history = "library.history"
         static let seeded = "library.seeded"
         /// Written by the iCloud bookmark sync, which is gone; deleted at launch.
         static let removedBookmarksModified = "library.bookmarksModified"
+        /// History before it moved to the store; deleted at launch, not moved (owner, 2026-11-07).
+        static let removedHistory = "library.history"
     }
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, store: BrowserStore = .shared) {
         self.defaults = defaults
+        self.store = store
         bookmarks = Self.decode([Bookmark].self, from: defaults.data(forKey: Keys.bookmarks)) ?? []
-        history = Self.decode([HistoryEntry].self, from: defaults.data(forKey: Keys.history)) ?? []
+        topSites = store.topSites(limit: Self.topSiteCount)
         defaults.removeObject(forKey: Keys.removedBookmarksModified)
+        defaults.removeObject(forKey: Keys.removedHistory)
         if !defaults.bool(forKey: Keys.seeded) {
             defaults.set(true, forKey: Keys.seeded)
             if bookmarks.isEmpty {
@@ -106,61 +107,49 @@ final class LibraryStore {
 
     func recordVisit(title: String, url: URL) {
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return }
-        let key = url.normalizedForComparison
-        if let index = history.firstIndex(where: { $0.url.normalizedForComparison == key }) {
-            var entry = history.remove(at: index)
-            entry.lastVisited = Date()
-            entry.visitCount += 1
-            if !title.isEmpty { entry.title = title }
-            entry.url = url
-            history.insert(entry, at: 0)
-        } else {
-            history.insert(HistoryEntry(title: title, url: url, lastVisited: Date(), visitCount: 1), at: 0)
-        }
-        scheduleSave()
+        store.recordVisit(title: title, url: url)
+        historyChanged()
     }
 
     func updateTitle(_ title: String, for url: URL) {
-        guard !title.isEmpty,
-            let index = history.firstIndex(where: { $0.url.normalizedForComparison == url.normalizedForComparison }),
-            history[index].title != title
-        else { return }
-        history[index].title = title
-        scheduleSave()
+        store.updateTitle(title, for: url)
+        historyChanged()
     }
 
     func remove(_ entry: HistoryEntry) {
-        history.removeAll { $0.id == entry.id }
-        scheduleSave()
+        store.removeVisit(id: entry.id)
+        historyChanged()
     }
 
     func clearHistory() {
-        history.removeAll()
-        saveNow()
+        store.clearHistory()
+        historyChanged()
     }
 
-    /// Most-visited sites, used for the start page's "Frequently Visited" row.
-    var topSites: [HistoryEntry] {
-        var seenHosts = Set<String>()
-        return
-            history
-            .sorted { $0.visitCount == $1.visitCount ? $0.lastVisited > $1.lastVisited : $0.visitCount > $1.visitCount }
-            .filter { seenHosts.insert($0.url.host ?? $0.url.absoluteString).inserted }
-            .prefix(12)
-            .map { $0 }
+    /// The newest `limit` visits, for the History panel.
+    func history(limit: Int) -> [HistoryEntry] {
+        store.recentHistory(limit: limit)
     }
 
-    /// Local matches used by the address bar.
+    private static let topSiteCount = 12
+
+    private func historyChanged() {
+        historyRevision += 1
+        let sites = store.topSites(limit: Self.topSiteCount)
+        if sites != topSites { topSites = sites }
+    }
+
+    /// Local matches used by the address bar: bookmarks first, then the newest visits. The store
+    /// filters history itself, so this stays quick however long history gets.
     func matches(for query: String, limit: Int = 8) -> [HistoryEntry] {
         let q = query.lowercased().trimmingCharacters(in: .whitespaces)
-        guard !q.isEmpty else { return Array(history.prefix(limit)) }
+        guard !q.isEmpty else { return store.recentHistory(limit: limit) }
         let bookmarkHits =
             bookmarks
             .filter { $0.title.lowercased().contains(q) || $0.url.absoluteString.lowercased().contains(q) }
+            .prefix(limit)
             .map { HistoryEntry(id: $0.id, title: $0.title, url: $0.url, lastVisited: $0.dateAdded, visitCount: 1_000) }
-        let historyHits = history.filter {
-            $0.title.lowercased().contains(q) || $0.url.absoluteString.lowercased().contains(q)
-        }
+        let historyHits = store.historyMatches(q, limit: limit + bookmarkHits.count)
         var seen = Set<String>()
         return (bookmarkHits + historyHits)
             .filter { seen.insert($0.url.normalizedForComparison).inserted }
@@ -180,14 +169,10 @@ final class LibraryStore {
     func saveNow() {
         saveWorkItem?.cancel()
         saveWorkItem = nil
-        let encoder = JSONEncoder()
         // Bookmarks are written whole: a new one is refused at the budget (`toggleBookmark`),
         // and none the user saved is ever dropped, even from a list an older build let grow.
-        if let data = try? encoder.encode(bookmarks) { defaults.set(data, forKey: Keys.bookmarks) }
-        // History keeps to its share of the defaults budget: the oldest visits go first.
-        let trimmed = DefaultsBudget.trimmed(history, to: DefaultsBudget.history)
-        if trimmed.count != history.count { history = trimmed }
-        if let data = try? encoder.encode(history) { defaults.set(data, forKey: Keys.history) }
+        // History is saved by the store as it changes.
+        if let data = try? JSONEncoder().encode(bookmarks) { defaults.set(data, forKey: Keys.bookmarks) }
     }
 
     private static func decode<T: Decodable>(_ type: T.Type, from data: Data?) -> T? {

@@ -20,6 +20,8 @@ struct AddressSearchView: View {
 
     @State private var text = ""
     @State private var suggestions: [String] = []
+    /// Bookmarks and history matching the text, fetched once per change of the text.
+    @State private var local: [HistoryEntry] = []
 
     var body: some View {
         NavigationStack {
@@ -44,7 +46,6 @@ struct AddressSearchView: View {
                                 }
                             }
                         }
-                        let local = library.matches(for: trimmed)
                         if !local.isEmpty {
                             SectionHeader(title: trimmed.isEmpty ? "Recent" : "Bookmarks & History")
                             ForEach(local) { entry in
@@ -63,6 +64,7 @@ struct AddressSearchView: View {
             .searchable(text: $text, prompt: "Search or enter website")
             .onSubmit(of: .search) { if !trimmed.isEmpty { onSubmit(trimmed) } }
             .task(id: text) { await loadSuggestions(for: text) }
+            .onChange(of: text, initial: true) { local = library.matches(for: trimmed) }
         }
         .onExitCommand(perform: dismiss)
     }

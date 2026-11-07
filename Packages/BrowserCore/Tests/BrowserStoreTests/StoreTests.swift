@@ -1,0 +1,161 @@
+import BrowserCore
+import Foundation
+import Testing
+
+@testable import BrowserStore
+
+/// A folder of its own per test, removed afterwards.
+private final class TempFolder {
+    let url = FileManager.default.temporaryDirectory.appending(path: "BrowserStoreTests-\(UUID().uuidString)")
+    var store: URL { url.appending(path: "Store/wb.store") }
+    deinit { try? FileManager.default.removeItem(at: url) }
+}
+
+private func page(_ n: Int, host: String = "example.com") -> URL {
+    URL(string: "https://\(host)/articles/\(n)/a-page-title-of-some-length")!
+}
+
+/// The store lives in Caches, which tvOS may empty or leave half-written. Opening it must never stop the app
+/// from starting, and whatever was lost must not take the rest of the browser with it.
+@MainActor @Suite struct StoreOpeningTests {
+
+    @Test("A missing store is created empty, folder included")
+    func missingStoreIsCreated() {
+        let folder = TempFolder()
+        let store = BrowserStore.open(at: folder.store)
+        #expect(store.opening == .created)
+        #expect(FileManager.default.fileExists(atPath: folder.store.path))
+        #expect(store.session() == nil)
+    }
+
+    @Test("A corrupt store file is replaced by an empty store that works and is on disk")
+    func corruptStoreIsRecreated() throws {
+        let folder = TempFolder()
+        try FileManager.default.createDirectory(
+            at: folder.store.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(repeating: 0x5A, count: 64 * 1024).write(to: folder.store)
+
+        let store = BrowserStore.open(at: folder.store)
+        guard case .recreated = store.opening else {
+            Issue.record("expected .recreated, got \(store.opening)")
+            return
+        }
+        store.recordVisit(title: "Kept", url: page(1))
+
+        // The new file is a real store: a second launch opens it and finds the visit.
+        let reopened = BrowserStore.open(at: folder.store)
+        #expect(reopened.opening == .opened)
+        #expect(reopened.recentHistory(limit: 10).map(\.title) == ["Kept"])
+    }
+}
+
+/// History moved out of UserDefaults so it can grow without a count limit; one record per page keeps it from
+/// filling with duplicates, and it must stay quick to search however long it gets.
+@MainActor @Suite struct HistoryStoreTests {
+
+    @Test("Visiting a page again updates its one record instead of adding another")
+    func oneRecordPerPage() {
+        let store = BrowserStore.inMemory()
+        let date = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        store.recordVisit(title: "First", url: URL(string: "https://www.example.com/a/")!, at: date)
+        store.recordVisit(title: "", url: URL(string: "http://example.com/a")!, at: date + 60)
+        let entries = store.recentHistory(limit: 10)
+        #expect(entries.count == 1)
+        #expect(entries.first?.visitCount == 2)
+        #expect(entries.first?.title == "First")
+        #expect(entries.first?.lastVisited == date + 60)
+    }
+
+    @Test("Matches come newest first, from title or address, without regard to case")
+    func matchesNewestFirst() {
+        let store = BrowserStore.inMemory()
+        let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        store.recordVisit(title: "Weather today", url: page(1), at: start)
+        store.recordVisit(title: "Unrelated", url: page(2, host: "weather.example"), at: start + 10)
+        store.recordVisit(title: "Nothing", url: page(3), at: start + 20)
+        #expect(store.historyMatches("WEATHER", limit: 8).map(\.url) == [page(2, host: "weather.example"), page(1)])
+        #expect(store.historyMatches("weather", limit: 1).count == 1)
+    }
+
+    @Test("Frequently Visited takes the most visited page of each host")
+    func topSitesOnePerHost() {
+        let store = BrowserStore.inMemory()
+        for _ in 0..<3 { store.recordVisit(title: "", url: page(1, host: "a.com")) }
+        for _ in 0..<5 { store.recordVisit(title: "", url: page(2, host: "a.com")) }
+        for _ in 0..<4 { store.recordVisit(title: "", url: page(3, host: "b.com")) }
+        #expect(store.topSites(limit: 12).map(\.url) == [page(2, host: "a.com"), page(3, host: "b.com")])
+    }
+
+    @Test("Clear History empties the store's history and leaves the session")
+    func clearHistoryKeepsSession() {
+        let store = BrowserStore.inMemory()
+        store.recordVisit(title: "", url: page(1))
+        let tab = SavedSession.Tab(id: UUID(), url: page(1), title: "Tab", opened: 0)
+        store.saveSession(SavedSession(tabs: [tab], selected: tab.id))
+        store.clearHistory()
+        #expect(store.historyCount() == 0)
+        #expect(store.session()?.tabs == [tab])
+    }
+
+    @Test("With 20,000 visits, address-bar matching and Frequently Visited answer within 100 ms")
+    func largeHistoryStaysFast() throws {
+        let folder = TempFolder()
+        let filling = BrowserStore.open(at: folder.store)
+        let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        for n in 0..<20_000 {
+            filling.context.insert(
+                VisitRecord(
+                    id: UUID(), key: "example\(n % 40).com/articles/\(n)",
+                    address: page(n, host: "example\(n % 40).com").absoluteString,
+                    title: "Article number \(n) about something", lastVisited: start + Double(n), visitCount: 1 + n % 7)
+            )
+        }
+        try filling.save()
+
+        // A fresh launch: nothing is cached in memory.
+        let store = BrowserStore.open(at: folder.store)
+        #expect(store.historyCount() == 20_000)
+        let clock = ContinuousClock()
+        var matches: [HistoryEntry] = []
+        var sites: [HistoryEntry] = []
+        let elapsed = [
+            clock.measure { matches = store.historyMatches("number 1999", limit: 8) },
+            clock.measure { _ = store.historyMatches("no such page", limit: 8) },
+            clock.measure { sites = store.topSites(limit: 12) },
+            clock.measure { _ = store.recentHistory(limit: 8) },
+        ]
+        #expect(matches.first?.title == "Article number 19999 about something")
+        #expect(sites.count == 12)
+        for duration in elapsed { #expect(duration < .milliseconds(100), "took \(duration)") }
+    }
+}
+
+/// The full session moved to the store, which has no size budget, so every tab comes back, however many.
+@MainActor @Suite struct SessionStoreTests {
+
+    private func session(_ count: Int, selected: Int) -> SavedSession {
+        let tabs = (0..<count).map { SavedSession.Tab(id: UUID(), url: page($0), title: "Tab \($0)", opened: $0) }
+        return SavedSession(tabs: tabs, selected: tabs[selected].id)
+    }
+
+    @Test("Every tab comes back in tab order with the selection, past the old 500-tab limit")
+    func allTabsComeBack() {
+        let store = BrowserStore.inMemory()
+        var saved = session(600, selected: 17)
+        saved.tabs.append(SavedSession.Tab(id: UUID(), url: nil, title: "", opened: 600))
+        store.saveSession(saved)
+        #expect(store.session() == saved)
+    }
+
+    @Test("A later save replaces the session: closed tabs go, moved tabs keep their new place")
+    func laterSaveReplaces() {
+        let store = BrowserStore.inMemory()
+        var saved = session(5, selected: 0)
+        store.saveSession(saved)
+        saved.tabs.remove(at: 2)
+        saved.tabs.swapAt(0, 3)
+        saved.selected = saved.tabs[1].id
+        store.saveSession(saved)
+        #expect(store.session() == saved)
+    }
+}

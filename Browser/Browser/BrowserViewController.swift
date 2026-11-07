@@ -212,6 +212,9 @@ final class BrowserViewController: UIViewController {
         NotificationCenter.default.addObserver(
             forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.restoreFocusIfLost() } }
+        NotificationCenter.default.addObserver(
+            forName: UserDefaults.sizeLimitExceededNotification, object: nil, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.defaultsPassedSizeLimit() } }
 
         tabManager.restoreSession()
         Task {
@@ -263,6 +266,14 @@ final class BrowserViewController: UIViewController {
         Diagnostics.log(.input, "Nothing was focused; focus handed back")
         setNeedsFocusUpdate()
         updateFocusIfNeeded()
+    }
+
+    /// tvOS warned that the app's defaults passed 512 KB (it ends the app at 1 MB). Log what takes
+    /// the room, and drop the least valuable data there: the fallback tabs, a copy of what the store
+    /// holds, go down to the selected tab.
+    private func defaultsPassedSizeLimit() {
+        Diagnostics.log(.storage, "UserDefaults passed 512 KB: \(DefaultsSize.summary()); fallback tabs cut to one")
+        tabManager.shrinkFallback()
     }
 
     /// Calls `onChange` on the main actor each time `value` changes, once the change is complete

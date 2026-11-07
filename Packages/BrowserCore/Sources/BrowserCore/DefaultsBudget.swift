@@ -2,29 +2,33 @@
 //  DefaultsBudget.swift
 //  BrowserCore
 //
-//  UserDefaults is the one store tvOS promises to keep, and Apple staff put its budget near
-//  500 KB. History and the tab session grow with every page, and one URL can be kilobytes
-//  long; bookmarks and per-site zoom grow with every choice the user makes. Each gets a share
-//  of the budget. History and the session are trimmed to theirs before they are written; a
-//  bookmark or zoom past its share is refused or replaces the oldest, so settings always fit.
+//  UserDefaults is one of the two stores tvOS promises to keep (the Keychain is the other). On
+//  tvOS it posts NSUserDefaultsSizeLimitExceededNotification at 512 KB and the system ends the
+//  app at 1 MB, so what must survive a purge is kept there inside a 400 KB budget, and what can
+//  be lost (history, the full tab session) lives in the store in Caches. Bookmarks, per-site
+//  zoom and a few fallback tabs each get a share; a bookmark past its share is refused, a zoom
+//  replaces the oldest, the fallback tabs are trimmed, so the settings always fit.
 //
 
 import Foundation
 
 public enum DefaultsBudget {
-    /// The whole budget for the app's defaults (Apple Developer Forums thread 16967).
-    public static let total = 500 * 1024
+    /// The whole budget for the app's defaults, far below the 512 KB warning.
+    public static let total = 400 * 1024
+    /// Left for the settings themselves (about 1 KB today) and keys the system writes.
+    public static let settingsRoom = 32 * 1024
 
-    /// Visited pages, newest first. 400 typical entries take about 150 KB.
-    public static let history = Share(maxItems: 400, maxBytes: 160 * 1024, maxItemBytes: 2 * 1024)
-    /// Saved tabs, in tab order. Open tabs have no limit; the session keeps the newest 500, as
-    /// many as Safari on iPhone keeps open. A typical tab takes about 200 bytes, so 500 fit in
-    /// the 112 KB share; past it the oldest go first (`trimmedSession`).
-    public static let session = Share(maxItems: 500, maxBytes: 112 * 1024, maxItemBytes: 4 * 1024)
-    /// Bookmarks, newest first. 500 with typical titles and URLs take about 100 KB.
-    public static let bookmarks = Share(maxItems: 500, maxBytes: 112 * 1024, maxItemBytes: 2 * 1024)
+    /// Bookmarks, newest first. A typical one (a 35-character title, an 80-character URL) takes
+    /// about 225 bytes, so 1,500 fit.
+    public static let bookmarks = Share(maxItems: 1_500, maxBytes: 336 * 1024, maxItemBytes: 2 * 1024)
+    /// The tabs kept in case tvOS empties Caches (`FallbackSession`): the selected tab and the
+    /// 20 opened most recently, address and title only. A typical tab takes about 130 bytes.
+    public static let fallbackSession = Share(maxItems: 21, maxBytes: 16 * 1024, maxItemBytes: 4 * 1024)
     /// Per-site zoom, most recently set first. A host name is at most 253 characters.
     public static let siteZooms = Share(maxItems: 200, maxBytes: 16 * 1024, maxItemBytes: 320)
+
+    /// Every share; with `settingsRoom` they add up to at most `total`.
+    public static let shares = [bookmarks, fallbackSession, siteZooms]
 
     public struct Share: Sendable {
         /// Most items written.
@@ -58,7 +62,7 @@ public enum DefaultsBudget {
         keptIndices(items, in: share).map { items[$0] }
     }
 
-    /// The tabs of the saved session to write, still in tab order. When they do not all fit
+    /// The tabs of a session to write, still in tab order. When they do not all fit
     /// `share`, the selected tab stays and the others go from the one opened longest ago:
     /// tab order cannot tell, since a page's window and a reopened tab go next to the current
     /// tab. `opened` gives each tab's place in the order tabs were opened, higher for newer.
