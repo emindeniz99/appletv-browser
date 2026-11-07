@@ -531,7 +531,12 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   event, and lost it with the event alone.
 - A video opened again from its start (the page at less than 5 s) starts
   where the player last stopped in it, if that was saved (see
-  [`storage.md`](storage.md#the-store-in-caches)). AVKit has no public
+  [`storage.md`](storage.md#the-store-in-caches)). The position is saved
+  when the player closes and every 10 s while it plays, and the key leaves
+  out the source's query and host within its site, so a signed or
+  rotating address still matches (on the TV, `/video?signed=1`: played
+  16 s, killed the app, relaunched with a new token: the player resumed
+  at 10 s). AVKit has no public
   Resume / Start Over prompt: the tvOS 27.2 SDK's `AVPlayerViewController`
   has no start-time or resume property, and its info panel's default
   action is "Play From Beginning" (`infoViewActions`). So the player shows

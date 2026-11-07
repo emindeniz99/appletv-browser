@@ -91,6 +91,10 @@ final class NativeVideoPlayer: NSObject {
     var restoreUserInterface: ((AVPlayerViewController, @escaping (Bool) -> Void) -> Void)?
     /// Called once, when the player is closed for good.
     var onFinish: ((Ending) -> Void)?
+    /// Called every 10 s of playback with the position to keep (`PlaybackResume.Checkpoints`), so
+    /// a crash or a kill of the app does not lose it.
+    var onCheckpoint: ((Double) -> Void)?
+    private var checkpoints = PlaybackResume.Checkpoints()
 
     init(source: Source) {
         var options: [String: Any] = [:]
@@ -189,6 +193,11 @@ final class NativeVideoPlayer: NSObject {
         }
     }
 
+    /// The item's duration, nil while unknown and for a live stream.
+    private var knownDuration: Double? {
+        player.currentItem?.duration.seconds.nonZeroFinite
+    }
+
     /// Closes the session: stops playback and reports where it stopped. Safe to call twice.
     private func finish() {
         guard !hasFinished else { return }
@@ -203,7 +212,7 @@ final class NativeVideoPlayer: NSObject {
         let time = player.currentTime().seconds
         let duration = player.currentItem?.duration.seconds
         player.pause()
-        let knownDuration = duration.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+        onCheckpoint = nil
         onFinish?(
             Ending(
                 time: time, duration: knownDuration,
@@ -330,6 +339,11 @@ extension NativeVideoPlayer {
     /// finished video again, say), which shows AVKit's short progress bar without a report.
     private func playbackTimeChanged(to time: Double) {
         showSubtitles(at: time)
+        if let position = checkpoints.position(
+            at: CACurrentMediaTime(), time: time, duration: knownDuration, isPlaying: player.rate != 0)
+        {
+            onCheckpoint?(position)
+        }
         let jumped = subtitleLift.observe(media: time, wall: CACurrentMediaTime(), rate: Double(player.rate))
         guard jumped else { return }
         applySubtitleInset()
@@ -519,6 +533,11 @@ extension CaptionStyle.RGBA {
         UIColor(cgColor: color).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
         self.init(red: Double(red), green: Double(green), blue: Double(blue), alpha: Double(alpha))
     }
+}
+
+extension Double {
+    /// The value when it is finite and above zero, else nil.
+    fileprivate var nonZeroFinite: Double? { isFinite && self > 0 ? self : nil }
 }
 
 extension UIColor {

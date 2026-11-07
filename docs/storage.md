@@ -221,9 +221,15 @@ a small indexed query or one session write.
   that matches nothing (a full scan) 32 ms, Frequently Visited 4 ms; the
   test allows 100 ms each, and loading every record instead took 410 ms.
 - **Video positions.** When the native player closes before the end of a
-  video, the store keeps where it stopped, keyed by the page address (as
-  history compares it) and the video's source, both without a fragment
-  (`PlaybackResume` in BrowserCore). A video past 95% of its duration,
+  video, and every 10 seconds while it plays (so a crash or a kill keeps
+  it), the store keeps where it stopped, keyed by the page address (as
+  history compares it, without a fragment) and the video source's site and
+  path (`PlaybackResume` in BrowserCore). The source's query, port and host
+  within its site are left out: signed tokens and rotating CDN hosts
+  (googlevideo.com's `rr3---sn-…` hosts) change on every visit. The page
+  address keeps its query, so YouTube watch pages (`?v=`) stay apart
+  although all their files are `/videoplayback`. Two videos on one page
+  whose sources differ only in the query share a position. A video past 95% of its duration,
   one closed in its first 5 seconds and a live stream (no duration) lose
   their position instead. The store keeps the 500 positions updated most
   recently and deletes the oldest past that. Private tabs neither read nor

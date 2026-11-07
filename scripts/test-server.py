@@ -105,7 +105,10 @@ def video(handler, query):
     # seconds (/beacon), which shows whether a tab sent to the background stops its video.
     # /video?report=1 reports the same, plus the speed, without autoplay: it shows the position
     # and playbackRate the native player handed back.
+    # /video?signed=1 adds a fresh token to the file's address on every load, as signed CDN
+    # addresses do, which the resume position must survive.
     autoplay = query.get("autoplay", [""])[0] == "1"
+    source = f"/test.mp4?token={os.urandom(6).hex()}" if query.get("signed", [""])[0] == "1" else "/test.mp4"
     report = (
         "<script>setInterval(function() { var v = document.getElementById('v');"
         "fetch('/beacon?paused=' + v.paused + '&t=' + v.currentTime.toFixed(1) + '&rate=' + v.playbackRate); }, 2000);"
@@ -115,7 +118,7 @@ def video(handler, query):
     )
     return page(
         "Video with subtitles",
-        f'<video id=v controls playsinline width=960 src="/test.mp4"{" autoplay muted loop" if autoplay else ""}>'
+        f'<video id=v controls playsinline width=960 src="{source}"{" autoplay muted loop" if autoplay else ""}>'
         '<track kind=subtitles label="English" srclang=en src="/test.vtt" default></video>'
         "<p>Expect: Play Video or a held Play/Pause opens the native player at the page's time, "
         "with the subtitle lines and a Subtitles menu.</p>" + report,

@@ -1526,6 +1526,9 @@ final class BrowserViewController: UIViewController {
             }
             self.present(controller, animated: true) { completion(true) }
         }
+        if let resumeKey {
+            player.onCheckpoint = { BrowserStore.shared.setPlaybackPosition($0, forKey: resumeKey) }
+        }
         player.onFinish = { [weak self, weak tab] ending in
             self?.nativePlayer = nil
             if let resumeKey { Self.rememberPosition(ending, forKey: resumeKey) }

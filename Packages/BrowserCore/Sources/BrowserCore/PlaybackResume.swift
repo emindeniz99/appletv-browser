@@ -67,6 +67,33 @@ public enum PlaybackResume {
         return saved
     }
 
+    /// While the native player plays, the position is saved every `Checkpoints.interval` seconds
+    /// too, so a crash or a kill of the app keeps it (after Nebula's 10 s save).
+    public struct Checkpoints: Sendable {
+        /// Seconds of playback between saves.
+        public static let interval: Double = 10
+        /// The wall-clock time of the last save, or of the start of playback before the first.
+        private var last: Double?
+
+        public init() {}
+
+        /// Called with each time sample: the position to save now, or nil. Nothing is saved while
+        /// paused, sooner than `interval` after playback started or the last save, or when closing
+        /// the player at this point would not save either (`closing`): the first seconds, the
+        /// last 5 % and live streams. A save never removes what is already stored.
+        public mutating func position(at wall: Double, time: Double, duration: Double?, isPlaying: Bool) -> Double? {
+            guard isPlaying else { return nil }
+            guard let last else {
+                self.last = wall
+                return nil
+            }
+            guard wall - last >= Self.interval else { return nil }
+            self.last = wall
+            guard case .save(let position) = PlaybackResume.closing(time: time, duration: duration) else { return nil }
+            return position
+        }
+    }
+
     private static func withoutFragment(_ url: URL) -> URL {
         guard url.fragment != nil, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             return url

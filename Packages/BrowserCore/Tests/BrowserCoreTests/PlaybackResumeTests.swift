@@ -85,3 +85,38 @@ import Testing
         #expect(PlaybackResume.resumeTime(saved: 2, pageStart: 0, duration: 1_200) == nil)
     }
 }
+
+/// A crash or a kill of the app while the native player plays must not lose the position, so it is
+/// saved every 10 s of playback, not only when the player closes.
+@Suite struct PlaybackCheckpointTests {
+    @Test("While playing, the position is saved every 10 s, counted from the start of playback")
+    func savesEveryTenSeconds() {
+        var checkpoints = PlaybackResume.Checkpoints()
+        #expect(checkpoints.position(at: 100, time: 30, duration: 600, isPlaying: true) == nil)
+        #expect(checkpoints.position(at: 109.9, time: 39.9, duration: 600, isPlaying: true) == nil)
+        #expect(checkpoints.position(at: 110, time: 40, duration: 600, isPlaying: true) == 40)
+        #expect(checkpoints.position(at: 115, time: 45, duration: 600, isPlaying: true) == nil)
+        #expect(checkpoints.position(at: 120, time: 50, duration: 600, isPlaying: true) == 50)
+    }
+
+    @Test("A paused player saves nothing; once it plays again a save that is due comes at once")
+    func pausedDoesNotSave() {
+        var checkpoints = PlaybackResume.Checkpoints()
+        #expect(checkpoints.position(at: 0, time: 30, duration: 600, isPlaying: true) == nil)
+        #expect(checkpoints.position(at: 60, time: 35, duration: 600, isPlaying: false) == nil)
+        #expect(checkpoints.position(at: 61, time: 35, duration: 600, isPlaying: true) == 35)
+    }
+
+    @Test("The first seconds, the last 5 % and a live stream are not saved, as on closing")
+    func sameLimitsAsClosing() {
+        var start = PlaybackResume.Checkpoints()
+        _ = start.position(at: 0, time: 0, duration: 600, isPlaying: true)
+        #expect(start.position(at: 10, time: 4, duration: 600, isPlaying: true) == nil)
+        var end = PlaybackResume.Checkpoints()
+        _ = end.position(at: 0, time: 560, duration: 600, isPlaying: true)
+        #expect(end.position(at: 10, time: 571, duration: 600, isPlaying: true) == nil)
+        var live = PlaybackResume.Checkpoints()
+        _ = live.position(at: 0, time: 3_600, duration: nil, isPlaying: true)
+        #expect(live.position(at: 10, time: 3_610, duration: nil, isPlaying: true) == nil)
+    }
+}
