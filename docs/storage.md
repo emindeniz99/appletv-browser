@@ -207,7 +207,11 @@ adds them still passes.
 This Site's choices (`SitePreferenceList`) are one record per site with
 one-letter keys, and a field left at Default is not written:
 `{"s":"example.com","d":true}` takes about 30 bytes, a record with every
-field about 80, so 200 sites with a choice or two fit 8 KB. Like per-site
+field about 120 (the reading choices added `f`, `t`, `b` and `h`, about
+30 bytes together; a test checks a full record with a 45-character site
+stays under the 320-byte item limit), so 200 sites with a choice or two
+fit 8 KB. The four Settings > Reading values are plain keys among the
+settings, about 120 bytes. Like per-site
 zoom, a change makes the site the newest, and past the share the site
 changed longest ago goes. The 8 KB came from per-site zoom, whose 16 KB
 was sized for 200 hosts at the largest item: a typical entry

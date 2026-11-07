@@ -82,6 +82,10 @@ final class BrowserWebView: UIView {
     private let baseUserScripts: [WebKitUserScript]
     /// The scripts beyond the base ones injected for the page now loading (`PageAddOns`).
     private var pageScripts: [PageScript] = []
+    /// The web view's preferences, nil when this WebKit cannot set a minimum font size.
+    private let preferences: WebKitPreferences?
+    /// WebKit's own text autosizing setting, put back while no minimum is set.
+    private let autosizesText: Bool
     /// Message handlers added for add-on scripts, as "world|name" ("|name" in the page world):
     /// WebKit refuses a second handler with the same name in a world.
     private var registeredHandlers: Set<String> = []
@@ -157,12 +161,18 @@ final class BrowserWebView: UIView {
             }
             clientWorld = world
         }
+        // Reading > Minimum Font Size: the web view keeps this object, so later changes reach it.
+        let preferences =
+            WebKitRuntime.canSetMinimumFontSize
+            ? ((configuration as AnyObject) as? WebKitConfigurationPreferences)?.preferences : nil
         configuration.allowsInlineMediaPlayback = true
         // A page's `requestFullscreen` shows the element in WebKit's own full-screen window; the
         // browser keeps its pointer and the remote over it (BrowserViewController).
         let hasElementFullscreen = WebKitRuntime.canShowElementFullscreen
-        if hasElementFullscreen, let access = (configuration as AnyObject) as? WebKitConfigurationPreferences {
-            access.preferences.setElementFullscreenEnabled(true)
+        if hasElementFullscreen, let access = (configuration as AnyObject) as? WebKitConfigurationPreferences,
+            let fullscreen = (access.preferences as AnyObject) as? WebKitElementFullscreen
+        {
+            fullscreen.setElementFullscreenEnabled(true)
         }
         // Clicks are synthesised in the page, so they carry no user gesture; without this a
         // page's own play button could not start its video.
@@ -182,6 +192,8 @@ final class BrowserWebView: UIView {
         self.clientMessageNames = clientMessageNames
         self.clientWorld = clientWorld
         self.baseUserScripts = baseUserScripts
+        self.preferences = preferences
+        autosizesText = preferences?.textAutosizingEnabled ?? true
         observedKeyPaths = Self.stateKeyPaths + (hasElementFullscreen ? [Self.fullscreenKeyPath] : [])
         super.init(frame: .zero)
 
@@ -320,6 +332,22 @@ final class BrowserWebView: UIView {
     var customUserAgent: String? {
         get { engine.customUserAgent }
         set { engine.customUserAgent = newValue }
+    }
+
+    /// Whether WebKit itself draws Reading's Minimum Font Size (`minimumFontSize`); without it
+    /// the reading script does.
+    var drawsMinimumFontSize: Bool { preferences != nil }
+
+    /// Reading > Minimum Font Size in CSS pixels (`ReadingOptions.engineMinimumFontSize`), 0
+    /// for Off, for the page on screen (at once) and the next ones. On tvOS 27.2 WebKit ignores the minimum while its text autosizing is on (its
+    /// default there), so autosizing goes off only while a minimum is set: pages without one
+    /// stay exactly as WebKit draws them.
+    var minimumFontSize: Double = 0 {
+        didSet {
+            guard minimumFontSize != oldValue, let preferences else { return }
+            preferences.setTextAutosizingEnabled(minimumFontSize > 0 ? false : autosizesText)
+            preferences.minimumFontSize = CGFloat(minimumFontSize)
+        }
     }
 
     /// The colour shown around and behind the page, e.g. white or, for Dark Pages, black.
@@ -488,6 +516,7 @@ final class BrowserWebView: UIView {
         blockingPage = url
         attachRuleLists()
         applyPageScripts(log: true)
+        minimumFontSize = PageAddOns.reading(for: url).engineMinimumFontSize
     }
 
     // MARK: Page scripts and snapshots

@@ -53,7 +53,9 @@ Only a class that passes adopts its protocol.
   default store, whose site storage does not survive a relaunch on the TV),
   `_WKContentRuleListAction` (no blocked counter),
   `WKContentWorld` (click and fill scripts run in the page world, no
-  scripts in frames), `WKSnapshotConfiguration` (no tab thumbnails), the
+  scripts in frames), `WKSnapshotConfiguration` (no tab thumbnails),
+  `WKPreferences` and the configuration's `preferences` (the reading
+  script draws the minimum font size instead), the
   configuration's URL scheme handlers and `WKURLSchemeTaskImpl` (no
   extensions), the configuration's `preferences`, `WKPreferences`'
   element full screen and `WKWebView`'s `fullscreenState` and
@@ -88,6 +90,7 @@ with the selector spelled out:
 | `WebKitContentRuleListCache` | `WKContentRuleListStore` | looking up, listing and removing compiled lists |
 | `WebKitWebsiteDataStoreConfiguration`, `WebKitWebsiteDataStoreWithConfiguration` | `_WKWebsiteDataStoreConfiguration`, `-[WKWebsiteDataStore _initWithConfiguration:]` (private) | the persistent store with site storage in Caches |
 | `WebKitSnapshotConfiguration` | `WKSnapshotConfiguration` | thumbnail width |
+| `WebKitConfigurationPreferences`, `WebKitPreferences` | `WKWebViewConfiguration`'s `preferences`, `WKPreferences` with its private `_setTextAutosizingEnabled:` | Reading > Minimum Font Size |
 | `WebKitNavigationAction`, `WebKitFrameInfo`, `WebKitSecurityOrigin`, `WebKitScriptMessage` | `WKNavigationAction`, `WKFrameInfo`, `WKSecurityOrigin`, `WKScriptMessage` | objects WebKit hands to delegates |
 | `WebKitContentRuleListAction` | `_WKContentRuleListAction` (private) | the blocked-load counter |
 | `WebKitNavigationDelegate`, `WebKitUIDelegate`, `WebKitScriptMessageHandler` | `WKNavigationDelegate`, `WKUIDelegate`, `WKScriptMessageHandler` | delegates we implement |
@@ -424,7 +427,10 @@ needs it, and every open tab takes a new agent or Dark Pages then.
   private tab, or on a page with no site, it still switches Settings' Dark
   Pages. Pointer Mode: Default (unchanged), Cursor or Scroll, the mode the
   pointer switches to when the tab commits a page of another site
-  (`tabDidOpenSite`); Drag mode is left alone.
+  (`tabDidOpenSite`); Drag mode is left alone. Minimum Font Size, Text
+  Size, Bolder Text and Hide Sticky Bars: Default or a choice of the
+  site's own (see [Reading](#reading)); they change the page on screen
+  when the panel closes, without a reload.
 - **Content.** Hide an Element and Show Hidden Elements Again (dimmed with
   none), Block Ads and Trackers (the same list as the header's switch),
   Answer Cookie Banners, Remove Tracking Parameters, then:
@@ -893,6 +899,7 @@ names its world and is never moved to another:
 | --- | --- | --- |
 | Advanced rules: scriptlets | page | none |
 | Advanced rules: CSS, extended CSS; the user's site CSS and hidden elements | WebKit's default client world | none |
+| Reading: Text Size, Bolder Text, Hide Sticky Bars (and Minimum Font Size where WebKit cannot draw it) | WebKit's default client world, main frame | none |
 | Userscript with `@grant none` (or no `@grant`), `@unwrap` | page | none |
 | Userscript with `@grant unsafeWindow`, `@inject-into page`, or only page-safe grants | page | `__wbUS_<launch token>_<id>`, page world |
 | Any other userscript, or `@inject-into content` | `wb-userscript-<id>` | `__wbUS_<launch token>_<id>`, that world only |
@@ -1687,6 +1694,125 @@ edge. A focus UI test chooses Fit to Width in This Site. On the Apple TV
 (a centred column about 1,230 points wide at 100%) to 150%, with the
 column across the whole screen and nothing cut off; the zoom was then
 reset to 100%.
+
+## Reading
+
+Settings > Reading has four choices for sites that are hard to read from
+the couch, and This Site's Page section has each again for one site
+(`ReadingOptions` and `SitePreferences.reading(settings:)` in BrowserCore;
+Website Settings lists them):
+
+- **Minimum Font Size**: Off, 14, 16, 18, 20 or 24 CSS pixels. Text drawn
+  smaller grows to it, in every frame.
+- **Text Size**: 100% to 200%. Every text grows by that much and the
+  layout keeps its widths: lines wrap sooner, boxes of fixed height can cut
+  text off. Unlike Page Zoom, the page never gets wider than the screen.
+- **Bolder Text** (off): text lighter than regular weight (300, 200) is
+  drawn at 400, and text whose contrast with the colour behind it is under
+  4.5 to 1 (WCAG AA) is moved towards black, or towards white on a dark
+  background, only as far as that takes. Text over an image keeps its
+  colour.
+- **Hide Sticky Bars** (off): a bar fixed or stuck along the top of the
+  screen scrolls away with the page (`position: absolute`, or `relative`
+  for a sticky one), so the site's menu is still there at the top; one
+  along the bottom is hidden. A bar is at least half the screen wide and at
+  most 30% of its height. Kept as they are: dialogs (`role=dialog`,
+  `aria-modal`, `<dialog>`, or one inside), consent banners (cookie,
+  consent, privacy, GDPR, çerez, KVKK, gizlilik, or a known consent
+  platform, in the bar's id, class or text), anything holding a `<video>`,
+  `<audio>` or a player's frame, a bar with the focused field in it, the
+  full-screen element, and the browser's own `__wb` elements.
+
+What WebKit offers did not work, measured in the tvOS 27.2 simulator on
+`/readability` (a 12-pixel sample 93 points wide):
+
+| Tried | Result |
+| --- | --- |
+| `-[WKWebView _setTextZoomFactor:]` (private; the selector exists), 1.5, also after a reload | no change: 12px, 93 points |
+| `-webkit-text-size-adjust: 150%`, `text-size-adjust: 150%` on `html` | no change |
+| `WKPreferences.minimumFontSize` 20, set on a live view or before the view was made | no change |
+| the same with the private `-[WKPreferences _setTextAutosizingEnabled:NO]` before the view was made (agent U found it) | every sample at 20px, and at 30px when the minimum was raised to 30 on the open page, without a reload |
+
+So Minimum Font Size is WebKit's own: at each main-frame navigation
+(`BrowserWebView.willLoadPage`) and when a choice changes, the web view's
+`WKPreferences` (shared with the configuration it was made from, so a
+change reaches the page at once) gets the minimum, and text autosizing
+goes off only while a minimum is set. Pages without one stay as WebKit
+draws them. Turning autosizing off changed nothing measurable on desktop
+pages (news.ycombinator.com, en.wikipedia.org, bbc.com, theguardian.com,
+example.com: the same average text size and page height either way), nor
+with the iPhone agent (en.wikipedia.org then served its mobile site, the
+same either way). Where Text Size is set too, WebKit gets the minimum
+divided by it (`ReadingOptions.engineMinimumFontSize`): the script scales
+text measured with WebKit's minimum already applied, so 18 px at 150%
+gives WebKit 12 and lands 12-pixel text at 18, not at 27. Both members are in the bridge check; a WebKit without them
+leaves the minimum to the script below. The private switch is the risk: a
+tvOS that drops it turns WebKit's minimum off (logged as a bridge line),
+and the script takes over.
+
+The rest is `ReadingScript` (BrowserCore), one script in WebKit's default
+client world in the main frame: added at document start with each page's
+add-on scripts (`PageAddOns`), and run again with the new choices on the
+page on screen when Settings or This Site closes (`BrowserTab.applyReading`,
+no reload). It never runs for standard choices, and a run with standard
+choices undoes everything. It marks elements with `data-wb-fs`,
+`data-wb-bold`, `data-wb-c` and `data-wb-bar` and styles them from one
+style sheet (`#__wb-reading`); its state lives on the client world's
+`window`, out of the page's reach.
+
+- Text: once the document is parsed it reads every element that draws
+  text of its own (and every field) with its own sheet switched off, so it
+  sees the page's sizes, and gives each a size of `max(size × Text Size,
+  the script's minimum)` in pixels, its line height scaled too when the
+  page set one in pixels. An element whose size comes from its parent in
+  `em` gets the same size either way, so overrides never compound. New
+  elements (a `MutationObserver`, 0.4 s after the last change) are read
+  the same way.
+- Bars: on load, on scroll and after changes (at most every 0.4 s) it
+  looks at what is drawn at 20 points along the top and bottom edges and
+  takes the outermost fixed or sticky ancestor of each. Only what covers
+  an edge now is checked, so a header that turns fixed after a scroll is
+  caught then, and the work does not grow with the page.
+
+In the simulator (2026-11-07), `/readability` with 18 px, 150%, Bolder
+Text and Hide Sticky Bars: 12 → 18px, 14 → 21px, 18 → 27px, rem and em
+text likewise, the page 1,920 pixels wide before and after; thin grey
+`#aaa` at weight 300 became weight 400 in `rgb(102,102,102)`, the bold
+sample stayed 700. Scrolled to 1,500, the fixed header, the sticky
+sub-navigation, the bar added after 3 s and the header that turns fixed
+after a scroll were all off the screen and the footer hidden, while the
+privacy notice and the mini player stayed. This Site > Text Size 200%,
+Minimum Font Size Off and Bolder Text Off then changed the open page
+without a reload (12 → 24px, the thin sample back to 300 and `#aaa`):
+"Reading on 127.0.0.1: text 77, bars 4, 23 ms". With WebKit's minimum: a
+site's own 24 px with Text Size 100% drew every sample under 24 at 24 from
+the first paint, and changing it to 16 px in This Site turned them to 16
+on the open page (18 stayed 18), again without a reload. On real pages (the same
+settings, a probe 8 s after the load): text under 18 pixels went from 507
+to 127 elements on news.ycombinator.com, 321 to 123 on bbc.com/news,
+1,135 to 517 on edition.cnn.com, 808 to 536 on theguardian.com and
+3,715 to 888 on en.wikipedia.org (the rest are elements whose text sits
+in a child that grew), no page got wider than the screen, and the bars at
+the screen's edges went from two to none on bbc, cnn and the Guardian.
+A full run on edition.cnn.com (831 text elements) took 268 ms in the
+simulator.
+
+On the Apple TV (tvOS 27.2, 2026-11-07; private tabs, the four choices
+passed as launch arguments, so nothing was written): no bridge line, so
+`WKPreferences` and the private switch passed the check. `/readability`
+read as in the simulator: 12 → 18px, 14 → 21px, 18 → 27px, the page 1,920
+pixels wide; the thin sample at 400 in `rgb(102,102,102)`; scrolled to
+1,500, the header, the sub-navigation, the late bar and the header that
+turns fixed were off the screen and the footer hidden, while the privacy
+notice and the mini player stayed. On news.ycombinator.com text elements
+under 18 pixels went from 318 to none and 270 grey ones got their
+contrast, and the page stayed 1,920 pixels wide.
+
+Limits: text in frames gets WebKit's minimum but not the script's size,
+weight or colours; an element whose page script changes its class keeps
+the size it was given; the script reads each element once, so text the
+page later restyles is not read again; the Reader view gets the choices
+too.
 
 ## Scroll position
 
