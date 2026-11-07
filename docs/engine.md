@@ -236,6 +236,24 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   session and parsed by `WebVTT` in BrowserCore; tracks a page built in
   script send their cues. The player draws the current cue over the video
   and adds a Subtitles menu (Off and each track) to the transport bar.
+- The cue follows the user's caption style (Settings > Accessibility >
+  Subtitles and Captioning > Style), read from MediaAccessibility's
+  `MACaptionAppearance` in the user domain when the player opens and again
+  on `kMACaptionAppearanceSettingsChangedNotification`: the font, text
+  colour and opacity, the background behind each line, the box around the
+  lines (the style's window colour, opacity and corner radius) and the edge
+  (outline or shadow). The size is 48 points at the system's 100% (about the
+  TV app's own subtitles), scaled by the style's relative size and kept
+  between 32 and 96 points (`CaptionStyle` in BrowserCore). Text with no
+  background, no box and no edge gets a drop shadow, so it stays readable
+  over a bright picture. Page subtitles carry no styling of their own
+  (WebVTT markup is removed), so the style's "use the content's value"
+  choices fall back to the user's values.
+- The box sits 90 points above the bottom of the picture and is lifted to
+  340 points while the transport bar shows (about 300 points tall at
+  1080p), in step with its animation. The lift is measured to the box's
+  bottom, so a larger font grows the box upward and never under the bar;
+  its top stays at least 60 points below the top of the picture.
 - Requests: on the page's own site (registrable domain, approximated in
   `MediaRequest`) and without an https to http drop, the video and subtitle
   requests carry a Referer and the tab's cookies for that URL. The Referer
