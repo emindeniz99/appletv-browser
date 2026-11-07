@@ -243,3 +243,10 @@ phone. The diagnostics log records the server starting and stopping and
 refused requests (the reason only, no address or secret). On the phone, the
 panel keeps the secret in the TV page's `localStorage`.
 
+None of this list holds for agent access, a developer launch mode for test
+scripts ([`remote.md`](remote.md#agent-access)): a launch with
+`-WBAgentAccess YES` and a one-launch test secret also answers with the
+labels and values of everything on screen, private tabs included, and can
+press any control. A normal launch, and any phone paired through the
+code, never can.
+
