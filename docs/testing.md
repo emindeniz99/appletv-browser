@@ -121,7 +121,9 @@ TEST_RUNNER_WB_KEYS="wait:3,hold:play:1.2,wait:2" xcodebuild test-without-buildi
 ```
 
 Steps are `up`, `down`, `left`, `right`, `select`, `menu`, `play`, `home`,
-`hold:<button>:<seconds>` and `wait:<seconds>`, separated by commas. In the
+`hold:<button>:<seconds>`, `double:<button>` (`double:home` opens the app
+switcher), `type:<text>` (into the focused text field) and
+`wait:<seconds>`, separated by commas. In the
 app, Play/Pause opens the menu, holding it plays the page's video, and Menu
 goes back (or closes a tab with no history). The scheme runs tests against
 the Release build. The first run after installing a new build relaunches

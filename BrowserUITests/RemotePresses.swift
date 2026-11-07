@@ -8,8 +8,11 @@
 //
 //      up down left right select menu play home    one press each
 //      hold:select:1.5                             press and hold for 1.5 s
+//      double:home                                 two quick presses (the app switcher)
 //      wait:2                                      pause 2 s
+//      type:example.com/a                          type into the focused text field
 //
+//  Steps are separated by commas, so typed text cannot contain one.
 //  The app is brought to the front as it is, never relaunched, so the page and tabs a check
 //  set up stay in place. XCUIRemote has no touch-surface gestures, so the pointer cannot be
 //  moved this way; deep links and the pages' own query switches cover that.
@@ -27,13 +30,22 @@ nonisolated final class RemotePresses: XCTestCase {
         let steps = keys.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
         try XCTSkipIf(steps.isEmpty, "Set TEST_RUNNER_WB_KEYS to the presses to send")
 
-        XCUIApplication(bundleIdentifier: "local.appletvbrowser").activate()
+        let app = XCUIApplication(bundleIdentifier: "local.appletvbrowser")
+        app.activate()
         let remote = XCUIRemote.shared
         for step in steps {
             let parts = step.split(separator: ":").map(String.init)
             switch parts.first {
+            case "type":
+                // Everything after the first colon, into the focused text field.
+                app.typeText(String(step.dropFirst("type:".count)))
             case "wait":
                 Thread.sleep(forTimeInterval: Double(parts.dropFirst().first ?? "1") ?? 1)
+            case "double":
+                // Two quick presses, e.g. double:home for the app switcher.
+                let button = try Self.button(parts.count > 1 ? parts[1] : "")
+                remote.press(button)
+                remote.press(button)
             case "hold":
                 let button = try Self.button(parts.count > 1 ? parts[1] : "")
                 remote.press(button, forDuration: Double(parts.count > 2 ? parts[2] : "1") ?? 1)
