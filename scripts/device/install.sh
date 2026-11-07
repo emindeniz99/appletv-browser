@@ -11,6 +11,9 @@
 #   branch cut before a fix would take that fix away from them (2026-11-07: a branch build
 #   replaced the stuck-pointer fix while the owner was about to test it). Merge origin/main
 #   first, or pass --behind-main for a deliberate older build (a bisect, say).
+#   Before installing it prints the app's crash reports from the TV since the previous install
+#   (scripts/device/crashes.sh), so whoever installs next sees them; afterwards it records the
+#   new build's binary UUID, so a later crash names its commit.
 #   --agent launches with a fresh random secret and agent access, and writes the connection file
 #   scripts/remote/wb.mjs reads (docs/testing.md, Reading the screen as text). Needs WB_ATV_IP.
 # Environment: WB_ATV_UDID (required), WB_DERIVED_DATA (default build/DerivedData), WB_ATV_IP
@@ -68,6 +71,13 @@ fi
 [ -f "$app/build-info.json" ] || { echo "No build at $app" >&2; exit 1; }
 echo "build: $(cat "$app/build-info.json")"
 
+# Crashes since the previous install, before this one replaces the build that made them.
+crashes=$("$root/scripts/device/crashes.sh" --since-install 2>&1) || echo "warning: could not read crash reports" >&2
+if [ -n "$crashes" ]; then
+    echo "warning: the app crashed on the TV since the previous install" >&2
+    printf '%s\n' "$crashes" >&2
+fi
+
 pids() {
     xcrun devicectl device info processes --device "$udid" 2>/dev/null \
         | awk '/Browser\.app\/Browser[[:space:]]*$/ { print $1 }'  # devicectl pads lines with spaces
@@ -76,6 +86,7 @@ for pid in $(pids); do
     xcrun devicectl device process terminate --device "$udid" --pid "$pid" >/dev/null 2>&1 || true
 done
 xcrun devicectl device install app --device "$udid" "$app" >/dev/null
+"$root/scripts/device/crashes.sh" --mark-install "$app"
 if [ "$agent" = 1 ]; then
     # wb.mjs makes the secret, launches with it and writes the connection file; nothing prints it.
     node "$root/scripts/remote/wb.mjs" launch --device "$udid" --host "$WB_ATV_IP"
