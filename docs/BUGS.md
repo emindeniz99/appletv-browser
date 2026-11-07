@@ -7,6 +7,19 @@ entry with the commit that fixed it. Planned features live in
 
 ## Open
 
+### A thumb brushing the touch surface moves the pointer (2026-11-07)
+
+Pressing the edges of the Siri Remote's clickpad to move the pointer step
+by step, the thumb also touches the touch surface, and the pointer slides
+away from where the arrows put it.
+
+- Fix in two parts: ignore touch movement just before and during a
+  directional press (and make touch less sensitive while arrows are in use),
+  and a Settings choice "Touch Surface: Move Pointer / Clicks Only" for
+  driving the pointer with the arrows alone.
+- Needs the owner's thumb on the real remote to confirm; pyatv cannot brush
+  the surface the way a thumb does.
+
 ### Peter Lowe's hosts not blocked: ads.tiktok.com, ads.pinterest.com (2026-11-07)
 
 On adblock.turtlecute.org two hosts that Peter Lowe's list names were not

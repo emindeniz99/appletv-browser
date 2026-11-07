@@ -421,7 +421,9 @@ Apple TV and pushed before the next starts. Open bugs in
    keyboard (address bar, new tab, close tab, reload, back).
 2. **Open bugs.** Fix what [`BUGS.md`](BUGS.md) lists as open, starting
    with text lost while typing from the phone remote.
-3. **Small items.** Restore a tab's scroll position after it wakes;
+3. **Small items.** First the stray-touch fix from [`BUGS.md`](BUGS.md)
+   (touch ignored around arrow presses, a Clicks Only setting). Then:
+   restore a tab's scroll position after it wakes;
    Play/Pause or swipe up closes a tab card; On Launch (last session or
    home page); Clear History On Exit; offer a search when a typed address
    fails; "Go to" the site's root; Left/Right changes a setting in place; "Fit to Width", a zoom that makes a narrow fixed-width page (such
