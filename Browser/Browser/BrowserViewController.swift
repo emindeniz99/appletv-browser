@@ -786,7 +786,7 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Play/Pause came up as a press. On a page, a second press within `DoublePress.window`
-    /// switches the touch surface, so the menu waits that long; the start page has no pointer,
+    /// moves to the next mode (`cycleMode`), so the menu waits that long; the start page has no pointer,
     /// and its menu opens at once.
     @objc private func handlePlayPauseTap() {
         guard presentedViewController == nil, !isStartPageVisible else {
@@ -796,7 +796,7 @@ final class BrowserViewController: UIViewController {
         }
         switch playPauseDouble.tapped(at: CACurrentMediaTime()) {
         case .double:
-            toggleTouchSurface()
+            cycleMode()
         case .first:
             pendingMenu?.cancel()
             let open = DispatchWorkItem { [weak self] in
@@ -815,10 +815,23 @@ final class BrowserViewController: UIViewController {
         pendingMenu = nil
     }
 
-    /// Settings > Siri Remote > Touch Surface, from a double Play/Pause on a page.
-    private func toggleTouchSurface() {
-        settings.touchSurface = settings.touchSurface == .movePointer ? .clicksOnly : .movePointer
-        toast.show(String(localized: "Touch Surface: \(settings.touchSurface.localizedName)"))
+    /// A double Play/Pause on a page: pointer, then Clicks Only, then Scroll mode, then the
+    /// pointer again (`ModeCycle`). The touch setting is Settings > Siri Remote > Touch Surface.
+    private func cycleMode() {
+        let now = ModeCycle.current(isScrolling: mode == .scroll, touchMovesPointer: touchMovesPointer)
+        switch now.next {
+        case .pointer:
+            settings.touchSurface = .movePointer
+            setMode(.cursor, announce: false)
+            toast.show(String(localized: "Touch Surface: \(settings.touchSurface.localizedName)"))
+        case .clicksOnly:
+            if mode == .drag { endGrab() }
+            settings.touchSurface = .clicksOnly
+            setMode(.cursor, announce: false)
+            toast.show(String(localized: "Touch Surface: \(settings.touchSurface.localizedName)"))
+        case .scroll:
+            setMode(.scroll)
+        }
     }
 
     /// Holding Play/Pause plays the video under the pointer, or the page's main video.

@@ -58,7 +58,7 @@ outside a page are worked out from the single press, not watched.
 | **Back double** | Two Backs: each acts at once | Two Backs | Two Backs | Closes the menu, then Back on the page | Two Backs | Closes, then Back underneath | Closes, then Back underneath | Two Backs | AVKit | Two Backs |
 | **Back hold** | System: goes to the Home Screen ([Apple](https://support.apple.com/102337)); the press-down Back runs first | System | System | System | System | System | System | System | System | System |
 | **Play/Pause press** | Menu, 0.25 s after the press comes up (BVC:791) | Menu (BVC:791) | Menu; drops the grab (BVC:783) | Closes the menu (Menu:89) | Menu at once (BVC:791). Continue Watching card: removes it (CW:33); whether the menu also opens is unverified | Closes the focused card (Lib:69) | Free | Free (unverified what the system keyboard does) | AVKit: play or pause | Menu |
-| **Play/Pause double** | Touch Surface: Move Pointer or Clicks Only, with a toast (BVC:791, BVC:819) | Same | Same | Closes the menu, then opens it again | Menu, then closes it | Closes two cards | Free | Free | AVKit | Same as Cursor |
+| **Play/Pause double** | Next of pointer → Clicks Only → Scroll mode, with a toast (BVC:791, `cycleMode`) | Same | Same | Closes the menu, then opens it again | Menu, then closes it | Closes two cards | Free | Free | AVKit | Same as Cursor |
 | **Play/Pause hold** | Plays the video under the pointer in the native player (BVC:825) | Plays the page's main video (BVC:825) | Drops, then as Cursor (BVC:825) | Unverified (SwiftUI's command) | Free (BVC:825 skips the start page) | Unverified | Free | Free | AVKit | As Cursor |
 | **Arrow press** | Move Pointer (default): 18-point step (BVC:922). Scroll Page: jumps the page | Jumps the page: 0.6 screen up or down, half a screen sideways (BVC:922) | Moves the grab one step | Moves focus | Moves focus | Moves focus | Moves focus; Left and Right step a choice in Settings (Set:271) and This Site (Site:91) | Moves on the keyboard | AVKit: Left and Right skip back or ahead | As Cursor |
 | **Arrow hold** | Glides from 0.25 s, faster, and scrolls at the edges (BVC:960, BVC:1179) | One jump; the hold adds nothing | Glides the grab | Focus repeats (system) | Focus repeats | Focus repeats | Focus repeats | Focus repeats | AVKit: rewind or fast-forward | As Cursor |
@@ -162,10 +162,13 @@ UI test. On the Apple TV, pyatv's `key:play_pause` twice switched the touch
 surface once in two tries; the other time the presses came too far apart
 and the menu opened, so pyatv is no measure of a thumb. The model is
 `DoublePress` in BrowserCore, with tests; the UI test
-is `testDoublePlayPauseSwitchesTouchSurface`. The switch shows a toast,
+is `testDoublePlayPauseCyclesModes`. The switch shows a toast,
 "Touch Surface: Clicks Only" or "Touch Surface: Move Pointer", and
-changes the setting itself, so Settings shows the new value. Scroll as a
-third state was left out: Select hold already toggles it.
+changes the setting itself, so Settings shows the new value. The owner
+then asked for Scroll mode as a third stop (2026-11-07): a double press now
+walks pointer → Clicks Only → Scroll mode → pointer (`ModeCycle` in
+BrowserCore, with tests). Long presses were taken: Select's starts Scroll
+mode, Play/Pause's plays the video, Back's is the system's.
 
 ## What other TV browsers map
 
