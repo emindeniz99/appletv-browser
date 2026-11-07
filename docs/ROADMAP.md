@@ -364,11 +364,22 @@ Apple TV and pushed before the next starts.
    scales text rather than the whole page.
 5. **SponsorBlock.** Skip sponsor segments of YouTube videos in the native
    player, asking the SponsorBlock API by a hash prefix of the video id.
-6. **Phone remote.** Nebula's panel features and touchpad maths (tap and
-   double-tap timing, two-finger scroll, frame-batched moves that keep
-   their sub-pixel remainder) on our own security: a code shown on the
-   TV, a token on every request and the WebSocket, an exact Host check, no
-   GET path that acts, and private tabs and field values never published.
+6. **Phone remote** (design chosen by the owner, 2026-11-07: a web page,
+   no app to install). The TV app runs a small HTTP and WebSocket server
+   (Network framework) only while the user has turned it on and the app is
+   in front. "Phone Remote" in the menu shows a QR code; the phone's
+   camera opens the panel in Safari, served by the TV. The QR code carries
+   a one-time pairing secret in the URL fragment, which never reaches a
+   server log. Every request and the WebSocket carry a token derived from
+   it, and the traffic is encrypted with a small vendored library
+   (tweetnacl), because Safari offers no WebCrypto on a plain-HTTP LAN
+   page. An exact Host check, no GET path that acts, and private tabs and
+   field values are never published. The panel takes Nebula's features
+   and touchpad maths (tap and double-tap timing, two-finger scroll,
+   frame-batched moves that keep their sub-pixel remainder): trackpad,
+   keyboard, send a URL, tabs, favorites and a Now Playing card. Check on
+   the TV whether tvOS asks for local network access. A native iPhone app
+   can come later on the same server.
 7. **Userscripts and a small extension host.** Per-site scripts and CSS run
    at page load or on entering and leaving full screen, added by hand, off
    in private tabs. Then a host for extensions that are mostly content
