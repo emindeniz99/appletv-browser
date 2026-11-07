@@ -132,9 +132,26 @@ public enum CookieBackup {
         return try? JSONDecoder().decode([BackedUpCookie].self, from: chunks.reduce(Data(), +))
     }
 
-    /// The backed-up cookies a launch puts back: unexpired and missing from WebKit's store. A
-    /// cookie WebKit still has stays as WebKit has it, since that copy is the newer one.
+    /// The backed-up cookies that are unexpired and missing from WebKit's store.
     public static func missing(_ backup: [BackedUpCookie], present: Set<String>, now: Date) -> [BackedUpCookie] {
         backup.filter { $0.expires > now && !present.contains($0.identity) }
+    }
+
+    /// Whether WebKit's store looks purged: fewer than a quarter of the unexpired backed-up
+    /// cookies are still in it. A purge takes WebKit's whole cookie file. A site that signed
+    /// the user out removes only its own few cookies, and the backup may still hold them if
+    /// the app died before its next backup; those must not come back.
+    public static func looksPurged(_ backup: [BackedUpCookie], present: Set<String>, now: Date) -> Bool {
+        let live = backup.filter { $0.expires > now }
+        guard !live.isEmpty else { return false }
+        let kept = live.filter { present.contains($0.identity) }.count
+        return kept * 4 < live.count
+    }
+
+    /// The backed-up cookies a launch puts back: the missing ones, and only when the store
+    /// looks purged. A cookie WebKit still has stays as WebKit has it, since that copy is newer.
+    public static func toRestore(_ backup: [BackedUpCookie], present: Set<String>, now: Date) -> [BackedUpCookie] {
+        guard looksPurged(backup, present: present, now: now) else { return [] }
+        return missing(backup, present: present, now: now)
     }
 }

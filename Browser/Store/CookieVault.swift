@@ -60,7 +60,12 @@ enum CookieVault {
         }
         guard !backup.isEmpty else { return }
         let present = Set(await allCookies(in: store).map(BackedUpCookie.identity(of:)))
-        let missing = CookieBackup.missing(backup, present: present, now: Date())
+        // Only a store that looks purged gets cookies back; a few missing ones are cookies a
+        // site deleted (a sign-out), which a backup taken before it must not undo.
+        let missing = CookieBackup.toRestore(backup, present: present, now: Date())
+        if missing.isEmpty, !CookieBackup.missing(backup, present: present, now: Date()).isEmpty {
+            Diagnostics.log(.storage, "WebKit kept most backed-up cookies; nothing restored")
+        }
         var restored = 0
         for cookie in missing {
             // Clear Cookies & Website Data while this runs: put nothing more back.

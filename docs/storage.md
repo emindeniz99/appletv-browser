@@ -59,8 +59,15 @@ default store to the Keychain:
   is written until the launch restore has finished (`CookieBackupGate`):
   a restore cut short would otherwise have its partial set overwrite the
   whole copy. A backup asked for meanwhile runs once the restore is done.
-- At launch, before the first page loads, every backed-up cookie that
-  WebKit's store lacks goes back in. The first page waits at most 3
+- At launch, before the first page loads, the backed-up cookies that
+  WebKit's store lacks go back in, but only when the store looks purged:
+  fewer than a quarter of the unexpired backed-up cookies are still in it
+  (`CookieBackup.looksPurged`). A purge takes WebKit's whole cookie file;
+  a sign-out removes only one site's cookies, and a backup taken before it
+  (say the app was killed within the 5 s before the next backup) must not
+  sign the user back in. With a single site backed up, a sign-out of that
+  site looks like a purge and is undone; the next backup then forgets it.
+  The first page waits at most 3
   seconds for it; a restore that takes longer goes on in the background
   (`Deadline` in BrowserCore races it against a timer, since cancelling
   cannot interrupt a WebKit callback). A cookie WebKit

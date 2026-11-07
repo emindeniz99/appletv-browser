@@ -79,11 +79,35 @@ import Testing
         #expect(CookieBackup.cookies(fromChunks: []) == [])
     }
 
-    @Test("A launch puts back only the cookies WebKit lost; a cookie WebKit still has keeps WebKit's newer value")
+    @Test("After a purge a launch puts back only the cookies WebKit lost; one WebKit still has keeps its value")
     func restoresOnlyMissing() {
-        let backup = [cookie("lost"), cookie("kept"), cookie("expired", days: -1)]
+        let backup = (0..<8).map { cookie("lost\($0)") } + [cookie("kept"), cookie("expired", days: -1)]
         let present: Set<String> = [cookie("kept").identity]
-        #expect(CookieBackup.missing(backup, present: present, now: now).map(\.name) == ["lost"])
+        let restored = CookieBackup.toRestore(backup, present: present, now: now).map(\.name)
+        #expect(restored == (0..<8).map { "lost\($0)" })
+    }
+
+    @Test("An empty store, the purge itself, gets every unexpired backed-up cookie back")
+    func emptyStoreRestoresAll() {
+        let backup = [cookie("a"), cookie("b"), cookie("old", days: -1)]
+        #expect(CookieBackup.toRestore(backup, present: [], now: now).map(\.name) == ["a", "b"])
+    }
+
+    @Test("Cookies a site deleted (a sign-out before the next backup) do not come back while the store holds the rest")
+    func signOutStaysSignedOut() {
+        // Ten backed-up cookies; the user signed out of a site whose three cookies went.
+        let backup = (0..<10).map { cookie("c\($0)") }
+        let present = Set(backup.dropFirst(3).map(\.identity))
+        #expect(!CookieBackup.looksPurged(backup, present: present, now: now))
+        #expect(CookieBackup.toRestore(backup, present: present, now: now).isEmpty)
+    }
+
+    @Test("Half the cookies gone is not a purge; fewer than a quarter left is")
+    func threshold() {
+        let backup = (0..<8).map { cookie("c\($0)") }
+        #expect(!CookieBackup.looksPurged(backup, present: Set(backup.prefix(4).map(\.identity)), now: now))
+        #expect(!CookieBackup.looksPurged(backup, present: Set(backup.prefix(2).map(\.identity)), now: now))
+        #expect(CookieBackup.looksPurged(backup, present: Set(backup.prefix(1).map(\.identity)), now: now))
     }
 
     @Test("Same name on another domain or path is another cookie")
