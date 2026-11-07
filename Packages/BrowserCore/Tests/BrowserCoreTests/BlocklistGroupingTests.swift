@@ -24,7 +24,7 @@ import Testing
         #expect(groups[1].listIDs == ["easyprivacy", "ublock-privacy", "plowe-0", "ublock-unbreak"])
         #expect(groups[2].listIDs == ["adguard-3", "ublock-unbreak"])
         #expect(groups[3].listIDs == ["ublock-badware", "ublock-unbreak"])
-        #expect(groups[4].listIDs == ["adguard-4", "ublock-unbreak"])
+        #expect(groups[4].listIDs == ["adguard-4", "fanboy-cookiemonster", "ublock-unbreak"])
         // The DNS filter, pruned to fit, after the groups it is pruned against.
         #expect(groups[5].listIDs == ["adguard-15", "ublock-unbreak"])
         #expect(groups.allSatisfy { $0.listIDs.last == "ublock-unbreak" && !$0.isOverLimit })
@@ -37,7 +37,7 @@ import Testing
         "ublock-filters": 10_915, "ublock-quick-fixes": 175, "ublock-unbreak": 1_443, "easylist": 60_045,
         "adguard-13": 3_816, "easyprivacy": 56_479, "ublock-privacy": 984, "plowe-0": 3_559,
         "ublock-badware": 4_767, "adguard-11": 4_954, "adguard-2": 39_349, "adguard-3": 113_126, "adguard-4": 8_526,
-        "adguard-15": 32_498,
+        "fanboy-cookiemonster": 9_710, "adguard-15": 32_498,
     ]
 
     /// AdGuard Base's exceptions fix its own rules and, as AdGuard's apps compile them, the ad lists

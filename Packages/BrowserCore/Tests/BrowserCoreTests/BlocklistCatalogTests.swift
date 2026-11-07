@@ -41,10 +41,10 @@ import Testing
         ] }
         """.utf8)
 
-    @Test("Without catalogs the fourteen defaults are there, on, at the owner's addresses")
+    @Test("Without catalogs the fifteen defaults are there, on, at the owner's addresses")
     func defaultsAlone() {
         let lists = BlocklistCatalog.lists(uBlock: nil, adGuard: Data("not json".utf8))
-        #expect(lists.count == 14)
+        #expect(lists.count == 15)
         #expect(lists.allSatisfy { $0.isDefault })
         let easyList = lists.first { $0.id == "easylist" }
         #expect(easyList?.url.absoluteString == "https://easylist.to/easylist/easylist.txt")
