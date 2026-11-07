@@ -50,3 +50,19 @@ import SwiftData
         self.id = id
     }
 }
+
+/// Where the native player stopped in one video on one page (`PlaybackResume.key`); normal tabs
+/// only. At most `PlaybackResume.maxEntries`, the newest.
+@Model final class ResumeRecord {
+    var key = ""
+    var position = 0.0
+    var updated = Date.distantPast
+
+    #Index<ResumeRecord>([\.key], [\.updated])
+
+    init(key: String, position: Double, updated: Date) {
+        self.key = key
+        self.position = position
+        self.updated = updated
+    }
+}

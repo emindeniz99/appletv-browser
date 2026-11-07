@@ -224,6 +224,14 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   time still runs, until `load()` starts its media again. A test page that
   enlarged and restored its own video kept it with the same CSS and no
   event, and lost it with the event alone.
+- A video opened again from its start (the page at less than 5 s) starts
+  where the player last stopped in it, if that was saved (see
+  [`storage.md`](storage.md#the-store-in-caches)). AVKit has no public
+  Resume / Start Over prompt: the tvOS 27.2 SDK's `AVPlayerViewController`
+  has no start-time or resume property, and its info panel's default
+  action is "Play From Beginning" (`infoViewActions`). So the player shows
+  a Start Over contextual action (`contextualActions`, the control behind
+  "Skip Intro") for 12 seconds, and the info panel keeps its own action.
 - `<track kind=subtitles|captions>` files are fetched from an ephemeral
   session and parsed by `WebVTT` in BrowserCore; tracks a page built in
   script send their cues. The player draws the current cue over the video

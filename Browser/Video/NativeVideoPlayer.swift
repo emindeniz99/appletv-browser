@@ -35,6 +35,19 @@ final class NativeVideoPlayer: NSObject {
         var subtitles: [Subtitles] = []
         /// The track to start with; nil starts with subtitles off.
         var initialSubtitles: Int?
+        /// `startTime` is a position remembered from an earlier session, not the page's own, so
+        /// the player offers Start Over for a while.
+        var isResuming = false
+    }
+
+    /// How the session ended, reported once when the player closes for good.
+    struct Ending {
+        /// Where the player stopped, in seconds; NaN when it never learned a time.
+        var time: Double
+        /// The item's duration, nil while unknown and for a live stream.
+        var duration: Double?
+        /// The position to write back into the page video (`NativePlayback.handbackTime`).
+        var handbackTime: Double?
     }
 
     /// One subtitle track: a WebVTT file to fetch, or cues the page already had.
@@ -62,8 +75,8 @@ final class NativeVideoPlayer: NSObject {
     private static let subtitleSession = URLSession(configuration: .browserEphemeral)
     /// Presents the player again when Picture in Picture hands it back.
     var restoreUserInterface: ((AVPlayerViewController, @escaping (Bool) -> Void) -> Void)?
-    /// Called once, when the player is closed for good, with the position to hand back.
-    var onFinish: ((Double?) -> Void)?
+    /// Called once, when the player is closed for good.
+    var onFinish: ((Ending) -> Void)?
 
     init(source: Source) {
         var options: [String: Any] = [:]
@@ -98,6 +111,7 @@ final class NativeVideoPlayer: NSObject {
         // Seek before the first frame, so playback starts where the page was.
         let start = source.startTime
         let autoplays = source.autoplays
+        let isResuming = source.isResuming
         statusObservation = item.observe(\.status) { [weak self] item, _ in
             Task { @MainActor in
                 if item.status == .failed, let error = item.error as NSError? {
@@ -107,6 +121,7 @@ final class NativeVideoPlayer: NSObject {
                 guard let self, item.status == .readyToPlay, self.statusObservation != nil else { return }
                 self.statusObservation = nil
                 self.startPlayback(at: start, autoplays: autoplays)
+                if isResuming { self.offerStartOver() }
             }
         }
     }
@@ -125,6 +140,28 @@ final class NativeVideoPlayer: NSObject {
         }
     }
 
+    /// How long Start Over stays on screen after the player resumed a remembered position.
+    private static let startOverDuration: Duration = .seconds(12)
+
+    /// The player started at a position remembered from an earlier session. AVKit has no
+    /// Resume / Start Over prompt of its own for this (its info panel keeps "Play From
+    /// Beginning"), so a contextual action, the system's "Skip Intro" control, offers to start
+    /// over for a few seconds.
+    private func offerStartOver() {
+        let startOver = UIAction(
+            title: String(localized: "Start Over"), image: UIImage(systemName: "backward.end.fill")
+        ) { [weak self] _ in
+            guard let self else { return }
+            self.controller.contextualActions = []
+            self.player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
+        }
+        controller.contextualActions = [startOver]
+        Task { [weak self] in
+            try? await Task.sleep(for: Self.startOverDuration)
+            self?.controller.contextualActions = []
+        }
+    }
+
     /// Closes the session: stops playback and reports where it stopped. Safe to call twice.
     private func finish() {
         guard !hasFinished else { return }
@@ -136,7 +173,11 @@ final class NativeVideoPlayer: NSObject {
         let time = player.currentTime().seconds
         let duration = player.currentItem?.duration.seconds
         player.pause()
-        onFinish?(NativePlayback.handbackTime(nativeTime: time, duration: duration))
+        let knownDuration = duration.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+        onFinish?(
+            Ending(
+                time: time, duration: knownDuration,
+                handbackTime: NativePlayback.handbackTime(nativeTime: time, duration: duration)))
         onFinish = nil
         restoreUserInterface = nil
     }

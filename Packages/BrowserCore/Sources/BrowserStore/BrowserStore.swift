@@ -2,7 +2,8 @@
 //  BrowserStore.swift
 //  BrowserStore
 //
-//  The data the user can afford to lose: full history and the full tab session. It lives in a
+//  The data the user can afford to lose: full history, the full tab session and where videos
+//  stopped. It lives in a
 //  SwiftData store in Library/Caches, which tvOS may empty at a reboot or under storage
 //  pressure; what must survive stays in UserDefaults (DefaultsBudget in BrowserCore). Every
 //  call runs on the main actor with the main context: each one is a small indexed query or a
@@ -34,7 +35,7 @@ import SwiftData
     let context: ModelContext
     private let container: ModelContainer
 
-    private static let schema = Schema([VisitRecord.self, TabRecord.self])
+    private static let schema = Schema([VisitRecord.self, TabRecord.self, ResumeRecord.self])
 
     private init(container: ModelContainer, opening: Opening) {
         self.container = container
@@ -133,8 +134,10 @@ import SwiftData
         saveOrReport("a removed visit")
     }
 
+    /// Clears every visit and every video position: where a video stopped tells what was watched.
     public func clearHistory() {
         try? context.delete(model: VisitRecord.self)
+        try? context.delete(model: ResumeRecord.self)
         saveOrReport("cleared history")
     }
 
@@ -202,6 +205,46 @@ import SwiftData
                     visitCount: record.visitCount)
             }
         }
+    }
+
+    // MARK: Video positions
+
+    /// Where the video `key` (`PlaybackResume.key`) stopped last, or nil.
+    public func playbackPosition(forKey key: String) -> Double? {
+        resumeRecord(key: key)?.position
+    }
+
+    /// Remembers `position` for the video `key`, newest first, and drops the oldest positions past
+    /// `PlaybackResume.maxEntries`.
+    public func setPlaybackPosition(_ position: Double, forKey key: String, at date: Date = Date()) {
+        if let record = resumeRecord(key: key) {
+            record.position = position
+            record.updated = date
+        } else {
+            context.insert(ResumeRecord(key: key, position: position, updated: date))
+            let count = (try? context.fetchCount(FetchDescriptor<ResumeRecord>())) ?? 0
+            if count > PlaybackResume.maxEntries {
+                var oldest = FetchDescriptor<ResumeRecord>(sortBy: [SortDescriptor(\.updated)])
+                oldest.fetchLimit = count - PlaybackResume.maxEntries
+                for record in (try? context.fetch(oldest)) ?? [] { context.delete(record) }
+            }
+        }
+        saveOrReport("a video position")
+    }
+
+    public func removePlaybackPosition(forKey key: String) {
+        try? context.delete(model: ResumeRecord.self, where: #Predicate { $0.key == key })
+        saveOrReport("a removed video position")
+    }
+
+    public func playbackPositionCount() -> Int {
+        (try? context.fetchCount(FetchDescriptor<ResumeRecord>())) ?? 0
+    }
+
+    private func resumeRecord(key: String) -> ResumeRecord? {
+        var descriptor = FetchDescriptor<ResumeRecord>(predicate: #Predicate { $0.key == key })
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
     }
 
     // MARK: Session

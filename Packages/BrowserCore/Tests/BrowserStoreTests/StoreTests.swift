@@ -172,3 +172,44 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         #expect(store.session() == saved)
     }
 }
+
+/// Video positions may be lost like the rest of the store, but they must not grow without end, and
+/// clearing history must take them too: where a video stopped tells what was watched.
+@MainActor @Suite struct PlaybackPositionStoreTests {
+
+    @Test("A position is kept per video and replaced when the video closes again")
+    func positionPerVideo() {
+        let store = BrowserStore.inMemory()
+        store.setPlaybackPosition(120, forKey: "a")
+        store.setPlaybackPosition(300, forKey: "b")
+        store.setPlaybackPosition(150, forKey: "a")
+        #expect(store.playbackPosition(forKey: "a") == 150)
+        #expect(store.playbackPosition(forKey: "b") == 300)
+        #expect(store.playbackPositionCount() == 2)
+        store.removePlaybackPosition(forKey: "a")
+        #expect(store.playbackPosition(forKey: "a") == nil)
+    }
+
+    @Test("Past the cap the oldest positions go and the newest stay")
+    func capKeepsNewest() {
+        let store = BrowserStore.inMemory()
+        let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        let total = PlaybackResume.maxEntries + 20
+        for n in 0..<total {
+            store.setPlaybackPosition(Double(n + 10), forKey: "v\(n)", at: start + Double(n))
+        }
+        #expect(store.playbackPositionCount() == PlaybackResume.maxEntries)
+        #expect(store.playbackPosition(forKey: "v0") == nil)
+        #expect(store.playbackPosition(forKey: "v19") == nil)
+        #expect(store.playbackPosition(forKey: "v20") == 30)
+        #expect(store.playbackPosition(forKey: "v\(total - 1)") == Double(total + 9))
+    }
+
+    @Test("Clear History (and so Reset Everything) clears the positions")
+    func clearHistoryClearsPositions() {
+        let store = BrowserStore.inMemory()
+        store.setPlaybackPosition(120, forKey: "a")
+        store.clearHistory()
+        #expect(store.playbackPositionCount() == 0)
+    }
+}

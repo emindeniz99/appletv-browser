@@ -1647,6 +1647,16 @@
         }
       }
     },
+    "Start Over" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baştan Başlat"
+          }
+        }
+      }
+    },
     "Start Page" : {
       "localizations" : {
         "tr" : {

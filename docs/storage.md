@@ -25,6 +25,7 @@ So the app splits its data by whether losing it is acceptable (owner,
 | --- | --- |
 | Full history, no count limit | the store, `Library/Caches/Store/wb.store` |
 | The full tab session, every normal tab | the store |
+| Where the native player stopped in each video, the newest 500 | the store |
 | WebKit's HTTP cache, site icons, the diagnostics log | `Library/Caches` |
 
 Private tabs are written nowhere. Recently Closed lives in memory only, as
@@ -48,7 +49,7 @@ after signing in to a local test site that sets a 30-day cookie and writes
 | Diagnostics log | `Library/Caches/Diagnostics/wb.log` and `wb.1.log`, at most 128 KB each | yes |
 | Media and network scratch files | `tmp/` | yes |
 | Settings, bookmarks, per-site zoom, fallback tabs | `Library/Preferences/<bundle id>.plist` (`UserDefaults`) | no |
-| History, the full tab session | `Library/Caches/Store/wb.store`, with `-wal` and `-shm` | yes |
+| History, the full tab session, video positions | `Library/Caches/Store/wb.store`, with `-wal` and `-shm` | yes |
 | Tab snapshots | memory only | n/a |
 | Private tabs | memory only (non-persistent data store) | n/a |
 
@@ -157,8 +158,8 @@ which key grew.
 ## The store in Caches
 
 `BrowserStore` (a library next to BrowserCore in `Packages/BrowserCore`, so
-the Top Shelf extension does not link SwiftData) keeps history and the full
-tab session in a SwiftData store at `Library/Caches/Store/wb.store`, with
+the Top Shelf extension does not link SwiftData) keeps history, the full
+tab session and video positions in a SwiftData store at `Library/Caches/Store/wb.store`, with
 an explicit URL and no CloudKit. It runs on the main context: every call is
 a small indexed query or one session write.
 
@@ -184,6 +185,15 @@ a small indexed query or one session write.
   Older Pages. With 20,000 visits on the Mac, a match took 1 ms, a query
   that matches nothing (a full scan) 32 ms, Frequently Visited 4 ms; the
   test allows 100 ms each, and loading every record instead took 410 ms.
+- **Video positions.** When the native player closes before the end of a
+  video, the store keeps where it stopped, keyed by the page address (as
+  history compares it) and the video's source, both without a fragment
+  (`PlaybackResume` in BrowserCore). A video past 95% of its duration,
+  one closed in its first 5 seconds and a live stream (no duration) lose
+  their position instead. The store keeps the 500 positions updated most
+  recently and deletes the oldest past that. Private tabs neither read nor
+  write them. Clear History, and so Reset Everything, deletes them with the
+  visits, since they show what was watched.
 - **CloudKit later.** Every property has a default, nothing is
   `@Attribute(.unique)` and there are no relationships, the shapes SwiftData
   can mirror to CloudKit. Uniqueness is kept by the code that writes.

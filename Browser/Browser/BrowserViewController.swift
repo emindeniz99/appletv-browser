@@ -17,6 +17,7 @@
 
 import AVKit
 import BrowserCore
+import BrowserStore
 import Observation
 import SwiftUI
 import UIKit
@@ -1137,12 +1138,18 @@ final class BrowserViewController: UIViewController {
                 request: track.url.map { subtitleRequest(for: $0, pageURL: pageURL, cookies: storedCookies) },
                 cues: track.inlineTimeline)
         }
+        // A normal tab remembers where each video stopped; a private tab neither reads nor writes it.
+        let resumeKey = tab.isPrivate ? nil : PlaybackResume.key(pageURL: pageURL, videoURL: url)
+        let resumeTime = PlaybackResume.resumeTime(
+            saved: resumeKey.flatMap { BrowserStore.shared.playbackPosition(forKey: $0) },
+            pageStart: video.startTime, duration: video.duration)
         let source = NativeVideoPlayer.Source(
-            url: url, title: video.title.isEmpty ? tab.displayTitle : video.title, startTime: video.startTime,
+            url: url, title: video.title.isEmpty ? tab.displayTitle : video.title,
+            startTime: resumeTime ?? video.startTime,
             autoplays: NativePlayback.autoplays(trigger: trigger, pageWasPaused: video.paused),
             headers: MediaRequest.headers(mediaURL: url, pageURL: pageURL), cookies: cookies,
             userAgent: tab.webView?.customUserAgent, subtitles: subtitles,
-            initialSubtitles: video.initialSubtitleIndex)
+            initialSubtitles: video.initialSubtitleIndex, isResuming: resumeTime != nil)
         guard tab === currentTab, presentedViewController == nil, nativePlayer == nil else { return }
         await tab.pauseVideo(video, in: frame)
 
@@ -1155,13 +1162,24 @@ final class BrowserViewController: UIViewController {
             }
             self.present(controller, animated: true) { completion(true) }
         }
-        player.onFinish = { [weak self, weak tab] time in
+        player.onFinish = { [weak self, weak tab] ending in
             self?.nativePlayer = nil
+            if let resumeKey { Self.rememberPosition(ending, forKey: resumeKey) }
             guard let tab else { return }
-            Task { await tab.restoreVideo(video, time: time, in: frame) }
+            Task { await tab.restoreVideo(video, time: ending.handbackTime, in: frame) }
         }
         nativePlayer = player
         present(player.controller, animated: true)
+    }
+
+    /// Keeps where the player stopped for the next time this video opens, or forgets a video that
+    /// was watched to the end (`PlaybackResume.closing`).
+    private static func rememberPosition(_ ending: NativeVideoPlayer.Ending, forKey key: String) {
+        switch PlaybackResume.closing(time: ending.time, duration: ending.duration) {
+        case .save(let time): BrowserStore.shared.setPlaybackPosition(time, forKey: key)
+        case .remove: BrowserStore.shared.removePlaybackPosition(forKey: key)
+        case .keep: break
+        }
     }
 
     /// A request for a WebVTT file, with the page's Referer and cookies on the same rules as
