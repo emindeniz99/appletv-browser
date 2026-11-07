@@ -76,6 +76,11 @@ final class NativeVideoPlayer: NSObject {
     private let subtitleLabel = UILabel()
     /// Pins the subtitle box to the bottom of the picture; raised while the transport bar shows.
     private var subtitleBottom: NSLayoutConstraint?
+    /// Whether AVKit reported its transport bar on screen, and the lift after a jump in time,
+    /// which shows AVKit's short progress bar without that report (`SubtitleLift`).
+    private var isTransportBarVisible = false
+    private var subtitleLift = SubtitleLift()
+    private var liftEndTask: Task<Void, Never>?
     /// The user's caption style, read when the player opens and again when it changes.
     private var captionStyle = CaptionStyle(system: .current)
     private var captionStyleObserver: (any NSObjectProtocol)?
@@ -117,7 +122,7 @@ final class NativeVideoPlayer: NSObject {
         timeObserver = player.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main
         ) { [weak self] time in
-            MainActor.assumeIsolated { self?.showSubtitles(at: time.seconds) }
+            MainActor.assumeIsolated { self?.playbackTimeChanged(to: time.seconds) }
         }
 
         // Seek before the first frame, so playback starts where the page was.
@@ -190,6 +195,7 @@ final class NativeVideoPlayer: NSObject {
         hasFinished = true
         statusObservation = nil
         subtitleTask?.cancel()
+        liftEndTask?.cancel()
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         timeObserver = nil
         if let captionStyleObserver { NotificationCenter.default.removeObserver(captionStyleObserver) }
@@ -305,11 +311,43 @@ extension NativeVideoPlayer {
     /// Moves the subtitle line above the transport bar while it shows, in step with its animation.
     fileprivate func transportBarWillChange(visible: Bool, coordinator: any AVPlayerViewControllerAnimationCoordinator)
     {
-        subtitleBottom?.constant = -(visible ? Self.subtitleInsetAboveTransportBar : Self.subtitleInset)
+        isTransportBarVisible = visible
+        subtitleBottom?.constant = -subtitleInsetNow
         coordinator.addCoordinatedAnimations(
             { [weak self] in
                 self?.controller.contentOverlayView?.layoutIfNeeded()
             }, completion: nil)
+    }
+
+    /// The subtitle box's distance from the bottom of the picture right now: lifted while the
+    /// transport bar shows, and for a while after a jump in time (`SubtitleLift`).
+    private var subtitleInsetNow: CGFloat {
+        subtitleLift.isLifted(at: CACurrentMediaTime(), transportBarVisible: isTransportBarVisible)
+            ? Self.subtitleInsetAboveTransportBar : Self.subtitleInset
+    }
+
+    /// Each time sample: the cue for the time, and a lift when the time jumped (playing a
+    /// finished video again, say), which shows AVKit's short progress bar without a report.
+    private func playbackTimeChanged(to time: Double) {
+        showSubtitles(at: time)
+        let jumped = subtitleLift.observe(media: time, wall: CACurrentMediaTime(), rate: Double(player.rate))
+        guard jumped else { return }
+        applySubtitleInset()
+        liftEndTask?.cancel()
+        guard let end = subtitleLift.liftEnds(after: CACurrentMediaTime()) else { return }
+        liftEndTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, end - CACurrentMediaTime()) + 0.05))
+            guard !Task.isCancelled else { return }
+            self?.applySubtitleInset()
+        }
+    }
+
+    /// Moves the box to `subtitleInsetNow` outside the transport bar's own animation.
+    private func applySubtitleInset() {
+        let inset = -subtitleInsetNow
+        guard subtitleBottom?.constant != inset else { return }
+        subtitleBottom?.constant = inset
+        UIView.animate(withDuration: 0.25) { self.controller.contentOverlayView?.layoutIfNeeded() }
     }
 
     /// Shows track `index` (nil for off), fetching its file the first time, and rebuilds the
