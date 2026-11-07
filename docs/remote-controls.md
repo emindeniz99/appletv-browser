@@ -53,12 +53,12 @@ outside a page are worked out from the single press, not watched.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Select press** | Click at the pointer; reloads a stopped page; hides the picked element while picking (BVC:738) | Back to Cursor mode (BVC:738) | Drop (BVC:738) | Activates the focused button | Activates the focused item | Opens the tab | Activates the row; a Settings choice opens its list | System keyboard key or result row | AVKit | As Cursor |
 | **Select double** | Click & Hold (default): two clicks, the second with `detail` 2 and a `dblclick` (BVC:1298). Double Click: Scroll mode (BVC:770) | Click & Hold: Cursor, then a click. Double Click: grabs what is under the pointer (BVC:770) | Click & Hold: drop, then a click. Double Click: drop (BVC:770) | Two activations | Two activations | Two activations | Two activations | Two keys | AVKit | As Cursor |
-| **Select hold** | Click & Hold: grab a draggable thing, else Scroll mode (BVC:758). Double Click: free | Click & Hold: Cursor mode (BVC:758). Double Click: free | Click & Hold: drop (BVC:758). Double Click: free | Free | Continue Watching card: Remove (CW:34); elsewhere free | Card: Close Tab (Lib:70) | Bookmarks: Start Page and remove (Lib:238); History: Delete (Lib:309); Website Settings: Remove (Site:418); others free | System keyboard (unverified) | AVKit | As Cursor |
+| **Select hold** | Click & Hold: grab a draggable thing, else the next of pointer → Clicks Only → Scroll mode, with a toast (BVC:758, `cycleMode`). Double Click: free | Click & Hold: back to the pointer (BVC:758). Double Click: free | Click & Hold: drop (BVC:758). Double Click: free | Free | Continue Watching card: Remove (CW:34); elsewhere free | Card: Close Tab (Lib:70) | Bookmarks: Start Page and remove (Lib:238); History: Delete (Lib:309); Website Settings: Remove (Site:418); others free | System keyboard (unverified) | AVKit | As Cursor |
 | **Back press** | Go back, else close the tab when there are others, else the start page (BVC:890); stops the picker (BVC:878). Acts when the button goes down | Cursor mode (BVC:890) | Drop (BVC:890) | Closes the menu (Menu:88) | Back to the tab's page if it has one, else tvOS leaves the app (BVC:890) | Closes it (Comp:283) | Closes it (Comp:283, Set:40) | Results to keyboard, else closes (Search:82); the prompt closes (Prompt:94) | AVKit: hides the controls, then closes the player | Puts the video back in the page (BVC:890) |
 | **Back double** | Two Backs: each acts at once | Two Backs | Two Backs | Closes the menu, then Back on the page | Two Backs | Closes, then Back underneath | Closes, then Back underneath | Two Backs | AVKit | Two Backs |
 | **Back hold** | System: goes to the Home Screen ([Apple](https://support.apple.com/102337)); the press-down Back runs first | System | System | System | System | System | System | System | System | System |
-| **Play/Pause press** | Menu, 0.25 s after the press comes up (BVC:791) | Menu (BVC:791) | Menu; drops the grab (BVC:783) | Closes the menu (Menu:89) | Menu at once (BVC:791). Continue Watching card: removes it (CW:33); whether the menu also opens is unverified | Closes the focused card (Lib:69) | Free | Free (unverified what the system keyboard does) | AVKit: play or pause | Menu |
-| **Play/Pause double** | Next of pointer → Clicks Only → Scroll mode, with a toast (BVC:791, `cycleMode`) | Same | Same | Closes the menu, then opens it again | Menu, then closes it | Closes two cards | Free | Free | AVKit | Same as Cursor |
+| **Play/Pause press** | Menu (BVC:778) | Menu (BVC:778) | Menu; drops the grab (BVC:783) | Closes the menu (Menu:89) | Menu (BVC:778). Continue Watching card: removes it (CW:33); whether the menu also opens is unverified | Closes the focused card (Lib:69) | Free | Free (unverified what the system keyboard does) | AVKit: play or pause | Menu |
+| **Play/Pause double** | Menu, then closes it (free) | Same | Same | Closes the menu, then opens it again | Menu, then closes it | Closes two cards | Free | Free | AVKit | Same as Cursor |
 | **Play/Pause hold** | Plays the video under the pointer in the native player (BVC:825) | Plays the page's main video (BVC:825) | Drops, then as Cursor (BVC:825) | Unverified (SwiftUI's command) | Free (BVC:825 skips the start page) | Unverified | Free | Free | AVKit | As Cursor |
 | **Arrow press** | Move Pointer (default): 18-point step (BVC:922). Scroll Page: jumps the page | Jumps the page: 0.6 screen up or down, half a screen sideways (BVC:922) | Moves the grab one step | Moves focus | Moves focus | Moves focus | Moves focus; Left and Right step a choice in Settings (Set:271) and This Site (Site:91) | Moves on the keyboard | AVKit: Left and Right skip back or ahead | As Cursor |
 | **Arrow hold** | Glides from 0.25 s, faster, and scrolls at the edges (BVC:960, BVC:1179) | One jump; the hold adds nothing | Glides the grab | Focus repeats (system) | Focus repeats | Focus repeats | Focus repeats | Focus repeats | AVKit: rewind or fast-forward | As Cursor |
@@ -86,7 +86,7 @@ Back closed the test tab and tvOS then showed the Home Screen.
 
 While a page's video plays with sound, tvOS may send Play/Pause to the
 video instead of the app ([`device-checklist.md`](device-checklist.md),
-row 16); then neither the menu nor the double press happens.
+row 16); then the menu does not open.
 
 ### Other inputs
 
@@ -147,28 +147,19 @@ opening Settings. Two places were weighed:
   a second one is ruled out (Nebula waits 0.3 s), break double clicks on
   pages, and clash with Switch Modes With > Double Click, which already uses
   it for Cursor, Scroll and Drag.
-- **Double Play/Pause on a page** (chosen). Free before: a quick double
-  opened the menu and closed it again. Its only cost is that a single
-  Play/Pause on a page waits `DoublePress.window` (0.25 s) after the button
-  comes up before the menu opens. On the start page there is no pointer, so
-  the menu opens at once there. A held Play/Pause still plays the video: a
-  hold resets the double press (BVC:825), and `FocusTransitions`'
-  `testNativePlayer` still passes.
-
-The window counts from the first press coming up to the second going
-down. `XCUIRemote`'s double press left 0.17 to 0.20 s there (simulator); a
-0.2 s window missed one double in four, 0.25 s none in four runs of the
-UI test. On the Apple TV, pyatv's `key:play_pause` twice switched the touch
-surface once in two tries; the other time the presses came too far apart
-and the menu opened, so pyatv is no measure of a thumb. The model is
-`DoublePress` in BrowserCore, with tests; the UI test
-is `testDoublePlayPauseCyclesModes`. The switch shows a toast,
-"Touch Surface: Clicks Only" or "Touch Surface: Move Pointer", and
-changes the setting itself, so Settings shows the new value. The owner
-then asked for Scroll mode as a third stop (2026-11-07): a double press now
-walks pointer → Clicks Only → Scroll mode → pointer (`ModeCycle` in
-BrowserCore, with tests). Long presses were taken: Select's starts Scroll
-mode, Play/Pause's plays the video, Back's is the system's.
+- **Double Play/Pause on a page.** Built first: free before, but a single
+  Play/Pause on a page then had to wait 0.25 s before the menu opened, to
+  rule out a second press (`XCUIRemote`'s double press left 0.17 to 0.20 s
+  between presses; 0.2 s missed one in four).
+- **Holding Select** (chosen, owner, 2026-11-07). It was already the mode
+  switch (grab a draggable thing, else Scroll mode), so it now steps on
+  through three: the pointer moving with the thumb (Touch Surface: Move
+  Pointer), Clicks Only, Scroll mode, then the pointer again (`ModeCycle` in
+  BrowserCore, with tests; UI test `testHoldSelectCyclesModes`). On a
+  draggable thing it still grabs it. Play/Pause opens the menu at once
+  again, and its double press is free. The toasts say "Touch Surface:
+  Clicks Only", "Scroll Mode — swipe to scroll" and "Touch Surface: Move
+  Pointer"; the touch setting changes itself, so Settings shows it.
 
 ## What other TV browsers map
 

@@ -346,13 +346,10 @@ sideways, no row has more than eight stops, every button has a text label,
 switches are drawn in the accent colour while on, and buttons keep their
 places: a button that does not apply is dimmed, never removed.
 
-On a page the menu opens 0.25 s after Play/Pause comes up
-(`DoublePress.window`): a second press within that time moves to the
-next of three instead, with a toast, and opens no menu: the pointer moving
-with the thumb (Touch Surface: Move Pointer), Clicks Only, Scroll mode,
-then the pointer again (`ModeCycle`). A held Play/Pause still plays the
-video. On the start page the menu opens at once. Why this slot and not a
-double click: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
+Holding Select on a page with nothing to drag steps on through three, with
+a toast: the pointer moving with the thumb (Touch Surface: Move Pointer),
+Clicks Only, Scroll mode, then the pointer again (`ModeCycle`). Why this
+gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
 
 - Header: the page's title, its site, a lock for https, the blocked count
   (the switch for blocking on this site, where that applies), This Site
