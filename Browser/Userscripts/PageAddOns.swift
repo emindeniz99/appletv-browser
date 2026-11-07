@@ -1,0 +1,84 @@
+//
+//  PageAddOns.swift
+//  Browser
+//
+//  The scripts a page gets beyond the browser's base ones, decided at each main-frame
+//  navigation before its first request (`BrowserWebView.applyPageScripts`): the block lists'
+//  advanced rules, the user's site CSS and hidden elements, userscripts and extensions' content
+//  scripts. Each names its world;
+//  none ever runs in a world other than the one it names.
+//
+
+import BrowserCore
+import Foundation
+
+/// One user script for WebKit, with the world it runs in.
+struct PageScript: Equatable {
+    enum World: Equatable {
+        /// The page's own world.
+        case page
+        /// WebKit's default client world: the browser's own isolated scripts (click, fill,
+        /// sign-in), the advanced rules' CSS and the site CSS. Never a third party's code.
+        case client
+        /// A world of its own: one per userscript or extension.
+        case named(String)
+    }
+
+    var source: String
+    /// 0 at document start, 1 at document end.
+    var injectionTime: Int
+    var mainFrameOnly: Bool
+    var world: World
+    /// The message handler the script posts to, added in its world.
+    var handlerName: String?
+}
+
+@MainActor
+enum PageAddOns {
+    /// The site rules (`SiteStyleRules`), kept in UserDefaults within their share.
+    static var siteRules: SiteStyleRules = {
+        guard let data = UserDefaults.standard.data(forKey: siteRulesKey),
+            let rules = try? JSONDecoder().decode(SiteStyleRules.self, from: data)
+        else { return SiteStyleRules() }
+        return rules
+    }()
+    {
+        didSet {
+            UserDefaults.standard.set(try? JSONEncoder().encode(siteRules), forKey: siteRulesKey)
+            NotificationCenter.default.post(name: .addOnsDidChange, object: nil)
+        }
+    }
+
+    private static let siteRulesKey = "addOns.siteRules"
+
+    /// The scripts for a main-frame load of `page`. `log` writes the advanced-rule lookup to the
+    /// diagnostics log (never for a private tab).
+    static func scripts(for page: URL, isPrivate: Bool, log: Bool) -> [PageScript] {
+        var scripts: [PageScript] = []
+        if ContentBlocker.isEnabled, !ContentBlocker.isBlockingOff(for: page) {
+            let advanced = AdvancedBlocker.scripts(for: page, log: log && !isPrivate)
+            if let source = advanced.page {
+                scripts.append(PageScript(source: source, injectionTime: 0, mainFrameOnly: true, world: .page))
+            }
+            if let source = advanced.client {
+                scripts.append(PageScript(source: source, injectionTime: 0, mainFrameOnly: true, world: .client))
+            }
+        }
+        if let source = siteRules.clientScript(for: page) {
+            scripts.append(PageScript(source: source, injectionTime: 0, mainFrameOnly: true, world: .client))
+        }
+        for (_, injection) in UserscriptLibrary.shared.injections(for: page, isPrivate: isPrivate) {
+            let world: PageScript.World =
+                switch injection.world {
+                case .page: .page
+                case .isolated(let name): .named(name)
+                }
+            scripts.append(
+                PageScript(
+                    source: injection.source, injectionTime: injection.injectionTime,
+                    mainFrameOnly: injection.mainFrameOnly, world: world, handlerName: injection.handlerName))
+        }
+        scripts += ExtensionLibrary.shared.pageScripts(for: page, isPrivate: isPrivate)
+        return scripts
+    }
+}

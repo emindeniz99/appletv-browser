@@ -103,6 +103,33 @@ See [`test-pages.md`](test-pages.md). Use the system Python: Homebrew's
 found. `/login?user=<name>` signs in with one request, so a scripted check
 needs no typing.
 
+### Userscripts and extensions
+
+The server serves a sample userscript (`/userscripts/sample.user.js`, its
+`@require` and its `@updateURL`; `/userscripts/bump` publishes a new
+version), a `@grant none` one (`/userscripts/page.user.js`) and a sample
+extension (`/extension/sample.crx`, the same files as `/extension/sample.zip`),
+each built so that what it can and cannot reach shows up in the server log
+as `/beacon?us=…` and `/beacon?ext=…` lines ([`test-pages.md`](test-pages.md),
+rows 20 to 24). Opening an address deep-links straight to the install sheet:
+
+```bash
+xcrun simctl openurl <sim-udid> "appletvbrowser://open?url=http%3A%2F%2F127.0.0.1%3A8400%2Fextension%2Fsample.crx"
+axe key 40 --udid <sim-udid>    # Install has focus
+```
+
+For Dark Reader, download its release zip once (outside the repository),
+check it against `docs/SOURCES.md`, and start the server with
+`WB_DARKREADER_ZIP=<path> /usr/bin/python3 scripts/test-server.py`; it then
+serves the zip, unchanged, behind an empty CRX3 header at
+`/extension/darkreader.crx`. Typing an address into a Settings field through
+`axe type` came out garbled (it sends shifted keys the tvOS keyboard reads as
+symbols), so install from a deep link instead.
+
+Userscript and extension errors go to the diagnostics log
+(`Userscript <name> stopped with an error`, `Extension <name>: …`), and
+every install, background start and stop is logged.
+
 ## The Apple TV
 
 Pair it once in Xcode (Window > Devices and Simulators; on the TV, Settings >

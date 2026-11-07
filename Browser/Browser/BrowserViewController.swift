@@ -56,6 +56,16 @@ final class RemoteSurfaceView: UIView {
 }
 
 final class BrowserViewController: UIViewController {
+    /// Hide an Element is picking: the pointer outlines elements, Up and Down widen and narrow,
+    /// a click hides, Menu stops (`ElementPicker`).
+    private var isPicking = false
+
+    /// The install sheet's controller while it is presented (`presentInstallSheet`). Anything
+    /// that dismisses it (a deep link, the menu) ends it, so a stale flag cannot block the next.
+    private weak var installSheet: UIViewController?
+    private var isShowingInstallSheet: Bool { installSheet?.presentingViewController != nil }
+    /// The last install sheet's address and when it closed.
+    private var lastInstallRequest: (url: URL, closed: Date)?
 
     let tabManager = TabManager()
     private let settings = BrowserSettings.shared
@@ -449,6 +459,7 @@ final class BrowserViewController: UIViewController {
     private func displaySelectedTab() {
         guard let tab = currentTab else { return }
         if observedTab !== tab {
+            if isPicking { stopElementPicker(in: observedTab) }
             observedTab = tab
             cancelGrab()
             inPageVideoTab?.webView?.reachesScreenEdges = false
@@ -805,6 +816,19 @@ final class BrowserViewController: UIViewController {
     /// Returns true when the browser handled the press (so Menu doesn't exit the app).
     private func handlePress(_ type: UIPress.PressType) -> Bool {
         guard let tab = currentTab else { return false }
+        if isPicking {
+            switch type {
+            case .menu:
+                stopElementPicker()
+                toast.show(String(localized: "Hide an Element stopped"))
+                return true
+            case .upArrow, .downArrow:
+                Task { _ = await tab.evaluateIsolated(type == .upArrow ? ElementPicker.parent : ElementPicker.child) }
+                return true
+            default:
+                break
+            }
+        }
         switch type {
         case .menu:
             if inPageVideoTab === tab {
@@ -1124,6 +1148,9 @@ final class BrowserViewController: UIViewController {
     private func updateHover() {
         guard let tab = currentTab, let webView = tab.webView else { return }
         let point = pagePoint(for: cursor.hotspot, in: webView)
+        if isPicking {
+            Task { _ = await tab.evaluateIsolated(ElementPicker.point(x: Double(point.x), y: Double(point.y))) }
+        }
         hoverTask = Task { [weak self] in
             let result = await tab.evaluate(PageScripts.hoverTest(x: Double(point.x), y: Double(point.y)))
             guard let self else { return }
@@ -1144,7 +1171,7 @@ final class BrowserViewController: UIViewController {
     /// nearest one in reach (`PointerMagnet`). An answer that comes back after the pointer moved
     /// again is dropped, so it never pulls a moving pointer.
     private func snapToNearbyLink() {
-        guard let tab = currentTab, let webView = tab.webView else { return }
+        guard !isPicking, let tab = currentTab, let webView = tab.webView else { return }
         let start = cursor.hotspot
         let heading = lastPointerHeading
         let point = pagePoint(for: start, in: webView)
@@ -1178,6 +1205,10 @@ final class BrowserViewController: UIViewController {
     /// the network, so their timing here says nothing); the remote's clicks are counted here.
     func performClick(detail override: Int? = nil) {
         guard let tab = currentTab, let webView = tab.webView else { return }
+        if isPicking {
+            confirmPickedElement(in: tab)
+            return
+        }
         cursor.pulse()
         tab.noteUserClick()
         let point = pagePoint(for: cursor.hotspot, in: webView)
@@ -1363,12 +1394,14 @@ final class BrowserViewController: UIViewController {
         }
     }
 
-    private func presentPanel<Content: View>(_ content: Content, animated: Bool = true) {
+    @discardableResult
+    private func presentPanel<Content: View>(_ content: Content, animated: Bool = true) -> UIViewController {
         let host = UIHostingController(rootView: content)
         host.modalPresentationStyle = .overFullScreen
         host.modalTransitionStyle = .crossDissolve
         host.view.backgroundColor = .clear
         present(host, animated: animated)
+        return host
     }
 
     private func presentSearch() {
@@ -1390,6 +1423,12 @@ final class BrowserViewController: UIViewController {
     /// Opens a site from outside the browser (a Top Shelf favourite, `appletvbrowser://open`): in
     /// the current tab if it's a normal tab showing the start page, otherwise in a new normal tab.
     func open(_ url: URL) {
+        // A userscript or an extension from outside (the phone, a deep link) goes straight to the
+        // install sheet, without a tab that would be left empty.
+        if UserscriptAddress.isInstallable(url) || ExtensionAddress.opensInstallSheet(url) {
+            presentInstallSheet(url)
+            return
+        }
         let load = { [weak self] in
             guard let self else { return }
             if let tab = self.currentTab, tab.isStartPage, !tab.isPrivate {
@@ -1548,6 +1587,9 @@ final class BrowserViewController: UIViewController {
             presentPanel(
                 SiteSettingsView(
                     site: site, url: url,
+                    hideElement: { [weak self] in
+                        self?.dismiss(animated: true) { self?.startElementPicker() }
+                    },
                     dismiss: { [weak self, weak tab] changed in
                         self?.dismiss(animated: true) { if changed { tab?.reload() } }
                     },
@@ -1821,6 +1863,66 @@ final class BrowserViewController: UIViewController {
         return request
     }
 
+    // MARK: Hide an Element
+
+    /// Starts the picker on the page on screen, in Cursor mode.
+    private func startElementPicker() {
+        guard let tab = currentTab, !tab.isStartPage, tab.webView != nil else { return }
+        if mode != .cursor { setMode(.cursor, announce: false) }
+        isPicking = true
+        toast.show(
+            String(localized: "Point at what to hide. Up and Down: larger or smaller. Click to hide it, Menu to stop."),
+            duration: 5)
+        updateHover()
+    }
+
+    private func stopElementPicker(in tab: BrowserTab? = nil) {
+        isPicking = false
+        guard let tab = tab ?? currentTab else { return }
+        Task { _ = await tab.evaluateIsolated(ElementPicker.stop) }
+    }
+
+    /// Click while picking: asks before keeping the rule; Cancel goes on picking.
+    private func confirmPickedElement(in tab: BrowserTab) {
+        Task { [weak self] in
+            let answer = await tab.evaluateIsolated(ElementPicker.selection)
+            guard let self else { return }
+            guard let selection = ElementPicker.Selection(json: answer), let url = tab.url,
+                let site = BlockingOffSites.site(of: url), tab === self.currentTab, self.isPicking
+            else {
+                self.toast.show(String(localized: "Point at an element first"))
+                return
+            }
+            let message = String(
+                localized:
+                    "\(selection.label)\n\(selection.selector)\n\nIt will stay hidden on \(site) and its subdomains, also after a reload. Settings > Userscripts lists it."
+            )
+            let alert = UIAlertController(
+                title: String(localized: "Hide This Element?"), message: message, preferredStyle: .alert)
+            alert.addAction(
+                UIAlertAction(title: String(localized: "Hide"), style: .default) { [weak self] _ in
+                    self?.hidePickedElement(selection, site: site, in: tab)
+                })
+            alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+            self.present(alert, animated: true)
+        }
+    }
+
+    private func hidePickedElement(_ selection: ElementPicker.Selection, site: String, in tab: BrowserTab) {
+        switch PageAddOns.siteRules.add(SiteStyleRule(site: site, kind: .hide, text: selection.selector)) {
+        case .added, .exists:
+            stopElementPicker(in: tab)
+            tab.runIsolated(ElementPicker.hideNow(selection.selector))
+            toast.show(String(localized: "Hidden on \(site)"))
+        case .full:
+            toast.show(
+                String(localized: "There's no room for more site rules. Delete one in Settings > Userscripts."),
+                duration: 3)
+        case .invalid:
+            toast.show(String(localized: "That element can't be hidden with a rule"))
+        }
+    }
+
     private func presentEngineUnavailableAlert() {
         Diagnostics.log(.engine, "Web engine unavailable: \(WebKitRuntime.unavailableReason)")
         let alert = UIAlertController(
@@ -1930,6 +2032,47 @@ extension BrowserViewController: BrowserTabDelegate {
     func tabMediaDidChange(_ tab: BrowserTab) {
         guard tab === currentTab else { return }
         updateMedia()
+    }
+
+    /// A `.user.js`, `.crx` or `.xpi` address opened in a tab: the install sheet, one at a time. A page that sends
+    /// itself to the same script again right after the sheet closed gets nothing.
+    func tab(_ tab: BrowserTab, requestsInstallOf url: URL) {
+        guard tab === currentTab else { return }
+        presentInstallSheet(url)
+    }
+
+    private func presentInstallSheet(_ url: URL) {
+        guard !isShowingInstallSheet,
+            !(lastInstallRequest?.url == url
+                && Date().timeIntervalSince(lastInstallRequest?.closed ?? .distantPast) < 10)
+        else { return }
+        let close: (String?) -> Void = { [weak self] installed in
+            self?.closeInstallSheet(url, installed: installed)
+        }
+        let present = { [weak self] () -> Void in
+            if ExtensionAddress.opensInstallSheet(url) {
+                self?.installSheet = self?.presentPanel(
+                    PanelContainer(title: "Install Extension", dismiss: { close(nil) }) {
+                        ExtensionInstallView(url: url) { installed in close(installed.map(\.name)) }
+                    })
+            } else {
+                self?.installSheet = self?.presentPanel(
+                    PanelContainer(title: "Install Userscript", dismiss: { close(nil) }) {
+                        UserscriptInstallView(url: url) { installed in close(installed?.name) }
+                    })
+            }
+        }
+        if presentedViewController != nil { dismiss(animated: false, completion: present) } else { present() }
+    }
+
+    /// `installed` is the name of what was installed, nil when nothing was.
+    private func closeInstallSheet(_ url: URL, installed: String?) {
+        lastInstallRequest = (url, Date())
+        dismiss(animated: true) { [weak self] in
+            if let installed {
+                self?.toast.show(String(localized: "Installed \(installed). It runs from the next page load."))
+            }
+        }
     }
 
     /// Tells the system about the shown tab's media: whether the screen may sleep, and what Now

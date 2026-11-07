@@ -102,6 +102,8 @@ def index(handler, query):
             ("/storage", "localStorage and IndexedDB: written on the first visit, read back on later ones"),
             ("/cookie-banner", "A cookie consent pop-up with Accept all and Reject all (Answer Cookie Banners)"),
             ("/tracking-links", "Links with tracking parameters, and one through Google's /url redirect"),
+            ("/userscripts", "Userscripts: a sample to install, what it may reach, and its stored count"),
+            ("/extension", "Extensions: a sample extension to install, its content script, background page and storage"),
             ("/audio", "An audio-only page that reports its playback every 2 s (background audio, Now Playing)"),
         ]
     )
@@ -639,6 +641,22 @@ def popups(handler, query):
     # new tab walks the tab strip up to its cap.
     n = int(query.get("n", ["0"])[0] or 0)
     nxt = f"/popups?n={n + 1}"
+    if query.get("hijack", [""])[0] == "1":
+        # The click-hijacking kind of pop-up AdGuard's pop-up blocker is for: a listener on the
+        # document opens a window on any click, here on the text in the middle. The browser's
+        # own gate lets it through (it follows a click); the blocker stops it.
+        return page(
+            "Pop-ups: click hijack",
+            '<div id=article style="position:fixed; left:50%; top:50%; transform:translate(-50%, -50%); '
+            'font-size:36px; padding:20px; border:2px dashed #999">Some article text. Click it.</div>'
+            "<script>document.addEventListener('click', function () {"
+            f"var w = window.open('/popups?n={n + 1}&hijacked=1');"
+            "fetch('/beacon?popups-hijack-returned=' + (w === null ? 'null' : typeof w)); });</script>"
+            "<p>Expect with Settings > Userscripts > AdGuard Popup Blocker on: a click on the text "
+            "opens no tab, the blocker shows its notice, and the log reads "
+            "<code>popups-hijack-returned=object</code>. With it off: one new tab "
+            "(<code>/popups?…&amp;hijacked=1</code>) and <code>popups-hijack-returned=null</code>.</p>",
+        )
     return page(
         f"Pop-ups {n}",
         "<p>On load this page asks for 5 windows, then one every 3 seconds, all without a click.</p>"
@@ -646,6 +664,7 @@ def popups(handler, query):
         '<button id=flood style="position:fixed; left:50%; top:50%; transform:translate(-50%, -50%); '
         'font-size:36px; padding:20px">Flood: 40 windows on one click</button>'
         f'<p><a href="{nxt}" target=_blank>A target=_blank link</a></p>'
+        '<p><a href="/popups?hijack=1">A page that hijacks clicks (AdGuard Popup Blocker)</a></p>'
         "<script>"
         f"for (var i = 0; i < 5; i++) {{ window.open('{nxt}&load=' + i); }}"
         f"setInterval(function() {{ window.open('{nxt}&timer=1'); }}, 3000);"
@@ -654,7 +673,8 @@ def popups(handler, query):
         "</script>"
         "<p>Expect: no tab opens by itself (a \"Blocked a pop-up\" toast instead). Each click on "
         "the button opens exactly one tab, however many tabs are open, and no tab closes by "
-        "itself.</p>",
+        "itself. The same with AdGuard Popup Blocker on: it leaves windows asked for without a "
+        "click to the browser.</p>",
     )
 
 
@@ -885,6 +905,213 @@ def article(handler, query):
     return page("An article for Reader", "<article>" + paragraph * 6 + "</article>")
 
 
+# The sample userscript's version; /userscripts/bump raises it, for Check for Updates.
+SAMPLE = {"version": 1}
+
+
+def sample_userscript(host):
+    """A userscript with its own world, storage, a @require, GM_xmlhttpRequest and an update address."""
+    return f"""// ==UserScript==
+// @name         WB Sample
+// @name:tr      WB Örnek
+// @namespace    wb-test
+// @version      1.0.{SAMPLE["version"]}
+// @description  Counts its runs, styles a box and reports what it can reach
+// @match        http://*/userscripts*
+// @exclude      *://*/userscripts?skip=1*
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_addStyle
+// @grant        GM_xmlhttpRequest
+// @connect      self
+// @require      /userscripts/lib.js
+// @run-at       document-end
+// @updateURL    http://{host}/userscripts/sample.meta.js
+// @downloadURL  http://{host}/userscripts/sample.user.js
+// ==/UserScript==
+(function () {{
+  var where = window.top === window ? 'top' : 'frame';
+  var report = function (q) {{ fetch('/beacon?us=' + where + '-' + q); }};
+  var runs = GM_getValue('runs', 0) + 1;
+  GM_setValue('runs', runs);
+  GM_addStyle('#us-box {{ background: #c8f7c5 !important; border-color: #2a2 !important; }}');
+  report('runs-' + runs);
+  report('world-' + (typeof window.pageSecret === 'undefined' ? 'isolated' : 'page'));
+  var handlers = window.webkit && window.webkit.messageHandlers;
+  report('bridge-' + (handlers && handlers.__wbBridge ? 'visible' : 'hidden'));
+  report('lib-' + (typeof wbSampleLib === 'function' ? wbSampleLib() : 'missing'));
+  GM_xmlhttpRequest({{ url: '/userscripts/data.json', onload: function (r) {{ report('xhr-' + r.status + '-' + JSON.parse(r.responseText).ok); }},
+    onerror: function () {{ report('xhr-error'); }} }});
+  GM_xmlhttpRequest({{ url: 'https://example.com/', onload: function () {{ report('xhr-other-loaded'); }},
+    onerror: function (r) {{ report('xhr-other-refused'); }} }});
+  var box = document.getElementById('us-box');
+  if (box) {{ box.textContent = 'WB Sample ' + GM_info.script.version + ' ran ' + runs + ' times'; }}
+}})();
+"""
+
+
+PAGE_USERSCRIPT = """// ==UserScript==
+// @name         WB Page World Sample
+// @namespace    wb-test
+// @version      1.0
+// @match        http://*/userscripts*
+// @grant        none
+// @noframes
+// @run-at       document-start
+// ==/UserScript==
+window.wbPageScript = 'ran';
+// Whether the browser's own start script ran before this one (it must: the order of wrapping).
+var wbBootstrapFirst = typeof window.__wbInstalled;
+document.addEventListener('DOMContentLoaded', function () {
+  fetch('/beacon?us=page-world-' + typeof window.pageSecret + '-gm-' + typeof GM_setValue + '-bootstrap-' + wbBootstrapFirst);
+  var box = document.getElementById('page-box');
+  if (box) {
+    box.textContent = 'Page-world script ran before the page: ' + window.pageSawScript;
+    box.style.borderColor = '#2a2';
+  }
+});
+"""
+
+
+@route("/userscripts")
+def userscripts(handler, query):
+    frame = query.get("frame", [""])[0] == "1"
+    body = (
+        "<p id=us-box style='border:4px solid #c00; padding:16px'>No userscript ran here.</p>"
+        "<p id=page-box style='border:4px solid #c00; padding:16px'>No page-world script ran here.</p>"
+        "<script>window.pageSecret = 'page'; window.pageSawScript = String(window.wbPageScript);</script>"
+    )
+    if frame:
+        return page("Userscripts frame", body)
+    return page(
+        "Userscripts",
+        body
+        + '<p><a href="/userscripts/sample.user.js">Install WB Sample (own world, storage, @require, '
+        "GM_xmlhttpRequest)</a></p>"
+        '<p><a href="/userscripts/page.user.js">Install WB Page World Sample (@grant none)</a></p>'
+        '<p><a href="/userscripts/bump">Publish a new version of WB Sample</a></p>'
+        '<iframe src="/userscripts?frame=1" style="width:90%; height:300px"></iframe>'
+        "<p>Expect after installing both and reloading: the boxes turn green; the server log shows "
+        "<code>us=top-world-isolated</code>, <code>us=top-bridge-hidden</code>, <code>us=top-lib-ok</code>, "
+        "<code>us=top-xhr-200-true</code>, <code>us=top-xhr-other-refused</code>, the same with "
+        "<code>frame-</code>, and <code>us=page-world-string-gm-undefined</code> once (top only). "
+        "<code>runs-N</code> goes up by one per load and frame.</p>",
+    )
+
+
+SAMPLE_EXTENSION = {
+    "manifest.json": json.dumps({
+        "manifest_version": 2,
+        "name": "__MSG_name__",
+        "version": "1.0",
+        "description": "__MSG_description__",
+        "default_locale": "en",
+        "content_scripts": [{
+            "matches": ["http://*/extension*"],
+            "exclude_matches": ["http://*/extension?skip=1*"],
+            "js": ["content.js"],
+            "css": ["content.css"],
+            "run_at": "document_end",
+            "all_frames": True,
+        }],
+        "background": {"scripts": ["background.js"]},
+        "web_accessible_resources": ["badge.svg"],
+        "permissions": ["storage", "tabs", "contextMenus", "<all_urls>"],
+    }),
+    "_locales/en/messages.json": json.dumps({
+        "name": {"message": "WB Sample Extension"},
+        "description": {"message": "Reports what the extension host gives it"},
+        "greeting": {"message": "Hello $WHO$", "placeholders": {"who": {"content": "$1"}}},
+    }),
+    "_locales/tr/messages.json": json.dumps({
+        "name": {"message": "WB Örnek Eklenti"},
+        "greeting": {"message": "Merhaba $1"},
+    }),
+    "content.css": "#ext-box { background: #c8f7c5 !important; border-color: #2a2 !important; }",
+    "badge.svg": '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="18" fill="#2a2"/></svg>',
+    "content.js": """
+var where = window.top === window ? 'top' : 'frame';
+var report = function (q) { fetch('/beacon?ext=' + where + '-' + q); };
+report('content-ran');
+report('world-' + (typeof window.pageSecret === 'undefined' ? 'isolated' : 'page'));
+report('i18n-' + encodeURIComponent(chrome.i18n.getMessage('greeting', ['TV'])));
+try { chrome.webRequest.onBeforeRequest.addListener(function () {}); report('webrequest-no-error'); }
+catch (e) { report('webrequest-' + encodeURIComponent(e.message)); }
+chrome.runtime.onMessage.addListener(function (message, sender, respond) {
+  if (message.hello) { report('got-tab-message-' + message.hello); respond('thanks'); }
+});
+chrome.storage.local.get({ runs: 0 }, function (items) {
+  var runs = items.runs + 1;
+  chrome.storage.local.set({ runs: runs }, function () {
+    report('runs-' + runs);
+    chrome.runtime.sendMessage({ ping: runs }, function (answer) {
+      if (chrome.runtime.lastError) { report('send-error-' + encodeURIComponent(chrome.runtime.lastError.message)); return; }
+      report('pong-' + answer.pong + '-tab-' + (answer.tab > 0));
+    });
+  });
+});
+if (where === 'top') {
+  var box = document.getElementById('ext-box');
+  if (box) { box.textContent = 'WB Sample Extension ran: ' + chrome.i18n.getMessage('greeting', ['TV']); }
+  var img = document.createElement('img');
+  img.src = chrome.runtime.getURL('badge.svg');
+  img.onload = function () { report('resource-loaded'); };
+  img.onerror = function () { report('resource-failed'); };
+  document.body.appendChild(img);
+}
+""",
+    "background.js": """
+chrome.runtime.onMessage.addListener(function (message, sender, respond) {
+  respond({ pong: message.ping, tab: sender.tab && sender.tab.id });
+  fetch(new URL('/beacon?ext=background-fetch-' + sender.frameId, sender.url)).catch(function () {});
+  chrome.tabs.sendMessage(sender.tab.id, { hello: 'frame' + sender.frameId }, { frameId: sender.frameId }, function (answer) {
+    fetch(new URL('/beacon?ext=background-got-' + answer, sender.url)).catch(function () {});
+  });
+});
+chrome.runtime.onInstalled.addListener(function (details) { chrome.storage.local.set({ installed: details.reason }); });
+chrome.browserAction.setBadgeText({ text: '1' });
+""",
+}
+
+
+def sample_extension(crx):
+    import io
+    import struct
+    import zipfile
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, text in SAMPLE_EXTENSION.items():
+            archive.writestr(name, text)
+    data = buffer.getvalue()
+    if crx:
+        # A CRX3 header with an empty signed-data block: the browser skips it and checks no signature.
+        data = b"Cr24" + struct.pack("<II", 3, 0) + data
+    return data
+
+
+@route("/extension")
+def extension_page(handler, query):
+    body = (
+        "<p id=ext-box style='border:4px solid #c00; padding:16px'>No extension ran here.</p>"
+        "<script>window.pageSecret = 'page';</script>"
+    )
+    if query.get("frame", [""])[0] == "1":
+        return page("Extension frame", body)
+    return page(
+        "Extension",
+        body
+        + '<p><a href="/extension/sample.crx">Install WB Sample Extension (.crx)</a> '
+        "(or type <code>/extension/sample.zip</code> in Settings &gt; Extensions)</p>"
+        '<iframe src="/extension?frame=1" style="width:90%; height:240px"></iframe>'
+        "<p>Expect after installing and reloading: the box turns green with a greeting and a green dot "
+        "appears; the log shows <code>ext=top-content-ran</code>, <code>ext=top-world-isolated</code>, "
+        "<code>ext=top-i18n-Hello%20TV</code>, <code>ext=top-webrequest-webRequest.onBeforeRequest.addListener"
+        "%20is%20not%20supported…</code>, <code>ext=top-runs-N</code>, <code>ext=top-pong-N-tab-true</code>, "
+        "<code>ext=top-got-tab-message-frame0</code>, <code>ext=background-got-thanks</code>, "
+        "<code>ext=top-resource-loaded</code>, and the same for <code>frame-</code>.</p>",
+    )
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -929,6 +1156,29 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_hls(os.path.basename(url.path))
         if url.path == "/test.vtt":
             return self.send(200, VTT, "text/vtt; charset=utf-8")
+        if url.path in ("/userscripts/sample.user.js", "/userscripts/sample.meta.js"):
+            text = sample_userscript(self.headers.get("Host", "127.0.0.1"))
+            if url.path.endswith(".meta.js"):
+                text = text.split("// ==/UserScript==")[0] + "// ==/UserScript==\n"
+            return self.send(200, text, "text/javascript; charset=utf-8")
+        if url.path in ("/extension/sample.crx", "/extension/sample.zip"):
+            kind = "application/x-chrome-extension" if url.path.endswith(".crx") else "application/zip"
+            return self.send(200, sample_extension(url.path.endswith(".crx")), kind)
+        if url.path == "/extension/darkreader.crx" and os.environ.get("WB_DARKREADER_ZIP"):
+            # Dark Reader's release zip, unchanged, behind an empty CRX3 header so that opening the
+            # address shows the install sheet (a .zip installs from Settings only).
+            import struct
+            with open(os.environ["WB_DARKREADER_ZIP"], "rb") as f:
+                return self.send(200, b"Cr24" + struct.pack("<II", 3, 0) + f.read(), "application/x-chrome-extension")
+        if url.path == "/userscripts/page.user.js":
+            return self.send(200, PAGE_USERSCRIPT, "text/javascript; charset=utf-8")
+        if url.path == "/userscripts/lib.js":
+            return self.send(200, "function wbSampleLib() { return 'ok'; }\n", "text/javascript; charset=utf-8")
+        if url.path == "/userscripts/data.json":
+            return self.send(200, '{"ok": true}', "application/json")
+        if url.path == "/userscripts/bump":
+            SAMPLE["version"] += 1
+            return self.send(200, page("New version", f"<p>WB Sample is now 1.0.{SAMPLE['version']}.</p>"))
         handler = PAGES.get(url.path)
         if handler is None:
             return self.send(404, page("Not found", ""))

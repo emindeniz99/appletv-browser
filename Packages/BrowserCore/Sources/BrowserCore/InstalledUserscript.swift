@@ -1,0 +1,141 @@
+//
+//  InstalledUserscript.swift
+//  BrowserCore
+//
+//  A userscript as the browser keeps it: a small record in UserDefaults (inside its share of the
+//  defaults budget) and the code itself in files, each pinned by its SHA-256. Nothing is fetched
+//  after the install the user confirmed, except by Check for Updates, which shows the sheet again.
+//
+
+import Foundation
+
+/// A file fetched at install (`@require`), pinned by its digest.
+public struct PinnedFile: Codable, Equatable, Hashable, Sendable {
+    public var url: String
+    public var sha256: String
+    public var bytes: Int
+
+    public init(url: String, sha256: String, bytes: Int) {
+        self.url = url
+        self.sha256 = sha256
+        self.bytes = bytes
+    }
+}
+
+public struct InstalledUserscript: Codable, Equatable, Identifiable, Sendable {
+    /// A UUID for a script the user installed; `builtin.<name>` for one that ships with the app.
+    public var id: String
+    public var name: String
+    public var namespace: String
+    public var version: String
+    /// Where it was installed from; nil for a built-in script.
+    public var sourceURL: String?
+    /// The digest of the script's own file; it is not run when the file no longer matches.
+    public var sha256: String
+    public var bytes: Int
+    public var requires: [PinnedFile]
+    public var isEnabled: Bool
+    /// Off by default: a private tab runs no userscript unless this is on.
+    public var runsInPrivateTabs: Bool
+    public var isBuiltIn: Bool
+
+    public init(
+        id: String, name: String, namespace: String, version: String, sourceURL: String?, sha256: String, bytes: Int,
+        requires: [PinnedFile], isEnabled: Bool, runsInPrivateTabs: Bool = false, isBuiltIn: Bool = false
+    ) {
+        self.id = id
+        self.name = name
+        self.namespace = namespace
+        self.version = version
+        self.sourceURL = sourceURL
+        self.sha256 = sha256
+        self.bytes = bytes
+        self.requires = requires
+        self.isEnabled = isEnabled
+        self.runsInPrivateTabs = runsInPrivateTabs
+        self.isBuiltIn = isBuiltIn
+    }
+
+    /// Two scripts are the same script, for an update, when name and namespace match, as in
+    /// Greasemonkey.
+    public func isSameScript(as metadata: UserscriptMetadata) -> Bool {
+        name == metadata.name && namespace == metadata.namespace
+    }
+
+    /// The whole size: the script and its `@require` files.
+    public var totalBytes: Int { bytes + requires.reduce(0) { $0 + $1.bytes } }
+
+    /// Whether the script runs in a tab.
+    public func runs(isPrivateTab: Bool) -> Bool {
+        isEnabled && (!isPrivateTab || runsInPrivateTabs)
+    }
+}
+
+/// Subresource integrity on a `@require` address, as Tampermonkey reads it: a fragment
+/// `#sha256=<hex>` or `#sha256-<base64>` that the fetched file must match.
+public enum RequireIntegrity {
+    /// The SHA-256 the address asks for, as lowercase hex; nil when it names none.
+    public static func expectedSHA256(of address: String) -> String? {
+        guard let hash = address.firstIndex(of: "#") else { return nil }
+        let fragment = address[address.index(after: hash)...]
+        for entry in fragment.split(whereSeparator: { $0 == "," || $0 == ";" }) {
+            let text = String(entry)
+            if text.hasPrefix("sha256=") {
+                let value = String(text.dropFirst(7))
+                if value.count == 64, value.allSatisfy(\.isHexDigit) { return value.lowercased() }
+                if let data = Data(base64Encoded: value), data.count == 32 { return hex(data) }
+            } else if text.hasPrefix("sha256-"), let data = Data(base64Encoded: String(text.dropFirst(7))),
+                data.count == 32
+            {
+                return hex(data)
+            }
+        }
+        return nil
+    }
+
+    /// Whether `data` fetched from `address` matches what the address asks for; true when it
+    /// asks for nothing.
+    public static func check(_ data: Data, from address: String) -> Bool {
+        guard let expected = expectedSHA256(of: address) else { return true }
+        return RuleListIdentifier.sha256(data) == expected
+    }
+
+    static func hex(_ data: Data) -> String { data.map { String(format: "%02x", $0) }.joined() }
+}
+
+/// The addresses a userscript can be installed from: a `.user.js` file over https (or http on
+/// the local network, for testing). Opening one shows the install sheet instead of the file.
+public enum UserscriptAddress {
+    public static func isInstallable(_ url: URL) -> Bool {
+        guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return false }
+        return url.path.lowercased().hasSuffix(".user.js")
+    }
+
+    /// Where Check for Updates looks: `@updateURL`, else `@downloadURL`, else the install address.
+    public static func updateCheckURL(metadata: UserscriptMetadata, installedFrom: String?) -> URL? {
+        for candidate in [metadata.updateURL, metadata.downloadURL, installedFrom] {
+            if let text = candidate, let url = URL(string: text), let scheme = url.scheme?.lowercased(),
+                scheme == "https" || scheme == "http"
+            {
+                return url
+            }
+        }
+        return nil
+    }
+
+    /// Where the new version's code comes from once the check found one: `@downloadURL`, else an
+    /// `@updateURL` that is itself a `.user.js`, else the install address.
+    public static func downloadURL(metadata: UserscriptMetadata, installedFrom: String?) -> URL? {
+        var candidates = [metadata.downloadURL]
+        if let update = metadata.updateURL, update.lowercased().hasSuffix(".user.js") { candidates.append(update) }
+        candidates.append(installedFrom)
+        for candidate in candidates {
+            if let text = candidate, let url = URL(string: text), let scheme = url.scheme?.lowercased(),
+                scheme == "https" || scheme == "http"
+            {
+                return url
+            }
+        }
+        return nil
+    }
+}

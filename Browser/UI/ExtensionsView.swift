@@ -1,0 +1,278 @@
+//
+//  ExtensionsView.swift
+//  Browser
+//
+//  The extension install sheet, and Settings > Extensions: installed extensions with their
+//  switches, size, digest and Delete, and installing one from an address.
+//
+
+import BrowserCore
+import SwiftUI
+
+struct ExtensionInstallView: View {
+    let url: URL
+    let done: (_ installed: InstalledExtension?) -> Void
+
+    private enum Phase {
+        case loading
+        case failed(String)
+        case ready(PreparedExtension)
+    }
+
+    @State private var phase = Phase.loading
+    @State private var installError: String?
+
+    var body: some View {
+        Group {
+            switch phase {
+            case .loading:
+                VStack(spacing: 30) {
+                    ProgressView()
+                    Text(url.absoluteString).foregroundStyle(.secondary).lineLimit(2)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .failed(let message):
+                Form {
+                    Section {
+                        Text(message)
+                        Button("Close") { done(nil) }
+                    } header: {
+                        Text("Couldn't Read the Extension")
+                    } footer: {
+                        Text(url.absoluteString)
+                    }
+                }
+            case .ready(let prepared):
+                details(prepared)
+            }
+        }
+        .task {
+            do {
+                phase = .ready(try await ExtensionInstaller.prepare(from: url))
+            } catch {
+                phase = .failed(ExtensionInstaller.message(for: error))
+            }
+        }
+    }
+
+    private func details(_ prepared: PreparedExtension) -> some View {
+        let manifest = prepared.manifest
+        let support = manifest.permissionSupport
+        return Form {
+            Section {
+                Button(prepared.replaces == nil ? "Install" : "Install Again") { install(prepared) }
+                Button("Cancel", role: .cancel) { done(nil) }
+            } header: {
+                Text("\(manifest.name) \(manifest.version)")
+            } footer: {
+                VStack(alignment: .leading, spacing: 8) {
+                    if !manifest.description.isEmpty { Text(manifest.description) }
+                    if let old = prepared.replaces {
+                        Text("Replaces version \(old.version). Its settings and stored data stay.")
+                    }
+                    if let installError { Text(installError).foregroundStyle(.red) }
+                }
+            }
+
+            Section("Runs On") {
+                if manifest.contentScripts.isEmpty { Text("No page: it has no content scripts").infoRow() }
+                ForEach(manifest.contentScripts.indices, id: \.self) { index in
+                    let entry = manifest.contentScripts[index]
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(patterns(entry))
+                        Text(
+                            "\(entry.js.count) scripts, \(entry.css.count) style sheets, \(entry.allFrames ? String(localized: "page and frames") : String(localized: "top page only"))\(entry.mainWorld ? String(localized: ", among the page's scripts") : "")"
+                        )
+                        .font(.caption).foregroundStyle(.secondary)
+                    }
+                    .infoRow()
+                }
+                LabeledContent("Private Tabs", value: String(localized: "Off until you turn them on"))
+            }
+
+            Section {
+                LabeledContent("Background", value: backgroundText(manifest.background))
+                ForEach(manifest.hostPermissions, id: \.self) { host in
+                    Text(host == "<all_urls>" ? String(localized: "Can read and send requests to every website") : host)
+                        .foregroundStyle(host == "<all_urls>" ? .orange : .primary)
+                        .infoRow()
+                }
+                ForEach(support, id: \.permission) { item in
+                    LabeledContent(item.permission, value: supportText(item.support))
+                        .foregroundStyle(item.support == .missing ? .orange : .primary)
+                }
+                ForEach(prepared.missingNamespaces, id: \.self) { name in
+                    if !support.contains(where: { $0.permission == name }) {
+                        LabeledContent("chrome.\(name)", value: supportText(.missing)).foregroundStyle(.orange)
+                    }
+                }
+            } header: {
+                Text("Permissions")
+            } footer: {
+                Text(
+                    "Missing parts stop with an error that names them; what works may still depend on them. A background page runs hidden while it is needed and stops after five minutes without use."
+                )
+            }
+
+            Section {
+                LabeledContent("From", value: prepared.sourceURL.host() ?? prepared.sourceURL.absoluteString)
+                LabeledContent("Size", value: prepared.data.count.formatted(.byteCount(style: .file)))
+                LabeledContent("Unpacked", value: prepared.unpackedBytes.formatted(.byteCount(style: .file)))
+                LabeledContent("SHA-256", value: String(prepared.sha256.prefix(16)) + "…")
+            } header: {
+                Text("File")
+            } footer: {
+                Text("Nothing in it has run. Its signature is not checked: install only what you trust.")
+            }
+        }
+    }
+
+    private func patterns(_ entry: ExtensionManifest.ContentScript) -> String {
+        let rules = entry.matcher.includes.count
+        return rules == 0
+            ? String(localized: "No page")
+            : entry.matcher.includes.map(\.regex).contains("^(?:https?|wss?|ftp|file)://")
+                ? String(localized: "Every website")
+                : String(localized: "Pages matching \(entry.matcher.includes.count) patterns")
+    }
+
+    private func backgroundText(_ background: ExtensionManifest.Background) -> String {
+        switch background {
+        case .none: String(localized: "None")
+        case .scripts, .page: String(localized: "A hidden page")
+        case .serviceWorker: String(localized: "A service worker, run as a hidden page")
+        }
+    }
+
+    private func supportText(_ support: ExtensionManifest.Support) -> String {
+        switch support {
+        case .works: String(localized: "Works")
+        case .ignored: String(localized: "Does nothing on a TV")
+        case .missing: String(localized: "Not supported")
+        }
+    }
+
+    private func install(_ prepared: PreparedExtension) {
+        do {
+            done(try ExtensionLibrary.shared.install(prepared))
+        } catch ExtensionLibrary.InstallError.full {
+            installError = String(
+                localized: "There's no room for another extension. Delete a script or an extension first.")
+        } catch {
+            installError = String(localized: "The extension couldn't be saved.")
+        }
+    }
+}
+
+struct ExtensionsView: View {
+    @Bindable var library: ExtensionLibrary
+    @State private var address = ""
+
+    var body: some View {
+        Form {
+            Section {
+                if !WebKitRuntime.canHostExtensions {
+                    Text("This version of tvOS cannot run extensions.").foregroundStyle(.orange)
+                }
+                ForEach(library.extensions) { item in
+                    NavigationLink {
+                        ExtensionDetailView(library: library, id: item.id)
+                    } label: {
+                        HStack {
+                            Text(item.name)
+                            Spacer()
+                            if library.broken.contains(item.id) {
+                                Text("Needs Reinstalling").foregroundStyle(.orange)
+                            } else {
+                                Text(item.isEnabled ? String(localized: "On") : String(localized: "Off"))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+                TextField("Address of a .crx, .xpi or .zip file", text: $address)
+                    .textContentType(.URL)
+                    .keyboardType(.URL)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                if let url = installURL {
+                    NavigationLink("Install from \(url.host() ?? url.absoluteString)") {
+                        ExtensionInstallPage(url: url)
+                    }
+                }
+            } footer: {
+                Text(
+                    "For extensions that are mostly content scripts. The browser provides storage, messages, translations and a little of tabs; it shows no toolbar button or options page."
+                )
+            }
+        }
+        .navigationTitle("Extensions")
+    }
+
+    private var installURL: URL? {
+        let text = address.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return nil }
+        let url = URL(string: text.contains("://") ? text : "https://" + text)
+        guard let url, let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https", url.host() != nil
+        else { return nil }
+        return url
+    }
+}
+
+private struct ExtensionInstallPage: View {
+    let url: URL
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ExtensionInstallView(url: url) { _ in dismiss() }
+            .navigationTitle("Install Extension")
+    }
+}
+
+private struct ExtensionDetailView: View {
+    @Bindable var library: ExtensionLibrary
+    let id: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        if let item = library.extensions.first(where: { $0.id == id }) {
+            Form {
+                Section {
+                    Toggle("On", isOn: Binding(get: { item.isEnabled }, set: { library.setEnabled($0, for: id) }))
+                    Toggle(
+                        "In Private Tabs",
+                        isOn: Binding(
+                            get: { item.runsInPrivateTabs }, set: { library.setRunsInPrivateTabs($0, for: id) }))
+                } footer: {
+                    if library.broken.contains(id) {
+                        Text(
+                            "Its file is missing or changed on disk, so it does not run. Install it again from its address."
+                        )
+                        .foregroundStyle(.orange)
+                    }
+                }
+                Section("About") {
+                    LabeledContent("Version", value: item.version)
+                    LabeledContent("From", value: item.sourceURL)
+                    LabeledContent("Size", value: item.bytes.formatted(.byteCount(style: .file)))
+                    LabeledContent("SHA-256", value: item.sha256)
+                    LabeledContent("ID", value: item.id)
+                }
+                Section {
+                    if let url = URL(string: item.sourceURL) {
+                        NavigationLink("Install Again from Its Address") { ExtensionInstallPage(url: url) }
+                    }
+                    Button {
+                        library.remove(id)
+                        dismiss()
+                    } label: {
+                        DestructiveLabel("Delete Extension", systemImage: "trash")
+                    }
+                } footer: {
+                    Text("Deleting it also deletes what it stored. Updates are only fetched when you install it again.")
+                }
+            }
+            .navigationTitle(item.name)
+        }
+    }
+}
