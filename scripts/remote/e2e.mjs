@@ -297,6 +297,8 @@ check('a message under a wrong key closes the socket', phone.closed === 1008, `c
 launch(['-WBAgentAccess', 'YES']);
 await sleep(1000);
 port = await findPort(tvHost, 20000, token);
+check('the TV serves the panel again after the relaunch', !!port, port ? `port ${port}` : 'no answer on 47801-47803');
+if (!port) process.exit(1);
 const agent = new Phone();
 await agent.open();
 async function ask(message) {
