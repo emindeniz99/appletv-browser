@@ -329,20 +329,32 @@ app makes outside WebKit and what a private tab changes.
 
 ### The lists
 
-The app bundles three compiled-list inputs, built by
+The app bundles four compiled-list inputs, built by
 `scripts/blocklists/build.sh` (see [`testing.md`](testing.md#block-lists))
 from the default lists the owner chose:
 
-| Group | Lists | WebKit rules | JSON |
-| --- | --- | --- | --- |
-| `ads` | uBlock filters (with its 10 `!#include` files), uBlock quick fixes, EasyList, AdGuard Turkish, uBlock Unbreak | 75,897 | 9.6 MB |
-| `privacy` | EasyPrivacy, uBlock privacy, Peter Lowe's list, uBlock Unbreak | 62,291 | 6.6 MB |
-| `badware` | uBlock badware risks, uBlock Unbreak | 6,164 | 0.8 MB |
+| Group | Lists | WebKit rules | JSON | Advanced rules |
+| --- | --- | --- | --- | --- |
+| `ads` | uBlock filters (with its 10 `!#include` files), uBlock quick fixes, EasyList, AdGuard Turkish, AdGuard Mobile Ads, uBlock Unbreak | 80,333 | 10.3 MB | 14,541 (1.5 MB) |
+| `privacy` | EasyPrivacy, uBlock privacy, Peter Lowe's list, uBlock Unbreak | 62,289 | 6.6 MB | 785 |
+| `badware` | uBlock badware risks, uBlock Unbreak | 6,165 | 0.8 MB | 453 |
+| `hosts` | AdGuard DNS filter without the hosts the other groups block, uBlock Unbreak | 117,405 | 12.1 MB | 414 |
 
-Measured 2026-11-07 with SafariConverterLib v4.3.1 and
-`--safari-version 26`. The converter drops what WebKit cannot express
-(scriptlets, extended CSS, HTML filtering), about 3,600 source rules across
-the three groups.
+Measured 2026-11-07 with SafariConverterLib v4.3.1 for Safari 26. The
+converter is vendored in `Vendor/SafariConverterLib` and linked into both
+the builder and the app (`SafariListConverter` in BrowserBlocking), so a
+group converted on the TV equals the bundled one for the same text. What
+WebKit's rules cannot express (scriptlets, extended CSS, cosmetic CSS with
+styles) comes out as advanced rules, which the app applies itself
+([Advanced rules](#advanced-rules)); what neither can (HTML filtering, raw
+JavaScript), about 3,600 source rules, is dropped.
+
+Before conversion, `ConverterInput` drops three shapes of line that crash
+the converter or its engine ([audit](audits/2026-11-07-safariconverterlib.md)),
+and `ScriptletTrust` drops `trusted-` scriptlets from every list its
+publisher does not vouch for (uBlock Origin's own lists and AdGuard's
+lists of full trust are vouched for). Conversion runs on a thread with a
+64 MB stack, since the engine's tries recurse once per character.
 
 Three WebKit rules decide the grouping (`BlocklistGrouping` in
 BrowserCore):
@@ -356,17 +368,28 @@ BrowserCore):
 - A trigger takes one of `if-domain`, `unless-domain`, `if-top-url` or
   `if-frame-url`. The converter handles that.
 
+AdGuard's DNS filter (190,000 host rules) and Mobile Ads filter joined the
+defaults for the hosts browser lists miss (OEM telemetry, app ad networks;
+see [Measured](#measured)). The DNS filter alone is past the limit, so its
+`hosts` group comes last and drops every plain `||host^` rule another group
+already blocks outright (`HostPruning`): 74,000 go, 117,405 rules stay. A
+host that any exception in the other group names stays, since the converter
+drops a rule its own input excepts. The build prunes against the other
+lists with their includes, the TV against its cached list text, which only
+changes how many duplicates go.
+
 A group past 150,000 rules continues in `ads-2` and so on, with Unbreak
 again; a single list larger than that gets a group of its own, and
 Settings warns that rules past the limit are left out. Kinds map to groups
 as ads, regional and other to `ads`; privacy to `privacy`; malware to
-`badware`; annoyances and social widgets to `annoyances`.
+`badware`; annoyances and social widgets to `annoyances`; the DNS filter
+names `hosts` itself.
 
 uBlock's lists use its preprocessor. The builder and the app read it the
 same way (`FilterListText`): `!#include` pulls in a file from the same
 folder on the same server, at most two levels deep, and a list whose
 include fails is not used at all; `!#if` keeps the branches that are on
-when only `env_safari` is true (WebKit, desktop pages, no scriptlets).
+when only `env_safari` is true.
 Without the includes, uBlock filters had 6,072 rules instead of 23,539.
 
 ### Compiling once
@@ -428,11 +451,15 @@ both catalogs and fetches them again every 7 days.
 
 Each group uses, in order: JSON converted on the TV from exactly its lists,
 the bundled JSON built from exactly its lists, or the bundled group of the
-same name (`BlocklistPlan`). So until the TV can convert lists, a list
-switched on that the build did not convert waits, a list switched off in a
-bundled group keeps blocking, and a group with no bundled JSON
-(`annoyances`) compiles nothing. Settings says which. A group whose lists
-are all off goes at once.
+same name (`BlocklistPlan`). Turning a list on or off compiles at once from
+the closest of those and starts a refresh, which converts the group's new
+set of lists on the TV and swaps it in; Settings shows "Converting Ads (1
+of 1)…" meanwhile, and until then a list switched off keeps blocking. On
+the TV, turning uBlock quick fixes off converted the ads group in 3.8 s
+(app footprint 55 MB, at most 127 MB), compiled it in 6.7 s and rebuilt the
+advanced rules in 2.3 s; turning it back on went back to the bundled group
+(compiled again in 6.6 s, since the swap had removed it from the store). A
+group whose lists are all off goes at once.
 
 ### Refreshing
 
@@ -448,17 +475,120 @@ failure keeps the last good copy (`BlocklistRefresh`). The launch argument
 `-WBBlocklistExpiry <seconds>` shortens every interval: with `1`, the TV
 fetched both catalogs into `Caches/Blocklists`.
 
-The lists themselves refresh only through a `ListConverter`, which turns a
-group's text into JSON on the TV. Which engine does that (SafariConverterLib
-as a package, or a converter of our own) is the owner's open decision, so
-the app ships without one and refreshes only the catalogs. The code for the
-rest is in place: fetch each due list, keep its text in
-`Caches/Blocklists/lists`, convert every group with a changed list, write the
-JSON to `Caches/Blocklists/groups` under its identifier, compile it under the
-new name and swap it into live web views; on any failure the last good JSON
-stays, and the bundled one below it. `BGAppRefreshTask` exists on tvOS
-(BackgroundTasks, tvOS 13 and later) but is not wired: without a converter
-it would only refresh the catalogs.
+Lists refresh the same way. Each due list's text is kept in
+`Caches/Blocklists/lists`; a group is converted again when it has a list
+with new text, or when nothing (converted here or bundled) was built from
+exactly its lists. A list whose new text did not convert stays marked
+(`BlocklistChoices.unconvertedLists`) until a conversion takes it in. The
+JSON and advanced rules go to `Caches/Blocklists/groups` under the group's
+identifier, the list compiles under its new name, live web views add it
+before they drop the old one, and only then does the old name leave the
+store. Any failure keeps the last good JSON, and the bundled one below it.
+The index of converted groups is named after the converter's output format
+(`SafariListConverter.outputFormat`), so an app with another converter does
+not use groups an older one made.
+
+Forced with `-WBBlocklistExpiry 1` on the Apple TV 4K (2nd generation),
+from an empty cache: fetching the nine lists took 0.1 to 0.3 s each once
+they downloaded to a file (reading the response one byte at a time had
+taken 39 s for EasyList), converting took 4.0 s for ads (footprint 26 MB,
+at most 100 MB), 1.7 s for privacy (at most 63 MB) and 0.4 s for badware,
+and compiling 6.7, 3.7 and 0.8 s; the log then shows "Removed old block
+list" for the three old names. A second forced refresh got 304s for
+everything but EasyPrivacy, converted and compiled only privacy, and kept
+the old privacy list attached until the new one was in. The fetch of a
+group's `!#include` files happens again at each conversion, about 40 s of
+the first refresh.
+
+`BGAppRefreshTask` exists on tvOS (BackgroundTasks, tvOS 13 and later) but
+is not wired: a conversion takes seconds and up to 130 MB, more than a
+background task gets, and a task the system ends mid-conversion starts
+over. Refreshing runs at launch, on coming back to the front, and when a
+list is turned on or off.
+
+### Advanced rules
+
+Scriptlets and extended CSS are how uBlock's lists block YouTube's ads:
+`json-prune` and `set-constant` remove `adPlacements` and `playerAds` from
+the player response before the page reads it. No content rule can do that.
+
+The converter writes each group's advanced rules next to its JSON
+(`blocklist-<group>-advanced.txt` in the bundle, `<identifier>.advanced.txt`
+in Caches, digests in the manifest and the index). `AdvancedBlocker` keeps
+one SafariConverterLib `FilterEngine` over the advanced rules of the
+groups compiled now (13,855 rules today, the Unbreak list's copies counted
+once), rebuilt when they change, the old engine serving until the new one is
+ready. Building takes 2.3 to 3.5 s on the TV; the engine's files are then
+saved with their SHA-256 (`Caches/Blocklists/advanced`), and the next launch
+loads them in 0.17 s. The engine reads its files with unchecked pointers, so
+a file that does not match its checksum is rebuilt, never read.
+
+At each main-frame navigation, when WebKit asks about it and before the
+first request, the web view looks up the rules for the URL and replaces its
+user scripts (WebKit can only remove all of them, so the base scripts go
+back first):
+
+- scriptlets in the page world at document start, since they patch the
+  page's own `JSON.parse`, `fetch` and globals. Each call is composed from
+  AdGuard's scriptlet library (`ScriptletLibrary`, from
+  `scriptlets.corelibs.json`, 2.5.1) as its own `invoke` writes it, each in
+  its own `try`;
+- CSS (a style sheet) and Extended CSS 2.3.0 in WebKit's client world,
+  which the page cannot see or undo; the Extended CSS library goes in only
+  for a page with an extended rule.
+
+Only that host's rules go in: 221 KB for `m.youtube.com` (10 scriptlets,
+2 CSS, 1 extended CSS; the scriptlets' library code is most of it), 57 KB
+for hurriyet.com.tr, 9 KB for BBC, none for most pages. The lookup and the
+scripts took 1 to 8 ms on the TV (`Advanced rules for <host>` lines in the
+diagnostics log, normal tabs only). Subframes get no advanced rules.
+
+Raw JavaScript rules (`#%#` followed by code) are never run, only counted;
+`google-ima3-dai` is left out, being the one scriptlet that contacts hosts
+of its own. About 900 of the 11,348 scriptlet calls name a uBlock Origin
+scriptlet AdGuard's library has no alias for (`ubo-rpnt`,
+`ubo-trusted-replace-argument`, `ubo-trusted-set-cookie` and others), and
+are skipped. The global switch and Blocking on This Site remove the scripts
+as they detach the lists; private tabs get them, since blocking keeps
+nothing.
+
+Checked on the TV with `-WBPageProbe` ([`testing.md`](testing.md)): on a
+YouTube watch page, `ytInitialPlayerResponse` had `adPlacements` and
+`playerAds` objects with blocking off for the site, and neither with it on.
+No pre-roll showed on the two videos watched either way; mid-rolls were not
+checked.
+
+### Measured
+
+adblock.turtlecute.org on the Apple TV (`-WBPageProbe` read the test's own
+results from its `localStorage`), against AdGuard's 98% on the owner's
+iPhone:
+
+| Build | Score | Hosts (of 128) | Cosmetic (of 2) | Ad scripts (of 2) |
+| --- | --- | --- | --- | --- |
+| Stage 1 lists | 88 of 132, 67% | 87 | 1 | 0 |
+| With the advanced rules | 88 of 132, 67% | 87 | 1 | 0 |
+| With AdGuard DNS and Mobile Ads | 117 of 132, 89% | 116 | 1 | 0 |
+
+By category, with the host lists: Ads 20/20, Analytics 29/30, Error
+Trackers 6/6, Social 14/19, Mix 13/19, OEMs 34/34 (before: 18, 29, 6, 11,
+7, 16). The host test fetches `https://<host>/fakepage.html` from the page
+(a third-party `fetch`), so any rule for the host blocks it; resource types
+were not the issue. Of the 12 hosts left, eight are in none of the default
+lists (`ads-api`, `ads-sg` and `business-api.tiktok.com`, `udcm`,
+`log.fc` and `gemini.yahoo.com`, `adtech.yahooinc.com`,
+`metrika.yandex.ru`, `appmetrica.yandex.ru` itself), Peter Lowe lists
+`ads.tiktok.com` and `ads.pinterest.com` but the converted privacy group
+does not block them (not traced further), and uBlock Unbreak cancels the
+lists' `analytics.google.com` rule with `$badfilter` on purpose. The
+cosmetic and script checks look for rules written for the test page itself:
+AdGuard Base has them (`adblock.turtlecute.org##.test_block div[id$="_test"]`,
+`||adblock.turtlecute.org/js/*ad`, and `*$third-party,domain=adblock.turtlecute.org`,
+which blocks every host the test tries), none of our lists does, so most of
+the gap to the iPhone's 98% is that one list's rules for the test.
+
+d3ward's tester (`d3ward.github.io/toolz/adblock`) is archived: the page
+says so and runs no test.
 
 ### Blocking on This Site
 

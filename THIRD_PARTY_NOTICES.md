@@ -14,6 +14,8 @@ from those lists and keep their licences. The app's own code is under
 | EasyList | The EasyList authors, <https://easylist.to/> | GNU General Public License v3.0, or Creative Commons Attribution-ShareAlike 3.0 Unported, at your choice |
 | EasyPrivacy | The EasyList authors, <https://easylist.to/> | GNU General Public License v3.0, or Creative Commons Attribution-ShareAlike 3.0 Unported, at your choice |
 | AdGuard Turkish filter | AdGuard, <https://github.com/AdguardTeam/AdguardFilters> | GNU General Public License v3.0 |
+| AdGuard Mobile Ads filter | AdGuard, <https://github.com/AdguardTeam/AdguardFilters> | GNU General Public License v3.0 |
+| AdGuard DNS filter | AdGuard, <https://github.com/AdguardTeam/AdGuardSDNSFilter> | GNU General Public License v3.0 |
 | Peter Lowe's ad and tracking server list | Peter Lowe, <https://pgl.yoyo.org/adservers/> | No licence stated |
 
 The full texts:
@@ -29,8 +31,22 @@ Origin, GPL-3.0, <https://github.com/gorhill/uBlock>) and AdGuard's Safari
 no licence stated). Each list a user turns on from them carries the licence
 its authors give it.
 
+## Code in the app
+
+The app contains these, each under its own licence. Three are GPL-3.0, so
+the app as built is a GPL-3.0 work: it is fine for the owner's own TV, but
+handing the app to anyone else (TestFlight, the App Store, a shared build)
+would require offering its whole source under the GPL.
+
+| Component | Where | Licence |
+| --- | --- | --- |
+| SafariConverterLib v4.3.1 (`ContentBlockerConverter`, `FilterEngine`), AdGuard, <https://github.com/AdguardTeam/SafariConverterLib> | `Vendor/SafariConverterLib` (licence next to it) | GNU General Public License v3.0 |
+| AdGuard Scriptlets 2.5.1, <https://github.com/AdguardTeam/Scriptlets> | `Browser/Resources/AdGuard/scriptlets` (licence next to it) | GNU General Public License v3.0 |
+| AdGuard Extended CSS 2.3.0, <https://github.com/AdguardTeam/ExtendedCss> | `Browser/Resources/AdGuard/extended-css` (licence next to it) | GNU General Public License v3.0 |
+| PunycodeSwift 3.0.0, Gumob, <https://github.com/gumob/PunycodeSwift> | SwiftPM | MIT |
+| swift-psl 1.1.193, Andrey Meshkov, <https://github.com/ameshkov/swift-psl> | SwiftPM | MIT; its data is the Public Suffix List, Mozilla Public License 2.0 (<https://publicsuffix.org/>) |
+
 ## Build tool
 
-AdGuard's SafariConverterLib (GPL-3.0,
-<https://github.com/AdguardTeam/SafariConverterLib>) converts the lists at
-build time. It runs on the build machine only; the app does not contain it.
+The block list builder (`scripts/blocklists`) runs the same vendored
+SafariConverterLib on the build machine.

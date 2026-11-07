@@ -48,6 +48,21 @@ Record the tvOS build (Settings > General > About) with every result.
 5. **Input latency.** Swipe the pointer across links on a busy page: the
    hover ring should follow within a few tenths of a second, and a click
    should land on what the ring shows.
+5a. **Block lists convert on the TV.** Launch with `-- -WBBlocklistExpiry 1`:
+   the log shows each list fetched ("unchanged" or "new text"), "Converted
+   block list group …" with its time and footprint for each group with new
+   text, "compiled", then "Removed old block list". In Settings > Ad
+   Blocking, turn a default list off: "Converting Ads (1 of 1)…" shows,
+   then the group's new rule count; turn it back on afterwards.
+5b. **Advanced rules.** Launch with the `-WBPageProbe` from
+   [`testing.md`](testing.md) and open a YouTube watch page: the log has
+   "Advanced rules for m.youtube.com: 10 scriptlets …" and the probe reads
+   `adPlacements` and `playerAds` as `undefined`. Turn Blocking off for the
+   site: the probe reads `object` for both, and there is no "Advanced
+   rules" line. Turn it back on.
+5c. **adblock.turtlecute.org.** Open it twice with a probe that reads its
+   `adb_tool` results from `localStorage` (the second load reports the
+   first run); note hosts, cosmetic and script results.
 
 ## Storage and logins
 
@@ -197,6 +212,22 @@ pyatv): 1b (resume after a kill, with a fresh token), 2a to 2e, 3a, 3b and
 
 `MediaSource`, `ManagedMediaSource` and `WebKitMediaSource` are all
 undefined, as in the simulator.
+
+Ad blocking stage 2 (2026-11-07, same TV):
+
+- 5a pass. Forced from an empty cache: lists fetched in 0.1 to 0.3 s each,
+  ads converted in 4.0 s (footprint at most 100 MB), privacy 1.7 s,
+  badware 0.4 s, compiled 6.7, 3.7 and 0.8 s, then the old names removed.
+  Quick fixes off: ads converted in 3.8 s (at most 127 MB), compiled in
+  6.7 s, swapped; back on: the bundled group again.
+- 5b pass, on two YouTube videos; no pre-roll seen either way, mid-rolls
+  not checked. BBC, hurriyet.com.tr, `/signin` and `/video` (native player
+  with subtitles) still worked with the advanced rules.
+- 5c: 88 of 132 before (hosts 87 of 128, cosmetic 1 of 2, scripts 0 of 2),
+  88 with the advanced rules, 117 with AdGuard DNS and Mobile Ads (hosts
+  116). See [`engine.md`](engine.md#measured).
+- The start page's focus fix (`b239828`): after Play/Pause > Home,
+  `key:down` focused the Wikipedia favourite.
 
 Still open: 8 (a real purge needs the TV's storage filled), and the parts
 marked "in part" above. 18 waits for an explicit App ID.

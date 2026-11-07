@@ -20,7 +20,7 @@ Build with the Xcode named in `.xcode-version` (27.2, tvOS 27.2 SDK).
    team ID. Git ignores that file.
 2. Run `scripts/blocklists/build.sh` once, and again whenever you want newer
    block lists in the app. It fetches the filter lists, converts them and
-   writes `Browser/Resources/Blocklists/` (about 17 MB, ignored by git). The
+   writes `Browser/Resources/Blocklists/` (about 32 MB, ignored by git). The
    build stops with an error while that folder is missing, and the app then
    blocks offline from the first launch. See
    [`docs/testing.md`](docs/testing.md#block-lists).
@@ -116,7 +116,10 @@ xcrun devicectl device copy from --device <apple-tv-udid> \
   Keychain copy of the logins, the defaults budget and the diagnostics log.
 - [`docs/SOURCES.md`](docs/SOURCES.md): the public repositories we track,
   and the filter lists the app blocks with.
+- [`docs/audits/`](docs/audits/): what was read before third-party code
+  came in, and what was found.
 - [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md): the filter lists'
-  licences.
+  licences and the third-party code in the app (three GPL-3.0 parts: read
+  it before giving the app to anyone).
 - [`docs/webby-guide.md`](docs/webby-guide.md): Webby's original guide to how
   the app works.

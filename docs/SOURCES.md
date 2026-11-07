@@ -19,6 +19,8 @@ file notes its source path and commit in a header comment.
 | [AdguardTeam/SafariConverterLib](https://github.com/AdguardTeam/SafariConverterLib) | GPL-3.0 | **Vendored** at `1cfdcaf` (v4.3.1) in [`Vendor/SafariConverterLib`](../Vendor/SafariConverterLib/README.md): its `ContentBlockerConverter` and `FilterEngine` sources, unchanged, without the `GenerateVersion` build plugin (a hand-written file holds the versions it would generate). The app converts block lists on the TV with it and looks up the advanced rules with its engine; `scripts/blocklists` runs the same code at build time. Audit: [`docs/audits/2026-11-07-safariconverterlib.md`](audits/2026-11-07-safariconverterlib.md). Update with `scripts/vendor/update-safariconverter.sh [<tag-or-commit>]`. |
 | [gumob/PunycodeSwift](https://github.com/gumob/PunycodeSwift) | MIT | SwiftPM dependency of the vendored converter, exactly 3.0.0 (`30a462b`). |
 | [ameshkov/swift-psl](https://github.com/ameshkov/swift-psl) | MIT; its data is the Public Suffix List, MPL-2.0 | SwiftPM dependency, exactly 1.1.193 (`c370fb7`, list of 2026-11-06): the converter's, and BrowserCore's registrable domains (`MediaRequest.site(of:)`). |
+| [AdguardTeam/Scriptlets](https://github.com/AdguardTeam/Scriptlets) | GPL-3.0 | `scriptlets.corelibs.json` from the npm package `@adguard/scriptlets` 2.5.1, unchanged, in [`Browser/Resources/AdGuard`](../Browser/Resources/AdGuard/README.md): the scriptlets the lists' advanced rules call, injected per page. `google-ima3-dai` is left out. |
+| [AdguardTeam/ExtendedCss](https://github.com/AdguardTeam/ExtendedCss) | GPL-3.0 | `extended-css.min.js` from the npm package `@adguard/extended-css` 2.3.0, unchanged, same folder: the lists' extended CSS selectors. |
 
 ## Filter lists
 
@@ -33,6 +35,8 @@ any other list in the two catalogs. Each list keeps its own licence;
 | EasyPrivacy | `https://easylist.to/easylist/easyprivacy.txt` | GPL-3.0 or CC BY-SA 3.0 |
 | Peter Lowe's ad and tracking server list | `https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&showintro=1&mimetype=plaintext` | none stated |
 | AdGuard Turkish filter | `https://filters.adtidy.org/extension/safari/filters/13_optimized.txt` | GPL-3.0 |
+| AdGuard Mobile Ads filter | `https://filters.adtidy.org/extension/safari/filters/11_optimized.txt` | GPL-3.0 |
+| AdGuard DNS filter (the "hosts" group, without the hosts other groups block) | `https://filters.adtidy.org/extension/safari/filters/15_optimized.txt` | GPL-3.0 |
 | uBlock Origin's catalog | `https://raw.githubusercontent.com/gorhill/uBlock/master/assets/assets.json` | GPL-3.0 (uBlock Origin) |
 | AdGuard's Safari catalog | `https://filters.adtidy.org/extension/safari/filters.json` | AdGuard's filter metadata, no licence stated |
 
@@ -73,6 +77,8 @@ we last read through; anything between the two is unread.
 | AdguardTeam/SafariConverterLib | master | `1cfdcaf` (2026-10-15) | `1cfdcaf`, every line of `ContentBlockerConverter`, `FilterEngine` and the build plugin ([audit](audits/2026-11-07-safariconverterlib.md)). To move: `scripts/vendor/update-safariconverter.sh`, read its diff, add to the audit. |
 | gumob/PunycodeSwift | master | `30a462b` (3.0.0) | `30a462b`, all of it (audit above) |
 | ameshkov/swift-psl | master | `c370fb7` (v1.1.193, a release a day) | `c370fb7`, the code; the data files rebuilt from the Public Suffix List and compared (audit above). A newer release only changes the data: move the exact pin in both `Package.swift` files. |
+| AdguardTeam/Scriptlets | npm `@adguard/scriptlets` | 2.5.1 (2026-08-25) | 2.5.1, every scriptlet for network calls and `eval` (audit above). To move: the steps in [`Browser/Resources/AdGuard/README.md`](../Browser/Resources/AdGuard/README.md). |
+| AdguardTeam/ExtendedCss | npm `@adguard/extended-css` | 2.3.0 (2026-10-15) | 2.3.0, the bundle for network calls and `eval` (audit above) |
 | uBlockOrigin/uAssets | master | `32e4fa4` (2026-11-07) | lists only, no code |
 
 To see what is new since the commit we read through:
