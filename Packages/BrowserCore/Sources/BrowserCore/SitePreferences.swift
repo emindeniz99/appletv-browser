@@ -5,7 +5,7 @@
 //  What the user chose for one site in This Site, beyond the switches that keep lists of their
 //  own (blocking, cookie banners, tracking parameters, zoom, hidden elements): the agent to
 //  request as, Dark Pages, the reading choices (`ReadingOptions`), the pointer mode a page opens
-//  in, autoplay, pop-ups and JavaScript.
+//  in, autoplay, pop-ups, JavaScript, Strict Security and the referrer.
 //  Every field left nil follows Settings. A site is a host without "www." and covers its
 //  subdomains, as the per-site switches do; a subdomain's own choice wins over its site's.
 //  Kept in UserDefaults within their share of the defaults budget, most recently changed first.
@@ -24,6 +24,28 @@ public enum SitePopups: String, Codable, CaseIterable, Sendable {
     case block
     /// Every window opens, click or not.
     case allow
+}
+
+/// The `Referer` of every load in the site's pages, the request for the page itself included
+/// (`WKWebpagePreferences.overrideReferrer`, tvOS 27). Nil, the default, is WebKit's own policy:
+/// the full address within the origin and the origin alone across origins. It changes the header
+/// only: `document.referrer` still reads what WebKit's policy gives.
+public enum SiteReferrer: String, Codable, CaseIterable, Sendable {
+    /// The page's origin only (`https://example.com/`), to every host.
+    case origin
+    /// No referrer at all.
+    case omitted = "none"
+
+    /// The override for a page at `url`: its origin for `.origin`, an empty string for
+    /// `.omitted` (WebKit then sends an empty `Referer`, measured in the simulator; there is no
+    /// way to leave the header out). Nil for a page without a web origin, which keeps WebKit's
+    /// own policy.
+    public func header(for url: URL?) -> String? {
+        switch self {
+        case .omitted: return ""
+        case .origin: return url?.webOrigin.map { $0.absoluteString + "/" }
+        }
+    }
 }
 
 /// One site's choices. The short coding keys keep a record at about 30 bytes, so 200 sites fit
@@ -51,11 +73,17 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
     public var boldText: Bool?
     /// Reading: Hide Sticky Bars on or off; nil follows Settings.
     public var hideStickyBars: Bool?
+    /// True loads the site's pages with WebKit's strictest security restrictions (Strict
+    /// Security); nil leaves them as WebKit sets them.
+    public var strict: Bool?
+    /// What the site's pages send as their referrer; nil is WebKit's own policy.
+    public var referrer: SiteReferrer?
 
     public init(
         site: String, requestAs: UserAgentMode? = nil, dark: Bool? = nil, pointer: SitePointerMode? = nil,
         autoplay: Bool? = nil, popups: SitePopups? = nil, javaScript: Bool? = nil, minimumFontSize: Int? = nil,
-        textSize: Int? = nil, boldText: Bool? = nil, hideStickyBars: Bool? = nil
+        textSize: Int? = nil, boldText: Bool? = nil, hideStickyBars: Bool? = nil, strict: Bool? = nil,
+        referrer: SiteReferrer? = nil
     ) {
         self.site = site.lowercased()
         self.requestAs = requestAs
@@ -68,6 +96,8 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
         self.textSize = textSize
         self.boldText = boldText
         self.hideStickyBars = hideStickyBars
+        self.strict = strict
+        self.referrer = referrer
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -82,6 +112,8 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
         case textSize = "t"
         case boldText = "b"
         case hideStickyBars = "h"
+        case strict = "x"
+        case referrer = "r"
     }
 
     /// The same record with the values that are the default anyway dropped: autoplay allowed and
@@ -90,6 +122,7 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
         var copy = self
         if copy.autoplay == true { copy.autoplay = nil }
         if copy.javaScript == true { copy.javaScript = nil }
+        if copy.strict == false { copy.strict = nil }
         return copy
     }
 
@@ -98,7 +131,7 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
         let copy = normalized
         return copy.requestAs == nil && copy.dark == nil && copy.pointer == nil && copy.autoplay == nil
             && copy.popups == nil && copy.javaScript == nil && copy.minimumFontSize == nil && copy.textSize == nil
-            && copy.boldText == nil && copy.hideStickyBars == nil
+            && copy.boldText == nil && copy.hideStickyBars == nil && copy.strict == nil && copy.referrer == nil
     }
 
     /// Whether this record covers `site` (a host as `SiteList.site(of:)` gives it): the same site
@@ -126,6 +159,9 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
 
     /// Whether media may start without a click.
     public var allowsAutoplay: Bool { autoplay ?? true }
+
+    /// Whether the site's pages load under Strict Security.
+    public var isStrict: Bool { strict ?? false }
 }
 
 /// Every site's choices, most recently changed first, kept to their share of the defaults budget:
@@ -164,6 +200,8 @@ public struct SitePreferenceList: Codable, Equatable, Sendable {
             result.textSize = result.textSize ?? entry.textSize
             result.boldText = result.boldText ?? entry.boldText
             result.hideStickyBars = result.hideStickyBars ?? entry.hideStickyBars
+            result.strict = result.strict ?? entry.strict
+            result.referrer = result.referrer ?? entry.referrer
         }
         return result
     }
@@ -192,7 +230,7 @@ public enum WebsiteSettingsIndex {
     /// What a site has set, for the list's subtitle.
     public enum Kind: String, CaseIterable, Comparable, Sendable {
         case zoom, requestAs, dark, minimumFontSize, textSize, boldText, hideStickyBars, pointer, autoplay, popups
-        case javaScript, blockingOff, bannersOff, parametersKept
+        case javaScript, strict, referrer, blockingOff, bannersOff, parametersKept
         case siteRules
 
         public static func < (lhs: Kind, rhs: Kind) -> Bool {
@@ -234,6 +272,8 @@ public enum WebsiteSettingsIndex {
             if entry.textSize != nil { set.insert(.textSize) }
             if entry.boldText != nil { set.insert(.boldText) }
             if entry.hideStickyBars != nil { set.insert(.hideStickyBars) }
+            if entry.strict != nil { set.insert(.strict) }
+            if entry.referrer != nil { set.insert(.referrer) }
             kinds[entry.site, default: []].formUnion(set)
         }
         add(zooms, .zoom)

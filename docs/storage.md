@@ -18,7 +18,7 @@ So the app splits its data by whether losing it is acceptable (owner,
 | Settings | `UserDefaults` |
 | Bookmarks and favourites, up to 1,500 typical ones | `UserDefaults`, 328 KB share |
 | Per-site zoom, 200 sites (This Site > Page Zoom and Fit to Width write here too) | `UserDefaults`, 8 KB share |
-| This Site's other choices (Request As, Dark Pages, Pointer Mode, Autoplay, Pop-ups, JavaScript), 200 sites | `UserDefaults` key `settings.sitePreferences`, 8 KB share |
+| This Site's other choices (Request As, Dark Pages, Pointer Mode, Autoplay, Pop-ups, JavaScript, Strict Security, Referrer), 200 sites | `UserDefaults` key `settings.sitePreferences`, 8 KB share |
 | Fallback tabs: the selected tab and the 20 opened most recently, address and title only | `UserDefaults` key `tabs.fallback`, 8 KB share |
 | Installed userscripts and extensions: name, version, where from, digests, the two switches | `UserDefaults` keys `userscripts.installed` and `extensions.installed`, one 5 KB share for both |
 | Per-site CSS and the elements hidden with the element picker | `UserDefaults` key `addOns.siteRules`, 3 KB share |
@@ -33,7 +33,7 @@ So the app splits its data by whether losing it is acceptable (owner,
 | Full history, no count limit | the store, `Library/Caches/Store/wb.store` |
 | The full tab session, every normal tab | the store |
 | Where the native player stopped in each video, the newest 500, with the page, title and length for Continue Watching | the store |
-| WebKit's HTTP cache, site icons, the diagnostics log | `Library/Caches` |
+| WebKit's HTTP cache, site icons, favourites' large icons, the diagnostics log | `Library/Caches` |
 | The code of installed userscripts (with their `@require` files) and extensions (the downloaded file) | `Library/Caches/AddOns/Userscripts/<id>/` and `Library/Caches/AddOns/Extensions/<id>.bin`, each pinned by SHA-256 in its record (see [Userscripts and extensions](#userscripts-and-extensions)) |
 | What userscripts (`GM_setValue`) and extensions (`storage.local`, `storage.sync`) store, at most 256 KB, 64 KB per value and 500 keys each | the store, `Library/Caches/Store/wb.store` |
 | Local storage and IndexedDB of normal tabs | `Library/Caches/WebKit/WebsiteData` (the only place they survive a relaunch on the TV; see [Site storage on the Apple TV](#site-storage-on-the-apple-tv)) |
@@ -67,6 +67,7 @@ after signing in to a local test site that sets a 30-day cookie and writes
 | WebKit's HTTP cache, Cache API, HTTP/3 hints | `Library/Caches/<bundle id>/WebKit/` (`NetworkCache`, `CacheStorage`, `AlternativeServices`) | yes |
 | WebKit's shader cache | `Library/Caches/com.apple.WebKit.GPU/` | yes |
 | Site icons | `Library/Caches/Favicons/` | yes |
+| Favourites' large icons (from the site's manifest or touch icon), one PNG per distinct icon, at most 256 pixels | `Library/Caches/FavoriteIcons/<16 hex digits of its SHA-256>.png` | yes |
 | Diagnostics log | `Library/Caches/Diagnostics/wb.log` and `wb.1.log`, at most 128 KB each | yes |
 | Media and network scratch files | `tmp/` | yes |
 | Settings, bookmarks, per-site zoom and choices, fallback tabs | `Library/Preferences/<bundle id>.plist` (`UserDefaults`) | no |
@@ -191,6 +192,16 @@ new site pushes out the one zoomed longest ago. The settings themselves take
 about 1 KB. A test checks that the shares and the settings' room add up to
 400 KB at most.
 
+A favourite with its site's large icon keeps three more fields in its
+record (`FavoriteIcon` in BrowserCore, one-letter keys): the icon's file
+name (16 hex digits), the site's colour (`#rrggbb`) and its short name (30
+characters at most), about 60 bytes; a bookmark without one writes
+nothing more. The icon itself is in Caches and may be lost, and the tile
+then shows the favicon until the site is visited again. An icon is added
+only while every bookmark still fits the share (`DefaultsBudget.fits`);
+past it the favourite keeps its favicon and the diagnostics log says so.
+No bookmark is dropped for an icon, and the share's 328 KB is unchanged.
+
 The two block list shares make room the same way: a new site with blocking
 off pushes out the one turned off longest ago, and past 8 KB the block list
 state drops the validators of lists that are off first, then the oldest
@@ -207,11 +218,12 @@ adds them still passes.
 This Site's choices (`SitePreferenceList`) are one record per site with
 one-letter keys, and a field left at Default is not written:
 `{"s":"example.com","d":true}` takes about 30 bytes, a record with every
-field about 120 (the reading choices added `f`, `t`, `b` and `h`, about
-30 bytes together; a test checks a full record with a 45-character site
-stays under the 320-byte item limit), so 200 sites with a choice or two
-fit 8 KB. The four Settings > Reading values are plain keys among the
-settings, about 120 bytes. Like per-site
+field about 135 (the reading choices added `f`, `t`, `b` and `h`, about
+30 bytes together, and Strict Security `x` and Referrer `r` about 15
+more; a test checks a full record with a 45-character site stays under
+the 320-byte item limit), so 200 sites with a choice or two fit 8 KB.
+The four Settings > Reading values are plain keys among the settings,
+about 120 bytes. Like per-site
 zoom, a change makes the site the newest, and past the share the site
 changed longest ago goes. The 8 KB came from per-site zoom, whose 16 KB
 was sized for 200 hosts at the largest item: a typical entry

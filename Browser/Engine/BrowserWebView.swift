@@ -40,6 +40,9 @@ protocol BrowserWebViewDelegate: AnyObject {
     /// Whether the page's own JavaScript may run on `page` (This Site > JavaScript), asked for
     /// each navigation the browser allows.
     func webView(_ webView: BrowserWebView, allowsJavaScriptOn page: URL?) -> Bool
+    /// This Site's choices for `page` that WebKit applies per navigation: Strict Security and
+    /// the referrer. Asked for each navigation the browser allows.
+    func webView(_ webView: BrowserWebView, sitePreferencesFor page: URL?) -> SitePreferences
     /// The page's web content process ended (often memory on Apple TV); the view shows nothing.
     func webViewContentProcessDidTerminate(_ webView: BrowserWebView)
     /// A frame called `alert`, `confirm` or `prompt`. `answer` must get a reply; one released
@@ -92,6 +95,10 @@ final class BrowserWebView: UIView {
 
     /// Key paths of `WKWebView` whose changes the tab shows.
     private static let observedKeyPaths = ["title", "URL", "loading", "estimatedProgress", "canGoBack", "canGoForward"]
+    /// The page's colours, observed too where this WebKit has them (`WebKitWebViewPageColors`).
+    private static let pageColorKeyPaths = ["themeColor", "underPageBackgroundColor"]
+    /// What this view observes: `observedKeyPaths`, and the page colours where WebKit has them.
+    private let keyPaths: [String]
 
     /// A script that runs at document start in every frame, in WebKit's default client world, and
     /// posts to `window.webkit.messageHandlers[messageName]`, a handler only that world has.
@@ -180,6 +187,7 @@ final class BrowserWebView: UIView {
         self.baseUserScripts = baseUserScripts
         self.preferences = preferences
         autosizesText = preferences?.textAutosizingEnabled ?? true
+        keyPaths = Self.observedKeyPaths + (WebKitRuntime.hasPageColors ? Self.pageColorKeyPaths : [])
         super.init(frame: .zero)
 
         backgroundColor = .black
@@ -208,7 +216,7 @@ final class BrowserWebView: UIView {
         engine.navigationDelegate = coordinator
         engine.uiDelegate = coordinator
         if let object = engine as? NSObject {
-            for keyPath in Self.observedKeyPaths {
+            for keyPath in keyPaths {
                 object.addObserver(coordinator, forKeyPath: keyPath, options: [], context: nil)
             }
         }
@@ -219,7 +227,7 @@ final class BrowserWebView: UIView {
 
     isolated deinit {
         if let object = engine as? NSObject {
-            for keyPath in Self.observedKeyPaths {
+            for keyPath in keyPaths {
                 object.removeObserver(coordinator, forKeyPath: keyPath)
             }
         }
@@ -289,6 +297,16 @@ final class BrowserWebView: UIView {
     var estimatedProgress: Double { engine.estimatedProgress }
     var canGoBack: Bool { engine.canGoBack }
     var canGoForward: Bool { engine.canGoForward }
+
+    /// The page's own colour for the browser's chrome: its theme colour, else the colour WebKit
+    /// draws behind it, when that is neither near-white nor near-black (`SiteColor.tint`). Nil
+    /// on a WebKit that cannot tell.
+    var siteColor: SiteColor? {
+        guard WebKitRuntime.hasPageColors, let colors = (engine as AnyObject) as? WebKitWebViewPageColors else {
+            return nil
+        }
+        return SiteColor.tint(SiteColor(colors.themeColor), SiteColor(colors.underPageBackgroundColor))
+    }
 
     /// The user agent sent with every request; nil uses the system's.
     var customUserAgent: String? {
@@ -565,7 +583,7 @@ final class BrowserWebView: UIView {
             forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?,
             context: UnsafeMutableRawPointer?
         ) {
-            // WKWebView posts these on the main thread.
+            // WKWebView posts these on the main thread (its page colours too).
             MainActor.assumeIsolated {
                 guard let owner else { return }
                 owner.delegate?.webViewDidChangeState(owner)
@@ -593,7 +611,28 @@ final class BrowserWebView: UIView {
                 page.allowsContentJavaScript = delegate.webView(
                     owner, allowsJavaScriptOn: isMain ? action.request.url : owner.blockingPage)
             }
+            if allow { applySitePrivacy(to: preferences, for: action) }
             decisionHandler(allow ? 1 : 0, preferences)
+        }
+
+        /// Strict Security (main frame only: WebKit ignores it for subframes, which inherit the
+        /// page's) and the referrer, from the choices of the page's site. The referrer value is
+        /// the origin of what this navigation loads, so a subframe sends its own origin.
+        private func applySitePrivacy(to preferences: AnyObject, for action: WebKitNavigationAction) {
+            guard let owner, let delegate = owner.delegate else { return }
+            let isMain = action.targetFrame?.isMainFrame == true
+            let site = delegate.webView(owner, sitePreferencesFor: isMain ? action.request.url : owner.blockingPage)
+            if isMain, site.isStrict, WebKitRuntime.canRestrictSecurity,
+                let restriction = preferences as? WebKitWebpageSecurityRestriction
+            {
+                // WKSecurityRestrictionModeLockdown.
+                restriction.securityRestrictionMode = 2
+            }
+            if let referrer = site.referrer, WebKitRuntime.canOverrideReferrer,
+                let page = preferences as? WebKitWebpageReferrer, let value = referrer.header(for: action.request.url)
+            {
+                page.overrideReferrer = value
+            }
         }
 
         private func decide(_ action: WebKitNavigationAction) -> Bool {
@@ -727,5 +766,18 @@ final class BrowserWebView: UIView {
                 owner.delegate?.webView(owner, didReceiveMessage: message.body)
             }
         }
+    }
+}
+
+extension SiteColor {
+    /// The colour as sRGB, or nil for none or one mostly transparent. `getRed` converts from any
+    /// colour space UIKit can (a page may declare a Display P3 colour); a pattern colour fails.
+    init?(_ color: UIColor?) {
+        var red: CGFloat = 0
+        var green: CGFloat = 0
+        var blue: CGFloat = 0
+        var alpha: CGFloat = 0
+        guard let color, color.getRed(&red, green: &green, blue: &blue, alpha: &alpha) else { return nil }
+        self.init(red: Double(red), green: Double(green), blue: Double(blue), alpha: Double(alpha))
     }
 }

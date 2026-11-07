@@ -450,6 +450,38 @@ the TV was off for every step.
   `text-size-adjust` were measured and do nothing on tvOS 27.2. Checked in
   the simulator on `/readability` and five news and reference sites, and
   on the Apple TV on `/readability` and news.ycombinator.com.
+- WebKit UI (2026-11-07, branch `feat/webkit-ui`; rows 6, 12 to 15 of
+  [`research/2026-11-07-webkit-capabilities.md`](research/2026-11-07-webkit-capabilities.md)):
+  - The menu's header wears the site's colour (`35ef957`): its
+    `theme-color`, else the colour behind the page, observed with KVO,
+    with white or black text by WCAG contrast and the default look for
+    near-white and near-black; the status capsule takes it where white
+    reads on it; private tabs stay purple
+    ([`engine.md`](engine.md#the-menu)).
+  - Favourite tiles show the site's large icon from its web app manifest
+    or touch icon, on its colour, named by its short name (`0c80ee4`):
+    the manifest from the page's own origin only, no cookies, the icon in
+    Caches under its hash, about 60 bytes in the bookmark and only while
+    the share has room ([`engine.md`](engine.md#favourite-icons),
+    [`storage.md`](storage.md#userdefaults-budget)).
+  - This Site > Strict Security (lockdown mode per navigation) and
+    Referrer (Default, Origin Only, None), and Settings > Privacy > Block
+    All Cookies, store-wide since WebKit's policy is per store
+    (`8e319bb`; [`privacy.md`](privacy.md#block-all-cookies)). Per-site
+    cookie blocking was left out. Not yet on the phone's Page tab, which
+    lists its rows itself.
+  - Checked in the simulator on the new test pages (`/theme-color`,
+    `/manifest`, `/strict`, `/referrer`, `/cookie-probe`,
+    [`test-pages.md`](test-pages.md) rows 30 to 34). On the Apple TV
+    (tvOS 27.2, `9457a86`): every new bridge part passed the check (no
+    `WebKit bridge` line at launch); `/theme-color?c=%23cc0000` tinted the
+    header red with white text; favouriting `/manifest` fetched the
+    manifest and the 512-pixel icon with the app's agent and no cookie, and
+    stored the same PNG as the simulator. The test favourite and tabs were
+    removed afterwards. Unchecked on the TV: the start page tile itself,
+    Strict Security and Referrer (the launch-argument record was in the
+    wrong shape, so no choice applied), and Block All Cookies (not turned
+    on, since WebKit keeps the policy across builds).
 
 ## Known limits
 

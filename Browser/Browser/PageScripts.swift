@@ -891,6 +891,14 @@ enum PageScripts {
         })();
         """#
 
+    /// The address of the page's `<link rel="manifest">`, resolved against the page, or "".
+    static let manifestLink = #"""
+        (function(){
+          var l = document.querySelector('link[rel~="manifest" i][href]');
+          return l ? l.href : '';
+        })();
+        """#
+
     /// A lightweight "readability" pass: picks the densest text container and returns clean HTML.
     static let extractArticle = #"""
         (function(){

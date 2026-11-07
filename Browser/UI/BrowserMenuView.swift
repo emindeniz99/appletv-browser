@@ -56,6 +56,9 @@ struct MenuState {
     var tabCount: Int
     var isPrivate: Bool
     var isDarkPages: Bool
+    /// The site's colour for the header (`SiteColor.tint`); nil keeps the default look, and is
+    /// what a private tab and the start page give.
+    var siteColor: SiteColor?
     /// The tabs for the thumbnails (`RecentTabs`), the current one first.
     var recentTabs: [MenuTab]
 }
@@ -96,19 +99,31 @@ struct BrowserMenuView: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 24) {
             if state.isPrivate { PrivatePill() }
-            Image(systemName: state.url?.scheme == "https" ? "lock.fill" : "globe")
-                .font(.system(size: 26, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .accessibilityLabel(state.url?.scheme == "https" ? "Secure" : "Not Secure")
-            VStack(alignment: .leading, spacing: 2) {
-                Text(state.isStartPage ? String(localized: "Start Page") : state.title)
-                    .font(.system(size: 30, weight: .bold))
-                    .lineLimit(1)
-                if let host = state.url.map(URLResolver.displayHost) {
-                    Text(host)
-                        .font(.system(size: 22))
-                        .foregroundStyle(.secondary)
+            HStack(alignment: .center, spacing: 24) {
+                Image(systemName: state.url?.scheme == "https" ? "lock.fill" : "globe")
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(headerSecondary)
+                    .accessibilityLabel(state.url?.scheme == "https" ? "Secure" : "Not Secure")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(state.isStartPage ? String(localized: "Start Page") : state.title)
+                        .font(.system(size: 30, weight: .bold))
+                        .foregroundStyle(headerPrimary)
                         .lineLimit(1)
+                    if let host = state.url.map(URLResolver.displayHost) {
+                        Text(host)
+                            .font(.system(size: 22))
+                            .foregroundStyle(headerSecondary)
+                            .lineLimit(1)
+                    }
+                }
+            }
+            .padding(.horizontal, siteTint == nil ? 0 : 22)
+            .frame(maxHeight: .infinity)
+            .background {
+                // The site's colour behind its title and address, with text chosen to read on it
+                // (`SiteColor.foreground`). A private tab keeps its purple, so it never gets one.
+                if let siteTint {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous).fill(siteTint.color)
                 }
             }
             Spacer(minLength: 20)
@@ -119,6 +134,27 @@ struct BrowserMenuView: View {
         .frame(height: 76)
         // Up from the address bar lands here, wherever the buttons are.
         .focusSection()
+    }
+
+    /// The colour the header's title area wears, nil for the default look.
+    private var siteTint: SiteColor? { state.isPrivate || state.isStartPage ? nil : state.siteColor }
+
+    private var headerPrimary: Color {
+        switch siteTint?.foreground {
+        case .light?: .white
+        case .dark?: .black
+        case nil: .primary
+        }
+    }
+
+    /// The address and the lock: the foreground at reduced opacity, which keeps at least 3:1 on
+    /// the site's colour where full strength has 4.5:1.
+    private var headerSecondary: Color {
+        switch siteTint?.foreground {
+        case .light?: .white.opacity(0.82)
+        case .dark?: .black.opacity(0.72)
+        case nil: .secondary
+        }
     }
 
     /// The blocked count, which is also the switch for blocking on this site where that applies.

@@ -68,6 +68,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// The page's web content process ended twice in a short time; the tab waits for the user
     /// to reload it (`CrashRecovery`).
     private(set) var isPageStopped = false
+    /// The page's own colour for the menu's header and the status capsule (`SiteColor.tint`), nil
+    /// for none, one too light or too dark, and the start page. Set for private tabs too; the
+    /// chrome leaves a private tab purple.
+    private(set) var siteColor: SiteColor?
     var snapshot: UIImage?
 
     /// Page zoom applied with CSS after every load.
@@ -141,12 +145,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         var blockedCount: Int
         var lastError: String?
         var isPageStopped: Bool
+        var siteColor: SiteColor?
     }
 
     var chromeState: ChromeState {
         ChromeState(
             url: url, isStartPage: isStartPage, isLoading: isLoading, progress: progress, blockedCount: blockedCount,
-            lastError: lastError, isPageStopped: isPageStopped)
+            lastError: lastError, isPageStopped: isPageStopped, siteColor: siteColor)
     }
 
     var displayTitle: String {
@@ -492,13 +497,33 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     /// Reads the icons the page declares and lets FaviconStore fetch the site's icon if it has
-    /// none yet. Never called for a private web view.
+    /// none yet; on a site with a favourite, also its manifest, for the favourite's large icon
+    /// (`FavoriteIconStore`). Never called for a private web view.
     private func fetchSiteIcon(for url: URL) {
         Task {
             let json = await evaluate(PageScripts.declaredIcons)
             let icons = json.flatMap { try? JSONDecoder().decode([DeclaredIcon].self, from: Data($0.utf8)) } ?? []
             FaviconStore.shared.pageDidLoad(url, declaredIcon: FaviconSource.bestDeclaredIcon(icons, pageURL: url))
+            if FavoriteIconStore.shared.wants(url) { await refreshFavoriteIcon(for: url, declared: icons) }
         }
+    }
+
+    /// The page was just made a favourite: read its large icon now rather than at the next visit.
+    func pageBecameFavorite() {
+        guard !isPrivate, let url, webView != nil, !isReaderActive, FavoriteIconStore.shared.wants(url, force: true)
+        else { return }
+        Task {
+            let json = await evaluate(PageScripts.declaredIcons)
+            let icons = json.flatMap { try? JSONDecoder().decode([DeclaredIcon].self, from: Data($0.utf8)) } ?? []
+            await refreshFavoriteIcon(for: url, declared: icons)
+        }
+    }
+
+    private func refreshFavoriteIcon(for url: URL, declared: [DeclaredIcon]) async {
+        guard !isPrivate else { return }
+        let manifest = await evaluate(PageScripts.manifestLink)
+        await FavoriteIconStore.shared.refresh(
+            page: url, manifest: manifest?.isEmpty == false ? manifest : nil, declared: declared)
     }
 
     // MARK: Video
@@ -574,8 +599,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         // goes back to it.
         guard url != nil else {
             resetProgress()
+            if siteColor != nil { siteColor = nil }
             return
         }
+        let color = isReaderActive ? nil : webView.siteColor
+        if color != siteColor { siteColor = color }
         canGoBack = webView.canGoBack || isReaderActive
         canGoForward = webView.canGoForward
         isLoading = webView.isLoading
@@ -915,6 +943,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// This Site > JavaScript: the page's own scripts run unless its site turned them off.
     func webView(_ webView: BrowserWebView, allowsJavaScriptOn page: URL?) -> Bool {
         settings.sitePreferences(for: page).allowsJavaScript
+    }
+
+    func webView(_ webView: BrowserWebView, sitePreferencesFor page: URL?) -> SitePreferences {
+        settings.sitePreferences(for: page)
     }
 
     /// A new document: what the old one loaded no longer belongs to the tab.

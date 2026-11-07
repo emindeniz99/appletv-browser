@@ -14,6 +14,7 @@ storage, no URL cache and no credential storage
 | --- | --- | --- | --- |
 | Search suggestions | You turned on Settings > Search Suggestions (off by default) and typed two or more characters that are not an address | The chosen engine only: `suggestqueries.google.com`, `duckduckgo.com/ac`, `www.bing.com/osjson.aspx`, `search.brave.com/api/suggest`, `ac.ecosia.org/autocomplete` or `search.yahoo.com/sugg/os`; Startpage has no endpoint, so nothing is sent | never |
 | Site icons | A tile, tab card, history row or Top Shelf tile needs an icon the cache lacks, or a normal tab finishes loading a site with no cached icon | The site itself: the icon the page declares (Apple touch icon first; it can sit on the site's CDN), then `/apple-touch-icon.png`, then `/favicon.ico` on the page's origin. Never over http for an https page | never fetched; icons already in the cache still show |
+| A favourite's web app manifest and large icon | A normal tab finishes loading a page on the origin of a bookmark (once per site and launch), or the page is made a favourite | The page's own origin for the manifest its `<link rel="manifest">` names (a manifest elsewhere is not fetched), then the best icon in it or the page's Apple touch icon, which can sit on the site's CDN; never over http for an https page. At most 64 KB for the manifest, 512 KB for the icon. WebKit also fetches the manifest itself, with the page's cookies, whatever the app does | never |
 | Block list catalogs | At launch or when the app returns to the front, at most every 7 days | `raw.githubusercontent.com` (uBlock Origin's `assets.json`) and `filters.adtidy.org` (AdGuard's Safari `filters.json`) | not per tab |
 | Block lists | At launch, on return to the front and when you turn a list on or off: each list that is on and past its `! Expires:` interval, and its `!#include` files whenever its group is converted | Each list's own server: `ublockorigin.github.io`, `easylist.to`, `pgl.yoyo.org` and `filters.adtidy.org` for the defaults, plus the server of any list you turn on in Settings > Ad Blocking | not per tab |
 | A userscript and its `@require` and `@resource` files | You open a `.user.js` address (typed, clicked, or sent from the phone remote), choose a script in Settings > Userscripts > More Scripts, or install from an address there; and Check for Updates | The script's own server, and each `@require` and `@resource` file's (https only, or http on the script's own host for a local test server). AdGuard Extra comes from `userscripts.adtidy.org` | same; the sheet is the same |
@@ -125,12 +126,13 @@ Updates shows the sheet for the new one.
 | Cookies, cache, local storage, IndexedDB of normal tabs | The app's persistent store: cookies in `Library/Cookies`, site storage in `Caches/WebKit/WebsiteData`, the HTTP cache in `Caches/WebKit` ([`storage.md`](storage.md)) | Clear Cookies & Website Data; tvOS may empty Caches |
 | Sites with ad blocking turned off (the blocked count in the menu's header) | `UserDefaults`, at most 200 sites | Clear History and Reset Everything |
 | Sites with Answer Cookie Banners or Remove Tracking Parameters turned off (This Site in the menu's header) | `UserDefaults`, at most 100 sites each | Clear History and Reset Everything |
-| This Site's other choices per site (Request As, Dark Pages, Minimum Font Size, Text Size, Bolder Text, Hide Sticky Bars, Pointer Mode, Autoplay, Pop-ups, JavaScript); the menu's Dark button writes here too | `UserDefaults`, at most 200 sites, 8 KB | Reset This Site, Remove in Settings > Website Settings, Clear History and Reset Everything |
+| This Site's other choices per site (Request As, Dark Pages, Minimum Font Size, Text Size, Bolder Text, Hide Sticky Bars, Pointer Mode, Autoplay, Pop-ups, JavaScript, Strict Security, Referrer); the menu's Dark button writes here too | `UserDefaults`, at most 200 sites, 8 KB | Reset This Site, Remove in Settings > Website Settings, Clear History and Reset Everything |
 | Which block lists are on, and the ETag, version and last fetch of each list fetched on the TV | `UserDefaults`, at most 8 KB | turning a list back to its default |
 | Compiled block lists, refreshed catalogs (and later the lists themselves) | `Caches/ContentRuleLists`, `Caches/Blocklists` | tvOS may empty Caches; the app compiles again from its bundled lists |
 | A copy of the persistent cookies of normal tabs | the Keychain, this device only, at most 256 KB ([`storage.md`](storage.md#keychain-copy-of-the-cookies)) | Clear Cookies & Website Data; deleting the app (the next install's first launch deletes it before anything is restored) |
 | A log of engine, page and video failures and launches; pages as scheme, host and path, private tabs as "(private tab)" | `Caches/Diagnostics`, at most 256 KB ([`storage.md`](storage.md#diagnostics-log)) | Clear Log in Settings > About; tvOS may empty Caches |
 | Site icons | `Caches/Favicons`, one PNG per site, hashed file names, at most 200 | Clear Cookies & Website Data |
+| Favourites' large icons, and the site's colour and short name from its manifest | the icons in `Caches/FavoriteIcons` (one PNG per distinct icon, named by its hash); the colour, the name and the icon's file name in the bookmark | removing the bookmark (its icon file goes at the next save); tvOS may empty Caches |
 | Bookmarks, settings, per-site zoom, the selected tab and the 20 opened most recently (address and title) | `UserDefaults`, kept to a 400 KB budget ([`storage.md`](storage.md#userdefaults-budget)) | Per-site zoom: Clear History and Reset Everything, which keep bookmarks |
 | History (no count limit) and every saved normal tab | the store in `Caches/Store`, which tvOS may empty ([`storage.md`](storage.md#the-store-in-caches)) | History: Clear History (Settings or the History panel), Reset Everything, and Clear History On Exit. Saved tabs: closing them |
 | Where the native player stopped in each video of normal tabs, the newest 500, with the page's address and title and the video's length (the start page's Continue Watching row) | the store in `Caches/Store` | Clear History, Reset Everything and Clear History On Exit; watching a video to the end |
@@ -164,6 +166,39 @@ Clear Cookies & Website Data also resets the ephemeral sessions and deletes
 what older Webby builds left: the shared session's cookies and cache, its
 `HSTS.plist` host list, and Webby's `BrowserCache` folder.
 
+## Block All Cookies
+
+Settings > Privacy > Block All Cookies (off by default) sets WebKit's
+cookie policy to disallow (`setCookiePolicy:`) on the persistent store
+and the private one, and on each store when it is made, so it holds from
+the first page after a launch. WebKit's policy is per store, so it covers
+every site and private tabs alike; there is no per-site version (This
+Site's Referrer and Strict Security are per site). Measured in the
+simulator with `/cookie-probe`: with it on, neither the response's
+`Set-Cookie` nor the page's `document.cookie` write was kept, on a host
+with no cookies. Cookies saved before it was turned on were still sent
+(`localhost`'s sign-in cookie reached the server), so it stops new
+cookies, not old ones: Clear Cookies & Website Data removes those. Sign-ins
+and consent choices stop working while it is on.
+
+WebKit keeps the policy itself, with the cookie file, across launches: a
+build of origin/main without this switch, installed over one with it on,
+still refused every new cookie in the simulator, and only turning the
+switch off again (which sets allow) brought them back. So turn it off
+before going back to an older build. Whether Clear Cookies & Website Data
+resets it was not checked.
+
+## Referrer and Strict Security
+
+This Site > Referrer sets the `Referer` of the site's pages and of
+everything they load: Origin Only sends the site's origin, None an empty
+header. The page's own `document.referrer` is unchanged, and a link to
+another site follows that site's choice ([`engine.md`](engine.md#this-site)).
+Without a choice WebKit's policy already sends only the origin across
+origins. Strict Security runs the site's pages in WebKit's lockdown mode,
+without WebAssembly, WebGL, web audio, gamepads, speech or `FileReader`.
+Private tabs follow both choices but cannot change them.
+
 ## Private tabs
 
 Open one with Private Tab in the menu or on the start page, or New Private
@@ -180,7 +215,9 @@ turns purple), the menu header, its start page and its card.
   Closed, and is left out of the saved session. Its start page has no
   Continue Watching row. A video in a private tab never resumes from a position a normal
   tab saved.
-- It sends no suggestions and fetches no icons.
+- It sends no suggestions and fetches no icons or manifests; a favourite
+  made from a private tab gets its large icon at the site's next visit
+  in a normal tab.
 - It follows the sites' choices in This Site but cannot change them (the
   rows are dimmed), and the menu's Dark button there switches Settings'
   Dark Pages, not the site's. Clear Site Data in a private tab clears only

@@ -293,12 +293,21 @@ struct SiteSettingsForm: View {
             ChoiceRow("JavaScript", selection: preference(\.javaScript), choices: javaScriptChoices)
                 .disabled(!model.canTurnOffJavaScript)
                 .accessibilityIdentifier("site.javaScript")
+            ChoiceRow("Strict Security", selection: preference(\.strict), choices: strictChoices)
+                .disabled(!model.canRestrictSecurity)
+                .accessibilityIdentifier("site.strictSecurity")
+            ChoiceRow("Referrer", selection: preference(\.referrer), choices: referrerChoices)
+                .disabled(!model.canChooseReferrer)
+                .accessibilityIdentifier("site.referrer")
         } header: {
             Text("Content")
         } footer: {
             VStack(alignment: .leading, spacing: 8) {
                 Text(
                     "Autoplay > Block pauses audio and video the site starts by itself; what you click still plays. Pop-ups > Block stops every new window, even after a click. With JavaScript off, many sites stop working."
+                )
+                Text(
+                    "Strict Security turns off WebAssembly, WebGL, web audio, gamepads and other features attackers use, so games, maps and some players stop working. Referrer is what the site and the servers its pages load from are told about the page: Origin Only sends just the site's address, None sends nothing."
                 )
                 if !settings.answerCookieBanners { Text("Answer Cookie Banners is off in Settings.") }
             }
@@ -318,6 +327,27 @@ struct SiteSettingsForm: View {
 
     private var javaScriptChoices: [(String, Bool?)] {
         [(String(localized: "On"), nil), (String(localized: "Off"), false)]
+    }
+
+    private var strictChoices: [(String, Bool?)] {
+        let fallback = inherited.isStrict
+        return [
+            (fallback ? String(localized: "Default (On)") : String(localized: "Default (Off)"), nil),
+            (String(localized: "On"), true),
+        ]
+    }
+
+    private var referrerChoices: [(String, SiteReferrer?)] {
+        let name =
+            switch inherited.referrer {
+            case .origin: String(localized: "Default (Origin Only)")
+            case .omitted: String(localized: "Default (None)", comment: "Referrer: send no referrer")
+            case nil: String(localized: "Default", comment: "Referrer: WebKit's own policy")
+            }
+        return [
+            (name, nil), (String(localized: "Origin Only", comment: "Referrer choice"), .origin),
+            (String(localized: "None", comment: "Referrer: send no referrer"), .omitted),
+        ]
     }
 
     // MARK: Data
@@ -444,6 +474,8 @@ struct WebsiteSettingsView: View {
         case .autoplay: String(localized: "Autoplay")
         case .popups: String(localized: "Pop-ups")
         case .javaScript: String(localized: "JavaScript")
+        case .strict: String(localized: "Strict Security")
+        case .referrer: String(localized: "Referrer")
         case .blockingOff: String(localized: "Blocking Off")
         case .bannersOff: String(localized: "Cookie Banners")
         case .parametersKept: String(localized: "Tracking Parameters")

@@ -520,7 +520,7 @@ final class BrowserViewController: UIViewController {
         hud.update(
             url: tab.url, isPrivate: tab.isPrivate, isLoading: tab.isLoading, blocked: tab.blockedCount,
             blockingOff: !tab.isStartPage && ContentBlocker.isEnabled && ContentBlocker.isBlockingOff(for: tab.url),
-            mode: mode.label)
+            mode: mode.label, siteColor: tab.isStartPage ? nil : tab.siteColor)
         surface.accessibilityLabel = hud.accessibilityLabel
         switch mode {
         case .cursor:
@@ -1438,6 +1438,7 @@ final class BrowserViewController: UIViewController {
             tabCount: tabManager.tabs.count,
             isPrivate: tab.isPrivate,
             isDarkPages: settings.isDarkPages(for: tab.url),
+            siteColor: tab.isPrivate ? nil : tab.siteColor,
             recentTabs: recentMenuTabs()
         )
         let menu = BrowserMenuView(
@@ -1581,7 +1582,9 @@ final class BrowserViewController: UIViewController {
         case .toggleBookmark:
             guard let url = tab.url else { return }
             switch library.toggleBookmark(title: tab.displayTitle, url: url) {
-            case .added: toast.show(String(localized: "★ Added to Favorites"))
+            case .added:
+                toast.show(String(localized: "★ Added to Favorites"))
+                tab.pageBecameFavorite()
             case .removed: toast.show(String(localized: "Removed from Favorites"))
             case .full: toast.show(String(localized: "Favorites are full. Remove one to add another."), duration: 3)
             }

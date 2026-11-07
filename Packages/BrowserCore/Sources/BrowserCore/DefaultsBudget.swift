@@ -84,6 +84,13 @@ public enum DefaultsBudget {
         return current + size + (items.isEmpty ? 0 : 1) <= share.maxBytes
     }
 
+    /// Whether all of `items` fit `share` as they are: the check before a change that makes
+    /// items larger (a favourite gaining its site's icon), which is skipped rather than letting
+    /// anything the user saved be trimmed.
+    public static func fits<Item: Encodable>(_ items: [Item], in share: Share) -> Bool {
+        keptIndices(items, in: share).count == items.count
+    }
+
     /// The items to write: each one larger than `maxItemBytes` is left out, then the leading
     /// items are kept while they fit `maxItems` and `maxBytes`. Put the items to keep first.
     /// Sizes are those of `JSONEncoder`'s default output, which is how the app writes them.

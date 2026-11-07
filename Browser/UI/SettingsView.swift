@@ -256,16 +256,24 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.clearHistory")
                     Toggle("Clear History On Exit", isOn: $settings.clearHistoryOnExit)
                         .accessibilityIdentifier("settings.clearHistoryOnExit")
+                    Toggle("Block All Cookies", isOn: $settings.blockAllCookies)
+                        .disabled(!WebKitRuntime.canBlockCookies)
+                        .accessibilityIdentifier("settings.blockAllCookies")
                     Button("Reset Everything", role: .destructive) { confirmClearAll = true }
                         .accessibilityIdentifier("settings.resetEverything")
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    if let status {
-                        Text(status).foregroundStyle(.green)
-                    } else if settings.clearHistoryOnExit {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if let status {
+                            Text(status).foregroundStyle(.green)
+                        } else if settings.clearHistoryOnExit {
+                            Text(
+                                "History, Continue Watching and Recently Closed are cleared when you leave the app. Cookies and open tabs stay."
+                            )
+                        }
                         Text(
-                            "History, Continue Watching and Recently Closed are cleared when you leave the app. Cookies and open tabs stay."
+                            "Block All Cookies applies to every site and to private tabs, not to one site: no site can set a cookie, so sign-ins and saved choices stop working. Cookies already saved are still sent until you clear them."
                         )
                     }
                 }
