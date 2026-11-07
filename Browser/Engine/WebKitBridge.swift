@@ -61,6 +61,9 @@ enum WebKitRuntime {
             className: "WKContentRuleListStore", proto: WebKitContentRuleListStore.self, isRequired: false,
             feature: "ad and tracker blocking"),
         .init(
+            className: "WKContentRuleListStore", proto: WebKitContentRuleListCache.self, isRequired: false,
+            feature: "reusing compiled block lists (every launch compiles instead)"),
+        .init(
             className: "WKContentRuleList", proto: WebKitContentRuleList.self, isRequired: false,
             feature: "ad and tracker blocking"),
         .init(
@@ -150,6 +153,11 @@ enum WebKitRuntime {
     static var snapshotConfiguration: WebKitSnapshotConfiguration.Type? {
         webKitClass("WKSnapshotConfiguration", adopting: WebKitSnapshotConfiguration.self)
             as? WebKitSnapshotConfiguration.Type
+    }
+
+    /// Whether the store can look up, list and remove compiled lists, so a launch reuses them.
+    static var canCacheRuleLists: Bool {
+        contentRuleListStore != nil && passes("WKContentRuleListStore", WebKitContentRuleListCache.self)
     }
 
     /// Whether a web view's content controller can take the block list.
@@ -277,6 +285,18 @@ enum WebKitRuntime {
     func compileContentRuleList(
         forIdentifier identifier: String, encodedContentRuleList: String,
         completionHandler: @escaping (WebKitContentRuleList?, (any Error)?) -> Void)
+}
+
+/// The cache part of `WKContentRuleListStore` (WKContentRuleListStore.h), checked on its own:
+/// without it the block lists still work, compiled at every launch.
+@objc protocol WebKitContentRuleListCache: NSObjectProtocol {
+    @objc(lookUpContentRuleListForIdentifier:completionHandler:)
+    func lookUpContentRuleList(
+        forIdentifier identifier: String, completionHandler: @escaping (WebKitContentRuleList?, (any Error)?) -> Void)
+    @objc(getAvailableContentRuleListIdentifiers:)
+    func getAvailableContentRuleListIdentifiers(_ completionHandler: @escaping ([String]?) -> Void)
+    @objc(removeContentRuleListForIdentifier:completionHandler:)
+    func removeContentRuleList(forIdentifier identifier: String, completionHandler: @escaping ((any Error)?) -> Void)
 }
 
 /// `WKContentRuleList` (WKContentRuleList.h).

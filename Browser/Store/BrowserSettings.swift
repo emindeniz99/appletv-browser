@@ -30,6 +30,7 @@ final class BrowserSettings {
         didSet {
             defaults.set(blockAds, forKey: Keys.blockAds)
             ContentBlocker.isEnabled = blockAds
+            if blockAds { BlocklistLibrary.shared.apply() }
         }
     }
     var restoreTabs: Bool { didSet { defaults.set(restoreTabs, forKey: Keys.restoreTabs) } }

@@ -27,8 +27,9 @@ protocol BrowserWebViewDelegate: AnyObject {
     func webView(_ webView: BrowserWebView, didReceiveMessage body: Any)
     /// A frame, the main frame or any subframe, posted `body` to the video message handler.
     func webView(_ webView: BrowserWebView, didReceiveVideoMessage body: Any, from frame: WebKitFrameInfo)
-    /// The content blocker stopped a load for this page.
-    func webViewDidBlockLoad(_ webView: BrowserWebView)
+    /// The compiled list `list` stopped the load of `url` for this page. A load two lists block
+    /// is reported once per list.
+    func webViewDidBlockLoad(_ webView: BrowserWebView, url: URL, list: String)
     /// The page's web content process ended (often memory on Apple TV); the view shows nothing.
     func webViewContentProcessDidTerminate(_ webView: BrowserWebView)
     /// A frame called `alert`, `confirm` or `prompt`. `answer` must get a reply; one released
@@ -54,8 +55,11 @@ final class BrowserWebView: UIView {
     private let messageName: String
     private let videoMessageName: String
     private let coordinator = Coordinator()
-    /// The content rule list attached to this view, if any.
-    private var attachedRuleList: WebKitContentRuleList?
+    /// The content rule lists attached to this view.
+    private var attachedRuleLists: [WebKitContentRuleList] = []
+    /// The page the next loads belong to, for "Blocking on This Site": set as each main-frame
+    /// navigation is allowed, before its first request.
+    private var blockingPage: URL?
     /// The controller's content rule list methods, nil when this WebKit lacks them.
     private let ruleLists: WebKitUserContentRuleLists?
 
@@ -216,14 +220,22 @@ final class BrowserWebView: UIView {
         }
     }
 
-    /// Attaches or removes the block list to match the setting. Applies to loads from now on.
+    /// Attaches the compiled block lists, or removes them, to match the setting and the page's
+    /// site. Applies to loads from now on. New lists go on before old ones come off, so a
+    /// refreshed list never leaves a gap.
     @objc private func applyContentBlocker() {
         guard let ruleLists else { return }
-        let wanted = ContentBlocker.activeRuleList
-        guard wanted !== attachedRuleList else { return }
-        if let attachedRuleList { ruleLists.remove(attachedRuleList) }
-        if let wanted { ruleLists.add(wanted) }
-        attachedRuleList = wanted
+        let wanted = ContentBlocker.isBlockingOff(for: blockingPage) ? [] : ContentBlocker.activeRuleLists
+        for list in wanted where !attachedRuleLists.contains(where: { $0 === list }) { ruleLists.add(list) }
+        for list in attachedRuleLists where !wanted.contains(where: { $0 === list }) { ruleLists.remove(list) }
+        attachedRuleLists = wanted
+    }
+
+    /// The main frame is about to load `url`: blocking follows its site from the first request.
+    fileprivate func willLoadPage(_ url: URL?) {
+        guard let url, url.scheme == "http" || url.scheme == "https" else { return }
+        blockingPage = url
+        applyContentBlocker()
     }
 
     // MARK: Page scripts and snapshots
@@ -339,6 +351,7 @@ final class BrowserWebView: UIView {
             let allow = delegate.webView(
                 owner, shouldStartLoad: action.request, kind: NavigationKind(webKitValue: action.navigationType),
                 destination: NavigationTarget(targetFrameIsMain: action.targetFrame?.isMainFrame))
+            if allow, action.targetFrame?.isMainFrame == true { owner.willLoadPage(action.request.url) }
             decisionHandler(allow ? 1 : 0)
         }
 
@@ -369,7 +382,7 @@ final class BrowserWebView: UIView {
             performedAction action: WebKitContentRuleListAction, forURL url: URL
         ) {
             guard WebKitRuntime.canReadRuleListActions, let owner, action.blockedLoad else { return }
-            owner.delegate?.webViewDidBlockLoad(owner)
+            owner.delegate?.webViewDidBlockLoad(owner, url: url, list: identifier)
         }
 
         /// The page's process died (often memory on Apple TV). The tab decides what follows.

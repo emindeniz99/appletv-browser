@@ -41,6 +41,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     private(set) var canGoBack = false
     private(set) var canGoForward = false
     private(set) var blockedCount = 0
+    /// Counts each blocked load once, however many lists blocked it.
+    @ObservationIgnored private var blockedLoads = BlockedLoadCounter()
     private(set) var isReaderActive = false
     private(set) var lastError: String?
     /// The page's web content process ended twice in a short time; the tab waits for the user
@@ -434,7 +436,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         if isMainFrame, let scheme = target.scheme?.lowercased(), scheme == "http" || scheme == "https" {
             if kind.isUserNavigation { isReaderActive = false }
             if !isReaderActive {
-                if url?.host != target.host { blockedCount = 0 }
+                if url?.host != target.host { resetBlockedCount() }
                 url = target
             }
         }
@@ -474,8 +476,15 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         delegate?.tabDidUpdate(self)
     }
 
-    func webViewDidBlockLoad(_ webView: BrowserWebView) {
-        blockedCount += 1
+    /// Starts the count again, as when blocking is turned off or on for the site.
+    func resetBlockedCount() {
+        blockedLoads.reset()
+        blockedCount = 0
+    }
+
+    func webViewDidBlockLoad(_ webView: BrowserWebView, url: URL, list: String) {
+        blockedLoads.record(url: url.absoluteString, list: list)
+        blockedCount = blockedLoads.count
     }
 
     func webViewDidChangeState(_ webView: BrowserWebView) {

@@ -18,7 +18,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
             WebKitRuntime.isAvailable ? "WebKit from \(WebKitRuntime.loadedPath ?? "the process")" : "no WebKit"
         Diagnostics.log(.launch, "Launch \(SettingsView.version), tvOS \(UIDevice.current.systemVersion), \(engine)")
 
-        ContentBlocker.prepare(enabled: settings.blockAds)
+        ContentBlocker.isEnabled = settings.blockAds
+        BlocklistLibrary.shared.start()
         TopShelfPublisher.shared.start(library: LibraryStore.shared)
         // The window and URL opening live in SceneDelegate.
         return true

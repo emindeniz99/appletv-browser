@@ -87,8 +87,15 @@ struct SettingsView: View {
                     ChoiceRow(
                         "Request Websites As", selection: $settings.userAgentMode,
                         choices: UserAgentMode.allCases.map { ($0.localizedName, $0) })
-                    Toggle("Block Ads & Trackers", isOn: $settings.blockAds)
-                        .disabled(!ContentBlocker.isSupported)
+                    NavigationLink {
+                        AdBlockingView(settings: settings, library: BlocklistLibrary.shared)
+                    } label: {
+                        HStack {
+                            Text("Ad Blocking")
+                            Spacer()
+                            Text(adBlockingValue).foregroundStyle(.secondary)
+                        }
+                    }
                     Toggle("Dark Pages", isOn: $settings.darkPages)
                     Toggle("Open Pop-ups in New Tabs", isOn: $settings.openPopupsInNewTab)
                     Toggle("Restore Tabs on Launch", isOn: $settings.restoreTabs)
@@ -136,11 +143,6 @@ struct SettingsView: View {
                         "Engine",
                         value: BrowserWebView.isEngineAvailable ? "WebKit (Safari)" : String(localized: "Unavailable"))
                     LabeledContent(
-                        "Trackers on block list",
-                        value: ContentBlocker.isSupported
-                            ? "\(ContentRuleList.blockedDomains.count)"
-                            : String(localized: "Not supported on this tvOS"))
-                    LabeledContent(
                         "Diagnostics Log",
                         value: logBytes.map { $0.formatted(.byteCount(style: .file)) }
                             ?? String(localized: "Measuring…"))
@@ -161,6 +163,11 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .task { logBytes = await Diagnostics.size() }
         }
+    }
+
+    private var adBlockingValue: String {
+        guard ContentBlocker.isSupported else { return String(localized: "Not supported on this tvOS") }
+        return settings.blockAds ? String(localized: "On") : String(localized: "Off")
     }
 
     static var version: String {

@@ -16,7 +16,7 @@ public enum DefaultsBudget {
     /// The whole budget for the app's defaults, far below the 512 KB warning.
     public static let total = 400 * 1024
     /// Left for the settings themselves (about 1 KB today) and keys the system writes.
-    public static let settingsRoom = 32 * 1024
+    public static let settingsRoom = 16 * 1024
 
     /// Bookmarks, newest first. A typical one (a 35-character title, an 80-character URL) takes
     /// about 225 bytes, so 1,500 fit.
@@ -27,8 +27,16 @@ public enum DefaultsBudget {
     /// Per-site zoom, most recently set first. A host name is at most 253 characters.
     public static let siteZooms = Share(maxItems: 200, maxBytes: 16 * 1024, maxItemBytes: 320)
 
+    /// Sites with ad blocking off (`BlockingOffSites`), most recently turned off first. A typical
+    /// one ("example.com" in quotes and a comma) takes about 16 bytes.
+    public static let blockingOffSites = Share(maxItems: 200, maxBytes: 8 * 1024, maxItemBytes: 256)
+    /// The block lists' small state: which lists the user turned on or off, and for each list
+    /// fetched on the device its ETag, version and last success (`ListFetchState`, about
+    /// 200 bytes). The lists themselves live in Caches.
+    public static let blocklistState = Share(maxItems: 120, maxBytes: 8 * 1024, maxItemBytes: 512)
+
     /// Every share; with `settingsRoom` they add up to at most `total`.
-    public static let shares = [bookmarks, fallbackSession, siteZooms]
+    public static let shares = [bookmarks, fallbackSession, siteZooms, blockingOffSites, blocklistState]
 
     public struct Share: Sendable {
         /// Most items written.
