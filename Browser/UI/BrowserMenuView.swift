@@ -10,7 +10,7 @@ import SwiftUI
 
 enum BrowserAction {
     case back, forward, reload, stop, home, search, newTab, closeTab, reopenTab, tabs
-    case find, toggleDarkPages
+    case find, toggleDarkPages, scrollToTop, scrollToBottom
     case toggleBookmark, bookmarks, history, settings
     case reader, playVideo, sendEnter, zoomIn, zoomOut, zoomReset
     case toggleMode, toggleDesktop, newPrivateTab, controls
@@ -179,6 +179,14 @@ struct BrowserMenuView: View {
                     title: "Reader", systemImage: "doc.plaintext", isOn: state.isReaderActive,
                     isEnabled: !state.isStartPage
                 ) { onAction(.reader) }),
+            AnyView(
+                ChromeButton(title: "Top", systemImage: "arrow.up.to.line", isEnabled: !state.isStartPage) {
+                    onAction(.scrollToTop)
+                }),
+            AnyView(
+                ChromeButton(title: "Bottom", systemImage: "arrow.down.to.line", isEnabled: !state.isStartPage) {
+                    onAction(.scrollToBottom)
+                }),
             AnyView(
                 ChromeButton(
                     title: "Find on Page", systemImage: "text.magnifyingglass",

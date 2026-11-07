@@ -649,14 +649,13 @@ final class BrowserViewController: UIViewController {
     private func scroll(by delta: CGPoint, animated: Bool) {
         guard let scrollView = currentTab?.webView?.scrollView else { return }
         let inset = scrollView.adjustedContentInset
-        let minX = -inset.left
-        let minY = -inset.top
-        let maxX = max(minX, scrollView.contentSize.width - scrollView.bounds.width + inset.right)
-        let maxY = max(minY, scrollView.contentSize.height - scrollView.bounds.height + inset.bottom)
+        let range = PageGeometry.scrollRange(
+            contentSize: scrollView.contentSize, boundsSize: scrollView.bounds.size,
+            inset: (inset.top, inset.left, inset.bottom, inset.right))
         let current = scrollView.contentOffset
         let target = CGPoint(
-            x: max(minX, min(maxX, current.x + delta.x)),
-            y: max(minY, min(maxY, current.y + delta.y)))
+            x: max(range.min.x, min(range.max.x, current.x + delta.x)),
+            y: max(range.min.y, min(range.max.y, current.y + delta.y)))
         if target == current {
             if !animated { scrollVelocity = .zero }
             return
@@ -670,6 +669,19 @@ final class BrowserViewController: UIViewController {
         } else {
             scrollView.contentOffset = target
         }
+        hoverNeedsCheck = true
+    }
+
+    /// Top and Bottom in the menu: the page's main scroll view, animated, to its first or last
+    /// screen. A page that scrolls inside an element of its own (a chat log, say) is not moved.
+    private func scrollPage(to edge: PageGeometry.Edge) {
+        guard let scrollView = currentTab?.webView?.scrollView else { return }
+        let inset = scrollView.adjustedContentInset
+        let target = PageGeometry.offset(
+            scrolledTo: edge, current: scrollView.contentOffset, contentSize: scrollView.contentSize,
+            boundsSize: scrollView.bounds.size, inset: (inset.top, inset.left, inset.bottom, inset.right))
+        scrollVelocity = .zero
+        scrollView.setContentOffset(target, animated: true)
         hoverNeedsCheck = true
     }
 
@@ -1019,6 +1031,10 @@ final class BrowserViewController: UIViewController {
             }
         case .playVideo:
             playPageVideo(in: tab, at: nil)
+        case .scrollToTop:
+            scrollPage(to: .top)
+        case .scrollToBottom:
+            scrollPage(to: .bottom)
         case .sendEnter:
             Task {
                 switch await tab.evaluateIsolated(PageScripts.sendEnter) {

@@ -239,6 +239,16 @@
         }
       }
     },
+    "Bottom" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Alt"
+          }
+        }
+      }
+    },
     "Browse" : {
       "localizations" : {
         "tr" : {
@@ -1864,6 +1874,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bugün"
+          }
+        }
+      }
+    },
+    "Top" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Üst"
           }
         }
       }
