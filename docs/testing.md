@@ -587,6 +587,13 @@ Things that misled checks on 2026-11-07:
   then `simctl launch` works; the script does that.
 - The owner's Default Page Zoom of 200% makes `vw` and `vh` twice as
   large, so the test page divides the zoom back out.
+- Page Margins moves the page on screen, so a target the pointer reaches
+  by fixed moves must be large: the test field fills its quadrant.
+- Simulators share the Mac's loopback, and the remote has only ports
+  47801 to 47803. A test app left running in another simulator holds one;
+  the script picks the port that accepts its own token and closes its
+  simulator app at the end. `lsof -nP -iTCP:47801-47803 -sTCP:LISTEN`
+  shows who holds them.
 - A TV whose display sleeps puts the app in the background, which stops
   the server; wake it (`scripts/touch/atv.py steps key:menu`) and relaunch.
 - The built-in browser pane of the Claude app cannot open LAN addresses;
