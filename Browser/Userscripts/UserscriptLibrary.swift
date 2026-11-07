@@ -185,14 +185,20 @@ final class UserscriptLibrary {
             code.append(String(decoding: data, as: UTF8.self))
         }
         var resources: [String: UserscriptResource] = [:]
-        for (index, resource) in record.resources.enumerated() {
-            guard let url = directory(for: record.id)?.appending(path: "resource-\(index)"),
-                let data = try? Data(contentsOf: url)
-            else { return fail("@resource \(resource.name) is missing") }
-            guard RuleListIdentifier.sha256(data) == resource.file.sha256 else {
-                return fail("@resource \(resource.name) no longer matches its digest")
+        if let digest = record.resourcesSHA256 {
+            guard let url = directory(for: record.id)?.appending(path: "resources.json"),
+                let manifest = try? Data(contentsOf: url), RuleListIdentifier.sha256(manifest) == digest,
+                let pins = try? JSONDecoder().decode([PinnedResource].self, from: manifest)
+            else { return fail("its @resource list is missing or changed") }
+            for (index, resource) in pins.enumerated() {
+                guard let url = directory(for: record.id)?.appending(path: "resource-\(index)"),
+                    let data = try? Data(contentsOf: url)
+                else { return fail("@resource \(resource.name) is missing") }
+                guard RuleListIdentifier.sha256(data) == resource.file.sha256 else {
+                    return fail("@resource \(resource.name) no longer matches its digest")
+                }
+                resources[resource.name] = UserscriptResource(mimeType: resource.mimeType, data: data)
             }
-            resources[resource.name] = UserscriptResource(mimeType: resource.mimeType, data: data)
         }
         guard case .success(let metadata) = UserscriptMetadata.parse(source) else { return fail("no metadata") }
         code.append(source)
@@ -265,15 +271,16 @@ final class UserscriptLibrary {
     @discardableResult
     func install(_ prepared: PreparedUserscript) throws -> InstalledUserscript {
         let existing = scripts.first { !$0.isBuiltIn && $0.isSameScript(as: prepared.metadata) }
+        let pins = prepared.resources.map { PinnedResource(name: $0.name, file: $0.file.pin, mimeType: $0.mimeType) }
+        let manifest = pins.isEmpty ? nil : try? JSONEncoder().encode(pins)
         let id = existing?.id ?? UUID().uuidString
         let record = InstalledUserscript(
             id: id, name: prepared.metadata.name, namespace: prepared.metadata.namespace,
             version: prepared.metadata.version, sourceURL: prepared.sourceURL.absoluteString,
             sha256: RuleListIdentifier.sha256(Data(prepared.source.utf8)), bytes: prepared.source.utf8.count,
             requires: prepared.requires.map(\.pin),
-            resources: prepared.resources.map {
-                PinnedResource(name: $0.name, file: $0.file.pin, mimeType: $0.mimeType)
-            },
+            resourcesSHA256: manifest.map(RuleListIdentifier.sha256),
+            resourceBytes: pins.isEmpty ? nil : pins.reduce(0) { $0 + $1.file.bytes },
             isEnabled: existing?.isEnabled ?? true,
             runsInPrivateTabs: existing?.runsInPrivateTabs ?? false)
         guard hasRoom(for: record) else { throw InstallError.full }
@@ -290,6 +297,7 @@ final class UserscriptLibrary {
             for (index, resource) in prepared.resources.enumerated() {
                 try resource.file.data.write(to: staging.appending(path: "resource-\(index)"))
             }
+            if let manifest { try manifest.write(to: staging.appending(path: "resources.json")) }
             try? files.removeItem(at: folder)
             try files.moveItem(at: staging, to: folder)
         } catch {

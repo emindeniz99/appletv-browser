@@ -213,6 +213,10 @@ struct UserscriptInstallView: View {
                         "@resource \(resource.name)",
                         value: resource.file.data.count.formatted(.byteCount(style: .file)))
                 }
+                ForEach(prepared.missingResources, id: \.self) { name in
+                    Text("@resource \(name) could not be fetched; the script gets none").foregroundStyle(.orange)
+                        .infoRow()
+                }
                 if let curated = CuratedUserscript.reviewed(prepared.sourceURL) {
                     if curated.reviewedSHA256 == prepared.sha256 {
                         Text("The same file we reviewed (version \(curated.reviewedVersion)).").foregroundStyle(.green)

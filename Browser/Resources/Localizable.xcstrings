@@ -456,6 +456,16 @@
         }
       }
     },
+    "@resource %@ could not be fetched; the script gets none" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@resource %@ alınamadı; betik onu alamaz"
+          }
+        }
+      }
+    },
     "A first compile of these lists takes about %@ s on this Apple TV." : {
       "localizations" : {
         "tr" : {

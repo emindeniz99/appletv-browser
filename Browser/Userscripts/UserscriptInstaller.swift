@@ -31,6 +31,8 @@ struct PreparedUserscript {
     let metadata: UserscriptMetadata
     let requires: [FetchedFile]
     let resources: [FetchedResource]
+    /// `@resource` names whose file could not be fetched; the script gets null for them.
+    let missingResources: [String]
     /// The installed script this one would replace, for an update.
     let replaces: InstalledUserscript?
     /// The script's own SHA-256.
@@ -123,10 +125,17 @@ enum UserscriptInstaller {
         }
         // `@resource` files are fetched and pinned like `@require` files; the script reads them
         // with GM_getResourceText and GM_getResourceURL.
+        // A resource that cannot be fetched (a dead address is common in old scripts) does not stop
+        // the install: the sheet names it and the script gets null for it, as for any missing one.
         var resources: [FetchedResource] = []
+        var missing: [String] = []
         for name in metadata.resources.keys.sorted() {
             guard let address = metadata.resources[name] else { continue }
-            let (data, type) = try await fetchTyped(try dependency(address, of: url))
+            let resourceURL = try dependency(address, of: url)
+            guard let (data, type) = try? await fetchTyped(resourceURL) else {
+                missing.append(name)
+                continue
+            }
             guard RequireIntegrity.check(data, from: address) else { throw UserscriptFetchError.integrity(address) }
             resources.append(
                 FetchedResource(
@@ -141,7 +150,7 @@ enum UserscriptInstaller {
             ?? UserscriptLibrary.shared.scripts.first { !$0.isBuiltIn && $0.isSameScript(as: metadata) }
         return PreparedUserscript(
             sourceURL: url, source: source, metadata: metadata, requires: requires, resources: resources,
-            replaces: replaces)
+            missingResources: missing, replaces: replaces)
     }
 
     enum UpdateCheck {
