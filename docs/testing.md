@@ -144,7 +144,20 @@ ads:
 ```
 
 `--terminate-existing` kills the app the way the app switcher does, which
-is what the cookie and session checks need. Deep links, the server log and
+is what the cookie and session checks need.
+
+Installing over a running app can leave the old process alive. On
+2026-11-07 the TV then ran two Browser processes from different bundle
+folders, and the stale one sat in front and ignored every press. Before
+installing, stop the running one; after installing, check there is exactly
+one:
+
+```bash
+xcrun devicectl device info processes --device <udid> | grep Browser.app/Browser
+xcrun devicectl device process terminate --device <udid> --pid <pid>
+```
+
+Deep links, the server log and
 the diagnostics log cover every check that needs no remote press. The rest
 need the Siri Remote; [`device-checklist.md`](device-checklist.md) marks
 which.

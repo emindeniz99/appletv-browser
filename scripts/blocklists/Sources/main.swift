@@ -79,9 +79,9 @@ for (url, file) in [
 }
 
 // Lists: fetched with their includes and conditions applied, then converted one by one for
-// their own rule counts.
-var sources: [BlocklistManifest.Source] = []
-var texts: [String: String] = [:]
+// their own rule counts. A list of the "hosts" group is converted, alone and in its group,
+// without the hosts the other groups' lists already block, as the app does.
+var fetched: [(list: Blocklist, raw: String, response: HTTPURLResponse, text: String)] = []
 for list in BlocklistCatalog.defaults {
     let (data, response) = try await fetch(list.url, maxBytes: BlocklistRefresh.maxListBytes)
     guard let raw = String(data: data, encoding: .utf8), BlocklistRefresh.looksLikeFilterList(raw) else {
@@ -94,9 +94,18 @@ for list in BlocklistCatalog.defaults {
     }
     // As the app does: a list its publisher does not vouch for loses its trusted scriptlets.
     let text = ScriptletTrust.filter(expanded, for: list)
-    texts[list.id] = text
     try text.write(to: work.appendingPathComponent("\(list.id).txt"), atomically: true, encoding: .utf8)
-    let alone = try await convert(text, label: list.id)
+    fetched.append((list, raw, response, text))
+}
+let covered = fetched.filter { $0.list.group != HostPruning.group }.reduce(into: Set<String>()) {
+    $0.formUnion(HostPruning.coveredHosts(in: $1.text))
+}
+var sources: [BlocklistManifest.Source] = []
+var texts: [String: String] = [:]
+for (list, raw, response, text) in fetched {
+    let converted = list.group == HostPruning.group ? HostPruning.prune(text, covered: covered) : text
+    texts[list.id] = converted
+    let alone = try await convert(converted, label: list.id)
     sources.append(
         .init(
             id: list.id, title: list.title, url: list.url, fetched: now,

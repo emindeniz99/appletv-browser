@@ -1,0 +1,112 @@
+//
+//  CookieBanners.swift
+//  Browser
+//
+//  "Answer Cookie Banners": DuckDuckGo's autoconsent (Browser/Resources/Autoconsent, MPL-2.0)
+//  rejects consent pop-ups for the user, or hides them where there is nothing to reject. Its
+//  content script runs at document start in every frame, in WebKit's client world, where the
+//  page cannot see it or post to its handler. The app plays the part of autoconsent's
+//  background worker (`CookieBannerMessage` in BrowserCore): it answers `init` with the rules
+//  for that frame, runs a rule's snippet in the page's own world when one asks, and logs what
+//  was done. A site the user switched off, or the setting off, gets no answer to `init`, and
+//  autoconsent then does nothing. Nothing here sends anything over the network.
+//
+
+import BrowserCore
+import Foundation
+
+enum CookieBanners {
+    /// The client-world handler the content script posts to.
+    static let messageName = "__wbConsent"
+
+    /// The content script: a sender bound to the handler, then autoconsent's own bundle, which
+    /// starts by asking for its rules. Nil when the bundle is missing from the app.
+    static let script: String? = {
+        guard
+            let source = Bundle.main.url(forResource: "autoconsent.playwright", withExtension: "js")
+                .flatMap({ try? String(contentsOf: $0, encoding: .utf8) })
+        else { return nil }
+        return """
+            (function(){
+              var handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.\(messageName);
+              if (!handler || window.autoconsentSendMessage) { return; }
+              window.autoconsentSendMessage = function(message) {
+                try { handler.postMessage(message); } catch (err) {}
+                return Promise.resolve();
+              };
+            })();
+            if (window.autoconsentSendMessage && !window.autoconsentReceiveMessage) {
+            \(source)
+            }
+            """
+    }()
+
+    /// The rule set, read and compiled once, off the main thread (470 KB of JSON and about 900
+    /// URL patterns).
+    private static let rules = Task.detached(priority: .utility) { () -> CookieBannerRules? in
+        guard let url = Bundle.main.url(forResource: "compact-rules", withExtension: "json"),
+            let data = try? Data(contentsOf: url)
+        else { return nil }
+        return CookieBannerRules(json: data)
+    }
+
+    /// Starts reading the rules, so the first page does not wait for them.
+    static func prepare() {
+        _ = rules
+    }
+
+    // MARK: Per-site switch
+
+    private static let offSitesKey = "cookieBanners.offSites"
+
+    /// The sites whose banners are left alone, kept in UserDefaults within their share.
+    private(set) static var offSites: CookieBannerOffSites = {
+        guard let data = UserDefaults.standard.data(forKey: offSitesKey),
+            let sites = try? JSONDecoder().decode(CookieBannerOffSites.self, from: data)
+        else { return CookieBannerOffSites() }
+        return sites
+    }()
+
+    /// Whether banners on the page at `url` are answered: the setting is on and the site is not off.
+    static func answers(on url: URL?) -> Bool {
+        BrowserSettings.shared.answerCookieBanners && !offSites.isOff(for: url)
+    }
+
+    static func setAnswering(_ on: Bool, for url: URL?) {
+        offSites.set(!on, for: url)
+        UserDefaults.standard.set(try? JSONEncoder().encode(offSites), forKey: offSitesKey)
+    }
+
+    /// Clear History: the list names sites the user visited.
+    static func clearOffSites() {
+        offSites = CookieBannerOffSites()
+        UserDefaults.standard.removeObject(forKey: offSitesKey)
+    }
+
+    // MARK: Messages
+
+    /// Answers one message from the content script in `frame` of `webView`, whose tab shows `page`.
+    static func handle(_ body: Any, from frame: WebKitFrameInfo, in webView: BrowserWebView, page: URL?) {
+        guard let message = CookieBannerMessage(body: body) else { return }
+        switch message {
+        case .initialize(let url):
+            guard answers(on: page) else { return }
+            let isMainFrame = frame.isMainFrame
+            Task {
+                guard let rules = await rules.value else { return }
+                let json = rules.rulesJSON(url: url, isMainFrame: isMainFrame)
+                _ = await webView.evaluateIsolated(CookieBannerMessage.initResponse(rulesJSON: json), in: frame)
+            }
+        case .evaluate(let id, let code):
+            Task {
+                let result = await webView.evaluate(CookieBannerMessage.evaluation(code: code), in: frame) == "1"
+                _ = await webView.evaluateIsolated(
+                    CookieBannerMessage.evaluationResponse(id: id, result: result), in: frame)
+            }
+        default:
+            if let line = message.logLine(page: DiagnosticsLog.page(page, isPrivate: webView.isPrivate)) {
+                Diagnostics.log(.navigation, line)
+            }
+        }
+    }
+}

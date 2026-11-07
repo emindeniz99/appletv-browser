@@ -15,7 +15,7 @@ storage, no URL cache and no credential storage
 | Search suggestions | You turned on Settings > Search Suggestions (off by default) and typed two or more characters that are not an address | The chosen engine only: `suggestqueries.google.com`, `duckduckgo.com/ac`, `www.bing.com/osjson.aspx`, `search.brave.com/api/suggest`, `ac.ecosia.org/autocomplete` or `search.yahoo.com/sugg/os`; Startpage has no endpoint, so nothing is sent | never |
 | Site icons | A tile, tab card, history row or Top Shelf tile needs an icon the cache lacks, or a normal tab finishes loading a site with no cached icon | The site itself: the icon the page declares (Apple touch icon first; it can sit on the site's CDN), then `/apple-touch-icon.png`, then `/favicon.ico` on the page's origin. Never over http for an https page | never fetched; icons already in the cache still show |
 | Block list catalogs | At launch or when the app returns to the front, at most every 7 days | `raw.githubusercontent.com` (uBlock Origin's `assets.json`) and `filters.adtidy.org` (AdGuard's Safari `filters.json`) | not per tab |
-| Block lists | Not yet: only once the TV can convert lists (the owner's open decision). Then at launch or on return to the front, when a list that is on is past its `! Expires:` interval | Each list's own server: `ublockorigin.github.io`, `easylist.to`, `pgl.yoyo.org` and `filters.adtidy.org` for the defaults, plus the server of any list you turn on in Settings > Ad Blocking | not per tab |
+| Block lists | At launch, on return to the front and when you turn a list on or off: each list that is on and past its `! Expires:` interval, and its `!#include` files whenever its group is converted | Each list's own server: `ublockorigin.github.io`, `easylist.to`, `pgl.yoyo.org` and `filters.adtidy.org` for the defaults, plus the server of any list you turn on in Settings > Ad Blocking | not per tab |
 | Video in the native player | You choose Play Video, hold Play/Pause, or click a page's full-screen button | The video URL the page plays, or for a `blob:` video the stream the page loaded for it (see below), through AVPlayer. On the page's own site it carries the tab's cookies for that URL and a Referer: the full page URL for the page's own origin, the page's origin alone for another host or port of the site. Another site, or http from an https page, gets neither | same, with the private tab's in-memory cookies; nothing reaches disk |
 
 Each suggestion and icon request opts out of cookies, so a site cannot tie
@@ -28,7 +28,19 @@ OpenSearch format; Ecosia's answers come from Bing. Yahoo and Startpage
 joined the engine list in step 5 (from Nebula); Google stays the default.
 
 The blocking itself happens on the TV: a blocked load never leaves it, and
-nothing reports what was blocked. WebKit's own defaults, such as its fraudulent-website warning, stay as
+nothing reports what was blocked. No new hosts came with the lists' advanced
+rules: the converter and its engine are linked into the app, and the two
+AdGuard JavaScript libraries are bundled.
+
+The advanced rules do put code into pages. For each page the app injects
+the scriptlets its lists name for that site (code from AdGuard's scriptlet
+library, with the list supplying only arguments; `trusted-` scriptlets only
+from uBlock Origin's own lists and AdGuard's fully trusted ones), and CSS.
+Some scriptlets wrap the page's own `fetch` or `XMLHttpRequest` to cut ads
+out of the responses, or set the page's own cookies and storage as the rule
+says; none sends anything elsewhere (`google-ima3-dai`, which would, is left
+out). Raw JavaScript rules from the lists are never run. Private tabs get
+the same scripts: they record nothing. WebKit's own defaults, such as its fraudulent-website warning, stay as
 WebKit ships them; we have not measured what they send on tvOS.
 
 ## What stays on the TV

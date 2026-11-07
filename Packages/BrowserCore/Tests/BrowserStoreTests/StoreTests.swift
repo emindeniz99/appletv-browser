@@ -205,6 +205,28 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         #expect(store.playbackPosition(forKey: "v\(total - 1)") == Double(total + 9))
     }
 
+    @Test("Continue Watching lists the newest unfinished videos with a page and a length, one per page")
+    func continueWatching() throws {
+        let store = BrowserStore.inMemory()
+        let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        let page = try #require(URL(string: "https://video.example/watch?v=AbC"))
+        store.setPlaybackPosition(60, forKey: "old", page: page, title: "Old", duration: 600, at: start)
+        store.setPlaybackPosition(30, forKey: "noLength", page: page, title: "Live", at: start + 1)
+        store.setPlaybackPosition(40, forKey: "noPage", at: start + 2)
+        let other = try #require(URL(string: "https://other.example/film"))
+        store.setPlaybackPosition(1_800, forKey: "film", page: other, title: "Film", duration: 5_400, at: start + 3)
+        // A later checkpoint without page or title keeps what the record has.
+        store.setPlaybackPosition(90, forKey: "old", at: start + 4)
+        let entries = store.continueWatching(limit: 10)
+        #expect(entries.map(\.key) == ["old", "film"])
+        #expect(entries.first?.page == page)
+        #expect(entries.first?.title == "Old")
+        #expect(entries.first?.position == 90)
+        #expect(entries.last?.minutesLeft == 60)
+        #expect(entries.last.map { abs($0.progress - 1.0 / 3) < 0.001 } == true)
+        #expect(store.continueWatching(limit: 1).map(\.key) == ["old"])
+    }
+
     @Test("Clear History (and so Reset Everything) clears the positions")
     func clearHistoryClearsPositions() {
         let store = BrowserStore.inMemory()

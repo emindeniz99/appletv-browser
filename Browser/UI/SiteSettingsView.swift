@@ -1,0 +1,67 @@
+//
+//  SiteSettingsView.swift
+//  Browser
+//
+//  "This Site" in the menu: switches that apply to the page's site only. A switch turned off
+//  covers the site and its subdomains, and the page reloads when the panel closes so the change
+//  shows at once.
+//
+
+import BrowserCore
+import SwiftUI
+
+struct SiteSettingsView: View {
+    /// The page's site, as the switches store it ("example.com").
+    let site: String
+    let url: URL
+    /// Called when the panel closes; `changed` is true when a switch moved.
+    let dismiss: (_ changed: Bool) -> Void
+
+    @State private var answersBanners: Bool
+    private let initialAnswersBanners: Bool
+    @State private var removesParameters: Bool
+    private let initialRemovesParameters: Bool
+
+    init(site: String, url: URL, dismiss: @escaping (_ changed: Bool) -> Void) {
+        self.site = site
+        self.url = url
+        self.dismiss = dismiss
+        let banners = !CookieBanners.offSites.isOff(for: url)
+        _answersBanners = State(initialValue: banners)
+        initialAnswersBanners = banners
+        let parameters = !TrackingParameterRemoval.keptSites.isOff(for: url)
+        _removesParameters = State(initialValue: parameters)
+        initialRemovesParameters = parameters
+    }
+
+    var body: some View {
+        PanelContainer(title: "\(site)", dismiss: close) {
+            Form {
+                Section {
+                    Toggle("Answer Cookie Banners", isOn: $answersBanners)
+                        .onChange(of: answersBanners) { _, on in CookieBanners.setAnswering(on, for: url) }
+                        .disabled(!BrowserSettings.shared.answerCookieBanners)
+                } footer: {
+                    if BrowserSettings.shared.answerCookieBanners {
+                        Text("Rejects cookie pop-ups on this site, or hides them when they offer no way to reject.")
+                    } else {
+                        Text("Answer Cookie Banners is off in Settings.")
+                    }
+                }
+                Section {
+                    Toggle("Remove Tracking Parameters", isOn: $removesParameters)
+                        .onChange(of: removesParameters) { _, on in TrackingParameterRemoval.setRemoving(on, for: url) }
+                } footer: {
+                    Text(
+                        "Takes utm_, fbclid, gclid and other tracking parameters out of this site's addresses before they load. Turn it off if the site's links stop working."
+                    )
+                }
+            }
+            .frame(maxWidth: 1100)
+        }
+    }
+
+    private func close() {
+        dismiss(answersBanners != initialAnswersBanners || removesParameters != initialRemovesParameters)
+    }
+}

@@ -215,13 +215,20 @@ import SwiftData
     }
 
     /// Remembers `position` for the video `key`, newest first, and drops the oldest positions past
-    /// `PlaybackResume.maxEntries`.
-    public func setPlaybackPosition(_ position: Double, forKey key: String, at date: Date = Date()) {
-        if let record = resumeRecord(key: key) {
+    /// `PlaybackResume.maxEntries`. `page`, `title` and `duration`, when given, are what Continue
+    /// Watching shows; nil keeps what the record has.
+    public func setPlaybackPosition(
+        _ position: Double, forKey key: String, page: URL? = nil, title: String? = nil, duration: Double? = nil,
+        at date: Date = Date()
+    ) {
+        let record: ResumeRecord
+        if let existing = resumeRecord(key: key) {
+            record = existing
             record.position = position
             record.updated = date
         } else {
-            context.insert(ResumeRecord(key: key, position: position, updated: date))
+            record = ResumeRecord(key: key, position: position, updated: date)
+            context.insert(record)
             let count = (try? context.fetchCount(FetchDescriptor<ResumeRecord>())) ?? 0
             if count > PlaybackResume.maxEntries {
                 var oldest = FetchDescriptor<ResumeRecord>(sortBy: [SortDescriptor(\.updated)])
@@ -229,7 +236,31 @@ import SwiftData
                 for record in (try? context.fetch(oldest)) ?? [] { context.delete(record) }
             }
         }
+        if let page { record.pageAddress = page.absoluteString }
+        if let title, !title.isEmpty { record.title = title }
+        if let duration, duration.isFinite, duration > 0 { record.duration = duration }
         saveOrReport("a video position")
+    }
+
+    /// The newest unfinished videos with a known page and length, for the start page's Continue
+    /// Watching row: at most `limit`, one per page. Finished videos are not stored at all
+    /// (`PlaybackResume.closing`).
+    public func continueWatching(limit: Int) -> [WatchEntry] {
+        var descriptor = FetchDescriptor<ResumeRecord>(
+            predicate: #Predicate { $0.pageAddress != "" && $0.duration > 0 },
+            sortBy: [SortDescriptor(\.updated, order: .reverse)])
+        descriptor.fetchLimit = limit * 3
+        var seenPages = Set<String>()
+        var entries: [WatchEntry] = []
+        for record in (try? context.fetch(descriptor)) ?? [] where entries.count < limit {
+            guard let page = URL(string: record.pageAddress), seenPages.insert(page.normalizedForComparison).inserted
+            else { continue }
+            entries.append(
+                WatchEntry(
+                    key: record.key, page: page, title: record.title, position: record.position,
+                    duration: record.duration, updated: record.updated))
+        }
+        return entries
     }
 
     public func removePlaybackPosition(forKey key: String) {

@@ -65,7 +65,9 @@ public enum BlocklistCatalog {
 
     /// The lists on by default (owner, 2026-11-07), with the addresses chosen for them. uBlock's
     /// catalog points EasyList and EasyPrivacy at its own mirror and Peter Lowe at a hosts file;
-    /// these are the publishers' own Adblock Plus versions.
+    /// these are the publishers' own Adblock Plus versions. AdGuard's DNS filter and Mobile Ads
+    /// filter joined them the same day: the hosts they list (OEM telemetry, app ad networks)
+    /// are what the browser lists miss and AdGuard's DNS protection blocks on an iPhone.
     public static let defaults: [Blocklist] = {
         func list(
             _ id: String, _ title: String, _ url: String, _ kind: BlocklistKind, group: String? = nil,
@@ -73,7 +75,7 @@ public enum BlocklistCatalog {
         ) -> Blocklist {
             Blocklist(
                 id: id, title: title, url: URL(string: url)!, kind: kind, group: group, isExceptionList: exceptions,
-                isDefault: true, isTrusted: id.hasPrefix("ublock-") || id == "adguard-13",
+                isDefault: true, isTrusted: id.hasPrefix("ublock-") || id.hasPrefix("adguard-"),
                 homepage: URL(string: homepage))
         }
         let uAssets = "https://ublockorigin.github.io/uAssets/filters/"
@@ -104,6 +106,14 @@ public enum BlocklistCatalog {
             list(
                 "ublock-badware", "uBlock filters – Badware risks", uAssets + "badware.txt", .malware,
                 homepage: uBlockHome),
+            list(
+                "adguard-11", "AdGuard Mobile Ads filter",
+                "https://filters.adtidy.org/extension/safari/filters/11_optimized.txt", .ads,
+                homepage: "https://adguard.com/kb/general/ad-filtering/adguard-filters/"),
+            list(
+                "adguard-15", "AdGuard DNS filter",
+                "https://filters.adtidy.org/extension/safari/filters/15_optimized.txt",
+                .other, group: HostPruning.group, homepage: "https://adguard-dns.io/kb/general/dns-filtering/"),
         ]
     }()
 

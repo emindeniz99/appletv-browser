@@ -82,6 +82,12 @@ final class BrowserViewController: UIViewController {
     /// The tab whose page shows a video enlarged to fill the screen (a `blob:` source the native
     /// player cannot open). Back puts it back.
     private weak var inPageVideoTab: BrowserTab?
+    /// The shown tab's audio and video, as the system sees them (screen saver, Now Playing).
+    private let mediaCenter = PageMediaCenter()
+    /// A Continue Watching video whose page is loading: once it has loaded, its video plays.
+    private weak var resumeTab: BrowserTab?
+    /// Whether that page has started loading yet.
+    private var resumeTabStartedLoading = false
     /// A plain view over everything while the app is inactive with a private tab on screen.
     private var privacyCover: UIView?
     /// False until the launch has put back the backed-up cookies; no page loads before that,
@@ -267,7 +273,12 @@ final class BrowserViewController: UIViewController {
         ) { [weak self] _ in MainActor.assumeIsolated { self?.applicationDidEnterBackground() } }
         NotificationCenter.default.addObserver(
             forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
-        ) { [weak self] _ in MainActor.assumeIsolated { self?.restoreFocusIfLost() } }
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.restoreFocusIfLost()
+                self?.updateMedia()
+            }
+        }
         NotificationCenter.default.addObserver(
             forName: UserDefaults.sizeLimitExceededNotification, object: nil, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.defaultsPassedSizeLimit() } }
@@ -392,6 +403,7 @@ final class BrowserViewController: UIViewController {
 
     private func applicationDidEnterBackground() {
         cancelGrab()
+        updateMedia()
         tabManager.saveSession()
         library.saveNow()
         // tvOS may empty WebKit's files while the app is away; the Keychain copy is what stays.
@@ -440,6 +452,7 @@ final class BrowserViewController: UIViewController {
             startPageHost?.rootView = makeStartPage(for: tab)
             // A new root view can drop the focused button with it; check once SwiftUI is done.
             DispatchQueue.main.async { [weak self] in self?.restoreFocusIfLost() }
+            updateMedia()
         }
         syncContent()
     }
@@ -511,7 +524,13 @@ final class BrowserViewController: UIViewController {
             tabCount: tabManager.tabs.count,
             onOpen: { [weak self] url in self?.currentTab?.load(url) },
             onSearch: { [weak self] in self?.presentSearch() },
-            onAction: { [weak self] action in self?.run(action) }
+            onAction: { [weak self] action in self?.run(action) },
+            onResume: { [weak self] url in
+                guard let self, let tab = self.currentTab else { return }
+                self.resumeTab = tab
+                self.resumeTabStartedLoading = false
+                tab.load(url)
+            }
         )
     }
 
@@ -1483,6 +1502,14 @@ final class BrowserViewController: UIViewController {
                 turnOn ? String(localized: "Blocking on for \(site)") : String(localized: "Blocking off for \(site)"))
             tab.reload()
             syncContent()
+        case .siteSettings:
+            guard let url = tab.url, let site = BlockingOffSites.site(of: url) else { return }
+            presentPanel(
+                SiteSettingsView(
+                    site: site, url: url,
+                    dismiss: { [weak self, weak tab] changed in
+                        self?.dismiss(animated: true) { if changed { tab?.reload() } }
+                    }))
         case .nextTab:
             tabManager.selectNext(offset: 1)
         case .previousTab:
@@ -1490,7 +1517,7 @@ final class BrowserViewController: UIViewController {
         case .selectTab(let id):
             if let target = tabManager.tabs.first(where: { $0.id == id }) { tabManager.select(target) }
         case .phoneRemote:
-            // The phone remote (roadmap step 8) is built separately; this is its hook.
+            // The phone remote (the roadmap's Phone remote step) is built separately; this is its hook.
             toast.show(String(localized: "Phone Remote is coming soon"))
         }
     }
@@ -1502,6 +1529,8 @@ final class BrowserViewController: UIViewController {
         library.clearHistory()
         settings.clearSiteZooms()
         ContentBlocker.clearOffSites()
+        CookieBanners.clearOffSites()
+        TrackingParameterRemoval.clearKeptSites()
         tabManager.clearRecentlyClosed()
     }
 
@@ -1639,8 +1668,10 @@ final class BrowserViewController: UIViewController {
             saved: resumeKey.flatMap { BrowserStore.shared.playbackPosition(forKey: $0) },
             pageStart: video?.startTime ?? 0, duration: video?.duration)
         let title = video.map(\.title).flatMap { $0.isEmpty ? nil : $0 } ?? tab.displayTitle
+        // Now Playing shows the player's title too; a private tab shows only "Private Tab".
         let source = NativeVideoPlayer.Source(
-            url: url, title: title, startTime: resumeTime ?? video?.startTime ?? 0,
+            url: url, title: tab.isPrivate ? String(localized: "Private Tab") : title,
+            startTime: resumeTime ?? video?.startTime ?? 0,
             autoplays: NativePlayback.autoplays(trigger: trigger, pageWasPaused: video?.paused ?? true),
             headers: MediaRequest.headers(mediaURL: url, pageURL: pageURL), cookies: cookies,
             userAgent: tab.webView?.customUserAgent, subtitles: subtitles,
@@ -1667,24 +1698,41 @@ final class BrowserViewController: UIViewController {
             self.present(controller, animated: true) { completion(true) }
         }
         if let resumeKey {
-            player.onCheckpoint = { BrowserStore.shared.setPlaybackPosition($0, forKey: resumeKey) }
+            player.onCheckpoint = { position, duration in
+                BrowserStore.shared.setPlaybackPosition(
+                    position, forKey: resumeKey, page: pageURL, title: title, duration: duration)
+            }
         }
         player.onFinish = { [weak self, weak tab] ending in
             self?.nativePlayer = nil
-            if let resumeKey { Self.rememberPosition(ending, forKey: resumeKey) }
+            self?.updateMedia()
+            if let resumeKey { Self.rememberPosition(ending, forKey: resumeKey, page: pageURL, title: title) }
             guard let tab, let video else { return }
             let rate = PlaybackSpeed.handbackRate(selected: ending.rate, started: source.rate)
             Task { await tab.restoreVideo(video, time: ending.handbackTime, rate: rate, in: frame) }
         }
         nativePlayer = player
+        updateMedia()
+        if !tab.isPrivate {
+            let site = URLResolver.displayHost(pageURL)
+            player.setNowPlaying(site: site, artwork: pageURL.flatMap { FaviconStore.shared.cachedImage(for: $0) })
+            Task { [weak player, weak tab] in
+                guard let tab, let image = await PageMediaCenter.shareImage(of: tab) else { return }
+                player?.setNowPlaying(site: site, artwork: image)
+            }
+        }
         present(player.controller, animated: true) { player.playerDidAppear() }
     }
 
     /// Keeps where the player stopped for the next time this video opens, or forgets a video that
     /// was watched to the end (`PlaybackResume.closing`).
-    private static func rememberPosition(_ ending: NativeVideoPlayer.Ending, forKey key: String) {
+    private static func rememberPosition(
+        _ ending: NativeVideoPlayer.Ending, forKey key: String, page: URL?, title: String
+    ) {
         switch PlaybackResume.closing(time: ending.time, duration: ending.duration) {
-        case .save(let time): BrowserStore.shared.setPlaybackPosition(time, forKey: key)
+        case .save(let time):
+            BrowserStore.shared.setPlaybackPosition(
+                time, forKey: key, page: page, title: title, duration: ending.duration)
         case .remove: BrowserStore.shared.removePlaybackPosition(forKey: key)
         case .keep: break
         }
@@ -1783,6 +1831,16 @@ extension BrowserViewController: BrowserTabDelegate {
         // A background tab that was loading when it fell past the live-engine limit can go now.
         if !tab.isLoading, tab !== currentTab { tabManager.suspendSurplusEngines() }
         guard tab === currentTab else { return }
+        // A Continue Watching page has loaded: play its video, which resumes where it stopped.
+        if tab === resumeTab, tab.isLoading {
+            resumeTabStartedLoading = true
+        } else if tab === resumeTab, resumeTabStartedLoading {
+            resumeTab = nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self, weak tab] in
+                guard let self, let tab, tab === self.currentTab, self.presentedViewController == nil else { return }
+                self.playPageVideo(in: tab, at: nil)
+            }
+        }
         // A drag ends when its page navigates away.
         if mode == .drag, tab === grabTab, tab.url != grabURL { cancelGrab() }
         // The page under the pointer may have changed, so refresh its hover state.
@@ -1798,5 +1856,23 @@ extension BrowserViewController: BrowserTabDelegate {
 
     func tab(_ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo) {
         Task { await startNativePlayback(of: video, in: tab, frame: frame, trigger: .pageFullScreen) }
+    }
+
+    func tabMediaDidChange(_ tab: BrowserTab) {
+        guard tab === currentTab else { return }
+        updateMedia()
+    }
+
+    /// Tells the system about the shown tab's media: whether the screen may sleep, and what Now
+    /// Playing shows (`PageMediaCenter`).
+    func updateMedia() {
+        mediaCenter.update(
+            tab: currentTab, isAppActive: UIApplication.shared.applicationState == .active,
+            isNativePlayerShown: nativePlayer != nil)
+    }
+
+    func tab(_ tab: BrowserTab, showsNotice message: String) {
+        guard tab === currentTab else { return }
+        toast.show(message, duration: 3)
     }
 }

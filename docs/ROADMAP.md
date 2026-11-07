@@ -282,8 +282,32 @@ the TV was off for every step.
     an http(s) source that the native player plays (Al Jazeera English
     live, sharp at 1080p output, with no capture fallback in the log), so
     it would add nothing. The source address itself was not logged.
-
-- Next steps 2 and 3, focus reliability and the menu redesign (2026-11-07;
+- Next step 1, ad blocking stage 2 (2026-11-07; details in
+  [`engine.md`](engine.md#content-blocking), audit in
+  [`audits/2026-11-07-safariconverterlib.md`](audits/2026-11-07-safariconverterlib.md)):
+  - SafariConverterLib v4.3.1 audited (`28356fa`), linked (`6352ad8`), then
+    vendored without its build plugin, which Xcode refused to run untrusted
+    (`458d2ff`), with `scripts/vendor/update-safariconverter.sh` to move it
+    (`8214bcf`). The builder and the app run the same converter.
+  - Lists convert on the TV (`af67cd8`). TV, forced: ads 4.0 s (at most
+    100 MB), privacy 1.7 s, badware 0.4 s; the old lists stayed attached
+    until the new ones compiled. Turning a list off converted and
+    swapped its group, with progress in Settings.
+  - Sites by the Public Suffix List (`77632dc`): `a.github.io` and
+    `b.github.io` are two sites for the player's cookies and Referer.
+  - Advanced rules (`3a1e789`, `dbd9522`): scriptlets in the page world,
+    CSS and Extended CSS in the client world, per host. TV: on YouTube,
+    `adPlacements` and `playerAds` were gone from the player response with
+    blocking on and present with it off (`-WBPageProbe`, `c72aa2c`).
+  - AdGuard DNS filter (pruned to 117,405 rules in a "hosts" group) and
+    Mobile Ads filter as defaults (`91c7941`). adblock.turtlecute.org on
+    the TV: 88 of 132 before (hosts 87 of 128, cosmetic 1 of 2, scripts 0
+    of 2), the same with the advanced rules, 117 with the host lists
+    (hosts 116). AdGuard on the owner's iPhone scores 98%, much of it from
+    rules AdGuard Base writes for the test page itself (it blocks every
+    third-party request there). d3ward's tester is archived and runs no
+    test any more.
+- Focus reliability and the menu redesign (2026-11-07;
   details in [`engine.md`](engine.md#focus), tests in
   [`testing.md`](testing.md#focus-tests-in-the-simulator)):
   - Why focus was lost after Home in the menu: it never was. It stayed on
@@ -301,7 +325,7 @@ the TV was off for every step.
   - The menu: four rows of at most eight buttons with text labels, no
     sideways scrolling, switches drawn in the accent colour while on,
     a fixed context slot (Play Video, Send Enter), tab thumbnails, glass
-    behind. Phone Remote is a hook that says it is coming
+    behind. This Site (from main, merged in) sits in the header. Phone Remote is a hook that says it is coming
     (`BrowserAction.phoneRemote`).
   - Not checked on the TV yet.
 
@@ -348,11 +372,20 @@ These are choices or platform limits, not planned work:
   then losing the app within 5 s looks like a purge, and the next launch
   signs back in.
 - After an install or a purge of Caches, the block lists compile for about
-  12 s and pages load unblocked meanwhile.
+  20 s (four groups) and pages load unblocked meanwhile; the advanced rules
+  follow 2.5 s later. A page loaded before they are ready gets none.
 - Sites' localStorage and IndexedDB live in Caches on the TV, the only place
   WebKit writes them there, so a purge takes them.
-- The converter drops rules WebKit cannot express: scriptlets, extended CSS
-  and HTML filtering, about 3,600 of the default lists' rules.
+- HTML filtering and raw JavaScript rules are not applied, and subframes
+  get no advanced rules. About 900 scriptlet calls in uBlock's lists name a
+  scriptlet AdGuard's library has no alias for (`ubo-rpnt`,
+  `ubo-trusted-replace-argument` and others) and are skipped.
+- adblock.turtlecute.org still misses 12 hosts: eight are in none of the
+  default lists (TikTok's and Yahoo's ad APIs, Yandex Metrica), Peter Lowe
+  lists `ads.tiktok.com` and `ads.pinterest.com` but the converted groups
+  do not block them, and uBlock Unbreak turns `analytics.google.com` off
+  on purpose. Its cosmetic and script checks pass only with rules written
+  for the test page, which only AdGuard Base has.
 - The crash recovery (reload once, then stop) has run only in unit tests:
   the simulator's web content process could not be killed from this
   session.
@@ -362,37 +395,7 @@ These are choices or platform limits, not planned work:
 In this order (owner, 2026-11-07). Each step is built, checked on the
 Apple TV and pushed before the next starts.
 
-1. **Ad blocking, stage 2** (in progress). SafariConverterLib vendored
-   without its build plugin, with a one-command updater, so lists convert
-   on the TV and refresh while the app runs; the Public Suffix List for
-   same-site checks; AdGuard's advanced rules (FilterEngine, Scriptlets,
-   ExtendedCss), which is how YouTube ads get blocked. Scores on
-   adblock.turtlecute.org and d3ward's tester before and after.
-2. **Focus reliability** (done, see Done) (owner, 2026-11-07, after focus was lost on a
-   second path). Find out why a late focus request does not recover a
-   lost focus while the same request at the end of the start page's
-   fade-in does, and make the twice-a-second focus guard actually recover
-   (`restoreFocusIfLost`). Then add simulator UI tests that walk every
-   transition and assert that something holds focus afterwards: menu to
-   Home, search and back, Tabs and close, Settings and back, the native
-   player closing, Reader, Find, dialogs, background and foreground, a
-   tab switch, and the start page's own rows.
-3. **Menu redesign** (done, see Done) (owner, 2026-11-07: the two rows that scroll
-   sideways had grown too long). No sideways scrolling and at most 8 stops
-   a row, so everything shows at once; text labels always; toggles show
-   their state; buttons never move, so muscle memory holds. Layout, top to
-   bottom: a header with the page title, site, lock and blocked count; a
-   fixed context slot at the top right that shows Play Video when the page
-   has a video and Send Enter when a field is active, without shifting
-   anything else; the address bar (first focus); TABS with the last four
-   tabs as thumbnails, New, All Tabs and Close Tab; GO with Back, Forward,
-   Reload, Home, Top and Bottom; PAGE with Find, Reader, Dark, Mobile,
-   zoom (minus, level, plus) and Scroll mode; LIBRARY with Favorite,
-   Bookmarks, History, Private Tab, QR code, Phone Remote, Settings and
-   Help. The page stays visible behind system glass. Choosing the first
-   row's buttons yourself can come later. The focus tests from step 2
-   cover it.
-4. **Polish.** Cookie banners answered by DuckDuckGo's autoconsent;
+1. **Polish.** Cookie banners answered by DuckDuckGo's autoconsent;
    a Continue Watching row on the start page from the resume positions;
    tracking parameters (`utm_`, `fbclid`, `gclid`…) removed with ClearURLs'
    rules; HTTPS first for typed addresses; the screen kept awake while a
@@ -400,17 +403,17 @@ Apple TV and pushed before the next starts.
    Control Center and the iPhone remote show and control it; audio pages
    keep playing in the background; keyboard shortcuts for a Bluetooth
    keyboard (address bar, new tab, close tab, reload, back).
-5. **Small items.** Restore a tab's scroll position after it wakes;
+2. **Small items.** Restore a tab's scroll position after it wakes;
    Play/Pause or swipe up closes a tab card; On Launch (last session or
    home page); Clear History On Exit; offer a search when a typed address
    fails; "Go to" the site's root; Left/Right changes a setting in place.
-6. **Reading.** Reader view on Mozilla's Readability.js; dark pages on the
+3. **Reading.** Reader view on Mozilla's Readability.js; dark pages on the
    Dark Reader engine instead of an invert; Read Aloud with the system
    voices (AVSpeechSynthesizer, English and Turkish); a text size that
    scales text rather than the whole page.
-7. **SponsorBlock.** Skip sponsor segments of YouTube videos in the native
+4. **SponsorBlock.** Skip sponsor segments of YouTube videos in the native
    player, asking the SponsorBlock API by a hash prefix of the video id.
-8. **Phone remote** (design chosen by the owner, 2026-11-07: a web page,
+5. **Phone remote** (design chosen by the owner, 2026-11-07: a web page,
    no app to install). The TV app runs a small HTTP and WebSocket server
    (Network framework) only while the user has turned it on and the app is
    in front. "Phone Remote" in the menu shows a QR code; the phone's
@@ -426,26 +429,26 @@ Apple TV and pushed before the next starts.
    keyboard, send a URL, tabs, favorites and a Now Playing card. Check on
    the TV whether tvOS asks for local network access. A native iPhone app
    can come later on the same server.
-9. **Userscripts and a small extension host.** Per-site scripts and CSS run
+6. **Userscripts and a small extension host.** Per-site scripts and CSS run
    at page load or on entering and leaving full screen, added by hand, off
    in private tabs. Then a host for extensions that are mostly content
    scripts (a `chrome.storage` / `chrome.runtime` layer and a hidden
    background page), since WebKit's own WKWebExtension is compiled out of
    tvOS. AdGuard Extra and AdGuard Popup Blocker ship as built-in scripts.
    An element picker hides a chosen element on a site for good.
-10. **More languages** after English and Turkish: German, Spanish, French
+7. **More languages** after English and Turkish: German, Spanish, French
    and others.
-11. **Design pass.** Review every screen against the tvOS guidelines:
+8. **Design pass.** Review every screen against the tvOS guidelines:
    focus states (the start page's search field is too faint), Liquid
    Glass from system components only, motion and spacing.
-12. **Ultrawide output.** On the owner's 3440 x 1440 monitor some sites
+9. **Ultrawide output.** On the owner's 3440 x 1440 monitor some sites
     did not fill the screen and left empty bands at the edges. With the
     TV switched back from the 1080p development format to the monitor's
     native format, find out why (web view and safe-area sizing, overscan,
     the page's viewport width, the native player's video gravity) and make
     pages and video use the whole width. Screenshots crop on that format,
     so compare against what the owner sees.
-13. **Comparison.** An agent compares the app with every other
+10. **Comparison.** An agent compares the app with every other
     implementation in [`SOURCES.md`](SOURCES.md) (strengths, gaps, new
     repositories and commits), and the owner picks the next round from it.
 

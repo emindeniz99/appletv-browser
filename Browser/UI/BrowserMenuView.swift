@@ -20,8 +20,10 @@ enum BrowserAction: Equatable {
     case toggleMode, toggleMobile, newPrivateTab, controls
     case nextTab, previousTab
     case toggleSiteBlocking
+    /// "This Site": the per-site switches (`SiteSettingsView`).
+    case siteSettings
     case selectTab(UUID)
-    /// The phone remote (roadmap step 8). A hook for now: it says the feature is coming.
+    /// The phone remote (the roadmap's Phone remote step). A hook for now: it says the feature is coming.
     case phoneRemote
 }
 
@@ -111,6 +113,7 @@ struct BrowserMenuView: View {
             }
             Spacer(minLength: 20)
             blockingButton
+            siteButton
             contextSlot
         }
         .frame(height: 76)
@@ -134,6 +137,20 @@ struct BrowserMenuView: View {
         } else if state.blockedCount > 0 {
             label.padding(.horizontal, 20)
         }
+    }
+
+    /// The per-site switches; dimmed where they do not apply (the start page, an address with
+    /// no site).
+    private var siteButton: some View {
+        Button {
+            onAction(.siteSettings)
+        } label: {
+            Label("This Site", systemImage: "slider.horizontal.3")
+                .font(.system(size: 22, weight: .semibold))
+        }
+        .buttonStyle(.glass)
+        .disabled(state.isStartPage || BlockingOffSites.site(of: state.url) == nil)
+        .accessibilityIdentifier("menu.siteSettings")
     }
 
     /// Play Video or Send Enter, in a slot of fixed size that stays put when it is empty.

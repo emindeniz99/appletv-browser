@@ -312,12 +312,12 @@
         }
       }
     },
-    "Blocked loads never leave the Apple TV. To turn blocking off for one site, choose Blocking On in the menu." : {
+    "Blocked loads never leave the Apple TV. To turn blocking off for one site, choose the blocked count at the top of the menu." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Engellenen yüklemeler Apple TV’den hiç çıkmaz. Engellemeyi tek bir sitede kapatmak için menüde Engelleme Açık’ı seçin."
+            "value" : "Engellenen yüklemeler Apple TV’den hiç çıkmaz. Engellemeyi tek bir sitede kapatmak için menünün üstündeki engellenen sayısını seçin."
           }
         }
       }
@@ -2293,6 +2293,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu Sayfa"
+          }
+        }
+      }
+    },
+    "This Site" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Site"
           }
         }
       }

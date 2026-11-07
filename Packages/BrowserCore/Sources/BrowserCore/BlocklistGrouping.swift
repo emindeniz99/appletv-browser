@@ -34,8 +34,9 @@ public enum BlocklistGrouping {
     /// WebKit's limit for one compiled content rule list.
     public static let ruleLimit = 150_000
 
-    /// The groups in the order they are compiled and attached.
-    public static let order = ["ads", "privacy", "badware", "annoyances"]
+    /// The groups in the order they are compiled and attached. "hosts" comes last: it is pruned
+    /// against the others (`HostPruning`).
+    public static let order = ["ads", "privacy", "badware", "annoyances", HostPruning.group]
 
     /// The group a kind of list joins. Regional ad lists go with the ad lists, so the shared
     /// exceptions reach them; social widgets go with the other annoyances.

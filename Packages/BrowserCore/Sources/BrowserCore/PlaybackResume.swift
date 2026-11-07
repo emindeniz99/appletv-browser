@@ -102,3 +102,38 @@ public enum PlaybackResume {
         return components.url ?? url
     }
 }
+
+/// A video to pick up again, as the start page's Continue Watching row shows it.
+public struct WatchEntry: Identifiable, Equatable, Sendable {
+    /// `PlaybackResume.key` of the video.
+    public let key: String
+    /// The page the video plays on.
+    public let page: URL
+    public let title: String
+    /// Where it stopped and how long it is, in seconds.
+    public let position: Double
+    public let duration: Double
+    public let updated: Date
+
+    public var id: String { key }
+
+    public init(key: String, page: URL, title: String, position: Double, duration: Double, updated: Date) {
+        self.key = key
+        self.page = page
+        self.title = title
+        self.position = position
+        self.duration = duration
+        self.updated = updated
+    }
+
+    /// How much has been watched, from 0 to 1.
+    public var progress: Double {
+        guard duration > 0 else { return 0 }
+        return min(1, max(0, position / duration))
+    }
+
+    /// The time left, rounded up to a whole minute, at least one.
+    public var minutesLeft: Int {
+        max(1, Int((max(0, duration - position) / 60).rounded(.up)))
+    }
+}
