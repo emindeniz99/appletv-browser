@@ -7,6 +7,8 @@
 // vendored in Vendor/SafariConverterLib), for the app and the block list builder; a separate
 // library so the Top Shelf extension does not link them. Read
 // docs/audits/2026-11-07-safariconverterlib.md before moving a pin.
+// BrowserRemote: the phone remote's server (Network framework), its encryption and the panel the
+// phone loads (docs/remote.md); for the app only.
 // macOS is listed so the package also builds and tests on the Mac.
 
 import PackageDescription
@@ -18,6 +20,7 @@ let package = Package(
         .library(name: "BrowserCore", targets: ["BrowserCore"]),
         .library(name: "BrowserStore", targets: ["BrowserStore"]),
         .library(name: "BrowserBlocking", targets: ["BrowserBlocking"]),
+        .library(name: "BrowserRemote", targets: ["BrowserRemote"]),
     ],
     dependencies: [
         // AdGuard's SafariConverterLib v4.3.1 (1cfdcaf), vendored without its build plugin.
@@ -35,8 +38,11 @@ let package = Package(
                 "BrowserCore",
                 .product(name: "ContentBlockerConverter", package: "SafariConverterLib"),
             ]),
+        // The panel's files, with tweetnacl-js 1.0.3 vendored unmodified (docs/SOURCES.md).
+        .target(name: "BrowserRemote", resources: [.copy("Panel")]),
         .testTarget(name: "BrowserCoreTests", dependencies: ["BrowserCore"]),
         .testTarget(name: "BrowserStoreTests", dependencies: ["BrowserCore", "BrowserStore"]),
         .testTarget(name: "BrowserBlockingTests", dependencies: ["BrowserCore", "BrowserBlocking"]),
+        .testTarget(name: "BrowserRemoteTests", dependencies: ["BrowserRemote"], resources: [.copy("Resources")]),
     ]
 )
