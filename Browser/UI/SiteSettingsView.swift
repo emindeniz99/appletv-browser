@@ -22,6 +22,9 @@ struct SiteSettingsView: View {
     let goTo: (URL) -> Void
     /// Zooms the page so its content fills the screen's width, and keeps that zoom for the site.
     let fitToWidth: () -> Void
+    /// The page's userscripts' menu commands, and what runs one.
+    let scriptCommands: [UserscriptHost.Command]
+    let runScriptCommand: (UserscriptHost.Command) -> Void
 
     @State private var answersBanners: Bool
     private let initialAnswersBanners: Bool
@@ -32,8 +35,12 @@ struct SiteSettingsView: View {
 
     init(
         site: String, url: URL, hideElement: @escaping () -> Void, dismiss: @escaping (_ changed: Bool) -> Void,
-        goTo: @escaping (URL) -> Void, fitToWidth: @escaping () -> Void
+        goTo: @escaping (URL) -> Void, fitToWidth: @escaping () -> Void,
+        scriptCommands: [UserscriptHost.Command] = [],
+        runScriptCommand: @escaping (UserscriptHost.Command) -> Void = { _ in }
     ) {
+        self.scriptCommands = scriptCommands
+        self.runScriptCommand = runScriptCommand
         self.site = site
         self.url = url
         self.hideElement = hideElement
@@ -88,6 +95,7 @@ struct SiteSettingsView: View {
                 } footer: {
                     Text("Hides a part of this site's pages for good: an ad the block lists miss, a banner, a box.")
                 }
+                ScriptCommandsSection(commands: scriptCommands, run: runScriptCommand)
                 Section {
                     Toggle("Answer Cookie Banners", isOn: $answersBanners)
                         .onChange(of: answersBanners) { _, on in CookieBanners.setAnswering(on, for: url) }

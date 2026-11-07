@@ -191,6 +191,7 @@ final class BrowserWebView: UIView {
         coordinator.owner = self
         // A tab number for extensions' `tabs.query`, given now so every tab is listed.
         _ = ExtensionHost.tabID(for: self)
+        UserscriptHost.register(self)
         engine.navigationDelegate = coordinator
         engine.uiDelegate = coordinator
         if let object = engine as? NSObject {
@@ -558,6 +559,7 @@ final class BrowserWebView: UIView {
         func webView(_ webView: WebKitWebView, didCommitNavigation navigation: AnyObject?) {
             guard let owner else { return }
             ExtensionHost.pageCommitted(owner)
+            UserscriptHost.pageCommitted(owner)
             owner.delegate?.webViewDidCommitLoad(owner)
         }
 

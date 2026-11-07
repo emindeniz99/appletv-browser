@@ -31,6 +31,13 @@ protocol BrowserTabDelegate: AnyObject {
     /// The tab was about to open a userscript (`.user.js`) or an extension (`.crx`, `.xpi`); the
     /// install sheet shows instead.
     func tab(_ tab: BrowserTab, requestsInstallOf url: URL)
+    /// A userscript on the tab's page opened `url` (`GM_openInTab`); returns the new tab.
+    func tab(_ tab: BrowserTab, opensScriptTab url: URL, active: Bool, insert: Bool) -> BrowserTab?
+    /// A userscript closed a tab it opened.
+    func tab(_ tab: BrowserTab, closesScriptTab other: BrowserTab)
+    /// A userscript wants to reach `host`, which it does not name. Reply true or false to keep
+    /// the answer, nil when nobody could be asked.
+    func tab(_ tab: BrowserTab, asksToReach host: String, script: String, answer: OnceReply<Bool?>)
 }
 
 @Observable
@@ -755,6 +762,45 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                 guard let self, let webView, webView === self.webView else { return }
                 self.rebuildWebView()
             }
+        }
+    }
+
+    // MARK: Userscripts
+
+    /// The user ran a script's menu command (This Site): one tab it opens is let through, as
+    /// after a click into the page.
+    func noteScriptCommand() {
+        popupActivation = Date()
+    }
+
+    /// `GM_openInTab`, under the same rule as a page's windows: one tab right after a click into
+    /// the page or a script command, none from a timer or a load.
+    func userscriptOpensTab(_ url: URL, active: Bool, insert: Bool, script: String) -> BrowserTab? {
+        guard PopupPolicy.allows(at: Date(), lastClick: popupActivation) else {
+            delegate?.tab(self, showsNotice: String(localized: "Blocked a tab \(script) tried to open"))
+            return nil
+        }
+        usedPopupActivation = popupActivation
+        popupActivation = nil
+        return delegate?.tab(self, opensScriptTab: url, active: active, insert: insert)
+    }
+
+    func userscriptClosesTab(_ other: BrowserTab) {
+        delegate?.tab(self, closesScriptTab: other)
+    }
+
+    /// `GM_notification` and the like: a toast while the tab is on screen.
+    func userscriptNotice(_ text: String) {
+        delegate?.tab(self, showsNotice: text)
+    }
+
+    /// Asks the user whether a script may reach `host`; nil when nobody could be asked.
+    func userscriptAsksToReach(_ host: String, script: String) async -> Bool? {
+        guard let delegate else { return nil }
+        return await withCheckedContinuation { continuation in
+            delegate.tab(
+                self, asksToReach: host, script: script,
+                answer: OnceReply<Bool?>(fallback: nil) { continuation.resume(returning: $0) })
         }
     }
 

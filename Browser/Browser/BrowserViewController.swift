@@ -1600,6 +1600,12 @@ final class BrowserViewController: UIViewController {
                     },
                     fitToWidth: { [weak self, weak tab] in
                         self?.dismiss(animated: true) { if let tab { self?.fitToWidth(tab) } }
+                    },
+                    scriptCommands: tab.webView.map(UserscriptHost.commands(in:)) ?? [],
+                    runScriptCommand: { [weak self, weak tab] command in
+                        self?.dismiss(animated: true) {
+                            if let view = tab?.webView { UserscriptHost.run(command, in: view) }
+                        }
                     }))
         case .nextTab:
             tabManager.selectNext(offset: 1)
@@ -1946,6 +1952,36 @@ extension BrowserViewController: BrowserTabDelegate {
     func tab(_ tab: BrowserTab, requestsNewTabWith url: URL) {
         tabManager.newTab(url: url, after: tab, isPrivate: tab.isPrivate)
         toast.show(String(localized: "Opened in New Tab"))
+    }
+
+    func tab(_ tab: BrowserTab, opensScriptTab url: URL, active: Bool, insert: Bool) -> BrowserTab? {
+        let opened = tabManager.newTab(url: url, select: active, after: insert ? tab : nil, isPrivate: tab.isPrivate)
+        if !active { toast.show(String(localized: "Opened in New Tab")) }
+        return opened
+    }
+
+    func tab(_ tab: BrowserTab, closesScriptTab other: BrowserTab) {
+        guard tabManager.tabs.contains(where: { $0 === other }) else { return }
+        tabManager.close(other)
+    }
+
+    /// A userscript wants to reach a host it does not name (`ConnectPolicy`): asked only while
+    /// its tab is on screen and nothing else is, like a page's dialogs.
+    func tab(_ tab: BrowserTab, asksToReach host: String, script: String, answer: OnceReply<Bool?>) {
+        guard tab === currentTab, !isStartPageVisible, presentedViewController == nil, view.window != nil else {
+            answer.reply(nil)
+            return
+        }
+        let alert = UIAlertController(
+            title: String(localized: "Let \(script) Reach \(host)?"),
+            message: String(
+                localized:
+                    "The userscript wants to send requests to \(host), which it does not name. From a normal tab they carry your cookies for that site. Your answer is kept for this script."
+            ), preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: String(localized: "Allow"), style: .default) { _ in answer.reply(true) })
+        alert.addAction(
+            UIAlertAction(title: String(localized: "Don't Allow"), style: .cancel) { _ in answer.reply(false) })
+        present(alert, animated: true)
     }
 
     func tabDidBlockPopup(_ tab: BrowserTab) {

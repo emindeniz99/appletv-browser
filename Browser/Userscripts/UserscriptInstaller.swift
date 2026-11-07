@@ -17,17 +17,27 @@ struct FetchedFile {
     let data: Data
 }
 
+/// A fetched `@resource` file.
+struct FetchedResource {
+    let name: String
+    let file: FetchedFile
+    let mimeType: String
+}
+
 /// A script ready for the install sheet.
 struct PreparedUserscript {
     let sourceURL: URL
     let source: String
     let metadata: UserscriptMetadata
     let requires: [FetchedFile]
+    let resources: [FetchedResource]
     /// The installed script this one would replace, for an update.
     let replaces: InstalledUserscript?
     /// The script's own SHA-256.
     var sha256: String { RuleListIdentifier.sha256(Data(source.utf8)) }
-    var totalBytes: Int { source.utf8.count + requires.reduce(0) { $0 + $1.data.count } }
+    var totalBytes: Int {
+        source.utf8.count + requires.reduce(0) { $0 + $1.data.count } + resources.reduce(0) { $0 + $1.file.data.count }
+    }
 }
 
 enum UserscriptFetchError: LocalizedError {
@@ -67,6 +77,11 @@ enum UserscriptInstaller {
 
     /// Fetches the text at `url`.
     static func fetch(_ url: URL) async throws -> Data {
+        try await fetchTyped(url).data
+    }
+
+    /// Fetches `url`, with the type its server gave.
+    static func fetchTyped(_ url: URL) async throws -> (data: Data, mimeType: String?) {
         var request = URLRequest(url: url)
         request.cachePolicy = .reloadIgnoringLocalCacheData
         let (data, response) = try await session.data(for: request)
@@ -74,7 +89,16 @@ enum UserscriptInstaller {
             throw UserscriptFetchError.badResponse(url, http.statusCode)
         }
         guard data.count <= maxBytes else { throw UserscriptFetchError.tooLarge(url) }
-        return data
+        return (data, response.mimeType)
+    }
+
+    /// A `@require` or `@resource` address may be https, or http on the script's own host (a
+    /// local test server).
+    private static func dependency(_ address: String, of url: URL) throws -> URL {
+        guard let dependency = URL(string: address, relativeTo: url)?.absoluteURL,
+            dependency.scheme == "https" || (dependency.scheme == "http" && dependency.host() == url.host())
+        else { throw UserscriptFetchError.insecureRequire(address) }
+        return dependency
     }
 
     /// Fetches the script at `url` and its `@require` files, and checks what it can before the
@@ -90,21 +114,34 @@ enum UserscriptInstaller {
         }
         var requires: [FetchedFile] = []
         for address in metadata.requires {
-            guard let requireURL = URL(string: address, relativeTo: url)?.absoluteURL,
-                requireURL.scheme == "https" || (requireURL.scheme == "http" && requireURL.host() == url.host())
-            else { throw UserscriptFetchError.insecureRequire(address) }
-            let file = try await fetch(requireURL)
+            let file = try await fetch(try dependency(address, of: url))
             guard RequireIntegrity.check(file, from: address) else { throw UserscriptFetchError.integrity(address) }
             requires.append(
                 FetchedFile(
                     pin: PinnedFile(url: address, sha256: RuleListIdentifier.sha256(file), bytes: file.count),
                     data: file))
         }
+        // `@resource` files are fetched and pinned like `@require` files; the script reads them
+        // with GM_getResourceText and GM_getResourceURL.
+        var resources: [FetchedResource] = []
+        for name in metadata.resources.keys.sorted() {
+            guard let address = metadata.resources[name] else { continue }
+            let (data, type) = try await fetchTyped(try dependency(address, of: url))
+            guard RequireIntegrity.check(data, from: address) else { throw UserscriptFetchError.integrity(address) }
+            resources.append(
+                FetchedResource(
+                    name: name,
+                    file: FetchedFile(
+                        pin: PinnedFile(url: address, sha256: RuleListIdentifier.sha256(data), bytes: data.count),
+                        data: data),
+                    mimeType: type ?? "application/octet-stream"))
+        }
         let replaces =
             replacing
             ?? UserscriptLibrary.shared.scripts.first { !$0.isBuiltIn && $0.isSameScript(as: metadata) }
         return PreparedUserscript(
-            sourceURL: url, source: source, metadata: metadata, requires: requires, replaces: replaces)
+            sourceURL: url, source: source, metadata: metadata, requires: requires, resources: resources,
+            replaces: replaces)
     }
 
     enum UpdateCheck {
@@ -113,20 +150,37 @@ enum UserscriptInstaller {
         case noAddress
     }
 
-    /// Check for Updates: reads `@updateURL` (or the address the script came from), and when its
-    /// version is newer, fetches the new code for the sheet. Nothing is installed here.
-    static func checkForUpdate(_ record: InstalledUserscript) async throws -> UpdateCheck {
+    enum VersionCheck {
+        case upToDate(String)
+        case available(String)
+        case noAddress
+    }
+
+    /// Reads `@updateURL` (or the address the script came from) and compares its version.
+    /// Fetches nothing else.
+    static func checkVersion(_ record: InstalledUserscript) async throws -> VersionCheck {
+        guard let remote = try await remoteMetadata(record) else { return .noAddress }
+        return UserscriptVersion.isNewer(remote.version, than: record.version)
+            ? .available(remote.version) : .upToDate(remote.version)
+    }
+
+    private static func remoteMetadata(_ record: InstalledUserscript) async throws -> UserscriptMetadata? {
         guard let source = UserscriptLibrary.shared.source(of: record),
             case .success(let metadata) = UserscriptMetadata.parse(source),
             let checkURL = UserscriptAddress.updateCheckURL(metadata: metadata, installedFrom: record.sourceURL)
-        else { return .noAddress }
+        else { return nil }
         let data = try await fetch(checkURL)
         guard let text = String(data: data, encoding: .utf8) else { throw UserscriptFetchError.notText(checkURL) }
-        let remote: UserscriptMetadata
         switch UserscriptMetadata.parse(text) {
-        case .success(let parsed): remote = parsed
+        case .success(let parsed): return parsed
         case .failure(let error): throw UserscriptFetchError.metadata(error)
         }
+    }
+
+    /// Check for Updates: reads `@updateURL` (or the address the script came from), and when its
+    /// version is newer, fetches the new code for the sheet. Nothing is installed here.
+    static func checkForUpdate(_ record: InstalledUserscript) async throws -> UpdateCheck {
+        guard let remote = try await remoteMetadata(record) else { return .noAddress }
         guard UserscriptVersion.isNewer(remote.version, than: record.version) else {
             return .upToDate(remote.version)
         }
