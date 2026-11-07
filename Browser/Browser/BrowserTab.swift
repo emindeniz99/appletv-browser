@@ -135,10 +135,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     /// Releases the engine to free memory (tab stays restorable). The thumbnail taken when the
-    /// tab was last left stays.
-    func suspend() {
-        guard let webView, !webView.isLoading else { return }
+    /// tab was last left stays. Returns false while a page loads, when the engine stays for now.
+    @discardableResult
+    func suspend() -> Bool {
+        guard let webView else { return true }
+        guard !webView.isLoading else { return false }
         rebuildWebView()
+        return true
     }
 
     /// The agent to send to `url`: the one chosen in Settings, or a mobile one on sites whose

@@ -27,7 +27,7 @@ final class TabManager {
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let settings = BrowserSettings.shared
-    @ObservationIgnored private var lruOrder: [UUID] = []
+    @ObservationIgnored private lazy var liveEngines = LiveEngines<UUID>(limit: maxLiveEngines)
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
 
     private struct SavedTab: Codable {
@@ -158,7 +158,7 @@ final class TabManager {
         tab.stop()
         tab.webView?.removeFromSuperview()
         tabs.remove(at: index)
-        lruOrder.removeAll { $0 == tab.id }
+        liveEngines.remove(tab.id)
         discardPrivateStoreIfUnused()
         if tabs.isEmpty {
             newTab(url: nil, select: true)
@@ -178,7 +178,7 @@ final class TabManager {
             tab.webView?.removeFromSuperview()
         }
         tabs.removeAll()
-        lruOrder.removeAll()
+        liveEngines.removeAll()
         discardPrivateStoreIfUnused()
         newTab(url: nil, select: true)
     }
@@ -193,7 +193,7 @@ final class TabManager {
         let tab = newTab(url: target.url, select: true, after: selectedTab)
         if let blank, let index = tabs.firstIndex(where: { $0 === blank }) {
             tabs.remove(at: index)
-            lruOrder.removeAll { $0 == blank.id }
+            liveEngines.remove(blank.id)
             discardPrivateStoreIfUnused()
             saveSession()
         }
@@ -226,12 +226,13 @@ final class TabManager {
 
     /// Keeps only the most recently used tabs' engines alive.
     private func touch(_ tab: BrowserTab) {
-        lruOrder.removeAll { $0 == tab.id }
-        lruOrder.insert(tab.id, at: 0)
-        guard lruOrder.count > maxLiveEngines else { return }
-        for id in lruOrder.dropFirst(maxLiveEngines) {
-            tabs.first { $0.id == id }?.suspend()
-        }
-        lruOrder = Array(lruOrder.prefix(maxLiveEngines))
+        liveEngines.use(tab.id)
+        suspendSurplusEngines()
+    }
+
+    /// Suspends the tabs past `maxLiveEngines`. A tab still loading cannot let go yet; it stays
+    /// tracked and goes on a later call (the next tab switch, or when a page finishes loading).
+    func suspendSurplusEngines() {
+        liveEngines.trim { id in tabs.first { $0.id == id }?.suspend() ?? true }
     }
 }

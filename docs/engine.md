@@ -67,6 +67,11 @@ shows. It wraps one `WKWebView` and gives `BrowserTab` a small Swift API:
   as they are, numbers and booleans as text, anything else as `nil`.
 - `snapshot(maxWidth:) async` wraps `takeSnapshot` for tab thumbnails.
 
+Only the four most recently used tabs keep a web view (`LiveEngines` in
+BrowserCore). A tab past the limit that is still loading keeps its web
+view for now but stays in the order, and is suspended on the next tab
+switch or when its page finishes loading.
+
 The engine view has `isUserInteractionEnabled = false`. The browser moves its
 own pointer and sends clicks into the page with JavaScript, as Webby did.
 

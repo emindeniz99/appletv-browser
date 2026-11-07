@@ -1131,6 +1131,8 @@ extension BrowserViewController: BrowserTabDelegate {
     func tabDidUpdate(_ tab: BrowserTab) {
         // A tab's newest page reaches the saved session soon, not only when tabs change.
         tabManager.scheduleSave()
+        // A background tab that was loading when it fell past the live-engine limit can go now.
+        if !tab.isLoading, tab !== currentTab { tabManager.suspendSurplusEngines() }
         guard tab === currentTab else { return }
         // The page under the pointer may have changed, so refresh its hover state.
         hoverNeedsCheck = true
