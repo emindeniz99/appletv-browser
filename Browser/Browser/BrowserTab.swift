@@ -22,6 +22,8 @@ protocol BrowserTabDelegate: AnyObject {
         answer: OnceReply<JavaScriptDialog.Answer>)
     /// The page's full-screen button asked to play `video`, which sits in `frame`.
     func tab(_ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo)
+    /// Something the user should know about the tab's page, for a toast.
+    func tab(_ tab: BrowserTab, showsNotice message: String)
 }
 
 @Observable
@@ -71,6 +73,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     @ObservationIgnored private(set) var streams = StreamCapture()
     /// When a crashed page was last reloaded by itself.
     @ObservationIgnored private var lastAutoReload: Date?
+    /// HTTPS first: the http address to try when the https load of a host typed without a scheme
+    /// cannot connect (`URLResolver.resolve`). Kept until that load commits or the user goes on.
+    @ObservationIgnored private var httpFallback: URL?
 
     @ObservationIgnored private let settings = BrowserSettings.shared
     @ObservationIgnored private let library = LibraryStore.shared
@@ -194,6 +199,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     // MARK: Navigation
 
     func load(_ url: URL) {
+        httpFallback = nil
         lastError = nil
         isPageStopped = false
         isReaderActive = false
@@ -207,8 +213,12 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         delegate?.tabDidUpdate(self)
     }
 
+    /// Loads what the user typed. A host typed without a scheme opens over https first, and over
+    /// http when https cannot connect.
     func load(input: String) {
-        load(URLResolver.url(from: input, engine: settings.searchEngine))
+        let resolution = URLResolver.resolve(input, engine: settings.searchEngine)
+        load(resolution.url)
+        httpFallback = resolution.httpFallback
     }
 
     func goBack() {
@@ -452,7 +462,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             }
         }
         if isMainFrame, let scheme = target.scheme?.lowercased(), scheme == "http" || scheme == "https" {
-            if kind.isUserNavigation { isReaderActive = false }
+            if kind.isUserNavigation {
+                isReaderActive = false
+                httpFallback = nil
+            }
             if !isReaderActive {
                 if url?.host != target.host { resetBlockedCount() }
                 url = target
@@ -497,6 +510,18 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         let nsError = error as NSError
         // Cancellations happen constantly (redirects, blocked trackers, user stops).
         guard !LoadError.isSilent(domain: nsError.domain, code: nsError.code) else { return }
+        if let plain = httpFallback, URLResolver.fallsBackToHTTP(errorDomain: nsError.domain, code: nsError.code) {
+            Diagnostics.log(
+                .navigation,
+                "HTTPS failed on \(DiagnosticsLog.page(plain, isPrivate: isPrivate)) (\(nsError.code)); opened over http"
+            )
+            load(plain)
+            delegate?.tab(
+                self,
+                showsNotice: String(
+                    localized: "\(URLResolver.displayHost(plain)) has no secure connection. Opened over HTTP."))
+            return
+        }
         Diagnostics.log(
             .navigation,
             "Load failed on \(DiagnosticsLog.page(webView.url ?? url, isPrivate: isPrivate)): \(nsError.domain) \(nsError.code)"
@@ -593,6 +618,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     /// A new document: what the old one loaded no longer belongs to the tab.
     func webViewDidCommitLoad(_ webView: BrowserWebView) {
+        httpFallback = nil
         streams.clear()
     }
 

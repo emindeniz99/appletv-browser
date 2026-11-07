@@ -1750,4 +1750,9 @@ extension BrowserViewController: BrowserTabDelegate {
     func tab(_ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo) {
         Task { await startNativePlayback(of: video, in: tab, frame: frame, trigger: .pageFullScreen) }
     }
+
+    func tab(_ tab: BrowserTab, showsNotice message: String) {
+        guard tab === currentTab else { return }
+        toast.show(message, duration: 3)
+    }
 }

@@ -6,22 +6,57 @@
 import Foundation
 
 public enum URLResolver {
+    /// Where typed input goes, and, for a host typed without a scheme, the http address to try
+    /// when https cannot connect (HTTPS first).
+    public struct Resolution: Equatable, Sendable {
+        public let url: URL
+        /// Nil unless `url` is https because the user typed no scheme.
+        public let httpFallback: URL?
+    }
+
     /// Turns whatever the user typed into a URL: a full URL, a bare domain, or a search.
     public static func url(from input: String, engine: SearchEngine) -> URL {
+        resolve(input, engine: engine).url
+    }
+
+    /// As `url(from:engine:)`, with the http address to fall back to. A bare host gets https first;
+    /// localhost, IP addresses and `.local` hosts (LAN devices, which rarely serve https) get http
+    /// and no fallback.
+    public static func resolve(_ input: String, engine: SearchEngine) -> Resolution {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        if text.isEmpty { return engine.searchURL(for: "") }
+        if text.isEmpty { return Resolution(url: engine.searchURL(for: ""), httpFallback: nil) }
 
         if let url = URL(string: text), let scheme = url.scheme?.lowercased(),
             ["http", "https", "about", "data", "file"].contains(scheme)
         {
-            return url
+            return Resolution(url: url, httpFallback: nil)
         }
 
         if !text.contains(" "), looksLikeHost(text) {
-            let prefix = isLocalhost(text) || isIPAddress(text) ? "http://" : "https://"
-            if let url = URL(string: prefix + text) { return url }
+            if isLocalhost(text) || isIPAddress(text) || isLocalNetworkName(text) {
+                if let url = URL(string: "http://" + text) { return Resolution(url: url, httpFallback: nil) }
+            } else if let url = URL(string: "https://" + text) {
+                return Resolution(url: url, httpFallback: URL(string: "http://" + text))
+            }
         }
-        return engine.searchURL(for: text)
+        return Resolution(url: engine.searchURL(for: text), httpFallback: nil)
+    }
+
+    /// Whether a failed https load of a typed host should try http instead: the server refused or
+    /// dropped the connection, did not answer, or its TLS failed (no certificate, an untrusted or
+    /// expired one). A host that does not exist fails the same way over http, so it does not.
+    public static func fallsBackToHTTP(errorDomain: String, code: Int) -> Bool {
+        guard errorDomain == NSURLErrorDomain else { return false }
+        switch code {
+        case NSURLErrorTimedOut, NSURLErrorCannotConnectToHost, NSURLErrorNetworkConnectionLost,
+            NSURLErrorSecureConnectionFailed, NSURLErrorServerCertificateHasBadDate,
+            NSURLErrorServerCertificateUntrusted, NSURLErrorServerCertificateHasUnknownRoot,
+            NSURLErrorServerCertificateNotYetValid, NSURLErrorClientCertificateRejected,
+            NSURLErrorClientCertificateRequired:
+            return true
+        default:
+            return false
+        }
     }
 
     private static func looksLikeHost(_ text: String) -> Bool {
@@ -39,6 +74,13 @@ public enum URLResolver {
         let hostPart = text.split(separator: "/").first.map(String.init) ?? text
         let host = hostPart.split(separator: ":").first.map(String.init) ?? hostPart
         return host.lowercased() == "localhost"
+    }
+
+    /// A Bonjour name on the local network ("printer.local").
+    private static func isLocalNetworkName(_ text: String) -> Bool {
+        let hostPart = text.split(separator: "/").first.map(String.init) ?? text
+        let host = hostPart.split(separator: ":").first.map(String.init) ?? hostPart
+        return host.lowercased().hasSuffix(".local")
     }
 
     private static func isIPAddress(_ text: String) -> Bool {
