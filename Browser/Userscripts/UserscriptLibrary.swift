@@ -111,9 +111,16 @@ final class UserscriptLibrary {
         NotificationCenter.default.post(name: .addOnsDidChange, object: nil)
     }
 
-    /// Whether one more script fits the add-ons' share.
+    /// Whether one more script fits the add-ons' share, which extensions use too.
     func hasRoom(for record: InstalledUserscript) -> Bool {
-        DefaultsBudget.canAdd(record, to: scripts.filter { $0.id != record.id }, in: DefaultsBudget.addOns)
+        let others = scripts.filter { $0.id != record.id }
+        let extensions = ExtensionLibrary.shared.extensions
+        guard let mine = try? JSONEncoder().encode(others + [record]),
+            let theirs = try? JSONEncoder().encode(extensions), let item = try? JSONEncoder().encode(record),
+            item.count <= DefaultsBudget.addOns.maxItemBytes
+        else { return false }
+        return mine.count + theirs.count <= DefaultsBudget.addOns.maxBytes
+            && others.count + extensions.count + 1 <= DefaultsBudget.addOns.maxItems
     }
 
     // MARK: Files

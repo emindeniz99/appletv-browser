@@ -26,7 +26,8 @@ protocol BrowserTabDelegate: AnyObject {
     func tab(_ tab: BrowserTab, showsNotice message: String)
     /// The page's audio or video started, stopped or moved (`media`).
     func tabMediaDidChange(_ tab: BrowserTab)
-    /// The tab was about to open a userscript (`.user.js`); the install sheet shows instead.
+    /// The tab was about to open a userscript (`.user.js`) or an extension (`.crx`, `.xpi`); the
+    /// install sheet shows instead.
     func tab(_ tab: BrowserTab, requestsInstallOf url: URL)
 }
 
@@ -471,9 +472,12 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     ) -> Bool {
         guard let target = request.url else { return true }
         guard NavigationPolicy.allows(target) else { return false }
-        // A userscript opens the install sheet, whether typed, sent from the phone or clicked.
+        // A userscript or an extension (.crx, .xpi) opens the install sheet, whether typed, sent
+        // from the phone or clicked.
         // Nothing is fetched or run until the user confirms there.
-        if destination != .subframe, request.httpMethod ?? "GET" == "GET", UserscriptAddress.isInstallable(target) {
+        if destination != .subframe, request.httpMethod ?? "GET" == "GET",
+            UserscriptAddress.isInstallable(target) || ExtensionAddress.opensInstallSheet(target)
+        {
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.showPageAfterIntercept()

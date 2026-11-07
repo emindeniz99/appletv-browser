@@ -116,6 +116,11 @@ final class BrowserWebView: UIView {
         } else if let setStore = configuration.setWebsiteDataStore, let store = WebsiteData.persistentStore {
             setStore(store)
         }
+        // Extensions' web-accessible resources (`wbext:`); the handler serves nothing else to a tab.
+        if WebKitRuntime.canHostExtensions {
+            ((configuration as AnyObject) as? WebKitURLSchemeHandlers)?.setURLSchemeHandler(
+                ExtensionSchemeHandler.pages, forURLScheme: ExtensionRuntime.scheme)
+        }
         let userContentController = configuration.userContentController
         // Injection time 0 is WKUserScriptInjectionTimeAtDocumentStart.
         var baseUserScripts = [
@@ -184,6 +189,8 @@ final class BrowserWebView: UIView {
         NotificationCenter.default.addObserver(
             self, selector: #selector(applyContentBlocker), name: .addOnsDidChange, object: nil)
         coordinator.owner = self
+        // A tab number for extensions' `tabs.query`, given now so every tab is listed.
+        _ = ExtensionHost.tabID(for: self)
         engine.navigationDelegate = coordinator
         engine.uiDelegate = coordinator
         if let object = engine as? NSObject {
@@ -534,6 +541,7 @@ final class BrowserWebView: UIView {
 
         func webView(_ webView: WebKitWebView, didCommitNavigation navigation: AnyObject?) {
             guard let owner else { return }
+            ExtensionHost.pageCommitted(owner)
             owner.delegate?.webViewDidCommitLoad(owner)
         }
 
@@ -628,10 +636,14 @@ final class BrowserWebView: UIView {
             _ userContentController: WebKitUserContentController, didReceive message: WebKitScriptMessage
         ) {
             guard let owner else { return }
-            // Add-on scripts' handlers: each one belongs to one userscript, and the host checks
-            // what it may do. Their names never collide with the browser's own.
+            // Add-on scripts' handlers: each one belongs to one userscript or extension, and its
+            // host checks what it may do. Their names never collide with the browser's own.
             if message.name.hasPrefix(UserscriptHost.handlerPrefix) {
                 UserscriptHost.handle(message.body, handler: message.name, from: message.frameInfo, in: owner)
+                return
+            }
+            if message.name.hasPrefix(ExtensionHost.handlerPrefix) {
+                ExtensionHost.handle(message.body, handler: message.name, from: message.frameInfo, in: owner)
                 return
             }
             if owner.clientMessageNames.contains(message.name) {

@@ -1871,7 +1871,7 @@ extension BrowserViewController: BrowserTabDelegate {
         updateMedia()
     }
 
-    /// A `.user.js` address opened in a tab: the install sheet, one at a time. A page that sends
+    /// A `.user.js`, `.crx` or `.xpi` address opened in a tab: the install sheet, one at a time. A page that sends
     /// itself to the same script again right after the sheet closed gets nothing.
     func tab(_ tab: BrowserTab, requestsInstallOf url: URL) {
         guard tab === currentTab, !isShowingInstallSheet,
@@ -1879,24 +1879,32 @@ extension BrowserViewController: BrowserTabDelegate {
                 && Date().timeIntervalSince(lastInstallRequest?.closed ?? .distantPast) < 10)
         else { return }
         isShowingInstallSheet = true
-        let close: (InstalledUserscript?) -> Void = { [weak self] installed in
+        let close: (String?) -> Void = { [weak self] installed in
             self?.closeInstallSheet(url, installed: installed)
         }
         let present = { [weak self] () -> Void in
-            self?.presentPanel(
-                PanelContainer(title: "Install Userscript", dismiss: { close(nil) }) {
-                    UserscriptInstallView(url: url, done: close)
-                })
+            if ExtensionAddress.opensInstallSheet(url) {
+                self?.presentPanel(
+                    PanelContainer(title: "Install Extension", dismiss: { close(nil) }) {
+                        ExtensionInstallView(url: url) { installed in close(installed.map(\.name)) }
+                    })
+            } else {
+                self?.presentPanel(
+                    PanelContainer(title: "Install Userscript", dismiss: { close(nil) }) {
+                        UserscriptInstallView(url: url) { installed in close(installed?.name) }
+                    })
+            }
         }
         if presentedViewController != nil { dismiss(animated: false, completion: present) } else { present() }
     }
 
-    private func closeInstallSheet(_ url: URL, installed: InstalledUserscript?) {
+    /// `installed` is the name of what was installed, nil when nothing was.
+    private func closeInstallSheet(_ url: URL, installed: String?) {
         lastInstallRequest = (url, Date())
         dismiss(animated: true) { [weak self] in
             self?.isShowingInstallSheet = false
             if let installed {
-                self?.toast.show(String(localized: "Installed \(installed.name). It runs from the next page load."))
+                self?.toast.show(String(localized: "Installed \(installed). It runs from the next page load."))
             }
         }
     }

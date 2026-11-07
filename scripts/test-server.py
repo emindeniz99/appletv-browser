@@ -102,6 +102,7 @@ def index(handler, query):
             ("/cookie-banner", "A cookie consent pop-up with Accept all and Reject all (Answer Cookie Banners)"),
             ("/tracking-links", "Links with tracking parameters, and one through Google's /url redirect"),
             ("/userscripts", "Userscripts: a sample to install, what it may reach, and its stored count"),
+            ("/extension", "Extensions: a sample extension to install, its content script, background page and storage"),
         ]
     )
     remote = (
@@ -964,6 +965,119 @@ def userscripts(handler, query):
     )
 
 
+SAMPLE_EXTENSION = {
+    "manifest.json": json.dumps({
+        "manifest_version": 2,
+        "name": "__MSG_name__",
+        "version": "1.0",
+        "description": "__MSG_description__",
+        "default_locale": "en",
+        "content_scripts": [{
+            "matches": ["http://*/extension*"],
+            "exclude_matches": ["http://*/extension?skip=1*"],
+            "js": ["content.js"],
+            "css": ["content.css"],
+            "run_at": "document_end",
+            "all_frames": True,
+        }],
+        "background": {"scripts": ["background.js"]},
+        "web_accessible_resources": ["badge.svg"],
+        "permissions": ["storage", "tabs", "contextMenus", "<all_urls>"],
+    }),
+    "_locales/en/messages.json": json.dumps({
+        "name": {"message": "WB Sample Extension"},
+        "description": {"message": "Reports what the extension host gives it"},
+        "greeting": {"message": "Hello $WHO$", "placeholders": {"who": {"content": "$1"}}},
+    }),
+    "_locales/tr/messages.json": json.dumps({
+        "name": {"message": "WB Örnek Eklenti"},
+        "greeting": {"message": "Merhaba $1"},
+    }),
+    "content.css": "#ext-box { background: #c8f7c5 !important; border-color: #2a2 !important; }",
+    "badge.svg": '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="18" fill="#2a2"/></svg>',
+    "content.js": """
+var where = window.top === window ? 'top' : 'frame';
+var report = function (q) { fetch('/beacon?ext=' + where + '-' + q); };
+report('content-ran');
+report('world-' + (typeof window.pageSecret === 'undefined' ? 'isolated' : 'page'));
+report('i18n-' + encodeURIComponent(chrome.i18n.getMessage('greeting', ['TV'])));
+try { chrome.webRequest.onBeforeRequest.addListener(function () {}); report('webrequest-no-error'); }
+catch (e) { report('webrequest-' + encodeURIComponent(e.message)); }
+chrome.runtime.onMessage.addListener(function (message, sender, respond) {
+  if (message.hello) { report('got-tab-message-' + message.hello); respond('thanks'); }
+});
+chrome.storage.local.get({ runs: 0 }, function (items) {
+  var runs = items.runs + 1;
+  chrome.storage.local.set({ runs: runs }, function () {
+    report('runs-' + runs);
+    chrome.runtime.sendMessage({ ping: runs }, function (answer) {
+      if (chrome.runtime.lastError) { report('send-error-' + encodeURIComponent(chrome.runtime.lastError.message)); return; }
+      report('pong-' + answer.pong + '-tab-' + (answer.tab > 0));
+    });
+  });
+});
+if (where === 'top') {
+  var box = document.getElementById('ext-box');
+  if (box) { box.textContent = 'WB Sample Extension ran: ' + chrome.i18n.getMessage('greeting', ['TV']); }
+  var img = document.createElement('img');
+  img.src = chrome.runtime.getURL('badge.svg');
+  img.onload = function () { report('resource-loaded'); };
+  img.onerror = function () { report('resource-failed'); };
+  document.body.appendChild(img);
+}
+""",
+    "background.js": """
+chrome.runtime.onMessage.addListener(function (message, sender, respond) {
+  respond({ pong: message.ping, tab: sender.tab && sender.tab.id });
+  fetch(new URL('/beacon?ext=background-fetch-' + sender.frameId, sender.url)).catch(function () {});
+  chrome.tabs.sendMessage(sender.tab.id, { hello: 'frame' + sender.frameId }, { frameId: sender.frameId }, function (answer) {
+    fetch(new URL('/beacon?ext=background-got-' + answer, sender.url)).catch(function () {});
+  });
+});
+chrome.runtime.onInstalled.addListener(function (details) { chrome.storage.local.set({ installed: details.reason }); });
+chrome.browserAction.setBadgeText({ text: '1' });
+""",
+}
+
+
+def sample_extension(crx):
+    import io
+    import struct
+    import zipfile
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, text in SAMPLE_EXTENSION.items():
+            archive.writestr(name, text)
+    data = buffer.getvalue()
+    if crx:
+        # A CRX3 header with an empty signed-data block: the browser skips it and checks no signature.
+        data = b"Cr24" + struct.pack("<II", 3, 0) + data
+    return data
+
+
+@route("/extension")
+def extension_page(handler, query):
+    body = (
+        "<p id=ext-box style='border:4px solid #c00; padding:16px'>No extension ran here.</p>"
+        "<script>window.pageSecret = 'page';</script>"
+    )
+    if query.get("frame", [""])[0] == "1":
+        return page("Extension frame", body)
+    return page(
+        "Extension",
+        body
+        + '<p><a href="/extension/sample.crx">Install WB Sample Extension (.crx)</a> '
+        "(or type <code>/extension/sample.zip</code> in Settings &gt; Extensions)</p>"
+        '<iframe src="/extension?frame=1" style="width:90%; height:240px"></iframe>'
+        "<p>Expect after installing and reloading: the box turns green with a greeting and a green dot "
+        "appears; the log shows <code>ext=top-content-ran</code>, <code>ext=top-world-isolated</code>, "
+        "<code>ext=top-i18n-Hello%20TV</code>, <code>ext=top-webrequest-webRequest.onBeforeRequest.addListener"
+        "%20is%20not%20supported…</code>, <code>ext=top-runs-N</code>, <code>ext=top-pong-N-tab-true</code>, "
+        "<code>ext=top-got-tab-message-frame0</code>, <code>ext=background-got-thanks</code>, "
+        "<code>ext=top-resource-loaded</code>, and the same for <code>frame-</code>.</p>",
+    )
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -1013,6 +1127,15 @@ class Handler(BaseHTTPRequestHandler):
             if url.path.endswith(".meta.js"):
                 text = text.split("// ==/UserScript==")[0] + "// ==/UserScript==\n"
             return self.send(200, text, "text/javascript; charset=utf-8")
+        if url.path in ("/extension/sample.crx", "/extension/sample.zip"):
+            kind = "application/x-chrome-extension" if url.path.endswith(".crx") else "application/zip"
+            return self.send(200, sample_extension(url.path.endswith(".crx")), kind)
+        if url.path == "/extension/darkreader.crx" and os.environ.get("WB_DARKREADER_ZIP"):
+            # Dark Reader's release zip, unchanged, behind an empty CRX3 header so that opening the
+            # address shows the install sheet (a .zip installs from Settings only).
+            import struct
+            with open(os.environ["WB_DARKREADER_ZIP"], "rb") as f:
+                return self.send(200, b"Cr24" + struct.pack("<II", 3, 0) + f.read(), "application/x-chrome-extension")
         if url.path == "/userscripts/page.user.js":
             return self.send(200, PAGE_USERSCRIPT, "text/javascript; charset=utf-8")
         if url.path == "/userscripts/lib.js":

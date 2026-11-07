@@ -107,6 +107,15 @@ struct SettingsView: View {
                             Text(userscriptsValue).foregroundStyle(.secondary)
                         }
                     }
+                    NavigationLink {
+                        ExtensionsView(library: ExtensionLibrary.shared)
+                    } label: {
+                        HStack {
+                            Text("Extensions")
+                            Spacer()
+                            Text(extensionsValue).foregroundStyle(.secondary)
+                        }
+                    }
                     Toggle("Dark Pages", isOn: $settings.darkPages)
                     Toggle("Open Pop-ups in New Tabs", isOn: $settings.openPopupsInNewTab)
                     Toggle("Restore Tabs on Launch", isOn: $settings.restoreTabs)
@@ -198,6 +207,11 @@ struct SettingsView: View {
 
     private var userscriptsValue: String {
         let on = UserscriptLibrary.shared.scripts.filter(\.isEnabled).count
+        return on == 0 ? String(localized: "Off") : String(localized: "\(on) On")
+    }
+
+    private var extensionsValue: String {
+        let on = ExtensionLibrary.shared.extensions.filter(\.isEnabled).count
         return on == 0 ? String(localized: "Off") : String(localized: "\(on) On")
     }
 

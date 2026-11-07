@@ -4,7 +4,8 @@
 //
 //  The scripts a page gets beyond the browser's base ones, decided at each main-frame
 //  navigation before its first request (`BrowserWebView.applyPageScripts`): the block lists'
-//  advanced rules, the user's site CSS and hidden elements, and userscripts. Each names its world;
+//  advanced rules, the user's site CSS and hidden elements, userscripts and extensions' content
+//  scripts. Each names its world;
 //  none ever runs in a world other than the one it names.
 //
 
@@ -77,6 +78,7 @@ enum PageAddOns {
                     source: injection.source, injectionTime: injection.injectionTime,
                     mainFrameOnly: injection.mainFrameOnly, world: world, handlerName: injection.handlerName))
         }
+        scripts += ExtensionLibrary.shared.pageScripts(for: page, isPrivate: isPrivate)
         return scripts
     }
 }

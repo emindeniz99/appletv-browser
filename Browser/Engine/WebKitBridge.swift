@@ -90,6 +90,12 @@ enum WebKitRuntime {
         .init(
             className: "WKUserContentController", proto: WebKitUserScriptRemoval.self, isRequired: false,
             feature: "the block lists' advanced rules (scriptlets and extended CSS)"),
+        .init(
+            className: "WKWebViewConfiguration", proto: WebKitURLSchemeHandlers.self, isRequired: false,
+            feature: "extensions (their files, background pages and web-accessible resources)"),
+        .init(
+            className: "WKURLSchemeTaskImpl", proto: WebKitURLSchemeTask.self, isRequired: false,
+            feature: "extensions (their files, background pages and web-accessible resources)"),
     ]
 
     /// The path that loaded WebKit, or nil when the class was already present or nothing loaded.
@@ -215,6 +221,13 @@ enum WebKitRuntime {
     /// Whether a controller can drop its user scripts, so each page can get its own.
     static var canReplaceUserScripts: Bool { passes("WKUserContentController", WebKitUserScriptRemoval.self) }
 
+    /// Whether a configuration can serve the extensions' `wbext:` files, and extensions can have
+    /// their own content worlds.
+    static var canHostExtensions: Bool {
+        passes("WKWebViewConfiguration", WebKitURLSchemeHandlers.self)
+            && passes("WKURLSchemeTaskImpl", WebKitURLSchemeTask.self) && contentWorld?.world(name:) != nil
+    }
+
     /// Whether the cookie store of a data store answers what the app calls on it.
     static var hasCookieStore: Bool {
         websiteDataStore != nil && passes("WKHTTPCookieStore", WebKitHTTPCookieStore.self)
@@ -288,6 +301,22 @@ enum WebKitRuntime {
     @objc(addUserScript:) func addUserScript(_ userScript: WebKitUserScript)
     @objc(addScriptMessageHandler:name:) func add(_ handler: WebKitScriptMessageHandler, name: String)
     @objc(removeScriptMessageHandlerForName:) func removeScriptMessageHandler(forName name: String)
+}
+
+/// `WKWebViewConfiguration`'s URL scheme handlers (WKWebViewConfiguration.h, iOS 11), checked on
+/// their own: without them there are no extensions.
+@objc protocol WebKitURLSchemeHandlers: NSObjectProtocol {
+    @objc(setURLSchemeHandler:forURLScheme:)
+    func setURLSchemeHandler(_ handler: WebKitURLSchemeHandler?, forURLScheme scheme: String)
+}
+
+/// `WKURLSchemeTask` (WKURLSchemeTask.h); WebKit's class for it is `WKURLSchemeTaskImpl`.
+@objc protocol WebKitURLSchemeTask: NSObjectProtocol {
+    @objc(request) var request: URLRequest { get }
+    @objc(didReceiveResponse:) func didReceive(_ response: URLResponse)
+    @objc(didReceiveData:) func didReceive(_ data: Data)
+    @objc(didFinish) func didFinish()
+    @objc(didFailWithError:) func didFailWithError(_ error: any Error)
 }
 
 /// `WKUserContentController`'s `removeAllUserScripts` (WKUserContentController.h), checked on its
@@ -495,6 +524,14 @@ enum WebKitRuntime {
     optional func webView(
         _ webView: WebKitWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?,
         initiatedByFrame frame: WebKitFrameInfo, completionHandler: @escaping (String?) -> Void)
+}
+
+/// `WKURLSchemeHandler` (WKURLSchemeHandler.h).
+@objc protocol WebKitURLSchemeHandler: NSObjectProtocol {
+    @objc(webView:startURLSchemeTask:)
+    func webView(_ webView: WebKitWebView, start task: WebKitURLSchemeTask)
+    @objc(webView:stopURLSchemeTask:)
+    func webView(_ webView: WebKitWebView, stop task: WebKitURLSchemeTask)
 }
 
 /// `WKScriptMessageHandler` (WKScriptMessageHandler.h).
