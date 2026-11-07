@@ -177,6 +177,8 @@ struct BookmarksView: View {
 struct HistoryView: View {
     let library: LibraryStore
     let onOpen: (URL) -> Void
+    /// Clears history, per-site zoom and Recently Closed together.
+    let onClear: () -> Void
     let dismiss: () -> Void
 
     @State private var confirmClear = false
@@ -217,7 +219,7 @@ struct HistoryView: View {
             }
         }
         .alert("Clear all browsing history?", isPresented: $confirmClear) {
-            Button("Clear", role: .destructive) { library.clearHistory() }
+            Button("Clear", role: .destructive) { onClear() }
             Button("Cancel", role: .cancel) {}
         }
     }

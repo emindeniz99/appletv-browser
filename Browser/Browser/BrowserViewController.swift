@@ -947,6 +947,7 @@ final class BrowserViewController: UIViewController {
                 HistoryView(
                     library: library,
                     onOpen: { [weak self] url in self?.dismiss(animated: true) { self?.currentTab?.load(url) } },
+                    onClear: { [weak self] in self?.clearHistory() },
                     dismiss: { [weak self] in self?.dismiss(animated: true) }
                 ))
         case .settings:
@@ -958,6 +959,7 @@ final class BrowserViewController: UIViewController {
                         self?.tabManager.rebuildNormalEngines()
                         self?.displaySelectedTab()
                     },
+                    onClearHistory: { [weak self] in self?.clearHistory() },
                     onShowControls: { [weak self] in
                         self?.dismiss(animated: true) {
                             self?.presentPanel(
@@ -1003,6 +1005,14 @@ final class BrowserViewController: UIViewController {
         case .previousTab:
             tabManager.selectNext(offset: -1)
         }
+    }
+
+    /// Clear History (Settings, the History panel) and Reset Everything: the visited pages, the
+    /// per-site zoom list (it names visited hosts) and Recently Closed.
+    private func clearHistory() {
+        library.clearHistory()
+        settings.clearSiteZooms()
+        tabManager.clearRecentlyClosed()
     }
 
     private func presentFind() {

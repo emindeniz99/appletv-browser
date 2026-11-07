@@ -204,6 +204,11 @@ final class TabManager {
         return tab
     }
 
+    /// Clear History: the list names pages the user had open.
+    func clearRecentlyClosed() {
+        recentlyClosed.removeAll()
+    }
+
     /// After the last private tab closes, its cookies and storage go with it.
     private func discardPrivateStoreIfUnused() {
         if !tabs.contains(where: \.isPrivate) { WebsiteData.discardPrivateStore() }

@@ -10,6 +10,8 @@ struct SettingsView: View {
     @Bindable var settings: BrowserSettings
     let library: LibraryStore
     let onClearData: () -> Void
+    /// History, per-site zoom and Recently Closed: every list of where the user has been.
+    let onClearHistory: () -> Void
     let onShowControls: () -> Void
     let dismiss: () -> Void
 
@@ -38,7 +40,7 @@ struct SettingsView: View {
             Button("Reset", role: .destructive) {
                 Task {
                     await DataCleaner.clearWebsiteData()
-                    library.clearHistory()
+                    onClearHistory()
                     onClearData()
                     status = String(localized: "\(AppInfo.displayName) has been reset.")
                 }
@@ -111,7 +113,7 @@ struct SettingsView: View {
                         }
                     }
                     Button("Clear History") {
-                        library.clearHistory()
+                        onClearHistory()
                         status = String(localized: "History cleared.")
                     }
                     Button("Reset Everything", role: .destructive) { confirmClearAll = true }

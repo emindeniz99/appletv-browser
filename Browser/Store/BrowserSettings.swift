@@ -133,6 +133,11 @@ final class BrowserSettings {
         siteZooms.set(zoom, for: URLResolver.displayHost(url), defaultZoom: defaultZoom)
     }
 
+    /// Clear History: the per-site zoom list names sites the user visited.
+    func clearSiteZooms() {
+        siteZooms = SiteZooms()
+    }
+
     var homePageURL: URL? {
         let trimmed = homePage.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
