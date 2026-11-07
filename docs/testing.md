@@ -122,24 +122,60 @@ TEST_RUNNER_WB_KEYS="wait:3,hold:play:1.2,wait:2" xcodebuild test-without-buildi
 
 Steps are `up`, `down`, `left`, `right`, `select`, `menu`, `play`, `home`,
 `hold:<button>:<seconds>`, `double:<button>` (`double:home` opens the app
-switcher), `type:<text>` (into the focused text field) and
-`wait:<seconds>`, separated by commas. In the
-app, Play/Pause opens the menu, holding it plays the page's video, and Menu
-goes back (or closes a tab with no history). The scheme runs tests against
-the Release build. The first run after installing a new build relaunches
-the app once.
+switcher), `type:<text>` (into the focused text field), `tree` (prints the
+accessibility tree between `WB-TREE-BEGIN` and `WB-TREE-END`) and
+`wait:<seconds>`, separated by commas. In the app, Play/Pause opens the
+menu, holding it plays the page's video, and Menu goes back (or closes a tab
+with no history). The scheme runs tests against the Release build. The
+first run after installing a new build relaunches the app once.
 
-`XCUIRemote` has buttons only: no touch-surface swipes, so the pointer
-stays where it is. Checks that need a click on a particular element use the
-test pages' query switches instead (`/forms?focus=A`,
-`/dialogs?delay=2&auto=1`), or a person with the remote.
+Device screenshots leave out AVKit's player controls, so read them from
+`tree` instead: the PiP button is `AVStartOrSwapPictureInPicture`, and the
+`Media Controls` value is the elapsed time.
+
+`testAccessibilityAudit` runs Apple's accessibility audit on whatever the
+app shows and prints each issue as a `WB-AUDIT` line, then
+`WB-AUDIT-COUNT`.
+
+## Touch-surface swipes and clicks: pyatv
+
+`XCUIRemote` has no touch surface, so the pointer cannot move with it.
+`scripts/touch/atv.py` sends swipes and clicks through
+[pyatv](https://github.com/postlund/pyatv) over the Companion protocol, the
+way the Remote app on an iPhone does.
+
+```bash
+python3.14 -m venv ~/.venvs/wb-pyatv
+~/.venvs/wb-pyatv/bin/pip install --require-hashes --only-binary=:all: -r scripts/touch/requirements.txt
+export WB_ATV_IP=<apple-tv-lan-ip>
+~/.venvs/wb-pyatv/bin/python -I scripts/touch/atv.py pair     # once; type the PIN the TV shows
+~/.venvs/wb-pyatv/bin/python -I scripts/touch/atv.py steps "swipe:450:500:540:500:300,wait:0.5,click"
+```
+
+Coordinates run from 0 to 1000 across the touch surface. A swipe moves the
+pointer by the distance, with acceleration (on the TV here, 250 units moved
+it about a third of the screen). In the native player a swipe moves the scrub
+needle and a click commits it.
+
+What to know before using it (audit of 2026-11-07, pyatv 0.18.0):
+
+- The source on PyPI matches the GitHub tag. It sends nothing anywhere but
+  the TV, and nothing on the Companion path listens on a port.
+- The requirements file pins 31 packages with hashes for macOS arm64 and
+  Python 3.14. Five sit above pyatv's own pins to clear known advisories.
+  Several are compiled wheels (cryptography, protobuf, miniaudio and
+  others).
+- The pairing file holds the long-term private key in plain text. It
+  defaults to `~/.config/wb-browser/pyatv.conf` (`WB_ATV_CREDS` moves it);
+  keep it out of every repo. Unpair under the TV's Settings > Remotes and
+  Devices if it leaks.
+- Pairing does not check the TV's proof (later connects do), so pair only on
+  a network you trust.
+- Never turn on pyatv's DEBUG logging: it writes the keys and the PIN.
 
 Other routes, checked on 2026-11-07:
 
 - Xcode's device-interaction tools (its MCP server) only drive simulators;
   they do not offer a physical Apple TV.
-- pyatv (open source, Companion protocol) can swipe on the touch surface,
-  but nothing confirmed it on tvOS 26 or 27, and it brings about a dozen
-  Python dependencies. Not used.
 - Appium's tvOS driver wraps `XCUIRemote` and says gestures do not work on
   tvOS, so it adds nothing here.
