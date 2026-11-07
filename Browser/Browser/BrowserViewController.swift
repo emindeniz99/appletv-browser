@@ -1443,7 +1443,10 @@ final class BrowserViewController: UIViewController {
     /// a frame from another origin is reached through its own full-screen button.
     private func playPageVideo(in tab: BrowserTab, at point: CGPoint?) {
         Task {
-            guard let video = await tab.pickVideo(at: point) else {
+            let video = await tab.pickVideo(at: point)
+            // A video in a frame from another origin is out of reach, but the stream it loaded
+            // may have been captured.
+            guard video != nil || tab.streams.preferred != nil else {
                 Diagnostics.log(.video, "Play Video found no video on the page")
                 toast.show(String(localized: "No video on this page"), duration: 2.4)
                 return
@@ -1453,19 +1456,28 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Pauses the page's video, plays its source in AVPlayerViewController from the page's
-    /// position, and writes the position back when the player closes.
+    /// position, and writes the position back when the player closes. A video whose source
+    /// AVPlayer cannot open (`blob:`, or none yet), or no video at all, plays the stream the page
+    /// loaded instead, when one was captured (`StreamCapture.source`). Only the user's own
+    /// request, or a page's request right after a click (`NativePlayback`), gets here.
     private func startNativePlayback(
-        of video: PageVideo, in tab: BrowserTab, frame: WebKitFrameInfo?, trigger: NativePlaybackTrigger
+        of video: PageVideo?, in tab: BrowserTab, frame: WebKitFrameInfo?, trigger: NativePlaybackTrigger
     ) async {
         guard tab === currentTab, presentedViewController == nil, nativePlayer == nil else {
             Diagnostics.log(.video, "Play Video skipped: the tab changed or something is on screen")
             return
         }
         let url: URL
-        switch video.playback {
-        case .native(let playable):
+        switch StreamCapture.source(for: video, captured: tab.streams.preferred) {
+        case .video(let playable):
             url = playable
+        case .stream(let stream):
+            // The stream's own address decides the Referer and cookies below, never what the
+            // page or its frame says about itself.
+            url = stream.url
+            Diagnostics.log(.video, "Playing the \(stream.kind.rawValue) the page loaded; its video has no address")
         case .inPage:
+            guard let video else { return }
             // A blob: source exists only inside the page, so the page's own video is enlarged
             // instead (after Nebula's CSS full-screen fallback). A frame from another origin
             // cannot enlarge itself on the page, so only its button's request is refused there.
@@ -1484,7 +1496,8 @@ final class BrowserViewController: UIViewController {
             return
         case .unavailable:
             // A video that failed to load, or has not chosen a source yet, has nothing to play.
-            Diagnostics.log(.video, "No source the player can open (\(URL(string: video.src)?.scheme ?? "empty"))")
+            Diagnostics.log(
+                .video, "No source the player can open (\(video.flatMap { URL(string: $0.src)?.scheme } ?? "empty"))")
             toast.show(String(localized: "This video has no source the player can open"), duration: 2.4)
             return
         }
@@ -1492,7 +1505,7 @@ final class BrowserViewController: UIViewController {
         let storedCookies = await tab.storedCookies()
         // Only the cookies the page's own site would send with this URL; none for other sites.
         let cookies = MediaRequest.cookies(storedCookies, for: url, pageURL: pageURL)
-        let subtitles = video.subtitleTracks.map { track in
+        let subtitles = (video?.subtitleTracks ?? []).map { track in
             NativeVideoPlayer.Subtitles(
                 name: track.localizedDisplayName,
                 request: track.url.map { subtitleRequest(for: $0, pageURL: pageURL, cookies: storedCookies) },
@@ -1502,20 +1515,25 @@ final class BrowserViewController: UIViewController {
         let resumeKey = tab.isPrivate ? nil : PlaybackResume.key(pageURL: pageURL, videoURL: url)
         let resumeTime = PlaybackResume.resumeTime(
             saved: resumeKey.flatMap { BrowserStore.shared.playbackPosition(forKey: $0) },
-            pageStart: video.startTime, duration: video.duration)
+            pageStart: video?.startTime ?? 0, duration: video?.duration)
+        let title = video.map(\.title).flatMap { $0.isEmpty ? nil : $0 } ?? tab.displayTitle
         let source = NativeVideoPlayer.Source(
-            url: url, title: video.title.isEmpty ? tab.displayTitle : video.title,
-            startTime: resumeTime ?? video.startTime,
-            autoplays: NativePlayback.autoplays(trigger: trigger, pageWasPaused: video.paused),
+            url: url, title: title, startTime: resumeTime ?? video?.startTime ?? 0,
+            autoplays: NativePlayback.autoplays(trigger: trigger, pageWasPaused: video?.paused ?? true),
             headers: MediaRequest.headers(mediaURL: url, pageURL: pageURL), cookies: cookies,
             userAgent: tab.webView?.customUserAgent, subtitles: subtitles,
-            initialSubtitles: video.startingSubtitleIndex(
+            initialSubtitles: video?.startingSubtitleIndex(
                 captionsAlwaysOn: NativeVideoPlayer.systemCaptionsAlwaysOn,
                 preferredLanguages: NativeVideoPlayer.systemCaptionLanguages),
             isResuming: resumeTime != nil,
-            rate: PlaybackSpeed.startRate(pageRate: video.rate))
+            rate: PlaybackSpeed.startRate(pageRate: video?.rate ?? 1))
         guard tab === currentTab, presentedViewController == nil, nativePlayer == nil else { return }
-        await tab.pauseVideo(video, in: frame)
+        if let video {
+            await tab.pauseVideo(video, in: frame)
+        } else {
+            // The video sits where no script of ours reaches (a frame from another origin).
+            tab.pauseMedia()
+        }
 
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         let player = NativeVideoPlayer(source: source)
@@ -1532,7 +1550,7 @@ final class BrowserViewController: UIViewController {
         player.onFinish = { [weak self, weak tab] ending in
             self?.nativePlayer = nil
             if let resumeKey { Self.rememberPosition(ending, forKey: resumeKey) }
-            guard let tab else { return }
+            guard let tab, let video else { return }
             let rate = PlaybackSpeed.handbackRate(selected: ending.rate, started: source.rate)
             Task { await tab.restoreVideo(video, time: ending.handbackTime, rate: rate, in: frame) }
         }

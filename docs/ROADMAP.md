@@ -259,7 +259,11 @@ These are choices or platform limits, not planned work:
 - No Media Source on tvOS WebKit, so YouTube is 360p from its mobile site,
   and the Desktop setting cannot reach desktop YouTube.
 - A video in a frame from another origin is reached only through its own
-  full-screen button; a `blob:` video there gets a toast.
+  full-screen button, or through the stream it loaded; a `blob:` video
+  there whose stream was not captured gets a toast.
+- The stream capture sees loads whose path ends in a stream's extension;
+  a playlist served from an address without one (`/manifest?format=hls`)
+  is missed. Loads from a worker are not seen either.
 - The same-site test for the native player's Referer and cookies
   approximates the Public Suffix List.
 - `.local` hosts get https like any domain; WebKit's fraudulent-website

@@ -81,6 +81,12 @@ enum WebKitRuntime {
         .init(
             className: "WKSnapshotConfiguration", proto: WebKitSnapshotConfiguration.self, isRequired: false,
             feature: "tab thumbnails"),
+        .init(
+            className: "WKUserScript", proto: WebKitUserScriptInWorld.self, isRequired: false,
+            feature: "playing the stream a page loaded when its video has no address of its own"),
+        .init(
+            className: "WKUserContentController", proto: WebKitUserContentWorlds.self, isRequired: false,
+            feature: "playing the stream a page loaded when its video has no address of its own"),
     ]
 
     /// The path that loaded WebKit, or nil when the class was already present or nothing loaded.
@@ -168,6 +174,17 @@ enum WebKitRuntime {
 
     static var contentWorld: WebKitContentWorld.Type? {
         webKitClass("WKContentWorld", adopting: WebKitContentWorld.self) as? WebKitContentWorld.Type
+    }
+
+    /// What a script in the default client world needs: the world, a user script that runs in it
+    /// and a message handler that listens only there. Nil when any of them is missing.
+    static var clientWorldScripts: (world: WebKitContentWorld, script: WebKitUserScriptInWorld.Type)? {
+        guard let world = contentWorld?.defaultClientWorld,
+            passes("WKUserContentController", WebKitUserContentWorlds.self),
+            let script = webKitClass("WKUserScript", adopting: WebKitUserScriptInWorld.self)
+                as? WebKitUserScriptInWorld.Type
+        else { return nil }
+        return (world, script)
     }
 
     static var snapshotConfiguration: WebKitSnapshotConfiguration.Type? {
@@ -270,6 +287,23 @@ enum WebKitRuntime {
     /// `injectionTime` is `WKUserScriptInjectionTime`: 0 at document start, 1 at document end.
     @objc(initWithSource:injectionTime:forMainFrameOnly:)
     init(source: String, injectionTime: Int, forMainFrameOnly: Bool)
+}
+
+/// `WKUserScript`'s initializer for a content world (WKUserScript.h, iOS 14), checked on its own:
+/// without it only the stream capture goes.
+@objc protocol WebKitUserScriptInWorld: NSObjectProtocol {
+    @objc(initWithSource:injectionTime:forMainFrameOnly:inContentWorld:)
+    init(source: String, injectionTime: Int, forMainFrameOnly: Bool, in contentWorld: WebKitContentWorld)
+}
+
+/// `WKUserContentController`'s message handlers for one content world (WKUserContentController.h,
+/// iOS 14). A handler added for a world is reachable only from scripts in that world, not from
+/// the page's own.
+@objc protocol WebKitUserContentWorlds: NSObjectProtocol {
+    @objc(addScriptMessageHandler:contentWorld:name:)
+    func add(_ handler: WebKitScriptMessageHandler, contentWorld: WebKitContentWorld, name: String)
+    @objc(removeScriptMessageHandlerForName:contentWorld:)
+    func removeScriptMessageHandler(forName name: String, contentWorld: WebKitContentWorld)
 }
 
 /// `WKWebsiteDataStore` (WKWebsiteDataStore.h).
@@ -401,6 +435,8 @@ enum WebKitRuntime {
     @objc(webView:didFailProvisionalNavigation:withError:)
     optional func webView(
         _ webView: WebKitWebView, didFailProvisionalNavigation navigation: AnyObject?, withError error: any Error)
+    @objc(webView:didCommitNavigation:)
+    optional func webView(_ webView: WebKitWebView, didCommitNavigation navigation: AnyObject?)
     @objc(webView:didFinishNavigation:)
     optional func webView(_ webView: WebKitWebView, didFinishNavigation navigation: AnyObject?)
     @objc(webView:didFailNavigation:withError:)

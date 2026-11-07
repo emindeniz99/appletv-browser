@@ -66,6 +66,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// The click whose window the page already used. More windows from the same burst are
     /// dropped quietly, so their toasts do not hide what became of the first one.
     @ObservationIgnored private var usedPopupActivation: Date?
+    /// The media addresses the current page loaded, the native player's fallback for a video
+    /// without an address of its own. In memory only, cleared on every new document.
+    @ObservationIgnored private(set) var streams = StreamCapture()
     /// When a crashed page was last reloaded by itself.
     @ObservationIgnored private var lastAutoReload: Date?
 
@@ -120,7 +123,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             let view = BrowserWebView(
                 userAgent: userAgent(for: pendingURL ?? url), mainFrameScript: PageScripts.bootstrap,
                 allFramesScript: PageScripts.videoBridge, messageName: PageScripts.bridgeName,
-                videoMessageName: PageScripts.videoBridgeName, isPrivate: isPrivate)
+                videoMessageName: PageScripts.videoBridgeName, streamScript: PageScripts.streamCapture,
+                streamMessageName: PageScripts.streamBridgeName, isPrivate: isPrivate)
         else {
             let message =
                 isPrivate
@@ -545,6 +549,16 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         } else {
             load(url)
         }
+    }
+
+    /// A media address the page loaded, kept in memory for this page only (`StreamCapture`).
+    func webView(_ webView: BrowserWebView, didCaptureStream body: Any, from frame: WebKitFrameInfo) {
+        streams.record(message: body, frameHost: frame.securityOrigin.host, at: Date())
+    }
+
+    /// A new document: what the old one loaded no longer belongs to the tab.
+    func webViewDidCommitLoad(_ webView: BrowserWebView) {
+        streams.clear()
     }
 
     /// The video script's full-screen request, honoured only right after the user clicked

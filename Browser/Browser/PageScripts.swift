@@ -250,6 +250,69 @@ enum PageScripts {
         })();
         """#
 
+    /// The script message handler the stream capture posts to. It exists only in WebKit's default
+    /// client world, so the page's own scripts cannot post to it.
+    static let streamBridgeName = "__wbStreams"
+
+    /// Runs at document start in every frame, in the default client world: it shares the page's
+    /// DOM but not its JavaScript, so the page can neither see it nor forge its messages. It
+    /// reports the media addresses the page loads (`StreamCapture` in BrowserCore), as
+    /// `{url, kind}`, at most once a second per address:
+    ///
+    /// - "request": what `fetch` and `XMLHttpRequest` loaded, from their resource timing
+    ///   entries, when the path ends in a stream's extension. A wrapper around the page's
+    ///   `fetch` would have to live in the page's world, where any script could post to its
+    ///   handler; the timing entries are the same requests, read from our own world.
+    /// - "element": the http(s) `src` of a `<video>` or of a `<source>` in one, set by the
+    ///   parser, as a property (which sets the attribute) or with `setAttribute`.
+    ///
+    /// After Eugene's `BrowserMediaStreamCaptureScript`, which wraps `fetch`, `XHR.open` and the
+    /// `src` setters in the page world instead.
+    static let streamCapture = #"""
+        (function(){
+          if (window.__wbStreamCapture) { return; }
+          window.__wbStreamCapture = true;
+          var handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.__wbStreams;
+          if (!handler) { return; }
+          var last = {};
+          function report(url, kind) {
+            if (typeof url !== 'string' || !/^https?:/i.test(url)) { return; }
+            var key = kind + ' ' + url, now = Date.now();
+            if (last[key] && now - last[key] < 1000) { return; }
+            last[key] = now;
+            try { handler.postMessage({url: url, kind: kind}); } catch (err) {}
+          }
+          var stream = /\.(m3u8|mpd|mp4|m4v|mov)$/i;
+          function request(url) {
+            var path = String(url).split('#')[0].split('?')[0];
+            if (stream.test(path)) { report(url, 'request'); }
+          }
+          try {
+            new PerformanceObserver(function(list) {
+              list.getEntries().forEach(function(e) {
+                if (e.initiatorType === 'fetch' || e.initiatorType === 'xmlhttprequest') { request(e.name); }
+              });
+            }).observe({type: 'resource', buffered: true});
+          } catch (err) {}
+          function element(el) {
+            if (!el || el.nodeType !== 1) { return; }
+            if (el.tagName === 'SOURCE') {
+              if (!el.parentElement || el.parentElement.tagName !== 'VIDEO') { return; }
+            } else if (el.tagName !== 'VIDEO') {
+              if (el.querySelectorAll) { el.querySelectorAll('video, video > source').forEach(element); }
+              return;
+            }
+            if (el.src) { report(el.src, 'element'); }
+          }
+          new MutationObserver(function(records) {
+            records.forEach(function(r) {
+              if (r.type === 'attributes') { element(r.target); return; }
+              for (var i = 0; i < r.addedNodes.length; i++) { element(r.addedNodes[i]); }
+            });
+          }).observe(document, {subtree: true, childList: true, attributes: true, attributeFilter: ['src']});
+        })();
+        """#
+
     /// The video at page point (x, y) in CSS pixels, or with no point the page's main video,
     /// as `PageVideo` JSON. Empty when the main frame has no video.
     static func pickVideo(x: Double?, y: Double?) -> String {

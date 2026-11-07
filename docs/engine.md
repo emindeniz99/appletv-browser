@@ -596,14 +596,38 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   AVFoundation key; cookies through `AVURLAssetHTTPCookiesKey`. Another site
   gets neither, which is stricter than a browser's default.
 - Only http(s) sources open natively. A `blob:` source (a file the page
-  fetched, or a Media Source stream) exists only inside the page, so the
-  page's own video is enlarged to fill the screen instead, after Nebula's
+  fetched, or a Media Source stream) exists only inside the page, but the
+  page usually fetched a playlist or a file to fill it. The stream
+  capture (`PageScripts.streamCapture`, after Eugene's
+  `BrowserMediaStreamCaptureScript`) runs at document start in every
+  frame, in WebKit's default client world, and posts `{url, kind}` to a
+  handler (`__wbStreams`) that exists only in that world, so the page can
+  neither see the script nor post to its handler. It reads `fetch` and
+  `XMLHttpRequest` loads from their resource timing entries
+  (`PerformanceObserver`) and the `src` of `<video>` and its `<source>`
+  children from a `MutationObserver` (the `src` property sets the
+  attribute, so property, attribute and parser all show), rather than
+  wrapping `fetch`, `XHR.open` and the `src` setters, which would put the
+  handler in the page's world. Addresses whose path ends in `.m3u8`,
+  `.mpd`, `.mp4`, `.m4v` or `.mov` count; segments do not. The tab keeps
+  the newest 50, a repeat within 1 s once, and clears them when a
+  navigation commits (`StreamCapture` in BrowserCore). For a video whose
+  source is `blob:` or missing, and for Play Video on a page whose video
+  sits in another origin's frame, the player takes the newest `<video>`
+  source, else the first playlist of the newest burst (within 3 s: the
+  master, not its variants), else the newest whole file; never a DASH
+  manifest. Its Referer and cookies follow `MediaRequest` from the
+  stream's own address and the tab's page, never from the frame. On the
+  TV, `/stream` played `/hls/master.m3u8` with the page as Referer, and
+  `/stream?frame=1` (the same page in a frame on the Mac's `.local`
+  name) played it with neither Referer nor cookie. Without a captured
+  stream, the page's own video is enlarged to fill the screen instead, after Nebula's
   CSS full-screen fallback: fixed position, the viewport's size divided by
   the page zoom, the web view's safe-area insets dropped meanwhile, and
   every same-origin frame on the way enlarged too. Back puts it all back,
   scroll position included, and pauses the video (see the next point). A
-  `blob:` video in a frame from another origin gets a toast. A video with
-  no source gets a toast that says so.
+  `blob:` video in a frame from another origin, with no captured stream,
+  gets a toast. A video with no source gets a toast that says so.
 - While a page's video plays, the Apple TV sends the Siri Remote's
   Play/Pause to that video, not to the browser: no press reaches the app
   (`pressesBegan` sees nothing, the hold gesture never begins), and the

@@ -33,6 +33,8 @@ xcrun simctl openurl <sim-udid> "appletvbrowser://open?url=http%3A%2F%2F127.0.0.
 | 1 | `/video` (MP4 with a WebVTT track) | Play Video, then hold Play/Pause on the video | The native player starts at the page's time, shows "First subtitle line" from 1 s, and has a Subtitles menu. Closing it puts the page video at the player's position. |
 | 2 | `/frame-video` (the same video in a same-origin frame) | Play Video | The native player opens; after closing it, Play Video again starts where the first one stopped. |
 | 3 | `/blob-video` (a `blob:` source) | Play Video | The page's video fills the screen edge to edge and plays; Back returns to the page at its scroll position. |
+| 3a | `/stream` (fetches the HLS master, a variant by XHR, a segment and an MP4, then plays the MP4 from a `blob:` URL) | Play Video | The native player plays: the server log shows a second `GET /hls/master.m3u8` (not `index.m3u8`) with the page as Referer. |
+| 3b | `/stream?frame=1` (the same page in a frame on the server's other host, another site) | Play Video | The native player plays `/hls/master.m3u8` from the other host, and that request carries no Referer and no cookie. |
 | 4 | `/video?autoplay=1`, then open another tab | Watch the server log | `/beacon?paused=false` lines, then `paused=true` from the moment the other tab shows. |
 | 5 | Apple HLS sample, `https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8` | Open it, then Play Video | Plays inline and in the native player. |
 | 6 | w3schools video, `https://www.w3schools.com/html/html5_video.asp` | Page full-screen button, Play Video | Native player for both; the status capsule counts blocked trackers. |

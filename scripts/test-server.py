@@ -24,6 +24,7 @@ from urllib.parse import parse_qs, urlparse
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.path.join(ROOT, "build", "test-pages")
 VIDEO = os.path.join(ASSETS, "test.mp4")
+HLS = os.path.join(ASSETS, "hls")
 SESSION_COOKIE = "wbsession"
 THIRTY_DAYS = 30 * 24 * 3600
 
@@ -73,6 +74,7 @@ def index(handler, query):
             ("/video", "Video: MP4 with a WebVTT track"),
             ("/frame-video", "Video in a same-origin frame"),
             ("/blob-video", "Video from a blob: URL"),
+            ("/stream", "A blob: video filled after loading an HLS master and variant (stream capture; ?frame=1 in another origin's frame)"),
             ("/signin", "Sign-in form with position: fixed fields (30-day cookie)"),
             ("/signin-race", "Sign-in form whose page starts a slow load to another host"),
             ("/forms", "Forms: what Enter submits"),
@@ -261,6 +263,35 @@ def video_frame(handler, query):
         "<!doctype html><body style='margin:0'>"
         '<video controls playsinline width=960 src="/test.mp4">'
         '<track kind=subtitles label="English" srclang=en src="/test.vtt"></video></body>'
+    )
+
+
+@route("/stream")
+def stream(handler, query):
+    # Like a Media Source player: it fetches the HLS master playlist, then a variant (by XHR) and a
+    # segment, then fills the video from a blob: URL, so the video itself has no address the
+    # native player can open. /stream?frame=1 puts the same page in a frame from the server's
+    # other host (another site), where Play Video cannot reach the video at all.
+    if query.get("frame", [""])[0] == "1":
+        src = f"//{other_host(handler)}:{handler.server.server_port}/stream"
+        return page(
+            "Stream in another origin's frame",
+            f'<iframe src="{src}" width=1100 height=760 style="border:6px solid #888"></iframe>'
+            "<p>Expect: Play Video plays /hls/master.m3u8 from the frame's host, without a Referer or "
+            "cookie (another site).</p>",
+        )
+    return page(
+        "Stream behind a blob: video",
+        "<video id=v controls playsinline width=960></video><p id=state>Loading…</p>"
+        "<script>var v = document.getElementById('v'), state = document.getElementById('state');"
+        "fetch('/hls/master.m3u8').then(r => r.text()).then(() => {"
+        "var x = new XMLHttpRequest(); x.open('GET', '/hls/index.m3u8');"
+        "x.onload = () => fetch('/hls/seg000.ts').then(r => r.blob()).then(() => fetch('/test.mp4'))"
+        ".then(r => r.blob()).then(b => { v.src = URL.createObjectURL(b);"
+        "state.textContent = 'Source: ' + v.src.slice(0, 5) + ', loaded the master, a variant, a segment and an MP4'; });"
+        "x.send(); });</script>"
+        "<p>Expect: Play Video plays /hls/master.m3u8 in the native player (the first playlist of the "
+        "burst), with this page as Referer.</p>",
     )
 
 
@@ -602,6 +633,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.sign_in(parse_qs(url.query).get("user", [""])[0])
         if url.path == "/beacon":
             return self.send(204, "")
+        if url.path.startswith("/hls/"):
+            return self.send_hls(os.path.basename(url.path))
         if url.path == "/test.vtt":
             return self.send(200, VTT, "text/vtt; charset=utf-8")
         handler = PAGES.get(url.path)
@@ -624,6 +657,14 @@ class Handler(BaseHTTPRequestHandler):
         user = re.sub(r"[^A-Za-z0-9@._-]", "", user.strip())[:40] or "user"
         cookie = f"{SESSION_COOKIE}={user}; Max-Age={THIRTY_DAYS}; Path=/; HttpOnly; SameSite=Lax"
         self.send(303, "", headers=[("Location", "/signin"), ("Set-Cookie", cookie)])
+
+    def send_hls(self, name):
+        path = os.path.join(HLS, name)
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", name) or not os.path.isfile(path):
+            return self.send(404, "No such HLS file; run the server once with ffmpeg on PATH.", "text/plain")
+        kind = "application/vnd.apple.mpegurl" if name.endswith(".m3u8") else "video/mp2t"
+        with open(path, "rb") as f:
+            self.send(200, f.read(), kind)
 
     def send_video(self):
         if not os.path.exists(VIDEO):
@@ -664,6 +705,23 @@ def make_video():
         print(f"No test video ({error}); the video pages will show nothing.", file=sys.stderr)
 
 
+def make_hls():
+    """The test video as HLS (a master playlist, one variant, 4 s segments) for /stream."""
+    if os.path.exists(os.path.join(HLS, "master.m3u8")) or not os.path.exists(VIDEO):
+        return
+    os.makedirs(HLS, exist_ok=True)
+    command = [
+        "ffmpeg", "-loglevel", "error", "-i", VIDEO, "-c", "copy", "-f", "hls", "-hls_time", "4",
+        "-hls_playlist_type", "vod", "-master_pl_name", "master.m3u8",
+        "-hls_segment_filename", os.path.join(HLS, "seg%03d.ts"), os.path.join(HLS, "index.m3u8"),
+    ]
+    try:
+        subprocess.run(command, check=True)
+        print(f"Rendered {HLS}")
+    except (OSError, subprocess.CalledProcessError) as error:
+        print(f"No HLS copy ({error}); /stream will not load.", file=sys.stderr)
+
+
 def addresses(port):
     names = {"127.0.0.1"}
     try:
@@ -681,6 +739,7 @@ def main():
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
     make_video()
+    make_hls()
     server = ThreadingHTTPServer(("0.0.0.0", args.port), Handler)
     print("Serving WB test pages at " + ", ".join(addresses(args.port)), flush=True)
     try:

@@ -30,6 +30,10 @@ protocol BrowserWebViewDelegate: AnyObject {
     /// The compiled list `list` stopped the load of `url` for this page. A load two lists block
     /// is reported once per list.
     func webViewDidBlockLoad(_ webView: BrowserWebView, url: URL, list: String)
+    /// The stream capture script (`PageScripts.streamCapture`) in a frame reported a media address.
+    func webView(_ webView: BrowserWebView, didCaptureStream body: Any, from frame: WebKitFrameInfo)
+    /// The main frame committed a navigation: a new document replaced the old one.
+    func webViewDidCommitLoad(_ webView: BrowserWebView)
     /// The page's web content process ended (often memory on Apple TV); the view shows nothing.
     func webViewContentProcessDidTerminate(_ webView: BrowserWebView)
     /// A frame called `alert`, `confirm` or `prompt`. `answer` must get a reply; one released
@@ -54,6 +58,10 @@ final class BrowserWebView: UIView {
     private let userContentController: WebKitUserContentController
     private let messageName: String
     private let videoMessageName: String
+    /// The stream capture's handler and the world it listens in, nil when this WebKit cannot
+    /// run a script in the client world.
+    private let streamMessageName: String
+    private let streamWorld: WebKitContentWorld?
     private let coordinator = Coordinator()
     /// The content rule lists attached to this view.
     private var attachedRuleLists: [WebKitContentRuleList] = []
@@ -68,12 +76,14 @@ final class BrowserWebView: UIView {
 
     /// `mainFrameScript` runs at document start in every main frame and `allFramesScript` in
     /// every frame; the main frame posts to `window.webkit.messageHandlers[messageName]` and any
-    /// frame to `[videoMessageName]`. Returns nil when WebKit cannot be loaded,
+    /// frame to `[videoMessageName]`. `streamScript` runs in every frame in the default client
+    /// world and posts to `[streamMessageName]`, a handler only that world has; without content
+    /// worlds it does not run. Returns nil when WebKit cannot be loaded,
     /// and, for a private view, when it cannot get a non-persistent data store: a private page
     /// never falls back to the persistent one.
     init?(
         userAgent: String?, mainFrameScript: String, allFramesScript: String, messageName: String,
-        videoMessageName: String, isPrivate: Bool
+        videoMessageName: String, streamScript: String, streamMessageName: String, isPrivate: Bool
     ) {
         guard let configurationClass = WebKitRuntime.configuration, let webViewClass = WebKitRuntime.webView,
             let userScriptClass = WebKitRuntime.userScript
@@ -96,6 +106,16 @@ final class BrowserWebView: UIView {
             userScriptClass.init(source: allFramesScript, injectionTime: 0, forMainFrameOnly: false))
         userContentController.add(coordinator, name: messageName)
         userContentController.add(coordinator, name: videoMessageName)
+        var streamWorld: WebKitContentWorld?
+        if let (world, scriptClass) = WebKitRuntime.clientWorldScripts,
+            let worlds = (userContentController as AnyObject) as? WebKitUserContentWorlds,
+            let script = scriptClass.init(source: streamScript, injectionTime: 0, forMainFrameOnly: false, in: world)
+                as? WebKitUserScript
+        {
+            userContentController.addUserScript(script)
+            worlds.add(coordinator, contentWorld: world, name: streamMessageName)
+            streamWorld = world
+        }
         configuration.allowsInlineMediaPlayback = true
         // Clicks are synthesised in the page, so they carry no user gesture; without this a
         // page's own play button could not start its video.
@@ -112,6 +132,8 @@ final class BrowserWebView: UIView {
             WebKitRuntime.canAttachRuleLists ? (userContentController as AnyObject) as? WebKitUserContentRuleLists : nil
         self.messageName = messageName
         self.videoMessageName = videoMessageName
+        self.streamMessageName = streamMessageName
+        self.streamWorld = streamWorld
         super.init(frame: .zero)
 
         backgroundColor = .black
@@ -155,6 +177,9 @@ final class BrowserWebView: UIView {
         // The controller keeps its handler alive; remove it so the coordinator can go.
         userContentController.removeScriptMessageHandler(forName: messageName)
         userContentController.removeScriptMessageHandler(forName: videoMessageName)
+        if let streamWorld, let worlds = (userContentController as AnyObject) as? WebKitUserContentWorlds {
+            worlds.removeScriptMessageHandler(forName: streamMessageName, contentWorld: streamWorld)
+        }
         engine.stopLoading()
     }
 
@@ -362,6 +387,11 @@ final class BrowserWebView: UIView {
             owner.delegate?.webViewDidStartLoad(owner)
         }
 
+        func webView(_ webView: WebKitWebView, didCommitNavigation navigation: AnyObject?) {
+            guard let owner else { return }
+            owner.delegate?.webViewDidCommitLoad(owner)
+        }
+
         func webView(_ webView: WebKitWebView, didFinishNavigation navigation: AnyObject?) {
             guard let owner else { return }
             owner.delegate?.webViewDidFinishLoad(owner)
@@ -447,12 +477,15 @@ final class BrowserWebView: UIView {
         }
 
         /// Only the main frame runs the start script, so its messages from subframes are
-        /// dropped. The video script runs in every frame, since players often sit in one.
+        /// dropped. The video script runs in every frame, since players often sit in one; so
+        /// does the stream capture, whose handler exists only in the client world.
         func userContentController(
             _ userContentController: WebKitUserContentController, didReceive message: WebKitScriptMessage
         ) {
             guard let owner else { return }
-            if message.name == owner.videoMessageName {
+            if message.name == owner.streamMessageName {
+                owner.delegate?.webView(owner, didCaptureStream: message.body, from: message.frameInfo)
+            } else if message.name == owner.videoMessageName {
                 owner.delegate?.webView(owner, didReceiveVideoMessage: message.body, from: message.frameInfo)
             } else if message.frameInfo.isMainFrame {
                 owner.delegate?.webView(owner, didReceiveMessage: message.body)
