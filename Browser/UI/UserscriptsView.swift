@@ -177,7 +177,13 @@ struct UserscriptDetailView: View {
                 if !script.isBuiltIn {
                     Section {
                         if let source = script.sourceURL, let url = URL(string: source) {
-                            NavigationLink("Check for Updates") { InstallPage(url: url, updating: script) }
+                            if library.broken.contains(script.id) {
+                                NavigationLink("Install Again from Its Address") {
+                                    InstallPage(url: url, updating: nil)
+                                }
+                            } else {
+                                NavigationLink("Check for Updates") { InstallPage(url: url, updating: script) }
+                            }
                         }
                         Button {
                             library.remove(script.id)

@@ -4,7 +4,7 @@
 //
 //  The installed userscripts. The list (name, version, where from, digests, switches) lives in
 //  UserDefaults within the add-ons' share of the defaults budget; each script's code lives in
-//  `Library/Application Support/Userscripts/<id>/`, pinned by SHA-256: a file that no longer
+//  `Library/Caches/AddOns/Userscripts/<id>/`, pinned by SHA-256: a file that no longer
 //  matches is not run, and the script asks to be installed again. Built-in scripts come from the
 //  app's bundle and only their switches are stored. Values the scripts store (`GM_setValue`) live
 //  in the store in Caches and may be lost. Rules in docs/engine.md (Userscripts).
@@ -62,8 +62,11 @@ final class UserscriptLibrary {
     @ObservationIgnored private let defaults: UserDefaults
     private static let key = "userscripts.installed"
 
-    static let folder: URL? = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
-        .appending(path: "Userscripts", directoryHint: .isDirectory)
+    /// `Library/Caches/AddOns/Userscripts`: on the Apple TV an app can write only in Caches (writing
+    /// under Application Support failed there), so tvOS may empty it; a missing file is then
+    /// reported, never fetched again without the install sheet.
+    static let folder: URL? = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+        .appending(path: "AddOns/Userscripts", directoryHint: .isDirectory)
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -235,7 +238,7 @@ final class UserscriptLibrary {
             requires: prepared.requires.map(\.pin), isEnabled: existing?.isEnabled ?? true,
             runsInPrivateTabs: existing?.runsInPrivateTabs ?? false)
         guard hasRoom(for: record) else { throw InstallError.full }
-        guard let folder = directory(for: id) else { throw InstallError.files("no Application Support folder") }
+        guard let folder = directory(for: id) else { throw InstallError.files("no Caches folder") }
         let files = FileManager.default
         let staging = folder.deletingLastPathComponent().appending(path: id + ".new", directoryHint: .isDirectory)
         do {
@@ -249,6 +252,7 @@ final class UserscriptLibrary {
             try files.moveItem(at: staging, to: folder)
         } catch {
             try? files.removeItem(at: staging)
+            Diagnostics.log(.storage, "Saving an add-on's files failed: \(error)")
             throw InstallError.files(String(describing: error))
         }
         loaded[id] = nil

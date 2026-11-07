@@ -3,7 +3,7 @@
 //  Browser
 //
 //  The installed extensions. Each one's record lives in UserDefaults within the add-ons' share;
-//  the downloaded file itself is kept in `Library/Application Support/Extensions/<id>.bin`,
+//  the downloaded file itself is kept in `Library/Caches/AddOns/Extensions/<id>.bin`,
 //  pinned by its SHA-256, and unpacked in memory when the extension is first needed in a launch:
 //  a file that no longer matches is not run. Rules in docs/engine.md (Extensions).
 //
@@ -52,8 +52,11 @@ final class ExtensionLibrary {
     @ObservationIgnored private let defaults: UserDefaults
     private static let key = "extensions.installed"
 
-    static let folder: URL? = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
-        .appending(path: "Extensions", directoryHint: .isDirectory)
+    /// `Library/Caches/AddOns/Extensions`: on the Apple TV an app can write only in Caches (writing
+    /// under Application Support failed there), so tvOS may empty it; a missing file is then
+    /// reported, never fetched again without the install sheet.
+    static let folder: URL? = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+        .appending(path: "AddOns/Extensions", directoryHint: .isDirectory)
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -188,12 +191,13 @@ final class ExtensionLibrary {
             sourceURL: prepared.sourceURL.absoluteString, sha256: prepared.sha256, bytes: prepared.data.count,
             isEnabled: existing?.isEnabled ?? true, runsInPrivateTabs: existing?.runsInPrivateTabs ?? false)
         guard hasRoom(for: record) else { throw InstallError.full }
-        guard let url = file(for: id) else { throw InstallError.files("no Application Support folder") }
+        guard let url = file(for: id) else { throw InstallError.files("no Caches folder") }
         do {
             try FileManager.default.createDirectory(
                 at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try prepared.data.write(to: url, options: .atomic)
         } catch {
+            Diagnostics.log(.storage, "Saving an add-on's files failed: \(error)")
             throw InstallError.files(String(describing: error))
         }
         ExtensionHost.stopBackground(id)
