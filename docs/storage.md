@@ -56,8 +56,11 @@ default store to the Keychain:
   a cookie over 8 KB is never copied. Session cookies are never copied.
 - Written 5 seconds after the last page load of a normal tab and when the
   app goes to the background, and only when the cookies changed.
-- At launch, before the first page loads (at most 3 seconds), every
-  backed-up cookie that WebKit's store lacks goes back in. A cookie WebKit
+- At launch, before the first page loads, every backed-up cookie that
+  WebKit's store lacks goes back in. The first page waits at most 3
+  seconds for it; a restore that takes longer goes on in the background
+  (`Deadline` in BrowserCore races it against a timer, since cancelling
+  cannot interrupt a WebKit callback). A cookie WebKit
   still has keeps WebKit's value. A backup with a missing chunk restores
   nothing.
 - Private tabs use another store, which the copy never reads.

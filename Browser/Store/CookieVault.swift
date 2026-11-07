@@ -35,16 +35,13 @@ enum CookieVault {
     // MARK: Restore
 
     /// Puts back every backed-up cookie that WebKit's store lost. Runs once at launch, before
-    /// the first page loads; gives up after `restoreTimeout` so a stuck WebKit cannot hold the
-    /// browser on a black screen.
+    /// the first page loads; returns after `restoreTimeout` at most, so a stuck WebKit cannot
+    /// hold the browser on a black screen. The restore itself goes on in the background.
     static func restoreMissingCookies() async {
         let restore = Task { await restore() }
-        let timeout = Task {
-            try? await Task.sleep(for: restoreTimeout)
-            restore.cancel()
+        if await !Deadline.wait(for: restore, atMost: restoreTimeout) {
+            Diagnostics.log(.storage, "Cookie restore still running after 3 s; loading pages without waiting")
         }
-        await restore.value
-        timeout.cancel()
     }
 
     private static func restore() async {
@@ -59,7 +56,7 @@ enum CookieVault {
         let present = Set(await allCookies(in: store).map(BackedUpCookie.identity(of:)))
         let missing = CookieBackup.missing(backup, present: present, now: Date())
         for cookie in missing {
-            guard !Task.isCancelled, let http = cookie.httpCookie else { continue }
+            guard let http = cookie.httpCookie else { continue }
             await withCheckedContinuation { continuation in
                 store.setCookie(http) { continuation.resume() }
             }
