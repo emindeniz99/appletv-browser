@@ -9,13 +9,16 @@ entry with the commit that fixed it. Planned features live in
 
 ### Typing from the iPhone keyboard loses characters (2026-11-07, reopened)
 
-**Reopened 2026-11-07, evening.** With `98c3fa4` installed (the build G put
-on the TV at 18:39), the owner still sees the text on the iPhone jump back
-while typing. Apple's own apps' search on the same TV, typed from the same
-iPhone, works. So the fix below removed one cause but not the one the owner
-hits, and the pyatv `keys:` test, which passes, does not send what the
-iPhone sends. Next: record what the TV sends to a passive keyboard session
-while the owner types on the real iPhone, and compare with Apple's app.
+**Reopened 2026-11-07 evening, then found to be the wrong build.** The
+owner saw the text jump back again, and a passive recorder (`atv.py`
+`listen:` step) showed the TV sending each key's text back twice, the
+second copy up to 0.9 s late, while Apple's Search app on the same TV sent
+none. That build was G's branch at `03da5f5`, installed at 18:39, which did
+not contain `98c3fa4` (committed 18:40): the check that said it did looked
+at the branch as it was later. On a build from main with `98c3fa4`
+(19:17), three search sessions typed from the iPhone got no text back from
+the TV at all, like Apple's app. Open until the owner confirms that typing
+feels right.
 
 
 Typing into the search screen from the iPhone's Apple TV keyboard lost
