@@ -133,7 +133,24 @@ final class PageMediaCenter {
         let center = MPRemoteCommandCenter.shared()
         center.skipForwardCommand.preferredIntervals = [10]
         center.skipBackwardCommand.preferredIntervals = [10]
-        let handlers: [(MPRemoteCommand, (MPRemoteCommandEvent) -> PageMediaCommand?)] = [
+        commandTargets = Self.addTargets(to: center) { [weak self] pageCommand in
+            guard let self, let tab = self.tab, let item = tab.media.nowPlaying else {
+                return .noActionableNowPlayingItem
+            }
+            tab.send(pageCommand, to: item)
+            return .success
+        }
+    }
+
+    /// MediaPlayer documents no queue for command handlers, and a handler made in main-actor code
+    /// traps when it is called anywhere else, as the artwork handler did (BUGS.md). Made here,
+    /// outside the main actor, a handler reads the command where it is called and sends it to the
+    /// page on the main actor: at once on the main thread, else by a hop, answering success.
+    nonisolated private static func addTargets(
+        to center: MPRemoteCommandCenter,
+        send: @escaping @MainActor @Sendable (PageMediaCommand) -> MPRemoteCommandHandlerStatus
+    ) -> [(MPRemoteCommand, Any)] {
+        let handlers: [(MPRemoteCommand, @Sendable (MPRemoteCommandEvent) -> PageMediaCommand?)] = [
             (center.playCommand, { _ in .play }),
             (center.pauseCommand, { _ in .pause }),
             (center.togglePlayPauseCommand, { _ in .togglePlayPause }),
@@ -144,18 +161,16 @@ final class PageMediaCenter {
                 { ($0 as? MPChangePlaybackPositionCommandEvent).map { .seek($0.positionTime) } }
             ),
         ]
-        for (command, makeCommand) in handlers {
+        return handlers.map { command, read in
             command.isEnabled = true
-            let target = command.addTarget { [weak self] event in
-                MainActor.assumeIsolated {
-                    guard let self, let tab = self.tab, let item = tab.media.nowPlaying,
-                        let pageCommand = makeCommand(event)
-                    else { return .noActionableNowPlayingItem }
-                    tab.send(pageCommand, to: item)
-                    return .success
-                }
+            let target = command.addTarget { event in
+                guard let pageCommand = read(event) else { return .noActionableNowPlayingItem }
+                if Thread.isMainThread { return MainActor.assumeIsolated { send(pageCommand) } }
+                Diagnostics.log(.video, "A Now Playing command arrived off the main thread")
+                DispatchQueue.main.async { _ = send(pageCommand) }
+                return .success
             }
-            commandTargets.append((command, target))
+            return (command, target)
         }
     }
 
