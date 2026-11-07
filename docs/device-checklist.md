@@ -1,0 +1,120 @@
+# Device checklist
+
+Everything WB still has to prove on the physical Apple TV (Apple TV 4K,
+tvOS 27.2). The simulator ran all of it that it can; each item below is
+either impossible there or ran only in its simulated form. Work through
+them in order: the first ones decide whether the rest can run at all.
+
+Before starting:
+
+- Pair the TV with Xcode and note its UDID (`xcrun devicectl list devices`).
+- Build and install Release as the README describes.
+- Start the test server on the Mac (`/usr/bin/python3 scripts/test-server.py`),
+  allow it through the Mac's firewall, and open
+  `http://<mac-lan-address>:8000/` on the TV once; keep it as a favourite.
+  [`test-pages.md`](test-pages.md) lists the pages by number.
+- After any failure, copy the diagnostics log off the TV:
+
+```bash
+xcrun devicectl device copy from --device <apple-tv-udid> \
+  --domain-type appDataContainer --domain-identifier local.appletvbrowser \
+  --source Library/Caches/Diagnostics --destination ./wb-diagnostics
+```
+
+Record the tvOS build (Settings > General > About) with every result.
+
+## Engine
+
+1. **WebKit loads at run time.** Launch the app; a page renders. Copy the
+   diagnostics log: its `launch` line names the WebKit path that loaded
+   (the simulator used `/System/Library/Frameworks/WebKit.framework/WebKit`).
+   "Web Engine Unavailable" means neither path loaded.
+2. **Content rule list and the blocked-load callback.** Test page 12 with
+   Block Ads & Trackers on: both lines say "blocked" and the status capsule
+   counts 2. If the toggle is greyed out, `WKContentRuleListStore` is
+   missing; if the lines say blocked but the capsule shows nothing, only
+   the private callback is missing.
+3. **Private store.** Open a private tab, sign in on test page 8; a normal
+   tab on the same page stays signed out; a second private tab is signed
+   in; after closing every private tab, a new one is signed out.
+4. **Memory with four live tabs.** Open test page 11, YouTube, w3schools
+   and a news site in four tabs, switch between them for a few minutes.
+   Look for blank pages, reloads, and `engine` or `memory` lines in the log.
+5. **Input latency.** Swipe the pointer across links on a busy page: the
+   hover ring should follow within a few tenths of a second, and a click
+   should land on what the ring shows.
+
+## Storage and logins
+
+6. **Cookies survive a relaunch.** Sign in on test page 8, force-quit the
+   app from the app switcher, reopen: still signed in (page 9).
+7. **A cookie set just before a kill.** Sign in, wait 2 seconds, force-quit
+   at once. If signed out after reopening, WebKit had not written the
+   cookie and the Keychain copy (written 5 s after a load) had not run.
+8. **What a purge takes, and the Keychain copy.** Sign in on page 8, then
+   fill the TV's storage until tvOS purges (install and run large games or
+   download until Settings > General > Manage Storage is nearly full),
+   then reopen WB. Still signed in, with a `storage` line in the log saying
+   "Restored N of M backed-up cookies", means WebKit's files went and the
+   copy brought the login back. Signed in with no such line means the purge
+   left WebKit's store alone. Signed out means both failed.
+9. **Clear Cookies & Website Data** signs out of page 8 and the next
+   relaunch stays signed out (the copy went too).
+10. **Tab session after a kill.** Test page 14: wait 3 s, force-quit,
+    reopen: the tab shows `/find`.
+
+## Video
+
+11. **Native player basics.** Test pages 1, 2, 5, 6 and 7: each opens in
+    the native player at the page's time and hands the time back.
+12. **Referer through `AVURLAssetHTTPHeaderFieldsKey`.** While page 1 plays
+    natively, the server log shows `GET /test.mp4` with
+    `referer='http://<mac>:8000/video'` and the player's agent. No Referer
+    means the undocumented key is ignored on the device.
+13. **Touch-surface scrubbing.** In the native player, swipe and click on
+    the Siri Remote's touch surface to scrub; the position moves and the
+    page gets the new time back.
+14. **Picture in Picture.** The transport bar shows a Picture in Picture
+    button (the simulator showed none); start it, go back to the page,
+    then end it: the page video takes the time back.
+15. **Subtitle size at TV distance.** Page 1 from the couch: the subtitle
+    lines read comfortably and sit above the transport bar.
+16. **In-page video.** Page 3 fills the screen and Back returns; page 4
+    pauses the background tab.
+17. **YouTube.** Page 7 plays at 360p from the mobile site; note anything
+    the desktop setting changes.
+
+## Input and accessibility
+
+18. **AutoFill bound to the site.** With an iCloud Keychain login saved for
+    the test site's address, click the user name field on page 8: the
+    keyboard should offer that login. Offering unrelated logins, or none,
+    means tvOS ignores the `_autofillContext` origin.
+19. **iPhone keyboard and dictation.** In the address bar and in page 8's
+    prompt, type from the iPhone's keyboard notification and dictate with
+    the remote's microphone button.
+20. **VoiceOver.** Turn it on (Settings > Accessibility): the menu buttons,
+    the browsing surface ("page, mode, how to move the pointer"), the
+    status capsule, Settings rows and the Accent Color list read sensibly;
+    toasts are announced.
+21. **Send Enter.** Page 10: A and C submit, B, D and E do not.
+22. **Settings lists.** Every Settings choice row pushes its list (the
+    accent colours with their dots), and picking one comes back.
+
+## Look and language
+
+23. **Glass and panels at TV distance.** The menu's glass buttons, the
+    status capsule and toasts read over a bright page; Settings and the
+    sign-in prompt are solid.
+24. **Turkish.** Set the TV's language to Türkçe and relaunch: the menu,
+    Settings, toasts and the start page are Turkish; switch back.
+
+## Not on this TV
+
+- The tvOS 26 floor: neither a tvOS 26 device nor a tvOS 26 simulator is
+  available. Until one runs the app, the floor is a claim.
+- Larger text: most of the app's text uses fixed point sizes and the 27.2
+  simulator has no dynamic text, so it stays unchecked.
+- Swift Testing on the TV itself: the BrowserCore tests pass on the Mac and
+  in the tvOS simulator; a device run needs a test host app, which the
+  project does not have.
