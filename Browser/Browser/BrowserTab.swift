@@ -469,6 +469,17 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             fetchSiteIcon(for: url)
             // The page may have signed the user in; keep the Keychain copy current.
             CookieVault.scheduleBackup()
+            // Testing: `-WBPageProbe '<expression>'` logs the expression's value, evaluated in
+            // the page's world, for every page a normal tab loads (docs/testing.md). Read from
+            // the arguments, not UserDefaults, which parses a value starting with "(" as a plist.
+            let arguments = ProcessInfo.processInfo.arguments
+            if let index = arguments.firstIndex(of: "-WBPageProbe"), index + 1 < arguments.count {
+                let probe = arguments[index + 1]
+                Task {
+                    let value = await webView.evaluate(probe)
+                    Diagnostics.log(.navigation, "Probe on \(url.host() ?? ""): \(value ?? "no value")")
+                }
+            }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.captureSnapshot() }
     }

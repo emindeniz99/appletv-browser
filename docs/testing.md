@@ -132,6 +132,17 @@ Launch arguments go after the bundle id and a `--`, for example
 `... local.appletvbrowser -- -WBScriptMediaPause YES` (the media pause's
 script fallback) or `-- -WBBlocklistExpiry 1`.
 
+`-WBPageProbe '<expression>'` evaluates a JavaScript expression in the page
+world of every page a normal tab finishes loading and writes its value to
+the diagnostics log (`Probe on <host>: …`). It reads the process arguments
+itself: passed through UserDefaults, a value starting with `(` is parsed as
+a property list and lost. To see whether YouTube's player response kept its
+ads:
+
+```bash
+... local.appletvbrowser -- -WBPageProbe '(function(){var r=window.ytInitialPlayerResponse;return JSON.stringify({adPlacements:r?typeof r.adPlacements:"n/a",playerAds:r?typeof r.playerAds:"n/a"})})()'
+```
+
 `--terminate-existing` kills the app the way the app switcher does, which
 is what the cookie and session checks need. Deep links, the server log and
 the diagnostics log cover every check that needs no remote press. The rest
