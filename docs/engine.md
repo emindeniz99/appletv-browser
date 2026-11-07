@@ -1091,6 +1091,23 @@ Page (`UIKeyCommand`s on the browser, ahead of the system's own handling).
 They do nothing while a panel is open. Arrow keys still move the pointer,
 and Page Up and Page Down still jump the page.
 
+## Scroll position
+
+A tab keeps where its page was scrolled when its engine is dropped (a
+background tab past the four live engines, or one whose web content
+process ended) and when it reloads (Reload, the crash recovery's reload).
+Once the same page, fragment aside, has loaded again and taken its zoom,
+it is scrolled back, clamped to the page's height (`ScrollRestore`, after
+Nebula's `BrowserTabCoordinator`). A page that came back shorter stops at
+its end and gets one more try a second later, unless the user scrolled
+meanwhile. A page that is already scrolled away from the top when it
+loads (WebKit restored it, or a fragment moved it) is left alone. The
+position is kept in memory only, not in the saved session.
+
+In the simulator (2026-11-07): `/heavy` scrolled to row 79, four more tabs
+opened (so its engine was dropped and the page loaded again on return),
+and closing them brought it back at row 79.
+
 ## What the simulator proved
 
 On the `WebBrowser-Testbed` simulator (Apple TV 4K 2nd gen, tvOS 27.2, runtime

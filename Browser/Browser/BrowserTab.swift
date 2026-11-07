@@ -82,6 +82,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     @ObservationIgnored private(set) var media = PageMediaSession()
     /// The frame each media report came from, by its document token, to send commands back.
     @ObservationIgnored private var mediaFrames: [String: WebKitFrameInfo] = [:]
+    /// Where the page was scrolled when its engine was dropped or it was reloaded, put back once
+    /// the same page has loaded again (`ScrollRestore`).
+    @ObservationIgnored private var scrollRestore: ScrollRestore?
 
     @ObservationIgnored private let settings = BrowserSettings.shared
     @ObservationIgnored private let library = LibraryStore.shared
@@ -163,6 +166,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     /// Drops the engine; the current page loads again in a new one when the tab is next shown.
     func rebuildWebView() {
+        rememberScroll()
         let current = url
         webView?.delegate = nil
         webView?.stopLoading()
@@ -216,6 +220,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Loads `url` without its tracking parameters (`TrackingParameterRemoval`).
     func load(_ url: URL) {
         let url = TrackingParameterRemoval.cleaned(url)
+        if scrollRestore?.belongs(to: url) != true { scrollRestore = nil }
         httpFallback = nil
         lastError = nil
         isPageStopped = false
@@ -259,7 +264,52 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             load(source)
             return
         }
+        rememberScroll()
         if webView?.url == nil, let url { load(url) } else { webView?.reload() }
+    }
+
+    /// Keeps where the page is scrolled, to put it back after a reload or a new engine.
+    private func rememberScroll() {
+        guard let webView, let page = webView.url, page.scheme == "http" || page.scheme == "https" else { return }
+        scrollRestore = ScrollRestore(url: page, offset: webView.scrollView.contentOffset)
+    }
+
+    /// Puts the page back where `scrollRestore` says, once it has loaded and taken its zoom. A
+    /// page that comes back shorter stops at its end and gets one more try a second later, when
+    /// more of it may have loaded, unless the user has scrolled since.
+    private func restoreScroll(in webView: BrowserWebView) {
+        guard let restore = scrollRestore else { return }
+        scrollRestore = nil
+        guard restore.belongs(to: webView.url) else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self, weak webView] in
+            guard let self, let webView, webView === self.webView,
+                let applied = Self.scroll(webView, to: restore, from: nil)
+            else { return }
+            guard restore.isShort(of: applied) else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self, weak webView] in
+                guard let self, let webView, webView === self.webView, restore.belongs(to: webView.url) else { return }
+                _ = Self.scroll(webView, to: restore, from: applied)
+            }
+        }
+    }
+
+    /// Scrolls to `restore`'s offset within the page's range and returns where it went. `from`
+    /// is where an earlier try left the page; the page must still be there (not scrolled by the
+    /// user since), and counts as its top.
+    private static func scroll(_ webView: BrowserWebView, to restore: ScrollRestore, from: CGPoint?) -> CGPoint? {
+        let scrollView = webView.scrollView
+        let inset = scrollView.adjustedContentInset
+        let range = PageGeometry.scrollRange(
+            contentSize: scrollView.contentSize, boundsSize: scrollView.bounds.size,
+            inset: (inset.top, inset.left, inset.bottom, inset.right))
+        var current = scrollView.contentOffset
+        if let from {
+            guard abs(current.x - from.x) <= 1, abs(current.y - from.y) <= 1 else { return nil }
+            current = range.min
+        }
+        guard let target = restore.target(current: current, range: range) else { return nil }
+        scrollView.setContentOffset(target, animated: false)
+        return target
     }
 
     func stop() {
@@ -525,6 +575,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         zoom = settings.zoom(for: url)
         if abs(zoom - 1.0) > 0.01 { run(PageScripts.setZoom(zoom)) }
         if settings.darkPages { applyDarkPages(true) }
+        restoreScroll(in: webView)
         if !isPrivate, !webView.isPrivate, !isReaderActive, let url {
             library.recordVisit(title: title, url: url)
             fetchSiteIcon(for: url)
@@ -607,6 +658,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         case .reload:
             Diagnostics.log(.engine, "Web content process ended on \(page); reloading")
             lastAutoReload = Date()
+            rememberScroll()
             webView.reload()
         case .showStopped:
             Diagnostics.log(.engine, "Web content process ended again on \(page); stopped until the user reloads")
