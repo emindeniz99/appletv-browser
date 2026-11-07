@@ -51,8 +51,20 @@ function launch(extra = []) {
     try { execFileSync('xcrun', ['simctl', 'terminate', args.sim, bundle], { stdio: 'ignore' }); } catch {}
     execFileSync('xcrun', ['simctl', 'launch', args.sim, bundle, ...appArgs], { stdio: 'ignore' });
   } else if (args.device) {
-    execFileSync('xcrun', ['devicectl', 'device', 'process', 'launch', '--terminate-existing', '--device', args.device,
-      bundle, '--', ...appArgs], { stdio: 'ignore' });
+    // As with simctl: `launch --terminate-existing` over the app in front left the new copy in the
+    // background on the Apple TV (tvOS 27.2, 2026-11-07), so its server stopped at once. Stop the
+    // running copy first, then launch.
+    const processes = execFileSync('xcrun', ['devicectl', 'device', 'info', 'processes', '--device', args.device])
+      .toString();
+    for (const [, pid] of processes.matchAll(/^\s*(\d+)\s.*Browser\.app\/Browser\s*$/gm)) {
+      try {
+        execFileSync('xcrun', ['devicectl', 'device', 'process', 'terminate', '--device', args.device, '--pid', pid],
+          { stdio: 'ignore' });
+      } catch {}
+    }
+    execFileSync('sleep', ['1']);
+    execFileSync('xcrun', ['devicectl', 'device', 'process', 'launch', '--device', args.device, bundle, '--', ...appArgs],
+      { stdio: 'ignore' });
   } else {
     console.error('Pass --sim <udid> or --device <udid> --host <tv-ip>.');
     process.exit(2);
