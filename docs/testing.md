@@ -142,6 +142,21 @@ Device screenshots leave out AVKit's player controls, so read them from
 app shows and prints each issue as a `WB-AUDIT` line, then
 `WB-AUDIT-COUNT`.
 
+"Menu" in these steps and in tvOS messages is the Back (<) button on the
+current Siri Remote. While a UI test runs, the TV is in Automation Mode: it
+shows a notice ("hold TV and Menu" to stop) and ignores the physical remote.
+On 2026-11-07 the test runner stayed alive after the last run and the
+remote stayed dead. When you finish, check for a leftover runner and stop
+it:
+
+```bash
+xcrun devicectl device info processes --device <udid> | grep Runner
+xcrun devicectl device process terminate --device <udid> --pid <pid>
+```
+
+Holding TV and Back on the remote for a few seconds also ends Automation
+Mode.
+
 ## Touch-surface swipes and clicks: pyatv
 
 `XCUIRemote` has no touch surface, so the pointer cannot move with it.
