@@ -28,7 +28,11 @@ struct BuiltInUserscript {
     /// What the switch in Settings says about it.
     let summary: LocalizedStringResource
 
-    static let all: [BuiltInUserscript] = []
+    static let all: [BuiltInUserscript] = [
+        BuiltInUserscript(
+            id: "builtin.popup-blocker", resource: "popupblocker.user",
+            summary: "AdGuard's pop-up blocker: stops pages from opening windows and new tabs you did not ask for.")
+    ]
 }
 
 @MainActor @Observable

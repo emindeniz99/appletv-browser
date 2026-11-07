@@ -41,6 +41,8 @@
 				Resources/ClearURLs/LICENSE,
 				Resources/ClearURLs/README.md,
 				Resources/Info.plist,
+				Resources/Userscripts/README.md,
+				Resources/Userscripts/popupblocker.LICENSE,
 			);
 			target = 6C16FCF3A6043D27CFDFF9AA /* Browser */;
 		};
