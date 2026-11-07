@@ -12,9 +12,13 @@ entry with the commit that fixed it. Planned features live in
 Typing into a search box or a page's input from the phone remote is
 unreliable: characters get lost and entering text on the phone is awkward.
 
-- Not yet reproduced. First find out which path loses text: the phone
-  panel's Type box, the TV's text prompt mirrored on the phone, or the
-  iPhone's own Apple TV keyboard notification.
+- The owner used the iPhone's own Apple TV remote and its keyboard
+  (Continuity keyboard), typing into the address/search screen and page
+  text prompts. Our phone panel was not involved.
+- Not yet reproduced. Continuity typing arrives through the system's remote
+  text input, often as whole-string replacements, so any write-back from our
+  side while it edits (state reset, suggestions re-rendering the field,
+  trimming on change) can drop characters.
 - Likely suspects: sending each keystroke as its own message (a lost or
   reordered message drops a character), the TV prompt being replaced while
   the phone still edits it, or focus moving on the TV while text arrives.
