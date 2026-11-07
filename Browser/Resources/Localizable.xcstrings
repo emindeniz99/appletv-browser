@@ -2021,6 +2021,16 @@
         }
       }
     },
+    "Remove from Continue Watching" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzlemeye Devam Et'ten Kaldır"
+          }
+        }
+      }
+    },
     "Remove from Start Page" : {
       "localizations" : {
         "tr" : {

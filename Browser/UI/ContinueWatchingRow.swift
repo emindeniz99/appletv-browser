@@ -5,7 +5,9 @@
 //  The start page's Continue Watching row: the newest videos the native player stopped before
 //  their end (resume positions, `BrowserStore.continueWatching`), with the page's title, the
 //  site's icon, a progress bar and the time left. Choosing one opens its page and plays the
-//  video from where it stopped. Normal tabs only; the row hides when there is nothing to show.
+//  video from where it stopped. Play/Pause on a card, or Remove in its menu (hold Select),
+//  takes the page off the row until a video on it is watched again. Normal tabs only; the row
+//  hides when there is nothing to show.
 //
 
 import BrowserCore
@@ -28,6 +30,15 @@ struct ContinueWatchingRow: View {
                         LazyHStack(spacing: 40) {
                             ForEach(entries) { entry in
                                 WatchTile(entry: entry) { onResume(entry.page) }
+                                    .onPlayPauseCommand { remove(entry) }
+                                    .contextMenu {
+                                        Button(role: .destructive) {
+                                            remove(entry)
+                                        } label: {
+                                            Label("Remove from Continue Watching", systemImage: "xmark")
+                                        }
+                                    }
+                                    .transition(.opacity)
                             }
                         }
                         .padding(.vertical, 30)
@@ -37,6 +48,11 @@ struct ContinueWatchingRow: View {
                 }
             }
         }
+    }
+
+    private func remove(_ entry: WatchEntry) {
+        BrowserStore.shared.removeFromContinueWatching(page: entry.page)
+        withAnimation { entries = BrowserStore.shared.continueWatching(limit: 10) }
     }
 }
 
