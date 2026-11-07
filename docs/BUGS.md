@@ -45,25 +45,33 @@ Not traced yet: check how the converter turns those lines into rules (the
 list's `hostformat=adblockplus` syntax, `$third-party`, or the hosts-group
 pruning) and whether a later exception cancels them.
 
-### Typing from the phone remote loses input (2026-11-07)
-
-Typing into a search box or a page's input from the phone remote is
-unreliable: characters get lost and entering text on the phone is awkward.
-
-- The owner used the iPhone's own Apple TV remote and its keyboard
-  (Continuity keyboard), typing into the address/search screen and page
-  text prompts. Our phone panel was not involved.
-- Not yet reproduced. Continuity typing arrives through the system's remote
-  text input, often as whole-string replacements, so any write-back from our
-  side while it edits (state reset, suggestions re-rendering the field,
-  trimming on change) can drop characters.
-- Likely suspects: sending each keystroke as its own message (a lost or
-  reordered message drops a character), the TV prompt being replaced while
-  the phone still edits it, or focus moving on the TV while text arrives.
-- Fix with a test that types quickly from the end-to-end script
-  (`scripts/remote/e2e.mjs`) and checks the exact text that lands.
-
 ## Fixed
+
+### Typing from the iPhone keyboard loses characters (2026-11-07)
+
+Typing into the search screen from the iPhone's Apple TV keyboard lost
+characters at normal speed. The cursor jumped back and forth, and on the
+phone, text just typed disappeared and came back. Slow typing worked. The
+phone remote's panel was not involved.
+
+- Cause: SwiftUI's `.searchable` set the search bar's text from its
+  binding on every update, and the binding lagged the field, so it wrote
+  an older string and then the newer one. The iPhone keyboard edits the
+  field through a remote text session, and every write sent the field's
+  text back to the phone: about two updates per key, some of them older
+  than what the phone already showed.
+- Evidence: in the simulator, a breakpoint on `-[UISearchBar setText:]`
+  logged 20 writes while 85 characters went in
+  (`scripts/typing/field-writes.sh`). On the Apple TV, 207 keys sent like
+  the iPhone keyboard at 30 ms each made the TV send 279 updates back, 7
+  of them to an older text (`scripts/touch/atv.py`, `keys:` step).
+- Fix: the search screen uses UIKit's `UISearchController`, and the text
+  flows one way, from the field to the results; nothing writes the field
+  while you type (`98c3fa4`). After it: no writes in the simulator, no
+  updates at all on the TV, and all 207 characters landed.
+- The page text prompt (`PageEntryViewController`) never had this: the
+  system keyboard edits its own field and the app writes nothing until
+  Done (checked with the same breakpoint).
 
 ### The TV ignored every press after an install (2026-11-07)
 
