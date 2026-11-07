@@ -93,6 +93,10 @@ final class BrowserViewController: UIViewController {
     private var displayLink: CADisplayLink?
     private var hoverNeedsCheck = false
     private var lastHoverCheck: CFTimeInterval = 0
+    /// The focus guard in `tick`: when it last looked, and whether focus was already missing then
+    /// (so a loss is logged once, not twice a second).
+    private var lastFocusCheck: CFTimeInterval = 0
+    private var focusWasLost = false
     /// The hover query waiting for the page; a new one starts only after it answers.
     private var hoverTask: Task<Void, Never>?
     /// When the user last moved the pointer, and whether Snap to Links has looked since.
@@ -307,9 +311,16 @@ final class BrowserViewController: UIViewController {
     /// focus, hand it back to the start page or the browsing surface.
     private func restoreFocusIfLost() {
         guard presentedViewController == nil, UIFocusSystem.focusSystem(for: view)?.focusedItem == nil else {
+            focusWasLost = false
             return
         }
-        Diagnostics.log(.input, "Nothing was focused; focus handed back")
+        if !focusWasLost {
+            Diagnostics.log(.input, "Nothing was focused; focus handed back")
+            focusWasLost = true
+        }
+        // With nothing focused, `setNeedsFocusUpdate` alone did not bring focus back (measured in
+        // the simulator); asking the focus system directly does.
+        UIFocusSystem.focusSystem(for: view)?.requestFocusUpdate(to: self)
         setNeedsFocusUpdate()
         updateFocusIfNeeded()
     }
@@ -945,6 +956,14 @@ final class BrowserViewController: UIViewController {
     }
 
     @objc private func tick(_ link: CADisplayLink) {
+        // Focus guard. Focus has been lost on more than one path (a view fading in, a root view
+        // swapped, the app coming back), and each fix covered only its own path. Twice a second,
+        // while the app is in front with nothing presented over it, an empty focus is handed back
+        // to the start page or the browsing surface, whatever path lost it.
+        if link.timestamp - lastFocusCheck > 0.5 {
+            lastFocusCheck = link.timestamp
+            if UIApplication.shared.applicationState == .active { restoreFocusIfLost() }
+        }
         guard presentedViewController == nil, !isStartPageVisible else { return }
         let dt = max(link.targetTimestamp - link.timestamp, 1.0 / 120.0)
 
