@@ -7,6 +7,14 @@ entry with the commit that fixed it. Planned features live in
 
 ## Open
 
+### Peter Lowe's hosts not blocked: ads.tiktok.com, ads.pinterest.com (2026-11-07)
+
+On adblock.turtlecute.org two hosts that Peter Lowe's list names were not
+blocked, although the list is on by default and sits in the privacy group.
+Not traced yet: check how the converter turns those lines into rules (the
+list's `hostformat=adblockplus` syntax, `$third-party`, or the hosts-group
+pruning) and whether a later exception cancels them.
+
 ### Typing from the phone remote loses input (2026-11-07)
 
 Typing into a search box or a page's input from the phone remote is
