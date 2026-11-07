@@ -397,7 +397,11 @@ launch (XCUITest on tvOS cannot open a URL in the app).
 `TEST_RUNNER_WB_SERVER` changes the server's address and
 `TEST_RUNNER_WB_LAUNCH_ARGS` adds launch arguments. On a wrong focus the
 test prints the accessibility tree between `WB-TREE-BEGIN` and
-`WB-TREE-END`.
+`WB-TREE-END`. A test that opens a page first asks the server for `/`, and
+stops with "No test server answers at …" when nothing answers. Without the
+server every page loads empty, and five tests (the native player, both
+context slot checks, Fit to Width and the page's alert) used to fail as if
+focus or the menu were wrong.
 
 Never run them on the Apple TV: a UI test puts it in Automation Mode and
 the physical remote stops working.
