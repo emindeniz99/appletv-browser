@@ -1521,6 +1521,20 @@ final class BrowserViewController: UIViewController {
         if presentedViewController != nil { dismiss(animated: false, completion: load) } else { load() }
     }
 
+    /// What Siri asked for (`SiriIntents`). A page opens as from a deep link; the rest run as the
+    /// menu's New Private Tab and Home do, after closing whatever screen is in front, as `open(_:)` does.
+    func perform(_ command: SiriCommand) {
+        if case .open(let url) = command { return open(url) }
+        let run = { [weak self] in
+            switch command {
+            case .open: break
+            case .newPrivateTab: self?.run(.newPrivateTab)
+            case .startPage: self?.run(.home)
+            }
+        }
+        if presentedViewController != nil { dismiss(animated: false, completion: run) } else { run() }
+    }
+
     func run(_ action: BrowserAction) {
         guard let tab = currentTab else { return }
         switch action {
