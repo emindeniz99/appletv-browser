@@ -160,11 +160,18 @@ struct SettingsView: View {
                         onClearHistory()
                         status = String(localized: "History cleared.")
                     }
+                    Toggle("Clear History On Exit", isOn: $settings.clearHistoryOnExit)
                     Button("Reset Everything", role: .destructive) { confirmClearAll = true }
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    if let status { Text(status).foregroundStyle(.green) }
+                    if let status {
+                        Text(status).foregroundStyle(.green)
+                    } else if settings.clearHistoryOnExit {
+                        Text(
+                            "History, Continue Watching and Recently Closed are cleared when you leave the app. Cookies and open tabs stay."
+                        )
+                    }
                 }
 
                 Section {

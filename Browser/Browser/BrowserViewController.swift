@@ -280,6 +280,9 @@ final class BrowserViewController: UIViewController {
             forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.applicationDidEnterBackground() } }
         NotificationCenter.default.addObserver(
+            forName: UIApplication.willTerminateNotification, object: nil, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.clearHistoryIfLeaving() } }
+        NotificationCenter.default.addObserver(
             forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -414,6 +417,7 @@ final class BrowserViewController: UIViewController {
     private func applicationDidEnterBackground() {
         cancelGrab()
         updateMedia()
+        clearHistoryIfLeaving()
         tabManager.saveSession()
         library.saveNow()
         // tvOS may empty WebKit's files while the app is away; the Keychain copy is what stays.
@@ -1568,6 +1572,16 @@ final class BrowserViewController: UIViewController {
         CookieBanners.clearOffSites()
         TrackingParameterRemoval.clearKeptSites()
         tabManager.clearRecentlyClosed()
+    }
+
+    /// Clear History On Exit, as the app goes to the background or is quit: the visited pages, the
+    /// video positions (Continue Watching) and Recently Closed. Not cookies, the open tabs, nor the
+    /// per-site settings that Clear History also takes.
+    private func clearHistoryIfLeaving() {
+        guard settings.clearHistoryOnExit else { return }
+        library.clearHistory()
+        tabManager.clearRecentlyClosed()
+        Diagnostics.log(.storage, "Cleared history on exit")
     }
 
     private func presentFind() {

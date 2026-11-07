@@ -83,12 +83,22 @@ WebKit ships them; we have not measured what they send on tvOS.
 | A log of engine, page and video failures and launches; pages as scheme, host and path, private tabs as "(private tab)" | `Caches/Diagnostics`, at most 256 KB ([`storage.md`](storage.md#diagnostics-log)) | Clear Log in Settings > About; tvOS may empty Caches |
 | Site icons | `Caches/Favicons`, one PNG per site, hashed file names, at most 200 | Clear Cookies & Website Data |
 | Bookmarks, settings, per-site zoom, the selected tab and the 20 opened most recently (address and title) | `UserDefaults`, kept to a 400 KB budget ([`storage.md`](storage.md#userdefaults-budget)) | Per-site zoom: Clear History and Reset Everything, which keep bookmarks |
-| History (no count limit) and every saved normal tab | the store in `Caches/Store`, which tvOS may empty ([`storage.md`](storage.md#the-store-in-caches)) | History: Clear History (Settings or the History panel) and Reset Everything. Saved tabs: closing them |
-| Where the native player stopped in each video of normal tabs, the newest 500, with the page's address and title and the video's length (the start page's Continue Watching row) | the store in `Caches/Store` | Clear History and Reset Everything; watching a video to the end |
+| History (no count limit) and every saved normal tab | the store in `Caches/Store`, which tvOS may empty ([`storage.md`](storage.md#the-store-in-caches)) | History: Clear History (Settings or the History panel), Reset Everything, and Clear History On Exit. Saved tabs: closing them |
+| Where the native player stopped in each video of normal tabs, the newest 500, with the page's address and title and the video's length (the start page's Continue Watching row) | the store in `Caches/Store` | Clear History, Reset Everything and Clear History On Exit; watching a video to the end |
 | What the page's audio and video are doing (play state, time, rate, per element) | memory, per tab | the next page in that tab, closing the tab. Never written to disk or the log |
 | The stream addresses the page loaded (`.m3u8`, `.mpd`, `.mp4`, `.m4v`, `.mov` from `fetch` and `XMLHttpRequest`, and the `src` of `<video>` elements), with the kind, the host of the frame that loaded them (as WebKit reports it) and the time, the newest 50 per tab | memory, per tab | the next page in that tab (a committed navigation), closing the tab, quitting the app. Never written to disk or the log, private tabs included |
-| Recently Closed (normal tabs only) | memory, for this session | Clear History, Reset Everything, quitting the app |
+| Recently Closed (normal tabs only) | memory, for this session | Clear History, Reset Everything, Clear History On Exit, quitting the app |
 | Top Shelf tiles | the app group folder (unused until Top Shelf has an App ID) | removing the favourite |
+
+Settings > Privacy > Clear History On Exit (off by default) clears the
+history, the video positions behind Continue Watching and Recently Closed
+whenever the app goes to the background or is quit. It keeps cookies and
+website data, the open tabs (On Launch can still bring them back) and the
+per-site lists (zoom, blocking, banners, tracking parameters) that Clear
+History also takes. tvOS can end a background app without warning, so the
+clearing runs on the way to the background, not only on quit. In the
+simulator (2026-11-07): with it on, a page visited before leaving was gone
+from the start page and Continue Watching was empty on the next launch.
 
 Deleting the app removes its container, `UserDefaults` included. Keychain
 items can outlive it (the simulator kept the cookie copy through a delete),

@@ -41,6 +41,11 @@ final class BrowserSettings {
         get { OnLaunch(restoresSession: restoreTabs) }
         set { restoreTabs = newValue.restoresSession }
     }
+    /// Clear History On Exit: history, video positions and Recently Closed go when the app leaves
+    /// the screen. Cookies, tabs and per-site settings stay.
+    var clearHistoryOnExit: Bool {
+        didSet { defaults.set(clearHistoryOnExit, forKey: Keys.clearHistoryOnExit) }
+    }
     var openPopupsInNewTab: Bool { didSet { defaults.set(openPopupsInNewTab, forKey: Keys.popups) } }
     var cursorSpeed: Double { didSet { defaults.set(cursorSpeed, forKey: Keys.cursorSpeed) } }
     var scrollSpeed: Double { didSet { defaults.set(scrollSpeed, forKey: Keys.scrollSpeed) } }
@@ -85,6 +90,7 @@ final class BrowserSettings {
         static let legacyPrivateBrowsing = "settings.privateBrowsing"
         static let restoreTabs = "settings.restoreTabs"
         static let popups = "settings.popups"
+        static let clearHistoryOnExit = "settings.clearHistoryOnExit"
         static let cursorSpeed = "settings.cursorSpeed"
         static let scrollSpeed = "settings.scrollSpeed"
         static let edgeScrolling = "settings.edgeScrolling"
@@ -115,6 +121,7 @@ final class BrowserSettings {
             Keys.blockAds: true,
             Keys.restoreTabs: OnLaunch.default.restoresSession,
             Keys.popups: true,
+            Keys.clearHistoryOnExit: false,
             Keys.cursorSpeed: 1.6,
             // "Normal" in Settings; 1.4 matched no choice, so the row showed no value.
             Keys.scrollSpeed: 1.6,
@@ -140,6 +147,7 @@ final class BrowserSettings {
         defaults.removeObject(forKey: Keys.legacyPrivateBrowsing)
         restoreTabs = defaults.bool(forKey: Keys.restoreTabs)
         openPopupsInNewTab = defaults.bool(forKey: Keys.popups)
+        clearHistoryOnExit = defaults.bool(forKey: Keys.clearHistoryOnExit)
         cursorSpeed = defaults.double(forKey: Keys.cursorSpeed)
         scrollSpeed = defaults.double(forKey: Keys.scrollSpeed)
         edgeScrolling = defaults.bool(forKey: Keys.edgeScrolling)
