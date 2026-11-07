@@ -50,7 +50,7 @@ we last read through; anything between the two is unread.
 | jvanakker/tvOSBrowser | master | `9b90e0e` (2026-03-08) | not read commit by commit |
 | jacknjill1689/appletv-nebula-browser | main | `2f18d59` (2026-10-30) | not read commit by commit |
 | stormychel/AeroTV | master | `be43dfc` (2026-02-04) | not read commit by commit |
-| eugenezimin/AppleTVBrowser | master | `1e4fb82` (2026-10-21) | not read commit by commit |
+| eugenezimin/AppleTVBrowser | master | `1e4fb82` (2026-10-21) | `1e4fb82` (all 10 of Eugene's commits read 2026-11-07) |
 | johncapfull/tvbro | jay | `2cfd08e` (2026-05-16) | `2cfd08e` |
 | truefedex/tv-bro (Android TV Bro) | master | `c9b109e` (2026-11-02) | not read; its D-pad pointer is the model for ours |
 | AdguardTeam/SafariConverterLib | master | `1cfdcaf` (2026-10-15) | not read |
