@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        }
+      }
+    },
     "%@ Suggestions" : {
       "localizations" : {
         "tr" : {
@@ -17,6 +27,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ sıfırlandı."
+          }
+        }
+      }
+    },
+    "%@ has no secure connection. Opened over HTTP." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ güvenli bağlantı sunmuyor. HTTP ile açıldı."
           }
         }
       }
@@ -154,6 +174,16 @@
         }
       }
     },
+    "%lld min left" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dk kaldı"
+          }
+        }
+      }
+    },
     "%lld of %lld" : {
       "comment" : "Find on Page: current match of all matches",
       "localizations" : {
@@ -279,6 +309,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rahatsız Ediciler"
+          }
+        }
+      }
+    },
+    "Answer Cookie Banners" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çerez Uyarılarını Yanıtla"
+          }
+        }
+      }
+    },
+    "Answer Cookie Banners is off in Settings." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çerez Uyarılarını Yanıtla, Ayarlar'da kapalı."
           }
         }
       }
@@ -650,6 +700,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Devam"
+          }
+        }
+      }
+    },
+    "Continue Watching" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzlemeye Devam Et"
           }
         }
       }
@@ -1042,6 +1102,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sık Ziyaret Edilenler"
+          }
+        }
+      }
+    },
+    "Full Screen" : {
+      "comment" : "Page Margins setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tam Ekran"
           }
         }
       }
@@ -1524,6 +1595,16 @@
         }
       }
     },
+    "Page Margins" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfa Kenarları"
+          }
+        }
+      }
+    },
     "Pages in this tab leave no history, cookies or saved tabs." : {
       "localizations" : {
         "tr" : {
@@ -1585,6 +1666,7 @@
       }
     },
     "Phone Remote is coming soon" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -1806,6 +1888,16 @@
         }
       }
     },
+    "Rejects cookie pop-ups on this site, or hides them when they offer no way to reject." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sitedeki çerez pencerelerini reddeder; reddetme seçeneği sunmayanları gizler."
+          }
+        }
+      }
+    },
     "Reload" : {
       "localizations" : {
         "tr" : {
@@ -1822,6 +1914,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kumanda Rehberi"
+          }
+        }
+      }
+    },
+    "Remove Tracking Parameters" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzleme Parametrelerini Kaldır"
           }
         }
       }
@@ -1923,6 +2025,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gül"
+          }
+        }
+      }
+    },
+    "Safe Area" : {
+      "comment" : "Page Margins setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güvenli Alan"
           }
         }
       }
@@ -2364,6 +2477,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sekmeler (%lld)"
+          }
+        }
+      }
+    },
+    "Takes utm_, fbclid, gclid and other tracking parameters out of this site's addresses before they load. Turn it off if the site's links stop working." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sitenin adreslerinden utm_, fbclid, gclid ve diğer izleme parametrelerini sayfa yüklenmeden çıkarır. Sitenin bağlantıları çalışmazsa kapatın."
           }
         }
       }
