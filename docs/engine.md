@@ -55,7 +55,10 @@ Only a class that passes adopts its protocol.
   `WKContentWorld` (click and fill scripts run in the page world, no
   scripts in frames), `WKSnapshotConfiguration` (no tab thumbnails), the
   configuration's URL scheme handlers and `WKURLSchemeTaskImpl` (no
-  extensions).
+  extensions), the configuration's `preferences`, `WKPreferences`'
+  element full screen and `WKWebView`'s `fullscreenState` and
+  `closeAllMediaPresentationsWithCompletionHandler:` (no page full
+  screen: full-screen requests go to the native player alone, as before).
 - Optional protocol members (`pauseAllMediaPlaybackWithCompletionHandler:`,
   per-frame `evaluateJavaScript`, `setWebsiteDataStore:`,
   `nonPersistentDataStore`, `defaultClientWorld`, `worldWithName:`) are not
@@ -1200,8 +1203,10 @@ the confirmation. Everything was deleted afterwards.
 WebKit's own video full screen fails on tvOS 27.2: `webkitEnterFullscreen()`
 makes WebKit call `-[AVPlayerViewController enterFullScreenAnimated:completionHandler:]`,
 which answers "the feature is not supported", and the page then believes its
-video is full screen. Element full screen is off (`requestFullscreen` is
-undefined). So the browser plays videos in its own AVPlayerViewController
+video is full screen. Element full screen is on ([Page full
+screen](#page-full-screen)), but a page's video plays best in AVKit, with
+the TV's subtitles, speeds and resume. So the browser plays videos in its
+own AVPlayerViewController
 (`Browser/Video/NativeVideoPlayer.swift`, after Nebula's native player):
 
 - `PageScripts.videoBridge` runs in every frame. It replaces
@@ -1209,18 +1214,25 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   source (`currentSrc`, then its `<source>` children), time, duration, play
   state and text tracks, and reports `webkitSupportsFullscreen` as true, so
   players show their full-screen button.
-- The same script defines `Element.prototype.requestFullscreen` (and
-  `webkitRequestFullscreen`), `document.fullscreenEnabled` (true),
-  `fullscreenElement` (always null) and a no-op `exitFullscreen`, after
-  Nebula's `BrowserFakeFullscreenScript`. A request posts the same message
-  for the video it means (`PageFunctions.fullscreenVideo`): the element
+- The same script wraps `Element.prototype.requestFullscreen` (and
+  `webkitRequestFullscreen`): the element goes full screen in WebKit, and
+  the request also posts the same message for the video it means
+  (`PageFunctions.fullscreenVideo`), so the native player opens over the
+  full-screen page and ends its full screen when it closes. The page gets
+  `fullscreenchange` both ways and `fullscreenElement` in between, so a
+  player that waits for them keeps its button right. A WebKit without
+  element full screen gets the old stand-ins instead, after Nebula's
+  `BrowserFakeFullscreenScript`: `document.fullscreenEnabled` (true),
+  `fullscreenElement` (always null), a no-op `exitFullscreen`, and a
+  request that only posts the message. The video it means: the element
   when it is a video, else its only video, else, walking up from what the
   last pointerdown hit, the first ancestor holding exactly one video, else
-  the element's first video, else the page's first. `requestFullscreen`
-  resolves when it found a video and rejects otherwise. The page never
-  enters full screen itself, so no `fullscreenchange` fires. With the
-  browser's double click, a player that goes full screen on `dblclick`
-  opens the native player too. On the TV (`/fullscreen`), player 1's button
+  the element's first video, else the page's first. Without element full
+  screen, `requestFullscreen` resolves when it found a video and rejects
+  otherwise. With the browser's double click, a player that goes full
+  screen on `dblclick` opens the native player too. A request whose video
+  the player cannot open (a `blob:` source, none yet) leaves the page full
+  screen with its own player, with no toast and no in-page enlarging. On the TV (`/fullscreen`), player 1's button
   and a double click on it, and a double click on player 2 whose handler
   asks for the container of both players, each opened the player's own
   video. Each video gets an id in a WeakMap
@@ -1443,6 +1455,43 @@ audio session `.playback` with `.moviePlayback`, `audio` background mode in
 Info.plist). The 27.2 simulator reports
 `AVPictureInPictureController.isPictureInPictureSupported()` as false and the
 transport bar shows no Picture in Picture button, so it has not started yet.
+
+## Page full screen
+
+Element full screen (`WKPreferences.isElementFullscreenEnabled`) is on for
+every web view, so a page's `requestFullscreen` works: a game, a slide
+show, a map or a player's container fills the screen, and the page sees
+`fullscreenElement`, `:fullscreen` and `fullscreenchange` as in any
+browser. Before, the preference was off and the request went to the
+native player alone; the page never saw full screen, so a player that
+waits for `fullscreenchange` could leave its button in the wrong state.
+
+WebKit shows the element in a window of its own over the browser's, with
+an × button, and makes that window key: the remote's presses would reach
+WebKit's window, not the browser, and Menu left the app. So while
+`fullscreenState` is not 0 (observed with KVO), the browser's window goes
+back over WebKit's, one level higher, with its own background clear and
+the web view's container hidden (WebKit leaves a snapshot of the page
+there, which would cover the element). The pointer, clicks, Snap to Links,
+Menu, the menu and the panels then work as on any page; the pointer turns
+screen points into page points through both windows. Back ends the full
+screen first (`closeAllMediaPresentationsWithCompletionHandler:`, which
+fires the page's `fullscreenchange`), so does switching tabs, and a tab in
+the background that asks for full screen is sent out of it at once. Other
+windows can take the key status back after the browser's window took it:
+WebKit's own at the end of its animation, and an empty window at level 9
+when the element holds a video and the native player opens over it
+(simulator, tvOS 27.2); with that one key, Back reached nothing and tvOS
+sent the app to the background. The display link makes the browser's
+window key again whenever it loses it during full screen.
+
+In the simulator (2026-11-07), on `/page-fullscreen`: Full Screen filled
+the screen with the box (`pfs=change&element=box`), WebKit's × showed at
+the top left under the browser's pointer, a click on Click me inside the
+full-screen box reached the page (`pfs=click&full=true`), and Back brought
+the page back (`element=none`). On `/fullscreen`, player 1's Full button
+made `p1` full screen and opened the native player over it; Back closed the
+player and the page left full screen (`fs=change&element=none`).
 
 ## Cookie banners
 

@@ -442,6 +442,15 @@ the TV was off for every step.
   JavaScript off reached the test server, Clear Site Data took the test
   site's cookie, and Autoplay > Block paused `/audio?autoplay=1`.
 
+- WebKit engine round (2026-11-07, branch `feat/webkit-engine`, from the
+  measured table in
+  [`research/2026-11-07-webkit-capabilities.md`](research/2026-11-07-webkit-capabilities.md)):
+  - Page full screen: element full screen on, with the browser's window
+    kept over WebKit's full-screen window so the pointer, Back and the
+    menu work there; a video player's full-screen button makes its
+    container full screen under the native player, so `fullscreenchange`
+    fires both ways ([`engine.md`](engine.md#page-full-screen)).
+
 ## Known limits
 
 These are choices or platform limits, not planned work:
@@ -458,9 +467,6 @@ These are choices or platform limits, not planned work:
   approximates the Public Suffix List.
 - Two videos on one page whose sources differ only in the query (or the
   host within one site) share a resume position.
-- A page's full-screen request never makes the page itself full screen:
-  `fullscreenElement` stays null and no `fullscreenchange` fires, so a
-  player that waits for that event may leave its button in the wrong state.
 - The play overlay is found by its id, class, label or title; an overlay
   without the word play, watch or resume is clicked only when the pointer
   is on it.

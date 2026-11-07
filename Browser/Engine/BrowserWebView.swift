@@ -42,6 +42,8 @@ protocol BrowserWebViewDelegate: AnyObject {
     func webView(_ webView: BrowserWebView, allowsJavaScriptOn page: URL?) -> Bool
     /// The page's web content process ended (often memory on Apple TV); the view shows nothing.
     func webViewContentProcessDidTerminate(_ webView: BrowserWebView)
+    /// The page entered, left or is moving in or out of element full screen (`fullscreenState`).
+    func webViewFullscreenDidChange(_ webView: BrowserWebView)
     /// A frame called `alert`, `confirm` or `prompt`. `answer` must get a reply; one released
     /// unanswered replies `.dismissed` by itself.
     func webView(
@@ -87,7 +89,11 @@ final class BrowserWebView: UIView {
     private var namedHandlers: [(world: String, name: String)] = []
 
     /// Key paths of `WKWebView` whose changes the tab shows.
-    private static let observedKeyPaths = ["title", "URL", "loading", "estimatedProgress", "canGoBack", "canGoForward"]
+    private static let stateKeyPaths = ["title", "URL", "loading", "estimatedProgress", "canGoBack", "canGoForward"]
+    /// `WKWebView.fullscreenState`, observed when this WebKit has element full screen.
+    fileprivate static let fullscreenKeyPath = "fullscreenState"
+    /// The key paths observed on this view's engine.
+    private let observedKeyPaths: [String]
 
     /// A script that runs at document start in every frame, in WebKit's default client world, and
     /// posts to `window.webkit.messageHandlers[messageName]`, a handler only that world has.
@@ -152,6 +158,12 @@ final class BrowserWebView: UIView {
             clientWorld = world
         }
         configuration.allowsInlineMediaPlayback = true
+        // A page's `requestFullscreen` shows the element in WebKit's own full-screen window; the
+        // browser keeps its pointer and the remote over it (BrowserViewController).
+        let hasElementFullscreen = WebKitRuntime.canShowElementFullscreen
+        if hasElementFullscreen, let access = (configuration as AnyObject) as? WebKitConfigurationPreferences {
+            access.preferences.setElementFullscreenEnabled(true)
+        }
         // Clicks are synthesised in the page, so they carry no user gesture; without this a
         // page's own play button could not start its video.
         configuration.mediaTypesRequiringUserActionForPlayback = 0
@@ -170,6 +182,7 @@ final class BrowserWebView: UIView {
         self.clientMessageNames = clientMessageNames
         self.clientWorld = clientWorld
         self.baseUserScripts = baseUserScripts
+        observedKeyPaths = Self.stateKeyPaths + (hasElementFullscreen ? [Self.fullscreenKeyPath] : [])
         super.init(frame: .zero)
 
         backgroundColor = .black
@@ -198,7 +211,7 @@ final class BrowserWebView: UIView {
         engine.navigationDelegate = coordinator
         engine.uiDelegate = coordinator
         if let object = engine as? NSObject {
-            for keyPath in Self.observedKeyPaths {
+            for keyPath in observedKeyPaths {
                 object.addObserver(coordinator, forKeyPath: keyPath, options: [], context: nil)
             }
         }
@@ -209,7 +222,7 @@ final class BrowserWebView: UIView {
 
     isolated deinit {
         if let object = engine as? NSObject {
-            for keyPath in Self.observedKeyPaths {
+            for keyPath in observedKeyPaths {
                 object.removeObserver(coordinator, forKeyPath: keyPath)
             }
         }
@@ -279,6 +292,29 @@ final class BrowserWebView: UIView {
     var estimatedProgress: Double { engine.estimatedProgress }
     var canGoBack: Bool { engine.canGoBack }
     var canGoForward: Bool { engine.canGoForward }
+
+    /// The engine's own view, which WebKit moves into its full-screen window while an element of
+    /// the page is full screen.
+    var pageView: UIView { engineView }
+
+    /// Whether a page in this view can make an element full screen (`requestFullscreen`).
+    var hasElementFullscreen: Bool { observedKeyPaths.contains(Self.fullscreenKeyPath) }
+
+    /// `WKFullscreenState`: 0 not in full screen, 1 entering, 2 in full screen, 3 exiting.
+    var fullscreenState: Int {
+        guard hasElementFullscreen, let fullscreen = (engine as AnyObject) as? WebKitWebViewFullscreen else { return 0 }
+        return fullscreen.fullscreenState
+    }
+
+    /// Ends the page's element full screen (and any Picture in Picture of it): WebKit tells the
+    /// page, which gets its `fullscreenchange`.
+    func exitFullscreen() {
+        guard fullscreenState != 0, let fullscreen = (engine as AnyObject) as? WebKitWebViewFullscreen,
+            (engine as AnyObject).responds(
+                to: #selector(WebKitWebViewFullscreen.closeAllMediaPresentations(completionHandler:)))
+        else { return }
+        fullscreen.closeAllMediaPresentations(completionHandler: nil)
+    }
 
     /// The user agent sent with every request; nil uses the system's.
     var customUserAgent: String? {
@@ -535,7 +571,11 @@ final class BrowserWebView: UIView {
             // WKWebView posts these on the main thread.
             MainActor.assumeIsolated {
                 guard let owner else { return }
-                owner.delegate?.webViewDidChangeState(owner)
+                if keyPath == BrowserWebView.fullscreenKeyPath {
+                    owner.delegate?.webViewFullscreenDidChange(owner)
+                } else {
+                    owner.delegate?.webViewDidChangeState(owner)
+                }
             }
         }
 

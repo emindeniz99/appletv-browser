@@ -76,6 +76,7 @@ def index(handler, query):
             ("/frame-video", "Video in a same-origin frame"),
             ("/blob-video", "Video from a blob: URL"),
             ("/fullscreen", "Custom players whose button and double click call requestFullscreen on a container"),
+            ("/page-fullscreen", "A box without a video that goes full screen, with a button to click inside it"),
             ("/multi-video", "Several videos: a large paused one, a muted looping preview, a smaller one with a control bar"),
             ("/lazy-video?kind=overlay", "A video that gets its source only from its play overlay (?kind=preload: on play)"),
             ("/site-captions", "A player that draws its own captions: its captions button is on, no track shows"),
@@ -312,9 +313,39 @@ def fullscreen(handler, query):
         "document.getElementById('p1').addEventListener('dblclick', function() { beacon('dblclick&player=1'); full(1, this); });"
         "document.getElementById('p2').addEventListener('dblclick', function() {"
         "beacon('dblclick&player=2'); full(2, document.getElementById('stage')); });"
+        "document.addEventListener('fullscreenchange', function() { var e = document.fullscreenElement;"
+        "beacon('change&element=' + (e ? e.id : 'none')); });"
         "</script>"
         "<p>Expect: each Full button, and a double click on either player, opens the native player with "
-        "that player's video (the log shows <code>/test.mp4?player=N</code> from the player).</p>",
+        "that player's video (the log shows <code>/test.mp4?player=N</code> from the player). With element "
+        "full screen the page goes full screen under the player (<code>fs=change&amp;element=p1</code>) and "
+        "comes back when it closes (<code>element=none</code>).</p>",
+    )
+
+
+@route("/page-fullscreen")
+def page_fullscreen(handler, query):
+    # A box with no video that asks for full screen, with buttons to click while it is full
+    # screen. Every step goes to the server log (/beacon?pfs=...).
+    return page(
+        "Page full screen",
+        '<div id=box style="background:#234; color:#fff; padding:40px; width:700px">'
+        "<p>A box that goes full screen.</p>"
+        '<button id=enter onclick="go()">Full Screen</button> '
+        '<button id=inside onclick="hit()">Click me</button> '
+        '<button id=leave onclick="document.exitFullscreen()">Exit Full Screen</button>'
+        "<p id=count>clicks: 0</p></div>"
+        "<script>var clicks = 0; function beacon(q) { fetch('/beacon?pfs=' + q); }"
+        "function go() { beacon('request'); document.getElementById('box').requestFullscreen().then("
+        "function() { beacon('resolved'); }, function(e) { beacon('rejected&e=' + encodeURIComponent(e)); }); }"
+        "function hit() { clicks++; document.getElementById('count').textContent = 'clicks: ' + clicks;"
+        "beacon('click&n=' + clicks + '&full=' + !!document.fullscreenElement); }"
+        "document.addEventListener('fullscreenchange', function() { var e = document.fullscreenElement;"
+        "beacon('change&element=' + (e ? e.id : 'none')); });"
+        "beacon('enabled-' + document.fullscreenEnabled);</script>"
+        "<p>Expect: Full Screen fills the screen with the box (<code>pfs=change&amp;element=box</code>); "
+        "the pointer clicks Click me there (<code>pfs=click&amp;full=true</code>); Menu, or Exit Full "
+        "Screen, brings the page back (<code>element=none</code>).</p>",
     )
 
 

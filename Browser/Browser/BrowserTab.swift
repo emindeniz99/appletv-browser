@@ -42,6 +42,8 @@ protocol BrowserTabDelegate: AnyObject {
     func tab(_ tab: BrowserTab, asksToReach host: String, script: String, answer: OnceReply<Bool?>)
     /// A page of another site than the last one committed in the tab (This Site > Pointer Mode).
     func tabDidOpenSite(_ tab: BrowserTab)
+    /// The page entered or left element full screen, or is on its way.
+    func tabFullscreenDidChange(_ tab: BrowserTab)
 }
 
 @Observable
@@ -789,6 +791,14 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                 self.rebuildWebView()
             }
         }
+    }
+
+    func webViewFullscreenDidChange(_ webView: BrowserWebView) {
+        Diagnostics.log(
+            .video,
+            "Page full screen state \(webView.fullscreenState) on \(DiagnosticsLog.page(webView.url, isPrivate: isPrivate))"
+        )
+        delegate?.tabFullscreenDidChange(self)
     }
 
     // MARK: Userscripts

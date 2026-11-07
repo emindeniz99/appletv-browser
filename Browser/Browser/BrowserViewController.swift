@@ -104,6 +104,9 @@ final class BrowserViewController: UIViewController {
     /// False until the launch has put back the backed-up cookies; no page loads before that,
     /// so the first request of a restored tab already carries its login.
     private var isEngineReady = false
+    /// True while an element of the page is full screen in WebKit's own window and the browser's
+    /// window sits over it, clear, so the pointer, the remote and the menu keep working.
+    private var isOverPageFullscreen = false
 
     // Touch & motion state
     private var lastTouchPoint: CGPoint?
@@ -371,7 +374,8 @@ final class BrowserViewController: UIViewController {
     private func restoreFocusIfLost() {
         let top = topController
         let home: UIView = top === self ? (startPageHost?.view ?? surface) : top.view
-        let focusSystem = UIFocusSystem.focusSystem(for: view)
+        // The native player, presented full screen, takes the browser's view out of the window.
+        let focusSystem = UIFocusSystem.focusSystem(for: view.window == nil ? top.view : view)
         let holder: FocusGuard.Holder
         if let item = focusSystem?.focusedItem {
             holder = Self.environment(item, isInside: home) ? .onTop : .covered
@@ -466,6 +470,8 @@ final class BrowserViewController: UIViewController {
         guard let tab = currentTab else { return }
         if observedTab !== tab {
             if isPicking { stopElementPicker(in: observedTab) }
+            // A page left full screen goes back into its tab.
+            observedTab?.webView?.exitFullscreen()
             observedTab = tab
             cancelGrab()
             inPageVideoTab?.webView?.reachesScreenEdges = false
@@ -484,6 +490,7 @@ final class BrowserViewController: UIViewController {
             // A new root view can drop the focused button with it; check once SwiftUI is done.
             DispatchQueue.main.async { [weak self] in self?.restoreFocusIfLost() }
             updateMedia()
+            followPageFullscreen()
         }
         syncContent()
     }
@@ -914,6 +921,10 @@ final class BrowserViewController: UIViewController {
             toast.show(String(localized: "Hide an Element stopped"))
             return true
         }
+        if let webView = tab.webView, webView.fullscreenState != 0 {
+            webView.exitFullscreen()
+            return true
+        }
         if inPageVideoTab === tab {
             inPageVideoTab = nil
             tab.webView?.reachesScreenEdges = false
@@ -1151,6 +1162,7 @@ final class BrowserViewController: UIViewController {
             lastFocusCheck = link.timestamp
             restoreFocusIfLost()
         }
+        if isOverPageFullscreen { keepWindowOverPageFullscreen() }
         // A screen over the page gets the arrows' releases, so nothing it covers stays held.
         releaseLostArrows(all: presentedViewController != nil || isStartPageVisible)
         guard presentedViewController == nil, !isStartPageVisible else { return }
@@ -1212,8 +1224,18 @@ final class BrowserViewController: UIViewController {
     /// view at `zoomScale` points per CSS pixel; the page scripts subtract its scroll position.
     private func pagePoint(for screenPoint: CGPoint, in webView: BrowserWebView) -> CGPoint {
         let scrollView = webView.scrollView
-        let content = view.convert(screenPoint, to: scrollView)
+        let content = convert(screenPoint, from: view, to: scrollView)
         return PageGeometry.pagePoint(contentPoint: content, zoomScale: scrollView.zoomScale)
+    }
+
+    /// `point` in `source`'s coordinates, in `target`'s. While the page is full screen the web view
+    /// sits in WebKit's window, not the browser's, so the conversion goes through both windows.
+    private func convert(_ point: CGPoint, from source: UIView, to target: UIView) -> CGPoint {
+        guard let sourceWindow = source.window, let targetWindow = target.window, sourceWindow !== targetWindow
+        else { return source.convert(point, to: target) }
+        let inSource = source.convert(point, to: sourceWindow)
+        let inTarget = sourceWindow.convert(inSource, to: targetWindow)
+        return targetWindow.convert(inTarget, to: target)
     }
 
     /// Asks the page whether the pointer is over something clickable. Never blocks: the answer
@@ -1237,7 +1259,7 @@ final class BrowserViewController: UIViewController {
     private func screenPoint(forPage page: CGPoint, in webView: BrowserWebView) -> CGPoint {
         let scrollView = webView.scrollView
         let scale = scrollView.zoomScale.isFinite && scrollView.zoomScale > 0 ? scrollView.zoomScale : 1
-        return scrollView.convert(CGPoint(x: page.x * scale, y: page.y * scale), to: view)
+        return convert(CGPoint(x: page.x * scale, y: page.y * scale), from: scrollView, to: view)
     }
 
     /// Asks the page for the clickable boxes around the resting pointer and eases it onto the
@@ -1866,6 +1888,9 @@ final class BrowserViewController: UIViewController {
             Diagnostics.log(.video, "Play Video skipped: the tab changed or something is on screen")
             return
         }
+        // With element full screen the page's own request also made the page full screen; the
+        // player opens over it and ends it on closing. What the player cannot open stays there.
+        let pageGoesFullscreen = trigger == .pageFullScreen && tab.webView?.hasElementFullscreen == true
         let url: URL
         switch StreamCapture.source(for: video, captured: tab.streams.preferred) {
         case .video(let playable):
@@ -1876,7 +1901,7 @@ final class BrowserViewController: UIViewController {
             url = stream.url
             Diagnostics.log(.video, "Playing the \(stream.kind.rawValue) the page loaded; its video has no address")
         case .inPage:
-            guard let video else { return }
+            guard let video, !pageGoesFullscreen else { return }
             // A blob: source exists only inside the page, so the page's own video is enlarged
             // instead (after Nebula's CSS full-screen fallback). A frame from another origin
             // cannot enlarge itself on the page, so only its button's request is refused there.
@@ -1897,6 +1922,7 @@ final class BrowserViewController: UIViewController {
             // A video that failed to load, or has not chosen a source yet, has nothing to play.
             Diagnostics.log(
                 .video, "No source the player can open (\(video.flatMap { URL(string: $0.src)?.scheme } ?? "empty"))")
+            if pageGoesFullscreen { return }
             toast.show(String(localized: "This video has no source the player can open"), duration: 2.4)
             return
         }
@@ -1954,6 +1980,7 @@ final class BrowserViewController: UIViewController {
         player.onFinish = { [weak self, weak tab] ending in
             self?.nativePlayer = nil
             self?.updateMedia()
+            if pageGoesFullscreen { tab?.webView?.exitFullscreen() }
             if let resumeKey { Self.rememberPosition(ending, forKey: resumeKey, page: pageURL, title: title) }
             guard let tab, let video else { return }
             let rate = PlaybackSpeed.handbackRate(selected: ending.rate, started: source.rate)
@@ -2207,6 +2234,56 @@ extension BrowserViewController: BrowserTabDelegate {
     func tabMediaDidChange(_ tab: BrowserTab) {
         guard tab === currentTab else { return }
         updateMedia()
+    }
+
+    /// A page's element went full screen, or came back. WebKit shows it in a window of its own,
+    /// over the browser's, and that window would take the remote: the browser's window goes over
+    /// it, clear, so the pointer, Menu and the menu work as on any page. A tab in the background
+    /// gets no full screen.
+    func tabFullscreenDidChange(_ tab: BrowserTab) {
+        guard tab === currentTab else {
+            tab.webView?.exitFullscreen()
+            return
+        }
+        followPageFullscreen()
+    }
+
+    /// While the page is full screen, other windows may become key after the browser's took it
+    /// back: WebKit's own when its animation ends, and a window WebKit adds over it when the
+    /// full-screen element holds a video (simulator, tvOS 27.2). The key window gets the remote's
+    /// presses, so a Menu press there left the app. Take it back.
+    private func keepWindowOverPageFullscreen() {
+        guard let window = view.window ?? topController.view.window, !window.isKeyWindow else { return }
+        window.makeKey()
+        UIFocusSystem.focusSystem(for: window)?.requestFocusUpdate(to: topController)
+    }
+
+    private func followPageFullscreen() {
+        // A screen presented full screen (the native player) takes the browser's view out of the
+        // window; the presented one is still in it.
+        guard let window = view.window ?? topController.view.window else { return }
+        let webView = currentTab?.webView
+        let state = webView?.fullscreenState ?? 0
+        if state != 0, let pageWindow = webView?.pageView.window, pageWindow !== window {
+            guard !isOverPageFullscreen || window.windowLevel <= pageWindow.windowLevel else { return }
+            isOverPageFullscreen = true
+            window.windowLevel = pageWindow.windowLevel + 1
+            view.backgroundColor = .clear
+            // WebKit leaves a snapshot of the page where the web view was; it would hide the
+            // full-screen element underneath.
+            webContainer.isHidden = true
+            window.makeKeyAndVisible()
+            // WebKit's window took focus for its close button; bring it back to the screen on top.
+            UIFocusSystem.focusSystem(for: window)?.requestFocusUpdate(to: topController)
+            hoverNeedsCheck = true
+        } else if state == 0, isOverPageFullscreen {
+            isOverPageFullscreen = false
+            window.windowLevel = .normal
+            view.backgroundColor = .black
+            webContainer.isHidden = false
+            window.makeKeyAndVisible()
+            hoverNeedsCheck = true
+        }
     }
 
     /// A `.user.js`, `.crx` or `.xpi` address opened in a tab: the install sheet, one at a time. A page that sends

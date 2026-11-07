@@ -311,10 +311,8 @@ enum PageScripts {
             Object.defineProperty(proto, 'webkitSupportsFullscreen', {get: function() { return true; }, configurable: true});
             Object.defineProperty(proto, 'webkitDisplayingFullscreen', {get: function() { return !!this.__wbNative; }, configurable: true});
           } catch (err) {}
-          // Element full screen is off in tvOS WebKit (requestFullscreen is undefined), so players
-          // hide their full-screen button or fail. Each request goes to the native player, with
-          // the video it means (`PageFunctions.fullscreenVideo`); the page never enters full
-          // screen itself, so fullscreenElement stays null and no fullscreenchange fires.
+          // A full-screen request also opens the native player, with the video it means
+          // (`PageFunctions.fullscreenVideo`).
           var fullscreenVideo = \#(PageFunctions.fullscreenVideo), lastDown = null;
           ['pointerdown', 'mousedown'].forEach(function(type) {
             document.addEventListener(type, function(e) { lastDown = e.target; }, true);
@@ -325,13 +323,34 @@ enum PageScripts {
             return !!v;
           }
           var ep = window.Element && Element.prototype, dp = window.Document && Document.prototype;
-          if (ep) {
+          var realRequest = ep && ep.requestFullscreen, realWebkitRequest = ep && ep.webkitRequestFullscreen;
+          if (ep && realRequest) {
+            // With element full screen on, the element really goes full screen (WebKit's own
+            // window), so the page gets fullscreenchange and fullscreenElement like anywhere. When
+            // it holds a video, the native player opens over it too, and the browser ends the
+            // full screen when the player closes.
+            ep.requestFullscreen = function() {
+              var done = realRequest.apply(this, arguments);
+              requestFull(this);
+              return done;
+            };
+            if (realWebkitRequest) {
+              ep.webkitRequestFullscreen = ep.webkitRequestFullScreen = function() {
+                var done = realWebkitRequest.apply(this, arguments);
+                requestFull(this);
+                return done;
+              };
+            }
+          } else if (ep) {
+            // Element full screen is off (a WebKit without the preference): requestFullscreen
+            // would be undefined and players hide their button or fail. Each request goes to the
+            // native player alone; fullscreenElement stays null and no fullscreenchange fires.
             ep.requestFullscreen = function() {
               return requestFull(this) ? Promise.resolve() : Promise.reject(new TypeError('No video to show full screen'));
             };
             ep.webkitRequestFullscreen = ep.webkitRequestFullScreen = function() { requestFull(this); };
           }
-          if (dp) {
+          if (dp && !realRequest) {
             try {
               ['fullscreenEnabled', 'webkitFullscreenEnabled'].forEach(function(name) {
                 Object.defineProperty(dp, name, {get: function() { return true; }, configurable: true});

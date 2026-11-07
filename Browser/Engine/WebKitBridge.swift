@@ -105,6 +105,14 @@ enum WebKitRuntime {
         .init(
             className: "WKWebsiteDataRecord", proto: WebKitWebsiteDataRecord.self, isRequired: false,
             feature: "clearing one site's data"),
+        .init(
+            className: "WKWebViewConfiguration", proto: WebKitConfigurationPreferences.self, isRequired: false,
+            feature: "page full screen"),
+        .init(
+            className: "WKPreferences", proto: WebKitElementFullscreen.self, isRequired: false,
+            feature: "page full screen"),
+        .init(
+            className: "WKWebView", proto: WebKitWebViewFullscreen.self, isRequired: false, feature: "page full screen"),
     ]
 
     /// The path that loaded WebKit, or nil when the class was already present or nothing loaded.
@@ -253,6 +261,14 @@ enum WebKitRuntime {
         websiteDataStore != nil && passes("WKWebsiteDataStore", WebKitWebsiteDataRecords.self)
             && passes("WKWebsiteDataRecord", WebKitWebsiteDataRecord.self)
     }
+
+    /// Whether a page can make an element full screen (`requestFullscreen`) in WebKit's own
+    /// full-screen window, and the browser can watch and end it.
+    static var canShowElementFullscreen: Bool {
+        passes("WKWebViewConfiguration", WebKitConfigurationPreferences.self)
+            && passes("WKPreferences", WebKitElementFullscreen.self)
+            && passes("WKWebView", WebKitWebViewFullscreen.self)
+    }
 }
 
 // MARK: - Classes we call
@@ -312,6 +328,28 @@ enum WebKitRuntime {
     @objc(allowsInlineMediaPlayback) var allowsInlineMediaPlayback: Bool { get set }
     /// `WKAudiovisualMediaTypes`; 0 is `WKAudiovisualMediaTypeNone`.
     @objc(mediaTypesRequiringUserActionForPlayback) var mediaTypesRequiringUserActionForPlayback: UInt { get set }
+}
+
+/// `WKWebViewConfiguration`'s preferences (WKWebViewConfiguration.h), checked on their own.
+@objc protocol WebKitConfigurationPreferences: NSObjectProtocol {
+    @objc(preferences) var preferences: WebKitElementFullscreen { get }
+}
+
+/// `WKPreferences`' element full screen (WKPreferences.h; the one WebKit entry whose header names
+/// tvOS, 17.0). Off by default: `requestFullscreen` is then undefined in pages.
+@objc protocol WebKitElementFullscreen: NSObjectProtocol {
+    @objc(isElementFullscreenEnabled) func isElementFullscreenEnabled() -> Bool
+    @objc(setElementFullscreenEnabled:) func setElementFullscreenEnabled(_ enabled: Bool)
+}
+
+/// `WKWebView`'s full-screen state (iOS 16) and the call that ends every full screen and Picture
+/// in Picture of the page (iOS 15), checked on their own: without them a page gets no full screen.
+@objc protocol WebKitWebViewFullscreen: NSObjectProtocol {
+    /// `WKFullscreenState`: 0 not in full screen, 1 entering, 2 in full screen, 3 exiting.
+    /// Key-value observable.
+    @objc(fullscreenState) var fullscreenState: Int { get }
+    @objc(closeAllMediaPresentationsWithCompletionHandler:)
+    func closeAllMediaPresentations(completionHandler: (() -> Void)?)
 }
 
 /// `WKUserContentController` (WKUserContentController.h).
