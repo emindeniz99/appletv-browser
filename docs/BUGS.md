@@ -77,9 +77,17 @@ was not broken; the test page was out of date.
   script could pick another simulator's app. The script now keeps only
   the port that accepts its own token, and closes the simulator app when
   it ends.
-- One run in eight after the merge of `7a8b67e` still failed both checks
-  differently: the field click landed in quadrant A, as if the pointer
-  had not moved down. It did not repeat in seven later runs; watch for it.
+- `57bc5c4`: on the Apple TV the script opened its pages in the owner's
+  tab on screen. It now works in a tab of its own, closes it, and checks
+  that the tab list is the one it found. `7d7b425`: a relaunch that serves
+  nothing is a failed check, not a crash; one device run hit it once, and
+  three probe relaunches and the next run answered within 2 s.
+- On the Apple TV (branch at `a916c8a`, 2026-11-07): 34 of 34. Main was
+  installed again afterwards.
+- One simulator run in eight after the merge of `7a8b67e` still failed
+  both checks in another way: the field click landed in quadrant A, as if
+  the pointer had not moved down. It did not repeat in the next ten runs;
+  watch for it.
 
 ### The pointer glided on after quick taps on the clickpad's edge (2026-11-07)
 
