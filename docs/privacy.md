@@ -31,6 +31,7 @@ WebKit ships them; we have not measured what they send on tvOS.
 | --- | --- | --- |
 | Cookies, cache, local storage, IndexedDB of normal tabs | WebKit's persistent store: cookies in `Library/Cookies`, site storage in `Library/WebKit`, the HTTP cache in `Caches/<bundle id>/WebKit` ([`storage.md`](storage.md)) | Clear Cookies & Website Data |
 | A copy of the persistent cookies of normal tabs | the Keychain, this device only, at most 256 KB ([`storage.md`](storage.md#keychain-copy-of-the-cookies)) | Clear Cookies & Website Data |
+| A log of engine, page and video failures and launches; pages as scheme, host and path, private tabs as "(private tab)" | `Caches/Diagnostics`, at most 256 KB ([`storage.md`](storage.md#diagnostics-log)) | Clear Log in Settings > About; tvOS may empty Caches |
 | Site icons | `Caches/Favicons`, one PNG per site, hashed file names, at most 200 | Clear Cookies & Website Data |
 | History, bookmarks, settings, per-site zoom, saved tabs | `UserDefaults`, history and saved tabs kept to a size budget | Clear History; Reset Everything keeps bookmarks |
 | Top Shelf tiles | the app group folder (unused until Top Shelf has an App ID) | removing the favourite |

@@ -15,6 +15,8 @@ struct SettingsView: View {
 
     @State private var status: String?
     @State private var confirmClearAll = false
+    /// Bytes in the diagnostics log; nil until measured.
+    @State private var logBytes: Int?
 
     private let speeds: [(String, Double)] = [("Slow", 1.0), ("Normal", 1.6), ("Fast", 2.2), ("Very Fast", 3.0)]
     private let zooms: [Double] = [0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0]
@@ -114,7 +116,7 @@ struct SettingsView: View {
                     if let status { Text(status).foregroundStyle(.green) }
                 }
 
-                Section("About") {
+                Section {
                     LabeledContent("Version", value: Self.version)
                     LabeledContent(
                         "Engine", value: BrowserWebView.isEngineAvailable ? "WebKit (Safari)" : "Unavailable")
@@ -123,9 +125,26 @@ struct SettingsView: View {
                         value: ContentBlocker.isSupported
                             ? "\(ContentRuleList.blockedDomains.count)"
                             : String(localized: "Not supported on this tvOS"))
+                    LabeledContent(
+                        "Diagnostics Log",
+                        value: logBytes.map { $0.formatted(.byteCount(style: .file)) }
+                            ?? String(localized: "Measuring…"))
+                    Button("Clear Log") {
+                        Task {
+                            await Diagnostics.clear()
+                            logBytes = await Diagnostics.size()
+                        }
+                    }
+                } header: {
+                    Text("About")
+                } footer: {
+                    Text(
+                        "Engine, page and video failures, kept on this Apple TV to help find problems. No private tab pages."
+                    )
                 }
             }
             .navigationTitle("Settings")
+            .task { logBytes = await Diagnostics.size() }
         }
     }
 

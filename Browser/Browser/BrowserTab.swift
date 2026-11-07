@@ -99,7 +99,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                 isPrivate
                 ? String(localized: "Private tabs aren't available on this version of tvOS.")
                 : String(localized: "The web engine couldn't start.")
-            if lastError != message { lastError = message }
+            if lastError != message {
+                lastError = message
+                Diagnostics.log(
+                    .engine, isPrivate ? "No non-persistent store for a private tab" : "Web view not created")
+            }
             return nil
         }
         view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -398,6 +402,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         let nsError = error as NSError
         // Cancellations happen constantly (redirects, blocked trackers, user stops).
         guard !LoadError.isSilent(domain: nsError.domain, code: nsError.code) else { return }
+        Diagnostics.log(
+            .navigation,
+            "Load failed on \(DiagnosticsLog.page(webView.url ?? url, isPrivate: isPrivate)): \(nsError.domain) \(nsError.code)"
+        )
         lastError = nsError.localizedDescription
         delegate?.tabDidUpdate(self)
     }

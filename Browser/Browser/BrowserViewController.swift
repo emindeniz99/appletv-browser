@@ -211,6 +211,7 @@ final class BrowserViewController: UIViewController {
 
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
+        Diagnostics.log(.memory, "Memory warning with \(tabManager.tabs.count) tabs; background tabs suspended")
         for tab in tabManager.tabs where tab !== currentTab { tab.suspend() }
         URLCache.shared.removeAllCachedResponses()
     }
@@ -1019,6 +1020,7 @@ final class BrowserViewController: UIViewController {
             return
         case .unavailable:
             // A video that failed to load, or has not chosen a source yet, has nothing to play.
+            Diagnostics.log(.video, "No source the player can open (\(URL(string: video.src)?.scheme ?? "empty"))")
             toast.show("This video has no source the player can open", duration: 2.4)
             return
         }
@@ -1074,6 +1076,7 @@ final class BrowserViewController: UIViewController {
     }
 
     private func presentEngineUnavailableAlert() {
+        Diagnostics.log(.engine, "Web engine unavailable: WKWebView not found")
         let alert = UIAlertController(
             title: "Web Engine Unavailable",
             message:

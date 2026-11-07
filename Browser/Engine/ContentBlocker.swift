@@ -46,7 +46,7 @@ enum ContentBlocker {
         storeClass.defaultStore().compileContentRuleList(
             forIdentifier: identifier, encodedContentRuleList: ContentRuleList.json()
         ) { list, error in
-            if let error { print("ContentBlocker: compiling the block list failed: \(error)") }
+            if let error { Diagnostics.log(.engine, "Compiling the block list failed: \(error.localizedDescription)") }
             guard let list else { return }
             ruleList = list
             NotificationCenter.default.post(name: .contentBlockerDidChange, object: nil)

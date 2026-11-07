@@ -344,6 +344,8 @@ final class BrowserWebView: UIView {
 
         /// The page's process died (often memory on Apple TV); reload rather than leave it blank.
         func webViewWebContentProcessDidTerminate(_ webView: WebKitWebView) {
+            let page = DiagnosticsLog.page(webView.url, isPrivate: owner?.isPrivate ?? true)
+            Diagnostics.log(.engine, "Web content process ended on \(page); reloading")
             webView.reload()
         }
 

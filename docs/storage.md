@@ -19,6 +19,7 @@ after signing in to a local test site that sets a 30-day cookie and writes
 | WebKit's HTTP cache, Cache API, HTTP/3 hints | `Library/Caches/<bundle id>/WebKit/` (`NetworkCache`, `CacheStorage`, `AlternativeServices`) | yes |
 | WebKit's shader cache | `Library/Caches/com.apple.WebKit.GPU/` | yes |
 | Site icons | `Library/Caches/Favicons/` | yes |
+| Diagnostics log | `Library/Caches/Diagnostics/wb.log` and `wb.1.log`, at most 128 KB each | yes |
 | Media and network scratch files | `tmp/` | yes |
 | Settings, bookmarks, history, per-site zoom, saved tabs | `Library/Preferences/<bundle id>.plist` (`UserDefaults`) | no |
 | Tab snapshots | memory only | n/a |
@@ -95,6 +96,30 @@ Measured plist sizes:
 | Fresh install, a few visits | 1.9 KB | same |
 | 400 history entries with typical URLs, 40 bookmarks, 24 tabs | 172 KB | same (all kept) |
 | 400 history entries with long search URLs, 40 bookmarks, 24 tabs, one with a 10 KB URL | 395 KB | 209 KB (322 entries, 23 tabs) |
+
+## Diagnostics log
+
+`Diagnostics` (`Browser/Store/Diagnostics.swift`, rules in `DiagnosticsLog`
+in BrowserCore) appends one line per event: a marker at every launch
+(version, tvOS version, the WebKit path that loaded), a web view that could
+not be made, a web content process that ended, a page load that failed, a
+block list that did not compile, a native player or subtitle failure, a
+video with no playable source, a memory warning and Keychain backup
+problems. A page is written as scheme, host and path only; a private tab's
+page is written as "(private tab)". Past 128 KB the file becomes `wb.1.log`
+and a new one starts, so the log never takes more than 256 KB. Settings >
+About shows its size and has Clear Log.
+
+Read it from the Apple TV with the TV paired to the Mac:
+
+```bash
+xcrun devicectl device copy from --device <apple-tv-udid> \
+  --domain-type appDataContainer --domain-identifier local.appletvbrowser \
+  --source Library/Caches/Diagnostics --destination ./wb-diagnostics
+```
+
+In the simulator the same folder is under
+`$(xcrun simctl get_app_container <sim-udid> local.appletvbrowser data)`.
 
 ## iCloud and Top Shelf
 

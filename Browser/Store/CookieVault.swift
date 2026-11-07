@@ -15,7 +15,6 @@
 import BrowserCore
 import Foundation
 import Security
-import os
 
 enum CookieVault {
 
@@ -26,7 +25,6 @@ enum CookieVault {
     /// A launch waits at most this long for WebKit before loading pages anyway.
     private static let restoreTimeout: Duration = .seconds(3)
 
-    private static let log = Logger(subsystem: "local.appletvbrowser", category: "cookies")
     private static var pendingBackup: Task<Void, Never>?
     /// Bumped by `deleteBackup`, so a backup that read the cookies before data was cleared
     /// never writes them back.
@@ -54,7 +52,7 @@ enum CookieVault {
         let chunks = readChunks()
         lastWritten = chunks
         guard let backup = CookieBackup.cookies(fromChunks: chunks) else {
-            log.error("Cookie backup unreadable (\(chunks.count) items); nothing restored")
+            Diagnostics.log(.storage, "Cookie backup unreadable (\(chunks.count) items); nothing restored")
             return
         }
         guard !backup.isEmpty else { return }
@@ -67,7 +65,7 @@ enum CookieVault {
             }
         }
         if !missing.isEmpty {
-            log.notice("Restored \(missing.count) of \(backup.count) backed-up cookies")
+            Diagnostics.log(.storage, "Restored \(missing.count) of \(backup.count) backed-up cookies")
         }
     }
 
@@ -95,7 +93,7 @@ enum CookieVault {
         if writeChunks(chunks) {
             lastWritten = chunks
         } else {
-            log.error("Cookie backup could not be written to the Keychain")
+            Diagnostics.log(.storage, "Cookie backup could not be written to the Keychain")
         }
     }
 

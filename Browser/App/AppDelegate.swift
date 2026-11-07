@@ -14,6 +14,10 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     ) -> Bool {
         let settings = BrowserSettings.shared
 
+        let engine =
+            WebKitRuntime.isAvailable ? "WebKit from \(WebKitRuntime.loadedPath ?? "the process")" : "no WebKit"
+        Diagnostics.log(.launch, "Launch \(SettingsView.version), tvOS \(UIDevice.current.systemVersion), \(engine)")
+
         ContentBlocker.prepare(enabled: settings.blockAds)
         TopShelfPublisher.shared.start(library: LibraryStore.shared)
         // The window and URL opening live in SceneDelegate.

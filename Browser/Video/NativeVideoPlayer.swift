@@ -100,6 +100,10 @@ final class NativeVideoPlayer: NSObject {
         let autoplays = source.autoplays
         statusObservation = item.observe(\.status) { [weak self] item, _ in
             Task { @MainActor in
+                if item.status == .failed, let error = item.error as NSError? {
+                    Diagnostics.log(
+                        .video, "Native player failed: \(error.domain) \(error.code) \(error.localizedDescription)")
+                }
                 guard let self, item.status == .readyToPlay, self.statusObservation != nil else { return }
                 self.statusObservation = nil
                 self.startPlayback(at: start, autoplays: autoplays)
@@ -201,7 +205,10 @@ extension NativeVideoPlayer {
                 guard let self, !Task.isCancelled else { return }
                 // An unreadable file leaves an empty timeline, so it is not fetched again.
                 self.subtitles[index].cues = SubtitleTimeline(cues: cues ?? [])
-                if cues == nil { self.flash(String(localized: "Subtitles could not be loaded")) }
+                if cues == nil {
+                    Diagnostics.log(.video, "A subtitle file could not be loaded")
+                    self.flash(String(localized: "Subtitles could not be loaded"))
+                }
                 self.showSubtitles(at: self.player.currentTime().seconds)
             }
         }
