@@ -22,6 +22,8 @@ protocol BrowserTabDelegate: AnyObject {
         answer: OnceReply<JavaScriptDialog.Answer>)
     /// The page's full-screen button asked to play `video`, which sits in `frame`.
     func tab(_ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo)
+    /// The address the user typed as `text` could not be reached; offer a search for it instead.
+    func tab(_ tab: BrowserTab, offersSearchFor text: String)
     /// Something the user should know about the tab's page, for a toast.
     func tab(_ tab: BrowserTab, showsNotice message: String)
     /// The page's audio or video started, stopped or moved (`media`).
@@ -78,6 +80,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// HTTPS first: the http address to try when the https load of a host typed without a scheme
     /// cannot connect (`URLResolver.resolve`). Kept until that load commits or the user goes on.
     @ObservationIgnored private var httpFallback: URL?
+    /// What the user typed for the load in progress, to offer a search when its host cannot be
+    /// found (`URLResolver.searchOffer`). Kept until a page commits or another load starts.
+    @ObservationIgnored private var typedInput: String?
     /// What the page's audio and video are doing, from the media state script, in memory only.
     @ObservationIgnored private(set) var media = PageMediaSession()
     /// The frame each media report came from, by its document token, to send commands back.
@@ -222,6 +227,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         let url = TrackingParameterRemoval.cleaned(url)
         if scrollRestore?.belongs(to: url) != true { scrollRestore = nil }
         httpFallback = nil
+        typedInput = nil
         lastError = nil
         isPageStopped = false
         isReaderActive = false
@@ -241,6 +247,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         let resolution = URLResolver.resolve(input, engine: settings.searchEngine)
         load(resolution.url)
         httpFallback = resolution.httpFallback
+        typedInput = input
     }
 
     func goBack() {
@@ -606,7 +613,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                 .navigation,
                 "HTTPS failed on \(DiagnosticsLog.page(plain, isPrivate: isPrivate)) (\(nsError.code)); opened over http"
             )
+            let typed = typedInput
             load(plain)
+            typedInput = typed
             delegate?.tab(
                 self,
                 showsNotice: String(
@@ -617,6 +626,16 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             .navigation,
             "Load failed on \(DiagnosticsLog.page(webView.url ?? url, isPrivate: isPrivate)): \(nsError.domain) \(nsError.code)"
         )
+        if let typed = typedInput,
+            let text = URLResolver.searchOffer(
+                for: typed, engine: settings.searchEngine, errorDomain: nsError.domain, code: nsError.code),
+            delegate?.tabIsShown(self) == true
+        {
+            typedInput = nil
+            delegate?.tab(self, offersSearchFor: text)
+            return
+        }
+        typedInput = nil
         lastError = nsError.localizedDescription
         delegate?.tabDidUpdate(self)
     }
@@ -720,6 +739,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// A new document: what the old one loaded no longer belongs to the tab.
     func webViewDidCommitLoad(_ webView: BrowserWebView) {
         httpFallback = nil
+        typedInput = nil
         media.clear()
         mediaFrames = [:]
         delegate?.tabMediaDidChange(self)

@@ -136,6 +136,37 @@ import Testing
         #expect(a.normalizedForComparison != other.normalizedForComparison)
     }
 
+    /// Words that look like hosts ("node.js", "tv.show") open as addresses and fail. The user
+    /// should be offered a search for exactly what they typed, but only when the host is missing
+    /// or unreachable: a page that loaded with an error, or a search that failed, gets no offer.
+    @Test("A typed address whose host cannot be found or reached offers a search for the typed text")
+    func searchOffer() {
+        let engine = SearchEngine.default
+        let notFound = NSURLErrorCannotFindHost
+        #expect(
+            URLResolver.searchOffer(for: " node.js ", engine: engine, errorDomain: NSURLErrorDomain, code: notFound)
+                == "node.js")
+        #expect(
+            URLResolver.searchOffer(
+                for: "http://intranet.example/x", engine: engine, errorDomain: NSURLErrorDomain,
+                code: NSURLErrorCannotConnectToHost) == "http://intranet.example/x")
+        #expect(
+            URLResolver.searchOffer(
+                for: "example.com", engine: engine, errorDomain: NSURLErrorDomain,
+                code: NSURLErrorServerCertificateUntrusted) == nil, "a TLS failure is not a missing site")
+        #expect(
+            URLResolver.searchOffer(
+                for: "example.com", engine: engine, errorDomain: NSURLErrorDomain,
+                code: NSURLErrorNotConnectedToInternet)
+                == nil, "offline, a search fails too")
+        #expect(
+            URLResolver.searchOffer(for: "cheap flights", engine: engine, errorDomain: NSURLErrorDomain, code: notFound)
+                == nil, "it was a search already")
+        #expect(
+            URLResolver.searchOffer(for: "node.js", engine: engine, errorDomain: "WebKitErrorDomain", code: notFound)
+                == nil)
+    }
+
     /// The decoded query items, so a test reads what the search engine will receive.
     private func query(of url: URL) throws -> [String: String] {
         let items = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)

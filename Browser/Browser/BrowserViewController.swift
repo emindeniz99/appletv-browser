@@ -1921,6 +1921,27 @@ extension BrowserViewController: BrowserTabDelegate {
             isNativePlayerShown: nativePlayer != nil)
     }
 
+    /// A typed address whose host could not be found: offer to search for the text instead, with
+    /// the search engine from Settings.
+    func tab(_ tab: BrowserTab, offersSearchFor text: String) {
+        let failed = String(localized: "“\(text)” could not be reached.")
+        guard tab === currentTab, !isStartPageVisible, presentedViewController == nil, view.window != nil else {
+            toast.show(failed, duration: 3)
+            return
+        }
+        let engine = settings.searchEngine
+        let alert = UIAlertController(
+            title: String(localized: "Search for “\(text)” instead?"), message: failed, preferredStyle: .alert)
+        let search = UIAlertAction(title: String(localized: "Search \(engine.name)"), style: .default) {
+            [weak tab] _ in
+            tab?.load(engine.searchURL(for: text))
+        }
+        alert.addAction(search)
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        alert.preferredAction = search
+        present(alert, animated: true)
+    }
+
     func tab(_ tab: BrowserTab, showsNotice message: String) {
         guard tab === currentTab else { return }
         toast.show(message, duration: 3)
