@@ -666,7 +666,10 @@ Apple TV and pushed before the next starts. Open bugs in
      or Swift executor report. The simulator's own screen saver
      (`IdleScreen`) crashed four times and `intelligencetasksd` once; both
      are system processes. BrowserCore's 641 tests pass under
-     `--sanitize=thread`.
+     `--sanitize=thread`. Under Address Sanitizer (main at `8876660`): a
+     7-minute monkey in two runs with no report, `FocusTransitions` 21 of
+     21, and the package tests with one timing failure
+     (`DeadlineTests`: a 1 s limit measured 1.3 s on a loaded Mac).
    - Crash reports collected automatically: a script that pulls the TV's
      `.ips` files with devicectl after every device run and turns them into
      a readable stack, and a crash marker at launch that writes the previous
