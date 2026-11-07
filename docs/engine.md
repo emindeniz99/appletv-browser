@@ -60,7 +60,12 @@ Only a class that passes adopts its protocol.
   extensions), the configuration's `preferences`, `WKPreferences`'
   element full screen and `WKWebView`'s `fullscreenState` and
   `closeAllMediaPresentationsWithCompletionHandler:` (no page full
-  screen: full-screen requests go to the native player alone, as before).
+  screen: full-screen requests go to the native player alone, as before),
+  `WKContentWorldConfiguration` and `+[WKContentWorld
+  worldWithConfiguration:]` (tvOS 27; the pointer stops at closed shadow
+  roots), `WKWebView.interactionState` (tabs come back without Back and
+  Forward) and its `fetchDataOfTypes:` and `restoreData:` (tvOS 26; no
+  session storage after a relaunch).
 - Optional protocol members (`pauseAllMediaPlaybackWithCompletionHandler:`,
   per-frame `evaluateJavaScript`, `setWebsiteDataStore:`,
   `nonPersistentDataStore`, `defaultClientWorld`, `worldWithName:`) are not
@@ -178,8 +183,10 @@ WebKit's default client world through
 the page's DOM but not its JavaScript, so a page cannot replace
 `JSON.stringify` to forge the click's answer or plant the field the fill
 writes into. A WebKit without content worlds runs them in the page world.
-The hover test, Find, zoom, Dark Pages and the video scripts stay in the
-page world.
+On tvOS 27 they, the hover test and Snap to Links run in the pointer world
+instead, which shares the page's DOM the same way and reaches closed shadow
+roots ([What the pointer reaches](#what-the-pointer-reaches)). Find, zoom,
+Dark Pages and the video scripts stay in the page world.
 
 The display link asks the page what is under the pointer at most about 8 times
 a second, and only after the previous answer came back. An answer for a tab
@@ -262,8 +269,31 @@ frame's box, border and padding and divides by the frame's scale. With the
 browser's page zoom (CSS `zoom` on the root) the parent's boxes are zoomed
 while the frame's document keeps its own pixels; on the TV at 200% a frame's
 box was 1864 wide for an `innerWidth` of 900 plus 32 of border and padding.
-A frame from another origin, and a closed shadow root, stop the walk at the
-frame or host. After Nebula's `resolvedElementScriptForPoint`.
+A frame from another origin stops the walk at the frame. After Nebula's
+`resolvedElementScriptForPoint`.
+
+Closed shadow roots: on tvOS 27 the pointer scripts (the hover test, Snap
+to Links, the click and the fill, select and Send Enter scripts that act on
+what it found, and Drag mode) run in a content world made with
+`WKContentWorldConfiguration.allowAccessingClosedShadowRoots`
+(`WebKitRuntime.pointerWorld`, made once with `+[WKContentWorld
+worldWithConfiguration:]`). There `shadowRoot` answers for a closed root
+too, so the walk goes on inside it. The world shares only the page's DOM,
+like the client world. It also exposes the user agent's own roots inside
+`<input>`, `<textarea>`, `<video>` and the like, which are no target: a
+click on a field there opened no keyboard. So `deepElement` enters only a
+host a page may give a root (a custom element, or an element
+`attachShadow` accepts). Both classes are iOS and tvOS 27 API and the
+floor is tvOS 26, so they are an optional bridge part; without them the
+hover test and Snap to Links run in the page world and the rest in the
+client world, as before, and a closed root stops the walk at its host.
+
+In the simulator (tvOS 27.2, 2026-11-07), on `/shadow`: the pointer turned
+blue over the button inside the closed root, Snap to Links moved onto it,
+and a click reached it (`shadow=closed-click`); the field inside the closed
+root opened the keyboard prompt and the fill reached it
+(`shadow=closed-input`; the typed text was lost to the simulator keyboard,
+so the value was empty).
 
 ### Clicks
 

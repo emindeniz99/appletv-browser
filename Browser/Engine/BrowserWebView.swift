@@ -578,6 +578,34 @@ final class BrowserWebView: UIView {
         }
     }
 
+    /// Where a pointer script runs on a WebKit without `WebKitRuntime.pointerWorld`.
+    enum PointerFallback {
+        /// The page's world (the hover test and Snap to Links ran there).
+        case page
+        /// WebKit's default client world (the click and what acts on the clicked field).
+        case client
+    }
+
+    /// Runs a pointer script in the main frame in `WebKitRuntime.pointerWorld`, which reaches
+    /// closed shadow roots and, like the client world, shares only the page's DOM. Without it the
+    /// script runs where `fallback` says, as before.
+    func evaluatePointer(_ script: String, fallback: PointerFallback) async -> String? {
+        guard let world = WebKitRuntime.pointerWorld,
+            let evaluateInFrame = engine.evaluateJavaScript(_:in:in:completionHandler:)
+        else { return fallback == .page ? await evaluate(script) : await evaluateIsolated(script) }
+        return await withCheckedContinuation { continuation in
+            evaluateInFrame(script, nil, world) { result, _ in
+                let text: String? =
+                    switch result {
+                    case let string as String: string
+                    case let number as NSNumber: number.stringValue
+                    default: nil
+                    }
+                continuation.resume(returning: text)
+            }
+        }
+    }
+
     /// Runs `script` in `frame` (nil for the main frame) in WebKit's default client world, as
     /// `evaluateIsolated(_:)` does: the world the client scripts live in. A frame that has gone
     /// away, or a WebKit without content worlds, gives nil.

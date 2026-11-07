@@ -508,6 +508,17 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         Task { await evaluateIsolated(script) }
     }
 
+    /// Runs a pointer script (`BrowserWebView.evaluatePointer`): where closed shadow roots are
+    /// reachable, else where `fallback` says.
+    func evaluatePointer(_ script: String, fallback: BrowserWebView.PointerFallback) async -> String? {
+        await webView?.evaluatePointer(script, fallback: fallback)
+    }
+
+    /// Runs a pointer script that used the client world, without waiting for its result.
+    func runPointer(_ script: String) {
+        Task { await evaluatePointer(script, fallback: .client) }
+    }
+
     func captureSnapshot() {
         guard let webView, url != nil else { return }
         Task {

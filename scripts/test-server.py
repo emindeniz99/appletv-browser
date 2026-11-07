@@ -76,6 +76,7 @@ def index(handler, query):
             ("/frame-video", "Video in a same-origin frame"),
             ("/blob-video", "Video from a blob: URL"),
             ("/fullscreen", "Custom players whose button and double click call requestFullscreen on a container"),
+            ("/shadow", "A button and a field in an open shadow root and in a closed one"),
             ("/session-storage", "Counts visits in sessionStorage and moves on to /find (tab history after a relaunch)"),
             ("/page-fullscreen", "A box without a video that goes full screen, with a button to click inside it"),
             ("/multi-video", "Several videos: a large paused one, a muted looping preview, a smaller one with a control bar"),
@@ -348,6 +349,35 @@ def page_fullscreen(handler, query):
         "<p>Expect: Full Screen fills the screen with the box (<code>pfs=change&amp;element=box</code>); "
         "the pointer clicks Click me there (<code>pfs=click&amp;full=true</code>); Menu, or Exit Full "
         "Screen, brings the page back (<code>element=none</code>).</p>",
+    )
+
+
+@route("/shadow")
+def shadow(handler, query):
+    # Two web components, one with an open shadow root and one with a closed one, each holding a
+    # button and a text field in the middle of the screen. Clicks and field changes go to the
+    # server log (/beacon?shadow=...), so a check needs no screenshot.
+    def component(name, mode):
+        return (
+            f"customElements.define('{name}', class extends HTMLElement {{ constructor() {{ super();"
+            f"var root = this.attachShadow({{mode: '{mode}'}}); var b = document.createElement('button');"
+            f"b.textContent = 'Button in a {mode} shadow root'; b.style.cssText = 'font-size:32px;margin:20px';"
+            f"b.onclick = function() {{ fetch('/beacon?shadow={mode}-click'); b.textContent = '{mode}: clicked'; }};"
+            f"var f = document.createElement('input'); f.placeholder = 'Field in a {mode} shadow root';"
+            f"f.style.cssText = 'font-size:28px;margin:20px';"
+            f"f.addEventListener('change', function() {{ fetch('/beacon?shadow={mode}-input&v=' + "
+            f"encodeURIComponent(f.value)); }}); root.appendChild(b); root.appendChild(f); }} }});"
+        )
+
+    return page(
+        "Shadow roots",
+        '<div style="margin:120px 0 0 500px"><open-part></open-part><br><closed-part></closed-part></div>'
+        f"<script>{component('open-part', 'open')}{component('closed-part', 'closed')}"
+        "document.addEventListener('click', function(e) { fetch('/beacon?shadow=document-click&target=' + "
+        "e.target.tagName.toLowerCase()); });</script>"
+        "<p>Expect: each button reports <code>shadow=open-click</code> or <code>closed-click</code>; a "
+        "field opens the keyboard and its text arrives as <code>closed-input</code>. On a WebKit without "
+        "closed-root access, the closed component's clicks land on its host (<code>target=closed-part</code>).</p>",
     )
 
 

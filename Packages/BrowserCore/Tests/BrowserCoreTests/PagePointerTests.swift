@@ -74,6 +74,30 @@ func runPointerScript(_ script: String) throws -> JSValue {
         #expect(try resolve(setup, x: 350, y: 350) == "inner@350,350")
     }
 
+    @Test("A field's own user agent shadow root is not entered; a page's root on a div or custom element is")
+    func userAgentShadowRootsStayClosed() throws {
+        // In the world that reaches closed shadow roots, `input.shadowRoot` answers with the
+        // field's inner text box. Taking that for the target made a click open no keyboard.
+        let field = """
+            var innerBox = element('DIV', {name: 'inner-box'});
+            var input = element('INPUT', {name: 'field', shadowRoot: makeDoc([box(innerBox, 0, 0, 100, 40)])});
+            var doc = makeDoc([box(input, 0, 0, 100, 40)]);
+            """
+        #expect(try resolve(field, x: 10, y: 10) == "field@10,10")
+        let video = """
+            var controls = element('DIV', {name: 'controls'});
+            var v = element('VIDEO', {name: 'video', shadowRoot: makeDoc([box(controls, 0, 0, 100, 40)])});
+            var doc = makeDoc([box(v, 0, 0, 100, 40)]);
+            """
+        #expect(try resolve(video, x: 10, y: 10) == "video@10,10")
+        let div = """
+            var button = element('BUTTON', {name: 'button'});
+            var host = element('DIV', {name: 'host', shadowRoot: makeDoc([box(button, 0, 0, 100, 40)])});
+            var doc = makeDoc([box(host, 0, 0, 100, 40)]);
+            """
+        #expect(try resolve(div, x: 10, y: 10) == "button@10,10")
+    }
+
     @Test("A same-origin frame is entered with the frame's offset, border and padding subtracted")
     func sameOriginFrame() throws {
         let setup = """

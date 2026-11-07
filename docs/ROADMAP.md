@@ -463,6 +463,10 @@ the TV was off for every step.
     normal tab's `interactionState` (secure-coded, per WebKit build, 64 KB
     at most) and session storage in the store
     ([`storage.md`](storage.md#tab-history)).
+  - The pointer inside closed shadow roots: hover, Snap to Links, clicks,
+    fields and Drag mode run in a world with
+    `allowAccessingClosedShadowRoots` on tvOS 27, unchanged on 26
+    ([`engine.md`](engine.md#what-the-pointer-reaches)).
 
 ## Known limits
 

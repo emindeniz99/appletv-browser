@@ -674,15 +674,15 @@ final class BrowserViewController: UIViewController {
         guard let tab = currentTab, let webView = tab.webView, !isStartPageVisible else { return }
         let point = pagePoint(for: cursor.hotspot, in: webView)
         Task {
-            let kind = await tab.evaluateIsolated(
-                PageScripts.grabStart(x: Double(point.x), y: Double(point.y), force: force))
+            let kind = await tab.evaluatePointer(
+                PageScripts.grabStart(x: Double(point.x), y: Double(point.y), force: force), fallback: .client)
             guard let kind, !kind.isEmpty else {
                 if tab === currentTab, presentedViewController == nil { otherwise() }
                 return
             }
             guard tab === currentTab, presentedViewController == nil, mode != .drag else {
                 // Too late: let go of it again.
-                tab.runIsolated(PageScripts.dragStep(x: Double(point.x), y: Double(point.y), phase: "up"))
+                tab.runPointer(PageScripts.dragStep(x: Double(point.x), y: Double(point.y), phase: "up"))
                 return
             }
             grabTab = tab
@@ -701,8 +701,8 @@ final class BrowserViewController: UIViewController {
         isDragStepInFlight = true
         let point = pagePoint(for: cursor.hotspot, in: webView)
         Task {
-            let held = await tab.evaluateIsolated(
-                PageScripts.dragStep(x: Double(point.x), y: Double(point.y), phase: "move"))
+            let held = await tab.evaluatePointer(
+                PageScripts.dragStep(x: Double(point.x), y: Double(point.y), phase: "move"), fallback: .client)
             isDragStepInFlight = false
             // The page let go (it navigated, or the element went away).
             if held != "1", mode == .drag, tab === grabTab {
@@ -722,7 +722,7 @@ final class BrowserViewController: UIViewController {
         guard mode == .drag else { return }
         if let tab = grabTab, let webView = tab.webView {
             let point = pagePoint(for: cursor.hotspot, in: webView)
-            tab.runIsolated(PageScripts.dragStep(x: Double(point.x), y: Double(point.y), phase: "up"))
+            tab.runPointer(PageScripts.dragStep(x: Double(point.x), y: Double(point.y), phase: "up"))
         }
         grabTab = nil
         grabURL = nil
@@ -1247,7 +1247,8 @@ final class BrowserViewController: UIViewController {
             Task { _ = await tab.evaluateIsolated(ElementPicker.point(x: Double(point.x), y: Double(point.y))) }
         }
         hoverTask = Task { [weak self] in
-            let result = await tab.evaluate(PageScripts.hoverTest(x: Double(point.x), y: Double(point.y)))
+            let result = await tab.evaluatePointer(
+                PageScripts.hoverTest(x: Double(point.x), y: Double(point.y)), fallback: .page)
             guard let self else { return }
             self.hoverTask = nil
             guard tab === self.currentTab else { return }
@@ -1272,9 +1273,10 @@ final class BrowserViewController: UIViewController {
         let point = pagePoint(for: start, in: webView)
         let scale = max(webView.scrollView.zoomScale, 0.01)
         snapTask = Task { [weak self] in
-            let json = await tab.evaluate(
+            let json = await tab.evaluatePointer(
                 PageScripts.clickableBoxes(
-                    x: Double(point.x), y: Double(point.y), radius: Double(PointerMagnet.radius / scale)))
+                    x: Double(point.x), y: Double(point.y), radius: Double(PointerMagnet.radius / scale)),
+                fallback: .page)
             guard let self, !Task.isCancelled else { return }
             self.snapTask = nil
             guard tab === self.currentTab, self.mode == .cursor, self.cursor.hotspot == start, !self.isTouching,
@@ -1314,8 +1316,8 @@ final class BrowserViewController: UIViewController {
                 ? 1 : clickCounter.register(at: CACurrentMediaTime(), point: cursor.hotspot))
         isClickInFlight = true
         Task {
-            let json = await tab.evaluateIsolated(
-                PageScripts.click(x: Double(point.x), y: Double(point.y), detail: detail))
+            let json = await tab.evaluatePointer(
+                PageScripts.click(x: Double(point.x), y: Double(point.y), detail: detail), fallback: .client)
             isClickInFlight = false
             pointerFreeze.release()
             guard tab === currentTab, presentedViewController == nil else { return }
@@ -1383,7 +1385,7 @@ final class BrowserViewController: UIViewController {
             title: title, site: AutoFillSite.site(reportedOrigin: origin), fields: [field],
             primaryTitle: inputType == "search" ? String(localized: "Search") : String(localized: "Go")
         ) { [weak tab] values, submit in
-            tab?.runIsolated(PageFill.focusedValue(values.first ?? "", submit: submit, origin: origin))
+            tab?.runPointer(PageFill.focusedValue(values.first ?? "", submit: submit, origin: origin))
         }
         present(entry, animated: true)
     }
@@ -1416,7 +1418,7 @@ final class BrowserViewController: UIViewController {
         ) { [weak tab] values, submit in
             let user = username == nil ? nil : values.first ?? ""
             let password = values.last ?? ""
-            tab?.runIsolated(
+            tab?.runPointer(
                 PageFill.login(username: user, password: password, submit: submit, origin: origin))
         }
         present(entry, animated: true)
@@ -1429,7 +1431,7 @@ final class BrowserViewController: UIViewController {
             let title = index == selected ? "✓  \(option)" : option
             sheet.addAction(
                 UIAlertAction(title: title, style: .default) { [weak tab] _ in
-                    tab?.runIsolated(PageScripts.selectOption(index))
+                    tab?.runPointer(PageScripts.selectOption(index))
                 })
         }
         sheet.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
@@ -1466,7 +1468,7 @@ final class BrowserViewController: UIViewController {
             state: state,
             loadContext: { [weak tab] in
                 guard let tab, !tab.isStartPage else { return nil }
-                let hasField = await tab.evaluate(PageScripts.hasActiveField) == "1"
+                let hasField = await tab.evaluatePointer(PageScripts.hasActiveField, fallback: .page) == "1"
                 let hasVideo = tab.streams.preferred != nil ? true : await tab.pickVideo(at: nil) != nil
                 return MenuContext.pick(hasActiveField: hasField, hasVideo: hasVideo)
             },
@@ -1666,7 +1668,7 @@ final class BrowserViewController: UIViewController {
                     dismiss: { [weak self] in self?.dismiss(animated: true) }))
         case .sendEnter:
             Task {
-                switch await tab.evaluateIsolated(PageScripts.sendEnter) {
+                switch await tab.evaluatePointer(PageScripts.sendEnter, fallback: .client) {
                 case "submitted": toast.show(String(localized: "Submitted"))
                 case "sent": toast.show(String(localized: "Sent Enter"))
                 default: toast.show(String(localized: "Click a text field first"), duration: 2.4)

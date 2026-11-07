@@ -117,6 +117,12 @@ enum WebKitRuntime {
         .init(
             className: "WKWebView", proto: WebKitWebViewFullscreen.self, isRequired: false, feature: "page full screen"),
         .init(
+            className: "WKContentWorldConfiguration", proto: WebKitContentWorldConfiguration.self, isRequired: false,
+            feature: "the pointer inside closed shadow roots"),
+        .init(
+            className: "WKContentWorld", proto: WebKitContentWorldWithConfiguration.self, isRequired: false,
+            feature: "the pointer inside closed shadow roots"),
+        .init(
             className: "WKWebView", proto: WebKitWebViewInteractionState.self, isRequired: false,
             feature: "Back and Forward after a relaunch, a dropped engine or a crash"),
         .init(
@@ -277,6 +283,24 @@ enum WebKitRuntime {
         websiteDataStore != nil && passes("WKWebsiteDataStore", WebKitWebsiteDataRecords.self)
             && passes("WKWebsiteDataRecord", WebKitWebsiteDataRecord.self)
     }
+
+    /// The content world the pointer scripts run in (hover, Snap to Links, click and what acts on
+    /// the clicked field, Drag mode): one made with `allowAccessingClosedShadowRoots` (iOS and
+    /// tvOS 27 API), so `deepElement` reaches elements inside closed shadow roots. Made once and
+    /// shared by every web view, like a named world. Nil on a WebKit without it (tvOS 26): the
+    /// pointer scripts then run where they did before.
+    static let pointerWorld: WebKitContentWorld? = {
+        guard isAvailable, contentWorld?.defaultClientWorld != nil,
+            passes("WKContentWorldConfiguration", WebKitContentWorldConfiguration.self),
+            let configurationClass = NSClassFromString("WKContentWorldConfiguration")
+                as? WebKitContentWorldConfiguration.Type,
+            passes("WKContentWorld", WebKitContentWorldWithConfiguration.self),
+            let worldClass = NSClassFromString("WKContentWorld") as? WebKitContentWorldWithConfiguration.Type
+        else { return nil }
+        let configuration = configurationClass.init()
+        configuration.allowAccessingClosedShadowRoots = true
+        return worldClass.world(configuration: configuration)
+    }()
 
     /// Whether a web view can hand out its back and forward list and take one back.
     static var canKeepTabHistory: Bool { isAvailable && passes("WKWebView", WebKitWebViewInteractionState.self) }
@@ -532,6 +556,21 @@ enum WebKitRuntime {
     /// A world of its own for each name, shared by every web view (iOS 14). Optional: without it
     /// userscripts that need their own world and extensions' content scripts do not run.
     @objc(worldWithName:) optional static func world(name: String) -> WebKitContentWorld
+}
+
+/// `WKContentWorldConfiguration` (WKContentWorldConfiguration.h, iOS 27): extra abilities for the
+/// scripts of a world made with it. Missing on tvOS 26.
+@objc protocol WebKitContentWorldConfiguration: NSObjectProtocol {
+    @objc(init) init()
+    /// Scripts in the world read `shadowRoot` of a closed shadow root as if it were open.
+    @objc(allowAccessingClosedShadowRoots) var allowAccessingClosedShadowRoots: Bool { get set }
+}
+
+/// `+[WKContentWorld worldWithConfiguration:]` (WKContentWorld.h, iOS 27): a new world, with no
+/// name, each call.
+@objc protocol WebKitContentWorldWithConfiguration: NSObjectProtocol {
+    @objc(worldWithConfiguration:)
+    static func world(configuration: WebKitContentWorldConfiguration) -> WebKitContentWorld
 }
 
 /// `WKContentRuleListStore` (WKContentRuleListStore.h).
