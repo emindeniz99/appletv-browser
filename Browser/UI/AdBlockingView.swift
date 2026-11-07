@@ -54,8 +54,11 @@ struct AdBlockingView: View {
             ForEach(library.outcomes) { outcome in
                 LabeledContent(outcome.group.localizedName, value: detail(outcome))
             }
+            if let activity = library.activity {
+                LabeledContent(activityText(activity)) { ProgressView() }
+            }
             if library.isUpdating {
-                LabeledContent("Compiling…", value: "")
+                LabeledContent("Compiling…") { ProgressView() }
             }
         } header: {
             Text("Compiled Lists")
@@ -71,6 +74,14 @@ struct AdBlockingView: View {
                     Text(warning).foregroundStyle(.orange)
                 }
             }
+        }
+    }
+
+    private func activityText(_ activity: BlocklistLibrary.Activity) -> String {
+        switch activity {
+        case .fetching(let title): String(localized: "Fetching \(title)…")
+        case .converting(let group, let index, let count):
+            String(localized: "Converting \(group.localizedName) (\(index) of \(count))…")
         }
     }
 
@@ -129,14 +140,14 @@ struct AdBlockingView: View {
             result.append(
                 String(
                     localized:
-                        "Some lists that are on are not in this build. They start blocking once the Apple TV can convert lists."
+                        "Some lists that are on are not in the compiled lists yet. The Apple TV converts them now or at the next refresh."
                 ))
         }
         if !compiledIDs.subtracting(enabledIDs).isEmpty {
             result.append(
                 String(
                     localized:
-                        "Lists turned off still block until the Apple TV can convert lists: the compiled lists are the ones built into the app."
+                        "Lists turned off keep blocking until the Apple TV has converted the lists without them."
                 ))
         }
         return result
@@ -160,6 +171,8 @@ struct AdBlockingView: View {
         var parts: [String] = []
         if let rules = library.ruleCount(for: list) {
             parts.append(String(localized: "\(rules.formatted()) rules"))
+        } else if library.isConverted(list) {
+            parts.append(String(localized: "Converted on this Apple TV"))
         } else {
             parts.append(String(localized: "Not in this build"))
         }

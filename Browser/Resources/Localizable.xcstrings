@@ -644,6 +644,32 @@
         }
       }
     },
+    "Converted on this Apple TV" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Apple TV'de dönüştürüldü"
+          }
+        }
+      }
+    },
+    "Converting %@ (%lld of %lld)…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Converting %1$@ (%2$lld of %3$lld)…"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ dönüştürülüyor (%2$lld/%3$lld)…"
+          }
+        }
+      }
+    },
     "Create Account" : {
       "localizations" : {
         "tr" : {
@@ -950,6 +976,16 @@
         }
       }
     },
+    "Fetching %@…" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ indiriliyor…"
+          }
+        }
+      }
+    },
     "Find on Page" : {
       "localizations" : {
         "tr" : {
@@ -1101,12 +1137,12 @@
         }
       }
     },
-    "Lists turned off still block until the Apple TV can convert lists: the compiled lists are the ones built into the app." : {
+    "Lists turned off keep blocking until the Apple TV has converted the lists without them." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple TV listeleri dönüştürebilene kadar kapatılan listeler engellemeye devam eder: derlenen listeler uygulamaya gömülü olanlardır."
+            "value" : "Kapatılan listeler, Apple TV listeleri onlarsız dönüştürene kadar engellemeyi sürdürür."
           }
         }
       }
@@ -2051,12 +2087,12 @@
         }
       }
     },
-    "Some lists that are on are not in this build. They start blocking once the Apple TV can convert lists." : {
+    "Some lists that are on are not in the compiled lists yet. The Apple TV converts them now or at the next refresh." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Açık listelerin bazıları bu sürümde yok. Apple TV listeleri dönüştürebildiğinde engellemeye başlarlar."
+            "value" : "Açık listelerin bazıları henüz derlenmiş listelerde değil. Apple TV onları şimdi ya da bir sonraki yenilemede dönüştürür."
           }
         }
       }

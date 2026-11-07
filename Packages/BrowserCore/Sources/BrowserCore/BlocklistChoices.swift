@@ -16,6 +16,14 @@ public struct BlocklistChoices: Codable, Equatable, Sendable {
     public var fetchStates: [String: ListFetchState]
     /// The last compile time of each group on this device, in seconds.
     public var compileSeconds: [String: Double]
+    /// Lists fetched with new text that no group converted on this device has taken in yet.
+    /// Optional only so choices saved before it existed still decode.
+    private var pending: Set<String>?
+
+    public var unconvertedLists: Set<String> {
+        get { pending ?? [] }
+        set { pending = newValue.isEmpty ? nil : newValue }
+    }
 
     public init(
         overrides: [String: Bool] = [:], fetchStates: [String: ListFetchState] = [:],

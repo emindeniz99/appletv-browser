@@ -199,4 +199,15 @@ public enum BlocklistPlan {
             return Entry(group: group, candidates: candidates, isApproximate: isApproximate && !candidates.isEmpty)
         }
     }
+
+    /// Whether the TV must convert `group` itself: neither a group converted here nor one built
+    /// into the app was made from exactly its lists (a list was turned on or off), or one of its
+    /// lists has new text that no conversion has taken in yet (`unconverted`, which keeps a list
+    /// whose conversion failed until one succeeds). Every other group already has its JSON.
+    public static func needsConversion(
+        _ group: BlocklistGroup, updated: [GroupSource], bundled: [GroupSource], unconverted: Set<String>
+    ) -> Bool {
+        let exact = (updated + bundled).contains { $0.group == group.name && $0.listIDs == group.listIDs }
+        return !exact || !unconverted.isDisjoint(with: group.listIDs)
+    }
 }

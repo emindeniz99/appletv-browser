@@ -7,17 +7,20 @@
 //  scripts/blocklists/build.sh (blocklist-manifest.json and blocklist-<group>.json) is the
 //  floor: blocking works offline from the first launch, and a failed refresh never goes below it.
 //
-//  Refreshing runs at launch and when the app comes back to the front. The catalogs refresh on
-//  their own. The lists themselves refresh only with a `ListConverter` to turn new text into
-//  JSON on the TV, and the app has none yet (owner's decision pending, 2026-11-07): until then
-//  the bundled groups are what blocks, and a list switched on that the build did not convert
-//  waits.
+//  Refreshing runs at launch, when the app comes back to the front, and when a list is turned on
+//  or off. tvOS's BGAppRefreshTask is not used: converting a group takes seconds and hundreds of
+//  MB, more than a background task is given, and an app the system suspends mid-conversion only
+//  starts over. A refresh fetches the lists past their interval, converts on the TV
+//  (SafariListConverter, AdGuard's converter) every group with new text or a new set of lists,
+//  and compiles the result under a new name; the old compiled list stays attached until the new
+//  one is ready, and any failure keeps the last good one.
 //
 //  Small state (choices, validators, compile times) goes to UserDefaults within
 //  `DefaultsBudget.blocklistState`; the catalogs, raw lists and converted JSON go to
 //  Library/Caches/Blocklists, which tvOS may empty at any time.
 //
 
+import BrowserBlocking
 import BrowserCore
 import Foundation
 import Observation
@@ -37,13 +40,23 @@ final class BlocklistLibrary {
     private(set) var isUpdating = false
     /// When the catalogs were last fetched (on the TV, or for the build).
     private(set) var catalogDate: Date?
+    /// What the refresh is doing now, for Settings; nil when it is idle.
+    private(set) var activity: Activity?
 
-    /// Turns a group's text into JSON on the TV. None yet: the engine is the owner's call.
-    @ObservationIgnored var converter: (any ListConverter)?
+    enum Activity: Equatable {
+        case fetching(String)
+        /// A group, its place among the groups to convert, and their count.
+        case converting(BlocklistGroup, Int, Int)
+    }
+
+    /// Turns a group's text into JSON on the TV.
+    @ObservationIgnored var converter: (any ListConverter)? = SafariListConverter()
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let session = URLSession(configuration: .browserEphemeral)
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
+    /// A refresh was asked for while one ran (a list turned on or off): run again after it.
+    @ObservationIgnored private var refreshAgain = false
     @ObservationIgnored private var groupsWanted: [BlocklistGroup] = []
 
     private static let choicesKey = "blocking.lists"
@@ -93,10 +106,13 @@ final class BlocklistLibrary {
 
     var enabledLists: [Blocklist] { lists.filter(choices.isEnabled) }
 
+    /// Turns a list on or off. The groups it changes compile at once from the closest JSON there
+    /// is, and the refresh converts their new set of lists.
     func setEnabled(_ enabled: Bool, for list: Blocklist) {
         choices.set(enabled, for: list)
         saveChoices()
         apply()
+        refreshIfDue()
     }
 
     /// WebKit rules the list makes on its own, as measured when the app was built.
@@ -182,10 +198,17 @@ final class BlocklistLibrary {
     /// Fetches what is past its interval: the catalogs, and the lists once there is a converter.
     /// `WBBlocklistExpiry` (a launch argument, in seconds) shortens every interval for testing.
     func refreshIfDue() {
-        guard refreshTask == nil else { return }
+        guard refreshTask == nil else {
+            refreshAgain = true
+            return
+        }
         refreshTask = Task {
-            await refreshCatalogs()
-            if converter != nil { await refreshLists() }
+            repeat {
+                refreshAgain = false
+                await refreshCatalogs()
+                if converter != nil { await refreshLists() }
+            } while refreshAgain
+            activity = nil
             refreshTask = nil
         }
     }
@@ -243,13 +266,14 @@ final class BlocklistLibrary {
         }
     }
 
-    /// Fetches each enabled list past its interval, converts every group with a changed list,
-    /// and compiles the result under its new name. Any failure keeps the last good JSON.
+    /// Fetches each enabled list past its interval, converts every group with new text or a new
+    /// set of lists, and compiles the result under its new name. Any failure keeps the last good
+    /// JSON, and a list whose new text did not convert is tried again at the next refresh.
     private func refreshLists() async {
         guard let converter, let folder = Self.folder else { return }
         let listsFolder = folder.appending(path: "lists", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: listsFolder, withIntermediateDirectories: true)
-        var changedLists: Set<String> = []
+        let clock = ContinuousClock()
         for list in enabledLists {
             let file = listsFolder.appending(path: "\(list.id).txt")
             let cached = try? Data(contentsOf: file)
@@ -260,32 +284,59 @@ final class BlocklistLibrary {
                 choices.fetchStates[list.id], baseline: baseline, hasCachedText: cached != nil && !hasIncludes,
                 catalogInterval: list.updateInterval, override: expiryOverride, now: Date())
             guard case .fetch(let etag, let modified) = decision else { continue }
+            activity = .fetching(list.title)
+            let start = clock.now
             let response = await fetch(
                 list.url, ifNoneMatch: etag, ifModifiedSince: modified, maxBytes: BlocklistRefresh.maxListBytes)
             let (state, result) = BlocklistRefresh.apply(
                 response, to: choices.fetchStates[list.id], cachedDigest: cached.map(RuleListIdentifier.sha256),
                 now: Date())
             choices.fetchStates[list.id] = state
+            Diagnostics.log(
+                .storage, "Block list \(list.id): \(Self.describe(result)) in \(Self.seconds(clock.now - start)) s")
             guard case .changed(let text) = result else { continue }
             // The raw text is kept; includes are fetched again at each conversion.
-            if (try? Data(text.utf8).write(to: file, options: .atomic)) != nil { changedLists.insert(list.id) }
+            if (try? Data(text.utf8).write(to: file, options: .atomic)) != nil {
+                choices.unconvertedLists.insert(list.id)
+            }
         }
         saveChoices()
-        let groups = plannedGroups
         let current = updatedSources()
-        var converted: [GroupSource] = []
-        for group in groups {
-            let isFresh = current.contains { $0.group == group.name && $0.listIDs == group.listIDs }
-            guard !isFresh || !changedLists.isDisjoint(with: group.listIDs) else { continue }
-            guard let source = await convert(group, listsFolder: listsFolder, into: folder, with: converter) else {
-                continue
-            }
-            converted.append(source)
+        let unconverted = choices.unconvertedLists
+        let groups = plannedGroups.filter {
+            BlocklistPlan.needsConversion($0, updated: current, bundled: bundledSources, unconverted: unconverted)
         }
+        var converted: [GroupSource] = []
+        var failedLists: Set<String> = []
+        for (index, group) in groups.enumerated() {
+            activity = .converting(group, index + 1, groups.count)
+            if let source = await convert(group, listsFolder: listsFolder, into: folder, with: converter) {
+                converted.append(source)
+            } else {
+                failedLists.formUnion(group.listIDs)
+            }
+        }
+        activity = nil
+        // A list stays waiting only while a group it is in failed to convert.
+        choices.unconvertedLists = unconverted.intersection(failedLists)
+        saveChoices()
         guard !converted.isEmpty else { return }
         UpdatedGroups.save(
             current.filter { old in !converted.contains { $0.group == old.group } } + converted, in: folder)
         apply()
+    }
+
+    private static func describe(_ result: BlocklistRefresh.Result) -> String {
+        switch result {
+        case .unchanged: "unchanged"
+        case .changed(let text): "new text, \(text.utf8.count / 1024) KB"
+        case .failed: "fetch failed"
+        }
+    }
+
+    private static func seconds(_ duration: Duration) -> String {
+        let seconds = Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
+        return String(format: "%.1f", seconds)
     }
 
     /// Converts one group from the cached raw lists (fetching any that are missing) and writes its
@@ -317,7 +368,28 @@ final class BlocklistLibrary {
             }
         }
         do {
-            let result = try await converter.convert(texts.joined(separator: "\n"))
+            let text = texts.joined(separator: "\n")
+            let clock = ContinuousClock()
+            let start = clock.now
+            let footprintBefore = ContentBlocker.memoryFootprint()
+            // The converter runs on its own thread; the footprint is sampled here meanwhile.
+            let sampler = Task {
+                var peak = footprintBefore
+                while !Task.isCancelled {
+                    peak = max(peak, ContentBlocker.memoryFootprint())
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+                return peak
+            }
+            defer { sampler.cancel() }
+            let result = try await converter.convert(text)
+            sampler.cancel()
+            let peak = max(await sampler.value, ContentBlocker.memoryFootprint())
+            Diagnostics.log(
+                .memory,
+                "Converted block list group \(group.name) (\(text.utf8.count / 1024) KB of filters, \(result.rules) rules, "
+                    + "\(result.errors) not convertible) in \(Self.seconds(clock.now - start)) s; app footprint "
+                    + "\(footprintBefore) MB before, \(peak) MB at most")
             guard result.rules <= BlocklistGrouping.ruleLimit else { return nil }
             let data = Data(result.json.utf8)
             try FileManager.default.createDirectory(
@@ -334,7 +406,8 @@ final class BlocklistLibrary {
     }
 
     /// One GET over the app's ephemeral session (no cookies, no cache, no credentials), refused
-    /// past `maxBytes` while it streams.
+    /// past `maxBytes`. The body goes to a temporary file first: reading it as an async byte
+    /// sequence, one byte at a time, took 39 s for EasyList's 2 MB on the TV.
     private func fetch(
         _ url: URL, ifNoneMatch: String? = nil, ifModifiedSince: String? = nil, maxBytes: Int
     ) async -> BlocklistRefresh.Response {
@@ -342,17 +415,14 @@ final class BlocklistLibrary {
         if let ifNoneMatch { request.setValue(ifNoneMatch, forHTTPHeaderField: "If-None-Match") }
         if let ifModifiedSince { request.setValue(ifModifiedSince, forHTTPHeaderField: "If-Modified-Since") }
         do {
-            let (bytes, response) = try await session.bytes(for: request)
+            let (file, response) = try await session.download(for: request)
+            defer { try? FileManager.default.removeItem(at: file) }
             guard let http = response as? HTTPURLResponse, url.scheme == "https" else { return .failed }
             if http.statusCode == 304 { return .notModified }
-            guard http.statusCode == 200, http.expectedContentLength <= Int64(maxBytes) else { return .failed }
-            var data = Data()
-            for try await byte in bytes {
-                data.append(byte)
-                if data.count > maxBytes { return .failed }
-            }
+            let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? .max
+            guard http.statusCode == 200, size <= maxBytes else { return .failed }
             return .ok(
-                body: data, etag: http.value(forHTTPHeaderField: "ETag"),
+                body: try Data(contentsOf: file), etag: http.value(forHTTPHeaderField: "ETag"),
                 lastModified: http.value(forHTTPHeaderField: "Last-Modified"))
         } catch {
             return .failed

@@ -146,4 +146,44 @@ import Testing
         #expect(entries[1].candidates.isEmpty)
         #expect(!entries[1].isApproximate)
     }
+
+    @Test("A group the build already made from exactly its lists is not converted again on the TV")
+    func bundledGroupNeedsNoConversion() {
+        let group = BlocklistGroup(name: "ads", listIDs: ["a", "fix"], estimatedRules: 2)
+        let bundled = source("ads", ["a", "fix"], .bundled, "22")
+        #expect(!BlocklistPlan.needsConversion(group, updated: [], bundled: [bundled], unconverted: []))
+    }
+
+    @Test("Turning a list on or off makes a set of lists nothing was built from, so the TV converts it")
+    func changedSetNeedsConversion() {
+        let bundled = source("ads", ["a", "fix"], .bundled, "22")
+        let withB = BlocklistGroup(name: "ads", listIDs: ["a", "b", "fix"], estimatedRules: 3)
+        let withoutA = BlocklistGroup(name: "ads", listIDs: ["fix"], estimatedRules: 1)
+        #expect(BlocklistPlan.needsConversion(withB, updated: [], bundled: [bundled], unconverted: []))
+        #expect(BlocklistPlan.needsConversion(withoutA, updated: [], bundled: [bundled], unconverted: []))
+        let converted = source("ads", ["a", "b", "fix"], .updated, "33")
+        #expect(!BlocklistPlan.needsConversion(withB, updated: [converted], bundled: [bundled], unconverted: []))
+    }
+
+    @Test("New text for a list converts every group it is in, until a conversion takes it in")
+    func newTextNeedsConversion() {
+        let ads = BlocklistGroup(name: "ads", listIDs: ["a", "fix"], estimatedRules: 2)
+        let privacy = BlocklistGroup(name: "privacy", listIDs: ["p", "fix"], estimatedRules: 2)
+        let bundled = [source("ads", ["a", "fix"], .bundled, "22"), source("privacy", ["p", "fix"], .bundled, "44")]
+        #expect(BlocklistPlan.needsConversion(ads, updated: [], bundled: bundled, unconverted: ["fix"]))
+        #expect(BlocklistPlan.needsConversion(privacy, updated: [], bundled: bundled, unconverted: ["fix"]))
+        #expect(!BlocklistPlan.needsConversion(privacy, updated: [], bundled: bundled, unconverted: ["a"]))
+    }
+
+    @Test("Lists waiting for conversion survive a save, and choices saved before they existed still load")
+    func unconvertedListsPersist() throws {
+        var choices = BlocklistChoices()
+        choices.unconvertedLists = ["easylist"]
+        let data = try JSONEncoder().encode(choices)
+        #expect(try JSONDecoder().decode(BlocklistChoices.self, from: data).unconvertedLists == ["easylist"])
+        let old = Data(#"{"overrides":{"easylist":false},"fetchStates":{},"compileSeconds":{}}"#.utf8)
+        let loaded = try JSONDecoder().decode(BlocklistChoices.self, from: old)
+        #expect(loaded.unconvertedLists.isEmpty)
+        #expect(loaded.overrides == ["easylist": false])
+    }
 }
