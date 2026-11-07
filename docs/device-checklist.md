@@ -121,7 +121,7 @@ Record the tvOS build (Settings > General > About) with every result.
     app's card is plain black, not the page. Back in the app, the page
     shows again. With a normal tab the card shows the page.
 26. **Pop-ups and dialogs with the real remote.** Test page 10a: nothing
-    opens by itself, each click opens one tab, and at 24 tabs none closes.
+    opens by itself, each click opens one tab, past 24 too, and none closes.
     Test page 10b: each dialog shows, answers as the table says, and a
     tab sent to the background gets none.
 

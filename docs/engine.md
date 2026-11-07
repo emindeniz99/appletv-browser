@@ -103,10 +103,12 @@ Two `WKUserScript`s run at document start:
   new-window requests (forms, frames that reach the original `window.open`)
   alike. Other requests are dropped with a "Blocked a pop-up" toast; the
   rest of a burst after an honoured window is dropped quietly.
-- The tab strip holds 24 tabs. Only the user's own New Tab closes the
-  oldest tab to make room (`TabOpening`). At the cap a page's window opens
-  nothing and says so, and an `appletvbrowser://open` link replaces the
-  page in the current normal tab.
+- Tabs have no limit, and none closes by itself. New Tab and an honoured
+  window open a new tab; an `appletvbrowser://open` link does too, unless
+  the current normal tab shows the start page, which then loads it. Close
+  All in the Tabs screen clears them. At most four tabs keep a live engine
+  (`LiveEngines`); a memory warning suspends the others and drops their
+  thumbnails.
 - `PageScripts.videoBridge`, every frame (see Video). It posts to its own
   `__wbVideo` handler, which takes messages from subframes too.
 

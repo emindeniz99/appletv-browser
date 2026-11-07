@@ -131,6 +131,11 @@ the TV was off for every step.
     covered before the app-switcher snapshot (`558ac99`); the native
     player's Referer is the origin alone for another origin (`610147e`);
     a field id with a quote no longer breaks its label lookup (`a17c94c`).
+- No tab limit (owner, 2026-11-07): New Tab, a page's window and an
+  outside link always open a tab, and none closes by itself. The saved
+  session keeps its 48 KB share with no count, about 200 typical tabs; past
+  that it keeps the selected tab and the most recently opened ones. A memory
+  warning drops background tabs' thumbnails (`99acee3`).
 
 ## Known limits
 

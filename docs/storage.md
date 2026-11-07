@@ -86,10 +86,15 @@ database, and the reloaded page arrived without a cookie.
 ## UserDefaults budget
 
 `DefaultsBudget` in BrowserCore gives history 160 KB (400 entries, none
-over 2 KB) and the saved tabs 48 KB (24 tabs, none over 4 KB), measured
-as the app encodes them. The app trims history to its share on every save,
-dropping the oldest visits first, and saves only the tabs that fit. A tab
-whose URL alone runs past 4 KB is not restored. Bookmarks get 128 KB (500
+over 2 KB) and the saved tabs 48 KB (none over 4 KB), measured as the app
+encodes them. The tabs have no count limit; a typical tab takes about 200
+bytes, so about 200 fit. The app trims history to its share on every save,
+dropping the oldest visits first. When the tabs outgrow theirs,
+`DefaultsBudget.trimmedSession` keeps the selected tab, then the tabs
+opened most recently, and writes them in tab order. Each saved tab carries
+its place in the opening order (`opened`), since tab order cannot tell: a
+page's window and a reopened tab go next to the current tab. A tab whose
+URL alone runs past 4 KB is not restored, even the selected one. Bookmarks get 128 KB (500
 of them, none over 2 KB): past that a new favourite is refused with a
 toast, and nothing the user saved is dropped, not even from a list an
 older build let grow past the share. Per-site zoom gets 16 KB
@@ -112,6 +117,10 @@ Measured plist sizes:
 | Fresh install, a few visits | 1.9 KB | same |
 | 400 history entries with typical URLs, 40 bookmarks, 24 tabs | 172 KB | same (all kept) |
 | 400 history entries with long search URLs, 40 bookmarks, 24 tabs, one with a 10 KB URL | 395 KB | 209 KB (322 entries, 23 tabs) |
+
+These rows date from the 24-tab limit. On the Apple TV on 2026-11-07, 27
+open tabs of a test page took 3.5 KB of the session share (about 130 bytes
+each).
 
 ## Diagnostics log
 
