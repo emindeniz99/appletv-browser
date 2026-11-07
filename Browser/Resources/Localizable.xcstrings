@@ -380,6 +380,17 @@
         }
       }
     },
+    "%lld px" : {
+      "comment" : "Minimum Font Size, in CSS pixels",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld px"
+          }
+        }
+      }
+    },
     "%lld scripts, %lld style sheets, %@%@" : {
       "localizations" : {
         "en" : {
@@ -966,6 +977,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ için engelleme açık"
+          }
+        }
+      }
+    },
+    "Bolder Text" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha Kalın Metin"
           }
         }
       }
@@ -1672,12 +1693,12 @@
         }
       }
     },
-    "Default follows Settings. Fit to Width zooms the page until its content fills the screen and keeps that zoom. Pointer Mode is the mode this site's pages open in." : {
+    "Default follows Settings. Fit to Width zooms the page until its content fills the screen and keeps that zoom. Text Size makes the text larger without zooming the page. Pointer Mode is the mode this site's pages open in." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Varsayılan, Ayarlar'ı izler. Genişliğe Sığdır, içerik ekranı doldurana kadar sayfayı yakınlaştırır ve bu yakınlaştırmayı saklar. İmleç Modu, bu sitenin sayfalarının açıldığı moddur."
+            "value" : "Varsayılan, Ayarlar'ı izler. Genişliğe Sığdır, içerik ekranı doldurana kadar sayfayı yakınlaştırır ve bu yakınlaştırmayı saklar. Metin Boyutu, sayfayı yakınlaştırmadan metni büyütür. İmleç Modu, bu sitenin sayfalarının açıldığı moddur."
           }
         }
       }
@@ -2219,6 +2240,16 @@
         }
       }
     },
+    "Hide Sticky Bars" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yapışkan Çubukları Gizle"
+          }
+        }
+      }
+    },
     "Hide This Element?" : {
       "localizations" : {
         "tr" : {
@@ -2667,6 +2698,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ölçülüyor…"
+          }
+        }
+      }
+    },
+    "Minimum Font Size" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Küçük Yazı Boyutu"
           }
         }
       }
@@ -3581,6 +3622,16 @@
         }
       }
     },
+    "Reading" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okuma"
+          }
+        }
+      }
+    },
     "Recent" : {
       "localizations" : {
         "tr" : {
@@ -4455,6 +4506,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu sitenin adreslerinden utm_, fbclid, gclid ve diğer izleme parametrelerini sayfa yüklenmeden çıkarır. Sitenin bağlantıları çalışmazsa kapatın."
+          }
+        }
+      }
+    },
+    "Text Size" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metin Boyutu"
+          }
+        }
+      }
+    },
+    "Text Size makes a page's text larger and keeps its layout. Bolder Text thickens thin text and darkens faint text. Hide Sticky Bars lets headers scroll away and hides bars along the bottom; dialogs and players stay. This Site can choose differently for one site." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metin Boyutu, sayfanın düzenini koruyarak metnini büyütür. Daha Kalın Metin, ince yazıları kalınlaştırır ve soluk yazıları koyulaştırır. Yapışkan Çubukları Gizle, üst çubukların sayfayla birlikte kaymasını sağlar ve alttaki çubukları gizler; iletişim kutuları ve oynatıcılar kalır. Bu Site, tek bir site için farklı seçim yapabilir."
           }
         }
       }

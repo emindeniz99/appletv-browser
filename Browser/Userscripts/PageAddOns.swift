@@ -4,8 +4,8 @@
 //
 //  The scripts a page gets beyond the browser's base ones, decided at each main-frame
 //  navigation before its first request (`BrowserWebView.applyPageScripts`): the block lists'
-//  advanced rules, the user's site CSS and hidden elements, userscripts and extensions' content
-//  scripts. Each names its world;
+//  advanced rules, the user's site CSS and hidden elements, the reading choices, userscripts and
+//  extensions' content scripts. Each names its world;
 //  none ever runs in a world other than the one it names.
 //
 
@@ -51,6 +51,12 @@ enum PageAddOns {
 
     private static let siteRulesKey = "addOns.siteRules"
 
+    /// The reading choices for `page` (This Site's, else Settings'). Where WebKit can draw the
+    /// minimum font size itself (`BrowserWebView.minimumFontSize`), the script leaves it out.
+    static func reading(for page: URL?) -> ReadingOptions {
+        BrowserSettings.shared.reading(for: page)
+    }
+
     /// The scripts for a main-frame load of `page`. `log` writes the advanced-rule lookup to the
     /// diagnostics log (never for a private tab).
     static func scripts(for page: URL, isPrivate: Bool, log: Bool) -> [PageScript] {
@@ -66,6 +72,14 @@ enum PageAddOns {
         }
         if let source = siteRules.clientScript(for: page) {
             scripts.append(PageScript(source: source, injectionTime: 0, mainFrameOnly: true, world: .client))
+        }
+        // Reading (Settings and This Site): text size, bolder text and sticky bars, in the main frame.
+        var options = reading(for: page)
+        if WebKitRuntime.canSetMinimumFontSize { options.minimumFontSize = 0 }
+        if !options.isStandard {
+            scripts.append(
+                PageScript(
+                    source: ReadingScript.source(for: options), injectionTime: 0, mainFrameOnly: true, world: .client))
         }
         for (_, injection) in UserscriptLibrary.shared.injections(for: page, isPrivate: isPrivate) {
             let world: PageScript.World =

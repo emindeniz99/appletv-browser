@@ -91,6 +91,33 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.accentColor")
                 }
 
+                Section {
+                    ChoiceRow(
+                        "Minimum Font Size", selection: $settings.minimumFontSize,
+                        choices: ReadingChoices.minimumFontSizes(fallback: nil).compactMap { name, value in
+                            value.map { (name, $0) }
+                        }
+                    )
+                    .accessibilityIdentifier("settings.minimumFontSize")
+                    ChoiceRow(
+                        "Text Size", selection: $settings.textSize,
+                        choices: ReadingChoices.textSizes(fallback: nil).compactMap { name, value in
+                            value.map { (name, $0) }
+                        }
+                    )
+                    .accessibilityIdentifier("settings.textSize")
+                    Toggle("Bolder Text", isOn: $settings.boldText)
+                        .accessibilityIdentifier("settings.boldText")
+                    Toggle("Hide Sticky Bars", isOn: $settings.hideStickyBars)
+                        .accessibilityIdentifier("settings.hideStickyBars")
+                } header: {
+                    Text("Reading")
+                } footer: {
+                    Text(
+                        "Text Size makes a page's text larger and keeps its layout. Bolder Text thickens thin text and darkens faint text. Hide Sticky Bars lets headers scroll away and hides bars along the bottom; dialogs and players stay. This Site can choose differently for one site."
+                    )
+                }
+
                 Section("Browsing") {
                     ChoiceRow(
                         "Request Websites As", selection: $settings.userAgentMode,

@@ -4,8 +4,8 @@
 //
 //  What the user chose for one site in This Site, beyond the switches that keep lists of their
 //  own (blocking, cookie banners, tracking parameters, zoom, hidden elements): the agent to
-//  request as, Dark Pages, the pointer mode a page opens in, autoplay, pop-ups, JavaScript,
-//  Strict Security and the referrer.
+//  request as, Dark Pages, the reading choices (`ReadingOptions`), the pointer mode a page opens
+//  in, autoplay, pop-ups, JavaScript, Strict Security and the referrer.
 //  Every field left nil follows Settings. A site is a host without "www." and covers its
 //  subdomains, as the per-site switches do; a subdomain's own choice wins over its site's.
 //  Kept in UserDefaults within their share of the defaults budget, most recently changed first.
@@ -65,6 +65,14 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
     public var popups: SitePopups?
     /// False turns the page's own JavaScript off; nil leaves it on.
     public var javaScript: Bool?
+    /// Reading: Minimum Font Size in CSS pixels (0 is Off); nil follows Settings.
+    public var minimumFontSize: Int?
+    /// Reading: Text Size in percent; nil follows Settings.
+    public var textSize: Int?
+    /// Reading: Bolder Text on or off; nil follows Settings.
+    public var boldText: Bool?
+    /// Reading: Hide Sticky Bars on or off; nil follows Settings.
+    public var hideStickyBars: Bool?
     /// True loads the site's pages with WebKit's strictest security restrictions (Strict
     /// Security); nil leaves them as WebKit sets them.
     public var strict: Bool?
@@ -73,7 +81,8 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
 
     public init(
         site: String, requestAs: UserAgentMode? = nil, dark: Bool? = nil, pointer: SitePointerMode? = nil,
-        autoplay: Bool? = nil, popups: SitePopups? = nil, javaScript: Bool? = nil, strict: Bool? = nil,
+        autoplay: Bool? = nil, popups: SitePopups? = nil, javaScript: Bool? = nil, minimumFontSize: Int? = nil,
+        textSize: Int? = nil, boldText: Bool? = nil, hideStickyBars: Bool? = nil, strict: Bool? = nil,
         referrer: SiteReferrer? = nil
     ) {
         self.site = site.lowercased()
@@ -83,6 +92,10 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
         self.autoplay = autoplay
         self.popups = popups
         self.javaScript = javaScript
+        self.minimumFontSize = minimumFontSize
+        self.textSize = textSize
+        self.boldText = boldText
+        self.hideStickyBars = hideStickyBars
         self.strict = strict
         self.referrer = referrer
     }
@@ -95,6 +108,10 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
         case autoplay = "a"
         case popups = "w"
         case javaScript = "j"
+        case minimumFontSize = "f"
+        case textSize = "t"
+        case boldText = "b"
+        case hideStickyBars = "h"
         case strict = "x"
         case referrer = "r"
     }
@@ -113,7 +130,8 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
     public var isEmpty: Bool {
         let copy = normalized
         return copy.requestAs == nil && copy.dark == nil && copy.pointer == nil && copy.autoplay == nil
-            && copy.popups == nil && copy.javaScript == nil && copy.strict == nil && copy.referrer == nil
+            && copy.popups == nil && copy.javaScript == nil && copy.minimumFontSize == nil && copy.textSize == nil
+            && copy.boldText == nil && copy.hideStickyBars == nil && copy.strict == nil && copy.referrer == nil
     }
 
     /// Whether this record covers `site` (a host as `SiteList.site(of:)` gives it): the same site
@@ -178,6 +196,10 @@ public struct SitePreferenceList: Codable, Equatable, Sendable {
             result.autoplay = result.autoplay ?? entry.autoplay
             result.popups = result.popups ?? entry.popups
             result.javaScript = result.javaScript ?? entry.javaScript
+            result.minimumFontSize = result.minimumFontSize ?? entry.minimumFontSize
+            result.textSize = result.textSize ?? entry.textSize
+            result.boldText = result.boldText ?? entry.boldText
+            result.hideStickyBars = result.hideStickyBars ?? entry.hideStickyBars
             result.strict = result.strict ?? entry.strict
             result.referrer = result.referrer ?? entry.referrer
         }
@@ -207,8 +229,8 @@ public struct SitePreferenceList: Codable, Equatable, Sendable {
 public enum WebsiteSettingsIndex {
     /// What a site has set, for the list's subtitle.
     public enum Kind: String, CaseIterable, Comparable, Sendable {
-        case zoom, requestAs, dark, pointer, autoplay, popups, javaScript, strict, referrer, blockingOff, bannersOff
-        case parametersKept
+        case zoom, requestAs, dark, minimumFontSize, textSize, boldText, hideStickyBars, pointer, autoplay, popups
+        case javaScript, strict, referrer, blockingOff, bannersOff, parametersKept
         case siteRules
 
         public static func < (lhs: Kind, rhs: Kind) -> Bool {
@@ -246,6 +268,10 @@ public enum WebsiteSettingsIndex {
             if entry.autoplay != nil { set.insert(.autoplay) }
             if entry.popups != nil { set.insert(.popups) }
             if entry.javaScript != nil { set.insert(.javaScript) }
+            if entry.minimumFontSize != nil { set.insert(.minimumFontSize) }
+            if entry.textSize != nil { set.insert(.textSize) }
+            if entry.boldText != nil { set.insert(.boldText) }
+            if entry.hideStickyBars != nil { set.insert(.hideStickyBars) }
             if entry.strict != nil { set.insert(.strict) }
             if entry.referrer != nil { set.insert(.referrer) }
             kinds[entry.site, default: []].formUnion(set)
