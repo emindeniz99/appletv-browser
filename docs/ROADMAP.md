@@ -408,7 +408,8 @@ These are choices or platform limits, not planned work:
 ## Next
 
 In this order (owner, 2026-11-07). Each step is built, checked on the
-Apple TV and pushed before the next starts.
+Apple TV and pushed before the next starts. Open bugs in
+[`BUGS.md`](BUGS.md) come before new features.
 
 1. **Polish.** Cookie banners answered by DuckDuckGo's autoconsent;
    a Continue Watching row on the start page from the resume positions;
@@ -418,39 +419,44 @@ Apple TV and pushed before the next starts.
    Control Center and the iPhone remote show and control it; audio pages
    keep playing in the background; keyboard shortcuts for a Bluetooth
    keyboard (address bar, new tab, close tab, reload, back).
-2. **Small items.** Restore a tab's scroll position after it wakes;
+2. **Open bugs.** Fix what [`BUGS.md`](BUGS.md) lists as open, starting
+   with text lost while typing from the phone remote.
+3. **Small items.** Restore a tab's scroll position after it wakes;
    Play/Pause or swipe up closes a tab card; On Launch (last session or
    home page); Clear History On Exit; offer a search when a typed address
    fails; "Go to" the site's root; Left/Right changes a setting in place; "Fit to Width", a zoom that makes a narrow fixed-width page (such
    as hurriyet.com.tr) fill the screen's width, per site or automatic.
-3. **Reading.** Reader view on Mozilla's Readability.js; dark pages on the
-   Dark Reader engine instead of an invert; Read Aloud with the system
-   voices (AVSpeechSynthesizer, English and Turkish); a text size that
-   scales text rather than the whole page.
-4. **SponsorBlock.** Skip sponsor segments of YouTube videos in the native
-   player, asking the SponsorBlock API by a hash prefix of the video id.
-5. **Userscripts and a small extension host.** Per-site scripts and CSS run
+4. **Userscripts and a small extension host.** Per-site scripts and CSS run
    at page load or on entering and leaving full screen, added by hand, off
    in private tabs. Then a host for extensions that are mostly content
    scripts (a `chrome.storage` / `chrome.runtime` layer and a hidden
    background page), since WebKit's own WKWebExtension is compiled out of
    tvOS. AdGuard Extra and AdGuard Popup Blocker ship as built-in scripts.
    An element picker hides a chosen element on a site for good.
-6. **More languages** after English and Turkish: German, Spanish, French
+5. **More languages** after English and Turkish: German, Spanish, French
    and others.
-7. **Design pass.** Review every screen against the tvOS guidelines:
+6. **Design pass.** Review every screen against the tvOS guidelines:
    focus states (the start page's search field is too faint), Liquid
    Glass from system components only, motion and spacing.
-8. **Ultrawide output.** On the owner's 3440 x 1440 monitor some sites
+7. **Ultrawide output.** On the owner's 3440 x 1440 monitor some sites
     did not fill the screen and left empty bands at the edges. With the
     TV switched back from the 1080p development format to the monitor's
     native format, find out why (web view and safe-area sizing, overscan,
     the page's viewport width, the native player's video gravity) and make
     pages and video use the whole width. Screenshots crop on that format,
     so compare against what the owner sees.
-9. **Comparison.** An agent compares the app with every other
+8. **Comparison.** An agent compares the app with every other
     implementation in [`SOURCES.md`](SOURCES.md) (strengths, gaps, new
     repositories and commits), and the owner picks the next round from it.
+
+Postponed by the owner (2026-11-07), to come back to after the steps above:
+
+- **Reading.** Reader view on Mozilla's Readability.js; dark pages on the
+  Dark Reader engine instead of an invert; Read Aloud with the system
+  voices (AVSpeechSynthesizer, English and Turkish); a text size that
+  scales text rather than the whole page.
+- **SponsorBlock.** Skip sponsor segments of YouTube videos in the native
+  player, asking the SponsorBlock API by a hash prefix of the video id.
 
 Not possible on tvOS: on-device page translation (Apple's
 `TranslationSession` is unavailable on tvOS 27.2).
