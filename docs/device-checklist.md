@@ -144,12 +144,12 @@ only.
 | 4 | Pass, in part | Four heavy tabs open, then 24 tabs: two memory warnings, background tabs suspended, no crash. No crash-reload seen. |
 | 6 | Pass | Signed in, killed, relaunched: still signed in. |
 | 10 | Pass | Killed 3 s after `/next` moved on: the tab came back on `/find`. |
-| 11 | Pass, in part | Page 1 opens in the native player with the subtitle track. Not run: the time handback, pages 2, 5, 6, 7. |
+| 11 | Pass, in part | Page 1 opens in the native player with the subtitle track. After closing it, the page shows the subtitle line of the new time but the video frame of the old one (seen once). Not run: pages 2, 5, 6, 7. |
 | 12 | Pass | The player's requests carry the page's Referer, cookie and agent (not AVFoundation's), so the header key works on the device. |
 | 13 | Pass | Paused at 2 s, two swipes and a click: playback resumed at 16 s. |
 | 14 | Pass, in part | The player offers "Start picture-in-picture" (`AVStartOrSwapPictureInPicture` in the tree). Not run: starting it and the handback. |
 | 15 | Open | Subtitles show; their size from the couch needs a person. |
-| 16 | **Fail** | Page 3: holding Play/Pause sometimes does nothing at all, and once the video has been enlarged and put back, the page shows it blank, then black when enlarged again. Works in the simulator. |
+| 16 | Pass after a fix | Page 3, five rounds in a row: hold Play/Pause, the video fills the screen and plays, Back, the page shows the video (paused). Two causes, fixed in dbf0372 and 28b9b4d: a `webkitendfullscreen` the page script fired stopped WebKit drawing the video (blank, then black; the simulator too, after the first round), and Back left the video playing, so tvOS sent the next Play/Pause to it instead of the browser. Page 4 not run. |
 | 21 | Pass | A and C submit (C through its button); B, D and E do not. |
 | 20 | Pass, in part | Apple's accessibility audit found 0 issues on the menu and on the native player. Not run: Settings, VoiceOver itself. |
 | 22 | Pass | Search Engine and Accent Color push their lists (with the colour dots); picking one comes back. |
