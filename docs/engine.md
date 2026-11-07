@@ -1035,8 +1035,7 @@ that looks like a host ("node.js") opens as an address
 (`URLResolver.searchOffer`). Other failures, a search that fails and a
 link that fails keep the error toast; a tab in the background gets a toast
 instead of the question. In the simulator, `nosuchhost.invalid` typed in
-the search screen showed the question over the page, and Search opened
-DuckDuckGo.
+the search screen showed the question over the page.
 
 ## Page margins
 
