@@ -170,13 +170,19 @@ nonisolated final class Monkey: XCTestCase {
                 app.activate()
                 XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20), "the app did not come back")
             }
-            // A query needs the app's main thread to answer, so a long one means it is stuck.
+            // A query needs the app's main thread to answer, so a long one means it is stuck. The
+            // press before it is no measure: XCUITest waits up to 60 s for the app to go idle after
+            // each event, and with the phone side loading pages it often never does (seed 1002,
+            // 2026-11-07: a reactivation waited the full 60 s while the app answered the phone).
+            let asked = Date()
             _ = app.descendants(matching: .any)["browser.surface"].exists
-            let took = Date().timeIntervalSince(began) - pause
-            if took > hangLimit {
-                XCTFail("step \(step) (\(note)) took \(Int(took)) s: the main thread did not answer (hang)")
+            let answered = Date().timeIntervalSince(asked)
+            if answered > hangLimit {
+                XCTFail("step \(step) (\(note)): the app took \(Int(answered)) s to answer a query (hang)")
                 return
             }
+            let took = Date().timeIntervalSince(began) - pause
+            if took > hangLimit { record("\(step) slow: \(Int(took)) s, query \(Int(answered * 1000)) ms") }
         }
         print("WB-MONKEY-DONE steps \(step) backgrounds \(backgrounds) seconds \(Int(Date().timeIntervalSince(start)))")
     }

@@ -508,10 +508,13 @@ It fails on:
 - a crash: a new `Browser-*.ips` for this simulator in
   `~/Library/Logs/DiagnosticReports` (the summary prints its crashed
   thread), or the app not running after a press;
-- a hang: one press that takes longer than `--hang` seconds including the
-  accessibility query after it (XCUITest needs the app's main thread to
-  answer), or no answer to the phone side's `ui` request for that long
-  while the app runs (asked every 2 s; the app answers on its main thread);
+- a hang: no answer to the phone side's `ui` request for `--hang` seconds
+  while the app runs (asked every 2 s; the app answers on its main
+  thread), or an accessibility query after a press that takes that long
+  (XCUITest needs the main thread to answer it). A slow press alone is
+  logged as `slow`, not failed: XCUITest waits up to 60 s for the app to
+  go idle after every event, and with the phone loading pages alongside it
+  sometimes never does;
 - a storm: `--storm` "Web content process ended" lines in the diagnostics
   log within 60 s.
 
