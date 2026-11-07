@@ -52,6 +52,12 @@ enum WebKitRuntime {
             className: "WKWebsiteDataStore", proto: WebKitWebsiteDataStore.self, isRequired: false,
             feature: "private tabs, clearing website data and the cookie backup"),
         .init(
+            className: "_WKWebsiteDataStoreConfiguration", proto: WebKitWebsiteDataStoreConfiguration.self,
+            isRequired: false, feature: "site storage that survives a relaunch (localStorage, IndexedDB)"),
+        .init(
+            className: "WKWebsiteDataStore", proto: WebKitWebsiteDataStoreWithConfiguration.self, isRequired: false,
+            feature: "site storage that survives a relaunch (localStorage, IndexedDB)"),
+        .init(
             className: "WKHTTPCookieStore", proto: WebKitHTTPCookieStore.self, isRequired: false,
             feature: "the cookie backup and the video player's cookies"),
         .init(
@@ -138,6 +144,20 @@ enum WebKitRuntime {
 
     static var websiteDataStore: WebKitWebsiteDataStore.Type? {
         webKitClass("WKWebsiteDataStore", adopting: WebKitWebsiteDataStore.self) as? WebKitWebsiteDataStore.Type
+    }
+
+    /// The private configuration class and the store initializer that takes it, or nil.
+    static var websiteDataStoreConfiguration:
+        (WebKitWebsiteDataStoreConfiguration.Type, WebKitWebsiteDataStoreWithConfiguration.Type)?
+    {
+        guard websiteDataStore != nil,
+            let configuration = webKitClass(
+                "_WKWebsiteDataStoreConfiguration", adopting: WebKitWebsiteDataStoreConfiguration.self)
+                as? WebKitWebsiteDataStoreConfiguration.Type,
+            let store = webKitClass("WKWebsiteDataStore", adopting: WebKitWebsiteDataStoreWithConfiguration.self)
+                as? WebKitWebsiteDataStoreWithConfiguration.Type
+        else { return nil }
+        return (configuration, store)
     }
 
     static var contentRuleListStore: WebKitContentRuleListStore.Type? {
@@ -262,6 +282,27 @@ enum WebKitRuntime {
     @objc(httpCookieStore) var httpCookieStore: WebKitHTTPCookieStore { get }
     @objc(removeDataOfTypes:modifiedSince:completionHandler:)
     func removeData(ofTypes types: Set<String>, modifiedSince date: Date, completionHandler: @escaping () -> Void)
+}
+
+/// `_WKWebsiteDataStoreConfiguration`, private WebKit API (_WKWebsiteDataStoreConfiguration.h in
+/// WebKit's open source): where a persistent store keeps each kind of data. `init` makes a
+/// persistent configuration.
+@objc protocol WebKitWebsiteDataStoreConfiguration: NSObjectProtocol {
+    @objc(init) init()
+    @objc(isPersistent) var isPersistent: Bool { get }
+    /// localStorage, IndexedDB and the Cache API, one folder per origin (WebKit's "general storage").
+    @objc(setGeneralStorageDirectory:) func setGeneralStorageDirectory(_ url: URL?)
+    /// The pre-2022 layouts, which WebKit reads to migrate from.
+    @objc(_setWebStorageDirectory:) func setWebStorageDirectory(_ url: URL?)
+    @objc(_setIndexedDBDatabaseDirectory:) func setIndexedDBDatabaseDirectory(_ url: URL?)
+    @objc(_setServiceWorkerRegistrationDirectory:) func setServiceWorkerRegistrationDirectory(_ url: URL?)
+    @objc(_setCacheStorageDirectory:) func setCacheStorageDirectory(_ url: URL?)
+    @objc(setNetworkCacheDirectory:) func setNetworkCacheDirectory(_ url: URL?)
+}
+
+/// `-[WKWebsiteDataStore _initWithConfiguration:]`, private WebKit API (WKWebsiteDataStorePrivate.h).
+@objc protocol WebKitWebsiteDataStoreWithConfiguration: NSObjectProtocol {
+    @objc(_initWithConfiguration:) init(configuration: WebKitWebsiteDataStoreConfiguration)
 }
 
 /// `WKHTTPCookieStore` (WKHTTPCookieStore.h).

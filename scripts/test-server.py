@@ -87,6 +87,7 @@ def index(handler, query):
             ("/dblclick", "Clicks with detail, double clicks, and a link set on mousemove"),
             ("/late-button", "A button that appears under the resting pointer 3 s after the load (hover refresh)"),
             ("/frames", "A field and a button in a same-origin frame, and a button in a shadow root"),
+            ("/storage", "localStorage and IndexedDB: written on the first visit, read back on later ones"),
         ]
     )
     remote = (
@@ -507,6 +508,46 @@ def trackers(handler, query):
         '<script src="https://www.googletagmanager.com/gtag/js?id=G-TEST" onload="mark(\'gtm\', true)" onerror="mark(\'gtm\', false)"></script>'
         '<script src="https://www.google-analytics.com/analytics.js" onload="mark(\'ga\', true)" onerror="mark(\'ga\', false)"></script>'
         "<p>Expect with Block Ads &amp; Trackers on: both blocked, and the status capsule counts 2.</p>",
+    )
+
+
+@route("/storage")
+def storage(handler, query):
+    # The first visit (or ?reset=1) writes a time stamp to localStorage and to IndexedDB; later
+    # visits read them back. Each visit shows what it found and reports it to the server log
+    # (/beacon?storage=...), so a check is: visit, kill and relaunch the app, visit again.
+    reset = "true" if query.get("reset", [""])[0] == "1" else "false"
+    return page(
+        "Storage probe",
+        "<p id=out>Reading...</p>"
+        "<script>"
+        "var out = document.getElementById('out'), stamp = new Date().toISOString(), reset = " + reset + ";"
+        "if (reset) { localStorage.removeItem('wb-probe'); }"
+        "var ls = localStorage.getItem('wb-probe');"
+        "if (!ls) { localStorage.setItem('wb-probe', stamp); }"
+        "function done(idb) {"
+        "  out.textContent = 'localStorage: ' + (ls || 'empty, wrote ' + stamp) +"
+        "    ' | IndexedDB: ' + (idb || 'empty, wrote ' + stamp);"
+        "  fetch('/beacon?storage=1&ls=' + encodeURIComponent(ls || 'empty') + '&idb=' +"
+        "    encodeURIComponent(idb || 'empty') + '&now=' + encodeURIComponent(stamp));"
+        "}"
+        "function openDB() {"
+        "  var request = indexedDB.open('wb-probe', 1);"
+        "  request.onupgradeneeded = function() { request.result.createObjectStore('kv'); };"
+        "  request.onerror = function() { done('error ' + request.error); };"
+        "  request.onsuccess = function() {"
+        "    var tx = request.result.transaction('kv', 'readwrite'), kv = tx.objectStore('kv'), get = kv.get('probe');"
+        "    get.onsuccess = function() {"
+        "      var found = get.result || null;"
+        "      if (!found) { kv.put(stamp, 'probe'); }"
+        "      tx.oncomplete = function() { done(found); };"
+        "    };"
+        "  };"
+        "}"
+        "if (reset) { var del = indexedDB.deleteDatabase('wb-probe'); del.onsuccess = del.onerror = openDB; }"
+        " else { openDB(); }"
+        "</script>"
+        "<p>Visit, kill and relaunch the app, visit again: both lines should show the first visit's time.</p>",
     )
 
 

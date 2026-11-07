@@ -85,6 +85,8 @@ final class BrowserWebView: UIView {
             else { return nil }
             setStore(store)
             guard !configuration.websiteDataStore.isPersistent else { return nil }
+        } else if let setStore = configuration.setWebsiteDataStore, let store = WebsiteData.persistentStore {
+            setStore(store)
         }
         let userContentController = configuration.userContentController
         // Injection time 0 is WKUserScriptInjectionTimeAtDocumentStart.

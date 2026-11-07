@@ -148,7 +148,7 @@ enum CookieVault {
 
     private static func defaultCookieStore() -> WebKitHTTPCookieStore? {
         guard WebKitRuntime.hasCookieStore else { return nil }
-        return WebKitRuntime.websiteDataStore?.defaultDataStore().httpCookieStore
+        return WebsiteData.persistentStore?.httpCookieStore
     }
 
     private static func allCookies(in store: WebKitHTTPCookieStore) async -> [HTTPCookie] {

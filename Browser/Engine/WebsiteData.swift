@@ -2,9 +2,17 @@
 //  WebsiteData.swift
 //  Browser
 //
-//  Where pages keep cookies, caches and site storage. Normal web views use WebKit's default
-//  persistent store. Private web views share one non-persistent store, which exists only in
-//  memory and is dropped when the last private tab closes.
+//  Where pages keep cookies, caches and site storage. Normal web views share one persistent
+//  store. On the Apple TV, WebKit's default store keeps localStorage and IndexedDB in memory
+//  only: no Library/WebKit folder appears, and a site's data is gone after a relaunch (tvOS
+//  27.2, 2026-11-07; the simulator writes it to disk). So the persistent store is made with the
+//  private `_WKWebsiteDataStoreConfiguration`, its site storage in Caches/WebKit/WebsiteData.
+//  Library does not work: with the folders set there, WebKit wrote nothing and the data was
+//  gone after a relaunch, as with the content rule list store (ContentBlocker). In Caches the
+//  data survived a kill and relaunch; tvOS may still empty Caches. Cookies stay where WebKit
+//  keeps them for the app (Library/Cookies). Without that private API it is the default store.
+//  Private web views share one non-persistent store, which exists only in memory and is
+//  dropped when the last private tab closes.
 //
 //  The private store follows nebula-browser commit 3d45067 ("add private tabs with a
 //  non-persistent data store"), rewritten here in Swift.
@@ -13,6 +21,37 @@
 import Foundation
 
 enum WebsiteData {
+
+    /// The store every normal web view uses, the cookie backup reads and Clear Cookies & Website
+    /// Data empties.
+    static let persistentStore: WebKitWebsiteDataStore? = {
+        guard let storeClass = WebKitRuntime.websiteDataStore else { return nil }
+        let fileManager = FileManager.default
+        guard let (configurationClass, customStore) = WebKitRuntime.websiteDataStoreConfiguration,
+            let caches = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first
+        else {
+            Diagnostics.log(.storage, "Using WebKit's default data store: site storage may not survive a relaunch")
+            return storeClass.defaultDataStore()
+        }
+        let data = caches.appending(path: "WebKit/WebsiteData", directoryHint: .isDirectory)
+        let webKitCaches = caches.appending(path: "WebKit", directoryHint: .isDirectory)
+        let configuration = configurationClass.init()
+        configuration.setGeneralStorageDirectory(data.appending(path: "Default", directoryHint: .isDirectory))
+        configuration.setWebStorageDirectory(data.appending(path: "LocalStorage", directoryHint: .isDirectory))
+        configuration.setIndexedDBDatabaseDirectory(data.appending(path: "IndexedDB", directoryHint: .isDirectory))
+        configuration.setServiceWorkerRegistrationDirectory(
+            data.appending(path: "ServiceWorkers", directoryHint: .isDirectory))
+        configuration.setCacheStorageDirectory(
+            webKitCaches.appending(path: "CacheStorage", directoryHint: .isDirectory))
+        configuration.setNetworkCacheDirectory(
+            webKitCaches.appending(path: "NetworkCache", directoryHint: .isDirectory))
+        let store = customStore.init(configuration: configuration)
+        guard let store = store as? WebKitWebsiteDataStore, store.isPersistent else {
+            Diagnostics.log(.storage, "The configured data store is not persistent; using WebKit's default one")
+            return storeClass.defaultDataStore()
+        }
+        return store
+    }()
 
     /// Shared by every private web view, so a sign-in carries from one private tab to the next.
     /// It outlives a suspended tab's web view and goes only when the last private tab closes.
@@ -41,8 +80,7 @@ enum WebsiteData {
     /// workers) from the persistent store. The private store is left to its tabs: it was never
     /// on disk and goes with the last private tab.
     static func clearAll() async {
-        guard let storeClass = WebKitRuntime.websiteDataStore else { return }
-        let store = storeClass.defaultDataStore()
+        guard let storeClass = WebKitRuntime.websiteDataStore, let store = persistentStore else { return }
         await withCheckedContinuation { continuation in
             store.removeData(ofTypes: storeClass.allWebsiteDataTypes(), modifiedSince: .distantPast) {
                 continuation.resume()
