@@ -129,27 +129,37 @@ Record the tvOS build (Settings > General > About) with every result.
 
 First run on 2026-11-07: Apple TV 4K (2nd generation), tvOS 27.2
 (24K122), on a 3440 x 1440 display. Presses came from the `RemotePresses`
-harness ([`testing.md`](testing.md)), not a person, so everything that
-needs the touch surface or a person's eyes is still open.
+harness and touch from `scripts/touch/atv.py` ([`testing.md`](testing.md)),
+not a person. The display reports 3440 x 1440; tvOS draws its 16:9 picture
+cropped on it, the system's own TV app as much as WB, so content near the
+right edge (Settings values, the menu row) is cut off on this display
+only.
 
 | # | Result | What was seen |
 | --- | --- | --- |
 | 1 | Pass | Pages render; the launch line reads "WebKit from the process". |
 | 2 | Pass after a fix | WebKit's default rule list store failed every compile (`WKErrorDomain` 6); the list now compiles in a Caches store (2d08101). Both trackers blocked; the capsule counted 26 on BBC. |
 | 3 | Pass, in part | A private tab sent no cookie, signed in as its own user, and normal tabs kept theirs. Not run: a second private tab, and closing all of them. |
+| 5 | Pass, in part | Touch swipes move the pointer, the hover ring lights on a button, and a touch click lands on it. Latency was not measured. |
 | 4 | Pass, in part | Four heavy tabs open, then 24 tabs: two memory warnings, background tabs suspended, no crash. No crash-reload seen. |
 | 6 | Pass | Signed in, killed, relaunched: still signed in. |
 | 10 | Pass | Killed 3 s after `/next` moved on: the tab came back on `/find`. |
 | 11 | Pass, in part | Page 1 opens in the native player with the subtitle track. Not run: the time handback, pages 2, 5, 6, 7. |
 | 12 | Pass | The player's requests carry the page's Referer, cookie and agent (not AVFoundation's), so the header key works on the device. |
+| 13 | Pass | Paused at 2 s, two swipes and a click: playback resumed at 16 s. |
+| 14 | Pass, in part | The player offers "Start picture-in-picture" (`AVStartOrSwapPictureInPicture` in the tree). Not run: starting it and the handback. |
 | 15 | Open | Subtitles show; their size from the couch needs a person. |
 | 16 | **Fail** | Page 3: holding Play/Pause sometimes does nothing at all, and once the video has been enlarged and put back, the page shows it blank, then black when enlarged again. Works in the simulator. |
 | 21 | Pass | A and C submit (C through its button); B, D and E do not. |
+| 20 | Pass, in part | Apple's accessibility audit found 0 issues on the menu and on the native player. Not run: Settings, VoiceOver itself. |
+| 22 | Pass | Search Engine and Accent Color push their lists (with the colour dots); picking one comes back. |
+| 23 | Pass, in part | The glass menu reads over a video page. Toasts not checked over a bright page. |
+| 24 | Pass | Launched with `-AppleLanguages (tr)`: the menu and Settings are Turkish. |
 | 25 | Pass | The app switcher card is black over a private tab and shows the page over a normal one. |
 | 26 | Pass, in part | Nothing opened by itself; one click asking for 40 windows opened one tab. A dialog shows natively, titled with the host, and OK returns `true`; a tab in the background got no dialog. Not run: prompt, the 24-tab limit by click. |
 
-Still open, needing a person or the touch surface: 5, 7, 8, 9, 13, 14, 17,
-18, 19, 20, 22, 23, 24.
+Still open: 7, 8, 9, 17, and two that need the owner's account and phone:
+18 (AutoFill) and 19 (iPhone keyboard and dictation).
 
 ## Not on this TV
 
