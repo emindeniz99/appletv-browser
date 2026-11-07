@@ -207,7 +207,11 @@ are their constants.
   new press starts over from a step. A keyboard's two arrows together glide
   diagonally at the same speed. In Scroll mode, and with a keyboard's Page Up and Page Down, the
   arrows jump the page as before; Scroll Page in the setting keeps the old
-  jumps in Cursor mode too.
+  jumps in Cursor mode too. Held arrows are kept per press
+  (`HeldPresses`): a press whose release never reached the browser is let
+  go when the same arrow goes down again, when UIKit reports it ended, or
+  when a screen comes up over the page. Before, one lost release kept the
+  pointer gliding for good ([`BUGS.md`](BUGS.md)).
 - **A thumb on the surface while the arrows move** (`ArrowTouchGuard`). The
   owner's thumb brushed the touch surface while pressing the clickpad's
   edges, and the pointer slid off where the arrows put it. When an arrow
