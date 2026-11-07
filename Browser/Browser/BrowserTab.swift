@@ -387,6 +387,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         if !isPrivate, !webView.isPrivate, !isReaderActive, let url {
             library.recordVisit(title: title, url: url)
             fetchSiteIcon(for: url)
+            // The page may have signed the user in; keep the Keychain copy current.
+            CookieVault.scheduleBackup()
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.captureSnapshot() }
     }

@@ -31,7 +31,7 @@ TV before we depend on it.
 | | GCD | old | | bridge only |
 | Settings, favorites, history | `NSUserDefaults` | current | persists; Apple staff once put the budget at ~500 KB | **pick**, in use; history and saved tabs trimmed to a share since step 6 ([`storage.md`](storage.md)) |
 | Cookies and logins | WebKit's persistent store | current | `Library/Cookies` and `Library/WebKit`, outside Caches; survived a simulated purge in the 27.2 simulator | **pick** (step 6); probe a real purge on the TV |
-| | Keychain backup of the cookies | current | persists | only if the TV shows a purge removes WebKit's store |
+| | Keychain backup of the cookies | current | persists | **pick** (owner, 2026-11-07): a copy restored at launch, since only the Keychain is promised to stay |
 | | Cookie copy in `NSUserDefaults` | old | eats the 500 KB budget | no; this app never had one |
 | Site data cache | WebKit's HTTP cache and Cache API in Caches | current | tvOS can empty Caches at any time | keep, treat as a cache |
 | Bigger local data | SwiftData | new | tvOS 17+, but its file most likely lands in purgeable storage | no |

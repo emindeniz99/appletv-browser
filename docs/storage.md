@@ -35,13 +35,39 @@ fetches each one again when a tile or page needs it), WebKit's HTTP cache
 and the shader cache. A site's Cache API data goes with them, which the Cache
 API allows.
 
-So the simulator gives no reason for a Keychain copy of the cookies:
-WebKit keeps them in `Library/Cookies`, outside the folders a purge
-empties, and we did not build one. Apple's old tvOS guide says everything
-outside `UserDefaults` must be purgeable, so the device may still treat
-`Library/Cookies` and `Library/WebKit` differently. Only the Apple TV can
-answer that (see below). The cookie copy that `TARGET.md` once listed in
+WebKit keeps cookies in `Library/Cookies`, outside the folders a purge
+empties. Apple's tvOS guide still promises only `UserDefaults` and the
+Keychain, and the simulator cannot show what a real purge takes, so the
+owner decided on 2026-11-07 to keep a Keychain copy of the cookies anyway
+(next section). The cookie copy that `TARGET.md` once listed in
 `UserDefaults` never existed in this app.
+
+## Keychain copy of the cookies
+
+`CookieVault` (`Browser/Store/CookieVault.swift`, rules in `CookieBackup`
+in BrowserCore) copies the persistent, unexpired cookies of WebKit's
+default store to the Keychain:
+
+- Generic password items, service `<bundle id>.cookie-backup`, one item per
+  16 KB chunk (account `0`, `1`, ...), accessible after first unlock, this
+  device only, so they never reach iCloud or a backup.
+- At most 256 KB. Past that the cookies that expire soonest are left out;
+  a cookie over 8 KB is never copied. Session cookies are never copied.
+- Written 5 seconds after the last page load of a normal tab and when the
+  app goes to the background, and only when the cookies changed.
+- At launch, before the first page loads (at most 3 seconds), every
+  backed-up cookie that WebKit's store lacks goes back in. A cookie WebKit
+  still has keeps WebKit's value. A backup with a missing chunk restores
+  nothing.
+- Private tabs use another store, which the copy never reads.
+- Clear Cookies & Website Data and Reset Everything delete the copy.
+
+Checked in the simulator: after signing in to the local test site, we
+stopped the app, deleted `Library/Cookies` and `Library/WebKit`, and
+launched it again. The first request of the restored tab carried
+`wbsession=cookietest` and the page said "Signed in". Clear Cookies &
+Website Data then left no item of the app in the simulator's Keychain
+database, and the reloaded page arrived without a cookie.
 
 ## UserDefaults budget
 
@@ -70,8 +96,8 @@ register an explicit App ID.
 ## What still needs the Apple TV
 
 - Whether tvOS 27 ever deletes `Library/Cookies` or `Library/WebKit` under
-  storage pressure. A probe: sign in to a test site, fill the disk until
-  tvOS purges, relaunch, and check the cookie. If it goes, back the
-  cookies up to the Keychain.
+  storage pressure, and whether the Keychain copy then signs the user back
+  in. A probe: sign in to a test site, fill the disk until tvOS purges,
+  relaunch, and check the cookie.
 - Whether WebKit on the device uses the same paths as the simulator.
 - Whether a cookie set seconds before the app is killed reaches the disk.

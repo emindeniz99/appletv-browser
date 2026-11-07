@@ -54,6 +54,9 @@ final class BrowserViewController: UIViewController {
     private var lastShownError: String?
     /// The native video session, kept while it plays full screen or in Picture in Picture.
     private var nativePlayer: NativeVideoPlayer?
+    /// False until the launch has put back the backed-up cookies; no page loads before that,
+    /// so the first request of a restored tab already carries its login.
+    private var isEngineReady = false
 
     // Touch & motion state
     private var lastTouchPoint: CGPoint?
@@ -182,6 +185,11 @@ final class BrowserViewController: UIViewController {
         ) { [weak self] _ in MainActor.assumeIsolated { self?.applicationDidEnterBackground() } }
 
         tabManager.restoreSession()
+        Task {
+            await CookieVault.restoreMissingCookies()
+            isEngineReady = true
+            syncContent()
+        }
 
         let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
         link.add(to: .main, forMode: .common)
@@ -233,6 +241,12 @@ final class BrowserViewController: UIViewController {
     private func applicationDidEnterBackground() {
         tabManager.saveSession()
         library.saveNow()
+        // tvOS may empty WebKit's files while the app is away; the Keychain copy is what stays.
+        let task = UIApplication.shared.beginBackgroundTask(withName: "Cookie backup")
+        Task {
+            await CookieVault.backUpNow()
+            UIApplication.shared.endBackgroundTask(task)
+        }
     }
 
     // MARK: Tab display
@@ -260,7 +274,7 @@ final class BrowserViewController: UIViewController {
 
         if tab.isStartPage {
             setStartPageVisible(true)
-        } else if let webView = tab.makeWebViewIfNeeded() {
+        } else if isEngineReady, let webView = tab.makeWebViewIfNeeded() {
             if webView.superview !== webContainer {
                 webContainer.subviews.forEach { $0.removeFromSuperview() }
                 webView.frame = webContainer.bounds

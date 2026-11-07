@@ -228,9 +228,13 @@ struct ControlsGuideView: View {
 /// and goes when the last private tab closes.
 enum DataCleaner {
     static func clearWebsiteData() async {
+        // The Keychain copy of the cookies goes first, so no backup can bring them back.
+        CookieVault.deleteBackup()
         // Pages: cookies, caches, local storage, IndexedDB and service workers in WebKit's
         // persistent store.
         await WebsiteData.clearAll()
+        // Again, for a backup a page load started while WebKit was clearing.
+        CookieVault.deleteBackup()
         // The app's own requests: site icons on disk, and anything the ephemeral sessions hold
         // in memory.
         await FaviconStore.shared.removeAll()

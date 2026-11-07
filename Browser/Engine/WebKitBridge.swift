@@ -168,6 +168,7 @@ enum WebKitRuntime {
 /// `WKHTTPCookieStore` (WKHTTPCookieStore.h).
 @objc protocol WebKitHTTPCookieStore: NSObjectProtocol {
     @objc(getAllCookies:) func getAllCookies(_ completionHandler: @escaping ([HTTPCookie]) -> Void)
+    @objc(setCookie:completionHandler:) func setCookie(_ cookie: HTTPCookie, completionHandler: (() -> Void)?)
 }
 
 /// `WKContentWorld` (WKContentWorld.h). Page scripts and our user scripts share the page world.

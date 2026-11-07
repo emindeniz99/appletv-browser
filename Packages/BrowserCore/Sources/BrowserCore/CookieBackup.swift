@@ -1,0 +1,117 @@
+//
+//  CookieBackup.swift
+//  BrowserCore
+//
+//  Apple's tvOS guidance promises only UserDefaults and the Keychain survive while the app is
+//  not running, so the logins of normal tabs are copied to the Keychain as well as living in
+//  WebKit's cookie file. This file holds the rules: which cookies are worth keeping, how they
+//  are split into Keychain items, and which ones a launch puts back. The app does the Keychain
+//  and WebKit calls (CookieVault).
+//
+
+import Foundation
+
+/// One cookie as the backup stores it.
+public struct BackedUpCookie: Codable, Equatable, Sendable {
+    public var name: String
+    public var value: String
+    public var domain: String
+    public var path: String
+    public var expires: Date
+    public var isSecure: Bool
+    public var isHTTPOnly: Bool
+    /// `HTTPCookieStringPolicy` raw value ("lax", "strict"), nil when the cookie set none.
+    public var sameSite: String?
+
+    public init(
+        name: String, value: String, domain: String, path: String, expires: Date, isSecure: Bool = false,
+        isHTTPOnly: Bool = false, sameSite: String? = nil
+    ) {
+        self.name = name
+        self.value = value
+        self.domain = domain
+        self.path = path
+        self.expires = expires
+        self.isSecure = isSecure
+        self.isHTTPOnly = isHTTPOnly
+        self.sameSite = sameSite
+    }
+
+    /// A cookie is the same cookie when name, domain and path match (RFC 6265 section 5.3).
+    public var identity: String { Self.identity(name: name, domain: domain, path: path) }
+
+    /// The identity of any cookie WebKit holds, session cookies included.
+    public static func identity(of cookie: HTTPCookie) -> String {
+        identity(name: cookie.name, domain: cookie.domain, path: cookie.path)
+    }
+
+    private static func identity(name: String, domain: String, path: String) -> String {
+        "\(domain.lowercased())|\(path)|\(name)"
+    }
+
+    /// The persistent cookie WebKit holds, or nil for a session cookie: those end with the app
+    /// by design, and copying them would make them outlive it.
+    public init?(_ cookie: HTTPCookie) {
+        guard !cookie.isSessionOnly, let expires = cookie.expiresDate else { return nil }
+        self.init(
+            name: cookie.name, value: cookie.value, domain: cookie.domain, path: cookie.path, expires: expires,
+            isSecure: cookie.isSecure, isHTTPOnly: cookie.isHTTPOnly, sameSite: cookie.sameSitePolicy?.rawValue)
+    }
+
+    /// The cookie to hand back to WebKit.
+    public var httpCookie: HTTPCookie? {
+        var properties: [HTTPCookiePropertyKey: Any] = [
+            .name: name, .value: value, .domain: domain, .path: path, .expires: expires,
+        ]
+        if isSecure { properties[.secure] = "TRUE" }
+        // Foundation has no constant for it, but reads this key (CFHTTPCookie's "HttpOnly").
+        if isHTTPOnly { properties[HTTPCookiePropertyKey("HttpOnly")] = "TRUE" }
+        if let sameSite { properties[.sameSitePolicy] = sameSite }
+        return HTTPCookie(properties: properties)
+    }
+}
+
+public enum CookieBackup {
+    /// The most the backup takes in the Keychain. A few dozen signed-in sites fit easily; past
+    /// this the cookies that expire soonest are left out.
+    public static let maxBytes = 256 * 1024
+    /// Each Keychain item holds at most this much of the backup.
+    public static let chunkBytes = 16 * 1024
+    /// Browsers store cookies up to 4 KB of name and value; anything larger is not a login.
+    public static let maxCookieBytes = 8 * 1024
+
+    /// The cookies to back up: unexpired ones, longest-lived first, within `maxBytes` as encoded.
+    public static func selection(_ cookies: [BackedUpCookie], now: Date) -> [BackedUpCookie] {
+        let encoder = JSONEncoder()
+        var kept: [BackedUpCookie] = []
+        var bytes = 2
+        for cookie in cookies.filter({ $0.expires > now }).sorted(by: { $0.expires > $1.expires }) {
+            guard let size = try? encoder.encode(cookie).count, size <= maxCookieBytes else { continue }
+            guard bytes + size + 1 <= maxBytes else { continue }
+            kept.append(cookie)
+            bytes += size + 1
+        }
+        return kept
+    }
+
+    /// The backup as Keychain item payloads, in order. An empty selection gives no items.
+    public static func chunks(of cookies: [BackedUpCookie]) -> [Data] {
+        guard !cookies.isEmpty, let data = try? JSONEncoder().encode(cookies) else { return [] }
+        return stride(from: 0, to: data.count, by: chunkBytes).map { start in
+            data.subdata(in: start..<min(start + chunkBytes, data.count))
+        }
+    }
+
+    /// The cookies in the items `chunks` made, or nil when they do not form a whole backup (a
+    /// write cut short, say), so a damaged backup restores nothing rather than half a login.
+    public static func cookies(fromChunks chunks: [Data]) -> [BackedUpCookie]? {
+        guard !chunks.isEmpty else { return [] }
+        return try? JSONDecoder().decode([BackedUpCookie].self, from: chunks.reduce(Data(), +))
+    }
+
+    /// The backed-up cookies a launch puts back: unexpired and missing from WebKit's store. A
+    /// cookie WebKit still has stays as WebKit has it, since that copy is the newer one.
+    public static func missing(_ backup: [BackedUpCookie], present: Set<String>, now: Date) -> [BackedUpCookie] {
+        backup.filter { $0.expires > now && !present.contains($0.identity) }
+    }
+}
