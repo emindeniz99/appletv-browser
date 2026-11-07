@@ -1,6 +1,6 @@
 // swift-tools-version: 6.2
 // BrowserCore: logic shared by the app and the Top Shelf extension, on Foundation (and CoreImage for
-// the page's QR code).
+// the page's QR code), and the Public Suffix List (swift-psl) to tell sites apart.
 // BrowserStore: the app's SwiftData store for what may be lost (history, the full tab session),
 // a separate library so the Top Shelf extension does not link SwiftData.
 // BrowserBlocking: AdGuard's filter list converter and advanced-rule engine (SafariConverterLib,
@@ -22,11 +22,12 @@ let package = Package(
     dependencies: [
         // AdGuard's SafariConverterLib v4.3.1 (1cfdcaf), vendored without its build plugin.
         .package(path: "../../Vendor/SafariConverterLib"),
-        // The vendored converter's, pinned here too: a new release comes out daily with new list data.
+        // BrowserCore's, and the vendored converter's: a new release comes out daily with new list
+        // data, so both pin it exactly.
         .package(url: "https://github.com/ameshkov/swift-psl.git", exact: "1.1.193"),
     ],
     targets: [
-        .target(name: "BrowserCore"),
+        .target(name: "BrowserCore", dependencies: [.product(name: "PublicSuffixList", package: "swift-psl")]),
         .target(name: "BrowserStore", dependencies: ["BrowserCore"]),
         .target(
             name: "BrowserBlocking",

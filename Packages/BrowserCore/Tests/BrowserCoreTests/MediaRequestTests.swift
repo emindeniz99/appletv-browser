@@ -107,13 +107,39 @@ import Testing
     }
 
     @Test(
-        "Sites are compared by registrable domain",
+        "Sites are registrable domains under the Public Suffix List",
         arguments: [
-            ("www.example.com", "example.com"), ("a.b.example.com", "example.com"), ("example.co.uk", "example.co.uk"),
-            ("www.bbc.co.uk", "bbc.co.uk"), ("localhost", "localhost"), ("192.168.1.10", "192.168.1.10"),
-            ("cdn.example.io", "example.io"),
+            ("www.example.com", "example.com"), ("a.b.example.com", "example.com"),
+            // Two-label public suffixes.
+            ("example.co.uk", "example.co.uk"), ("www.bbc.co.uk", "bbc.co.uk"),
+            ("news.example.com.au", "example.com.au"),
+            ("shop.example.co.jp", "example.co.jp"), ("cdn.example.io", "example.io"),
+            // Suffixes the old two-or-three-label guess got wrong.
+            ("example.org.tr", "example.org.tr"), ("a.example.k12.ak.us", "example.k12.ak.us"),
+            // Private suffixes: each user's pages are a site of their own.
+            ("alice.github.io", "alice.github.io"), ("www.alice.github.io", "alice.github.io"),
+            ("app.herokuapp.com", "app.herokuapp.com"),
+            // Not under a suffix: the host itself.
+            ("localhost", "localhost"), ("192.168.1.10", "192.168.1.10"), ("::1", "::1"), ("[fe80::1]", "fe80::1"),
+            ("github.io", "github.io"), ("co.uk", "co.uk"),
+            // Internationalised names in every spelling a caller may have.
+            ("www.пример.рф", "xn--e1afmkfd.xn--p1ai"), ("www.xn--e1afmkfd.xn--p1ai", "xn--e1afmkfd.xn--p1ai"),
+            ("www.%D0%BF%D1%80%D0%B8%D0%BC%D0%B5%D1%80.%D1%80%D1%84", "xn--e1afmkfd.xn--p1ai"),
+            ("www.bücher.de", "xn--bcher-kva.de"),
+            // A public suffix that is itself internationalised (個人.hk).
+            ("shop.example.個人.hk", "example.xn--gmqw5a.hk"),
         ])
     func site(host: String, expected: String) {
         #expect(MediaRequest.site(of: host) == expected)
+    }
+
+    @Test("Two users' pages on one hosting suffix share no cookies or Referer")
+    func privateSuffixesAreSeparateSites() throws {
+        let page = try url("https://alice.github.io/video.html")
+        #expect(MediaRequest.sharesPageContext(mediaURL: try url("https://alice.github.io/a.mp4"), pageURL: page))
+        #expect(!MediaRequest.sharesPageContext(mediaURL: try url("https://mallory.github.io/a.mp4"), pageURL: page))
+        let bbc = try url("https://www.bbc.co.uk/iplayer")
+        #expect(MediaRequest.sharesPageContext(mediaURL: try url("https://media.bbc.co.uk/a.m3u8"), pageURL: bbc))
+        #expect(!MediaRequest.sharesPageContext(mediaURL: try url("https://evil.co.uk/a.m3u8"), pageURL: bbc))
     }
 }

@@ -9,6 +9,7 @@
 //
 
 import Foundation
+import PublicSuffixList
 
 public enum MediaRequest {
 
@@ -80,24 +81,23 @@ public enum MediaRequest {
             || path[path.index(path.startIndex, offsetBy: cookiePath.count)] == "/"
     }
 
-    /// The site a host belongs to: its registrable domain, approximated without the Public
-    /// Suffix List as the last two labels, or three under a country code's common
-    /// second-level label ("example.co.uk"). An IP address or a single label is its own site.
-    /// Hosts under one shared hosting suffix ("a.github.io", "b.github.io") count as one site;
-    /// the cookie match above still gives each only its own cookies.
+    /// The site a host belongs to: its registrable domain under the Public Suffix List
+    /// (swift-psl), so "a.github.io" and "b.github.io" are two sites and "bbc.co.uk" is one. An IP
+    /// address, a single label ("localhost") and a public suffix itself are their own site. An
+    /// internationalised host may come as Unicode, percent-encoded (what `URL.host()` gives) or
+    /// Punycode; the answer is Punycode.
     public static func site(of host: String) -> String {
-        let host = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        var host = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".[]"))
         if host.contains(":") || host.allSatisfy({ $0.isNumber || $0 == "." }) { return host }
-        let labels = host.split(separator: ".")
-        guard labels.count > 2 else { return host }
-        let topLevel = labels[labels.count - 1]
-        let second = labels[labels.count - 2]
-        let count = topLevel.count == 2 && countryCodeSecondLevels.contains(String(second)) ? 3 : 2
-        return labels.suffix(count).joined(separator: ".")
+        if host.contains("%") { host = host.removingPercentEncoding ?? host }
+        if !host.allSatisfy(\.isASCII) {
+            // Foundation's own IDNA, as WebKit sends the host.
+            guard let ascii = URL(string: "https://\(host)/")?.host(percentEncoded: false), ascii.allSatisfy(\.isASCII)
+            else { return host }
+            host = ascii.lowercased()
+        }
+        return PublicSuffixList.effectiveTLDPlusOne(host) ?? host
     }
-
-    /// Second-level labels that country codes use as public suffixes (co.uk, com.au, ac.jp).
-    static let countryCodeSecondLevels: Set<String> = ["co", "com", "net", "org", "gov", "edu", "ac", "or", "ne", "go"]
 
     private static func webScheme(_ url: URL) -> String? {
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return nil }
