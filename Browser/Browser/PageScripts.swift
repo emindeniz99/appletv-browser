@@ -409,6 +409,11 @@ enum PageScripts {
         })();
         """#
 
+    /// Pauses the page's media and YouTube and Vimeo embeds (`PageFunctions.pauseEverything`), for
+    /// a WebKit without `pauseAllMediaPlayback`. Returns "media,embeds".
+    static let pauseEverything =
+        "(function(){ return (\(PageFunctions.pauseEverything))(document, \(PageFunctions.embedPauseRules)); })();"
+
     /// The video at page point (x, y) in CSS pixels, or with no point the page's main video,
     /// as `PageVideo` JSON. Empty when the main frame has no video.
     static func pickVideo(x: Double?, y: Double?) -> String {

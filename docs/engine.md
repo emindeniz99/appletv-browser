@@ -689,7 +689,17 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   plays it.
 - A tab that leaves the screen pauses its media: in the simulator a muted
   autoplaying video reported `paused=true` at 7.5 s once another tab was
-  selected, and stayed there.
+  selected, and stayed there. This uses WebKit's
+  `pauseAllMediaPlayback`. Without it, a script in the client world
+  (`PageFunctions.pauseEverything`) pauses the media of the page and its
+  same-origin frames and sends YouTube embeds (`/embed/` on youtube.com
+  or youtube-nocookie.com, which listen only with `enablejsapi=1`) and
+  Vimeo's (`player.vimeo.com/video/`) their own `postMessage` pause
+  command, addressed to that player's origin; other players in frames
+  from another origin keep playing. The `-WBScriptMediaPause YES` launch
+  argument takes this path on a WebKit that has the call. On the TV,
+  `/embeds` with the argument: both embeds played, a new tab paused both
+  (YouTube state 2, Vimeo `pause`), and the log read "media,embeds: 0,2".
 
 Media Source Extensions are not available. `MediaSource`,
 `ManagedMediaSource` and `WebKitMediaSource` are all undefined in the 27.2

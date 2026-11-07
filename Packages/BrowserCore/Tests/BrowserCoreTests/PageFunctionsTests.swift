@@ -453,3 +453,60 @@ private func run(_ script: String) throws -> JSValue {
         #expect(try !looksLikePlay())
     }
 }
+
+/// Without WebKit's pauseAllMediaPlayback, a background tab's YouTube or Vimeo embed would keep
+/// playing; the fallback sends each its own pause command, to that player's origin only, and
+/// pauses the media it can reach directly.
+@Suite struct PauseEverythingTests {
+    private let setup = """
+        var sent = [];
+        function media() { return {paused: false, pause: function() { this.paused = true; }}; }
+        function frame(src, doc) {
+          return {src: src, contentWindow: {postMessage: function(m, o) { sent.push(o + ' ' + m); }},
+                  get contentDocument() { if (doc === 'throw') { throw new Error('cross-origin'); } return doc || null; }};
+        }
+        function documentOf(mediaList, frames) {
+          return {querySelectorAll: function(sel) { return sel === 'iframe' ? frames : mediaList; }};
+        }
+        var inner = media(), top = media();
+        var sameOrigin = documentOf([inner], []);
+        var doc = documentOf([top], [
+          frame('https://www.youtube.com/embed/aqz-KE-bpKQ?enablejsapi=1', 'throw'),
+          frame('https://player.vimeo.com/video/76979871?autoplay=1', 'throw'),
+          frame('https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'throw'),
+          frame('https://ads.example.net/embed/x', 'throw'),
+          frame('/same-origin', sameOrigin)
+        ]);
+        """
+
+    private func pause() throws -> (result: String, sent: [String], paused: Bool) {
+        let script = """
+            (function(){ \(setup)
+              var result = (\(PageFunctions.pauseEverything))(doc, \(PageFunctions.embedPauseRules));
+              return JSON.stringify({result: result, sent: sent, paused: top.paused && inner.paused});
+            })()
+            """
+        let json = try run(script).toString() ?? ""
+        let object = try #require(try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        return (
+            object["result"] as? String ?? "", object["sent"] as? [String] ?? [], object["paused"] as? Bool ?? false
+        )
+    }
+
+    @Test("YouTube and Vimeo embeds get their own pause command, sent to their origin only")
+    func embeds() throws {
+        let sent = try pause().sent
+        #expect(
+            sent == [
+                #"https://www.youtube.com {"event":"command","func":"pauseVideo","args":""}"#,
+                #"https://player.vimeo.com {"method":"pause"}"#,
+            ])
+    }
+
+    @Test("Media in the page and its same-origin frames is paused; other frames get nothing")
+    func directMedia() throws {
+        let outcome = try pause()
+        #expect(outcome.paused)
+        #expect(outcome.result == "2,2")
+    }
+}

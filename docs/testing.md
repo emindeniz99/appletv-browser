@@ -128,6 +128,10 @@ xcrun devicectl device copy from --device <udid> \
   --source Library/Caches/Diagnostics --destination ./wb-diagnostics
 ```
 
+Launch arguments go after the bundle id and a `--`, for example
+`... local.appletvbrowser -- -WBScriptMediaPause YES` (the media pause's
+script fallback) or `-- -WBBlocklistExpiry 1`.
+
 `--terminate-existing` kills the app the way the app switcher does, which
 is what the cookie and session checks need. Deep links, the server log and
 the diagnostics log cover every check that needs no remote press. The rest

@@ -183,6 +183,55 @@ public enum PageFunctions {
         }
         """
 
+    /// The players in frames from another origin that take a pause command by `postMessage`, for
+    /// when WebKit's `pauseAllMediaPlayback` is missing: YouTube's embed (which listens only when
+    /// the page loaded it with `enablejsapi=1`) and Vimeo's. As JSON for `pauseEverything`: each
+    /// rule has the frame hosts, the path the embed's address starts with, and the message.
+    public static let embedPauseRules = """
+        [{"hosts": ["www.youtube.com", "youtube.com", "m.youtube.com", "www.youtube-nocookie.com", "youtube-nocookie.com"],
+          "path": "/embed/", "message": "{\\"event\\":\\"command\\",\\"func\\":\\"pauseVideo\\",\\"args\\":\\"\\"}"},
+         {"hosts": ["player.vimeo.com"], "path": "/video/", "message": "{\\"method\\":\\"pause\\"}"}]
+        """
+
+    /// `function(document, rules) -> "media,embeds"`: pauses every `<video>` and `<audio>` in
+    /// `document` and its same-origin frames, and sends each frame from another origin that
+    /// matches one of `rules` (`embedPauseRules`) its pause command, addressed to that frame's
+    /// origin only. Returns how many of each it reached. The fallback when WebKit's
+    /// `pauseAllMediaPlayback` is missing, which otherwise leaves cross-origin players playing.
+    public static let pauseEverything = """
+        function(doc, rules) {
+          var media = 0, embeds = 0;
+          function command(src) {
+            var m = /^(https?:)\\/\\/([^\\/?#:]+)(:\\d+)?(\\/[^?#]*)?/i.exec(src || '');
+            if (!m) { return null; }
+            var host = m[2].toLowerCase(), path = m[4] || '/';
+            for (var i = 0; i < rules.length; i++) {
+              if (rules[i].hosts.indexOf(host) >= 0 && path.indexOf(rules[i].path) === 0) {
+                return {origin: m[1].toLowerCase() + '//' + host + (m[3] || ''), message: rules[i].message};
+              }
+            }
+            return null;
+          }
+          (function walk(d, depth) {
+            var list = d.querySelectorAll('video, audio');
+            for (var i = 0; i < list.length; i++) { try { list[i].pause(); media++; } catch (err) {} }
+            var frames = d.querySelectorAll('iframe');
+            for (var j = 0; j < frames.length; j++) {
+              var f = frames[j], cmd = command(f.src);
+              if (cmd) {
+                try { f.contentWindow.postMessage(cmd.message, cmd.origin); embeds++; } catch (err) {}
+                continue;
+              }
+              if (depth >= 3) { continue; }
+              var sub = null;
+              try { sub = f.contentDocument; } catch (err) { sub = null; }
+              if (sub && sub.querySelectorAll) { walk(sub, depth + 1); }
+            }
+          })(doc, 0);
+          return media + ',' + embeds;
+        }
+        """
+
     /// `function(window, id) -> {win, id} | null`: finds the frame window that owns a video id
     /// made by `videoID`, walking `frames[i]` from `window`, and the id within that frame. Null
     /// when a frame on the way is gone or cannot be reached (another origin now).

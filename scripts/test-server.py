@@ -79,6 +79,7 @@ def index(handler, query):
             ("/lazy-video?kind=overlay", "A video that gets its source only from its play overlay (?kind=preload: on play)"),
             ("/site-captions", "A player that draws its own captions: its captions button is on, no track shows"),
             ("/broken-video", "A video whose file is not a video (the native player's failure alert)"),
+            ("/embeds", "A YouTube and a Vimeo embed that report play and pause (pausing cross-origin embeds)"),
             ("/stream", "A blob: video filled after loading an HLS master and variant (stream capture; ?frame=1 in another origin's frame)"),
             ("/signin", "Sign-in form with position: fixed fields (30-day cookie)"),
             ("/signin-race", "Sign-in form whose page starts a slow load to another host"),
@@ -381,6 +382,42 @@ def broken_video(handler, query):
         '<video playsinline controls width=640 height=360 src="/broken.mp4" style="background:#000"></video>'
         "<p>Expect: Play Video opens the player, which shows an alert with the reason and the host; OK "
         "closes it.</p>",
+    )
+
+
+@route("/embeds")
+def embeds(handler, query):
+    # Two cross-origin players, muted and autoplaying, that report their state to the server log
+    # (/beacon?embed=...): YouTube's embed (with enablejsapi=1) through its infoDelivery and
+    # onStateChange messages (playerState 1 plays, 2 is paused), Vimeo's through play and pause
+    # events. Shows whether the browser's pause reaches them when the tab leaves the screen.
+    return page(
+        "Cross-origin embeds",
+        '<iframe id=yt width=560 height=315 allow="autoplay" '
+        'src="https://www.youtube.com/embed/aqz-KE-bpKQ?enablejsapi=1&autoplay=1&mute=1&playsinline=1"></iframe>'
+        '<iframe id=vm width=560 height=315 allow="autoplay" '
+        'src="https://player.vimeo.com/video/76979871?autoplay=1&muted=1"></iframe>'
+        "<script>"
+        "var last = {};"
+        "function beacon(name, state) { if (last[name] === state) { return; } last[name] = state;"
+        "fetch('/beacon?embed=' + name + '&state=' + encodeURIComponent(state)); }"
+        "window.addEventListener('message', function(e) { var d = e.data;"
+        "try { if (typeof d === 'string') { d = JSON.parse(d); } } catch (err) { return; }"
+        "if (!d) { return; }"
+        "if (e.origin.indexOf('youtube') >= 0) {"
+        "var st = d.event === 'onStateChange' ? d.info : (d.info && d.info.playerState);"
+        "if (st !== undefined && st !== null) { beacon('youtube', String(st)); } }"
+        "if (e.origin.indexOf('vimeo') >= 0 && (d.event === 'play' || d.event === 'pause' || d.event === 'ready')) {"
+        "beacon('vimeo', d.event); } });"
+        "document.getElementById('yt').addEventListener('load', function() { var w = this.contentWindow;"
+        "setInterval(function() { w.postMessage(JSON.stringify({event: 'listening', id: 1, channel: 'widget'}), "
+        "'https://www.youtube.com'); }, 1000); });"
+        "document.getElementById('vm').addEventListener('load', function() { var w = this.contentWindow;"
+        "['play', 'pause'].forEach(function(n) { w.postMessage(JSON.stringify({method: 'addEventListener', value: n}), "
+        "'https://player.vimeo.com'); }); });"
+        "</script>"
+        "<p>Expect: once both play (youtube state 1, vimeo play), switching to another tab sends youtube state 2 "
+        "and vimeo pause. Launch with <code>-WBScriptMediaPause YES</code> to test the script fallback.</p>",
     )
 
 

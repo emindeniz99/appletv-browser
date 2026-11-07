@@ -236,14 +236,19 @@ final class BrowserWebView: UIView {
     func goBack() { engine.goBack() }
     func goForward() { engine.goForward() }
 
-    /// Pauses the page's audio and video, in every frame. Without WebKit's call for it, pauses
-    /// the main frame's media from script; cross-origin frames then keep playing.
+    /// Pauses the page's audio and video, in every frame. Without WebKit's call for it, a script
+    /// in the client world pauses the media of the page and its same-origin frames and sends
+    /// YouTube and Vimeo embeds their own pause command (`PageFunctions.pauseEverything`); other
+    /// players in frames from another origin keep playing. The `WBScriptMediaPause` launch
+    /// argument takes the script path on a WebKit that has the call, for testing.
     func pauseAllMedia() {
-        if let pause = engine.pauseAllMediaPlayback {
+        if let pause = engine.pauseAllMediaPlayback, !UserDefaults.standard.bool(forKey: "WBScriptMediaPause") {
             pause(nil)
         } else {
-            engine.evaluateJavaScript(
-                "document.querySelectorAll('video,audio').forEach(function(m){m.pause();});", completionHandler: nil)
+            Task {
+                let reached = await evaluateIsolated(PageScripts.pauseEverything)
+                Diagnostics.log(.video, "Paused the page's media from script (media,embeds: \(reached ?? "none"))")
+            }
         }
     }
 
