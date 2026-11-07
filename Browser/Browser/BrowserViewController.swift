@@ -84,6 +84,10 @@ final class BrowserViewController: UIViewController {
     private var lastHoverCheck: CFTimeInterval = 0
     /// The hover query waiting for the page; a new one starts only after it answers.
     private var hoverTask: Task<Void, Never>?
+    /// When the user last moved the pointer, and whether Snap to Links has looked since.
+    private var lastPointerMove: CFTimeInterval = 0
+    private var hasLookedForSnap = true
+    private var snapTask: Task<Void, Never>?
     private var consumedPresses = Set<UIPress.PressType>()
     /// Arrow buttons held down while they move the pointer, when the hold began, and how far
     /// the pointer has gone since (`PointerKeys`).
@@ -692,6 +696,10 @@ final class BrowserViewController: UIViewController {
         point.y = max(bounds.minY + 4, min(bounds.maxY - 4, point.y + delta.y))
         cursor.hotspot = point
         hoverNeedsCheck = true
+        lastPointerMove = CACurrentMediaTime()
+        hasLookedForSnap = false
+        snapTask?.cancel()
+        snapTask = nil
     }
 
     private func scroll(by delta: CGPoint, animated: Bool) {
@@ -765,8 +773,16 @@ final class BrowserViewController: UIViewController {
             if delta != .zero { scroll(by: delta, animated: false) }
         }
 
-        // Adaptive pointer: check what's under the cursor at up to ~8 Hz, one query at a time.
+        // Snap to Links, once the pointer has come to rest after the user moved it.
         let now = link.timestamp
+        if mode == .cursor, settings.snapToLinks, !hasLookedForSnap, !isTouching, heldArrows.isEmpty,
+            snapTask == nil, now - lastPointerMove > PointerMagnet.restDelay
+        {
+            hasLookedForSnap = true
+            snapToNearbyLink()
+        }
+
+        // Adaptive pointer: check what's under the cursor at up to ~8 Hz, one query at a time.
         if mode == .cursor, hoverNeedsCheck, hoverTask == nil, now - lastHoverCheck > 0.12 {
             hoverNeedsCheck = false
             lastHoverCheck = now
@@ -795,6 +811,46 @@ final class BrowserViewController: UIViewController {
             self.hoverTask = nil
             guard tab === self.currentTab else { return }
             self.cursor.isHoveringInteractive = result == "1"
+        }
+    }
+
+    /// The screen point of page point `page` (CSS pixels): the inverse of `pagePoint`.
+    private func screenPoint(forPage page: CGPoint, in webView: BrowserWebView) -> CGPoint {
+        let scrollView = webView.scrollView
+        let scale = scrollView.zoomScale.isFinite && scrollView.zoomScale > 0 ? scrollView.zoomScale : 1
+        return scrollView.convert(CGPoint(x: page.x * scale, y: page.y * scale), to: view)
+    }
+
+    /// Asks the page for the clickable boxes around the resting pointer and eases it onto the
+    /// nearest one in reach (`PointerMagnet`). An answer that comes back after the pointer moved
+    /// again is dropped, so it never pulls a moving pointer.
+    private func snapToNearbyLink() {
+        guard let tab = currentTab, let webView = tab.webView else { return }
+        let start = cursor.hotspot
+        let point = pagePoint(for: start, in: webView)
+        let scale = max(webView.scrollView.zoomScale, 0.01)
+        snapTask = Task { [weak self] in
+            let json = await tab.evaluate(
+                PageScripts.clickableBoxes(
+                    x: Double(point.x), y: Double(point.y), radius: Double(PointerMagnet.radius / scale)))
+            guard let self, !Task.isCancelled else { return }
+            self.snapTask = nil
+            guard tab === self.currentTab, self.mode == .cursor, self.cursor.hotspot == start, !self.isTouching,
+                self.heldArrows.isEmpty, let json, let data = json.data(using: .utf8),
+                let boxes = try? JSONSerialization.jsonObject(with: data) as? [[String: Double]]
+            else { return }
+            let rects = boxes.compactMap { box -> CGRect? in
+                guard let l = box["l"], let t = box["t"], let r = box["r"], let b = box["b"] else { return nil }
+                let topLeft = self.screenPoint(forPage: CGPoint(x: l, y: t), in: webView)
+                let bottomRight = self.screenPoint(forPage: CGPoint(x: r, y: b), in: webView)
+                return CGRect(
+                    x: topLeft.x, y: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y)
+            }
+            guard let target = PointerMagnet.target(pointer: start, candidates: rects) else { return }
+            UIView.animate(withDuration: 0.16, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+                self.cursor.hotspot = target
+            }
+            self.hoverNeedsCheck = true
         }
     }
 

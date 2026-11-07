@@ -124,3 +124,59 @@ func runPointerScript(_ script: String) throws -> JSValue {
         #expect(try resolve("var doc = makeDoc([]);", x: 5, y: 5) == "none")
     }
 }
+
+/// Snap to Links needs the boxes of what is clickable around the pointer, in the main viewport's
+/// coordinates: from inside a frame too, and only for clickable elements.
+@Suite struct ClickableBoxesTests {
+    private func boxes(_ setup: String) throws -> String {
+        try runPointerScript(
+            """
+            (function(){
+              \(setup)
+              var out = (\(PageFunctions.clickableBoxes))(\(PageFunctions.deepElement), doc, 100, 100, 28, 'a');
+              return out.map(function(b) { return [b.l, b.t, b.r, b.b].join(','); }).join(' ');
+            })()
+            """
+        ).toString()
+    }
+
+    private let link = """
+        function link(name, l, t, w, h) {
+          var el = element('A', {name: name});
+          el.closest = function(sel) { return sel === 'a' ? el : null; };
+          el.getClientRects = function() { return [{left: l, top: t, right: l + w, bottom: t + h, width: w, height: h}]; };
+          return el;
+        }
+        """
+
+    @Test("A link beside the pointer is found once, with its box")
+    func linkBeside() throws {
+        let setup = """
+            \(link)
+            var a = link('a', 120, 90, 60, 20);
+            var doc = makeDoc([box(a, 120, 90, 180, 110)]);
+            """
+        #expect(try boxes(setup) == "120,90,180,110")
+    }
+
+    @Test("Elements that are not clickable give no box")
+    func notClickable() throws {
+        let setup = """
+            var text = element('P', {closest: function() { return null; }});
+            var doc = makeDoc([box(text, 0, 0, 1000, 1000)]);
+            """
+        #expect(try boxes(setup) == "")
+    }
+
+    @Test("A link inside a frame comes back in the main viewport's coordinates")
+    func linkInFrame() throws {
+        let setup = """
+            \(link)
+            var a = link('a', 15, 5, 40, 20);
+            var frame = element('IFRAME', {contentDocument: makeDoc([box(a, 15, 5, 55, 25)]),
+                                           getBoundingClientRect: function() { return {left: 100, top: 90}; }});
+            var doc = makeDoc([box(frame, 100, 90, 600, 600)]);
+            """
+        #expect(try boxes(setup) == "115,95,155,115")
+    }
+}

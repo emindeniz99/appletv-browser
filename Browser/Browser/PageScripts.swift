@@ -286,6 +286,21 @@ enum PageScripts {
         """
     }
 
+    /// The clickable elements' boxes around page point (x, y), within about `radius` CSS pixels,
+    /// as JSON `[{l, t, r, b}]` in page coordinates, for Snap to Links (`PointerMagnet`).
+    static func clickableBoxes(x: Double, y: Double, radius: Double) -> String {
+        """
+        (function(x,y,r){
+          var out = (\(PageFunctions.clickableBoxes))(\(PageFunctions.deepElement), document, x - window.scrollX,
+            y - window.scrollY, r, '\(clickableSelector)');
+          for (var i = 0; i < out.length; i++) {
+            out[i].l += window.scrollX; out[i].r += window.scrollX; out[i].t += window.scrollY; out[i].b += window.scrollY;
+          }
+          return JSON.stringify(out);
+        })(\(x),\(y),\(radius));
+        """
+    }
+
     /// Simulates a full mouse click at page point (x, y), in CSS pixels. Returns JSON describing
     /// what was hit so native code can present a keyboard or picker for form controls. A text
     /// field or sign-in form also reports the page's `location.origin`, which names the prompt

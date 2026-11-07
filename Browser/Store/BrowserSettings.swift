@@ -38,6 +38,8 @@ final class BrowserSettings {
     var scrollSpeed: Double { didSet { defaults.set(scrollSpeed, forKey: Keys.scrollSpeed) } }
     var edgeScrolling: Bool { didSet { defaults.set(edgeScrolling, forKey: Keys.edgeScrolling) } }
     /// What the clickpad's edges and a keyboard's arrow keys do while the pointer shows.
+    /// Snap to Links: a pointer coming to rest beside something clickable eases onto it.
+    var snapToLinks: Bool { didSet { defaults.set(snapToLinks, forKey: Keys.snapToLinks) } }
     var arrowButtons: ArrowButtons { didSet { defaults.set(arrowButtons.rawValue, forKey: Keys.arrowButtons) } }
     var defaultZoom: Double { didSet { defaults.set(defaultZoom, forKey: Keys.defaultZoom) } }
     var showHints: Bool { didSet { defaults.set(showHints, forKey: Keys.showHints) } }
@@ -66,6 +68,7 @@ final class BrowserSettings {
         static let scrollSpeed = "settings.scrollSpeed"
         static let edgeScrolling = "settings.edgeScrolling"
         static let arrowButtons = "settings.arrowButtons"
+        static let snapToLinks = "settings.snapToLinks"
         static let defaultZoom = "settings.defaultZoom"
         static let showHints = "settings.showHints"
         static let darkPages = "settings.darkPages"
@@ -91,6 +94,7 @@ final class BrowserSettings {
             Keys.scrollSpeed: 1.6,
             Keys.edgeScrolling: true,
             Keys.arrowButtons: ArrowButtons.movePointer.rawValue,
+            Keys.snapToLinks: true,
             Keys.defaultZoom: 1.0,
             Keys.showHints: true,
             Keys.darkPages: false,
@@ -108,6 +112,7 @@ final class BrowserSettings {
         cursorSpeed = defaults.double(forKey: Keys.cursorSpeed)
         scrollSpeed = defaults.double(forKey: Keys.scrollSpeed)
         edgeScrolling = defaults.bool(forKey: Keys.edgeScrolling)
+        snapToLinks = defaults.bool(forKey: Keys.snapToLinks)
         arrowButtons = ArrowButtons(rawValue: defaults.string(forKey: Keys.arrowButtons) ?? "") ?? .movePointer
         defaultZoom = defaults.double(forKey: Keys.defaultZoom)
         showHints = defaults.bool(forKey: Keys.showHints)

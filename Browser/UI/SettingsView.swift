@@ -104,6 +104,7 @@ struct SettingsView: View {
                         "Arrow Buttons", selection: $settings.arrowButtons,
                         choices: ArrowButtons.allCases.map { ($0.localizedName, $0) })
                     Toggle("Scroll at Screen Edges", isOn: $settings.edgeScrolling)
+                    Toggle("Snap to Links", isOn: $settings.snapToLinks)
                     Button("Remote Controls Guide", action: onShowControls)
                 }
 

@@ -50,4 +50,35 @@ extension PageFunctions {
           return el ? {el: el, x: x, y: y} : null;
         }
         """
+
+    /// `function(deepElement, document, x, y, r, selector) -> [{l, t, r, b}]`: the boxes, in the
+    /// main viewport's coordinates, of the clickable elements (`selector`) seen around viewport
+    /// point (x, y): at the point itself and at 8 directions at `r / 2` and `r`. Sampling with
+    /// `deepElement` finds only what is drawn on top, frames and shadow roots included; an element
+    /// in a frame has its box moved back by the frame's offset. A wrapped inline link gives one
+    /// box per line. For Snap to Links (`PointerMagnet`), which picks the target.
+    public static let clickableBoxes = """
+        function(deep, doc, x, y, r, selector) {
+          var seen = [], out = [];
+          var points = [[x, y]];
+          for (var i = 0; i < 8; i++) {
+            var a = i * Math.PI / 4;
+            points.push([x + Math.cos(a) * r / 2, y + Math.sin(a) * r / 2], [x + Math.cos(a) * r, y + Math.sin(a) * r]);
+          }
+          for (var p = 0; p < points.length; p++) {
+            var hit = deep(doc, points[p][0], points[p][1]);
+            if (!hit || !hit.el.closest) { continue; }
+            var el = hit.el.closest(selector);
+            if (!el || seen.indexOf(el) >= 0) { continue; }
+            seen.push(el);
+            var ox = points[p][0] - hit.x, oy = points[p][1] - hit.y;
+            var rects = el.getClientRects ? el.getClientRects() : [];
+            for (var k = 0; k < rects.length && k < 8; k++) {
+              var b = rects[k];
+              if (b.width > 0 && b.height > 0) { out.push({l: b.left + ox, t: b.top + oy, r: b.right + ox, b: b.bottom + oy}); }
+            }
+          }
+          return out;
+        }
+        """
 }

@@ -1719,6 +1719,16 @@
         }
       }
     },
+    "Snap to Links" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantılara Yapış"
+          }
+        }
+      }
+    },
     "Start Browsing" : {
       "localizations" : {
         "tr" : {
