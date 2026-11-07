@@ -58,15 +58,62 @@ import Testing
         #expect(DefaultsBudget.trimmed(history, to: DefaultsBudget.history).count == 400)
     }
 
-    @Test("A full tab strip of ordinary tabs is saved whole")
-    func fullTabStripIsSaved() {
-        let tabs = (0..<24).map { entry($0, urlLength: 600) }
-        #expect(DefaultsBudget.trimmed(tabs, to: DefaultsBudget.session).count == 24)
-    }
-
     @Test("History and the session together leave at least half the budget for bookmarks and settings")
     func sharesLeaveRoom() {
         #expect(DefaultsBudget.history.maxBytes + DefaultsBudget.session.maxBytes <= DefaultsBudget.total / 2)
+    }
+}
+
+/// Tabs have no count limit, so the saved session can hold more tabs than its byte share. A relaunch must then
+/// bring back the tab the user was on and the tabs they opened most recently, not whichever happen to sit first
+/// in the strip: a page's window and a reopened tab go next to the current tab, wherever that is.
+@Suite struct SessionBudgetTests {
+    /// As the app saves a tab.
+    private struct Tab: Codable, Equatable {
+        var id = UUID()
+        var url: URL?
+        var title: String
+        var opened: Int?
+    }
+
+    private func tab(opened: Int, pathLength: Int = 30) -> Tab {
+        let path = String(repeating: "a", count: pathLength)
+        return Tab(
+            url: URL(string: "https://www.example.com/news/\(opened)/\(path)"),
+            title: "A typical article title, page \(opened)", opened: opened)
+    }
+
+    private func trimmed(_ tabs: [Tab], selected: Tab?, to share: DefaultsBudget.Share = DefaultsBudget.session)
+        -> [Tab]
+    {
+        DefaultsBudget.trimmedSession(
+            tabs, selected: tabs.firstIndex { $0 == selected }, opened: { $0.opened ?? 0 }, to: share)
+    }
+
+    @Test("About 200 typical tabs are saved whole: bytes decide, not a count")
+    func manyTabsAreSaved() throws {
+        let tabs = (0..<200).map { tab(opened: $0) }
+        let size = try JSONEncoder().encode(tabs[150]).count
+        #expect((150...250).contains(size))
+        #expect(trimmed(tabs, selected: tabs[3]) == tabs)
+    }
+
+    @Test("Past the share the tabs opened longest ago go first, the selected tab stays, and tab order is kept")
+    func dropsTheOldestKeepsTheSelected() throws {
+        // 40 tabs opened one after another, then 20 windows a page in the first tab opened, each next to it.
+        var tabs = (0..<40).map { tab(opened: $0, pathLength: 1_500) }
+        for opened in 40..<60 { tabs.insert(tab(opened: opened, pathLength: 1_500), at: 1) }
+        let selected = tabs.first { $0.opened == 1 }  // the second oldest, far down the strip
+        let kept = trimmed(tabs, selected: selected)
+
+        let dropped = tabs.filter { !kept.contains($0) }
+        #expect(!dropped.isEmpty)
+        #expect(try JSONEncoder().encode(kept).count <= DefaultsBudget.session.maxBytes)
+        #expect(kept.contains { $0 == selected })
+        let oldestKept = kept.filter { $0 != selected }.compactMap(\.opened).min() ?? .max
+        let newestDropped = dropped.compactMap(\.opened).max() ?? .min
+        #expect(oldestKept > newestDropped)
+        #expect(kept == tabs.filter { kept.contains($0) })
     }
 }
 

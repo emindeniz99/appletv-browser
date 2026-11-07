@@ -237,8 +237,14 @@ final class BrowserViewController: UIViewController {
 
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
-        Diagnostics.log(.memory, "Memory warning with \(tabManager.tabs.count) tabs; background tabs suspended")
-        for tab in tabManager.tabs where tab !== currentTab { tab.suspend() }
+        Diagnostics.log(
+            .memory, "Memory warning with \(tabManager.tabs.count) tabs; background tabs suspended, thumbnails dropped")
+        // Tabs have no limit, and each thumbnail is a bitmap of 1 to 4 MB (640 points wide), so
+        // with many tabs they add up. The tab overview shows the site icon until the tab is left again.
+        for tab in tabManager.tabs where tab !== currentTab {
+            tab.suspend()
+            tab.snapshot = nil
+        }
         URLCache.shared.removeAllCachedResponses()
     }
 
@@ -894,23 +900,15 @@ final class BrowserViewController: UIViewController {
         presentPanel(search)
     }
 
-    /// Opens a site from outside the browser (a Top Shelf favourite): in the current tab if it's
-    /// a normal tab showing the start page, otherwise in a new normal tab. At the tab cap no tab
-    /// closes for it: it replaces the page in the current normal tab (or the last normal one).
+    /// Opens a site from outside the browser (a Top Shelf favourite, `appletvbrowser://open`): in
+    /// the current tab if it's a normal tab showing the start page, otherwise in a new normal tab.
     func open(_ url: URL) {
         let load = { [weak self] in
             guard let self else { return }
             if let tab = self.currentTab, tab.isStartPage, !tab.isPrivate {
                 tab.load(url)
-            } else if self.tabManager.openTabIfRoom(url: url, after: nil, isPrivate: false, for: .outside) == nil {
-                let current = self.currentTab.flatMap { $0.isPrivate ? nil : $0 }
-                guard let tab = current ?? self.tabManager.tabs.last(where: { !$0.isPrivate }) else {
-                    self.toast.show(String(localized: "Too many tabs. Close one to open another."), duration: 3)
-                    return
-                }
-                self.tabManager.select(tab)
-                tab.load(url)
-                self.toast.show(String(localized: "Too many tabs, so the link opened in this one."), duration: 3)
+            } else {
+                self.tabManager.newTab(url: url)
             }
         }
         if presentedViewController != nil { dismiss(animated: false, completion: load) } else { load() }
@@ -1186,14 +1184,10 @@ final class BrowserViewController: UIViewController {
 // MARK: - BrowserTabDelegate
 
 extension BrowserViewController: BrowserTabDelegate {
-    /// A link a private tab opens in a new tab stays private. At the tab cap the page gets no
-    /// tab: none of the user's tabs closes for it.
+    /// A link a private tab opens in a new tab stays private.
     func tab(_ tab: BrowserTab, requestsNewTabWith url: URL) {
-        if tabManager.openTabIfRoom(url: url, after: tab, isPrivate: tab.isPrivate, for: .page) == nil {
-            toast.show(String(localized: "Too many tabs. Close one to open another."), duration: 3)
-        } else {
-            toast.show(String(localized: "Opened in New Tab"))
-        }
+        tabManager.newTab(url: url, after: tab, isPrivate: tab.isPrivate)
+        toast.show(String(localized: "Opened in New Tab"))
     }
 
     func tabDidBlockPopup(_ tab: BrowserTab) {

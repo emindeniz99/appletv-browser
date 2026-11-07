@@ -276,8 +276,8 @@ def popups(handler, query):
         f"for (var i = 0; i < 40; i++) {{ window.open('{nxt}'); }} }});"
         "</script>"
         "<p>Expect: no tab opens by itself (a \"Blocked a pop-up\" toast instead). Each click on "
-        "the button opens exactly one tab. With 24 tabs open, a click opens none, says the tabs "
-        "are full, and closes none.</p>",
+        "the button opens exactly one tab, however many tabs are open, and no tab closes by "
+        "itself.</p>",
     )
 
 

@@ -23,18 +23,21 @@ final class TabManager {
 
     /// Apple TV memory is tight; tabs beyond this many live engines are suspended.
     let maxLiveEngines = 4
-    let maxTabs = 24
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let settings = BrowserSettings.shared
     @ObservationIgnored private lazy var liveEngines = LiveEngines<UUID>(limit: maxLiveEngines)
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
     @ObservationIgnored private var saveSchedule = SaveSchedule(delay: 2, maxWait: 10)
+    /// The next tab's `opened`.
+    @ObservationIgnored private var nextOpened = 0
 
     private struct SavedTab: Codable {
         var id: UUID
         var url: URL?
         var title: String
+        /// Missing from sessions saved before tabs had it.
+        var opened: Int?
     }
     private struct SavedSession: Codable {
         var tabs: [SavedTab]
@@ -66,7 +69,11 @@ final class TabManager {
             let data = defaults.data(forKey: Self.sessionKey),
             let session = try? JSONDecoder().decode(SavedSession.self, from: data), !session.tabs.isEmpty
         {
-            tabs = session.tabs.map { BrowserTab(id: $0.id, url: $0.url, title: $0.title) }
+            // A session saved before tabs had `opened` takes tab order for it.
+            tabs = session.tabs.enumerated().map { index, saved in
+                BrowserTab(id: saved.id, opened: saved.opened ?? index, url: saved.url, title: saved.title)
+            }
+            nextOpened = (tabs.map(\.opened).max() ?? -1) + 1
             for tab in tabs { tab.delegate = tabDelegate }
             selectedID = session.selected.flatMap { id in tabs.contains { $0.id == id } ? id : nil } ?? tabs.first?.id
         }
@@ -94,9 +101,13 @@ final class TabManager {
         pendingSave = nil
         saveSchedule.saved()
         let saved = PrivateTabs.savedSession(tabs: tabs.map { ($0.id, $0.isPrivate) }, selected: selectedID)
-        // Kept to its share of the defaults budget; a tab with a huge URL is not restored.
-        let savedTabs = DefaultsBudget.trimmed(
-            tabs.filter { saved.ids.contains($0.id) }.map { SavedTab(id: $0.id, url: $0.url, title: $0.title) },
+        // Kept to its share of the defaults budget: the selected tab and the newest tabs stay, and
+        // a tab with a huge URL is not restored.
+        let normalTabs = tabs.filter { saved.ids.contains($0.id) }.map {
+            SavedTab(id: $0.id, url: $0.url, title: $0.title, opened: $0.opened)
+        }
+        let savedTabs = DefaultsBudget.trimmedSession(
+            normalTabs, selected: normalTabs.firstIndex { $0.id == saved.selected }, opened: { $0.opened ?? 0 },
             to: DefaultsBudget.session)
         let session = SavedSession(tabs: savedTabs, selected: saved.selected)
         if let data = try? JSONEncoder().encode(session) {
@@ -106,33 +117,14 @@ final class TabManager {
 
     // MARK: Tabs
 
-    /// Opens a tab the user asked for; `isPrivate` makes it a private tab that shares the
-    /// in-memory data store. At the cap the oldest tab the user is not on closes first.
+    /// Opens a tab, after `anchor` or at the end; `isPrivate` makes it a private tab that shares
+    /// the in-memory data store. There is no limit on open tabs, and none closes by itself.
     @discardableResult
     func newTab(url: URL? = nil, select: Bool = true, after anchor: BrowserTab? = nil, isPrivate: Bool = false)
         -> BrowserTab
     {
-        if TabOpening.decide(openTabs: tabs.count, maxTabs: maxTabs, requester: .user) == .closeOldestFirst,
-            let oldest = tabs.first(where: { $0 !== selectedTab })
-        {
-            close(oldest)
-        }
-        return insertTab(url: url, select: select, after: anchor, isPrivate: isPrivate)
-    }
-
-    /// Opens and selects a tab a page or another app asked for. It never closes a tab to make
-    /// room: at the cap it opens nothing and returns nil.
-    func openTabIfRoom(url: URL, after anchor: BrowserTab?, isPrivate: Bool, for requester: TabOpening.Requester)
-        -> BrowserTab?
-    {
-        guard TabOpening.decide(openTabs: tabs.count, maxTabs: maxTabs, requester: requester) == .open else {
-            return nil
-        }
-        return insertTab(url: url, select: true, after: anchor, isPrivate: isPrivate)
-    }
-
-    private func insertTab(url: URL?, select: Bool, after anchor: BrowserTab?, isPrivate: Bool) -> BrowserTab {
-        let tab = BrowserTab(url: url, isPrivate: isPrivate)
+        let tab = BrowserTab(opened: nextOpened, url: url, isPrivate: isPrivate)
+        nextOpened += 1
         tab.delegate = tabDelegate
         if let anchor, let index = tabs.firstIndex(where: { $0 === anchor }) {
             tabs.insert(tab, at: index + 1)

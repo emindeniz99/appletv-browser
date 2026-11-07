@@ -17,8 +17,9 @@ public enum DefaultsBudget {
 
     /// Visited pages, newest first. 400 typical entries take about 150 KB.
     public static let history = Share(maxItems: 400, maxBytes: 160 * 1024, maxItemBytes: 2 * 1024)
-    /// Saved tabs, in tab order. The tab strip holds 24 at most.
-    public static let session = Share(maxItems: 24, maxBytes: 48 * 1024, maxItemBytes: 4 * 1024)
+    /// Saved tabs, in tab order. Tabs have no count limit, so bytes decide: a typical tab takes
+    /// about 200 bytes, so about 200 fit (`trimmedSession`).
+    public static let session = Share(maxItems: .max, maxBytes: 48 * 1024, maxItemBytes: 4 * 1024)
     /// Bookmarks, newest first. 500 with typical titles and URLs take about 100 KB.
     public static let bookmarks = Share(maxItems: 500, maxBytes: 128 * 1024, maxItemBytes: 2 * 1024)
     /// Per-site zoom, most recently set first. A host name is at most 253 characters.
@@ -53,15 +54,34 @@ public enum DefaultsBudget {
     /// items are kept while they fit `maxItems` and `maxBytes`. Put the items to keep first.
     /// Sizes are those of `JSONEncoder`'s default output, which is how the app writes them.
     public static func trimmed<Item: Encodable>(_ items: [Item], to share: Share) -> [Item] {
+        keptIndices(items, in: share).map { items[$0] }
+    }
+
+    /// The tabs of the saved session to write, still in tab order. When they do not all fit
+    /// `share`, the selected tab stays and the others go from the one opened longest ago:
+    /// tab order cannot tell, since a page's window and a reopened tab go next to the current
+    /// tab. `opened` gives each tab's place in the order tabs were opened, higher for newer.
+    /// A tab over `maxItemBytes`, even the selected one, is left out as in `trimmed`.
+    public static func trimmedSession<Tab: Encodable>(
+        _ tabs: [Tab], selected: Int?, opened: (Tab) -> Int, to share: Share
+    ) -> [Tab] {
+        let others = tabs.indices.filter { $0 != selected }.sorted { opened(tabs[$0]) > opened(tabs[$1]) }
+        let order = tabs.indices.filter { $0 == selected } + others
+        let kept = Set(keptIndices(order.map { tabs[$0] }, in: share).map { order[$0] })
+        return tabs.indices.filter(kept.contains).map { tabs[$0] }
+    }
+
+    /// The positions of the items `trimmed` keeps.
+    private static func keptIndices<Item: Encodable>(_ items: [Item], in share: Share) -> [Int] {
         let encoder = JSONEncoder()
-        var kept: [Item] = []
+        var kept: [Int] = []
         var bytes = 2  // the array's brackets
-        for item in items {
+        for (index, item) in items.enumerated() {
             guard kept.count < share.maxItems else { break }
             guard let size = try? encoder.encode(item).count, size <= share.maxItemBytes else { continue }
             let added = size + (kept.isEmpty ? 0 : 1)  // the comma before every item but the first
             guard bytes + added <= share.maxBytes else { break }
-            kept.append(item)
+            kept.append(index)
             bytes += added
         }
         return kept

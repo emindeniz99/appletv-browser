@@ -29,6 +29,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// A private tab keeps cookies and storage in memory only (see WebsiteData), writes no
     /// history, zoom or site icon, and is left out of the saved session.
     let isPrivate: Bool
+    /// The tab's place in the order tabs were opened, higher for newer; kept across relaunches.
+    /// When the saved session runs out of room, the lowest go first (`DefaultsBudget.trimmedSession`).
+    let opened: Int
     private(set) var title: String = ""
     private(set) var url: URL?
     private(set) var isLoading = false
@@ -65,8 +68,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     @ObservationIgnored private let settings = BrowserSettings.shared
     @ObservationIgnored private let library = LibraryStore.shared
 
-    init(id: UUID = UUID(), url: URL? = nil, title: String = "", isPrivate: Bool = false) {
+    init(id: UUID = UUID(), opened: Int, url: URL? = nil, title: String = "", isPrivate: Bool = false) {
         self.id = id
+        self.opened = opened
         self.isPrivate = isPrivate
         self.zoom = BrowserSettings.shared.defaultZoom
         super.init()
