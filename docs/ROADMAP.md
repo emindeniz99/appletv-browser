@@ -340,36 +340,53 @@ These are choices or platform limits, not planned work:
 In this order (owner, 2026-11-07). Each step is built, checked on the
 Apple TV and pushed before the next starts.
 
-1. **Ad blocking.** Done except the on-device converter, which waits for
-   the owner's choice (SafariConverterLib as a package, or a converter of
-   our own); the `ListConverter` protocol takes either. With it come the list
-   refresh and swap on the TV (the code is in place), `BGAppRefreshTask`,
-   and the forced-refresh check. The original plan: lists built into the
-   app at build time from the newest sources, with uBlock filters, EasyList, EasyPrivacy, Peter Lowe
-   and AdGuard Turkish on by default. A catalog from uBlock Origin's
-   `assets.json` and AdGuard's Safari `filters.json` gives a switch per
-   list in Settings. The app refreshes the lists while it runs and keeps
-   the last good one on failure, compiles a list only when its content
-   changes (a digest in the identifier, as in Eugene's fork), keeps
-   exceptions in the same list as what they except, and adds a per-site
-   off switch and a blocked counter. Also: test on the TV whether
-   localStorage and IndexedDB survive a relaunch (Nebula's code says the
-   default store keeps them in memory only on hardware).
-2. **Video.** Done (see Done above).
+1. **Ad blocking, stage 2** (in progress). SafariConverterLib vendored
+   without its build plugin, with a one-command updater, so lists convert
+   on the TV and refresh while the app runs; the Public Suffix List for
+   same-site checks; AdGuard's advanced rules (FilterEngine, Scriptlets,
+   ExtendedCss), which is how YouTube ads get blocked. Scores on
+   adblock.turtlecute.org and d3ward's tester before and after.
+2. **Polish.** Cookie banners answered by DuckDuckGo's autoconsent;
+   a Continue Watching row on the start page from the resume positions;
+   tracking parameters (`utm_`, `fbclid`, `gclid`…) removed with ClearURLs'
+   rules; HTTPS first for typed addresses; the screen kept awake while a
+   page video plays; Now Playing information for page audio and video, so
+   Control Center and the iPhone remote show and control it; audio pages
+   keep playing in the background; keyboard shortcuts for a Bluetooth
+   keyboard (address bar, new tab, close tab, reload, back).
 3. **Small items.** Restore a tab's scroll position after it wakes;
    Play/Pause or swipe up closes a tab card; On Launch (last session or
    home page); Clear History On Exit; offer a search when a typed address
    fails; "Go to" the site's root; Left/Right changes a setting in place.
-4. **Phone remote.** Nebula's panel features and touchpad maths (tap and
+4. **Reading.** Reader view on Mozilla's Readability.js; dark pages on the
+   Dark Reader engine instead of an invert; Read Aloud with the system
+   voices (AVSpeechSynthesizer, English and Turkish); a text size that
+   scales text rather than the whole page.
+5. **SponsorBlock.** Skip sponsor segments of YouTube videos in the native
+   player, asking the SponsorBlock API by a hash prefix of the video id.
+6. **Phone remote.** Nebula's panel features and touchpad maths (tap and
    double-tap timing, two-finger scroll, frame-batched moves that keep
    their sub-pixel remainder) on our own security: a code shown on the
    TV, a token on every request and the WebSocket, an exact Host check, no
    GET path that acts, and private tabs and field values never published.
-5. **Userscripts.** Per-site scripts and CSS run at page load or on
-   entering and leaving full screen, added by hand, off in private tabs.
-6. **Comparison.** An agent compares the app with every other
-   implementation in [`SOURCES.md`](SOURCES.md) (strengths, gaps, new
-   repositories and commits), and the owner picks the next round from it.
+7. **Userscripts and a small extension host.** Per-site scripts and CSS run
+   at page load or on entering and leaving full screen, added by hand, off
+   in private tabs. Then a host for extensions that are mostly content
+   scripts (a `chrome.storage` / `chrome.runtime` layer and a hidden
+   background page), since WebKit's own WKWebExtension is compiled out of
+   tvOS. AdGuard Extra and AdGuard Popup Blocker ship as built-in scripts.
+   An element picker hides a chosen element on a site for good.
+8. **More languages** after English and Turkish: German, Spanish, French
+   and others.
+9. **Design pass.** Review every screen against the tvOS guidelines:
+   focus states (the start page's search field is too faint), Liquid
+   Glass from system components only, motion and spacing.
+10. **Comparison.** An agent compares the app with every other
+    implementation in [`SOURCES.md`](SOURCES.md) (strengths, gaps, new
+    repositories and commits), and the owner picks the next round from it.
+
+Not possible on tvOS: on-device page translation (Apple's
+`TranslationSession` is unavailable on tvOS 27.2).
 
 FilterLists.com as a third catalog waits until people ask for it.
 
