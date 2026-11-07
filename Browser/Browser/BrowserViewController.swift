@@ -13,6 +13,7 @@
 //                       Scroll mode. Settings > Switch Modes With > Double Click: a double click
 //                       cycles Cursor → Scroll → Drag instead, and holding does nothing
 //    • Play/Pause       open the menu
+//    • Double Play/Pause on a page: switch the touch surface between Move Pointer and Clicks Only
 //    • Hold Play/Pause  play the video under the pointer in the native player
 //    • Menu / Back      go back (or leave Scroll mode / return from the start page)
 //    • D-pad edges      move the pointer: a step per tap, gliding faster while held (Settings >
@@ -168,11 +169,16 @@ final class BrowserViewController: UIViewController {
     }()
 
     private lazy var playPauseTap: UITapGestureRecognizer = {
-        let tap = UITapGestureRecognizer(target: self, action: #selector(handlePlayPause))
+        let tap = UITapGestureRecognizer(target: self, action: #selector(handlePlayPauseTap))
         tap.allowedPressTypes = [NSNumber(value: UIPress.PressType.playPause.rawValue)]
         tap.allowedTouchTypes = []
         return tap
     }()
+
+    /// Tells a double Play/Pause on a page (the touch surface switch) from a single one (the menu).
+    private var playPauseDouble = DoublePress()
+    /// The menu of a single Play/Pause, waiting `DoublePress.window` for a second press.
+    private var pendingMenu: DispatchWorkItem?
 
     private lazy var playPauseHold: UILongPressGestureRecognizer = {
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(handlePlayPauseHold(_:)))
@@ -777,8 +783,45 @@ final class BrowserViewController: UIViewController {
         if presentedViewController == nil { presentMenu() }
     }
 
+    /// Play/Pause came up as a press. On a page, a second press within `DoublePress.window`
+    /// switches the touch surface, so the menu waits that long; the start page has no pointer,
+    /// and its menu opens at once.
+    @objc private func handlePlayPauseTap() {
+        guard presentedViewController == nil, !isStartPageVisible else {
+            playPauseDouble.reset()
+            handlePlayPause()
+            return
+        }
+        switch playPauseDouble.tapped(at: CACurrentMediaTime()) {
+        case .double:
+            toggleTouchSurface()
+        case .first:
+            pendingMenu?.cancel()
+            let open = DispatchWorkItem { [weak self] in
+                self?.pendingMenu = nil
+                self?.handlePlayPause()
+            }
+            pendingMenu = open
+            DispatchQueue.main.asyncAfter(deadline: .now() + DoublePress.window, execute: open)
+        }
+    }
+
+    /// A Play/Pause press went down: the second press of a double keeps the menu from opening.
+    private func playPauseBegan() {
+        guard !isStartPageVisible, playPauseDouble.pressBegan(at: CACurrentMediaTime()) else { return }
+        pendingMenu?.cancel()
+        pendingMenu = nil
+    }
+
+    /// Settings > Siri Remote > Touch Surface, from a double Play/Pause on a page.
+    private func toggleTouchSurface() {
+        settings.touchSurface = settings.touchSurface == .movePointer ? .clicksOnly : .movePointer
+        toast.show(String(localized: "Touch Surface: \(settings.touchSurface.localizedName)"))
+    }
+
     /// Holding Play/Pause plays the video under the pointer, or the page's main video.
     @objc private func handlePlayPauseHold(_ gesture: UILongPressGestureRecognizer) {
+        if gesture.state == .began { playPauseDouble.reset() }
         guard gesture.state == .began, presentedViewController == nil, !isStartPageVisible,
             let tab = currentTab, let webView = tab.webView
         else { return }
@@ -800,6 +843,7 @@ final class BrowserViewController: UIViewController {
             if press.type == .select, !isStartPageVisible, mode != .scroll {
                 pointerFreeze.freeze(at: CACurrentMediaTime())
             }
+            if press.type == .playPause { playPauseBegan() }
             if handlePress(press) {
                 consumedPresses.insert(press.type)
             } else {

@@ -150,6 +150,27 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, on: Self.surface, "the page after the native player closed")
     }
 
+    /// A double Play/Pause on a page switches the touch surface (Move Pointer, Clicks Only) and
+    /// opens no menu; a single one still opens the menu.
+    @MainActor
+    func testDoublePlayPauseSwitchesTouchSurface() {
+        let app = launch(page: "/find", arguments: ["-settings.touchSurface", "movePointer"])
+        XCUIRemote.shared.press(.playPause)
+        XCUIRemote.shared.press(.playPause)
+        XCTAssertTrue(
+            app.staticTexts["Touch Surface: Clicks Only"].waitForExistence(timeout: 3),
+            "no toast for the switch to Clicks Only")
+        XCTAssertFalse(app.descendants(matching: .any)["menu.address"].exists, "a double press opened the menu")
+        expectFocus(app, on: Self.surface, "the page after the switch")
+        XCUIRemote.shared.press(.playPause)
+        XCUIRemote.shared.press(.playPause)
+        XCTAssertTrue(
+            app.staticTexts["Touch Surface: Move Pointer"].waitForExistence(timeout: 3),
+            "no toast for the switch back to Move Pointer")
+        Thread.sleep(forTimeInterval: 1)
+        openMenu(app)
+    }
+
     @MainActor
     func testReaderOnAndOff() {
         let app = launch(page: "/article")
@@ -322,9 +343,9 @@ nonisolated final class FocusTransitions: XCTestCase {
     /// Launches the app afresh: one tab, no hints, and `page` from the test server if given.
     /// TEST_RUNNER_WB_LAUNCH_ARGS adds arguments (space-separated).
     @MainActor
-    private func launch(page: String?) -> XCUIApplication {
+    private func launch(page: String?, arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"]
+        app.launchArguments = ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"] + arguments
         if let page { app.launchArguments += ["-WBOpenURL", server + page] }
         let extra = ProcessInfo.processInfo.environment["WB_LAUNCH_ARGS"] ?? ""
         app.launchArguments += extra.split(separator: " ").map(String.init)

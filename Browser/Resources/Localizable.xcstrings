@@ -4089,6 +4089,16 @@
         }
       }
     },
+    "Touch Surface: %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokunma Yüzeyi: %@"
+          }
+        }
+      }
+    },
     "Turn Off" : {
       "localizations" : {
         "tr" : {
