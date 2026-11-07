@@ -113,6 +113,52 @@ nonisolated final class FocusTransitions: XCTestCase {
         choose(app, "menu.zoomReset")
     }
 
+    /// This Site's per-site choices: Right on Dark Pages turns it on for the site, the menu's Dark
+    /// button shows it, the menu's Dark button turns it back to Default, and Reset This Site's
+    /// alert hands focus back to the panel.
+    @MainActor
+    func testThisSiteChoicesAndReset() {
+        let app = launch(page: "/article")
+        openMenu(app)
+        let darkButton = app.buttons["menu.toggleDarkPages"]
+        XCTAssertEqual(darkButton.value as? String, "Off")
+        choose(app, "menu.siteSettings")
+        let goTo = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Go to'")
+        XCTAssertTrue(app.descendants(matching: .any).matching(goTo).firstMatch.waitForExistence(timeout: 5))
+        // Go to, Fit to Width, Page Zoom, Request As, then Dark Pages. XCUITest reports the
+        // Form's cell as focused, so the rows are found by their labels.
+        let dark = NSPredicate(format: "hasFocus == true AND label CONTAINS 'Dark Pages'")
+        XCTAssertTrue(pressDown(app, until: dark), "Dark Pages is not in This Site")
+        XCUIRemote.shared.press(.right)
+        let darkOn = NSPredicate(
+            format: "hasFocus == true AND label CONTAINS 'Dark Pages' AND NOT (label CONTAINS 'Default')")
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(darkOn).firstMatch.waitForExistence(timeout: 3),
+            "Right did not choose On")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after This Site")
+        openMenu(app)
+        XCTAssertEqual(darkButton.value as? String, "On", "the menu does not show the site's Dark Pages")
+        // The menu's Dark goes back to what the site would get anyway, which forgets the choice.
+        choose(app, "menu.toggleDarkPages")
+        expectFocus(app, on: Self.surface, "the page after Dark")
+        openMenu(app)
+        XCTAssertEqual(darkButton.value as? String, "Off")
+        choose(app, "menu.siteSettings")
+        XCTAssertTrue(app.descendants(matching: .any).matching(goTo).firstMatch.waitForExistence(timeout: 5))
+        let reset = NSPredicate(format: "hasFocus == true AND label == 'Reset This Site'")
+        XCTAssertTrue(pressDown(app, until: reset), "Reset This Site is not in This Site")
+        XCUIRemote.shared.press(.select)
+        let confirm = app.alerts.buttons["Reset"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3), "Reset This Site asked nothing")
+        moveFocus(app, to: confirm)
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, notOn: Self.surface, "This Site after its alert")
+        XCTAssertTrue(app.descendants(matching: .any).matching(reset).firstMatch.waitForExistence(timeout: 3))
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after This Site")
+    }
+
     @MainActor
     func testCloseTabFromMenu() {
         let app = launch(page: "/find")
@@ -378,6 +424,18 @@ nonisolated final class FocusTransitions: XCTestCase {
             } while Date() < deadline
         }
         expectFocus(app, onAnyOf: identifiers, "after Menu", timeout: 0.5, file: file, line: line)
+    }
+
+    /// Presses Down, at most 24 times, until an element matching `predicate` has focus.
+    @MainActor
+    private func pressDown(_ app: XCUIApplication, until predicate: NSPredicate) -> Bool {
+        let match = app.descendants(matching: .any).matching(predicate).firstMatch
+        for _ in 0..<24 {
+            if match.exists { return true }
+            XCUIRemote.shared.press(.down)
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        return match.exists
     }
 
     /// Moves focus to the element with `identifier` and selects it.

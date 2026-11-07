@@ -82,6 +82,12 @@ final class BrowserSettings {
         didSet { defaults.set(try? JSONEncoder().encode(siteZooms), forKey: Keys.siteZooms) }
     }
 
+    /// This Site's other choices (request as, Dark, pointer mode, autoplay, pop-ups, JavaScript),
+    /// kept to their share of the defaults budget (`SitePreferenceList`).
+    private(set) var sitePreferences: SitePreferenceList {
+        didSet { defaults.set(try? JSONEncoder().encode(sitePreferences), forKey: Keys.sitePreferences) }
+    }
+
     private enum Keys {
         static let searchEngine = "settings.searchEngine"
         static let userAgent = "settings.userAgent"
@@ -111,6 +117,7 @@ final class BrowserSettings {
         /// The iCloud bookmark sync switch, which is gone; deleted at launch.
         static let removedICloudSync = "settings.iCloudSync"
         static let siteZooms = "settings.siteZoomList"
+        static let sitePreferences = "settings.sitePreferences"
         /// Per-site zoom as an unordered dictionary, before it had a cap; read once, then removed.
         static let legacySiteZooms = "settings.siteZooms"
     }
@@ -168,6 +175,10 @@ final class BrowserSettings {
         answerCookieBanners = defaults.bool(forKey: Keys.answerCookieBanners)
         pageMargins = PageMargins(rawValue: defaults.string(forKey: Keys.pageMargins) ?? "") ?? .fullScreen
         defaults.removeObject(forKey: Keys.removedICloudSync)
+        sitePreferences =
+            defaults.data(forKey: Keys.sitePreferences).flatMap {
+                try? JSONDecoder().decode(SitePreferenceList.self, from: $0)
+            } ?? SitePreferenceList()
         if let data = defaults.data(forKey: Keys.siteZooms),
             let stored = try? JSONDecoder().decode(SiteZooms.self, from: data)
         {
@@ -202,6 +213,43 @@ final class BrowserSettings {
     /// Clear History: the per-site zoom list names sites the user visited.
     func clearSiteZooms() {
         siteZooms = SiteZooms()
+    }
+
+    /// The zoom kept for exactly this page's host, or nil (This Site > Page Zoom's Default).
+    func siteZoom(for url: URL?) -> Double? {
+        guard let url, url.host != nil else { return nil }
+        return siteZooms.zoom(for: URLResolver.displayHost(url))
+    }
+
+    /// What This Site chose for the page at `url`, its parent sites' choices included.
+    func sitePreferences(for url: URL?) -> SitePreferences {
+        sitePreferences.resolved(for: url)
+    }
+
+    /// Stores one site's choices; private tabs never call it.
+    func setSitePreferences(_ preferences: SitePreferences) {
+        sitePreferences.set(preferences)
+    }
+
+    /// Reset This Site: forgets the choices that apply to `site`.
+    func removeSitePreferences(covering site: String) {
+        sitePreferences.removeAll(covering: site)
+    }
+
+    /// Clear History: the list names sites the user visited, as the zoom list does.
+    func clearSitePreferences() {
+        sitePreferences = SitePreferenceList()
+    }
+
+    /// The agent to send to `url`: This Site's choice, else Settings' with the built-in
+    /// exceptions.
+    func userAgent(for url: URL?) -> UserAgentMode {
+        sitePreferences(for: url).userAgent(settings: userAgentMode, for: url)
+    }
+
+    /// Whether the page at `url` is darkened: This Site's choice, else Dark Pages in Settings.
+    func isDarkPages(for url: URL?) -> Bool {
+        sitePreferences(for: url).isDark(settings: darkPages)
     }
 
     var homePageURL: URL? {

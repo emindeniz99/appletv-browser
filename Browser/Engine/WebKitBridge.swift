@@ -96,6 +96,15 @@ enum WebKitRuntime {
         .init(
             className: "WKURLSchemeTaskImpl", proto: WebKitURLSchemeTask.self, isRequired: false,
             feature: "extensions (their files, background pages and web-accessible resources)"),
+        .init(
+            className: "WKWebpagePreferences", proto: WebKitWebpagePreferences.self, isRequired: false,
+            feature: "turning JavaScript off for a site"),
+        .init(
+            className: "WKWebsiteDataStore", proto: WebKitWebsiteDataRecords.self, isRequired: false,
+            feature: "clearing one site's data"),
+        .init(
+            className: "WKWebsiteDataRecord", proto: WebKitWebsiteDataRecord.self, isRequired: false,
+            feature: "clearing one site's data"),
     ]
 
     /// The path that loaded WebKit, or nil when the class was already present or nothing loaded.
@@ -235,6 +244,15 @@ enum WebKitRuntime {
 
     /// Whether the content blocker's callback object can be read (the blocked counter).
     static var canReadRuleListActions: Bool { passes("_WKContentRuleListAction", WebKitContentRuleListAction.self) }
+
+    /// Whether a navigation's page preferences can turn the page's JavaScript off (This Site).
+    static var canTurnOffJavaScript: Bool { passes("WKWebpagePreferences", WebKitWebpagePreferences.self) }
+
+    /// Whether a data store can list its records and remove some of them (Clear Site Data).
+    static var canClearSiteData: Bool {
+        websiteDataStore != nil && passes("WKWebsiteDataStore", WebKitWebsiteDataRecords.self)
+            && passes("WKWebsiteDataRecord", WebKitWebsiteDataRecord.self)
+    }
 }
 
 // MARK: - Classes we call
@@ -368,6 +386,21 @@ enum WebKitRuntime {
     func removeData(ofTypes types: Set<String>, modifiedSince date: Date, completionHandler: @escaping () -> Void)
 }
 
+/// `WKWebsiteDataStore`'s records (WKWebsiteDataStore.h), checked on their own: without them
+/// there is no Clear Site Data, only clearing everything. The arrays hold `WKWebsiteDataRecord`s.
+@objc protocol WebKitWebsiteDataRecords: NSObjectProtocol {
+    @objc(fetchDataRecordsOfTypes:completionHandler:)
+    func fetchDataRecords(ofTypes types: Set<String>, completionHandler: @escaping ([AnyObject]) -> Void)
+    @objc(removeDataOfTypes:forDataRecords:completionHandler:)
+    func removeData(ofTypes types: Set<String>, for records: [AnyObject], completionHandler: @escaping () -> Void)
+}
+
+/// `WKWebsiteDataRecord` (WKWebsiteDataRecord.h): one site's data, named by its registrable
+/// domain.
+@objc protocol WebKitWebsiteDataRecord: NSObjectProtocol {
+    @objc(displayName) var displayName: String { get }
+}
+
 /// `_WKWebsiteDataStoreConfiguration`, private WebKit API (_WKWebsiteDataStoreConfiguration.h in
 /// WebKit's open source): where a persistent store keeps each kind of data. `init` makes a
 /// persistent configuration.
@@ -467,6 +500,14 @@ enum WebKitRuntime {
     @objc(blockedLoad) var blockedLoad: Bool { get }
 }
 
+/// `WKWebpagePreferences` (WKWebpagePreferences.h): what WebKit hands the navigation delegate
+/// with each navigation action, to change for that navigation.
+@objc protocol WebKitWebpagePreferences: NSObjectProtocol {
+    /// iOS 14: false keeps the page's own scripts from running; the app's user scripts and
+    /// `evaluateJavaScript` still run.
+    @objc(allowsContentJavaScript) var allowsContentJavaScript: Bool { get set }
+}
+
 /// `WKScriptMessage` (WKScriptMessage.h).
 @objc protocol WebKitScriptMessage: NSObjectProtocol {
     @objc(body) var body: Any { get }
@@ -483,6 +524,13 @@ enum WebKitRuntime {
     optional func webView(
         _ webView: WebKitWebView, decidePolicyFor action: WebKitNavigationAction,
         decisionHandler: @escaping (Int) -> Void)
+    /// The same, with the page preferences for this navigation (iOS 13). WebKit calls this one
+    /// instead of the one above when the delegate answers it; `preferences` is a
+    /// `WKWebpagePreferences` and goes back through `decisionHandler`.
+    @objc(webView:decidePolicyForNavigationAction:preferences:decisionHandler:)
+    optional func webView(
+        _ webView: WebKitWebView, decidePolicyFor action: WebKitNavigationAction, preferences: AnyObject,
+        decisionHandler: @escaping (Int, AnyObject) -> Void)
     @objc(webView:didStartProvisionalNavigation:)
     optional func webView(_ webView: WebKitWebView, didStartProvisionalNavigation navigation: AnyObject?)
     @objc(webView:didFailProvisionalNavigation:withError:)
