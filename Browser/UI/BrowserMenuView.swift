@@ -2,22 +2,39 @@
 //  BrowserMenuView.swift
 //  Browser
 //
-//  The Play/Pause menu: page info plus every browser action, laid out for the focus engine.
+//  The Play/Pause menu (owner's layout, 2026-11-07). Everything shows at once: no row scrolls
+//  sideways, no row has more than eight stops, every button has a text label, toggles show
+//  their state, and buttons keep their places whatever the page, so muscle memory holds. What
+//  depends on the page sits in a fixed context slot at the top right; a button that does not
+//  apply is dimmed, never removed.
 //
 
 import BrowserCore
 import SwiftUI
 
-enum BrowserAction {
+enum BrowserAction: Equatable {
     case back, forward, reload, stop, home, search, newTab, closeTab, reopenTab, tabs
     case find, toggleDarkPages, scrollToTop, scrollToBottom, showQRCode
     case toggleBookmark, bookmarks, history, settings
     case reader, playVideo, sendEnter, zoomIn, zoomOut, zoomReset
-    case toggleMode, toggleDesktop, newPrivateTab, controls
+    case toggleMode, toggleMobile, newPrivateTab, controls
     case nextTab, previousTab
     case toggleSiteBlocking
     /// "This Site": the per-site switches (`SiteSettingsView`).
     case siteSettings
+    case selectTab(UUID)
+    /// The phone remote (the roadmap's Phone remote step). A hook for now: it says the feature is coming.
+    case phoneRemote
+}
+
+/// A tab as the menu's TABS row shows it.
+struct MenuTab: Identifiable {
+    let id: UUID
+    let title: String
+    let url: URL?
+    let snapshot: UIImage?
+    let isPrivate: Bool
+    let isCurrent: Bool
 }
 
 struct MenuState {
@@ -38,77 +55,145 @@ struct MenuState {
     var userAgent: UserAgentMode
     var tabCount: Int
     var isPrivate: Bool
-    var canReopenTab: Bool
     var isDarkPages: Bool
+    /// The tabs for the thumbnails (`RecentTabs`), the current one first.
+    var recentTabs: [MenuTab]
 }
 
 struct BrowserMenuView: View {
     let state: MenuState
+    /// Asks the page what the context slot offers; the slot fills in when it answers.
+    let loadContext: () async -> MenuContext?
     let onAction: (BrowserAction) -> Void
     let onDismiss: () -> Void
 
     @FocusState private var focusedSearch: Bool
+    @State private var context: MenuContext?
 
     var body: some View {
         ZStack(alignment: .top) {
-            MenuScrim()
+            MenuBackdrop()
 
-            VStack(alignment: .leading, spacing: 34) {
+            VStack(alignment: .leading, spacing: 28) {
                 header
                 addressBar
-                row(navigationButtons)
-                row(toolButtons)
+                row("Tabs", detail: "\(state.tabCount) open") { tabsRow }
+                row("Go") { goRow }
+                row("Page") { pageRow }
+                row("Library") { libraryRow }
             }
             .padding(.horizontal, 80)
-            .padding(.top, 50)
+            .padding(.top, 44)
         }
         .onExitCommand(perform: onDismiss)
         .onPlayPauseCommand(perform: onDismiss)
         .onAppear { focusedSearch = true }
+        .task { context = await loadContext() }
     }
 
+    // MARK: Header
+
     private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 20) {
-            Text(AppInfo.displayName)
-                .font(.system(size: 30, weight: .heavy, design: .rounded))
-                .foregroundStyle(Theme.accent)
+        HStack(alignment: .center, spacing: 24) {
             if state.isPrivate { PrivatePill() }
-            Spacer()
-            if state.siteBlocking == false {
-                Label("Blocking off on this site", systemImage: "shield.slash")
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(.secondary)
-            } else if state.blockedCount > 0 {
-                Label("\(state.blockedCount) blocked", systemImage: "shield.fill")
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(.green)
-            }
-            Label("\(state.tabCount) tabs", systemImage: "square.on.square")
-                .font(.system(size: 22, weight: .semibold))
+            Image(systemName: state.url?.scheme == "https" ? "lock.fill" : "globe")
+                .font(.system(size: 26, weight: .semibold))
                 .foregroundStyle(.secondary)
+                .accessibilityLabel(state.url?.scheme == "https" ? "Secure" : "Not Secure")
+            VStack(alignment: .leading, spacing: 2) {
+                Text(state.isStartPage ? String(localized: "Start Page") : state.title)
+                    .font(.system(size: 30, weight: .bold))
+                    .lineLimit(1)
+                if let host = state.url.map(URLResolver.displayHost) {
+                    Text(host)
+                        .font(.system(size: 22))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 20)
+            blockingButton
+            siteButton
+            contextSlot
+        }
+        .frame(height: 76)
+        // Up from the address bar lands here, wherever the buttons are.
+        .focusSection()
+    }
+
+    /// The blocked count, which is also the switch for blocking on this site where that applies.
+    @ViewBuilder private var blockingButton: some View {
+        let label = BlockingLabel(count: state.blockedCount, isOff: state.siteBlocking == false)
+        if state.siteBlocking != nil {
+            Button {
+                onAction(.toggleSiteBlocking)
+            } label: {
+                label
+            }
+            .buttonStyle(.glass)
+            .accessibilityIdentifier("menu.blocking")
+            .accessibilityValue(state.siteBlocking == true ? Text("On") : Text("Off"))
+            .accessibilityHint("Turns blocking on or off for this site")
+        } else if state.blockedCount > 0 {
+            label.padding(.horizontal, 20)
         }
     }
+
+    /// The per-site switches; dimmed where they do not apply (the start page, an address with
+    /// no site).
+    private var siteButton: some View {
+        Button {
+            onAction(.siteSettings)
+        } label: {
+            Label("This Site", systemImage: "slider.horizontal.3")
+                .font(.system(size: 22, weight: .semibold))
+        }
+        .buttonStyle(.glass)
+        .disabled(state.isStartPage || BlockingOffSites.site(of: state.url) == nil)
+        .accessibilityIdentifier("menu.siteSettings")
+    }
+
+    /// Play Video or Send Enter, in a slot of fixed size that stays put when it is empty.
+    private var contextSlot: some View {
+        ZStack {
+            switch context {
+            case .playVideo:
+                Button {
+                    onAction(.playVideo)
+                } label: {
+                    Label("Play Video", systemImage: "play.rectangle.fill")
+                }
+                .buttonStyle(.glassProminent)
+                .accessibilityIdentifier("menu.context")
+            case .sendEnter:
+                Button {
+                    onAction(.sendEnter)
+                } label: {
+                    Label("Send Enter", systemImage: "return")
+                }
+                .buttonStyle(.glassProminent)
+                .accessibilityIdentifier("menu.context")
+            case nil:
+                Color.clear
+            }
+        }
+        .font(.system(size: 24, weight: .semibold))
+        .frame(width: 290, height: 76)
+    }
+
+    // MARK: Address bar
 
     private var addressBar: some View {
         Button {
             onAction(.search)
         } label: {
             HStack(spacing: 18) {
-                Image(systemName: state.url?.scheme == "https" ? "lock.fill" : "magnifyingglass")
+                Image(systemName: "magnifyingglass")
                     .font(.system(size: 28, weight: .semibold))
-                    .accessibilityLabel("Secure")
-                    .accessibilityHidden(state.url?.scheme != "https")
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(state.isStartPage ? String(localized: "Search or enter website") : state.title)
-                        .font(.system(size: 30, weight: .semibold))
-                        .lineLimit(1)
-                    if let url = state.url {
-                        Text(url.absoluteString)
-                            .font(.system(size: 22))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                }
+                    .accessibilityHidden(true)
+                Text(state.url?.absoluteString ?? String(localized: "Search or enter website"))
+                    .font(.system(size: 28, weight: .medium))
+                    .lineLimit(1)
                 Spacer()
                 Image(systemName: "mic.fill")
                     .font(.system(size: 26))
@@ -116,134 +201,162 @@ struct BrowserMenuView: View {
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, 30)
-            .padding(.vertical, 20)
+            .padding(.vertical, 18)
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.card)
         .focused($focusedSearch)
+        .accessibilityIdentifier("menu.address")
     }
 
-    private func row(_ buttons: [AnyView]) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            GlassEffectContainer(spacing: 26) {
-                HStack(spacing: 26) {
-                    ForEach(buttons.indices, id: \.self) { buttons[$0] }
+    // MARK: Rows
+
+    /// A row: its name on the left, then its buttons. Each row is a focus section, so Up and
+    /// Down move between rows from any button.
+    private func row<Content: View>(
+        _ title: LocalizedStringKey, detail: LocalizedStringKey? = nil, @ViewBuilder content: () -> Content
+    ) -> some View {
+        HStack(alignment: .center, spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                SectionHeader(title: title)
+                if let detail {
+                    Text(detail).font(.system(size: 20)).foregroundStyle(.secondary)
                 }
             }
-            .padding(.vertical, 24)
-            .padding(.horizontal, 10)
+            .frame(width: 170, alignment: .leading)
+            GlassEffectContainer(spacing: 22) {
+                HStack(spacing: 22) { content() }
+            }
+            Spacer(minLength: 0)
         }
-        .scrollClipDisabled()
+        .focusSection()
     }
 
-    private var navigationButtons: [AnyView] {
-        [
-            AnyView(
-                ChromeButton(title: "Back", systemImage: "chevron.backward", isEnabled: state.canGoBack) {
-                    onAction(.back)
-                }),
-            AnyView(
-                ChromeButton(title: "Forward", systemImage: "chevron.forward", isEnabled: state.canGoForward) {
-                    onAction(.forward)
-                }),
-            state.isLoading
-                ? AnyView(ChromeButton(title: "Stop", systemImage: "xmark") { onAction(.stop) })
-                : AnyView(
-                    ChromeButton(title: "Reload", systemImage: "arrow.clockwise", isEnabled: !state.isStartPage) {
-                        onAction(.reload)
-                    }),
-            AnyView(ChromeButton(title: "Home", systemImage: "house.fill") { onAction(.home) }),
-            AnyView(ChromeButton(title: "Tabs", systemImage: "square.on.square") { onAction(.tabs) }),
-            AnyView(ChromeButton(title: "New Tab", systemImage: "plus.square.on.square") { onAction(.newTab) }),
-            AnyView(
-                ChromeButton(title: "Private Tab", systemImage: "eye.slash.fill", tint: .purple) {
-                    onAction(.newPrivateTab)
-                }),
-            AnyView(
-                ChromeButton(
-                    title: state.isBookmarked ? "Favorited" : "Favorite",
-                    systemImage: state.isBookmarked ? "star.fill" : "star",
-                    tint: .yellow, isOn: state.isBookmarked,
-                    isEnabled: state.url != nil
-                ) { onAction(.toggleBookmark) }),
-            AnyView(ChromeButton(title: "Bookmarks", systemImage: "book.fill") { onAction(.bookmarks) }),
-            AnyView(ChromeButton(title: "History", systemImage: "clock.fill") { onAction(.history) }),
-            AnyView(ChromeButton(title: "Close Tab", systemImage: "xmark.square") { onAction(.closeTab) }),
-            AnyView(
-                ChromeButton(
-                    title: "Reopen Tab", systemImage: "arrow.uturn.backward.square",
-                    isEnabled: state.canReopenTab
-                ) { onAction(.reopenTab) }),
-        ]
+    @ViewBuilder private var tabsRow: some View {
+        ForEach(0..<RecentTabs.limit, id: \.self) { index in
+            if index < state.recentTabs.count {
+                TabThumbnail(tab: state.recentTabs[index]) { onAction(.selectTab(state.recentTabs[index].id)) }
+                    .accessibilityIdentifier("menu.tab.\(index)")
+            } else {
+                Color.clear.frame(width: TabThumbnail.width, height: TabThumbnail.height)
+            }
+        }
+        button("New Tab", "plus.square.on.square", .newTab)
+        button("All Tabs", "square.grid.2x2", .tabs)
+        button("Close Tab", "xmark.square", .closeTab)
     }
 
-    private var toolButtons: [AnyView] {
-        [
-            AnyView(
-                ChromeButton(
-                    title: state.mode == .cursor ? "Scroll Mode" : "Cursor Mode",
-                    systemImage: state.mode == .cursor ? "arrow.up.and.down" : "circle.circle"
-                ) { onAction(.toggleMode) }),
-            AnyView(
-                ChromeButton(
-                    title: "Reader", systemImage: "doc.plaintext", isOn: state.isReaderActive,
-                    isEnabled: !state.isStartPage
-                ) { onAction(.reader) }),
-            AnyView(
-                ChromeButton(title: "Top", systemImage: "arrow.up.to.line", isEnabled: !state.isStartPage) {
-                    onAction(.scrollToTop)
-                }),
-            AnyView(
-                ChromeButton(title: "Bottom", systemImage: "arrow.down.to.line", isEnabled: !state.isStartPage) {
-                    onAction(.scrollToBottom)
-                }),
-            AnyView(
-                ChromeButton(
-                    title: "Find on Page", systemImage: "text.magnifyingglass",
-                    isEnabled: !state.isStartPage
-                ) { onAction(.find) }),
-            AnyView(
-                ChromeButton(
-                    title: "Play Video", systemImage: "play.rectangle.fill",
-                    isEnabled: !state.isStartPage
-                ) { onAction(.playVideo) }),
-            AnyView(
-                ChromeButton(title: "Send Enter", systemImage: "return", isEnabled: !state.isStartPage) {
-                    onAction(.sendEnter)
-                }),
-            AnyView(ChromeButton(title: "Zoom Out", systemImage: "minus.magnifyingglass") { onAction(.zoomOut) }),
-            AnyView(
-                ChromeButton(title: "\(Int((state.zoom * 100).rounded()))%", systemImage: "textformat.size") {
-                    onAction(.zoomReset)
-                }),
-            AnyView(ChromeButton(title: "Zoom In", systemImage: "plus.magnifyingglass") { onAction(.zoomIn) }),
-            AnyView(
-                ChromeButton(
-                    title: state.siteBlocking == false ? "Blocking Off" : "Blocking On",
-                    systemImage: state.siteBlocking == false ? "shield.slash" : "shield.fill", tint: .green,
-                    isOn: state.siteBlocking == true, isEnabled: state.siteBlocking != nil
-                ) { onAction(.toggleSiteBlocking) }),
-            AnyView(
-                ChromeButton(
-                    title: "This Site", systemImage: "slider.horizontal.3",
-                    isEnabled: !state.isStartPage && BlockingOffSites.site(of: state.url) != nil
-                ) { onAction(.siteSettings) }),
-            AnyView(
-                ChromeButton(
-                    title: "Dark Pages", systemImage: "moon.fill", tint: .indigo,
-                    isOn: state.isDarkPages
-                ) { onAction(.toggleDarkPages) }),
-            AnyView(
-                ChromeButton(
-                    title: state.userAgent == .desktop ? "Mobile Site" : "Desktop Site",
-                    systemImage: state.userAgent == .desktop ? "ipad" : "desktopcomputer"
-                ) { onAction(.toggleDesktop) }),
-            AnyView(
-                ChromeButton(
-                    title: "Show QR Code", systemImage: "qrcode", isEnabled: PageQRCode.payload(for: state.url) != nil
-                ) { onAction(.showQRCode) }),
-            AnyView(ChromeButton(title: "Controls", systemImage: "appletvremote.gen4.fill") { onAction(.controls) }),
-            AnyView(ChromeButton(title: "Settings", systemImage: "gearshape.fill") { onAction(.settings) }),
-        ]
+    @ViewBuilder private var goRow: some View {
+        button("Back", "chevron.backward", .back, isEnabled: state.canGoBack)
+        button("Forward", "chevron.forward", .forward, isEnabled: state.canGoForward)
+        if state.isLoading {
+            button("Stop", "xmark", .stop)
+        } else {
+            button("Reload", "arrow.clockwise", .reload, isEnabled: !state.isStartPage)
+        }
+        button("Home", "house.fill", .home)
+        button("Top", "arrow.up.to.line", .scrollToTop, isEnabled: !state.isStartPage)
+        button("Bottom", "arrow.down.to.line", .scrollToBottom, isEnabled: !state.isStartPage)
+    }
+
+    @ViewBuilder private var pageRow: some View {
+        button("Find", "text.magnifyingglass", .find, isEnabled: !state.isStartPage)
+        button("Reader", "doc.plaintext", .reader, isOn: state.isReaderActive, isEnabled: !state.isStartPage)
+        button("Dark", "moon.fill", .toggleDarkPages, isOn: state.isDarkPages)
+        button("Mobile", "ipad", .toggleMobile, isOn: state.userAgent.isMobile)
+        button("Zoom Out", "minus.magnifyingglass", .zoomOut)
+        button("\(Int((state.zoom * 100).rounded()))%", "textformat.size", .zoomReset)
+        button("Zoom In", "plus.magnifyingglass", .zoomIn)
+        button("Scroll Mode", "arrow.up.and.down", .toggleMode, isOn: state.mode == .scroll)
+    }
+
+    @ViewBuilder private var libraryRow: some View {
+        button(
+            "Favorite", state.isBookmarked ? "star.fill" : "star", .toggleBookmark, tint: .yellow,
+            isOn: state.isBookmarked, isEnabled: state.url != nil)
+        button("Bookmarks", "book.fill", .bookmarks)
+        button("History", "clock.fill", .history)
+        button("Private Tab", "eye.slash.fill", .newPrivateTab, tint: .purple)
+        button("QR Code", "qrcode", .showQRCode, isEnabled: PageQRCode.payload(for: state.url) != nil)
+        button("Phone Remote", "iphone", .phoneRemote)
+        button("Settings", "gearshape.fill", .settings)
+        button("Help", "questionmark.circle", .controls)
+    }
+
+    private func button(
+        _ title: LocalizedStringKey, _ systemImage: String, _ action: BrowserAction, tint: Color = .white,
+        isOn: Bool? = nil, isEnabled: Bool = true
+    ) -> some View {
+        ChromeButton(title: title, systemImage: systemImage, tint: tint, isOn: isOn, isEnabled: isEnabled) {
+            onAction(action)
+        }
+        .accessibilityIdentifier("menu.\(action.identifier)")
+    }
+}
+
+extension BrowserAction {
+    /// A stable name for UI tests (`menu.<name>`).
+    var identifier: String {
+        switch self {
+        case .selectTab: "selectTab"
+        default: String(describing: self)
+        }
+    }
+}
+
+/// "12 blocked" with a shield, or "Blocking Off" with a crossed-out one.
+private struct BlockingLabel: View {
+    let count: Int
+    let isOff: Bool
+
+    var body: some View {
+        Group {
+            if isOff {
+                Label("Blocking Off", systemImage: "shield.slash")
+            } else {
+                Label("\(count) blocked", systemImage: "shield.fill")
+            }
+        }
+        .font(.system(size: 22, weight: .semibold))
+    }
+}
+
+/// A tab's snapshot (or its site icon) with its title, for the TABS row.
+private struct TabThumbnail: View {
+    static let width: CGFloat = 220
+    static let height: CGFloat = 158
+
+    let tab: MenuTab
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 0) {
+                ZStack {
+                    Color.black
+                    if let snapshot = tab.snapshot, tab.url != nil {
+                        Image(uiImage: snapshot).resizable().scaledToFill().accessibilityHidden(true)
+                    } else if let url = tab.url {
+                        FaviconView(url: url, size: 56, allowsNetwork: !tab.isPrivate)
+                    } else {
+                        Image(systemName: tab.isPrivate ? "eye.slash.fill" : "house.fill")
+                            .font(.system(size: 40)).foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    }
+                    if tab.isPrivate { Color.purple.opacity(0.35) }
+                }
+                .frame(width: Self.width, height: 118)
+                .clipped()
+                HStack(spacing: 8) {
+                    if tab.isCurrent { Circle().fill(Theme.accent).frame(width: 10, height: 10) }
+                    Text(tab.title).font(.system(size: 18, weight: .semibold)).lineLimit(1)
+                }
+                .padding(.horizontal, 12)
+                .frame(width: Self.width, height: Self.height - 118, alignment: .leading)
+            }
+        }
+        .buttonStyle(.card)
+        .accessibilityLabel(tab.title)
+        .accessibilityAddTraits(tab.isCurrent ? .isSelected : [])
     }
 }

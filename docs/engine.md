@@ -285,6 +285,66 @@ Every event the browser sends is untrusted (`isTrusted` false). A site that
 checks this ignores the clicks and drags, and HTML drag and drop
 (`dragstart`, `drop`) never starts from synthetic mouse events.
 
+### Focus
+
+While a page shows, focus sits on `RemoteSurfaceView`, a clear full-screen
+view over the web view that takes the touches and presses. The start page,
+the menu and the panels are SwiftUI in hosting controllers on top.
+
+After Home in the menu, the start page once showed with nothing highlighted
+and no press moved. In the simulator (UIFocusDebugger from lldb,
+2026-11-07) focus had not gone: it stayed on the surface, now under the
+start page. The start page fades in from alpha 0, the focus engine skips a
+transparent view, so the update when it appeared found nothing better, and
+the surface kept focus. Closing a screen presented over a start page that
+appeared meanwhile (the search screen of a new tab) did the same: UIKit
+hands focus back to the item focused before the presentation. Every press
+then went to a view nobody could see. The first guard looked for "nothing
+focused", so it never fired on these paths.
+
+Three things now hold focus where it can be seen:
+
+- The surface refuses focus while the start page covers it
+  (`RemoteSurfaceView.isCovered`).
+- The start page asks for focus again when its fade-in ends.
+- Twice a second a guard checks where focus is (`FocusGuard`). It belongs
+  inside the screen on top: the newest presented screen, else the start
+  page, else the surface. Focus on nothing, or outside that screen, for
+  0.4 s (longer than the fade) is handed back with a focus request to that
+  screen, and logged once ("Focus was on a covered view; handed back to
+  …"). Nothing is checked while the app is inactive or a screen is being
+  presented or dismissed. With the first two removed, the guard alone
+  recovered every transition in the focus UI tests
+  ([`testing.md`](testing.md#focus-tests-in-the-simulator)).
+
+### The menu
+
+Play/Pause opens the menu over the page, on the system's glass tinted dark,
+so the page stays visible. Layout (owner, 2026-11-07): no row scrolls
+sideways, no row has more than eight stops, every button has a text label,
+switches are drawn in the accent colour while on, and buttons keep their
+places: a button that does not apply is dimmed, never removed.
+
+- Header: the page's title, its site, a lock for https, the blocked count
+  (the switch for blocking on this site, where that applies), This Site
+  (the per-site switches) and the context slot at the right. The slot shows Send Enter when a text field is
+  active in the page (the field Send Enter would use), else Play Video when
+  the page has a video or a captured stream, else nothing; it keeps its size
+  when empty and fills in when the page answers (`MenuContext`).
+- The address bar, where focus starts.
+- TABS: the four most recent tabs as thumbnails, current first, then by
+  last use, then the newest of the rest (`RecentTabs`); New Tab, All Tabs,
+  Close Tab. Reopen Closed Tab is in All Tabs.
+- GO: Back, Forward, Reload (Stop while loading), Home, Top, Bottom.
+- PAGE: Find, Reader, Dark, Mobile (iPad or iPhone agent on, Desktop off),
+  Zoom Out, the zoom level (resets to 100%), Zoom In, Scroll Mode.
+- LIBRARY: Favorite, Bookmarks, History, Private Tab, QR Code, Phone Remote,
+  Settings, Help (the remote's controls). Phone Remote says it is coming
+  until the roadmap's Phone remote step wires `BrowserAction.phoneRemote`.
+
+Every row and the header are focus sections, so Up and Down move between
+them from any button.
+
 ## Website data
 
 Normal tabs share one persistent store, `WebsiteData.persistentStore`. On
@@ -592,7 +652,8 @@ says so and runs no test.
 
 ### Blocking on This Site
 
-The menu's Blocking On button (Blocking Off while off) turns blocking off
+The blocked count in the menu's header ("12 blocked", or "Blocking Off"
+while off) is the switch: it turns blocking off
 for the page's site: its host without `www.`, and its subdomains
 (`BlockingOffSites`). The sites live in `UserDefaults` (`blocking.offSites`,
 8 KB share). The tab reloads, its count starts again, and the status capsule
@@ -650,7 +711,8 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   asks for the container of both players, each opened the player's own
   video. Each video gets an id in a WeakMap
   so the browser can find it again.
-- Three ways in: the page's full-screen button (either kind of request), Play Video in the menu, and
+- Three ways in: the page's full-screen button (either kind of request), Play Video in the
+  menu's context slot (shown when the page has a video or a captured stream), and
   holding Play/Pause (the video under the pointer, else the one the user
   means among several: `PageFunctions.chooseVideo` skips videos under
   200 by 112 points and muted loops while another remains, puts a playing

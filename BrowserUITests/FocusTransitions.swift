@@ -1,0 +1,408 @@
+//
+//  FocusTransitions.swift
+//  BrowserUITests
+//
+//  Walks every screen change the browser has in a simulator and checks that something on the
+//  screen on top holds focus afterwards. On the Apple TV, focus was lost after Home in the menu:
+//  the start page showed with nothing highlighted, and no press moved. Focus had stayed on the
+//  browsing surface under it, so these tests check *where* focus is, not only that some element
+//  has it: the surface (`browser.surface`) counts only while a page is on screen.
+//
+//  Needs the test server: `/usr/bin/python3 scripts/test-server.py --port 8200` from the
+//  repository (TEST_RUNNER_WB_SERVER overrides the address). Simulator only: on an Apple TV a
+//  UI test puts the TV in Automation Mode and the remote stops working. See docs/testing.md.
+//
+
+import XCTest
+
+// Like RemotePresses: the class opts out of the app's default MainActor isolation, and each
+// test runs on the main actor.
+nonisolated final class FocusTransitions: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    // MARK: Transitions
+
+    @MainActor
+    func testMenuHome() {
+        let app = launch(page: "/find")
+        openMenu(app)
+        choose(app, "menu.home")
+        expectFocus(app, on: "start.search", "the start page after Home in the menu")
+    }
+
+    @MainActor
+    func testMenuSearchAndBack() {
+        let app = launch(page: "/find")
+        openMenu(app)
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, notOn: Self.surface, "the search screen")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after leaving search")
+    }
+
+    @MainActor
+    func testTabsAndCloseAll() {
+        let app = launch(page: "/find")
+        openNewTab(app)
+        openMenu(app)
+        choose(app, "menu.tabs")
+        expectFocus(app, notOn: Self.surface, "the tab overview")
+        // A card's own Close Tab is in its context menu, which XCUIRemote's long press does not
+        // open (2026-11-07), so this closes them all; Close Tab in the menu has its own test.
+        let closeAll = app.buttons["Close All"].firstMatch
+        XCTAssertTrue(closeAll.waitForExistence(timeout: 3))
+        moveFocus(app, to: closeAll)
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, on: "start.search", "the new start page after Close All")
+    }
+
+    @MainActor
+    func testCloseTabFromMenu() {
+        let app = launch(page: "/find")
+        openNewTab(app)
+        openMenu(app)
+        choose(app, "menu.closeTab")
+        expectFocus(app, on: Self.surface, "the remaining tab's page after Close Tab")
+    }
+
+    @MainActor
+    func testSettingsListAndBack() {
+        let app = launch(page: "/find")
+        openMenu(app)
+        choose(app, "menu.settings")
+        expectFocus(app, notOn: Self.surface, "Settings")
+        // The first row (Search Engine) opens a list.
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, notOn: Self.surface, "the Search Engine list")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, notOn: Self.surface, "Settings after the list")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after Settings")
+    }
+
+    @MainActor
+    func testNativePlayer() {
+        let app = launch(page: "/video")
+        expectFocus(app, on: Self.surface, "the video page")
+        // Holding Play/Pause plays the page's video in the native player, which takes focus.
+        XCUIRemote.shared.press(.playPause, forDuration: 1.2)
+        expectFocus(app, notOn: Self.surface, "the native player", timeout: 10)
+        Thread.sleep(forTimeInterval: 1)
+        // Menu may first hide the player's controls; the next one closes it.
+        pressMenu(app, until: [Self.surface])
+        expectFocus(app, on: Self.surface, "the page after the native player closed")
+    }
+
+    @MainActor
+    func testReaderOnAndOff() {
+        let app = launch(page: "/article")
+        openMenu(app)
+        choose(app, "menu.reader")
+        expectFocus(app, on: Self.surface, "the page in Reader")
+        openMenu(app)
+        choose(app, "menu.reader")
+        expectFocus(app, on: Self.surface, "the page after Reader")
+    }
+
+    @MainActor
+    func testFind() {
+        let app = launch(page: "/find")
+        openMenu(app)
+        choose(app, "menu.find")
+        expectFocus(app, notOn: Self.surface, "the find bar")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after Find")
+    }
+
+    @MainActor
+    func testPageDialog() {
+        // The page calls alert() as soon as it loads.
+        let app = launch(page: "/dialogs?auto=1")
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 8), "the page's alert did not show")
+        expectFocus(app, notOn: Self.surface, "the alert")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 3))
+        expectFocus(app, on: Self.surface, "the page after its alert")
+    }
+
+    @MainActor
+    func testBackgroundAndForeground() {
+        let app = launch(page: "/find")
+        expectFocus(app, on: Self.surface, "the page")
+        XCUIRemote.shared.press(.home)
+        Thread.sleep(forTimeInterval: 2)
+        app.activate()
+        expectFocus(app, on: Self.surface, "the page after the app came back")
+
+        openMenu(app)
+        choose(app, "menu.home")
+        expectFocus(app, on: "start.search", "the start page")
+        XCUIRemote.shared.press(.home)
+        Thread.sleep(forTimeInterval: 2)
+        app.activate()
+        expectFocus(app, notOn: Self.surface, "the start page after the app came back")
+    }
+
+    @MainActor
+    func testTabSwitch() {
+        let app = launch(page: "/find")
+        openNewTab(app)
+        // The menu's first thumbnail is the current tab (the new one); the second, the page's.
+        openMenu(app)
+        choose(app, "menu.tab.1")
+        expectFocus(app, on: Self.surface, "the page after switching tabs")
+    }
+
+    @MainActor
+    func testStartPageRows() {
+        let app = launch(page: nil)
+        expectFocus(app, on: "start.search", "the start page at launch")
+        var trail: [String] = []
+        for _ in 0..<4 {
+            XCUIRemote.shared.press(.down)
+            trail.append(expectFocus(app, notOn: Self.surface, "the start page after Down"))
+        }
+        XCTAssertGreaterThan(Set(trail).count, 1, "Down never moved focus on the start page: \(trail)")
+        for _ in 0..<6 {
+            XCUIRemote.shared.press(.up)
+            expectFocus(app, notOn: Self.surface, "the start page after Up")
+        }
+        expectFocus(app, on: "start.search", "the search field after Up to the top")
+    }
+
+    // MARK: The menu
+
+    @MainActor
+    func testMenuRowsUpAndDown() {
+        let app = launch(page: "/find")
+        openMenu(app)
+        let rows: [(String, Set<String>)] = [
+            (
+                "TABS",
+                ["menu.tab.0", "menu.tab.1", "menu.tab.2", "menu.tab.3", "menu.newTab", "menu.tabs", "menu.closeTab"]
+            ),
+            (
+                "GO",
+                [
+                    "menu.back", "menu.forward", "menu.reload", "menu.stop", "menu.home", "menu.scrollToTop",
+                    "menu.scrollToBottom",
+                ]
+            ),
+            (
+                "PAGE",
+                [
+                    "menu.find", "menu.reader", "menu.toggleDarkPages", "menu.toggleMobile", "menu.zoomOut",
+                    "menu.zoomReset", "menu.zoomIn", "menu.toggleMode",
+                ]
+            ),
+            (
+                "LIBRARY",
+                [
+                    "menu.toggleBookmark", "menu.bookmarks", "menu.history", "menu.newPrivateTab", "menu.showQRCode",
+                    "menu.phoneRemote", "menu.settings", "menu.controls",
+                ]
+            ),
+        ]
+        for (name, members) in rows {
+            XCUIRemote.shared.press(.down)
+            expectFocus(app, onAnyOf: members, "the \(name) row after Down")
+        }
+        for (name, members) in rows.reversed().dropFirst() {
+            XCUIRemote.shared.press(.up)
+            expectFocus(app, onAnyOf: members, "the \(name) row after Up")
+        }
+        XCUIRemote.shared.press(.up)
+        expectFocus(app, on: "menu.address", "the address bar after Up")
+        // Above it, the header: the blocked count (the site's blocking switch) and the context slot.
+        XCUIRemote.shared.press(.up)
+        expectFocus(app, onAnyOf: ["menu.blocking", "menu.context"], "the header after Up")
+        XCUIRemote.shared.press(.down)
+        expectFocus(app, on: "menu.address", "the address bar after Down from the header")
+    }
+
+    @MainActor
+    func testContextSlotPlaysVideo() {
+        let app = launch(page: "/video")
+        openMenu(app)
+        let slot = app.buttons["menu.context"].firstMatch
+        XCTAssertTrue(slot.waitForExistence(timeout: 4), "the context slot is empty on a page with a video")
+        XCTAssertEqual(slot.label, "Play Video")
+        moveFocus(app, to: slot)
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, notOn: Self.surface, "the native player from the context slot", timeout: 10)
+        Thread.sleep(forTimeInterval: 1)
+        pressMenu(app, until: [Self.surface])
+    }
+
+    @MainActor
+    func testContextSlotSendsEnter() {
+        // The page focuses a field of its form B as it loads.
+        let app = launch(page: "/forms?focus=B")
+        openMenu(app)
+        let slot = app.buttons["menu.context"].firstMatch
+        XCTAssertTrue(slot.waitForExistence(timeout: 4), "the context slot is empty with a field active")
+        XCTAssertEqual(slot.label, "Send Enter")
+    }
+
+    @MainActor
+    func testContextSlotEmptyWithoutVideoOrField() {
+        let app = launch(page: "/find")
+        openMenu(app)
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertFalse(app.buttons["menu.context"].exists, "the context slot offers something on a plain page")
+    }
+
+    // MARK: Helpers
+
+    /// The full-screen view that holds focus while a page is on screen.
+    static let surface = "browser.surface"
+
+    private var server: String {
+        ProcessInfo.processInfo.environment["WB_SERVER"] ?? "http://127.0.0.1:8200"
+    }
+
+    /// Launches the app afresh: one tab, no hints, and `page` from the test server if given.
+    /// TEST_RUNNER_WB_LAUNCH_ARGS adds arguments (space-separated).
+    @MainActor
+    private func launch(page: String?) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"]
+        if let page { app.launchArguments += ["-WBOpenURL", server + page] }
+        let extra = ProcessInfo.processInfo.environment["WB_LAUNCH_ARGS"] ?? ""
+        app.launchArguments += extra.split(separator: " ").map(String.init)
+        app.launch()
+        if page != nil {
+            expectFocus(app, on: Self.surface, "the page after launch", timeout: 10)
+            // Let the page finish loading, so the menu shows its real state.
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+        return app
+    }
+
+    @MainActor
+    private func openMenu(_ app: XCUIApplication) {
+        XCUIRemote.shared.press(.playPause)
+        // A press right after a screen change was dropped now and then (2026-11-07, simulator):
+        // press once more, but only when the menu is not on screen at all.
+        if !app.descendants(matching: .any)["menu.address"].waitForExistence(timeout: 3) {
+            XCUIRemote.shared.press(.playPause)
+        }
+        expectFocus(app, on: "menu.address", "the menu")
+    }
+
+    /// A second tab, on the start page.
+    @MainActor
+    private func openNewTab(_ app: XCUIApplication) {
+        openMenu(app)
+        choose(app, "menu.newTab")
+        // With no home page set, a new tab opens the search screen, with focus on its keyboard.
+        expectFocus(app, notOn: Self.surface, "the search screen of a new tab")
+        Thread.sleep(forTimeInterval: 1)
+        // The first Menu can go to the keyboard; the search screen closes on the next.
+        pressMenu(app, until: ["start.search"])
+    }
+
+    /// Presses Menu, at most six times, until one of `identifiers` holds focus. Each press
+    /// waits for its result first, so no extra press reaches the screen underneath. The native
+    /// player took two to five in the simulator (its controls, the resume prompt, then close),
+    /// and XCUITest sees no named focused element inside it.
+    @MainActor
+    private func pressMenu(
+        _ app: XCUIApplication, until identifiers: Set<String>, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        for _ in 0..<6 {
+            XCUIRemote.shared.press(.menu)
+            let deadline = Date().addingTimeInterval(3)
+            repeat {
+                let focused = focusedElement(app)
+                if focused.exists, identifiers.contains(focused.identifier) { return }
+                Thread.sleep(forTimeInterval: 0.25)
+            } while Date() < deadline
+        }
+        expectFocus(app, onAnyOf: identifiers, "after Menu", timeout: 0.5, file: file, line: line)
+    }
+
+    /// Moves focus to the element with `identifier` and selects it.
+    @MainActor
+    private func choose(_ app: XCUIApplication, _ identifier: String) {
+        let target = app.descendants(matching: .any)[identifier].firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 3), "\(identifier) is not on screen")
+        moveFocus(app, to: target)
+        XCUIRemote.shared.press(.select)
+    }
+
+    /// Presses arrows toward `target` until it has focus.
+    @MainActor
+    private func moveFocus(_ app: XCUIApplication, to target: XCUIElement) {
+        for _ in 0..<24 {
+            if target.hasFocus { return }
+            let from = focusedElement(app)
+            guard from.exists else { break }
+            let a = from.frame
+            let b = target.frame
+            let button: XCUIRemote.Button =
+                b.minY >= a.maxY - 4 ? .down : b.maxY <= a.minY + 4 ? .up : b.midX > a.midX ? .right : .left
+            XCUIRemote.shared.press(button)
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        XCTAssertTrue(target.hasFocus, "could not move focus to \(target.identifier) \(target.label)")
+    }
+
+    @MainActor
+    private func focusedElement(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+    }
+
+    @MainActor
+    private func expectFocus(
+        _ app: XCUIApplication, on identifier: String, _ what: String, timeout: TimeInterval = 5,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        expectFocus(app, onAnyOf: [identifier], what, timeout: timeout, file: file, line: line)
+    }
+
+    @MainActor
+    private func expectFocus(
+        _ app: XCUIApplication, onAnyOf identifiers: Set<String>, _ what: String, timeout: TimeInterval = 5,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        waitForFocus(app, what, timeout: timeout, file: file, line: line) { identifiers.contains($0) }
+    }
+
+    /// Waits until something other than `excluded` holds focus; returns a description of it.
+    @MainActor
+    @discardableResult
+    private func expectFocus(
+        _ app: XCUIApplication, notOn excluded: String, _ what: String, timeout: TimeInterval = 5,
+        file: StaticString = #filePath, line: UInt = #line
+    ) -> String {
+        waitForFocus(app, what, timeout: timeout, file: file, line: line) { $0 != excluded }
+    }
+
+    @MainActor
+    @discardableResult
+    private func waitForFocus(
+        _ app: XCUIApplication, _ what: String, timeout: TimeInterval, file: StaticString, line: UInt,
+        accepts: (String) -> Bool
+    ) -> String {
+        let deadline = Date().addingTimeInterval(timeout)
+        var seen = "nothing"
+        repeat {
+            let element = focusedElement(app)
+            if element.exists {
+                seen = "\(element.identifier)|\(element.label)"
+                if accepts(element.identifier) { return seen }
+            } else {
+                seen = "nothing"
+            }
+            Thread.sleep(forTimeInterval: 0.25)
+        } while Date() < deadline
+        // The tree shows what was on screen instead (WB-TREE lines, as in RemotePresses).
+        print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END")
+        XCTFail("Focus is wrong on \(what): \(seen) holds it", file: file, line: line)
+        return seen
+    }
+}

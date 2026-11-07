@@ -48,7 +48,7 @@ WebKit ships them; we have not measured what they send on tvOS.
 | What | Where | Cleared by |
 | --- | --- | --- |
 | Cookies, cache, local storage, IndexedDB of normal tabs | The app's persistent store: cookies in `Library/Cookies`, site storage in `Caches/WebKit/WebsiteData`, the HTTP cache in `Caches/WebKit` ([`storage.md`](storage.md)) | Clear Cookies & Website Data; tvOS may empty Caches |
-| Sites with ad blocking turned off (Blocking On in the menu) | `UserDefaults`, at most 200 sites | Clear History and Reset Everything |
+| Sites with ad blocking turned off (the blocked count in the menu's header) | `UserDefaults`, at most 200 sites | Clear History and Reset Everything |
 | Which block lists are on, and the ETag, version and last fetch of each list fetched on the TV | `UserDefaults`, at most 8 KB | turning a list back to its default |
 | Compiled block lists, refreshed catalogs (and later the lists themselves) | `Caches/ContentRuleLists`, `Caches/Blocklists` | tvOS may empty Caches; the app compiles again from its bundled lists |
 | A copy of the persistent cookies of normal tabs | the Keychain, this device only, at most 256 KB ([`storage.md`](storage.md#keychain-copy-of-the-cookies)) | Clear Cookies & Website Data; deleting the app (the next install's first launch deletes it before anything is restored) |
@@ -99,7 +99,7 @@ turns purple), the menu header, its start page and its card.
 Bookmarking a page from a private tab is your explicit choice: the bookmark
 behaves like any other, Top Shelf included.
 
-Show QR Code works in a private tab too (decided 2026-11-07). The code holds
+QR Code in the menu works in a private tab too (decided 2026-11-07). The code holds
 only the address already on screen, it is drawn on the TV and nothing is
 sent or kept; the panel carries the Private pill. Hiding it would not hide
 the address, which the menu shows anyway. The start page and addresses that

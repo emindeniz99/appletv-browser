@@ -2,7 +2,7 @@
 //  PageQRCodeView.swift
 //  Browser
 //
-//  Show QR Code in the menu: the current page's address as a QR code, so a phone's camera can
+//  QR Code in the menu: the current page's address as a QR code, so a phone's camera can
 //  open the page. Private tabs may show it too; it shows only the address already on screen.
 //
 

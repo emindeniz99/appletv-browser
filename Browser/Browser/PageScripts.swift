@@ -684,21 +684,32 @@ enum PageScripts {
         """
     }
 
-    /// Presses Enter in the field the user last clicked (or the page's focused field, or the
-    /// sign-in form's password field). Returns "submitted", "sent", or "none" without a field.
-    static let sendEnter = """
-        (function(){
-          var press = \(PageFunctions.pressEnter);
+    /// The field Enter goes to: the one the browser last filled, the page's focused element, or
+    /// the sign-in form's password, whichever is first still a text field; null for none.
+    private static let activeField = """
+        function(){
           var candidates = [window.__wbFocused, document.activeElement, window.__wbLogin && window.__wbLogin.pass];
           for (var i = 0; i < candidates.length; i++) {
             var f = candidates[i];
             if (!f || !f.isConnected || !f.tagName) { continue; }
             var tag = f.tagName.toLowerCase();
-            if (tag === 'input' || tag === 'textarea' || f.isContentEditable) { return press(f); }
+            if (tag === 'input' || tag === 'textarea' || f.isContentEditable) { return f; }
           }
-          return 'none';
+          return null;
+        }
+        """
+
+    /// Presses Enter in the field the user last clicked (or the page's focused field, or the
+    /// sign-in form's password field). Returns "submitted", "sent", or "none" without a field.
+    static let sendEnter = """
+        (function(){
+          var f = (\(activeField))();
+          return f ? (\(PageFunctions.pressEnter))(f) : 'none';
         })();
         """
+
+    /// "1" when Send Enter has a field to press Enter in (the menu's context slot).
+    static let hasActiveField = "(function(){ return (\(activeField))() ? '1' : '0'; })();"
 
     /// Dark Pages: inverts light pages (and inverts media back) so they read light-on-dark.
     /// Pages that are already dark are left alone.

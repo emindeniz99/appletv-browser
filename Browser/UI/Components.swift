@@ -153,27 +153,42 @@ struct SiteTile: View {
 
 /// Icon + label button used in the menu and on the start page. These are controls, so they
 /// take the system's Liquid Glass button style; the focus lift and highlight are the system's.
+/// A switch (`isOn` not nil) shows its state: on, it is drawn in the accent colour.
 struct ChromeButton: View {
     let title: LocalizedStringKey
     let systemImage: String
     var tint: Color = .white
-    var isOn = false
+    /// A switch's state; nil for a plain button.
+    var isOn: Bool? = nil
     var isEnabled = true
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            ChromeButtonLabel(title: title, systemImage: systemImage, tint: tint, isOn: isOn, isEnabled: isEnabled)
+        Group {
+            if isOn == true {
+                Button(action: action) { label }
+                    .buttonStyle(.glassProminent)
+                    .tint(Theme.accent)
+            } else {
+                Button(action: action) { label }
+                    .buttonStyle(.glass)
+            }
         }
-        .buttonStyle(.glass)
         .buttonBorderShape(.roundedRectangle(radius: 24))
         .disabled(!isEnabled)
         .accessibilityLabel(title)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityValue(isOn.map { $0 ? Text("On") : Text("Off") } ?? Text(verbatim: ""))
+        .accessibilityAddTraits(isOn == true ? .isSelected : [])
+    }
+
+    private var label: some View {
+        ChromeButtonLabel(
+            title: title, systemImage: systemImage, tint: tint, isOn: isOn == true, isEnabled: isEnabled)
     }
 }
 
-/// The glass turns light when focused, so the label turns dark with it.
+/// The glass turns light when focused, so the label turns dark with it. On the accent fill of
+/// a switch that is on, the label is white.
 private struct ChromeButtonLabel: View {
     let title: LocalizedStringKey
     let systemImage: String
@@ -187,11 +202,11 @@ private struct ChromeButtonLabel: View {
             Image(systemName: systemImage)
                 .accessibilityHidden(true)
                 .font(.system(size: 38, weight: .semibold))
-                .foregroundStyle(isFocused ? Color.black : (isOn ? Theme.accent : tint))
+                .foregroundStyle(isFocused ? Color.black : (isOn ? Color.white : tint))
                 .frame(height: 46)
             Text(title)
                 .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(isFocused ? Color.black : Color.white.opacity(0.85))
+                .foregroundStyle(isFocused ? Color.black : Color.white.opacity(isOn ? 1 : 0.85))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
@@ -209,13 +224,14 @@ struct PanelBackground: View {
     }
 }
 
-/// Dims the page behind the menu. It is not glass: the menu's buttons are. With Reduce
-/// Transparency on it hides the page entirely.
-struct MenuScrim: View {
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
+/// Behind the menu: the system's glass over the page, so the page stays visible, tinted dark so
+/// white labels read over a white page. With Reduce Transparency on, the system draws the glass
+/// opaque.
+struct MenuBackdrop: View {
     var body: some View {
-        Color.black.opacity(reduceTransparency ? 1 : 0.9).ignoresSafeArea()
+        Color.clear
+            .glassEffect(.regular.tint(.black.opacity(0.5)), in: .rect)
+            .ignoresSafeArea()
     }
 }
 

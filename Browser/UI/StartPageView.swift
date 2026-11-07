@@ -115,6 +115,7 @@ struct StartPageView: View {
         }
         .buttonStyle(.card)
         .focused($searchFocused)
+        .accessibilityIdentifier("start.search")
     }
 
     /// Every favorite at once, five to a row, so the focus engine moves in both directions and

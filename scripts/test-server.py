@@ -91,6 +91,7 @@ def index(handler, query):
             ("/heavy", "Heavy JavaScript"),
             ("/trackers", "Tracker page (ad blocking)"),
             ("/find", "Find on Page: fixed text"),
+            ("/article", "An article long enough for Reader"),
             ("/next?to=/find", "A page that moves on by itself (session saving)"),
             ("/late-title", "A page that sets its title two seconds after it loaded (history titles)"),
             ("/drag", "Drag mode: a range slider, a box moved by mouse handlers, a canvas to draw on"),
@@ -838,6 +839,16 @@ def find(handler, query):
         "<p>Ordinary text with marmalade in it.</p>" + "<p>Filler line.</p>" * 40 + "<p>Last marmalade, far down.</p>"
         "<p>Expect: Find on Page for marmalade finds 3.</p>",
     )
+
+
+@route("/article")
+def article(handler, query):
+    # Reader needs paragraphs of more than 40 characters, 300 in all, inside one container.
+    paragraph = (
+        "<p>This paragraph is long enough for the reader view to count it: it runs well past forty "
+        "characters, and the article holds several of them, so the total passes three hundred.</p>"
+    )
+    return page("An article for Reader", "<article>" + paragraph * 6 + "</article>")
 
 
 class Handler(BaseHTTPRequestHandler):

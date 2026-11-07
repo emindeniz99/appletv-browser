@@ -20,6 +20,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.makeKeyAndVisible()
         self.window = window
         open(connectionOptions.urlContexts)
+        // `-WBOpenURL <address>` opens a page at launch, for UI tests: XCUITest on tvOS has no
+        // way to open a URL in the app.
+        if let address = UserDefaults.standard.string(forKey: "WBOpenURL"), let url = URL(string: address) {
+            browser?.open(url)
+        }
     }
 
     /// Top Shelf favourites open as `appletvbrowser://open?url=…`.

@@ -58,6 +58,9 @@ final class TabManager {
         tabs.first { $0.id == selectedID } ?? tabs.first
     }
 
+    /// Tabs by most recent use, newest first; only tabs used since launch.
+    var recentlyUsedIDs: [UUID] { liveEngines.order }
+
     var selectedIndex: Int? {
         guard let selectedTab else { return nil }
         return tabs.firstIndex { $0 === selectedTab }
