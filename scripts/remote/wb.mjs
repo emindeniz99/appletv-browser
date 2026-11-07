@@ -6,6 +6,7 @@
 //
 //   node scripts/remote/wb.mjs launch --sim <udid>                   launch in a simulator
 //   node scripts/remote/wb.mjs launch --device <udid> --host <tv-ip> launch on an Apple TV
+//   node scripts/remote/wb.mjs launch ... -- -WBTestPrivate YES      with more launch arguments
 //   node scripts/remote/wb.mjs ui [--all]                            what is on screen
 //   node scripts/remote/wb.mjs press <identifier|label> [--nth N]    focus and activate it
 //   node scripts/remote/wb.mjs key playpause|menu                    open the menu / close a panel
@@ -25,6 +26,9 @@ import { b64url, Channel, findPort, pairingKeys, ports, sleep } from './channel.
 const bundle = 'local.appletvbrowser';
 const configPath = process.env.WB_AGENT_REMOTE || join(homedir(), '.config/wb-browser/agent-remote.json');
 const [command, ...rest] = process.argv.slice(2);
+// Launch arguments for the app after a bare `--` (testing.md's -WBPageProbe and the like).
+const separator = rest.indexOf('--');
+const extraAppArgs = separator >= 0 ? rest.splice(separator).slice(1) : [];
 const flag = (name) => {
   const index = rest.indexOf(`--${name}`);
   if (index < 0) return undefined;
@@ -68,7 +72,7 @@ async function launch() {
   const host = flag('host');
   if (!(typeof sim === 'string' || (typeof device === 'string' && typeof host === 'string'))) usage();
   const secret = b64url(randomBytes(32));
-  const appArgs = ['-WBPhoneRemoteSecret', secret, '-WBAgentAccess', 'YES'];
+  const appArgs = ['-WBPhoneRemoteSecret', secret, '-WBAgentAccess', 'YES', ...extraAppArgs];
   let port;
   if (sim) {
     let logBefore = 0;

@@ -204,6 +204,18 @@ ads:
 ... local.appletvbrowser -- -WBPageProbe '(function(){var r=window.ytInitialPlayerResponse;return JSON.stringify({adPlacements:r?typeof r.adPlacements:"n/a",playerAds:r?typeof r.playerAds:"n/a"})})()'
 ```
 
+`-WBPageProbeDelay <seconds>` waits that long after the load before it
+evaluates the probe, for what a page or a userscript adds later (YouTube's
+player, a script at `document-idle` that waits for an element).
+
+`-WBTestPrivate YES` is for checks on the owner's TV that must leave nothing
+behind: every `appletvbrowser://open` page opens in a new private tab,
+userscripts run in private tabs whatever their In Private Tabs switch says,
+and `-WBPageProbe` reads private tabs too (it logs the host and the value,
+nothing else). A relaunch with `--terminate-existing` drops those tabs. The
+userscript corpus ([`userscript-compat.md`](userscript-compat.md)) is run
+this way.
+
 `--terminate-existing` kills the app the way the app switcher does, which
 is what the cookie and session checks need.
 
@@ -239,6 +251,7 @@ and writes the connection file; in a simulator, `wb.mjs launch` does both:
 WB_ATV_UDID=<udid> WB_ATV_IP=<tv-ip> scripts/device/install.sh --agent
 node scripts/remote/wb.mjs launch --sim <sim-udid>   # simulator
 node scripts/remote/wb.mjs launch --device <udid> --host <tv-ip>   # relaunch, no install
+node scripts/remote/wb.mjs launch --device <udid> --host <tv-ip> -- -WBTestPrivate YES   # with launch arguments
 
 node scripts/remote/wb.mjs ui            # what is on screen
 node scripts/remote/wb.mjs ui --all      # also plain text and images
@@ -362,7 +375,8 @@ a page's `alert`; the app going to the background and back, on a page and
 on the start page; a tab switch from the menu's thumbnails; This Site's Dark Pages row
 stepped with Right, the menu's Dark button following it, and Reset This
 Site's alert; Down and Up
-through the start page's rows. For the menu: Down through its four rows and
+through the start page's rows; a double Play/Pause on a page, which switches
+the touch surface and opens no menu. For the menu: Down through its four rows and
 back Up to the address bar and the header, and the context slot showing
 Play Video on `/video` (which then opens the player), Send Enter with a
 field active (`/forms?focus=B`), and nothing on `/find`.

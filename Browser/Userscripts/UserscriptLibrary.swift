@@ -42,8 +42,21 @@ final class UserscriptLibrary {
     /// Installed scripts, built-in ones first, then newest first.
     private(set) var scripts: [InstalledUserscript] = []
 
-    /// A random value for this launch: handler names built from it cannot be guessed by a page.
-    @ObservationIgnored let launchToken = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+    /// Random values for this launch: handler and hook names built from them cannot be guessed by
+    /// a page, and the hook takes nothing without the secret.
+    @ObservationIgnored let launchToken = UserscriptLibrary.random()
+    @ObservationIgnored private let hookToken = UserscriptLibrary.random()
+    @ObservationIgnored private let secretToken = UserscriptLibrary.random()
+
+    private static func random() -> String { UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased() }
+
+    /// The script's handler, hook and secret for this launch.
+    func channel(for id: String) -> UserscriptChannel {
+        let clean = id.filter { $0.isLetter || $0.isNumber }
+        return UserscriptChannel(
+            handlerName: UserscriptHost.handlerPrefix + launchToken + "_" + clean,
+            hookName: "__wbUSReply_" + hookToken + "_" + clean, secret: secretToken + clean)
+    }
 
     struct Loaded {
         let metadata: UserscriptMetadata
@@ -51,6 +64,10 @@ final class UserscriptLibrary {
         let block: String
         /// The `@require` files in order, then the script itself.
         let code: [String]
+        /// The `@resource` files by name.
+        let resources: [String: UserscriptResource]
+        /// The domains its own patterns name, which its requests may reach (`ConnectPolicy`).
+        let ownHosts: [String]
     }
 
     @ObservationIgnored private var loaded: [String: Loaded] = [:]
@@ -167,11 +184,28 @@ final class UserscriptLibrary {
             }
             code.append(String(decoding: data, as: UTF8.self))
         }
+        var resources: [String: UserscriptResource] = [:]
+        if let digest = record.resourcesSHA256 {
+            guard let url = directory(for: record.id)?.appending(path: "resources.json"),
+                let manifest = try? Data(contentsOf: url), RuleListIdentifier.sha256(manifest) == digest,
+                let pins = try? JSONDecoder().decode([PinnedResource].self, from: manifest)
+            else { return fail("its @resource list is missing or changed") }
+            for (index, resource) in pins.enumerated() {
+                guard let url = directory(for: record.id)?.appending(path: "resource-\(index)"),
+                    let data = try? Data(contentsOf: url)
+                else { return fail("@resource \(resource.name) is missing") }
+                guard RuleListIdentifier.sha256(data) == resource.file.sha256 else {
+                    return fail("@resource \(resource.name) no longer matches its digest")
+                }
+                resources[resource.name] = UserscriptResource(mimeType: resource.mimeType, data: data)
+            }
+        }
         guard case .success(let metadata) = UserscriptMetadata.parse(source) else { return fail("no metadata") }
         code.append(source)
         let result = Loaded(
             metadata: metadata, matcher: ScriptMatcher(userscript: metadata),
-            block: UserscriptMetadata.block(in: source).map(String.init) ?? "", code: code)
+            block: UserscriptMetadata.block(in: source).map(String.init) ?? "", code: code, resources: resources,
+            ownHosts: ConnectPolicy.ownHosts(of: metadata))
         loaded[record.id] = result
         return result
     }
@@ -183,7 +217,7 @@ final class UserscriptLibrary {
     /// and each frame checks its own address.
     func injections(for page: URL, isPrivate: Bool) -> [(id: String, injection: UserscriptInjection)] {
         var result: [(String, UserscriptInjection)] = []
-        for record in scripts where record.runs(isPrivateTab: isPrivate) {
+        for record in scripts where record.runs(isPrivateTab: isPrivate && !TestMode.privateTabs) {
             guard let script = load(record) else { continue }
             let matchesPage = script.matcher.matches(page)
             if script.metadata.noframes, !matchesPage { continue }
@@ -194,11 +228,10 @@ final class UserscriptLibrary {
                 ? UserscriptHost.values(
                     BrowserStore.shared.scriptValues(owner: Self.owner(record.id)), owner: Self.owner(record.id),
                     isPrivate: isPrivate) : [:]
-            let token = launchToken + "_" + record.id.filter { $0.isLetter || $0.isNumber }
             guard
                 let injection = UserscriptRuntime.injection(
-                    metadata: script.metadata, matcher: script.matcher, id: record.id, token: token, code: script.code,
-                    values: values, metadataBlock: script.block)
+                    metadata: script.metadata, matcher: script.matcher, id: record.id, channel: channel(for: record.id),
+                    code: script.code, values: values, resources: script.resources, metadataBlock: script.block)
             else { continue }
             if let handler = injection.handlerName { handlers[handler] = record.id }
             result.append((record.id, injection))
@@ -209,10 +242,18 @@ final class UserscriptLibrary {
     /// The store owner of a script's values.
     static func owner(_ id: String) -> String { "userscript:" + id }
 
+    /// The store owner of the hosts the user let a script reach, or not (`ConnectPolicy`).
+    static func connectOwner(_ id: String) -> String { "userscript-connect:" + id }
+
     /// The script a handler belongs to.
     func script(forHandler name: String) -> (record: InstalledUserscript, loaded: Loaded)? {
-        guard let id = handlers[name], let record = scripts.first(where: { $0.id == id }), record.isEnabled,
-            let script = load(record)
+        guard let id = handlers[name] else { return nil }
+        return script(id: id)
+    }
+
+    /// An enabled script that loads.
+    func script(id: String) -> (record: InstalledUserscript, loaded: Loaded)? {
+        guard let record = scripts.first(where: { $0.id == id }), record.isEnabled, let script = load(record)
         else { return nil }
         return (record, script)
     }
@@ -230,12 +271,17 @@ final class UserscriptLibrary {
     @discardableResult
     func install(_ prepared: PreparedUserscript) throws -> InstalledUserscript {
         let existing = scripts.first { !$0.isBuiltIn && $0.isSameScript(as: prepared.metadata) }
+        let pins = prepared.resources.map { PinnedResource(name: $0.name, file: $0.file.pin, mimeType: $0.mimeType) }
+        let manifest = pins.isEmpty ? nil : try? JSONEncoder().encode(pins)
         let id = existing?.id ?? UUID().uuidString
         let record = InstalledUserscript(
             id: id, name: prepared.metadata.name, namespace: prepared.metadata.namespace,
             version: prepared.metadata.version, sourceURL: prepared.sourceURL.absoluteString,
             sha256: RuleListIdentifier.sha256(Data(prepared.source.utf8)), bytes: prepared.source.utf8.count,
-            requires: prepared.requires.map(\.pin), isEnabled: existing?.isEnabled ?? true,
+            requires: prepared.requires.map(\.pin),
+            resourcesSHA256: manifest.map(RuleListIdentifier.sha256),
+            resourceBytes: pins.isEmpty ? nil : pins.reduce(0) { $0 + $1.file.bytes },
+            isEnabled: existing?.isEnabled ?? true,
             runsInPrivateTabs: existing?.runsInPrivateTabs ?? false)
         guard hasRoom(for: record) else { throw InstallError.full }
         guard let folder = directory(for: id) else { throw InstallError.files("no Caches folder") }
@@ -248,6 +294,10 @@ final class UserscriptLibrary {
             for (index, file) in prepared.requires.enumerated() {
                 try file.data.write(to: staging.appending(path: "require-\(index).js"))
             }
+            for (index, resource) in prepared.resources.enumerated() {
+                try resource.file.data.write(to: staging.appending(path: "resource-\(index)"))
+            }
+            if let manifest { try manifest.write(to: staging.appending(path: "resources.json")) }
             try? files.removeItem(at: folder)
             try files.moveItem(at: staging, to: folder)
         } catch {
@@ -260,6 +310,7 @@ final class UserscriptLibrary {
         scripts.removeAll { $0.id == id }
         let builtInCount = scripts.prefix { $0.isBuiltIn }.count
         scripts.insert(record, at: builtInCount)
+        availableUpdates[id] = nil
         save()
         Diagnostics.log(.engine, "Userscript \(record.name) \(record.version) installed (\(record.totalBytes) bytes)")
         return record
@@ -272,7 +323,9 @@ final class UserscriptLibrary {
         broken.remove(id)
         if let folder = directory(for: id) { try? FileManager.default.removeItem(at: folder) }
         BrowserStore.shared.removeScriptValues(owner: Self.owner(id))
-        UserscriptHost.privateValues[Self.owner(id)] = nil
+        BrowserStore.shared.removeScriptValues(owner: Self.connectOwner(id))
+        UserscriptHost.forget(id)
+        availableUpdates[id] = nil
         save()
     }
 
@@ -286,6 +339,69 @@ final class UserscriptLibrary {
         guard let index = scripts.firstIndex(where: { $0.id == id }) else { return }
         scripts[index].runsInPrivateTabs = on
         save()
+    }
+
+    // MARK: Update checks
+
+    /// Newer versions the daily check found, by script id. Settings marks them; the update itself
+    /// still goes through the install sheet. Kept in the store in Caches, beside the time of the
+    /// last check (`updatesOwner`).
+    private(set) var availableUpdates: [String: String] = [:] {
+        didSet { if availableUpdates != oldValue { saveUpdates() } }
+    }
+    private static let updatesOwner = "userscripts:updates"
+    private static let lastCheckKey = "@lastCheck"
+    /// How often the check runs on its own.
+    static let updateInterval: TimeInterval = 24 * 60 * 60
+    @ObservationIgnored private var updatesLoaded = false
+
+    private func loadUpdates() {
+        guard !updatesLoaded else { return }
+        updatesLoaded = true
+        var stored = BrowserStore.shared.scriptValues(owner: Self.updatesOwner)
+        stored[Self.lastCheckKey] = nil
+        availableUpdates = stored.filter { id, _ in scripts.contains { $0.id == id } }
+    }
+
+    private func saveUpdates() {
+        let stored = BrowserStore.shared.scriptValues(owner: Self.updatesOwner)
+        for (key, _) in stored where key != Self.lastCheckKey && availableUpdates[key] == nil {
+            BrowserStore.shared.removeScriptValue(forKey: key, owner: Self.updatesOwner)
+        }
+        for (id, version) in availableUpdates where stored[id] != version {
+            _ = BrowserStore.shared.setScriptValue(version, forKey: id, owner: Self.updatesOwner)
+        }
+    }
+
+    /// At launch: when the last check is a day old, reads each installed script's update address
+    /// and notes a newer version. Nothing is installed; returns how many scripts have an update
+    /// now, or nil when the check was not due.
+    func checkForUpdatesIfDue(now: Date = Date()) async -> Int? {
+        loadUpdates()
+        let stored = BrowserStore.shared.scriptValues(owner: Self.updatesOwner)[Self.lastCheckKey]
+        if let last = stored.flatMap(Double.init), now.timeIntervalSince1970 - last < Self.updateInterval {
+            return nil
+        }
+        _ = BrowserStore.shared.setScriptValue(
+            String(now.timeIntervalSince1970), forKey: Self.lastCheckKey, owner: Self.updatesOwner)
+        var found = 0
+        for record in scripts where !record.isBuiltIn && record.sourceURL != nil {
+            do {
+                if case .available(let version) = try await UserscriptInstaller.checkVersion(record) {
+                    availableUpdates[record.id] = version
+                    found += 1
+                } else {
+                    availableUpdates[record.id] = nil
+                }
+            } catch {
+                Diagnostics.log(
+                    .engine, "Userscript \(record.name): the update check failed (\(error.localizedDescription))")
+            }
+        }
+        Diagnostics.log(
+            .engine,
+            "Userscript update check: \(found) of \(scripts.filter { !$0.isBuiltIn }.count) have a newer version")
+        return availableUpdates.count
     }
 
     /// The bytes a script's stored values take.

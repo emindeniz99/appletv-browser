@@ -16,8 +16,9 @@ storage, no URL cache and no credential storage
 | Site icons | A tile, tab card, history row or Top Shelf tile needs an icon the cache lacks, or a normal tab finishes loading a site with no cached icon | The site itself: the icon the page declares (Apple touch icon first; it can sit on the site's CDN), then `/apple-touch-icon.png`, then `/favicon.ico` on the page's origin. Never over http for an https page | never fetched; icons already in the cache still show |
 | Block list catalogs | At launch or when the app returns to the front, at most every 7 days | `raw.githubusercontent.com` (uBlock Origin's `assets.json`) and `filters.adtidy.org` (AdGuard's Safari `filters.json`) | not per tab |
 | Block lists | At launch, on return to the front and when you turn a list on or off: each list that is on and past its `! Expires:` interval, and its `!#include` files whenever its group is converted | Each list's own server: `ublockorigin.github.io`, `easylist.to`, `pgl.yoyo.org` and `filters.adtidy.org` for the defaults, plus the server of any list you turn on in Settings > Ad Blocking | not per tab |
-| A userscript and its `@require` files | You open a `.user.js` address (typed, clicked, or sent from the phone remote), choose a script in Settings > Userscripts > More Scripts, or install from an address there; and Check for Updates | The script's own server, and each `@require` file's (https only, or http on the script's own host for a local test server). AdGuard Extra comes from `userscripts.adtidy.org` | same; the sheet is the same |
-| `GM_xmlhttpRequest` | A userscript you installed calls it | Only the hosts in the script's `@connect` (shown on the install sheet), redirects included; no cookies; the tab's user agent | same |
+| A userscript and its `@require` and `@resource` files | You open a `.user.js` address (typed, clicked, or sent from the phone remote), choose a script in Settings > Userscripts > More Scripts, or install from an address there; and Check for Updates | The script's own server, and each `@require` and `@resource` file's (https only, or http on the script's own host for a local test server). AdGuard Extra comes from `userscripts.adtidy.org` | same; the sheet is the same |
+| Userscript update check | Once a day, 20 s after a launch, when the last check is a day old | Each installed script's `@updateURL` (else `@downloadURL`, else the address it came from); no cookies. Nothing is installed | not per tab |
+| `GM_xmlhttpRequest` | A userscript you installed calls it | The hosts in the script's `@connect` and the sites its own patterns name, and any other host you allowed for that script when it asked; redirects only to the same; the tab's user agent. From a normal tab, the tab's cookies for that address unless the script asks for `anonymous` | same, but never with cookies; hosts allowed there are remembered for the run only |
 | An extension | You open a `.crx` or `.xpi` address, or install a `.crx`, `.xpi` or `.zip` from Settings > Extensions | The extension's server | same |
 | An extension's background `fetch` | An extension's background page fetches an http(s) address its host permissions cover (Dark Reader: a page's cross-origin style sheets and images, and `darkreader.org/blog/posts.json` for its news) | That address; no cookies | not per tab |
 | Now Playing image | A page's audio or video plays (or the native player opens) in a normal tab, once per page | The address in the page's `og:image` (or `twitter:image`) meta tag, often the site's CDN; no cookies, at most 4 MB. Without one, the site icon already cached is used and nothing is sent | never fetched; Now Playing shows only "Private Tab" |
@@ -80,21 +81,29 @@ Nothing a third party wrote runs unless you installed it. Opening a
 userscript (`.user.js`) or an extension (`.crx`, `.xpi`) address shows an
 install sheet with what it runs on, what it may use, the hosts it may reach,
 its size and SHA-256; nothing in it has run, and only Install keeps it.
-Built-in scripts are off until you turn them on. Updates are never fetched
-by themselves: Check for Updates shows the sheet for the new version.
+Built-in scripts are off until you turn them on. Updates never install by
+themselves: a daily check only reads each script's version, and Check for
+Updates shows the sheet for the new one.
 
 - Private tabs run no userscript or extension until you turn it on for that
   script or extension. What one stores from a private tab stays in memory
   for the run.
 - A userscript with `@grant none` runs among the page's scripts with no way
-  to reach the app. One that asks for `unsafeWindow` runs there too, because
-  that is the page's JavaScript; its GM functions post to a handler named at
-  random for each script and launch, and the app answers only that script's
-  storage and its `@connect` hosts, so a page that found the name could at
-  most write to that script's values or send requests the script itself was
-  allowed. Any other script, and every extension's content scripts, runs in
-  a WebKit content world of its own, which shares the page's DOM but not its
-  JavaScript; its handler exists only in that world.
+  to reach the app. One that asks for `unsafeWindow`, `@inject-into page`, or
+  only functions that touch its own values, the DOM and the browser's UI runs
+  there too; its GM functions post to a handler named at random for each
+  script and launch, which the runtime finds before the page's scripts run
+  and never exposes, and answers come through a hook that ignores any call
+  without a secret the page never sees. A page that reached the handler
+  anyway could at most write that script's values or ask what that script
+  may already ask. A script that may send requests, read cookies or open
+  tabs, and every extension's content scripts, runs in a WebKit content
+  world of its own, which shares the page's DOM but not its JavaScript; its
+  handler exists only in that world.
+- A userscript's requests carry the normal tab's cookies for the site they
+  go to, as Tampermonkey's do, unless the script asks for `anonymous`; from a
+  private tab they never do. A site outside its `@connect` list and its own
+  patterns is reached only after you allow it for that script.
 - The browser's own handlers (`__wbBridge`, `__wbVideo`, the cookie banner,
   stream and media handlers) are never added to a userscript's or an
   extension's world, and its own isolated scripts (the click and the sign-in
