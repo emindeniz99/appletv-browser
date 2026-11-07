@@ -40,7 +40,7 @@ with the selector spelled out:
 | `WebKitContentWorld` | `WKContentWorld` | the page world, for scripts run in one frame |
 | `WebKitContentRuleListStore`, `WebKitContentRuleList` | `WKContentRuleListStore`, `WKContentRuleList` | compiling the block list |
 | `WebKitSnapshotConfiguration` | `WKSnapshotConfiguration` | thumbnail width |
-| `WebKitNavigationAction`, `WebKitFrameInfo`, `WebKitScriptMessage` | `WKNavigationAction`, `WKFrameInfo`, `WKScriptMessage` | objects WebKit hands to delegates |
+| `WebKitNavigationAction`, `WebKitFrameInfo`, `WebKitSecurityOrigin`, `WebKitScriptMessage` | `WKNavigationAction`, `WKFrameInfo`, `WKSecurityOrigin`, `WKScriptMessage` | objects WebKit hands to delegates |
 | `WebKitContentRuleListAction` | `_WKContentRuleListAction` (private) | the blocked-load counter |
 | `WebKitNavigationDelegate`, `WebKitUIDelegate`, `WebKitScriptMessageHandler` | `WKNavigationDelegate`, `WKUIDelegate`, `WKScriptMessageHandler` | delegates we implement |
 
@@ -67,6 +67,14 @@ shows. It wraps one `WKWebView` and gives `BrowserTab` a small Swift API:
   web view and loads the page again when it is next shown
   (`CrashRecovery` in BrowserCore). Before this, every crash reloaded, so a
   page that crashed while loading reloaded forever.
+- `alert`, `confirm` and `prompt` arrive through the three `WKUIDelegate`
+  panel methods and show as native alerts titled with the host of the
+  frame that called them, so an ad in a frame cannot pass for the page.
+  A tab in the background, or a page while a menu, prompt or the player
+  is on screen, gets none: the call returns at once (`confirm` false,
+  `prompt` null). Each completion handler sits in a `OnceReply`
+  (BrowserCore), which answers exactly once, and answers "dismissed" by
+  itself if the alert goes away unanswered.
 - `customUserAgent` per view, chosen per page (see YouTube under Video).
   Switching the user agent reloads the page.
 - `evaluate(_:) async -> String?` wraps `evaluateJavaScript`. Strings come back

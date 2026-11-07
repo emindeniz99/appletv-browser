@@ -14,6 +14,10 @@ protocol BrowserTabDelegate: AnyObject {
     func tabDidUpdate(_ tab: BrowserTab)
     /// Whether `tab` is the one on screen.
     func tabIsShown(_ tab: BrowserTab) -> Bool
+    /// A frame of the page called `alert`, `confirm` or `prompt`. Reply to `answer`, or let it go.
+    func tab(
+        _ tab: BrowserTab, runs dialog: JavaScriptDialog, fromHost host: String?,
+        answer: OnceReply<JavaScriptDialog.Answer>)
     /// The page's full-screen button asked to play `video`, which sits in `frame`.
     func tab(_ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo)
 }
@@ -454,6 +458,17 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     func webViewDidChangeState(_ webView: BrowserWebView) {
         syncFromEngine()
+    }
+
+    func webView(
+        _ webView: BrowserWebView, runs dialog: JavaScriptDialog, fromHost host: String?,
+        answer: OnceReply<JavaScriptDialog.Answer>
+    ) {
+        guard let delegate else {
+            answer.reply(.dismissed)
+            return
+        }
+        delegate.tab(self, runs: dialog, fromHost: host, answer: answer)
     }
 
     /// The page's process ended. The tab on screen reloads once; a second crash soon after

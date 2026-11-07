@@ -1153,6 +1153,49 @@ extension BrowserViewController: BrowserTabDelegate {
 
     func tabIsShown(_ tab: BrowserTab) -> Bool { tab === currentTab }
 
+    /// Shows a page's `alert`, `confirm` or `prompt` as a native alert titled with the host of
+    /// the frame that opened it. A tab in the background, or a page while anything else is on
+    /// screen, gets no dialog: it is dismissed at once (`confirm` false, `prompt` null). The
+    /// alert's buttons hold `answer`, so an alert that goes away unanswered still replies.
+    func tab(
+        _ tab: BrowserTab, runs dialog: JavaScriptDialog, fromHost host: String?,
+        answer: OnceReply<JavaScriptDialog.Answer>
+    ) {
+        guard tab === currentTab, !isStartPageVisible, presentedViewController == nil, view.window != nil else {
+            answer.reply(.dismissed)
+            return
+        }
+        let alert = UIAlertController(
+            title: host ?? String(localized: "This Page"), message: dialog.message, preferredStyle: .alert)
+        switch dialog {
+        case .alert:
+            alert.addAction(
+                UIAlertAction(title: String(localized: "OK"), style: .default) { _ in
+                    answer.reply(.accepted(text: nil))
+                })
+        case .confirm:
+            alert.addAction(
+                UIAlertAction(title: String(localized: "OK"), style: .default) { _ in
+                    answer.reply(.accepted(text: nil))
+                })
+            alert.addAction(
+                UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in
+                    answer.reply(.dismissed)
+                })
+        case .prompt(_, let defaultText):
+            alert.addTextField { $0.text = defaultText }
+            alert.addAction(
+                UIAlertAction(title: String(localized: "OK"), style: .default) { [weak alert] _ in
+                    answer.reply(.accepted(text: alert?.textFields?.first?.text))
+                })
+            alert.addAction(
+                UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in
+                    answer.reply(.dismissed)
+                })
+        }
+        present(alert, animated: true)
+    }
+
     func tabDidUpdate(_ tab: BrowserTab) {
         // A tab's newest page reaches the saved session soon, not only when tabs change.
         tabManager.scheduleSave()

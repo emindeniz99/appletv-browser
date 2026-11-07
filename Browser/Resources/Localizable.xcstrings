@@ -1778,6 +1778,16 @@
         }
       }
     },
+    "This Page" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Sayfa"
+          }
+        }
+      }
+    },
     "This Week" : {
       "localizations" : {
         "tr" : {

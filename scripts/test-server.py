@@ -77,6 +77,7 @@ def index(handler, query):
             ("/signin-race", "Sign-in form whose page starts a slow load to another host"),
             ("/forms", "Forms: what Enter submits"),
             ("/popups", "Pop-ups: a flood without clicks, and one per click"),
+            ("/dialogs", "alert, confirm and prompt (also ?kind=confirm, ?kind=prompt, ?frame=1, ?delay=5)"),
             ("/heavy", "Heavy JavaScript"),
             ("/trackers", "Tracker page (ad blocking)"),
             ("/find", "Find on Page: fixed text"),
@@ -277,6 +278,62 @@ def popups(handler, query):
         "<p>Expect: no tab opens by itself (a \"Blocked a pop-up\" toast instead). Each click on "
         "the button opens exactly one tab. With 24 tabs open, a click opens none, says the tabs "
         "are full, and closes none.</p>",
+    )
+
+
+DIALOG_CALLS = {
+    "alert": "alert('An alert from the page')",
+    "confirm": "confirm('Confirm from the page?')",
+    "prompt": "prompt('A prompt from the page', 'default text')",
+}
+
+
+def dialog_script(kind, delay):
+    # Runs the dialog after `delay` seconds and reports what it returned, and how long the page
+    # waited, on the page and to the server log (/beacon), which shows it for a background tab.
+    call = DIALOG_CALLS.get(kind, DIALOG_CALLS["alert"])
+    return (
+        "<script>function run() { setTimeout(function() { var t0 = Date.now(); var r = " + call + ";"
+        "var text = 'returned ' + JSON.stringify(r === undefined ? 'undefined' : r) + ' after ' + (Date.now() - t0) + ' ms';"
+        "document.getElementById('result').textContent = text;"
+        "fetch('/beacon?dialog=' + encodeURIComponent(text)); }, " + str(int(delay * 1000)) + "); }</script>"
+    )
+
+
+@route("/dialog-frame")
+def dialog_frame(handler, query):
+    kind = query.get("kind", ["alert"])[0]
+    return (
+        "<!doctype html><body style='margin:0; font: 28px sans-serif'>"
+        # The browser's clicks land on the frame element, not inside another origin's frame, so
+        # the frame runs its dialog by itself, two seconds after it loads.
+        "<p>" + html.escape(kind) + " from a frame in 2 s</p><p id=result></p>" + dialog_script(kind, 2)
+        + "<script>run();</script>"
+    )
+
+
+@route("/dialogs")
+def dialogs(handler, query):
+    # ?kind=alert|confirm|prompt picks the dialog. ?frame=1 runs it from a frame on the server's
+    # other host, two seconds after load, so the dialog's title names that host. ?delay=5 runs it 5 s after the
+    # click (or after load with ?auto=1), so the tab can be sent to the background first.
+    kind = query.get("kind", ["alert"])[0]
+    delay = float(query.get("delay", ["0"])[0] or 0)
+    auto = query.get("auto", [""])[0] == "1"
+    center = "position:fixed; left:50%; top:50%; transform:translate(-50%, -50%);"
+    if query.get("frame", [""])[0] == "1":
+        src = f"//{other_host(handler)}:{handler.server.server_port}/dialog-frame?kind={html.escape(kind)}"
+        button = f'<iframe src="{src}" style="{center} width:640px; height:140px; border:2px solid #333"></iframe>'
+    else:
+        button = f'<button onclick="run()" style="{center} font-size:36px; padding:20px">Run {html.escape(kind)}</button>'
+    return page(
+        f"Dialogs: {kind}",
+        "<p id=result>Not run yet</p>" + button + dialog_script(kind, delay)
+        + ("<script>run();</script>" if auto else "")
+        + "<p>Expect: a native alert titled with the host of the frame that called it; the result "
+        "line shows what the call returned. With ?delay=5&auto=1, a tab sent to the background "
+        "before the 5 s are up shows no alert, and the call returns at once (undefined, false or "
+        "null).</p>",
     )
 
 

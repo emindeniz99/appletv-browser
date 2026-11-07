@@ -212,6 +212,13 @@ enum WebKitRuntime {
 /// `WKFrameInfo` (WKFrameInfo.h).
 @objc protocol WebKitFrameInfo: NSObjectProtocol {
     @objc(isMainFrame) var isMainFrame: Bool { get }
+    @objc(securityOrigin) var securityOrigin: WebKitSecurityOrigin { get }
+}
+
+/// `WKSecurityOrigin` (WKSecurityOrigin.h).
+@objc protocol WebKitSecurityOrigin: NSObjectProtocol {
+    /// Empty for an origin without a host.
+    @objc(host) var host: String { get }
 }
 
 /// `_WKContentRuleListAction`, private WebKit API (_WKContentRuleListAction.h in WebKit's
@@ -255,13 +262,26 @@ enum WebKitRuntime {
         performedAction action: WebKitContentRuleListAction, forURL url: URL)
 }
 
-/// The `WKUIDelegate` method the browser implements (WKUIDelegate.h).
+/// The `WKUIDelegate` methods the browser implements (WKUIDelegate.h). WebKit requires each
+/// panel's completion handler to be called exactly once.
 @objc protocol WebKitUIDelegate: NSObjectProtocol {
     @objc(webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:)
     optional func webView(
         _ webView: WebKitWebView, createWebViewWith configuration: WebKitWebViewConfiguration,
         for action: WebKitNavigationAction, windowFeatures: AnyObject
     ) -> WebKitWebView?
+    @objc(webView:runJavaScriptAlertPanelWithMessage:initiatedByFrame:completionHandler:)
+    optional func webView(
+        _ webView: WebKitWebView, runJavaScriptAlertPanelWithMessage message: String,
+        initiatedByFrame frame: WebKitFrameInfo, completionHandler: @escaping () -> Void)
+    @objc(webView:runJavaScriptConfirmPanelWithMessage:initiatedByFrame:completionHandler:)
+    optional func webView(
+        _ webView: WebKitWebView, runJavaScriptConfirmPanelWithMessage message: String,
+        initiatedByFrame frame: WebKitFrameInfo, completionHandler: @escaping (Bool) -> Void)
+    @objc(webView:runJavaScriptTextInputPanelWithPrompt:defaultText:initiatedByFrame:completionHandler:)
+    optional func webView(
+        _ webView: WebKitWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?,
+        initiatedByFrame frame: WebKitFrameInfo, completionHandler: @escaping (String?) -> Void)
 }
 
 /// `WKScriptMessageHandler` (WKScriptMessageHandler.h).

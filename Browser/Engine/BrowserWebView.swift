@@ -31,6 +31,11 @@ protocol BrowserWebViewDelegate: AnyObject {
     func webViewDidBlockLoad(_ webView: BrowserWebView)
     /// The page's web content process ended (often memory on Apple TV); the view shows nothing.
     func webViewContentProcessDidTerminate(_ webView: BrowserWebView)
+    /// A frame called `alert`, `confirm` or `prompt`. `answer` must get a reply; one released
+    /// unanswered replies `.dismissed` by itself.
+    func webView(
+        _ webView: BrowserWebView, runs dialog: JavaScriptDialog, fromHost host: String?,
+        answer: OnceReply<JavaScriptDialog.Answer>)
 }
 
 final class BrowserWebView: UIView {
@@ -386,6 +391,47 @@ final class BrowserWebView: UIView {
                 owner.delegate?.webView(owner, requestsNewTabWith: url)
             }
             return nil
+        }
+
+        func webView(
+            _ webView: WebKitWebView, runJavaScriptAlertPanelWithMessage message: String,
+            initiatedByFrame frame: WebKitFrameInfo, completionHandler: @escaping () -> Void
+        ) {
+            let answer = OnceReply<JavaScriptDialog.Answer>(fallback: .dismissed) { _ in completionHandler() }
+            run(.alert(message: message), from: frame, answer: answer)
+        }
+
+        func webView(
+            _ webView: WebKitWebView, runJavaScriptConfirmPanelWithMessage message: String,
+            initiatedByFrame frame: WebKitFrameInfo, completionHandler: @escaping (Bool) -> Void
+        ) {
+            let answer = OnceReply<JavaScriptDialog.Answer>(fallback: .dismissed) {
+                completionHandler(JavaScriptDialog.confirmed($0))
+            }
+            run(.confirm(message: message), from: frame, answer: answer)
+        }
+
+        func webView(
+            _ webView: WebKitWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?,
+            initiatedByFrame frame: WebKitFrameInfo, completionHandler: @escaping (String?) -> Void
+        ) {
+            let answer = OnceReply<JavaScriptDialog.Answer>(fallback: .dismissed) {
+                completionHandler(JavaScriptDialog.promptResult($0))
+            }
+            run(.prompt(message: prompt, defaultText: defaultText), from: frame, answer: answer)
+        }
+
+        /// Hands a dialog to the tab, or dismisses it at once when there is none.
+        private func run(
+            _ dialog: JavaScriptDialog, from frame: WebKitFrameInfo, answer: OnceReply<JavaScriptDialog.Answer>
+        ) {
+            guard let owner, let delegate = owner.delegate else {
+                answer.reply(.dismissed)
+                return
+            }
+            delegate.webView(
+                owner, runs: dialog, fromHost: JavaScriptDialog.title(originHost: frame.securityOrigin.host),
+                answer: answer)
         }
 
         /// Only the main frame runs the start script, so its messages from subframes are
