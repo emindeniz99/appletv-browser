@@ -64,7 +64,8 @@ struct SiteSettingsForm: View {
     /// After Reset This Site, from Website Settings: the site is no longer listed.
     var onReset: (() -> Void)?
 
-    @State private var state: SiteState
+    /// What the form shows, and every write (shared with the phone's Page tab).
+    @State private var model: SiteSettingsModel
     @State private var choiceStepper = ChoiceStepper()
     @State private var confirmClear = false
     @State private var confirmReset = false
@@ -80,7 +81,7 @@ struct SiteSettingsForm: View {
         self.page = page
         _needsReload = needsReload
         self.onReset = onReset
-        _state = State(initialValue: SiteState(site: site, url: url))
+        _model = State(initialValue: SiteSettingsModel(site: site, url: url, isPrivate: isPrivate))
     }
 
     private var settings: BrowserSettings { .shared }
@@ -139,16 +140,16 @@ struct SiteSettingsForm: View {
             .disabled(page == nil)
             .accessibilityIdentifier("site.fitToWidth")
             ChoiceRow("Page Zoom", selection: zoom, choices: zoomChoices)
-                .disabled(isPrivate)
+                .disabled(!model.canChoose)
                 .accessibilityIdentifier("site.zoom")
-            ChoiceRow("Request As", selection: preference(\.requestAs, reloads: false), choices: requestAsChoices)
-                .disabled(isPrivate)
+            ChoiceRow("Request As", selection: preference(\.requestAs), choices: requestAsChoices)
+                .disabled(!model.canChoose)
                 .accessibilityIdentifier("site.requestAs")
-            ChoiceRow("Dark Pages", selection: preference(\.dark, reloads: false), choices: darkChoices)
-                .disabled(isPrivate)
+            ChoiceRow("Dark Pages", selection: preference(\.dark), choices: darkChoices)
+                .disabled(!model.canChoose)
                 .accessibilityIdentifier("site.dark")
-            ChoiceRow("Pointer Mode", selection: preference(\.pointer, reloads: false), choices: pointerChoices)
-                .disabled(isPrivate)
+            ChoiceRow("Pointer Mode", selection: preference(\.pointer), choices: pointerChoices)
+                .disabled(!model.canChoose)
                 .accessibilityIdentifier("site.pointer")
         } header: {
             Text("Page")
@@ -162,7 +163,7 @@ struct SiteSettingsForm: View {
     private var zoomChoices: [(String, Double?)] {
         let defaultZoom = settings.defaultZoom
         var values = [0.5, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]
-        if let current = state.zoom, !values.contains(where: { abs($0 - current) < 0.01 }) { values.append(current) }
+        if let current = model.zoom, !values.contains(where: { abs($0 - current) < 0.01 }) { values.append(current) }
         let steps = values.sorted().filter { abs($0 - defaultZoom) >= 0.01 }
         return [(String(localized: "Default (\(Self.percent(defaultZoom)))"), nil)]
             + steps.map { (Self.percent($0), Optional($0)) }
@@ -174,16 +175,16 @@ struct SiteSettingsForm: View {
 
     private var zoom: Binding<Double?> {
         Binding(
-            get: { state.zoom },
+            get: { model.zoom },
             set: { value in
-                state.zoom = value
+                model.zoom = value
                 let zoom = value ?? settings.defaultZoom
                 if let page { page.applyZoom(zoom) } else { settings.setZoom(zoom, for: url) }
             })
     }
 
     /// What Default means for this site: Settings, or a parent site's own choice.
-    private var inherited: SitePreferences { settings.sitePreferences.resolved(for: url, skipping: site) }
+    private var inherited: SitePreferences { model.inherited }
 
     private var requestAsChoices: [(String, UserAgentMode?)] {
         let fallback = inherited.userAgent(settings: settings.userAgentMode, for: url)
@@ -232,37 +233,34 @@ struct SiteSettingsForm: View {
             }
             .disabled(page == nil)
             .accessibilityIdentifier("site.hideElement")
-            Button("Show Hidden Elements Again (\(state.hiddenCount))") {
-                for rule in PageAddOns.siteRules.rules(for: url) where rule.kind == .hide {
-                    PageAddOns.siteRules.remove(id: rule.id)
-                }
-                state.hiddenCount = 0
+            Button("Show Hidden Elements Again (\(model.hiddenCount))") {
+                model.showHiddenElements()
                 needsReload = true
             }
-            .disabled(state.hiddenCount == 0)
+            .disabled(model.hiddenCount == 0)
             .accessibilityIdentifier("site.showHidden")
-            Toggle("Block Ads and Trackers", isOn: switchBinding(\.blocks) { ContentBlocker.setBlocking($0, for: url) })
-                .disabled(isPrivate || !ContentBlocker.isSupported || !settings.blockAds)
+            Toggle("Block Ads and Trackers", isOn: switchBinding(\.blocks) { $0.setBlocks($1) })
+                .disabled(!model.canBlock)
                 .accessibilityIdentifier("site.blocking")
             Toggle(
                 "Answer Cookie Banners",
-                isOn: switchBinding(\.answersBanners) { CookieBanners.setAnswering($0, for: url) }
+                isOn: switchBinding(\.answersBanners) { $0.setAnswersBanners($1) }
             )
-            .disabled(!settings.answerCookieBanners)
+            .disabled(!model.canAnswerBanners)
             .accessibilityIdentifier("site.cookieBanners")
             Toggle(
                 "Remove Tracking Parameters",
-                isOn: switchBinding(\.removesParameters) { TrackingParameterRemoval.setRemoving($0, for: url) }
+                isOn: switchBinding(\.removesParameters) { $0.setRemovesParameters($1) }
             )
             .accessibilityIdentifier("site.trackingParameters")
-            ChoiceRow("Autoplay", selection: preference(\.autoplay, reloads: false), choices: autoplayChoices)
-                .disabled(isPrivate)
+            ChoiceRow("Autoplay", selection: preference(\.autoplay), choices: autoplayChoices)
+                .disabled(!model.canChoose)
                 .accessibilityIdentifier("site.autoplay")
-            ChoiceRow("Pop-ups", selection: preference(\.popups, reloads: false), choices: popupChoices)
-                .disabled(isPrivate)
+            ChoiceRow("Pop-ups", selection: preference(\.popups), choices: popupChoices)
+                .disabled(!model.canChoose)
                 .accessibilityIdentifier("site.popups")
-            ChoiceRow("JavaScript", selection: preference(\.javaScript, reloads: true), choices: javaScriptChoices)
-                .disabled(isPrivate || !WebKitRuntime.canTurnOffJavaScript)
+            ChoiceRow("JavaScript", selection: preference(\.javaScript), choices: javaScriptChoices)
+                .disabled(!model.canTurnOffJavaScript)
                 .accessibilityIdentifier("site.javaScript")
         } header: {
             Text("Content")
@@ -296,10 +294,10 @@ struct SiteSettingsForm: View {
     private var dataSection: some View {
         Section {
             Button("Clear Site Data") { confirmClear = true }
-                .disabled(!WebKitRuntime.canClearSiteData)
+                .disabled(!model.canClearData)
                 .accessibilityIdentifier("site.clearData")
             Button("Reset This Site", role: .destructive) { confirmReset = true }
-                .disabled(isPrivate)
+                .disabled(!model.canReset)
                 .accessibilityIdentifier("site.reset")
         } header: {
             Text("Data")
@@ -318,9 +316,7 @@ struct SiteSettingsForm: View {
 
     private func clearData() {
         Task {
-            let removed = await WebsiteData.clear(site: site, isPrivate: isPrivate)
-            // The Keychain copy of the cookies follows, so it cannot bring this site's back.
-            if !isPrivate { CookieVault.scheduleBackup() }
+            let removed = await model.clearData()
             needsReload = true
             status =
                 removed == nil
@@ -330,9 +326,8 @@ struct SiteSettingsForm: View {
     }
 
     private func reset() {
-        WebsiteSettings.reset(site: site)
+        model.reset()
         page?.applyZoom(settings.defaultZoom)
-        state = SiteState(site: site, url: url)
         needsReload = true
         status = String(localized: "\(site) follows Settings again.")
         onReset?()
@@ -341,51 +336,23 @@ struct SiteSettingsForm: View {
     // MARK: Bindings
 
     /// A field of the site's own record, written at once.
-    private func preference<Value: Equatable>(_ key: WritableKeyPath<SitePreferences, Value>, reloads: Bool)
-        -> Binding<Value>
-    {
+    private func preference<Value: Equatable>(_ key: WritableKeyPath<SitePreferences, Value>) -> Binding<Value> {
         Binding(
-            get: { state.preferences[keyPath: key] },
+            get: { model.preferences[keyPath: key] },
             set: { value in
-                guard value != state.preferences[keyPath: key] else { return }
-                state.preferences[keyPath: key] = value
-                settings.setSitePreferences(state.preferences)
-                if reloads { needsReload = true }
+                if model.set(key, to: value), SiteSettingsModel.reloads(key) { needsReload = true }
             })
     }
 
     /// One of the per-site switches with a list of its own; the page reloads to show it.
-    private func switchBinding(_ key: WritableKeyPath<SiteState, Bool>, write: @escaping (Bool) -> Void)
-        -> Binding<Bool>
-    {
+    private func switchBinding(
+        _ key: KeyPath<SiteSettingsModel, Bool>, write: @escaping (inout SiteSettingsModel, Bool) -> Bool
+    ) -> Binding<Bool> {
         Binding(
-            get: { state[keyPath: key] },
+            get: { model[keyPath: key] },
             set: { value in
-                guard value != state[keyPath: key] else { return }
-                state[keyPath: key] = value
-                write(value)
-                needsReload = true
+                if write(&model, value) { needsReload = true }
             })
-    }
-}
-
-/// What the form shows for one site, read from every store.
-private struct SiteState {
-    /// The site's own record (not its parent sites').
-    var preferences: SitePreferences
-    var zoom: Double?
-    var blocks: Bool
-    var answersBanners: Bool
-    var removesParameters: Bool
-    var hiddenCount: Int
-
-    init(site: String, url: URL) {
-        preferences = BrowserSettings.shared.sitePreferences.preferences(forSite: site)
-        zoom = BrowserSettings.shared.siteZoom(for: url)
-        blocks = !ContentBlocker.isBlockingOff(for: url)
-        answersBanners = !CookieBanners.offSites.isOff(for: url)
-        removesParameters = !TrackingParameterRemoval.keptSites.isOff(for: url)
-        hiddenCount = PageAddOns.siteRules.rules(for: url).filter { $0.kind == .hide }.count
     }
 }
 
