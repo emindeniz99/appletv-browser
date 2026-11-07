@@ -31,8 +31,37 @@ public enum RemoteCommand: Sendable, Equatable {
     case media(Media)
     /// Keeps the connection open; does nothing.
     case keepAlive
+    /// A Siri Remote button (`btn`).
+    case button(Button)
+    /// The zoom of the page on screen (`zoom`).
+    case zoom(Zoom)
+    /// One of This Site's choices for the page's site (`site` with `key` and `value`); a nil value
+    /// is Default.
+    case siteSetting(SiteSetting, value: String?)
+    /// One of This Site's buttons (`site` with `op`).
+    case siteAction(SiteAction)
+    /// Presses control `index` of the listed screen `screen` (`ctl`, `RemoteScreen`).
+    case control(screen: Int, index: Int)
     /// A test agent's request (`AgentRequest`); only with agent access.
     case agent(AgentRequest)
+
+    /// The Siri Remote's buttons, as the phone has them. Menu is Play/Pause, which opens the
+    /// browser's menu; Home is the start page, not the TV's Home Screen.
+    public enum Button: String, Sendable, CaseIterable {
+        case back, menu, home, select
+    }
+
+    public enum Zoom: String, Sendable, CaseIterable {
+        case zoomOut = "out"
+        case zoomIn = "in"
+        case reset
+    }
+
+    public enum SiteAction: String, Sendable, CaseIterable {
+        case fitToWidth = "fit"
+        case clearData = "clear"
+        case reset
+    }
 
     public enum Media: Sendable, Equatable {
         case toggle
@@ -82,6 +111,31 @@ public enum RemoteCommand: Sendable, Equatable {
         case "fav":
             guard let id = Self.uuid(message["id"]) else { return nil }
             self = .openFavorite(id)
+        case "btn":
+            guard let button = (message["b"] as? String).flatMap(Button.init(rawValue:)) else { return nil }
+            self = .button(button)
+        case "zoom":
+            guard let zoom = (message["op"] as? String).flatMap(Zoom.init(rawValue:)) else { return nil }
+            self = .zoom(zoom)
+        case "site":
+            if let action = (message["op"] as? String).flatMap(SiteAction.init(rawValue:)) {
+                self = .siteAction(action)
+                return
+            }
+            guard let setting = (message["key"] as? String).flatMap(SiteSetting.init(rawValue:)) else { return nil }
+            let value = message["value"]
+            if value == nil || value is NSNull {
+                guard !setting.isSwitch else { return nil }
+                self = .siteSetting(setting, value: nil)
+            } else {
+                guard let value = value as? String, setting.choices.contains(value) else { return nil }
+                self = .siteSetting(setting, value: value)
+            }
+        case "ctl":
+            guard let screen = Self.integer(message["id"]), let index = Self.integer(message["i"]),
+                (0..<RemoteScreen.maxControls).contains(index)
+            else { return nil }
+            self = .control(screen: screen, index: index)
         case "media":
             switch message["op"] as? String {
             case "toggle": self = .media(.toggle)
@@ -113,6 +167,11 @@ public enum RemoteCommand: Sendable, Equatable {
         return double.isFinite ? double : nil
     }
 
+    private static func integer(_ value: Any?) -> Int? {
+        guard let number = Self.number(value), number == number.rounded(), abs(number) < 1e9 else { return nil }
+        return Int(number)
+    }
+
     private static func clamp(_ value: Double, _ limit: Double) -> Double { max(-limit, min(limit, value)) }
 
     static func text(_ value: Any?) -> String? {
@@ -122,4 +181,29 @@ public enum RemoteCommand: Sendable, Equatable {
     }
 
     private static func uuid(_ value: Any?) -> UUID? { (value as? String).flatMap(UUID.init(uuidString:)) }
+}
+
+/// This Site's choices the phone can set (docs/remote.md, the Page tab). The values are the
+/// protocol's names; the app maps them onto `SitePreferences` and the per-site lists. A choice also
+/// takes nil, its Default; a switch is always on or off.
+public enum SiteSetting: String, Sendable, CaseIterable {
+    case requestAs, dark, pointer, autoplay, popups, javaScript
+    case blocking, cookieBanners, trackingParameters
+
+    /// The values other than Default. Autoplay and JavaScript have no Default of their own: nil is
+    /// Allow and On, as in This Site.
+    public var choices: [String] {
+        switch self {
+        case .requestAs: ["appleTV", "iPhone", "iPad", "desktop"]
+        case .dark: ["on", "off"]
+        case .pointer: ["cursor", "scroll"]
+        case .autoplay: ["block"]
+        case .popups: ["block", "allow"]
+        case .javaScript: ["off"]
+        case .blocking, .cookieBanners, .trackingParameters: ["on", "off"]
+        }
+    }
+
+    /// A switch with a list of its own: on or off, never Default.
+    public var isSwitch: Bool { self == .blocking || self == .cookieBanners || self == .trackingParameters }
 }

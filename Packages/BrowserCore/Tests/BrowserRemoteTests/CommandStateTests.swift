@@ -41,6 +41,48 @@ import Testing
         for message in bad { #expect(RemoteCommand(message) == nil, "\(message)") }
     }
 
+    @Test("Round 2's commands: the remote's buttons, zoom, This Site and a listed control")
+    func parsesRoundTwo() {
+        #expect(RemoteCommand(["t": "btn", "b": "back"]) == .button(.back))
+        #expect(RemoteCommand(["t": "btn", "b": "menu"]) == .button(.menu))
+        #expect(RemoteCommand(["t": "btn", "b": "home"]) == .button(.home))
+        #expect(RemoteCommand(["t": "btn", "b": "select"]) == .button(.select))
+        #expect(RemoteCommand(["t": "zoom", "op": "in"]) == .zoom(.zoomIn))
+        #expect(RemoteCommand(["t": "zoom", "op": "out"]) == .zoom(.zoomOut))
+        #expect(RemoteCommand(["t": "zoom", "op": "reset"]) == .zoom(.reset))
+        #expect(
+            RemoteCommand(["t": "site", "key": "requestAs", "value": "desktop"])
+                == .siteSetting(.requestAs, value: "desktop"))
+        #expect(RemoteCommand(["t": "site", "key": "dark", "value": NSNull()]) == .siteSetting(.dark, value: nil))
+        #expect(RemoteCommand(["t": "site", "key": "javaScript"]) == .siteSetting(.javaScript, value: nil))
+        #expect(
+            RemoteCommand(["t": "site", "key": "blocking", "value": "off"]) == .siteSetting(.blocking, value: "off"))
+        #expect(RemoteCommand(["t": "site", "op": "clear"]) == .siteAction(.clearData))
+        #expect(RemoteCommand(["t": "site", "op": "reset"]) == .siteAction(.reset))
+        #expect(RemoteCommand(["t": "site", "op": "fit"]) == .siteAction(.fitToWidth))
+        #expect(RemoteCommand(["t": "ctl", "id": 7, "i": 3]) == .control(screen: 7, index: 3))
+    }
+
+    @Test("A site choice outside its own values, a switch set to Default, or a bad index is refused")
+    func refusesRoundTwo() {
+        let bad: [[String: Any]] = [
+            ["t": "btn"], ["t": "btn", "b": "power"], ["t": "zoom", "op": "max"],
+            ["t": "site", "key": "requestAs", "value": "fridge"], ["t": "site", "key": "javaScript", "value": "on"],
+            ["t": "site", "key": "blocking"], ["t": "site", "key": "secret", "value": "on"],
+            ["t": "site", "op": "burn"],
+            ["t": "ctl", "id": 1, "i": -1], ["t": "ctl", "id": 1, "i": 200], ["t": "ctl", "id": 1, "i": 1.5],
+            ["t": "ctl", "i": 1], ["t": "ctl", "id": "1", "i": 1],
+        ]
+        for message in bad { #expect(RemoteCommand(message) == nil, "\(message)") }
+    }
+
+    @Test("The agent's raw commands stay agent-only, round 2 or not")
+    func agentStaysAgentOnly() {
+        #expect(RemoteCommand(["t": "press", "id": "menu.settings"]) == nil)
+        #expect(RemoteCommand(["t": "key", "key": "menu"]) == nil)
+        #expect(RemoteCommand(["t": "ui"]) == nil)
+    }
+
     @Test("Control characters are stripped from typed text")
     func stripsControls() {
         #expect(RemoteCommand(["t": "type", "text": "a\u{0}b\nc\td"]) == .type(text: "abc\td", submit: false))
@@ -82,6 +124,27 @@ import Testing
         #expect(state.prompt == .init(title: "Search", secure: true))
         #expect(state.favorites.count == 1)
         #expect(state.message["t"] as? String == "state")
+    }
+
+    @Test("Over a private tab the Page tab has no site name and no value for what it cannot change")
+    func privateSite() throws {
+        let site = RemoteState.Site(
+            name: "private.example", isPrivate: false, zoom: 1.25,
+            settings: [
+                .init(key: "requestAs", value: "desktop", fallback: "appleTV", enabled: false),
+                .init(key: "cookieBanners", value: "on", enabled: true),
+            ], actions: ["clear": true, "reset": false])
+        let state = RemoteState.make(tabs: tabs, selected: secret, favorites: [], prompt: nil, media: nil, site: site)
+        #expect(state.site?.name == nil && state.site?.isPrivate == true && state.site?.zoom == 1.25)
+        #expect(state.site?.settings.first == .init(key: "requestAs", value: nil, fallback: nil, enabled: false))
+        #expect(state.site?.settings.last?.value == "on", "a switch This Site leaves on in a private tab")
+        let json = String(decoding: try JSONEncoder().encode(state), as: UTF8.self)
+        #expect(!json.contains("private.example") && !json.contains("desktop"))
+
+        let normalState = RemoteState.make(
+            tabs: tabs, selected: normal, favorites: [], prompt: nil, media: nil,
+            site: .init(name: "news.example", isPrivate: false, zoom: 1, settings: site.settings, actions: [:]))
+        #expect(normalState.site?.name == "news.example" && normalState.site?.settings.first?.value == "desktop")
     }
 
     @Test("The playhead is resent only when the phone's own guess would be off")
