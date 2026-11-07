@@ -1443,7 +1443,8 @@ final class BrowserViewController: UIViewController {
     /// a frame from another origin is reached through its own full-screen button.
     private func playPageVideo(in tab: BrowserTab, at point: CGPoint?) {
         Task {
-            let video = await tab.pickVideo(at: point)
+            var video = await tab.pickVideo(at: point)
+            if let picked = video { video = await withSource(picked, in: tab, at: point) }
             // A video in a frame from another origin is out of reach, but the stream it loaded
             // may have been captured.
             guard video != nil || tab.streams.preferred != nil else {
@@ -1452,6 +1453,42 @@ final class BrowserViewController: UIViewController {
                 return
             }
             await startNativePlayback(of: video, in: tab, frame: nil, trigger: .userRequest)
+        }
+    }
+
+    /// A video that has no source yet, after what a person would do to get one
+    /// (`VideoActivation`): a `preload=none` video is played and paused (waiting up to 0.75 s),
+    /// then its play overlay, or what is under the pointer, is clicked (waiting up to 1.5 s). The
+    /// clicks do not count as the user's for pop-ups or full-screen requests.
+    private func withSource(_ video: PageVideo, in tab: BrowserTab, at point: CGPoint?) async -> PageVideo {
+        var video = video
+        var primed = false
+        var activated = false
+        while true {
+            let wait: TimeInterval
+            switch VideoActivation.next(for: video, primed: primed, activated: activated) {
+            case .play, .giveUp:
+                return video
+            case .prime:
+                primed = true
+                _ = await tab.evaluate(PageScripts.primeVideo(id: video.id))
+                wait = VideoActivation.primeWait
+            case .activate:
+                activated = true
+                let how = await tab.evaluate(
+                    PageScripts.activateVideo(
+                        id: video.id, x: point.map { Double($0.x) }, y: point.map { Double($0.y) }))
+                guard let how, !how.isEmpty else { return video }
+                Diagnostics.log(
+                    .video, "Clicked the video's \(how == "control" ? "play control" : "pointer target") for a source")
+                wait = VideoActivation.activationWait
+            }
+            let deadline = Date().addingTimeInterval(wait)
+            while Date() < deadline, video.playback == .unavailable {
+                try? await Task.sleep(for: .seconds(VideoActivation.pollInterval))
+                guard let now = await tab.describeVideo(id: video.id) else { return video }
+                video = now
+            }
         }
     }
 

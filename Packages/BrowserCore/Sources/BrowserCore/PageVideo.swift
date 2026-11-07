@@ -28,10 +28,12 @@ public struct PageVideo: Decodable, Equatable, Sendable {
     public var title: String
     /// The element's text tracks: `<track>` children and tracks the page added from script.
     public var tracks: [PageTextTrack]
+    /// The `preload` attribute as the element reports it: "none", "metadata", "auto" or "".
+    public var preload: String
 
     public init(
         id: String, src: String, sources: [String] = [], time: Double = 0, duration: Double? = nil,
-        paused: Bool = true, rate: Double = 1, title: String = "", tracks: [PageTextTrack] = []
+        paused: Bool = true, rate: Double = 1, title: String = "", tracks: [PageTextTrack] = [], preload: String = ""
     ) {
         self.id = id
         self.src = src
@@ -42,6 +44,7 @@ public struct PageVideo: Decodable, Equatable, Sendable {
         self.rate = rate
         self.title = title
         self.tracks = tracks
+        self.preload = preload
     }
 
     public init(from decoder: any Decoder) throws {
@@ -58,10 +61,11 @@ public struct PageVideo: Decodable, Equatable, Sendable {
         self.rate = rate.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? 1
         title = try container.decodeIfPresent(String.self, forKey: .title) ?? ""
         tracks = try container.decodeIfPresent([PageTextTrack].self, forKey: .tracks) ?? []
+        preload = try container.decodeIfPresent(String.self, forKey: .preload) ?? ""
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, src, sources, time, duration, paused, rate, title, tracks
+        case id, src, sources, time, duration, paused, rate, title, tracks, preload
     }
 
     /// The first source AVPlayer can open. Only http(s) URLs qualify: a `blob:` source is a
@@ -205,6 +209,37 @@ public struct PageTextTrack: Decodable, Equatable, Sendable {
             return Locale.current.localizedString(forIdentifier: language) ?? language
         }
         return kind.capitalized
+    }
+}
+
+/// Getting a source out of a video that has none yet, before Play Video gives up on it: many
+/// players set the source only once their own play button is pressed, or once the video starts.
+/// After Nebula's `primedVideoInfoAtDOMPoint` and `activateVideoTargetAtDOMPoint`.
+public enum VideoActivation {
+    /// How long to wait for a source after play-then-pause on a `preload=none` video.
+    public static let primeWait: TimeInterval = 0.75
+    /// How long to wait for a source after clicking the play overlay or the element under the pointer.
+    public static let activationWait: TimeInterval = 1.5
+    /// How often the page is asked again while waiting.
+    public static let pollInterval: TimeInterval = 0.1
+
+    public enum Step: Equatable, Sendable {
+        /// The video has something to play (its own source, or a `blob:` one).
+        case play
+        /// Play it and pause it again, so a `preload=none` video picks its source.
+        case prime
+        /// Click its play overlay, or what is under the pointer, as a person would.
+        case activate
+        /// Nothing more to try.
+        case giveUp
+    }
+
+    /// The next thing to try for `video`, given what was tried already: a video with a source
+    /// plays; one without is primed first when it is `preload=none`, then activated once.
+    public static func next(for video: PageVideo, primed: Bool, activated: Bool) -> Step {
+        guard video.playback == .unavailable else { return .play }
+        if !primed && video.preload.lowercased() == "none" { return .prime }
+        return activated ? .giveUp : .activate
     }
 }
 

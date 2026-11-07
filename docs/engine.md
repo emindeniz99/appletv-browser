@@ -536,6 +536,16 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   frame's own id), which the pause and handback scripts route back to that
   frame (`PageFunctions.videoRoute`). A frame from another origin is reached
   only through its own full-screen button.
+- A video without a source yet is helped first (`VideoActivation`, after
+  Nebula's priming and `activateVideoTargetAtDOMPoint`): a `preload=none`
+  video is played and paused, and the browser asks for its source every
+  0.1 s for up to 0.75 s; then the play control nearest the video's middle
+  among its four nearest ancestors (`PageFunctions.looksLikePlayControl`:
+  play, watch or resume in its id, class, label or title, not close or
+  pause), else what is under the pointer, gets the browser's click, with up
+  to 1.5 s for a source. These clicks do not count as the user's for
+  pop-ups or full-screen requests. On the TV, `/lazy-video?kind=overlay`
+  played after the overlay click and `?kind=preload` after the priming.
 - The browser pauses the page video and starts the native player at the
   page's time; it plays unless the page's own button asked for a paused
   video. AVKit's transport bar gives play, pause, skip and scrubbing with

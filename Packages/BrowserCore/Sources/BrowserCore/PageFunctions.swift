@@ -165,6 +165,24 @@ public enum PageFunctions {
         }
         """
 
+    /// `function(element) -> bool`: whether an element looks like a player's play control, by its
+    /// id, class, `aria-label` and `title`: the word play, watch or resume on its own ("Play
+    /// video", `vjs-big-play-button`), or a usual play-button class (`ytp-large-play-button`,
+    /// `playbutton`). "player", "playlist", "autoplay" and "display" do not count, nor does a
+    /// close or dismiss control. After Nebula's `browserMatchesVideoIntent`.
+    public static let looksLikePlayControl = """
+        function(el) {
+          if (!el || !el.getAttribute) { return false; }
+          var cls = typeof el.className === 'string' ? el.className : (el.getAttribute('class') || '');
+          var text = [el.id || '', cls, el.getAttribute('aria-label') || '', el.getAttribute('title') || '']
+            .join(' ').toLowerCase();
+          if (!text.trim()) { return false; }
+          if (/(^|[^a-z])(close|dismiss|cancel|pause|stop)([^a-z]|$)/.test(text)) { return false; }
+          if (/(^|[^a-z])(play|watch|resume)([^a-z]|$)/.test(text)) { return true; }
+          return /play-?(button|btn|icon)|large-play|big-play/.test(text);
+        }
+        """
+
     /// `function(window, id) -> {win, id} | null`: finds the frame window that owns a video id
     /// made by `videoID`, walking `frames[i]` from `window`, and the id within that frame. Null
     /// when a frame on the way is gone or cannot be reached (another origin now).

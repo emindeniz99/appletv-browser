@@ -417,3 +417,39 @@ private func run(_ script: String) throws -> JSValue {
         #expect(try choose("[]") == -1)
     }
 }
+
+/// Play Video clicks a player's play overlay to make it load its source, so it must find play
+/// controls and must not click a close button or a link to a playlist.
+@Suite struct PlayControlTests {
+    private func looksLikePlay(id: String = "", className: String = "", label: String = "", title: String = "") throws
+        -> Bool
+    {
+        let element = """
+            {id: \(JavaScript.stringLiteral(id)), className: \(JavaScript.stringLiteral(className)),
+             getAttribute: function(name) {
+               return {'aria-label': \(JavaScript.stringLiteral(label)), title: \(JavaScript.stringLiteral(title))}[name] || null; }}
+            """
+        return try run("(\(PageFunctions.looksLikePlayControl))(\(element))").toBool()
+    }
+
+    @Test("Play overlays by class, label or title count")
+    func playControls() throws {
+        #expect(try looksLikePlay(className: "vjs-big-play-button"))
+        #expect(try looksLikePlay(className: "ytp-large-play-button ytp-button"))
+        #expect(try looksLikePlay(className: "playbutton"))
+        #expect(try looksLikePlay(label: "Play video"))
+        #expect(try looksLikePlay(title: "Watch now"))
+        #expect(try looksLikePlay(id: "resume"))
+    }
+
+    @Test("Players, playlists, autoplay switches, close and pause buttons do not")
+    func notPlayControls() throws {
+        #expect(try !looksLikePlay(className: "player-container"))
+        #expect(try !looksLikePlay(className: "playlist-item"))
+        #expect(try !looksLikePlay(className: "autoplay-toggle"))
+        #expect(try !looksLikePlay(className: "display-row"))
+        #expect(try !looksLikePlay(className: "play-overlay", label: "Close"))
+        #expect(try !looksLikePlay(label: "Pause"))
+        #expect(try !looksLikePlay())
+    }
+}

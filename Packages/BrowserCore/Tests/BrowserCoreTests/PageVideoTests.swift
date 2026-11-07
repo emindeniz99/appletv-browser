@@ -206,3 +206,39 @@ import Testing
         #expect(tracks.map(\.isDefault) == [true, false])
     }
 }
+
+/// Many players give their video a source only when their own play button is pressed or the
+/// video starts, so Play Video tries what a person would before it says there is nothing to play.
+@Suite struct VideoActivationTests {
+    @Test("A video with a source, or a blob: one, plays at once")
+    func playsAtOnce() {
+        #expect(
+            VideoActivation.next(for: PageVideo(id: "1", src: "https://e.com/a.mp4"), primed: false, activated: false)
+                == .play)
+        #expect(
+            VideoActivation.next(for: PageVideo(id: "1", src: "blob:https://e.com/1"), primed: false, activated: false)
+                == .play)
+    }
+
+    @Test("A preload=none video without a source is primed first, then its play control is clicked, then it gives up")
+    func primeThenActivate() {
+        let lazy = PageVideo(id: "1", src: "", preload: "none")
+        #expect(VideoActivation.next(for: lazy, primed: false, activated: false) == .prime)
+        #expect(VideoActivation.next(for: lazy, primed: true, activated: false) == .activate)
+        #expect(VideoActivation.next(for: lazy, primed: true, activated: true) == .giveUp)
+    }
+
+    @Test("Any other video without a source skips the priming and is clicked once")
+    func activateOnce() {
+        let empty = PageVideo(id: "1", src: "", preload: "metadata")
+        #expect(VideoActivation.next(for: empty, primed: false, activated: false) == .activate)
+        #expect(VideoActivation.next(for: empty, primed: false, activated: true) == .giveUp)
+    }
+
+    @Test("The preload attribute is read from the page's JSON, and missing means empty")
+    func decodesPreload() throws {
+        let video = try JSONDecoder().decode(PageVideo.self, from: Data(#"{"id":"1","src":"","preload":"none"}"#.utf8))
+        #expect(video.preload == "none")
+        #expect(try JSONDecoder().decode(PageVideo.self, from: Data(#"{"id":"1"}"#.utf8)).preload == "")
+    }
+}

@@ -108,7 +108,7 @@ enum PageScripts {
             for (var i = 0; i < list.length; i++) { if (list[i].src) { sources.push(list[i].src); } }
             return {id: idOf(v), src: v.currentSrc || v.src || '', sources: sources, time: v.currentTime || 0,
                     duration: isFinite(v.duration) ? v.duration : -1, paused: v.paused || v.ended, rate: v.playbackRate || 1,
-                    title: document.title || '', tracks: tracks(v)};
+                    title: document.title || '', tracks: tracks(v), preload: v.preload || ''};
           }
           // Enlarged elements of this document (the in-page full screen), with their old style.
           var enlarged = [], savedOverflow = null;
@@ -124,7 +124,28 @@ enum PageScripts {
             document.documentElement.style.overflow = 'hidden';
           }
           var route = \#(PageFunctions.videoRoute), makeID = \#(PageFunctions.videoID);
-          var chooseVideo = \#(PageFunctions.chooseVideo);
+          var chooseVideo = \#(PageFunctions.chooseVideo), looksLikePlay = \#(PageFunctions.looksLikePlayControl);
+          var mouseClick = \#(PageFunctions.mouseClick), deepElement = \#(PageFunctions.deepElement);
+          // The play control drawn over or next to video `v`: within its nearest ancestors, the
+          // element that looks like one (`looksLikePlay`), is drawn, and sits nearest the video's
+          // middle. Null for none.
+          function playControl(v) {
+            var vr = v.getBoundingClientRect(), mx = (vr.left + vr.right) / 2, my = (vr.top + vr.bottom) / 2;
+            for (var node = v.parentElement, depth = 0; node && depth < 4; node = node.parentElement, depth++) {
+              var all = node.querySelectorAll('button, a, [role=button], [class], [aria-label], [title]');
+              var best = null, bestDistance = Infinity;
+              for (var i = 0; i < all.length; i++) {
+                var el = all[i];
+                if (el === v || el.contains(v) || !looksLikePlay(el)) { continue; }
+                var r = el.getBoundingClientRect();
+                if (r.width <= 0 || r.height <= 0) { continue; }
+                var d = Math.abs((r.left + r.right) / 2 - mx) + Math.abs((r.top + r.bottom) / 2 - my);
+                if (d < bestDistance) { bestDistance = d; best = el; }
+              }
+              if (best) { return best; }
+            }
+            return null;
+          }
           var restoreEnlarged = \#(PageFunctions.restoreEnlarged);
           // The videos of `win` and of its same-origin frames, with rectangles in this window's
           // viewport. Another origin's frame throws on access and is left to its own button.
@@ -227,6 +248,46 @@ enum PageScripts {
               v.controls = true;
               try { var p = v.play(); if (p && p.catch) { p.catch(function() {}); } } catch (err) {}
               return '1';
+            },
+            // The video `id` as `info` reports it, JSON or '' when it is gone.
+            describe: function(id) {
+              var r = route(window, id);
+              if (r && r.win !== window) { return r.win.__wbVideo.describe(r.id); }
+              var v = r && byId(r.id);
+              if (!v) { return ''; }
+              var out = info(v);
+              out.id = id;
+              return JSON.stringify(out);
+            },
+            // Play and pause a video that has no source, so a `preload=none` one picks it.
+            prime: function(id) {
+              var r = route(window, id);
+              if (r && r.win !== window) { return r.win.__wbVideo.prime(r.id); }
+              var v = r && byId(r.id);
+              if (!v) { return '0'; }
+              function stop() { try { v.pause(); } catch (err) {} }
+              try { var p = v.play(); if (p && p.then) { p.then(stop, stop); } else { setTimeout(stop, 0); } } catch (err) {}
+              return '1';
+            },
+            // Clicks the play control of video `id` (`playControl`), else what is at page point
+            // (x, y) of this frame when there is one. Returns 'control', 'point' or ''.
+            activate: function(id, x, y) {
+              var r = route(window, id);
+              if (r && r.win !== window) { return r.win.__wbVideo.activate(r.id, null, null); }
+              var v = r && byId(r.id), target = v && playControl(v), how = 'control', cx, cy;
+              if (target) {
+                var b = target.getBoundingClientRect();
+                cx = (b.left + b.right) / 2; cy = (b.top + b.bottom) / 2;
+              } else if (x !== null) {
+                var hit = deepElement(document, x - window.scrollX, y - window.scrollY);
+                if (!hit) { return ''; }
+                target = hit.el; cx = hit.x; cy = hit.y; how = 'point';
+              } else {
+                return '';
+              }
+              var view = (target.ownerDocument && target.ownerDocument.defaultView) || window;
+              try { mouseClick(target, view, cx, cy, 1); } catch (err) {}
+              return how;
             },
             enlargeFrame: function(el) { enlarge(el); },
             // Undoes `fill` here and in every same-origin frame, leaving the video paused.
@@ -352,6 +413,23 @@ enum PageScripts {
     static func pickVideo(x: Double?, y: Double?) -> String {
         let point = x.flatMap { x in y.map { "\(x), \($0)" } } ?? "null, null"
         return "(function(){ return window.__wbVideo ? window.__wbVideo.pick(\(point)) : ''; })();"
+    }
+
+    /// The video `id` (`PageVideo` JSON), or empty once it is gone.
+    static func describeVideo(id: String) -> String {
+        "(function(){ return window.__wbVideo ? window.__wbVideo.describe(\(JavaScript.stringLiteral(id))) : ''; })();"
+    }
+
+    /// Plays and pauses the video `id`, so a `preload=none` one picks its source.
+    static func primeVideo(id: String) -> String {
+        "(function(){ return window.__wbVideo ? window.__wbVideo.prime(\(JavaScript.stringLiteral(id))) : '0'; })();"
+    }
+
+    /// Clicks the play control of the video `id`, else what is at page point (x, y).
+    static func activateVideo(id: String, x: Double?, y: Double?) -> String {
+        let point = x.flatMap { x in y.map { "\(x), \($0)" } } ?? "null, null"
+        let call = "window.__wbVideo.activate(\(JavaScript.stringLiteral(id)), \(point))"
+        return "(function(){ return window.__wbVideo ? \(call) : ''; })();"
     }
 
     /// Pauses the video while the native player shows it.

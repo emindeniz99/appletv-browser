@@ -352,6 +352,12 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
     }
 
+    /// The video `id` as the page reports it now, or nil once it is gone.
+    func describeVideo(id: String) async -> PageVideo? {
+        guard let json = await evaluate(PageScripts.describeVideo(id: id)), !json.isEmpty else { return nil }
+        return try? JSONDecoder().decode(PageVideo.self, from: Data(json.utf8))
+    }
+
     /// Pauses the page's copy of a video the native player now shows.
     func pauseVideo(_ video: PageVideo, in frame: WebKitFrameInfo?) async {
         _ = await webView?.evaluate(PageScripts.pauseVideo(id: video.id), in: frame)

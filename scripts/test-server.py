@@ -76,6 +76,7 @@ def index(handler, query):
             ("/blob-video", "Video from a blob: URL"),
             ("/fullscreen", "Custom players whose button and double click call requestFullscreen on a container"),
             ("/multi-video", "Several videos: a large paused one, a muted looping preview, a smaller one with a control bar"),
+            ("/lazy-video?kind=overlay", "A video that gets its source only from its play overlay (?kind=preload: on play)"),
             ("/stream", "A blob: video filled after loading an HLS master and variant (stream capture; ?frame=1 in another origin's frame)"),
             ("/signin", "Sign-in form with position: fixed fields (30-day cookie)"),
             ("/signin-race", "Sign-in form whose page starts a slow load to another host"),
@@ -323,6 +324,37 @@ def multi_video(handler, query):
         "<p>Expect: Play Video plays A (not the playing preview C). With the pointer on B's control bar, "
         "a held Play/Pause plays B.</p>",
     )
+
+
+@route("/lazy-video")
+def lazy_video(handler, query):
+    # Players that give their video a source only when asked to play. ?kind=overlay: a play
+    # overlay sets the source 0.3 s after it is clicked. ?kind=preload: a preload=none video that
+    # sets its source on its own play event. Without help, Play Video finds no source in either.
+    kind = query.get("kind", ["overlay"])[0]
+    if kind == "preload":
+        body = (
+            "<video id=v playsinline preload=none width=640 height=360 style=background:#000></video>"
+            "<script>var v = document.getElementById('v');"
+            "v.addEventListener('play', function() { if (!v.getAttribute('src')) {"
+            "v.src = '/test.mp4?lazy=primed'; fetch('/beacon?lazy=play-event'); } });</script>"
+            "<p>Expect: Play Video plays it (the log shows <code>lazy=play-event</code>, then "
+            "<code>/test.mp4?lazy=primed</code>).</p>"
+        )
+    else:
+        body = (
+            '<div style="position:relative; width:640px; height:360px; background:#000">'
+            "<video id=v playsinline width=640 height=360></video>"
+            '<button class=play-overlay aria-label="Play video" style="position:absolute; left:260px; top:140px; '
+            'width:120px; height:80px; font-size:40px">&#9654;</button></div>'
+            "<script>var v = document.getElementById('v'), b = document.querySelector('.play-overlay');"
+            "b.addEventListener('click', function() { fetch('/beacon?lazy=overlay-clicked');"
+            "setTimeout(function() { v.src = '/test.mp4?lazy=overlay'; v.play(); b.style.display = 'none'; }, 300); });"
+            "</script>"
+            "<p>Expect: Play Video clicks the overlay and plays the video (the log shows "
+            "<code>lazy=overlay-clicked</code>, then <code>/test.mp4?lazy=overlay</code>).</p>"
+        )
+    return page("Video without a source until played", body)
 
 
 @route("/stream")
