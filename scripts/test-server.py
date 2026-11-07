@@ -76,6 +76,7 @@ def index(handler, query):
             ("/signin", "Sign-in form with position: fixed fields (30-day cookie)"),
             ("/signin-race", "Sign-in form whose page starts a slow load to another host"),
             ("/forms", "Forms: what Enter submits"),
+            ("/popups", "Pop-ups: a flood without clicks, and one per click"),
             ("/heavy", "Heavy JavaScript"),
             ("/trackers", "Tracker page (ad blocking)"),
             ("/find", "Find on Page: fixed text"),
@@ -251,6 +252,31 @@ def forms(handler, query):
         "<script>var f = new URLSearchParams(location.search).get('focus');"
         "if (f) { document.querySelector('form[data-form=' + f + '] input:not([type=hidden]), "
         "form[data-form=' + f + '] textarea').focus(); }</script>",
+    )
+
+
+@route("/popups")
+def popups(handler, query):
+    # Each window it opens is this page again, numbered, so clicking the middle button in every
+    # new tab walks the tab strip up to its cap.
+    n = int(query.get("n", ["0"])[0] or 0)
+    nxt = f"/popups?n={n + 1}"
+    return page(
+        f"Pop-ups {n}",
+        "<p>On load this page asks for 5 windows, then one every 3 seconds, all without a click.</p>"
+        # The flood button sits where the pointer starts, so a click with no pointer movement hits it.
+        '<button id=flood style="position:fixed; left:50%; top:50%; transform:translate(-50%, -50%); '
+        'font-size:36px; padding:20px">Flood: 40 windows on one click</button>'
+        f'<p><a href="{nxt}" target=_blank>A target=_blank link</a></p>'
+        "<script>"
+        f"for (var i = 0; i < 5; i++) {{ window.open('{nxt}&load=' + i); }}"
+        f"setInterval(function() {{ window.open('{nxt}&timer=1'); }}, 3000);"
+        "document.getElementById('flood').addEventListener('click', function() {"
+        f"for (var i = 0; i < 40; i++) {{ window.open('{nxt}'); }} }});"
+        "</script>"
+        "<p>Expect: no tab opens by itself (a \"Blocked a pop-up\" toast instead). Each click on "
+        "the button opens exactly one tab. With 24 tabs open, a click opens none, says the tabs "
+        "are full, and closes none.</p>",
     )
 
 

@@ -102,14 +102,32 @@ final class TabManager {
 
     // MARK: Tabs
 
-    /// Opens a tab; `isPrivate` makes it a private tab that shares the in-memory data store.
+    /// Opens a tab the user asked for; `isPrivate` makes it a private tab that shares the
+    /// in-memory data store. At the cap the oldest tab the user is not on closes first.
     @discardableResult
     func newTab(url: URL? = nil, select: Bool = true, after anchor: BrowserTab? = nil, isPrivate: Bool = false)
         -> BrowserTab
     {
-        if tabs.count >= maxTabs, let oldest = tabs.first(where: { $0 !== selectedTab }) {
+        if TabOpening.decide(openTabs: tabs.count, maxTabs: maxTabs, requester: .user) == .closeOldestFirst,
+            let oldest = tabs.first(where: { $0 !== selectedTab })
+        {
             close(oldest)
         }
+        return insertTab(url: url, select: select, after: anchor, isPrivate: isPrivate)
+    }
+
+    /// Opens and selects a tab a page or another app asked for. It never closes a tab to make
+    /// room: at the cap it opens nothing and returns nil.
+    func openTabIfRoom(url: URL, after anchor: BrowserTab?, isPrivate: Bool, for requester: TabOpening.Requester)
+        -> BrowserTab?
+    {
+        guard TabOpening.decide(openTabs: tabs.count, maxTabs: maxTabs, requester: requester) == .open else {
+            return nil
+        }
+        return insertTab(url: url, select: true, after: anchor, isPrivate: isPrivate)
+    }
+
+    private func insertTab(url: URL?, select: Bool, after anchor: BrowserTab?, isPrivate: Bool) -> BrowserTab {
         let tab = BrowserTab(url: url, isPrivate: isPrivate)
         tab.delegate = tabDelegate
         if let anchor, let index = tabs.firstIndex(where: { $0 === anchor }) {

@@ -78,6 +78,16 @@ Two `WKUserScript`s run at document start:
   `target=_blank` links to new tabs and adds the focus style. It posts
   `{cmd, value}` to the `__wbBridge` script message handler. The app ignores
   messages from subframes and opens only http(s) URLs.
+- A page gets a window only within 2 s of a click the browser itself sent
+  into it, and one window per click (`PopupPolicy` in BrowserCore). The
+  check is native, so it covers the bootstrap's messages and WebKit's own
+  new-window requests (forms, frames that reach the original `window.open`)
+  alike. Other requests are dropped with a "Blocked a pop-up" toast; the
+  rest of a burst after an honoured window is dropped quietly.
+- The tab strip holds 24 tabs. Only the user's own New Tab closes the
+  oldest tab to make room (`TabOpening`). At the cap a page's window opens
+  nothing and says so, and an `appletvbrowser://open` link replaces the
+  page in the current normal tab.
 - `PageScripts.videoBridge`, every frame (see Video). It posts to its own
   `__wbVideo` handler, which takes messages from subframes too.
 

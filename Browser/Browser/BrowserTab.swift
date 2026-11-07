@@ -9,6 +9,8 @@ import UIKit
 
 protocol BrowserTabDelegate: AnyObject {
     func tab(_ tab: BrowserTab, requestsNewTabWith url: URL)
+    /// The page asked for a window without a click from the user, and got none.
+    func tabDidBlockPopup(_ tab: BrowserTab)
     func tabDidUpdate(_ tab: BrowserTab)
     /// The page's full-screen button asked to play `video`, which sits in `frame`.
     func tab(_ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo)
@@ -43,6 +45,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// When the browser last clicked into the page. A page may open the native player only
     /// shortly after (see `NativePlayback.acceptsPageRequest`).
     @ObservationIgnored private var lastPageClick: Date?
+    /// The same click, for one window the page may open right after it (`PopupPolicy`).
+    @ObservationIgnored private var popupActivation: Date?
+    /// The click whose window the page already used. More windows from the same burst are
+    /// dropped quietly, so their toasts do not hide what became of the first one.
+    @ObservationIgnored private var usedPopupActivation: Date?
 
     @ObservationIgnored private let settings = BrowserSettings.shared
     @ObservationIgnored private let library = LibraryStore.shared
@@ -301,6 +308,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Records that the user clicked into the page.
     func noteUserClick() {
         lastPageClick = Date()
+        popupActivation = lastPageClick
     }
 
     /// The main frame's video at `point` (page coordinates), or its main video without one.
@@ -434,7 +442,16 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         syncFromEngine()
     }
 
+    /// A page's window, honoured only right after the browser clicked into the page, and only
+    /// once per click: a page cannot open windows from a timer, a load or a loop.
     func webView(_ webView: BrowserWebView, requestsNewTabWith url: URL) {
+        let now = Date()
+        guard PopupPolicy.allows(at: now, lastClick: popupActivation) else {
+            if !PopupPolicy.allows(at: now, lastClick: usedPopupActivation) { delegate?.tabDidBlockPopup(self) }
+            return
+        }
+        usedPopupActivation = popupActivation
+        popupActivation = nil
         if settings.openPopupsInNewTab {
             delegate?.tab(self, requestsNewTabWith: url)
         } else {

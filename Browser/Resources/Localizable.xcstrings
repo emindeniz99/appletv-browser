@@ -209,6 +209,16 @@
         }
       }
     },
+    "Blocked a pop-up" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açılır pencere engellendi"
+          }
+        }
+      }
+    },
     "Bookmarks" : {
       "localizations" : {
         "tr" : {
@@ -1814,6 +1824,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bugün"
+          }
+        }
+      }
+    },
+    "Too many tabs, so the link opened in this one." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çok fazla sekme olduğundan bağlantı bu sekmede açıldı."
+          }
+        }
+      }
+    },
+    "Too many tabs. Close one to open another." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çok fazla sekme var. Yenisini açmak için birini kapatın."
           }
         }
       }

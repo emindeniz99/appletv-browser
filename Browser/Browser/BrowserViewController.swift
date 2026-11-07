@@ -837,14 +837,22 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Opens a site from outside the browser (a Top Shelf favourite): in the current tab if it's
-    /// a normal tab showing the start page, otherwise in a new normal tab.
+    /// a normal tab showing the start page, otherwise in a new normal tab. At the tab cap no tab
+    /// closes for it: it replaces the page in the current normal tab (or the last normal one).
     func open(_ url: URL) {
         let load = { [weak self] in
             guard let self else { return }
             if let tab = self.currentTab, tab.isStartPage, !tab.isPrivate {
                 tab.load(url)
-            } else {
-                self.tabManager.newTab(url: url, select: true)
+            } else if self.tabManager.openTabIfRoom(url: url, after: nil, isPrivate: false, for: .outside) == nil {
+                let current = self.currentTab.flatMap { $0.isPrivate ? nil : $0 }
+                guard let tab = current ?? self.tabManager.tabs.last(where: { !$0.isPrivate }) else {
+                    self.toast.show(String(localized: "Too many tabs. Close one to open another."), duration: 3)
+                    return
+                }
+                self.tabManager.select(tab)
+                tab.load(url)
+                self.toast.show(String(localized: "Too many tabs, so the link opened in this one."), duration: 3)
             }
         }
         if presentedViewController != nil { dismiss(animated: false, completion: load) } else { load() }
@@ -1105,10 +1113,19 @@ final class BrowserViewController: UIViewController {
 // MARK: - BrowserTabDelegate
 
 extension BrowserViewController: BrowserTabDelegate {
-    /// A link a private tab opens in a new tab stays private.
+    /// A link a private tab opens in a new tab stays private. At the tab cap the page gets no
+    /// tab: none of the user's tabs closes for it.
     func tab(_ tab: BrowserTab, requestsNewTabWith url: URL) {
-        tabManager.newTab(url: url, select: true, after: tab, isPrivate: tab.isPrivate)
-        toast.show(String(localized: "Opened in New Tab"))
+        if tabManager.openTabIfRoom(url: url, after: tab, isPrivate: tab.isPrivate, for: .page) == nil {
+            toast.show(String(localized: "Too many tabs. Close one to open another."), duration: 3)
+        } else {
+            toast.show(String(localized: "Opened in New Tab"))
+        }
+    }
+
+    func tabDidBlockPopup(_ tab: BrowserTab) {
+        guard tab === currentTab else { return }
+        toast.show(String(localized: "Blocked a pop-up"))
     }
 
     func tabDidUpdate(_ tab: BrowserTab) {
