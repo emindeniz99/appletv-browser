@@ -268,6 +268,50 @@ These are choices or platform limits, not planned work:
   the simulator's web content process could not be killed from this
   session.
 
+## Next
+
+In this order (owner, 2026-11-07). Each step is built, checked on the
+Apple TV and pushed before the next starts.
+
+1. **Ad blocking.** Lists built into the app at build time from the
+   newest sources, with uBlock filters, EasyList, EasyPrivacy, Peter Lowe
+   and AdGuard Turkish on by default. A catalog from uBlock Origin's
+   `assets.json` and AdGuard's Safari `filters.json` gives a switch per
+   list in Settings. The app refreshes the lists while it runs and keeps
+   the last good one on failure, compiles a list only when its content
+   changes (a digest in the identifier, as in Eugene's fork), keeps
+   exceptions in the same list as what they except, and adds a per-site
+   off switch and a blocked counter. Also: test on the TV whether
+   localStorage and IndexedDB survive a relaunch (Nebula's code says the
+   default store keeps them in memory only on hardware).
+2. **Video.** Fix the resume key: it holds the whole source URL, so a
+   signed or rotating URL never matches again (key on the page URL and the
+   source path). Save the position every 10 s while playing. Capture
+   stream URLs from the page's own requests (fetch, XHR, `src`) as a
+   fallback source, behind the click gate and our same-site header rules.
+   Route `requestFullscreen` and its kin to the native player. Choose
+   among several videos: playing before paused, then nearest the pointer,
+   skipping tiny or muted looping ones. Click a play overlay and wait up
+   to 1.5 s for a source; prime `preload=none` videos. Start captions a
+   site draws itself. Show an alert when playback fails. Measure what
+   codecs the TV plays.
+3. **Small items.** Restore a tab's scroll position after it wakes;
+   Play/Pause or swipe up closes a tab card; On Launch (last session or
+   home page); Clear History On Exit; offer a search when a typed address
+   fails; "Go to" the site's root; Left/Right changes a setting in place.
+4. **Phone remote.** Nebula's panel features and touchpad maths (tap and
+   double-tap timing, two-finger scroll, frame-batched moves that keep
+   their sub-pixel remainder) on our own security: a code shown on the
+   TV, a token on every request and the WebSocket, an exact Host check, no
+   GET path that acts, and private tabs and field values never published.
+5. **Userscripts.** Per-site scripts and CSS run at page load or on
+   entering and leaving full screen, added by hand, off in private tabs.
+6. **Comparison.** An agent compares the app with every other
+   implementation in [`SOURCES.md`](SOURCES.md) (strengths, gaps, new
+   repositories and commits), and the owner picks the next round from it.
+
+FilterLists.com as a third catalog waits until people ask for it.
+
 ## Later
 
 Both need an explicit App ID; the app signs with a wildcard profile
