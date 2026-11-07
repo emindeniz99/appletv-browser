@@ -1372,7 +1372,7 @@ final class BrowserViewController: UIViewController {
     }
 
     private func presentSearch() {
-        let search = AddressSearchView(
+        let search = AddressSearchController(
             library: library,
             settings: settings,
             isPrivate: currentTab?.isPrivate ?? false,
@@ -1384,7 +1384,7 @@ final class BrowserViewController: UIViewController {
             },
             dismiss: { [weak self] in self?.dismiss(animated: true) }
         )
-        presentPanel(search)
+        present(search, animated: true)
     }
 
     /// Opens a site from outside the browser (a Top Shelf favourite, `appletvbrowser://open`): in

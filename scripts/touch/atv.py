@@ -10,6 +10,10 @@ pointer moves and swipe scrubbing go through this. See docs/testing.md for the s
     atv.py steps "key:play_pause,wait:1,key:down,key:select:hold"
     atv.py steps "key:play_pause:hold"            hold Play/Pause for a second (plays a page's video)
     atv.py steps "click,wait:1,text:hello"        type into the text field the keyboard shows
+    atv.py steps "keys:merhaba dünya,expect:merhaba dünya"
+                                                  type key by key as the iPhone's keyboard does, then
+                                                  check the field holds exactly that; exit 1 if not, or
+                                                  if the field went back to an older text meanwhile
 
 Environment:
     WB_ATV_IP        the Apple TV's LAN address (required)
@@ -17,6 +21,7 @@ Environment:
                      long-term private key in plain text: keep it out of every repo.
     WB_ATV_PIN_FILE  optional: wait for the PIN in this file instead of reading stdin
                      (for an agent that reads the PIN off a screenshot)
+    WB_TYPE_MS       milliseconds between keys for keys: (default 90, about 11 a second)
 
 Never turn on pyatv's DEBUG logging: it writes the keys and the PIN to the log.
 """
@@ -28,13 +33,95 @@ import time
 
 import pyatv
 from pyatv.const import InputAction, Protocol
+from pyatv.protocols.companion import keyed_archiver
 from pyatv.protocols.companion.api import HidCommand
+from pyatv.protocols.companion.plist_payloads import get_rti_input_text_payload
 from pyatv.storage.file_storage import FileStorage
 
 IP = os.environ.get("WB_ATV_IP") or sys.exit("Set WB_ATV_IP to the Apple TV's address")
 CREDS = os.environ.get("WB_ATV_CREDS", os.path.expanduser("~/.config/wb-browser/pyatv.conf"))
 PIN_FILE = os.environ.get("WB_ATV_PIN_FILE")
 KEYS = {"up", "down", "left", "right", "select", "menu", "home", "play_pause"}
+TYPE_MS = int(os.environ.get("WB_TYPE_MS", "90"))
+
+
+def session_of(data):
+    """The text input session's id and text in a _tiStart answer or a _tiStarted event."""
+    ti = (data or {}).get("_tiD")
+    if ti is None:
+        return None, None
+    uuid, text = keyed_archiver.read_archive_properties(
+        ti, ["sessionUUID"], ["documentState", "docSt", "contextBeforeInput"]
+    )
+    return uuid, text or ""
+
+
+def went_back(before, after):
+    """While keys are appended, the text before the cursor only grows; anything else is the
+    field changing under the keyboard. Once it is long, the TV sends only the part nearest the
+    cursor: a shorter text found further on in the last one is that window, not a change."""
+    if after.startswith(before):
+        return False
+    head = after[: max(1, len(after) - 2)]
+    return not (len(after) < len(before) and before.find(head) > 0)
+
+
+async def type_keys(atv, text):
+    """One key at a time into one text input session, as the iPhone's Apple TV keyboard sends
+    them (an insertion per key), at WB_TYPE_MS. Reports every time the TV restarts the session
+    while keys are going in: a restart means the field was replaced under the keyboard."""
+    api = atv.keyboard.main_instance.api
+    await api._text_input_stop()
+    uuid, _ = session_of((await api._text_input_start()).get("_c"))
+    if uuid is None:
+        sys.exit("No text field is being edited on the TV")
+    restarts = []
+
+    async def started(data):
+        # The iPhone follows a new session too; its keys go on into that one.
+        nonlocal uuid
+        new, current = session_of(data)
+        if new is not None and new != uuid:
+            restarts.append(current)
+            uuid = new
+
+    api.listen_to("_tiStarted", started)
+    # What the TV tells the keyboard about the field while keys go in. The iPhone's keyboard
+    # shows that text; one that goes back to an older text deletes what was just typed there.
+    events = []
+    received = api.event_received
+
+    def record(name, data):
+        if name.startswith("_ti"):
+            events.append((name, data))
+        received(name, data)
+
+    api.event_received = record
+    for char in text:
+        await api._send_event("_tiC", {"_tiV": 1, "_tiD": get_rti_input_text_payload(uuid, char)})
+        await asyncio.sleep(TYPE_MS / 1000)
+    await asyncio.sleep(1)
+    api.event_received = received
+    print(f"typed {len(text)} keys, {len(restarts)} session restarts", flush=True)
+    for current in restarts:
+        print(f"  restart with text: {current!r}", flush=True)
+    texts = []
+    for name, data in events:
+        if name == "_tiC" and isinstance(data.get("_tiD"), bytes):
+            (shown,) = keyed_archiver.read_archive_properties(
+                data["_tiD"], ["documentState", "docSt", "contextBeforeInput"]
+            )
+            texts.append(shown or "")
+    backwards = [(a, b) for a, b in zip(texts, texts[1:]) if went_back(a, b)]
+    print(f"the TV sent {len(texts)} text updates, {len(backwards)} of them went back", flush=True)
+    for a, b in backwards[:10]:
+        print(f"  ...{a[-30:]!r} -> ...{b[-30:]!r}", flush=True)
+    if backwards or restarts:
+        sys.exit(1)
+    if os.environ.get("WB_TI_LOG"):
+        with open(os.environ["WB_TI_LOG"], "w") as f:
+            f.write("\n".join(repr(t) for t in texts))
+
 
 
 async def find(loop, storage):
@@ -101,6 +188,23 @@ async def run(loop, storage, steps):
             elif name == "text":
                 # Replaces the text of the focused text field (the system keyboard must show).
                 await atv.keyboard.text_set(step.split(":", 1)[1])
+            elif name == "keys":
+                await type_keys(atv, step.split(":", 1)[1])
+            elif name == "expect":
+                wanted = step.split(":", 1)[1]
+                got = await atv.keyboard.text_get() or ""
+                if got != wanted and len(got) >= 40 and wanted.endswith(got):
+                    # A long text comes back as only its part before the cursor.
+                    print(f"the field ends with the last {len(got)} expected characters", flush=True)
+                elif got != wanted:
+                    print(f"expected {wanted!r}\ngot      {got!r}", flush=True)
+                    for i, (a, b) in enumerate(zip(wanted, got)):
+                        if a != b:
+                            print(f"first difference at {i}", flush=True)
+                            break
+                    sys.exit(1)
+                else:
+                    print(f"the field holds the {len(wanted)} expected characters", flush=True)
             elif name == "wait":
                 await asyncio.sleep(float(args[0]))
             else:
