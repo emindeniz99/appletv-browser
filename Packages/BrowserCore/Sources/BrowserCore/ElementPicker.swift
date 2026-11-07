@@ -27,8 +27,11 @@ public enum ElementPicker {
           if (!el) { return ''; }
           if (el.getRootNode && el.getRootNode() !== document && el.getRootNode().host) { el = el.getRootNode().host; }
           if (el === document.documentElement || el === document.body) { el = null; }
-          if (!el) { P.hide(); return ''; }
-          if (el !== P.target) { P.target = el; P.trail = []; }
+          if (!el) { P.pointed = null; P.hide(); return ''; }
+          // The pointer moved to another element: start from it. Asked again over the same one
+          // (a hover refresh after the page changed, the outline included), keep a parent that
+          // Up chose.
+          if (el !== P.pointed) { P.pointed = el; P.target = el; P.trail = []; }
           return P.show();
         })(\(x), \(y));
         """
@@ -72,7 +75,7 @@ public enum ElementPicker {
     public static let stop = """
         (function(){
           var P = window.__wbPicker;
-          if (P) { P.hide(); P.target = null; P.trail = []; }
+          if (P) { P.hide(); P.target = null; P.pointed = null; P.trail = []; }
           return '1';
         })();
         """
@@ -93,7 +96,7 @@ public enum ElementPicker {
     static let state = """
         var P = window.__wbPicker;
         if (!P) {
-          P = window.__wbPicker = { target: null, trail: [], box: null };
+          P = window.__wbPicker = { target: null, pointed: null, trail: [], box: null };
           P.cssEscape = function (s) { return window.CSS && CSS.escape ? CSS.escape(s) : String(s).replace(/[^a-zA-Z0-9_-]/g, '\\\\$&'); };
           // An id or class that looks generated (long digit runs, hashes) would not match on the next visit.
           P.stable = function (name) { return name && name.length < 40 && !/\\d{4,}|^[a-z0-9]{12,}$|[_-][a-zA-Z0-9]{6,}$|^css-|^sc-/.test(name); };
