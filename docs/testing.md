@@ -169,6 +169,13 @@ watching. A branch build stays on the TV only while you test it: before
 you release the lock, install main again (a checkout of origin/main,
 `scripts/device/install.sh`), so the owner never ends up on an agent's
 branch. `install.sh` refuses a checkout that lacks a commit of origin/main.
+One exception: if the build on the TV when you took the lock was left for
+the owner to try (a fix build the coordinator installed, not main), put
+that build back instead of main, or ask the coordinator to merge it first.
+"Install main" once replaced such a build minutes before the owner tested
+it (2026-11-07). The last line of
+`~/Library/Caches/appletv-browser/crashes/builds.txt` (written by every
+`install.sh`) names the installed commit; so does Settings > About on the TV.
 
 The steps it runs, and the other device commands:
 
