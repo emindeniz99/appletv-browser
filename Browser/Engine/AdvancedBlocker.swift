@@ -1,0 +1,124 @@
+//
+//  AdvancedBlocker.swift
+//  Browser
+//
+//  The block lists' advanced rules: what WebKit's content rule lists cannot do (scriptlets such
+//  as json-prune on YouTube's player response, extended CSS, cosmetic CSS with styles). The
+//  converter sets them aside for each group; this keeps one filter engine over the groups in use
+//  (rebuilt when they change, the old one serving until the new one is ready) and gives each
+//  main-frame navigation its scripts:
+//
+//  - scriptlets, from AdGuard's scriptlet library, in the page's world at document start, where
+//    they can patch the page's own `JSON.parse` or `fetch`;
+//  - CSS and extended CSS in WebKit's client world, which the page cannot see or undo.
+//
+//  Raw JavaScript rules from the lists are never run. Nothing here sends anything anywhere.
+//
+
+import BrowserBlocking
+import BrowserCore
+import Foundation
+
+enum AdvancedBlocker {
+    /// What one page gets; nil parts are not injected.
+    struct Scripts: Equatable {
+        var page: String?
+        var client: String?
+        static let none = Scripts()
+    }
+
+    /// The engine in use, nil until the first one is built.
+    private(set) static var engine: AdvancedRulesEngine?
+
+    /// `Library/Caches/Blocklists/advanced`: the engine's files.
+    private static let folder: URL? = BlocklistLibrary.folder?.appending(path: "advanced", directoryHint: .isDirectory)
+
+    static let library: ScriptletLibrary? = Bundle.main.url(
+        forResource: "scriptlets.corelibs", withExtension: "json"
+    ).flatMap { try? Data(contentsOf: $0) }.flatMap { ScriptletLibrary(corelibsJSON: $0) }
+
+    private static let extendedCSSLibrary: String? = Bundle.main.url(
+        forResource: "extended-css.min", withExtension: "js"
+    ).flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+
+    /// The build running now; the next waits for it.
+    private static var running: Task<Void, Never>?
+
+    /// Builds the engine over the advanced rules of `sources` (the groups compiled now), unless
+    /// the one in use was built from the same rules. `text` reads a group's advanced rules.
+    static func update(
+        sources: [GroupSource], text: @escaping @Sendable (GroupSource) async throws -> String
+    ) {
+        let previous = running
+        running = Task {
+            await previous?.value
+            await build(sources: sources, text: text)
+        }
+    }
+
+    private static func build(
+        sources: [GroupSource], text: @escaping @Sendable (GroupSource) async throws -> String
+    ) async {
+        guard let folder else { return }
+        var parts: [String] = []
+        for source in sources where source.advancedSHA256 != nil {
+            do {
+                parts.append(try await text(source))
+            } catch {
+                Diagnostics.log(.engine, "Advanced rules of \(source.group): reading them failed: \(error)")
+            }
+        }
+        // The exception-only lists sit in every group, so their rules repeat; one copy is enough.
+        var seen: Set<Substring> = []
+        let lines = parts.flatMap { $0.split(separator: "\n") }.filter { seen.insert($0).inserted }
+        let rules = lines.joined(separator: "\n")
+        let digest = RuleListIdentifier.sha256(Data(rules.utf8))
+        guard digest != engine?.digest else { return }
+        let clock = ContinuousClock()
+        let start = clock.now
+        let footprintBefore = ContentBlocker.memoryFootprint()
+        do {
+            let (built, loaded) = try await AdvancedRulesEngine.make(rules: rules, in: folder)
+            engine = built
+            let elapsed = clock.now - start
+            Diagnostics.log(
+                .memory,
+                "Advanced rules ready: \(built.ruleCount) rules \(loaded ? "loaded" : "built") in "
+                    + "\(String(format: "%.2f", Double(elapsed.components.attoseconds) / 1e18 + Double(elapsed.components.seconds))) s; "
+                    + "app footprint \(ContentBlocker.memoryFootprint()) MB, \(footprintBefore) MB before")
+            NotificationCenter.default.post(name: .contentBlockerDidChange, object: nil)
+        } catch {
+            Diagnostics.log(.engine, "Building the advanced rules failed; kept the last ones: \(error)")
+            return
+        }
+        // Files of engines no longer in use.
+        let keep = Set(AdvancedRulesEngine.fileNames(digest: digest))
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where !keep.contains(name)
+        {
+            try? FileManager.default.removeItem(at: folder.appending(path: name))
+        }
+    }
+
+    /// The scripts for a main-frame load of `url`. `log` writes the lookup to the diagnostics
+    /// log (never for a private tab).
+    static func scripts(for url: URL, log: Bool) -> Scripts {
+        guard let engine, let library, url.scheme == "http" || url.scheme == "https" else { return .none }
+        let clock = ContinuousClock()
+        let start = clock.now
+        let rules = engine.rules(for: url)
+        let scripts = Scripts(
+            page: AdvancedRulesScript.pageWorld(rules, library: library),
+            client: AdvancedRulesScript.clientWorld(rules, extendedCSSLibrary: extendedCSSLibrary))
+        if log, !rules.isEmpty || rules.skippedScripts > 0 {
+            let elapsed = clock.now - start
+            let bytes = (scripts.page?.utf8.count ?? 0) + (scripts.client?.utf8.count ?? 0)
+            Diagnostics.log(
+                .navigation,
+                "Advanced rules for \(url.host() ?? ""): \(rules.scriptlets.count) scriptlets, \(rules.css.count) CSS, "
+                    + "\(rules.extendedCSS.count) extended CSS, \(rules.skippedScripts) scripts not run; "
+                    + "\(bytes / 1024) KB in \(elapsed.components.seconds * 1_000_000 + elapsed.components.attoseconds / 1_000_000_000_000) µs"
+            )
+        }
+        return scripts
+    }
+}

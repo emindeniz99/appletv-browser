@@ -32,6 +32,9 @@
 		E34A5B160A304BA986463F24 /* Exceptions for "Browser" folder in "Browser" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				"Resources/AdGuard/extended-css/LICENSE",
+				Resources/AdGuard/README.md,
+				Resources/AdGuard/scriptlets/LICENSE,
 				Resources/Info.plist,
 			);
 			target = 6C16FCF3A6043D27CFDFF9AA /* Browser */;
@@ -39,6 +42,11 @@
 		F1C3A9E27B4D4E0F9A6B2C11 /* Exceptions for "Browser" folder in "TopShelf" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				"Resources/AdGuard/extended-css/extended-css.min.js",
+				"Resources/AdGuard/extended-css/LICENSE",
+				Resources/AdGuard/README.md,
+				Resources/AdGuard/scriptlets/LICENSE,
+				Resources/AdGuard/scriptlets/scriptlets.corelibs.json,
 				Resources/Localizable.xcstrings,
 			);
 			target = 754532A920FD4305CC635ECE /* TopShelf */;
@@ -658,13 +666,13 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		7B2E9C41D3A85F6E1C0B4A32 /* BrowserBlocking */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = BrowserBlocking;
-		};
 		5C1D7E2A9B3F4A6C8D0E1F22 /* BrowserStore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = BrowserStore;
+		};
+		7B2E9C41D3A85F6E1C0B4A32 /* BrowserBlocking */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = BrowserBlocking;
 		};
 		9A30EC32F7417A40732A2C36 /* BrowserCore */ = {
 			isa = XCSwiftPackageProductDependency;

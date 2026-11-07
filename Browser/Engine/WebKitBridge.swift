@@ -87,6 +87,9 @@ enum WebKitRuntime {
         .init(
             className: "WKUserContentController", proto: WebKitUserContentWorlds.self, isRequired: false,
             feature: "playing the stream a page loaded when its video has no address of its own"),
+        .init(
+            className: "WKUserContentController", proto: WebKitUserScriptRemoval.self, isRequired: false,
+            feature: "the block lists' advanced rules (scriptlets and extended CSS)"),
     ]
 
     /// The path that loaded WebKit, or nil when the class was already present or nothing loaded.
@@ -200,6 +203,9 @@ enum WebKitRuntime {
     /// Whether a web view's content controller can take the block list.
     static var canAttachRuleLists: Bool { passes("WKUserContentController", WebKitUserContentRuleLists.self) }
 
+    /// Whether a controller can drop its user scripts, so each page can get its own.
+    static var canReplaceUserScripts: Bool { passes("WKUserContentController", WebKitUserScriptRemoval.self) }
+
     /// Whether the cookie store of a data store answers what the app calls on it.
     static var hasCookieStore: Bool {
         websiteDataStore != nil && passes("WKHTTPCookieStore", WebKitHTTPCookieStore.self)
@@ -273,6 +279,12 @@ enum WebKitRuntime {
     @objc(addUserScript:) func addUserScript(_ userScript: WebKitUserScript)
     @objc(addScriptMessageHandler:name:) func add(_ handler: WebKitScriptMessageHandler, name: String)
     @objc(removeScriptMessageHandlerForName:) func removeScriptMessageHandler(forName name: String)
+}
+
+/// `WKUserContentController`'s `removeAllUserScripts` (WKUserContentController.h), checked on its
+/// own: without it pages get no advanced block-list rules.
+@objc protocol WebKitUserScriptRemoval: NSObjectProtocol {
+    @objc(removeAllUserScripts) func removeAllUserScripts()
 }
 
 /// The content rule list part of `WKUserContentController` (WKUserContentController.h), checked

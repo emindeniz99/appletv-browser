@@ -156,6 +156,7 @@ final class BlocklistLibrary {
                 if let seconds = outcome.compileSeconds { choices.compileSeconds[outcome.group.name] = seconds }
             }
             saveChoices()
+            AdvancedBlocker.update(sources: outcomes.compactMap(\.source), text: Self.readAdvanced)
         }
     }
 

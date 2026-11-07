@@ -70,6 +70,10 @@ final class BrowserWebView: UIView {
     private var blockingPage: URL?
     /// The controller's content rule list methods, nil when this WebKit lacks them.
     private let ruleLists: WebKitUserContentRuleLists?
+    /// The user scripts every page gets, put back whenever the page's advanced rules change.
+    private let baseUserScripts: [WebKitUserScript]
+    /// The advanced block-list rules injected for the page now loading (`AdvancedBlocker`).
+    private var advancedScripts = AdvancedBlocker.Scripts.none
 
     /// Key paths of `WKWebView` whose changes the tab shows.
     private static let observedKeyPaths = ["title", "URL", "loading", "estimatedProgress", "canGoBack", "canGoForward"]
@@ -100,10 +104,11 @@ final class BrowserWebView: UIView {
         }
         let userContentController = configuration.userContentController
         // Injection time 0 is WKUserScriptInjectionTimeAtDocumentStart.
-        userContentController.addUserScript(
-            userScriptClass.init(source: mainFrameScript, injectionTime: 0, forMainFrameOnly: true))
-        userContentController.addUserScript(
-            userScriptClass.init(source: allFramesScript, injectionTime: 0, forMainFrameOnly: false))
+        var baseUserScripts = [
+            userScriptClass.init(source: mainFrameScript, injectionTime: 0, forMainFrameOnly: true),
+            userScriptClass.init(source: allFramesScript, injectionTime: 0, forMainFrameOnly: false),
+        ]
+        for script in baseUserScripts { userContentController.addUserScript(script) }
         userContentController.add(coordinator, name: messageName)
         userContentController.add(coordinator, name: videoMessageName)
         var streamWorld: WebKitContentWorld?
@@ -113,6 +118,7 @@ final class BrowserWebView: UIView {
                 as? WebKitUserScript
         {
             userContentController.addUserScript(script)
+            baseUserScripts.append(script)
             worlds.add(coordinator, contentWorld: world, name: streamMessageName)
             streamWorld = world
         }
@@ -134,6 +140,7 @@ final class BrowserWebView: UIView {
         self.videoMessageName = videoMessageName
         self.streamMessageName = streamMessageName
         self.streamWorld = streamWorld
+        self.baseUserScripts = baseUserScripts
         super.init(frame: .zero)
 
         backgroundColor = .black
@@ -252,10 +259,15 @@ final class BrowserWebView: UIView {
         }
     }
 
-    /// Attaches the compiled block lists, or removes them, to match the setting and the page's
-    /// site. Applies to loads from now on. New lists go on before old ones come off, so a
-    /// refreshed list never leaves a gap.
+    /// Attaches the compiled block lists and the page's advanced rules, or removes them, to match
+    /// the setting and the page's site. Applies to loads from now on. New lists go on before old
+    /// ones come off, so a refreshed list never leaves a gap.
     @objc private func applyContentBlocker() {
+        attachRuleLists()
+        applyAdvancedRules(log: false)
+    }
+
+    private func attachRuleLists() {
         guard let ruleLists else { return }
         let wanted = ContentBlocker.isBlockingOff(for: blockingPage) ? [] : ContentBlocker.activeRuleLists
         for list in wanted where !attachedRuleLists.contains(where: { $0 === list }) { ruleLists.add(list) }
@@ -263,11 +275,42 @@ final class BrowserWebView: UIView {
         attachedRuleLists = wanted
     }
 
+    /// Gives the page loading now its advanced rules (scriptlets in the page world, CSS in the
+    /// client world, at document start), or none while blocking is off for it. WebKit has no way
+    /// to remove one user script, so all go and the base ones come back first. Private tabs get
+    /// the rules too: blocking keeps nothing.
+    private func applyAdvancedRules(log: Bool) {
+        guard WebKitRuntime.canReplaceUserScripts,
+            let removal = (userContentController as AnyObject) as? WebKitUserScriptRemoval
+        else { return }
+        let wanted =
+            if let page = blockingPage, ContentBlocker.isEnabled, !ContentBlocker.isBlockingOff(for: page) {
+                AdvancedBlocker.scripts(for: page, log: log && !isPrivate)
+            } else {
+                AdvancedBlocker.Scripts.none
+            }
+        guard wanted != advancedScripts else { return }
+        removal.removeAllUserScripts()
+        for script in baseUserScripts { userContentController.addUserScript(script) }
+        if let source = wanted.page, let userScriptClass = WebKitRuntime.userScript {
+            userContentController.addUserScript(
+                userScriptClass.init(source: source, injectionTime: 0, forMainFrameOnly: true))
+        }
+        if let source = wanted.client, let (world, scriptClass) = WebKitRuntime.clientWorldScripts,
+            let script = scriptClass.init(source: source, injectionTime: 0, forMainFrameOnly: true, in: world)
+                as? WebKitUserScript
+        {
+            userContentController.addUserScript(script)
+        }
+        advancedScripts = wanted
+    }
+
     /// The main frame is about to load `url`: blocking follows its site from the first request.
     fileprivate func willLoadPage(_ url: URL?) {
         guard let url, url.scheme == "http" || url.scheme == "https" else { return }
         blockingPage = url
-        applyContentBlocker()
+        attachRuleLists()
+        applyAdvancedRules(log: true)
     }
 
     // MARK: Page scripts and snapshots
