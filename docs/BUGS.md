@@ -86,7 +86,7 @@ was not broken; the test page was out of date.
   installed again afterwards.
 - One simulator run in eight after the merge of `7a8b67e` still failed
   both checks in another way: the field click landed in quadrant A, as if
-  the pointer had not moved down. It did not repeat in the next ten runs;
+  the pointer had not moved down. It did not repeat in the next 15 runs;
   watch for it.
 
 ### The pointer glided on after quick taps on the clickpad's edge (2026-11-07)
