@@ -103,6 +103,19 @@ public enum CookieBackup {
     /// Browsers store cookies up to 4 KB of name and value; anything larger is not a login.
     public static let maxCookieBytes = 8 * 1024
 
+    /// The UserDefaults key the app sets once the first launch after an install has cleared the
+    /// Keychain. Deleting the app deletes its defaults, but Keychain items can outlive the delete
+    /// (they do on iOS; tvOS is unverified), so a missing marker means the backup there, if any,
+    /// belongs to a deleted copy of the app, whose logins must not come back.
+    public static let installMarkerKey = "install.marker"
+
+    /// What the launch restore works from. With the marker set, the Keychain items as they are.
+    /// Without it (a fresh install), nothing: the app deletes the items (`wipe`), then sets the
+    /// marker.
+    public static func launchBackup(chunks: [Data], installMarked: Bool) -> (wipe: Bool, chunks: [Data]) {
+        installMarked ? (false, chunks) : (true, [])
+    }
+
     /// The cookies to back up: unexpired ones, longest-lived first, within `maxBytes` as encoded.
     public static func selection(_ cookies: [BackedUpCookie], now: Date) -> [BackedUpCookie] {
         let encoder = JSONEncoder()

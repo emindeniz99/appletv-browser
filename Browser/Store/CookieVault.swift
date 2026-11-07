@@ -50,10 +50,26 @@ enum CookieVault {
         defer {
             if gate.restoreFinished() { scheduleBackup() }
         }
+        // A fresh install (no marker in defaults, which a delete wipes) must not get back the
+        // logins of a deleted copy whose Keychain items outlived it: delete them first.
+        let stored = readChunks()
+        let launch = CookieBackup.launchBackup(
+            chunks: stored, installMarked: UserDefaults.standard.bool(forKey: CookieBackup.installMarkerKey))
+        // The items as they are now; nil when unknown, so the next backup writes in any case.
+        var inKeychain: [Data]? = launch.chunks
+        if launch.wipe {
+            if writeChunks([]) {
+                UserDefaults.standard.set(true, forKey: CookieBackup.installMarkerKey)
+                Diagnostics.log(.storage, "First launch after install; deleted \(stored.count) Keychain cookie items")
+            } else {
+                inKeychain = nil
+                Diagnostics.log(.storage, "First launch after install; Keychain cookie items could not be deleted")
+            }
+        }
         guard let store = defaultCookieStore() else { return }
         let startedIn = generation
-        let chunks = readChunks()
-        lastWritten = chunks
+        let chunks = launch.chunks
+        lastWritten = inKeychain
         guard let backup = CookieBackup.cookies(fromChunks: chunks) else {
             Diagnostics.log(.storage, "Cookie backup unreadable (\(chunks.count) items); nothing restored")
             return

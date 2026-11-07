@@ -36,6 +36,24 @@ import Testing
         #expect(BackedUpCookie(http) == original)
     }
 
+    @Test("The first launch after an install deletes the Keychain copy and restores nothing, even into a purged store")
+    func freshInstallRestoresNothing() throws {
+        let chunks = CookieBackup.chunks(of: [cookie("wbsession"), cookie("prefs")])
+        let launch = CookieBackup.launchBackup(chunks: chunks, installMarked: false)
+        #expect(launch.wipe)
+        let backup = try #require(CookieBackup.cookies(fromChunks: launch.chunks))
+        #expect(CookieBackup.toRestore(backup, present: [], now: now).isEmpty)
+    }
+
+    @Test("Once the install is marked, a purged store gets the backup back as before")
+    func markedInstallRestores() throws {
+        let chunks = CookieBackup.chunks(of: [cookie("wbsession"), cookie("prefs")])
+        let launch = CookieBackup.launchBackup(chunks: chunks, installMarked: true)
+        #expect(!launch.wipe)
+        let backup = try #require(CookieBackup.cookies(fromChunks: launch.chunks))
+        #expect(CookieBackup.toRestore(backup, present: [], now: now).map(\.name).sorted() == ["prefs", "wbsession"])
+    }
+
     @Test("Expired cookies are not backed up")
     func expiredStayOut() {
         let kept = CookieBackup.selection([cookie("old", days: -1), cookie("new")], now: now)
