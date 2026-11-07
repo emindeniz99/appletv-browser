@@ -665,7 +665,9 @@ Apple TV and pushed before the next starts. Open bugs in
      web content process end, and no Thread Sanitizer, Main Thread Checker
      or Swift executor report. The simulator's own screen saver
      (`IdleScreen`) crashed four times and `intelligencetasksd` once; both
-     are system processes. BrowserCore's 641 tests pass under
+     are system processes. A fifth 15-minute run on main at `8876660`
+     (seed 1005, after the WebKit engine round) was clean too: 770
+     presses, 2,374 phone commands. BrowserCore's 641 tests pass under
      `--sanitize=thread`. Under Address Sanitizer: monkey runs of 5 minutes
      (main at `9e336fb`) and 2 minutes (`8876660`) with no report,
      `FocusTransitions` 21 of 21 (`8876660`), and the package tests with
