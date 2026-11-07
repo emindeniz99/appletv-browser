@@ -42,7 +42,7 @@ final class TabManager {
     private static let sessionKey = "tabs.session"
 
     @ObservationIgnored weak var tabDelegate: BrowserTabDelegate? {
-        didSet { tabs.forEach { $0.delegate = tabDelegate } }
+        didSet { for tab in tabs { tab.delegate = tabDelegate } }
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -66,7 +66,7 @@ final class TabManager {
             let session = try? JSONDecoder().decode(SavedSession.self, from: data), !session.tabs.isEmpty
         {
             tabs = session.tabs.map { BrowserTab(id: $0.id, url: $0.url, title: $0.title) }
-            tabs.forEach { $0.delegate = tabDelegate }
+            for tab in tabs { tab.delegate = tabDelegate }
             selectedID = session.selected.flatMap { id in tabs.contains { $0.id == id } ? id : nil } ?? tabs.first?.id
         }
         if tabs.isEmpty {
@@ -155,9 +155,9 @@ final class TabManager {
 
     func closeAll() {
         tabs.reversed().forEach(remember)
-        tabs.forEach {
-            $0.stop()
-            $0.webView?.removeFromSuperview()
+        for tab in tabs {
+            tab.stop()
+            tab.webView?.removeFromSuperview()
         }
         tabs.removeAll()
         lruOrder.removeAll()

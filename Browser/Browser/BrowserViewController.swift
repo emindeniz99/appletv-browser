@@ -181,7 +181,7 @@ final class BrowserViewController: UIViewController {
         observe(
             { [settings] in settings.darkPages }, skipFirst: true,
             onChange: { [weak self] on in
-                self?.tabManager.tabs.forEach { $0.applyDarkPages(on) }
+                for tab in self?.tabManager.tabs ?? [] { tab.applyDarkPages(on) }
             })
         NotificationCenter.default.addObserver(
             forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
@@ -281,7 +281,7 @@ final class BrowserViewController: UIViewController {
             setStartPageVisible(true)
         } else if isEngineReady, let webView = tab.makeWebViewIfNeeded() {
             if webView.superview !== webContainer {
-                webContainer.subviews.forEach { $0.removeFromSuperview() }
+                for subview in webContainer.subviews { subview.removeFromSuperview() }
                 webView.frame = webContainer.bounds
                 webContainer.addSubview(webView)
             }
@@ -356,10 +356,12 @@ final class BrowserViewController: UIViewController {
         } else if let host = startPageHost {
             startPageHost = nil
             host.willMove(toParent: nil)
-            UIView.animate(withDuration: 0.2, animations: { host.view.alpha = 0 }) { _ in
-                host.view.removeFromSuperview()
-                host.removeFromParent()
-            }
+            UIView.animate(
+                withDuration: 0.2, animations: { host.view.alpha = 0 },
+                completion: { _ in
+                    host.view.removeFromSuperview()
+                    host.removeFromParent()
+                })
             cursor.isHidden = mode == .scroll
         }
         selectTap.isEnabled = !visible

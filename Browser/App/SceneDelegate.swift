@@ -23,8 +23,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     /// Top Shelf favourites open as `appletvbrowser://open?url=…`.
-    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
-        open(URLContexts)
+    func scene(_ scene: UIScene, openURLContexts urlContexts: Set<UIOpenURLContext>) {
+        open(urlContexts)
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {
