@@ -76,6 +76,10 @@ final class BrowserViewController: UIViewController {
     /// The tab whose page shows a video enlarged to fill the screen (a `blob:` source the native
     /// player cannot open). Back puts it back.
     private weak var inPageVideoTab: BrowserTab?
+    /// A Continue Watching video whose page is loading: once it has loaded, its video plays.
+    private weak var resumeTab: BrowserTab?
+    /// Whether that page has started loading yet.
+    private var resumeTabStartedLoading = false
     /// A plain view over everything while the app is inactive with a private tab on screen.
     private var privacyCover: UIView?
     /// False until the launch has put back the backed-up cookies; no page loads before that,
@@ -475,7 +479,13 @@ final class BrowserViewController: UIViewController {
             tabCount: tabManager.tabs.count,
             onOpen: { [weak self] url in self?.currentTab?.load(url) },
             onSearch: { [weak self] in self?.presentSearch() },
-            onAction: { [weak self] action in self?.run(action) }
+            onAction: { [weak self] action in self?.run(action) },
+            onResume: { [weak self] url in
+                guard let self, let tab = self.currentTab else { return }
+                self.resumeTab = tab
+                self.resumeTabStartedLoading = false
+                tab.load(url)
+            }
         )
     }
 
@@ -1619,11 +1629,14 @@ final class BrowserViewController: UIViewController {
             self.present(controller, animated: true) { completion(true) }
         }
         if let resumeKey {
-            player.onCheckpoint = { BrowserStore.shared.setPlaybackPosition($0, forKey: resumeKey) }
+            player.onCheckpoint = { position, duration in
+                BrowserStore.shared.setPlaybackPosition(
+                    position, forKey: resumeKey, page: pageURL, title: title, duration: duration)
+            }
         }
         player.onFinish = { [weak self, weak tab] ending in
             self?.nativePlayer = nil
-            if let resumeKey { Self.rememberPosition(ending, forKey: resumeKey) }
+            if let resumeKey { Self.rememberPosition(ending, forKey: resumeKey, page: pageURL, title: title) }
             guard let tab, let video else { return }
             let rate = PlaybackSpeed.handbackRate(selected: ending.rate, started: source.rate)
             Task { await tab.restoreVideo(video, time: ending.handbackTime, rate: rate, in: frame) }
@@ -1634,9 +1647,13 @@ final class BrowserViewController: UIViewController {
 
     /// Keeps where the player stopped for the next time this video opens, or forgets a video that
     /// was watched to the end (`PlaybackResume.closing`).
-    private static func rememberPosition(_ ending: NativeVideoPlayer.Ending, forKey key: String) {
+    private static func rememberPosition(
+        _ ending: NativeVideoPlayer.Ending, forKey key: String, page: URL?, title: String
+    ) {
         switch PlaybackResume.closing(time: ending.time, duration: ending.duration) {
-        case .save(let time): BrowserStore.shared.setPlaybackPosition(time, forKey: key)
+        case .save(let time):
+            BrowserStore.shared.setPlaybackPosition(
+                time, forKey: key, page: page, title: title, duration: ending.duration)
         case .remove: BrowserStore.shared.removePlaybackPosition(forKey: key)
         case .keep: break
         }
@@ -1735,6 +1752,16 @@ extension BrowserViewController: BrowserTabDelegate {
         // A background tab that was loading when it fell past the live-engine limit can go now.
         if !tab.isLoading, tab !== currentTab { tabManager.suspendSurplusEngines() }
         guard tab === currentTab else { return }
+        // A Continue Watching page has loaded: play its video, which resumes where it stopped.
+        if tab === resumeTab, tab.isLoading {
+            resumeTabStartedLoading = true
+        } else if tab === resumeTab, resumeTabStartedLoading {
+            resumeTab = nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self, weak tab] in
+                guard let self, let tab, tab === self.currentTab, self.presentedViewController == nil else { return }
+                self.playPageVideo(in: tab, at: nil)
+            }
+        }
         // A drag ends when its page navigates away.
         if mode == .drag, tab === grabTab, tab.url != grabURL { cancelGrab() }
         // The page under the pointer may have changed, so refresh its hover state.

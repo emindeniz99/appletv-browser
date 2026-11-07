@@ -57,6 +57,13 @@ import SwiftData
     var key = ""
     var position = 0.0
     var updated = Date.distantPast
+    /// The page the video plays on, as it was opened (`absoluteString`), for Continue Watching;
+    /// empty for a position saved before it was kept.
+    var pageAddress = ""
+    /// The page's or the video's title.
+    var title = ""
+    /// The video's length in seconds; 0 while unknown.
+    var duration = 0.0
 
     #Index<ResumeRecord>([\.key], [\.updated])
 

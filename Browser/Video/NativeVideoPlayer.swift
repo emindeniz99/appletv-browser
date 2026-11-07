@@ -91,9 +91,9 @@ final class NativeVideoPlayer: NSObject {
     var restoreUserInterface: ((AVPlayerViewController, @escaping (Bool) -> Void) -> Void)?
     /// Called once, when the player is closed for good.
     var onFinish: ((Ending) -> Void)?
-    /// Called every 10 s of playback with the position to keep (`PlaybackResume.Checkpoints`), so
-    /// a crash or a kill of the app does not lose it.
-    var onCheckpoint: ((Double) -> Void)?
+    /// Called every 10 s of playback with the position to keep (`PlaybackResume.Checkpoints`) and
+    /// the duration when known, so a crash or a kill of the app does not lose it.
+    var onCheckpoint: ((Double, Double?) -> Void)?
     private var checkpoints = PlaybackResume.Checkpoints()
     /// A failure waiting for the player to be on screen (`PlaybackFailure.Pending`).
     private var failures = PlaybackFailure.Pending()
@@ -386,7 +386,7 @@ extension NativeVideoPlayer {
         if let position = checkpoints.position(
             at: CACurrentMediaTime(), time: time, duration: knownDuration, isPlaying: player.rate != 0)
         {
-            onCheckpoint?(position)
+            onCheckpoint?(position, knownDuration)
         }
         let jumped = subtitleLift.observe(media: time, wall: CACurrentMediaTime(), rate: Double(player.rate))
         guard jumped else { return }
