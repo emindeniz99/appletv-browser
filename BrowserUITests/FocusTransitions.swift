@@ -196,10 +196,10 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, on: Self.surface, "the page after the native player closed")
     }
 
-    /// A double Play/Pause on a page switches the touch surface (Move Pointer, Clicks Only) and
+    /// A double Play/Pause on a page walks pointer, Clicks Only, Scroll mode and back, and
     /// opens no menu; a single one still opens the menu.
     @MainActor
-    func testDoublePlayPauseSwitchesTouchSurface() {
+    func testDoublePlayPauseCyclesModes() {
         let app = launch(page: "/find", arguments: ["-settings.touchSurface", "movePointer"])
         XCUIRemote.shared.press(.playPause)
         XCUIRemote.shared.press(.playPause)
@@ -211,8 +211,14 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCUIRemote.shared.press(.playPause)
         XCUIRemote.shared.press(.playPause)
         XCTAssertTrue(
+            app.staticTexts["Scroll Mode — swipe to scroll"].waitForExistence(timeout: 3),
+            "no toast for the switch to Scroll mode")
+        Thread.sleep(forTimeInterval: 1)
+        XCUIRemote.shared.press(.playPause)
+        XCUIRemote.shared.press(.playPause)
+        XCTAssertTrue(
             app.staticTexts["Touch Surface: Move Pointer"].waitForExistence(timeout: 3),
-            "no toast for the switch back to Move Pointer")
+            "no toast for the switch back to the pointer")
         Thread.sleep(forTimeInterval: 1)
         openMenu(app)
     }

@@ -20,6 +20,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.makeKeyAndVisible()
         self.window = window
         open(connectionOptions.urlContexts)
+        if let browser { SiriRouter.browserDidLoad(browser) }
+        // Siri's list of favourite names, after an install or update that changed none of them.
+        BrowserShortcuts.updateAppShortcutParameters()
         // `-WBOpenURL <address>` opens a page at launch, for UI tests: XCUITest on tvOS has no
         // way to open a URL in the app.
         if let address = UserDefaults.standard.string(forKey: "WBOpenURL"), let url = URL(string: address) {
@@ -48,7 +51,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         browser?.removePrivacyCover()
     }
 
-    private var browser: BrowserViewController? { window?.rootViewController as? BrowserViewController }
+    var browser: BrowserViewController? { window?.rootViewController as? BrowserViewController }
 
     func sceneDidEnterBackground(_ scene: UIScene) {
         LibraryStore.shared.saveNow()

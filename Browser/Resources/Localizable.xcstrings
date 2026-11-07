@@ -607,6 +607,16 @@
         }
       }
     },
+    "Address" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adres"
+          }
+        }
+      }
+    },
     "Address of a .crx, .xpi or .zip file" : {
       "localizations" : {
         "tr" : {
@@ -2066,6 +2076,16 @@
         }
       }
     },
+    "Go to Start Page" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başlangıç Sayfasına Git"
+          }
+        }
+      }
+    },
     "Go to opens the site's front page. Fit to Width zooms the page until its content fills the screen's width, and keeps that zoom for this site." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3024,12 +3044,32 @@
         }
       }
     },
+    "Open Favorite" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favoriyi Aç"
+          }
+        }
+      }
+    },
     "Open Pop-ups in New Tabs" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Açılır Pencereleri Yeni Sekmede Aç"
+          }
+        }
+      }
+    },
+    "Open Website" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web Sitesi Aç"
           }
         }
       }
@@ -3060,6 +3100,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yeni sekmede açıldı"
+          }
+        }
+      }
+    },
+    "Opens a private tab, which keeps no history." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geçmiş tutmayan bir gizli sekme açar."
+          }
+        }
+      }
+    },
+    "Opens a website by its address, or searches for what you say." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir web sitesini adresiyle açar ya da söylediğinizi arar."
+          }
+        }
+      }
+    },
+    "Opens one of your favorites." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favorilerinizden birini açar."
           }
         }
       }
@@ -3901,6 +3971,26 @@
         }
       }
     },
+    "Search the Web" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web'de Ara"
+          }
+        }
+      }
+    },
+    "Searches the web with your search engine." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arama motorunuzla web'de arar."
+          }
+        }
+      }
+    },
     "Secure" : {
       "localizations" : {
         "tr" : {
@@ -3967,6 +4057,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Başlangıç Sayfasında Göster"
+          }
+        }
+      }
+    },
+    "Shows the start page, or your home page if you set one." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başlangıç sayfasını ya da ayarladıysanız ana sayfanızı gösterir."
           }
         }
       }
@@ -4856,6 +4956,16 @@
         }
       }
     },
+    "What do you want to search for?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne aramak istiyorsunuz?"
+          }
+        }
+      }
+    },
     "What this page's userscripts offer in their menus. A command may open one tab." : {
       "localizations" : {
         "tr" : {
@@ -4882,6 +4992,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sayfa okunduğunda"
+          }
+        }
+      }
+    },
+    "Which favorite?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hangi favori?"
+          }
+        }
+      }
+    },
+    "Which website?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hangi web sitesi?"
           }
         }
       }

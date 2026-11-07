@@ -553,11 +553,36 @@ Apple TV and pushed before the next starts. Open bugs in
      back empty. Rejected: the app moving focus itself when the phone
      swipes (option B); SwiftUI ignored focus requests from outside the
      focused section, so every screen would need its own focus code.
+3c. **Crash hardening** (owner, 2026-11-07, after three crashes in 17 s
+   from Now Playing's artwork handler; BUGS.md). Find the next crash before
+   the owner does:
+   - Audit every place a system framework calls our code back (handlers,
+     delegates, observers, `WKURLSchemeHandler`, MediaPlayer, AVKit,
+     Network, App Intents) for the isolation it runs on, and every
+     `MainActor.assumeIsolated`, `@unchecked Sendable`, `nonisolated(unsafe)`,
+     force unwrap, `fatalError` and `try!`. A lint that flags closures given
+     to known background-queue APIs from main-actor code.
+   - Runs under Thread Sanitizer and the Swift concurrency runtime checks in
+     the simulator; a monkey test that sends random remote presses, pages
+     and phone-remote commands for an hour and fails on any crash or hang.
+   - Crash reports collected automatically: a script that pulls the TV's
+     `.ips` files with devicectl after every device run and turns them into
+     a readable stack, and a crash marker at launch that writes the previous
+     run's end to the diagnostics log. Check whether MetricKit's crash
+     diagnostics exist on tvOS.
+   - Each crash found becomes a test before its fix (AGENTS.md rule 4).
 4. **Siri.** App Intents so Siri opens the app with a search or an
    address ("search for … in Web Browser", "open youtube.com in Web
    Browser"). App Intents need no App ID; check first how far tvOS 27.2's
    Siri supports app phrases. The Siri button itself stays the system's:
    apps never receive it, and it dictates into any open text field.
+   *Built (branch `feat/siri`, 2026-11-07):* five App Shortcuts (open a
+   favourite by name, search, open a website, new private tab, start page)
+   in English and Turkish; tvOS registers them in the simulator. A search
+   or an address cannot ride in the first sentence, so Siri asks for it.
+   Whether the Siri Remote runs third-party phrases at all is undocumented;
+   the owner's voice test (device checklist 34) decides. See
+   [`engine.md`](engine.md#siri).
 5. **More languages** after English and Turkish: German, Spanish, French
    and others.
 6. **Design pass.** Review every screen against the tvOS guidelines:

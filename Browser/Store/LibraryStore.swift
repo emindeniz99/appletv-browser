@@ -172,6 +172,8 @@ final class LibraryStore {
         // and none the user saved is ever dropped, even from a list an older build let grow.
         // History is saved by the store as it changes.
         if let data = try? JSONEncoder().encode(bookmarks) { defaults.set(data, forKey: Keys.bookmarks) }
+        // Siri listens for favourites' names (`FavoriteEntity`) and must learn changed ones.
+        BrowserShortcuts.updateAppShortcutParameters()
     }
 
     private static func decode<T: Decodable>(_ type: T.Type, from data: Data?) -> T? {

@@ -118,7 +118,11 @@ final class PageMediaCenter {
         return UIImage(data: data)
     }
 
-    private static func artwork(_ image: UIImage) -> MPMediaItemArtwork {
+    /// MediaPlayer calls the handler on its own queue. Made inside the main actor (the module's
+    /// default isolation), the handler was main-actor code, and Swift's isolation check stopped
+    /// the app the first time Now Playing asked for the picture (tvOS 27.2, three crashes on the
+    /// Apple TV, 2026-11-07, BUGS.md). Built here, outside the main actor, it may run anywhere.
+    nonisolated private static func artwork(_ image: UIImage) -> MPMediaItemArtwork {
         MPMediaItemArtwork(boundsSize: image.size) { _ in image }
     }
 
