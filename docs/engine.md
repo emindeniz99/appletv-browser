@@ -455,6 +455,18 @@ Over a private tab the choices show but are dimmed, and Reset too, since a
 private tab writes nothing per site; Answer Cookie Banners and Remove
 Tracking Parameters stay as they were.
 
+On the Apple TV (tvOS 27.2, 2026-11-07, with the choices passed as a
+launch argument so nothing was written): JavaScript and Clear Site Data
+were enabled, so `WKWebpagePreferences` and the data records passed the
+bridge check; `/storage` arrived with the iPhone agent and sent no report
+with JavaScript off; Clear Site Data took the test site's session cookie
+(the reload after Menu carried none); and Autoplay > Block paused
+`/audio?autoplay=1` ("Paused media that started by itself" in the
+diagnostics log, no `audio=playing` reports). Whether a click on a page's
+play button still plays with Block is unchecked on the TV: a synthetic
+click does not start that page's `<audio>` there even without Block (see
+[Page media](#page-media)).
+
 Settings > Browsing > Website Settings lists every site with a choice of
 its own in any list (This Site's record, zoom, blocking, cookie banners,
 tracking parameters, site CSS and hidden elements;

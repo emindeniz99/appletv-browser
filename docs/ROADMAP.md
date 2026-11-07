@@ -415,7 +415,11 @@ the TV was off for every step.
   ([`storage.md`](storage.md#userdefaults-budget)). Checked in the
   simulator: request as, JavaScript off, autoplay block, pop-ups block and
   allow, Dark and Clear Site Data on the test pages, and a focus UI test
-  for the panel's rows and Reset's alert.
+  for the panel's rows and Reset's alert. On the Apple TV (tvOS 27.2,
+  2026-11-07): the panel showed every row with JavaScript and Clear Site
+  Data enabled (both passed the bridge check), Request As iPhone and
+  JavaScript off reached the test server, Clear Site Data took the test
+  site's cookie, and Autoplay > Block paused `/audio?autoplay=1`.
 
 ## Known limits
 

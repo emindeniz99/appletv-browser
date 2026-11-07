@@ -348,7 +348,9 @@ a tab card (focus stays on a card); This Site's Go to (the site's root
 loads) and Fit to Width (`/narrow` leaves 100%); Settings, a list and
 back twice; the native player opening and closing; Reader on and off; Find;
 a page's `alert`; the app going to the background and back, on a page and
-on the start page; a tab switch from the menu's thumbnails; Down and Up
+on the start page; a tab switch from the menu's thumbnails; This Site's Dark Pages row
+stepped with Right, the menu's Dark button following it, and Reset This
+Site's alert; Down and Up
 through the start page's rows. For the menu: Down through its four rows and
 back Up to the address bar and the header, and the context slot showing
 Play Video on `/video` (which then opens the player), Send Enter with a
