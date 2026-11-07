@@ -29,6 +29,11 @@ public struct Blocklist: Codable, Equatable, Hashable, Sendable, Identifiable {
     public var isExceptionList: Bool
     /// On until the user turns it off.
     public var isDefault: Bool
+    /// Its publisher vouches for it, so its `trusted-` scriptlets run: uBlock Origin's own
+    /// lists, as uBlock Origin trusts them, and AdGuard's lists of "full" trust. Those scriptlets
+    /// can write any value into a page (an element, a response body), so another list's are
+    /// dropped (`ScriptletTrust`).
+    public var isTrusted: Bool
     /// How often the catalog says to refresh it; the list's own `! Expires:` line wins.
     public var updateInterval: TimeInterval?
     public var homepage: URL?
@@ -36,7 +41,8 @@ public struct Blocklist: Codable, Equatable, Hashable, Sendable, Identifiable {
 
     public init(
         id: String, title: String, url: URL, kind: BlocklistKind, group: String? = nil, isExceptionList: Bool = false,
-        isDefault: Bool = false, updateInterval: TimeInterval? = nil, homepage: URL? = nil, languages: [String] = []
+        isDefault: Bool = false, isTrusted: Bool = false, updateInterval: TimeInterval? = nil, homepage: URL? = nil,
+        languages: [String] = []
     ) {
         self.id = id
         self.title = title
@@ -45,6 +51,7 @@ public struct Blocklist: Codable, Equatable, Hashable, Sendable, Identifiable {
         self.group = group ?? BlocklistGrouping.group(for: kind)
         self.isExceptionList = isExceptionList
         self.isDefault = isDefault
+        self.isTrusted = isTrusted
         self.updateInterval = updateInterval
         self.homepage = homepage
         self.languages = languages
@@ -66,7 +73,8 @@ public enum BlocklistCatalog {
         ) -> Blocklist {
             Blocklist(
                 id: id, title: title, url: URL(string: url)!, kind: kind, group: group, isExceptionList: exceptions,
-                isDefault: true, homepage: URL(string: homepage))
+                isDefault: true, isTrusted: id.hasPrefix("ublock-") || id == "adguard-13",
+                homepage: URL(string: homepage))
         }
         let uAssets = "https://ublockorigin.github.io/uAssets/filters/"
         let uBlockHome = "https://github.com/uBlockOrigin/uAssets"
@@ -159,7 +167,8 @@ public enum BlocklistCatalog {
             let languages = (entry["lang"] as? String)?.split(separator: " ").map(String.init) ?? []
             return Blocklist(
                 id: id, title: title, url: url, kind: kind, isExceptionList: id == "ublock-unbreak",
-                updateInterval: days.map { $0 * 86_400 }, homepage: firstWebURL(entry["supportURL"]),
+                isTrusted: id.hasPrefix("ublock-"), updateInterval: days.map { $0 * 86_400 },
+                homepage: firstWebURL(entry["supportURL"]),
                 languages: languages)
         }
     }
@@ -186,6 +195,7 @@ public enum BlocklistCatalog {
             }
             return Blocklist(
                 id: "adguard-\(number)", title: name, url: url, kind: kind,
+                isTrusted: filter["trustLevel"] as? String == "full",
                 updateInterval: (filter["expires"] as? NSNumber)?.doubleValue,
                 homepage: firstWebURL(filter["homepage"]), languages: filter["languages"] as? [String] ?? [])
         }

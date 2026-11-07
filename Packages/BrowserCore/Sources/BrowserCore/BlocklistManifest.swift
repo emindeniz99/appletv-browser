@@ -58,9 +58,15 @@ public struct BlocklistManifest: Codable, Equatable, Sendable {
         public var bytes: Int
         /// Rules the converter could not translate (scriptlets, extended CSS and the like).
         public var discarded: Int
+        /// The advanced rules' file in the bundle (`blocklist-<group>-advanced.txt`), its
+        /// SHA-256 and its rule count; nil when the group has none.
+        public var advancedFile: String?
+        public var advancedSHA256: String?
+        public var advancedRules: Int?
 
         public init(
-            name: String, listIDs: [String], file: String, sha256: String, rules: Int, bytes: Int, discarded: Int
+            name: String, listIDs: [String], file: String, sha256: String, rules: Int, bytes: Int, discarded: Int,
+            advancedFile: String? = nil, advancedSHA256: String? = nil, advancedRules: Int? = nil
         ) {
             self.name = name
             self.listIDs = listIDs
@@ -69,6 +75,9 @@ public struct BlocklistManifest: Codable, Equatable, Sendable {
             self.rules = rules
             self.bytes = bytes
             self.discarded = discarded
+            self.advancedFile = advancedFile
+            self.advancedSHA256 = advancedSHA256
+            self.advancedRules = advancedRules
         }
     }
 
@@ -111,6 +120,9 @@ public struct BlocklistManifest: Codable, Equatable, Sendable {
 
     /// The file name of a group's JSON.
     public static func fileName(group: String) -> String { "blocklist-\(group).json" }
+
+    /// The file name of a group's advanced rules.
+    public static func advancedFileName(group: String) -> String { "blocklist-\(group)-advanced.txt" }
 
     public static let encoder: JSONEncoder = {
         let encoder = JSONEncoder()

@@ -161,7 +161,9 @@ final class BlocklistLibrary {
 
     private var bundledSources: [GroupSource] {
         manifest?.groups.map {
-            GroupSource(group: $0.name, listIDs: $0.listIDs, sha256: $0.sha256, rules: $0.rules, origin: .bundled)
+            GroupSource(
+                group: $0.name, listIDs: $0.listIDs, sha256: $0.sha256, rules: $0.rules, origin: .bundled,
+                advancedSHA256: $0.advancedSHA256)
         } ?? []
     }
 
@@ -186,9 +188,30 @@ final class BlocklistLibrary {
             url = folder.map { UpdatedGroups.file(for: source, in: $0) }
         }
         guard let url else { throw CocoaError(.fileNoSuchFile) }
-        return try await Task.detached(priority: .utility) {
+        return try await read(url, sha256: source.sha256)
+    }
+
+    /// A group's advanced rules, from the bundle or from Caches, checked as `readJSON` checks.
+    nonisolated private static func readAdvanced(_ source: GroupSource) async throws -> String {
+        guard let digest = source.advancedSHA256 else { return "" }
+        let url: URL?
+        switch source.origin {
+        case .bundled:
+            url = Bundle.main.url(
+                forResource: (BlocklistManifest.advancedFileName(group: source.group) as NSString)
+                    .deletingPathExtension,
+                withExtension: "txt")
+        case .updated:
+            url = folder.map { UpdatedGroups.advancedFile(for: source, in: $0) }
+        }
+        guard let url else { throw CocoaError(.fileNoSuchFile) }
+        return try await read(url, sha256: digest)
+    }
+
+    nonisolated private static func read(_ url: URL, sha256: String) async throws -> String {
+        try await Task.detached(priority: .utility) {
             let data = try Data(contentsOf: url)
-            guard RuleListIdentifier.sha256(data) == source.sha256 else { throw CocoaError(.fileReadCorruptFile) }
+            guard RuleListIdentifier.sha256(data) == sha256 else { throw CocoaError(.fileReadCorruptFile) }
             return String(decoding: data, as: UTF8.self)
         }.value
     }
@@ -355,13 +378,13 @@ final class BlocklistLibrary {
             }
             guard let raw, BlocklistRefresh.looksLikeFilterList(raw) else { return nil }
             do {
-                texts.append(
-                    try await FilterListText.expand(raw, base: list.url) { url in
-                        guard case .ok(let body, _, _) = await self.fetch(url, maxBytes: BlocklistRefresh.maxListBytes),
-                            let text = String(data: body, encoding: .utf8)
-                        else { throw URLError(.badServerResponse) }
-                        return text
-                    })
+                let expanded = try await FilterListText.expand(raw, base: list.url) { url in
+                    guard case .ok(let body, _, _) = await self.fetch(url, maxBytes: BlocklistRefresh.maxListBytes),
+                        let text = String(data: body, encoding: .utf8)
+                    else { throw URLError(.badServerResponse) }
+                    return text
+                }
+                texts.append(ScriptletTrust.filter(expanded, for: list))
             } catch {
                 Diagnostics.log(.storage, "Block list \(id): an include failed; kept the last good group")
                 return nil
@@ -394,10 +417,14 @@ final class BlocklistLibrary {
             let data = Data(result.json.utf8)
             try FileManager.default.createDirectory(
                 at: folder.appending(path: "groups", directoryHint: .isDirectory), withIntermediateDirectories: true)
+            let advanced = Data(result.advanced.utf8)
             let source = GroupSource(
                 group: group.name, listIDs: group.listIDs, sha256: RuleListIdentifier.sha256(data), rules: result.rules,
-                origin: .updated)
+                origin: .updated, advancedSHA256: advanced.isEmpty ? nil : RuleListIdentifier.sha256(advanced))
             try data.write(to: UpdatedGroups.file(for: source, in: folder), options: .atomic)
+            if !advanced.isEmpty {
+                try advanced.write(to: UpdatedGroups.advancedFile(for: source, in: folder), options: .atomic)
+            }
             return source
         } catch {
             Diagnostics.log(.storage, "Converting block list group \(group.name) failed: \(error)")
@@ -453,27 +480,38 @@ final class BlocklistLibrary {
     }
 }
 
-/// The groups converted on the TV: their sources in `groups.json` and their JSON next to it,
-/// named by identifier, in Library/Caches/Blocklists/groups.
+/// The groups converted on the TV: their sources in an index and their JSON and advanced rules
+/// next to it, named by identifier, in Library/Caches/Blocklists/groups. The index is named after
+/// the converter's output format, so groups an older converter made are not used after an update
+/// (the bundled ones are, until the next conversion replaces the files).
 enum UpdatedGroups {
+    private static let index = "groups-\(SafariListConverter.outputFormat).json"
+
     private struct Stored: Codable {
         var group: String
         var listIDs: [String]
         var sha256: String
         var rules: Int
+        var advancedSHA256: String?
     }
 
     nonisolated static func file(for source: GroupSource, in folder: URL) -> URL {
         folder.appending(path: "groups/\(source.identifier).json")
     }
 
+    nonisolated static func advancedFile(for source: GroupSource, in folder: URL) -> URL {
+        folder.appending(path: "groups/\(source.identifier).advanced.txt")
+    }
+
     static func load() -> [GroupSource] {
         guard let folder = BlocklistLibrary.folder,
-            let data = try? Data(contentsOf: folder.appending(path: "groups/groups.json")),
+            let data = try? Data(contentsOf: folder.appending(path: "groups/\(index)")),
             let stored = try? JSONDecoder().decode([Stored].self, from: data)
         else { return [] }
         return stored.map {
-            GroupSource(group: $0.group, listIDs: $0.listIDs, sha256: $0.sha256, rules: $0.rules, origin: .updated)
+            GroupSource(
+                group: $0.group, listIDs: $0.listIDs, sha256: $0.sha256, rules: $0.rules, origin: .updated,
+                advancedSHA256: $0.advancedSHA256)
         }
     }
 
@@ -481,9 +519,14 @@ enum UpdatedGroups {
     static func save(_ sources: [GroupSource], in folder: URL) {
         let groups = folder.appending(path: "groups", directoryHint: .isDirectory)
         try? FileManager.default.createDirectory(at: groups, withIntermediateDirectories: true)
-        let stored = sources.map { Stored(group: $0.group, listIDs: $0.listIDs, sha256: $0.sha256, rules: $0.rules) }
-        try? JSONEncoder().encode(stored).write(to: groups.appending(path: "groups.json"), options: .atomic)
-        let keep = Set(sources.map { "\($0.identifier).json" } + ["groups.json"])
+        let stored = sources.map {
+            Stored(
+                group: $0.group, listIDs: $0.listIDs, sha256: $0.sha256, rules: $0.rules,
+                advancedSHA256: $0.advancedSHA256)
+        }
+        try? JSONEncoder().encode(stored).write(to: groups.appending(path: index), options: .atomic)
+        let keep = Set(
+            sources.map { "\($0.identifier).json" } + sources.map { "\($0.identifier).advanced.txt" } + [index])
         for name in (try? FileManager.default.contentsOfDirectory(atPath: groups.path)) ?? [] where !keep.contains(name)
         {
             try? FileManager.default.removeItem(at: groups.appending(path: name))

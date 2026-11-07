@@ -23,12 +23,20 @@ public struct ConvertedRules: Equatable, Sendable {
     public var discarded: Int
     /// Lines the converter could not read or translate.
     public var errors: Int
+    /// The rules WebKit cannot express (scriptlets, extended CSS), one per line, for the
+    /// advanced-rule engine; empty when there are none.
+    public var advanced: String
+    public var advancedRules: Int
 
-    public init(json: String, rules: Int, discarded: Int = 0, errors: Int = 0) {
+    public init(
+        json: String, rules: Int, discarded: Int = 0, errors: Int = 0, advanced: String = "", advancedRules: Int = 0
+    ) {
         self.json = json
         self.rules = rules
         self.discarded = discarded
         self.errors = errors
+        self.advanced = advanced
+        self.advancedRules = advancedRules
     }
 }
 
@@ -161,13 +169,18 @@ public struct GroupSource: Equatable, Sendable {
     public var sha256: String
     public var rules: Int
     public var origin: Origin
+    /// SHA-256 of the group's advanced rules (`ConvertedRules.advanced`); nil when it has none.
+    public var advancedSHA256: String?
 
-    public init(group: String, listIDs: [String], sha256: String, rules: Int, origin: Origin) {
+    public init(
+        group: String, listIDs: [String], sha256: String, rules: Int, origin: Origin, advancedSHA256: String? = nil
+    ) {
         self.group = group
         self.listIDs = listIDs
         self.sha256 = sha256
         self.rules = rules
         self.origin = origin
+        self.advancedSHA256 = advancedSHA256
     }
 
     public var identifier: String { RuleListIdentifier.make(group: group, digest: sha256) }

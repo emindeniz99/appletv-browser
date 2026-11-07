@@ -4,8 +4,9 @@
 //
 //  Fetches the default filter lists and both catalogs, converts each group of lists into WebKit
 //  content rule list JSON with SafariConverterLib (linked through BrowserBlocking, the converter
-//  the app runs on the TV), and writes the files the app bundles: blocklist-<group>.json,
-//  blocklist-catalog-*.json and blocklist-manifest.json. Run it through build.sh.
+//  the app runs on the TV), and writes the files the app bundles: blocklist-<group>.json, the
+//  advanced rules the JSON cannot hold (blocklist-<group>-advanced.txt), blocklist-catalog-*.json
+//  and blocklist-manifest.json. Run it through build.sh.
 //
 //  usage: blocklist-builder --converter-label <text> --output <dir> --work <dir>
 //
@@ -86,11 +87,13 @@ for list in BlocklistCatalog.defaults {
     guard let raw = String(data: data, encoding: .utf8), BlocklistRefresh.looksLikeFilterList(raw) else {
         throw Failure("\(list.url) is not a filter list")
     }
-    let text = try await FilterListText.expand(raw, base: list.url) { url in
+    let expanded = try await FilterListText.expand(raw, base: list.url) { url in
         let (data, _) = try await fetch(url, maxBytes: BlocklistRefresh.maxListBytes)
         guard let text = String(data: data, encoding: .utf8) else { throw Failure("\(url) is not UTF-8") }
         return text
     }
+    // As the app does: a list its publisher does not vouch for loses its trusted scriptlets.
+    let text = ScriptletTrust.filter(expanded, for: list)
     texts[list.id] = text
     try text.write(to: work.appendingPathComponent("\(list.id).txt"), atomically: true, encoding: .utf8)
     let alone = try await convert(text, label: list.id)
@@ -119,19 +122,30 @@ for group in groups {
     let file = BlocklistManifest.fileName(group: group.name)
     let data = Data(result.json.utf8)
     try data.write(to: output.appendingPathComponent(file))
+    var advancedFile: String?
+    var advancedSHA256: String?
+    if !result.advanced.isEmpty {
+        let advanced = Data(result.advanced.utf8)
+        advancedFile = BlocklistManifest.advancedFileName(group: group.name)
+        advancedSHA256 = RuleListIdentifier.sha256(advanced)
+        try advanced.write(to: output.appendingPathComponent(advancedFile!))
+    }
     manifestGroups.append(
         .init(
             name: group.name, listIDs: group.listIDs, file: file, sha256: RuleListIdentifier.sha256(data),
-            rules: result.rules, bytes: data.count, discarded: result.discarded))
+            rules: result.rules, bytes: data.count, discarded: result.discarded, advancedFile: advancedFile,
+            advancedSHA256: advancedSHA256, advancedRules: advancedFile == nil ? nil : result.advancedRules))
     print(
-        "group \(group.name): \(result.rules) rules, \(megabytes(data.count)), \(result.errors) rules not convertible; "
-            + group.listIDs.joined(separator: " + "))
+        "group \(group.name): \(result.rules) rules, \(megabytes(data.count)), \(result.advancedRules) advanced rules, "
+            + "\(result.errors) rules not convertible; " + group.listIDs.joined(separator: " + "))
 }
 
 // Group files from an earlier run that this one did not write.
-let kept = Set(manifestGroups.map(\.file) + catalogs.map(\.file) + [BlocklistManifest.fileName])
+let kept = Set(
+    manifestGroups.map(\.file) + manifestGroups.compactMap(\.advancedFile) + catalogs.map(\.file)
+        + [BlocklistManifest.fileName])
 for name in try fileManager.contentsOfDirectory(atPath: output.path)
-where name.hasPrefix("blocklist-") && name.hasSuffix(".json") && !kept.contains(name) {
+where name.hasPrefix("blocklist-") && (name.hasSuffix(".json") || name.hasSuffix(".txt")) && !kept.contains(name) {
     try fileManager.removeItem(at: output.appendingPathComponent(name))
 }
 
