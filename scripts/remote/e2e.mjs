@@ -9,21 +9,18 @@
 // that secret for one launch, then acts as a phone: the same nacl.js the panel loads seals every
 // message. It serves a test page from this Mac, opens it on the TV, and checks the effects through
 // the state the TV publishes (the page title changes when the TV clicks, scrolls or fills a field).
-// The security checks send what an attacker would and expect a refusal.
+// The security checks send what an attacker would and expect a refusal. Last, it relaunches the
+// app with agent access (`-WBAgentAccess YES`, wb.mjs) and checks `ui`, `key` and `press`, which
+// the first launch must have refused.
 // Node 22 or later (global WebSocket). Exit status 0 when every check passed.
 
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import { request } from 'node:http';
-import { createRequire } from 'node:module';
 import { readFileSync, existsSync, mkdtempSync } from 'node:fs';
 import { networkInterfaces, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const here = dirname(fileURLToPath(import.meta.url));
-const nacl = createRequire(import.meta.url)(join(here, '../../Packages/BrowserCore/Sources/BrowserRemote/Panel/nacl.js'));
+import { join } from 'node:path';
+import { b64url, Channel, findPort, pairingKeys, raw as rawRequest, sleep } from './channel.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, arg, i, all) => {
   if (arg.startsWith('--')) pairs.push([arg.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
@@ -31,7 +28,6 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, arg, i, all
 }, []));
 const bundle = 'local.appletvbrowser';
 const tvHost = args.host || '127.0.0.1';
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const results = [];
 function check(name, ok, detail = '') {
@@ -42,48 +38,30 @@ function check(name, ok, detail = '') {
 // ---- Pairing values, derived as the panel derives them ------------------------------------
 
 const secret = new Uint8Array(randomBytes(32));
-const b64url = (bytes) => Buffer.from(bytes).toString('base64url');
-const utf8 = (text) => new Uint8Array(Buffer.from(text, 'utf8'));
-const derive = (label) => nacl.hash(new Uint8Array([...utf8(label), ...secret]));
-const key = derive('tvremote/v1/key').slice(0, 32);
-const token = b64url(derive('tvremote/v1/token').slice(0, 18));
+const { key, token } = pairingKeys(secret);
 
 // ---- Launch ----------------------------------------------------------------------------------
 
-if (args.sim) {
-  try { execFileSync('xcrun', ['simctl', 'terminate', args.sim, bundle], { stdio: 'ignore' }); } catch {}
-  execFileSync('xcrun', ['simctl', 'launch', args.sim, bundle, '-WBPhoneRemoteSecret', b64url(secret)], { stdio: 'inherit' });
-} else if (args.device) {
-  execFileSync('xcrun', ['devicectl', 'device', 'process', 'launch', '--terminate-existing', '--device', args.device,
-    bundle, '--', '-WBPhoneRemoteSecret', b64url(secret)], { stdio: 'inherit' });
-} else {
-  console.error('Pass --sim <udid> or --device <udid> --host <tv-ip>.');
-  process.exit(2);
+function launch(extra = []) {
+  const appArgs = ['-WBPhoneRemoteSecret', b64url(secret), ...extra];
+  if (args.sim) {
+    try { execFileSync('xcrun', ['simctl', 'terminate', args.sim, bundle], { stdio: 'ignore' }); } catch {}
+    execFileSync('xcrun', ['simctl', 'launch', args.sim, bundle, ...appArgs], { stdio: 'ignore' });
+  } else if (args.device) {
+    execFileSync('xcrun', ['devicectl', 'device', 'process', 'launch', '--terminate-existing', '--device', args.device,
+      bundle, '--', ...appArgs], { stdio: 'ignore' });
+  } else {
+    console.error('Pass --sim <udid> or --device <udid> --host <tv-ip>.');
+    process.exit(2);
+  }
 }
+launch();
 
 // ---- Raw HTTP, for requests a browser would never let a page make ------------------------------
 
-function raw(port, method, path, headers) {
-  return new Promise((resolve) => {
-    const req = request({ host: tvHost, port, method, path, headers, setHost: false, timeout: 5000 }, (res) => {
-      let body = '';
-      res.on('data', (chunk) => { body += chunk; });
-      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
-    });
-    req.on('error', (error) => resolve({ status: 0, body: String(error) }));
-    req.on('timeout', () => req.destroy(new Error('timeout')));
-    req.end();
-  });
-}
+const raw = (port, method, path, headers) => rawRequest(tvHost, port, method, path, headers);
 
-let port = null;
-for (let attempt = 0; attempt < 40 && !port; attempt++) {
-  for (const candidate of [47801, 47802, 47803]) {
-    const response = await raw(candidate, 'GET', '/', { Host: `${tvHost}:${candidate}` });
-    if (response.status === 200 && response.body.includes('nacl.js')) { port = candidate; break; }
-  }
-  if (!port) await sleep(500);
-}
+let port = await findPort(tvHost);
 check('the TV serves the panel', !!port, port ? `port ${port}` : 'no answer on 47801-47803');
 if (!port) process.exit(1);
 const origin = `http://${tvHost}:${port}`;
@@ -114,44 +92,20 @@ for (const [name, method, path, headers, status] of refusals) {
 
 // ---- The phone -----------------------------------------------------------------------------
 
-class Phone {
+class Phone extends Channel {
   constructor() {
+    super({ host: tvHost, port, key, token });
     this.messages = [];
     this.state = null;
-    this.closed = null;
-    this.sent = 0;
     this.recorded = [];
   }
 
-  open() {
-    return new Promise((resolve, reject) => {
-      const ws = new WebSocket(`ws://${tvHost}:${port}/ws`, ['tvremote.v1', `tvremote.token.${token}`]);
-      ws.binaryType = 'arraybuffer';
-      this.ws = ws;
-      ws.onmessage = (event) => {
-        const bytes = new Uint8Array(event.data);
-        const plain = nacl.secretbox.open(bytes.subarray(24), bytes.subarray(0, 24), key);
-        if (!plain) return;
-        const message = JSON.parse(Buffer.from(plain).toString('utf8'));
-        this.messages.push(message);
-        if (message.t === 'hello') { this.challenge = message.ch; resolve(this); }
-        if (message.t === 'state') this.state = message;
-      };
-      ws.onclose = (event) => { this.closed = event.code; reject(new Error(`closed ${event.code}`)); };
-      ws.onerror = () => {};
-    });
+  receive(message) {
+    this.messages.push(message);
+    if (message.t === 'state') this.state = message;
   }
 
-  seal(message, keyBytes = key) {
-    const body = { ...message, ch: this.challenge, n: ++this.sent };
-    const nonce = nacl.randomBytes(24);
-    const box = nacl.secretbox(utf8(JSON.stringify(body)), nonce, keyBytes);
-    const frame = new Uint8Array(24 + box.length);
-    frame.set(nonce); frame.set(box, 24);
-    return frame;
-  }
-
-  send(message) { const frame = this.seal(message); this.recorded.push(frame); this.ws.send(frame); return frame; }
+  send(message) { const frame = super.send(message); this.recorded.push(frame); return frame; }
   sendRaw(frame) { this.ws.send(frame); }
 
   async until(predicate, ms = 8000) {
@@ -221,6 +175,13 @@ try {
 }
 const first = await phone.until(() => true);
 check('the TV publishes its state', !!first && Array.isArray(first.tabs), first ? `${first.tabs.length} tabs` : 'none');
+
+// An ordinary pairing must not read the screen or press anything: agent requests need a launch
+// with -WBAgentAccess.
+const unanswered = phone.next((m) => m.t === 'ui', 2000);
+phone.send({ t: 'ui' });
+phone.send({ t: 'press', id: 'menu.settings' });
+check('without agent access, ui and press are refused', (await unanswered) === null);
 
 // Open the page in the tab on screen.
 phone.send({ t: 'open', text: pageURL, newTab: false });
@@ -313,6 +274,32 @@ phone.ws.onclose = (event) => { phone.closed = event.code; };
 phone.sendRaw(phone.seal({ t: 'c' }, new Uint8Array(32).fill(7)));
 for (let i = 0; i < 30 && phone.closed === null; i++) await sleep(100);
 check('a message under a wrong key closes the socket', phone.closed === 1008, `close ${phone.closed}`);
+
+// Agent access (wb.mjs): the same secret, relaunched with -WBAgentAccess YES.
+launch(['-WBAgentAccess', 'YES']);
+await sleep(1000);
+port = await findPort(tvHost);
+const agent = new Phone();
+await agent.open();
+async function ask(message) {
+  const answer = agent.next((m) => m.t === 'ui', 15000);
+  agent.send(message);
+  return (await answer) || { text: '', error: 'no answer' };
+}
+let reply = await ask({ t: 'ui' });
+check('with agent access, ui describes the screen', /^screen: BrowserViewController/.test(reply.text),
+  reply.text.split('\n')[0]);
+reply = await ask({ t: 'key', key: 'playpause' });
+check('key playpause opens the menu, and its buttons are listed by identifier',
+  reply.text.includes('BrowserMenuView') && reply.text.includes('[menu.tabs] button'), reply.error || reply.text.split('\n')[0]);
+reply = await ask({ t: 'press', id: 'menu.tabs' });
+check('press by identifier opens All Tabs', !!reply.result && reply.text.includes('TabSwitcherView'),
+  reply.error || reply.text.split('\n')[0]);
+reply = await ask({ t: 'press', label: 'no such button' });
+check('press on something not on screen says so', /^nothing on screen/.test(reply.error || ''), reply.error);
+reply = await ask({ t: 'key', key: 'menu' });
+check('key menu closes the panel', /^screen: BrowserViewController\n/.test(reply.text), reply.text.split('\n')[0]);
+agent.close();
 
 pageServer.close();
 const failed = results.filter((result) => !result.ok);

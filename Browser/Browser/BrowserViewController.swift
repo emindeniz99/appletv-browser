@@ -183,6 +183,8 @@ final class BrowserViewController: UIViewController {
 
     var currentTab: BrowserTab? { tabManager.selectedTab }
     var isStartPageVisible: Bool { startPageHost != nil }
+    /// The pointer's tip in window points while it shows (agent access, `AgentInspector`).
+    var pointerTip: CGPoint? { cursor.isHidden ? nil : view.convert(cursor.hotspot, to: nil) }
 
     // MARK: Lifecycle
 
@@ -770,7 +772,8 @@ final class BrowserViewController: UIViewController {
         }
     }
 
-    @objc private func handlePlayPause() {
+    /// Also what agent access's `key playpause` calls (`AgentInspector`).
+    @objc func handlePlayPause() {
         cancelGrab()
         if presentedViewController == nil { presentMenu() }
     }

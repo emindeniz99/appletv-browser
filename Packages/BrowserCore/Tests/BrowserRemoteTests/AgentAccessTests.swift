@@ -1,0 +1,129 @@
+import BrowserRemote
+import Foundation
+import Testing
+
+@Suite struct AgentRequestTests {
+    @Test("Agent requests are unknown commands unless the server has agent access")
+    func gated() {
+        let messages: [[String: Any]] = [
+            ["t": "ui"], ["t": "ui", "all": true], ["t": "press", "id": "menu.settings"],
+            ["t": "press", "label": "Settings", "index": 1], ["t": "key", "key": "playpause"],
+            ["t": "key", "key": "menu"],
+        ]
+        for message in messages {
+            #expect(RemoteCommand(message) == nil, "an ordinary pairing must never read \(message)")
+            #expect(RemoteCommand(message, agentAccess: false) == nil)
+            #expect(RemoteCommand(message, agentAccess: true) != nil, "\(message)")
+        }
+    }
+
+    @Test("With access, each request is read as asked")
+    func parses() {
+        #expect(RemoteCommand(["t": "ui"], agentAccess: true) == .agent(.ui(all: false)))
+        #expect(RemoteCommand(["t": "ui", "all": true], agentAccess: true) == .agent(.ui(all: true)))
+        #expect(
+            RemoteCommand(["t": "press", "id": "menu.back", "label": "ignored"], agentAccess: true)
+                == .agent(.press(.identifier("menu.back"), index: 0)), "an identifier wins over a label")
+        #expect(
+            RemoteCommand(["t": "press", "label": "All Tabs", "index": 2], agentAccess: true)
+                == .agent(.press(.label("All Tabs"), index: 2)))
+        #expect(RemoteCommand(["t": "key", "key": "playpause"], agentAccess: true) == .agent(.key(.playPause)))
+        // The phone's own commands still work with access on.
+        #expect(RemoteCommand(["t": "c"], agentAccess: true) == .click)
+    }
+
+    @Test("Malformed agent requests are refused, not guessed at")
+    func refuses() {
+        let bad: [[String: Any]] = [
+            ["t": "press"], ["t": "press", "id": ""], ["t": "press", "id": 3], ["t": "press", "id": "a", "index": -1],
+            ["t": "press", "id": "a", "index": 5_000], ["t": "press", "label": String(repeating: "a", count: 2_049)],
+            ["t": "key"], ["t": "key", "key": "select"], ["t": "key", "key": "home"],
+        ]
+        for message in bad { #expect(RemoteCommand(message, agentAccess: true) == nil, "\(message)") }
+    }
+}
+
+@Suite struct AgentSnapshotTests {
+    typealias Element = AgentSnapshot.Element
+
+    static func frame(_ x: Double, _ y: Double, _ w: Double = 100, _ h: Double = 50) -> AgentSnapshot.Frame {
+        .init(x: x, y: y, width: w, height: h)
+    }
+
+    let menu = AgentSnapshot(
+        screens: ["BrowserViewController", "BrowserMenuView"],
+        page: .init(
+            title: "Example", url: "https://example.com/", isPrivate: true, isStartPage: false, pointer: (960, 540),
+            mode: "cursor"),
+        elements: [
+            Element(label: "TABS", traits: [.header, .staticText], frame: frame(10, 10)),
+            Element(identifier: "menu.newTab", label: "New Tab", traits: [.button], frame: frame(200, 10)),
+            Element(
+                identifier: "menu.back", label: "Back", traits: [.button, .disabled], frame: frame(320.4, 10.6),
+                isFocused: false),
+            Element(identifier: "menu.reader", label: "Reader", value: "Off", traits: [.button], frame: frame(440, 10)),
+            Element(label: "Reader", traits: [.staticText], frame: frame(440, 70)),
+            Element(
+                identifier: "menu.tabs", label: "All Tabs", traits: [.button], frame: frame(560, 10), isFocused: true),
+            Element(identifier: "tabs.card", label: "One", traits: [.button], frame: frame(10, 200)),
+            Element(identifier: "tabs.card", label: "Two", traits: [.button], frame: frame(200, 200)),
+        ])
+
+    @Test("The text names the screen, the page, the focus, and one line per pressable element")
+    func text() {
+        let lines = menu.text().split(separator: "\n").map(String.init)
+        #expect(lines[0] == "screen: BrowserViewController > BrowserMenuView")
+        #expect(lines[1] == "page: \"Example\" https://example.com/ (private) pointer 960,540 mode cursor")
+        #expect(lines[2] == "focus: [menu.tabs] button \"All Tabs\" @560,10 100x50")
+        #expect(lines.contains("* [menu.tabs] button \"All Tabs\" @560,10 100x50"))
+        #expect(lines.contains("  [menu.back] button,disabled \"Back\" @320,11 100x50"), "frames are rounded")
+        #expect(lines.contains("  [menu.reader] button \"Reader\" = \"Off\" @440,10 100x50"))
+        #expect(lines.contains("  header,text \"TABS\" @10,10 100x50"), "headers stay for context")
+        #expect(!lines.contains { $0.hasPrefix("  text \"Reader\"") }, "plain text only with all")
+        #expect(menu.text(all: true).contains("  text \"Reader\" @440,70 100x50"))
+    }
+
+    @Test("Long labels are cut and a huge screen is capped, so an answer stays small")
+    func caps() {
+        let long = String(repeating: "x", count: 500)
+        let many = AgentSnapshot(
+            screens: ["S"], page: nil,
+            elements: (0..<400).map { Element(label: "\($0) \(long)", traits: [.button], frame: Self.frame(0, 0)) })
+        let text = many.text()
+        #expect(text.contains("… 250 more"))
+        #expect(!text.contains(long))
+        #expect(text.utf8.count < 20_000)
+        #expect(many.text().contains("focus: none"))
+    }
+
+    @Test("A press by identifier is exact; by label, exact first, then contains; buttons before text")
+    func match() {
+        #expect(menu.match(.identifier("menu.tabs")) == .found(5, of: 1))
+        #expect(menu.match(.identifier("menu")) == .notFound(count: 0), "identifiers never match partly")
+        #expect(menu.match(.label("reader")) == .found(3, of: 2), "the button, not its caption")
+        #expect(menu.match(.label("reader"), index: 1) == .found(4, of: 2))
+        #expect(menu.match(.label("all tab")) == .found(5, of: 1))
+        #expect(menu.match(.identifier("tabs.card"), index: 1) == .found(7, of: 2))
+        #expect(menu.match(.identifier("tabs.card"), index: 2) == .notFound(count: 2))
+    }
+
+    @Test("Focus on an item that is not an element is placed on the button it overlaps most")
+    func overlap() {
+        // A focused button grows; the focus item's frame is a bit larger than the element's.
+        #expect(menu.bestOverlap(with: Self.frame(195, 5, 110, 60)) == 1)
+        #expect(menu.bestOverlap(with: Self.frame(435, 5, 110, 110)) == 3, "the button over its caption")
+        #expect(menu.bestOverlap(with: Self.frame(5_000, 5_000)) == nil)
+        #expect(menu.bestOverlap(with: Self.frame(0, 0, 1_920, 1_080)) == nil, "a container is no one element")
+    }
+
+    @Test("Controller names lose SwiftUI's wrappers")
+    func typeNames() {
+        #expect(AgentSnapshot.shortTypeName("UIHostingController<BrowserMenuView>") == "BrowserMenuView")
+        #expect(
+            AgentSnapshot.shortTypeName(
+                "UIHostingController<ModifiedContent<SettingsView, _EnvironmentKeyWritingModifier<Bool>>>")
+                == "SettingsView")
+        #expect(AgentSnapshot.shortTypeName("Browser.PageEntryViewController") == "PageEntryViewController")
+        #expect(AgentSnapshot.shortTypeName("AVPlayerViewController") == "AVPlayerViewController")
+    }
+}

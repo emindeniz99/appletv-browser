@@ -216,6 +216,66 @@ the diagnostics log cover every check that needs no remote press. The rest
 need the Siri Remote; [`device-checklist.md`](device-checklist.md) marks
 which.
 
+## Reading the screen as text
+
+Read the screen with `scripts/remote/wb.mjs ui` rather than a screenshot,
+and press controls by identifier with `wb.mjs press` rather than counting
+arrow presses. Take a screenshot only for what text cannot show: layout,
+colours, the page's own content (it is not in the list; the page's title
+and address are), video. How it works and what it exposes:
+[`remote.md`](remote.md#agent-access).
+
+On the Apple TV, `install.sh --agent` launches the build with agent access
+and writes the connection file; in a simulator, `wb.mjs launch` does both:
+
+```bash
+WB_ATV_UDID=<udid> WB_ATV_IP=<tv-ip> scripts/device/install.sh --agent
+node scripts/remote/wb.mjs launch --sim <sim-udid>   # simulator
+node scripts/remote/wb.mjs launch --device <udid> --host <tv-ip>   # relaunch, no install
+
+node scripts/remote/wb.mjs ui            # what is on screen
+node scripts/remote/wb.mjs ui --all      # also plain text and images
+node scripts/remote/wb.mjs key playpause # the menu
+node scripts/remote/wb.mjs press menu.settings   # by identifier
+node scripts/remote/wb.mjs press "All Tabs"      # or by label
+node scripts/remote/wb.mjs press tabs.card --nth 1
+node scripts/remote/wb.mjs key menu      # closes the panel on top
+```
+
+`ui` prints, for example:
+
+```text
+screen: BrowserViewController > BrowserMenuView
+page: "Start Page" (start page)
+focus: [menu.address] button "Search or enter website" @62,208 1796x70
+elements (28):
+  [menu.siteSettings] button,disabled "This Site" @1358,109 187x66
+* [menu.address] button "Search or enter website" @62,208 1796x70
+  [menu.tabs] button "All Tabs" @1406,320 184x130
+```
+
+`press` and `key` answer with `result:` or `error:` and the screen 1.5 s
+later; they exit 1 on an error. Menu buttons are `menu.<action>`, the
+start page's search field `start.search`, All Tabs' buttons `tabs.*`,
+Settings' rows `settings.*`. `press` first tries the text as an identifier,
+then as a label; labels follow the TV's language, identifiers do not. A
+press activates the control without moving focus, so a check of where
+focus goes still needs pyatv's arrow keys.
+
+The connection file (address, port, secret) is
+`~/.config/wb-browser/agent-remote.json`, mode 0600; `WB_AGENT_REMOTE`
+moves it. Give each agent its own when several work at once: simulators
+share the Mac's ports, so `launch --sim` reads its port from that
+simulator's diagnostics log rather than taking the first that answers. A
+launch without agent access (any normal launch, an e2e run) ends it; run
+`launch` again.
+
+The usual rules still hold on the owner's TV: a press on a Settings row
+changes the owner's setting just as the remote would.
+
+Measured on 2026-11-07 (simulator): `ui` took 0.1 s and `press` 1.6 s,
+most of it the settle time.
+
 ## Remote presses on the Apple TV
 
 The `BrowserUITests` target has one test, `RemotePresses`, that presses
@@ -480,7 +540,9 @@ the TV clicks a quadrant (with the click's `detail`), scrolls, or submits
 the field the phone filled. It also checks Now Playing on a 30-second clip
 that ffmpeg renders, and sends the requests an attacker would (wrong Host,
 a GET that acts, a POST, another origin, cross-site, wrong and missing
-token, a replay, a wrong key). Node 22 or later.
+token, a replay, a wrong key). It checks that this launch refuses agent
+requests, then relaunches with agent access and checks `ui`, `key` and
+`press` (Reading the screen as text). Node 22 or later.
 
 ```bash
 # simulator: install the build first

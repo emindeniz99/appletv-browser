@@ -6,8 +6,11 @@
 #   - stops every running copy first, because installing over a running app left a stale
 #     process in front that ignored every press;
 #   - checks that exactly one copy runs afterwards.
-# Usage: scripts/device/install.sh [--no-build]
-# Environment: WB_ATV_UDID (required), WB_DERIVED_DATA (default build/DerivedData).
+# Usage: scripts/device/install.sh [--no-build] [--agent]
+#   --agent launches with a fresh random secret and agent access, and writes the connection file
+#   scripts/remote/wb.mjs reads (docs/testing.md, Reading the screen as text). Needs WB_ATV_IP.
+# Environment: WB_ATV_UDID (required), WB_DERIVED_DATA (default build/DerivedData), WB_ATV_IP
+# (with --agent), WB_AGENT_REMOTE (the connection file; wb.mjs's default otherwise).
 # Hold the devlock "appletv" slot around it, and run the build under "xcode-build".
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -15,6 +18,18 @@ udid=${WB_ATV_UDID:?Set WB_ATV_UDID to the Apple TV UDID}
 derived=${WB_DERIVED_DATA:-$root/build/DerivedData}
 app="$derived/Build/Products/Release-appletvos/Browser.app"
 bundle=local.appletvbrowser
+build=1
+agent=0
+for arg in "$@"; do
+    case "$arg" in
+    --no-build) build=0 ;;
+    --agent) agent=1 ;;
+    *) echo "unknown option: $arg" >&2; exit 2 ;;
+    esac
+done
+if [ "$agent" = 1 ]; then
+    : "${WB_ATV_IP:?Set WB_ATV_IP to the Apple TV address for --agent}"
+fi
 
 commit=$(git -C "$root" rev-parse --short=12 HEAD)
 if [ -n "$(git -C "$root" status --porcelain | head -1)" ]; then
@@ -22,7 +37,7 @@ if [ -n "$(git -C "$root" status --porcelain | head -1)" ]; then
 fi
 branch=$(git -C "$root" rev-parse --abbrev-ref HEAD)
 
-if [ "${1:-}" != "--no-build" ]; then
+if [ "$build" = 1 ]; then
     log="$derived/install-build.log"
     mkdir -p "$derived"
     # No pipe: the build's own exit status decides.
@@ -45,7 +60,12 @@ for pid in $(pids); do
     xcrun devicectl device process terminate --device "$udid" --pid "$pid" >/dev/null 2>&1 || true
 done
 xcrun devicectl device install app --device "$udid" "$app" >/dev/null
-xcrun devicectl device process launch --device "$udid" --terminate-existing "$bundle" >/dev/null
+if [ "$agent" = 1 ]; then
+    # wb.mjs makes the secret, launches with it and writes the connection file; nothing prints it.
+    node "$root/scripts/remote/wb.mjs" launch --device "$udid" --host "$WB_ATV_IP"
+else
+    xcrun devicectl device process launch --device "$udid" --terminate-existing "$bundle" >/dev/null
+fi
 sleep 4
 running=$(pids | wc -l | tr -d ' ')
 if [ "$running" != 1 ]; then

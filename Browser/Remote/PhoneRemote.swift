@@ -9,7 +9,9 @@
 //  replaces it.
 //
 //  Testing: `-WBPhoneRemoteSecret <base64url of 32 bytes>` turns the remote on for that launch
-//  with that secret, not stored (scripts/remote/e2e.mjs, docs/testing.md).
+//  with that secret, not stored (scripts/remote/e2e.mjs, docs/testing.md). With it, and only with
+//  it, `-WBAgentAccess YES` also accepts agent access's `ui`, `press` and `key` (`AgentInspector`,
+//  scripts/remote/wb.mjs).
 //
 
 import AVKit
@@ -39,6 +41,8 @@ final class PhoneRemote {
     @ObservationIgnored private var server: RemoteServer?
     @ObservationIgnored private var pairing: RemotePairing
     @ObservationIgnored private let testPairing: RemotePairing?
+    /// Agent access for this launch: needs the test secret, so the Keychain pairing never has it.
+    @ObservationIgnored private let agentAccess: Bool
     @ObservationIgnored private var isInFront = true
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var sent: RemoteState?
@@ -57,6 +61,19 @@ final class PhoneRemote {
             testPairing = nil
         }
         pairing = testPairing ?? PairingKeychain.load() ?? PairingKeychain.makeNew()
+        agentAccess = testPairing != nil && Self.isAgentAccessRequested
+    }
+
+    /// `-WBAgentAccess YES` with a valid `-WBPhoneRemoteSecret`: this launch is for a test agent.
+    static var isAgentAccessRequested: Bool {
+        let arguments = ProcessInfo.processInfo.arguments
+        func value(_ name: String) -> String? {
+            arguments.firstIndex(of: name).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
+        }
+        guard let secret = value("-WBPhoneRemoteSecret"), let bytes = Base64URL.decode(secret),
+            RemotePairing(secret: bytes) != nil
+        else { return false }
+        return ["YES", "1", "true"].contains(value("-WBAgentAccess") ?? "")
     }
 
     /// Called once by the browser; from then on the server follows the setting and the app's state.
@@ -120,9 +137,13 @@ final class PhoneRemote {
 
     private func start() {
         failed = false
-        Diagnostics.log(.remote, testPairing == nil ? "Server starting" : "Server starting with the test secret")
+        Diagnostics.log(
+            .remote,
+            testPairing == nil
+                ? "Server starting"
+                : "Server starting with the test secret\(agentAccess ? " and agent access" : "")")
         let server = RemoteServer(
-            pairing: pairing,
+            pairing: pairing, agentAccess: agentAccess,
             onCommand: { command, client in
                 MainActor.assumeIsolated { PhoneRemote.shared.perform(command, from: client) }
             },
@@ -160,7 +181,8 @@ final class PhoneRemote {
             refreshAddress(port: port)
             Diagnostics.log(.remote, port.map { "Server listening on port \($0)" } ?? "Server could not open a port")
         case .phonesChanged(let count):
-            if count > phones { browser?.toast.show(String(localized: "Phone remote connected")) }
+            // An agent connects for every command; a toast each time would land in its screenshots.
+            if count > phones, !agentAccess { browser?.toast.show(String(localized: "Phone remote connected")) }
             phones = count
             // A new phone needs the whole state at once.
             sent = nil
@@ -228,8 +250,43 @@ final class PhoneRemote {
             control(media, in: browser, client: client)
         case .keepAlive:
             break
+        case .agent(let request):
+            return answer(request, in: browser, client: client)
         }
         schedulePublish()
+    }
+
+    // MARK: Agent access
+
+    /// Answers an agent with what is on screen, after a press or key when it asked for one. The
+    /// answer waits for the screen to settle: 0.8 s after opening Settings, focus still sat on
+    /// the field it passes on the way in (simulator, 2026-11-07).
+    private func answer(_ request: AgentRequest, in browser: BrowserViewController, client: Int) {
+        let reply: (String?, String?, Bool) -> Void = { [weak self] result, error, all in
+            let settle = result == nil ? 0 : 1.5
+            DispatchQueue.main.asyncAfter(deadline: .now() + settle) {
+                guard let self, let browser = self.browser else { return }
+                var message: [String: any Sendable] = [
+                    "t": "ui", "text": AgentInspector.capture(browser).snapshot.text(all: all),
+                ]
+                if let result { message["result"] = result }
+                if let error { message["error"] = error }
+                self.server?.send(message, to: client)
+            }
+        }
+        switch request {
+        case .ui(let all):
+            reply(nil, nil, all)
+        case .press(let target, let index):
+            let pressed = AgentInspector.press(target, index: index, in: browser)
+            reply(pressed.result, pressed.error, false)
+        case .key(let key):
+            if let error = AgentInspector.key(key, in: browser) {
+                reply(nil, error, false)
+            } else {
+                reply("key \(key.rawValue)", nil, false)
+            }
+        }
     }
 
     /// The pointer only moves over a page with nothing presented over it, as with the Siri Remote.
