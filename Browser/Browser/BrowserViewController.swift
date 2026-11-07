@@ -76,6 +76,8 @@ final class BrowserViewController: UIViewController {
     /// The tab whose page shows a video enlarged to fill the screen (a `blob:` source the native
     /// player cannot open). Back puts it back.
     private weak var inPageVideoTab: BrowserTab?
+    /// The shown tab's audio and video, as the system sees them (screen saver, Now Playing).
+    private let mediaCenter = PageMediaCenter()
     /// A Continue Watching video whose page is loading: once it has loaded, its video plays.
     private weak var resumeTab: BrowserTab?
     /// Whether that page has started loading yet.
@@ -265,7 +267,12 @@ final class BrowserViewController: UIViewController {
         ) { [weak self] _ in MainActor.assumeIsolated { self?.applicationDidEnterBackground() } }
         NotificationCenter.default.addObserver(
             forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
-        ) { [weak self] _ in MainActor.assumeIsolated { self?.restoreFocusIfLost() } }
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.restoreFocusIfLost()
+                self?.updateMedia()
+            }
+        }
         NotificationCenter.default.addObserver(
             forName: UserDefaults.sizeLimitExceededNotification, object: nil, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.defaultsPassedSizeLimit() } }
@@ -360,6 +367,7 @@ final class BrowserViewController: UIViewController {
 
     private func applicationDidEnterBackground() {
         cancelGrab()
+        updateMedia()
         tabManager.saveSession()
         library.saveNow()
         // tvOS may empty WebKit's files while the app is away; the Keychain copy is what stays.
@@ -408,6 +416,7 @@ final class BrowserViewController: UIViewController {
             startPageHost?.rootView = makeStartPage(for: tab)
             // A new root view can drop the focused button with it; check once SwiftUI is done.
             DispatchQueue.main.async { [weak self] in self?.restoreFocusIfLost() }
+            updateMedia()
         }
         syncContent()
     }
@@ -1636,12 +1645,14 @@ final class BrowserViewController: UIViewController {
         }
         player.onFinish = { [weak self, weak tab] ending in
             self?.nativePlayer = nil
+            self?.updateMedia()
             if let resumeKey { Self.rememberPosition(ending, forKey: resumeKey, page: pageURL, title: title) }
             guard let tab, let video else { return }
             let rate = PlaybackSpeed.handbackRate(selected: ending.rate, started: source.rate)
             Task { await tab.restoreVideo(video, time: ending.handbackTime, rate: rate, in: frame) }
         }
         nativePlayer = player
+        updateMedia()
         present(player.controller, animated: true) { player.playerDidAppear() }
     }
 
@@ -1777,6 +1788,19 @@ extension BrowserViewController: BrowserTabDelegate {
 
     func tab(_ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo) {
         Task { await startNativePlayback(of: video, in: tab, frame: frame, trigger: .pageFullScreen) }
+    }
+
+    func tabMediaDidChange(_ tab: BrowserTab) {
+        guard tab === currentTab else { return }
+        updateMedia()
+    }
+
+    /// Tells the system about the shown tab's media: whether the screen may sleep, and what Now
+    /// Playing shows (`PageMediaCenter`).
+    func updateMedia() {
+        mediaCenter.update(
+            tab: currentTab, isAppActive: UIApplication.shared.applicationState == .active,
+            isNativePlayerShown: nativePlayer != nil)
     }
 
     func tab(_ tab: BrowserTab, showsNotice message: String) {

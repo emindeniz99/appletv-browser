@@ -24,6 +24,8 @@ protocol BrowserTabDelegate: AnyObject {
     func tab(_ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo)
     /// Something the user should know about the tab's page, for a toast.
     func tab(_ tab: BrowserTab, showsNotice message: String)
+    /// The page's audio or video started, stopped or moved (`media`).
+    func tabMediaDidChange(_ tab: BrowserTab)
 }
 
 @Observable
@@ -76,6 +78,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// HTTPS first: the http address to try when the https load of a host typed without a scheme
     /// cannot connect (`URLResolver.resolve`). Kept until that load commits or the user goes on.
     @ObservationIgnored private var httpFallback: URL?
+    /// What the page's audio and video are doing, from the media state script, in memory only.
+    @ObservationIgnored private(set) var media = PageMediaSession()
+    /// The frame each media report came from, by its document token, to send commands back.
+    @ObservationIgnored private var mediaFrames: [String: WebKitFrameInfo] = [:]
 
     @ObservationIgnored private let settings = BrowserSettings.shared
     @ObservationIgnored private let library = LibraryStore.shared
@@ -163,6 +169,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         webView = nil
         pendingURL = current
         resetProgress()
+        media.clear()
+        mediaFrames = [:]
     }
 
     /// Releases the engine to free memory (tab stays restorable). The thumbnail taken when the
@@ -178,7 +186,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// The scripts every page gets in WebKit's client world: the stream capture, and the cookie
     /// banner script when the app has it.
     private static let clientScripts: [BrowserWebView.ClientScript] =
-        [BrowserWebView.ClientScript(source: PageScripts.streamCapture, messageName: PageScripts.streamBridgeName)]
+        [
+            BrowserWebView.ClientScript(source: PageScripts.streamCapture, messageName: PageScripts.streamBridgeName),
+            BrowserWebView.ClientScript(source: PageScripts.mediaState, messageName: PageScripts.mediaBridgeName),
+        ]
         + (CookieBanners.script.map {
             [BrowserWebView.ClientScript(source: $0, messageName: CookieBanners.messageName)]
         }
@@ -625,6 +636,15 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             streams.record(message: body, frameHost: frame.securityOrigin.host, at: Date())
         case CookieBanners.messageName:
             CookieBanners.handle(body, from: frame, in: webView, page: webView.url ?? url)
+        case PageScripts.mediaBridgeName:
+            guard let report = PageMediaReport(body: body) else { return }
+            if report.event == "unload" {
+                mediaFrames[report.frame] = nil
+            } else {
+                mediaFrames[report.frame] = frame
+            }
+            media.record(report, at: Date())
+            delegate?.tabMediaDidChange(self)
         default:
             break
         }
@@ -633,6 +653,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// A new document: what the old one loaded no longer belongs to the tab.
     func webViewDidCommitLoad(_ webView: BrowserWebView) {
         httpFallback = nil
+        media.clear()
+        mediaFrames = [:]
+        delegate?.tabMediaDidChange(self)
         streams.clear()
     }
 
