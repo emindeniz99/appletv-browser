@@ -77,6 +77,7 @@ def index(handler, query):
             ("/fullscreen", "Custom players whose button and double click call requestFullscreen on a container"),
             ("/multi-video", "Several videos: a large paused one, a muted looping preview, a smaller one with a control bar"),
             ("/lazy-video?kind=overlay", "A video that gets its source only from its play overlay (?kind=preload: on play)"),
+            ("/site-captions", "A player that draws its own captions: its captions button is on, no track shows"),
             ("/stream", "A blob: video filled after loading an HLS master and variant (stream capture; ?frame=1 in another origin's frame)"),
             ("/signin", "Sign-in form with position: fixed fields (30-day cookie)"),
             ("/signin-race", "Sign-in form whose page starts a slow load to another host"),
@@ -355,6 +356,21 @@ def lazy_video(handler, query):
             "<code>lazy=overlay-clicked</code>, then <code>/test.mp4?lazy=overlay</code>).</p>"
         )
     return page("Video without a source until played", body)
+
+
+@route("/site-captions")
+def site_captions(handler, query):
+    # A player that hides the video's text track and would draw the cues itself; only its captions
+    # button (class subtitles-button--enabled) says captions are on. ?button=off leaves the class
+    # out, which shows whether the system's own captions setting is on.
+    state = "" if query.get("button", [""])[0] == "off" else " subtitles-button--enabled"
+    return page(
+        "Captions the site draws",
+        "<video id=v playsinline controls width=640 src=\"/test.mp4?captions=site\">"
+        "<track kind=subtitles label=English srclang=en src=/test.vtt></video>"
+        f'<div><button class="player-subtitles-button{state}">CC</button></div>'
+        "<p>Expect: Play Video shows \"First subtitle line\" from 1 s, with the system's captions setting off.</p>",
+    )
 
 
 @route("/stream")

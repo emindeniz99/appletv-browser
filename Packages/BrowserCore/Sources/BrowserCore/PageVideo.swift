@@ -30,10 +30,21 @@ public struct PageVideo: Decodable, Equatable, Sendable {
     public var tracks: [PageTextTrack]
     /// The `preload` attribute as the element reports it: "none", "metadata", "auto" or "".
     public var preload: String
+    /// The page's own captions button shows captions as on (`pageCaptionsSelector`): a player
+    /// that hides the video's text tracks and draws the cues itself.
+    public var pageCaptionsOn: Bool
+
+    /// What marks a player's captions as on when the player draws them itself: a captions
+    /// button whose class says so, or YouTube's pressed subtitles button. After Nebula's
+    /// BrowserWebView.m.
+    public static let pageCaptionsSelector =
+        #"[class*="subtitles-button--enabled"],[class*="subtitles--on"],[class*="subtitles-on"],"#
+        + #"[class*="captions-on"],.ytp-subtitles-button[aria-pressed="true"]"#
 
     public init(
         id: String, src: String, sources: [String] = [], time: Double = 0, duration: Double? = nil,
-        paused: Bool = true, rate: Double = 1, title: String = "", tracks: [PageTextTrack] = [], preload: String = ""
+        paused: Bool = true, rate: Double = 1, title: String = "", tracks: [PageTextTrack] = [], preload: String = "",
+        pageCaptionsOn: Bool = false
     ) {
         self.id = id
         self.src = src
@@ -45,6 +56,7 @@ public struct PageVideo: Decodable, Equatable, Sendable {
         self.title = title
         self.tracks = tracks
         self.preload = preload
+        self.pageCaptionsOn = pageCaptionsOn
     }
 
     public init(from decoder: any Decoder) throws {
@@ -62,10 +74,11 @@ public struct PageVideo: Decodable, Equatable, Sendable {
         title = try container.decodeIfPresent(String.self, forKey: .title) ?? ""
         tracks = try container.decodeIfPresent([PageTextTrack].self, forKey: .tracks) ?? []
         preload = try container.decodeIfPresent(String.self, forKey: .preload) ?? ""
+        pageCaptionsOn = try container.decodeIfPresent(Bool.self, forKey: .pageCaptionsOn) ?? false
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, src, sources, time, duration, paused, rate, title, tracks, preload
+        case id, src, sources, time, duration, paused, rate, title, tracks, preload, pageCaptionsOn
     }
 
     /// The first source AVPlayer can open. Only http(s) URLs qualify: a `blob:` source is a
@@ -117,13 +130,15 @@ public struct PageVideo: Decodable, Equatable, Sendable {
     }
 
     /// The subtitle track the native player starts with (an index into `subtitleTracks`), or nil
-    /// for off. A track the page shows always wins. Otherwise, with the system's "Closed Captions
+    /// for off. A track the page shows always wins. Then a player that draws its own captions and
+    /// shows them as on (`pageCaptionsOn`) starts with the first track. Otherwise, with the system's "Closed Captions
     /// and SDH" on (`captionsAlwaysOn`), a track starts on anyway: the first in one of the user's
     /// caption languages (`preferredLanguages`, matched on the language alone, so "en" takes
     /// "en-GB"), else the page's default track (`<track default>`), else the first.
     public func startingSubtitleIndex(captionsAlwaysOn: Bool, preferredLanguages: [String]) -> Int? {
         if let showing = initialSubtitleIndex { return showing }
         let tracks = subtitleTracks
+        if pageCaptionsOn, !tracks.isEmpty { return 0 }
         guard captionsAlwaysOn, !tracks.isEmpty else { return nil }
         func base(_ code: String) -> String {
             String(code.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first ?? "")

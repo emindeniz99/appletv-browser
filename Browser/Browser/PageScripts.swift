@@ -108,7 +108,8 @@ enum PageScripts {
             for (var i = 0; i < list.length; i++) { if (list[i].src) { sources.push(list[i].src); } }
             return {id: idOf(v), src: v.currentSrc || v.src || '', sources: sources, time: v.currentTime || 0,
                     duration: isFinite(v.duration) ? v.duration : -1, paused: v.paused || v.ended, rate: v.playbackRate || 1,
-                    title: document.title || '', tracks: tracks(v), preload: v.preload || ''};
+                    title: document.title || '', tracks: tracks(v), preload: v.preload || '',
+                    pageCaptionsOn: !!document.querySelector(\#(JavaScript.stringLiteral(PageVideo.pageCaptionsSelector)))};
           }
           // Enlarged elements of this document (the in-page full screen), with their old style.
           var enlarged = [], savedOverflow = null;

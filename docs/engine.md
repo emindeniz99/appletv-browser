@@ -611,6 +611,14 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   explains) lifts it for 5 s too (`SubtitleLift`): in the simulator the
   short progress bar AVKit shows when a finished video plays again came
   without the transport-bar callback.
+- A player that hides the video's tracks and draws the cues itself shows
+  that captions are on only on its own button. When no track shows and the
+  page has a captions button marked on (`PageVideo.pageCaptionsSelector`:
+  a class containing `subtitles-button--enabled`, `subtitles--on`,
+  `subtitles-on` or `captions-on`, or `.ytp-subtitles-button[aria-pressed=true]`,
+  after Nebula), the player starts with the first subtitle track. On the
+  TV, `/site-captions` started with "First subtitle line" and
+  `/site-captions?button=off` without it, with the system setting off.
 - With the system's Closed Captions and SDH on
   (`MACaptionAppearanceGetDisplayType` is `.alwaysOn`), a page video starts
   with a subtitle track on even when the page shows none: the first in one

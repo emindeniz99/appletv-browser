@@ -242,3 +242,53 @@ import Testing
         #expect(try JSONDecoder().decode(PageVideo.self, from: Data(#"{"id":"1"}"#.utf8)).preload == "")
     }
 }
+
+/// Players that draw captions themselves hide the video's text tracks, so no track shows; their
+/// captions button is the only sign the user turned captions on, and the native player should
+/// keep them on.
+@Suite struct PageCaptionsTests {
+    private let tracks = [
+        PageTextTrack(kind: "subtitles", label: "English", language: "en", src: "https://e.com/en.vtt"),
+        PageTextTrack(kind: "subtitles", label: "Türkçe", language: "tr", src: "https://e.com/tr.vtt"),
+    ]
+
+    @Test("Captions on in the page's own button start the first track, with the system setting off")
+    func pageButtonOn() {
+        let video = PageVideo(id: "1", src: "https://e.com/a.mp4", tracks: tracks, pageCaptionsOn: true)
+        #expect(video.startingSubtitleIndex(captionsAlwaysOn: false, preferredLanguages: []) == 0)
+    }
+
+    @Test("A track the page shows still wins over the button")
+    func showingWins() {
+        var shown = tracks
+        shown[1].showing = true
+        let video = PageVideo(id: "1", src: "https://e.com/a.mp4", tracks: shown, pageCaptionsOn: true)
+        #expect(video.startingSubtitleIndex(captionsAlwaysOn: false, preferredLanguages: []) == 1)
+    }
+
+    @Test("Button off, or no tracks to show: subtitles stay off")
+    func offOrNothing() {
+        #expect(
+            PageVideo(id: "1", src: "https://e.com/a.mp4", tracks: tracks)
+                .startingSubtitleIndex(captionsAlwaysOn: false, preferredLanguages: []) == nil)
+        #expect(
+            PageVideo(id: "1", src: "https://e.com/a.mp4", pageCaptionsOn: true)
+                .startingSubtitleIndex(captionsAlwaysOn: false, preferredLanguages: []) == nil)
+    }
+
+    @Test("The page's answer is read from its JSON, and missing means off")
+    func decodes() throws {
+        let on = try JSONDecoder().decode(PageVideo.self, from: Data(#"{"id":"1","pageCaptionsOn":true}"#.utf8))
+        #expect(on.pageCaptionsOn)
+        #expect(try !JSONDecoder().decode(PageVideo.self, from: Data(#"{"id":"1"}"#.utf8)).pageCaptionsOn)
+    }
+
+    @Test("The selector names the usual captions-on classes and YouTube's pressed button")
+    func selector() {
+        for part in [
+            "subtitles-button--enabled", "captions-on", "subtitles-on", #".ytp-subtitles-button[aria-pressed="true"]"#,
+        ] {
+            #expect(PageVideo.pageCaptionsSelector.contains(part))
+        }
+    }
+}
