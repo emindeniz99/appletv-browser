@@ -1035,6 +1035,16 @@ final class BrowserViewController: UIViewController {
             scrollPage(to: .top)
         case .scrollToBottom:
             scrollPage(to: .bottom)
+        case .showQRCode:
+            // Allowed in a private tab too: the code holds only the address already on screen.
+            guard let address = PageQRCode.payload(for: tab.url), let code = PageQRCode.image(for: address) else {
+                toast.show(String(localized: "This page has no address to share"))
+                return
+            }
+            presentPanel(
+                PageQRCodeView(
+                    address: address, code: code, isPrivate: tab.isPrivate,
+                    dismiss: { [weak self] in self?.dismiss(animated: true) }))
         case .sendEnter:
             Task {
                 switch await tab.evaluateIsolated(PageScripts.sendEnter) {

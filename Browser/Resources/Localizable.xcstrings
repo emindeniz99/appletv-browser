@@ -1078,6 +1078,16 @@
         }
       }
     },
+    "Open on Your Phone" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefonunuzda Açın"
+          }
+        }
+      }
+    },
     "Open the menu: address bar, tabs, favorites & tools" : {
       "localizations" : {
         "tr" : {
@@ -1168,6 +1178,16 @@
         }
       }
     },
+    "Point your phone's camera at the code." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefonunuzun kamerasını koda tutun."
+          }
+        }
+      }
+    },
     "Press Play/Pause on any page and choose Favorite to save it here." : {
       "localizations" : {
         "tr" : {
@@ -1244,6 +1264,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "İmleci bir kenara iterek o yöne kaydırır"
+          }
+        }
+      }
+    },
+    "QR code of %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ için QR kodu"
           }
         }
       }
@@ -1586,6 +1616,16 @@
         }
       }
     },
+    "Show QR Code" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR Kodu Göster"
+          }
+        }
+      }
+    },
     "Show on Start Page" : {
       "localizations" : {
         "tr" : {
@@ -1824,6 +1864,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu Hafta"
+          }
+        }
+      }
+    },
+    "This page has no address to share" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sayfanın paylaşılacak bir adresi yok"
           }
         }
       }

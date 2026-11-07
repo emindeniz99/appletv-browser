@@ -35,6 +35,7 @@ WebKit ships them; we have not measured what they send on tvOS.
 | Site icons | `Caches/Favicons`, one PNG per site, hashed file names, at most 200 | Clear Cookies & Website Data |
 | Bookmarks, settings, per-site zoom, the selected tab and the 20 opened most recently (address and title) | `UserDefaults`, kept to a 400 KB budget ([`storage.md`](storage.md#userdefaults-budget)) | Per-site zoom: Clear History and Reset Everything, which keep bookmarks |
 | History (no count limit) and every saved normal tab | the store in `Caches/Store`, which tvOS may empty ([`storage.md`](storage.md#the-store-in-caches)) | History: Clear History (Settings or the History panel) and Reset Everything. Saved tabs: closing them |
+| Where the native player stopped in each video of normal tabs, the newest 500 | the store in `Caches/Store` | Clear History and Reset Everything; watching a video to the end |
 | Recently Closed (normal tabs only) | memory, for this session | Clear History, Reset Everything, quitting the app |
 | Top Shelf tiles | the app group folder (unused until Top Shelf has an App ID) | removing the favourite |
 
@@ -60,8 +61,10 @@ turns purple), the menu header, its start page and its card.
   carries between them. When the last private tab closes, the app drops the
   store and the next private tab starts empty. If WebKit cannot give a
   non-persistent store, the tab shows a message and loads nothing.
-- A private tab writes no history, per-site zoom or site icon, never enters
-  Recently Closed, and is left out of the saved session.
+- A private tab writes no history, per-site zoom, site icon or video
+  position, never enters Recently Closed, and is left out of the saved
+  session. A video in a private tab never resumes from a position a normal
+  tab saved.
 - It sends no suggestions and fetches no icons.
 - When the app stops being active (the app switcher, the TV's Home
   button) with a private tab on screen, a plain black view covers the
@@ -73,6 +76,13 @@ turns purple), the menu header, its start page and its card.
 
 Bookmarking a page from a private tab is your explicit choice: the bookmark
 behaves like any other, Top Shelf included.
+
+Show QR Code works in a private tab too (decided 2026-11-07). The code holds
+only the address already on screen, it is drawn on the TV and nothing is
+sent or kept; the panel carries the Private pill. Hiding it would not hide
+the address, which the menu shows anyway. The start page and addresses that
+are not http(s) have no code, and an address longer than a QR code holds
+(2,331 bytes at correction level M) gets a toast instead.
 
 The old global Private Browsing setting is gone. A TV that had it on opens
 its first tab as a private one after the update, once.

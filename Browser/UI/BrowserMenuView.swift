@@ -10,7 +10,7 @@ import SwiftUI
 
 enum BrowserAction {
     case back, forward, reload, stop, home, search, newTab, closeTab, reopenTab, tabs
-    case find, toggleDarkPages, scrollToTop, scrollToBottom
+    case find, toggleDarkPages, scrollToTop, scrollToBottom, showQRCode
     case toggleBookmark, bookmarks, history, settings
     case reader, playVideo, sendEnter, zoomIn, zoomOut, zoomReset
     case toggleMode, toggleDesktop, newPrivateTab, controls
@@ -217,6 +217,10 @@ struct BrowserMenuView: View {
                     title: state.userAgent == .desktop ? "Mobile Site" : "Desktop Site",
                     systemImage: state.userAgent == .desktop ? "ipad" : "desktopcomputer"
                 ) { onAction(.toggleDesktop) }),
+            AnyView(
+                ChromeButton(
+                    title: "Show QR Code", systemImage: "qrcode", isEnabled: PageQRCode.payload(for: state.url) != nil
+                ) { onAction(.showQRCode) }),
             AnyView(ChromeButton(title: "Controls", systemImage: "appletvremote.gen4.fill") { onAction(.controls) }),
             AnyView(ChromeButton(title: "Settings", systemImage: "gearshape.fill") { onAction(.settings) }),
         ]
