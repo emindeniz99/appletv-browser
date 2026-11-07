@@ -23,6 +23,42 @@ import Testing
         #expect(PlaybackResume.key(pageURL: nil, videoURL: video) == nil)
     }
 
+    @Test("A source signed afresh on every visit, or served from another host of its CDN, is the same video")
+    func keySurvivesSignedAndRotatingSources() {
+        let watch = URL(string: "https://m.youtube.com/watch?v=aqz-KE-bpKQ")!
+        let first = URL(
+            string: "https://rr3---sn-4g5e6nzz.googlevideo.com/videoplayback?expire=1762500000&id=o-AB&itag=18&sig=AAA")!
+        let later = URL(
+            string: "https://rr5---sn-hgn7yn7l.googlevideo.com/videoplayback?expire=1762590000&id=o-CD&itag=18&sig=BBB")!
+        #expect(
+            PlaybackResume.key(pageURL: watch, videoURL: first) == PlaybackResume.key(pageURL: watch, videoURL: later))
+        let signed = URL(string: "https://cdn.example.com/v/42/master.m3u8?token=abc&expires=1")!
+        let resigned = URL(string: "https://cdn.example.com/v/42/master.m3u8?token=xyz&expires=2")!
+        #expect(
+            PlaybackResume.key(pageURL: page, videoURL: signed) == PlaybackResume.key(pageURL: page, videoURL: resigned)
+        )
+    }
+
+    @Test("Every YouTube video plays /videoplayback, but each watch page keeps its own position")
+    func keyKeepsYouTubeVideosApart() {
+        let file = URL(string: "https://rr3---sn-4g5e6nzz.googlevideo.com/videoplayback?itag=18")!
+        let one = PlaybackResume.key(pageURL: URL(string: "https://m.youtube.com/watch?v=aqz-KE-bpKQ")!, videoURL: file)
+        let other = PlaybackResume.key(
+            pageURL: URL(string: "https://m.youtube.com/watch?v=dQw4w9WgXcQ")!, videoURL: file)
+        #expect(one != other)
+    }
+
+    @Test("The same path on another site, or another path on the same CDN, is another video")
+    func keyKeepsSitesAndPathsApart() {
+        let here = URL(string: "https://cdn.example.com/v/42.mp4")!
+        #expect(
+            PlaybackResume.key(pageURL: page, videoURL: here)
+                != PlaybackResume.key(pageURL: page, videoURL: URL(string: "https://cdn.other.net/v/42.mp4")!))
+        #expect(
+            PlaybackResume.key(pageURL: page, videoURL: here)
+                != PlaybackResume.key(pageURL: page, videoURL: URL(string: "https://cdn2.example.com/v/43.mp4")!))
+    }
+
     @Test("Closing midway saves the position; near the end, at the start or on a live stream it forgets it")
     func closingDecides() {
         #expect(PlaybackResume.closing(time: 600, duration: 1_200) == .save(600))

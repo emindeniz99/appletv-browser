@@ -18,12 +18,26 @@ public enum PlaybackResume {
     /// past it did not open "from the start".
     public static let minimumPosition: Double = 5
 
-    /// The key of one video on one page: the page address as history compares it, and the
-    /// video's source exactly, both without a fragment (a media fragment like `#t=30` only
-    /// moves the start). Nil without a page address.
+    /// The key of one video on one page: the page address as history compares it (without a
+    /// fragment), and the video's source as it stays from one visit to the next
+    /// (`sourceIdentity`). Nil without a page address.
+    ///
+    /// The page address keeps its query, so YouTube's watch pages (`?v=…`) stay apart although
+    /// every one of their files is `/videoplayback` on googlevideo.com. Two videos on one page
+    /// whose sources differ only in the query share a position.
     public static func key(pageURL: URL?, videoURL: URL) -> String? {
         guard let pageURL else { return nil }
-        return "\(withoutFragment(pageURL).normalizedForComparison)\n\(withoutFragment(videoURL).absoluteString)"
+        return "\(withoutFragment(pageURL).normalizedForComparison)\n\(sourceIdentity(videoURL))"
+    }
+
+    /// A video source without what changes on every visit: the query (signed tokens, expiry
+    /// times), the fragment (a media fragment like `#t=30` only moves the start), the port and
+    /// the host within its site (googlevideo.com serves from rotating `rr3---sn-….googlevideo.com`
+    /// hosts). What stays is the site (`MediaRequest.site(of:)`) and the path.
+    static func sourceIdentity(_ url: URL) -> String {
+        let site = url.host().map { MediaRequest.site(of: $0) } ?? ""
+        let path = url.path(percentEncoded: true)
+        return site + (path.isEmpty ? "/" : path)
     }
 
     /// What to do with the saved position when the player closes at `time` of `duration`.
