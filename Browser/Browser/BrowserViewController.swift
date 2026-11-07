@@ -479,7 +479,15 @@ final class BrowserViewController: UIViewController {
             view.insertSubview(host.view, aboveSubview: surface)
             host.didMove(toParent: self)
             host.view.alpha = 0
-            UIView.animate(withDuration: 0.25) { host.view.alpha = 1 }
+            // The focus engine skips a fully transparent view, so the update at the end of this
+            // method finds nothing to focus while the page is fading in (seen on the TV after
+            // Home in the menu: nothing focused, no press moved). Ask again once it is visible.
+            UIView.animate(
+                withDuration: 0.25, animations: { host.view.alpha = 1 },
+                completion: { [weak self] _ in
+                    self?.setNeedsFocusUpdate()
+                    self?.updateFocusIfNeeded()
+                })
             startPageHost = host
             cursor.isHidden = true
             hud.alpha = 0
