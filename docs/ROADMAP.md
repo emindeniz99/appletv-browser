@@ -392,7 +392,14 @@ Apple TV and pushed before the next starts.
 9. **Design pass.** Review every screen against the tvOS guidelines:
    focus states (the start page's search field is too faint), Liquid
    Glass from system components only, motion and spacing.
-10. **Comparison.** An agent compares the app with every other
+10. **Ultrawide output.** On the owner's 3440 x 1440 monitor some sites
+    did not fill the screen and left empty bands at the edges. With the
+    TV switched back from the 1080p development format to the monitor's
+    native format, find out why (web view and safe-area sizing, overscan,
+    the page's viewport width, the native player's video gravity) and make
+    pages and video use the whole width. Screenshots crop on that format,
+    so compare against what the owner sees.
+11. **Comparison.** An agent compares the app with every other
     implementation in [`SOURCES.md`](SOURCES.md) (strengths, gaps, new
     repositories and commits), and the owner picks the next round from it.
 
