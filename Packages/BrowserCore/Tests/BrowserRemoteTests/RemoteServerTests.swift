@@ -154,9 +154,15 @@ private final class Received: Sendable {
     }
 
     private func waitFor(_ received: Received, count: Int) async -> [RemoteCommand] {
+        await waitFor(received) { $0.count >= count }
+    }
+
+    /// Waits until the commands received so far satisfy `done`, or 3 s. The bytes can arrive in
+    /// any number of TCP reads, so how many hops (and so how many summed moves) is not fixed.
+    private func waitFor(_ received: Received, until done: ([RemoteCommand]) -> Bool) async -> [RemoteCommand] {
         for _ in 0..<300 {
             let commands = received.commands.withLock { $0 }
-            if commands.count >= count { return commands }
+            if done(commands) { return commands }
             try? await Task.sleep(for: .milliseconds(10))
         }
         return received.commands.withLock { $0 }
@@ -221,7 +227,7 @@ private final class Received: Sendable {
         bytes += click
         bytes += frame(["t": "open", "text": "example.com", "newTab": true], challenge: challenge, counter: 12)
         client.send(bytes)
-        let commands = await waitFor(received, count: 3)
+        let commands = await waitFor(received) { $0.last == .open(text: "example.com", newTab: true) }
         var moved = (0.0, 0.0)
         for case .move(let dx, let dy) in commands { moved = (moved.0 + dx, moved.1 + dy) }
         #expect(moved == (15, -10), "every move arrives, summed")
@@ -231,7 +237,7 @@ private final class Received: Sendable {
         // The click again, byte for byte: refused, and the connection stays open.
         client.send(click)
         client.send(frame(["t": "d"], challenge: challenge, counter: 13))
-        let after = await waitFor(received, count: commands.count + 1)
+        let after = await waitFor(received) { $0.last == .doubleClick }
         #expect(Array(after.dropFirst(commands.count)) == [.doubleClick])
         #expect(received.events.withLock { $0 }.contains(.refused("message refused: replay")))
     }
