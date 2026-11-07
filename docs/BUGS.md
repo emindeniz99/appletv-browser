@@ -7,6 +7,16 @@ entry with the commit that fixed it. Planned features live in
 
 ## Open
 
+### kur.doviz.com's page process ends every minute or two (2026-11-07)
+
+The diagnostics log shows `Web content process ended on
+https://kur.doviz.com/serbest-piyasa/amerikan-dolari; reloading` three
+times between 16:03 and 16:06 UTC, while the owner was on the page; the app
+reloaded it each time. That was G's build at `03da5f5`. Not traced yet:
+check whether it repeats on main, then whether WebKit's process was killed
+for memory (the live chart and its ads) or crashed, and whether the
+reload loses the user's place.
+
 ### Typing from the iPhone keyboard loses characters (2026-11-07, reopened)
 
 **Reopened 2026-11-07 evening, then found to be the wrong build.** The
