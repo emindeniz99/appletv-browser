@@ -86,7 +86,7 @@ for pid in $(pids); do
     xcrun devicectl device process terminate --device "$udid" --pid "$pid" >/dev/null 2>&1 || true
 done
 xcrun devicectl device install app --device "$udid" "$app" >/dev/null
-"$root/scripts/device/crashes.sh" --mark-install "$app"
+"$root/scripts/device/crashes.sh" --mark-install "$app" || echo "warning: could not record the build for crash reports" >&2
 if [ "$agent" = 1 ]; then
     # wb.mjs makes the secret, launches with it and writes the connection file; nothing prints it.
     node "$root/scripts/remote/wb.mjs" launch --device "$udid" --host "$WB_ATV_IP"
