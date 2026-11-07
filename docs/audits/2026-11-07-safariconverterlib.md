@@ -1,0 +1,150 @@
+# Audit: SafariConverterLib and its dependencies, 2026-11-07
+
+Read before linking AdGuard's converter into the app (owner's option A) and
+before using its filter engine for the advanced rules. Every line in scope
+was read. The question was what the code does besides text processing:
+network, files, processes, dynamic loading, unsafe pointers, and crashes or
+hangs that a filter list from the internet could trigger.
+
+| Package | Revision | Licence | Lines read | Verdict |
+| --- | --- | --- | --- | --- |
+| [AdguardTeam/SafariConverterLib](https://github.com/AdguardTeam/SafariConverterLib), targets `ContentBlockerConverter` and `FilterEngine`, the `GenerateVersion` plugin and `Package.swift` | `1cfdcaf` (v4.3.1) | GPL-3.0 | 5,582 + 2,982 + 111 + 78 | Pass, with three crashes that we filter out before they reach it (below) |
+| [gumob/PunycodeSwift](https://github.com/gumob/PunycodeSwift) | `30a462b` (3.0.0) | MIT | 386 | Pass with notes |
+| [ameshkov/swift-psl](https://github.com/ameshkov/swift-psl) | `c370fb7` (v1.1.193) | MIT; its data is from the Public Suffix List, MPL-2.0 | 892 | Pass |
+| [@adguard/scriptlets](https://www.npmjs.com/package/@adguard/scriptlets) `dist/scriptlets.corelibs.json` | 2.5.1 | GPL-3.0 | read for network and `eval` use | Pass, one scriptlet left out |
+| [@adguard/extended-css](https://www.npmjs.com/package/@adguard/extended-css) `dist/extended-css.min.js` | 2.3.0 | GPL-3.0 | read for network and `eval` use | Pass |
+
+Not linked and not in scope: SafariConverterLib's `CommandLineWrapper` (read
+only to reproduce its options), `FileLockTester`, its tests, and
+swift-argument-parser, which SwiftPM resolves because the package lists it
+but which no linked target uses.
+
+## What each one does
+
+- **ContentBlockerConverter** turns Adblock Plus, uBlock Origin and AdGuard
+  rules into WebKit content rule list JSON, and returns the rules WebKit
+  cannot express ("advanced rules": scriptlets, extended CSS, CSS
+  injection, raw JavaScript) as text. Pure text processing. It uses
+  PunycodeSwift for internationalised domains and swift-psl for
+  `example.*` domains.
+- **FilterEngine** builds an index over the advanced rules and returns the
+  ones that apply to a page URL. It writes the rules to a binary file and
+  reads them back from it lazily (`FilterRuleStorage`), so it needs a
+  writable folder. `WebExtension` wraps it with a lock file and a meta file
+  for sharing between an app and a Safari extension; we do not use that
+  layer.
+- **GenerateVersion** (build plugin, runs on the Mac at build time) reads
+  `CHANGELOG.md` and `Extension/package.json` and writes one Swift file with
+  the version. It runs `/usr/bin/true` and nothing else.
+- **PunycodeSwift** is arithmetic on strings.
+- **swift-psl** answers "what is the registrable domain of this host" from
+  three binary tries built from the Public Suffix List. Between v1.1.43 (the
+  converter's own `Package.resolved`) and v1.1.193 only the three data files
+  and `version.txt` changed.
+
+## Nothing found
+
+No network access, no process spawning, no `dlopen`/`dlsym`, no
+`@_silgen_name`, no Objective-C runtime calls except
+`NSClassFromString("XCTest")` in `Logger.swift:7`, used only to decide
+whether to log in DEBUG builds. No `fatalError` in the converter or the
+engine; `try!` only on four constant regular expressions.
+
+## Findings
+
+Three crash a release build, and the lists come from the internet, so each
+one is handled before the text reaches the library:
+
+1. `Rules/CosmeticRule.swift:303`: `utf8.index(start, offsetBy: 2)` runs
+   before the length check on line 308. A cosmetic rule whose domain part is
+   just `[` (`[##.x`) traps. Confirmed: the same call on `"["` exits with
+   SIGTRAP in an `-O` build. **Handled:** `ConverterInput` drops every line
+   that starts with `[` but not `[$` (no rule in the lists we use does).
+2. `Rules/ScriptletParser.swift:31-32`: content exactly `//scriptlet(` makes
+   the range `12..<11`, which traps; `try?` at `WebExtension.swift:495` does
+   not catch a trap. Confirmed the same way. **Handled:** the app does not use
+   `WebExtension`'s lookup; it parses scriptlets itself only when the content
+   is longer than the prefix and ends with `)`, and drops such lines before
+   conversion.
+3. `Utils/ByteArrayTrie.swift:156` (and `TrieNode`'s deinit) recurse once per
+   character of a domain or shortcut. A rule with a very long one can overflow
+   a 512 KB thread stack. **Handled:** lines over 32 KB are dropped (the
+   longest in the lists today is 17.5 KB), and conversion and engine builds
+   run on a thread of their own with a 64 MB stack.
+
+Notes, not handled in code:
+
+4. `ByteArrayTrie.swift:173`: `UInt16(payload.count)` traps when 65,536 or
+   more rules share one key. No real list comes close.
+5. `FilterRuleStorage.swift:215`: one string over 65,535 bytes makes the whole
+   engine build throw. The 32 KB line cap keeps us under it.
+6. `FilterEngine.swift:341-371`: `/regex/` and `$path` patterns run through
+   `NSRegularExpression` on every lookup with no time limit. A
+   catastrophic pattern from a list would stall the lookup, which runs once
+   per main-frame navigation. The app logs the lookup time.
+7. `FilterEngine.swift:379-381`: `RegexCache` is a static dictionary with no
+   lock. The app uses the engine from the main actor only.
+8. `FileLock` races and busy-waits (`WebExtension.swift:76-77`,
+   `FileLock.swift:127-133`); not used by the app.
+9. The engine's binary files are read with `UnsafeRawBufferPointer`, which is
+   bounds-checked only in debug builds. A truncated file means out-of-bounds
+   reads. The app keeps the SHA-256 of what it wrote and rebuilds instead of
+   reading a file that does not match.
+10. `FileHandle`'s legacy `write`/`seek`/`readData` raise Objective-C
+    exceptions on I/O errors (a full disk), which Swift cannot catch
+    (`FilterRuleStorage.swift:195-227`). Accepted; the rules file is a few MB.
+11. PunycodeSwift `Punycode.swift:173-212` loops forever on a label with
+    `\r\n` and a non-ASCII character, because it counts `Character`s and
+    `"\r\n"` is one. Lines are split on every newline before conversion, so
+    no `\r` reaches it. Its decoder can overflow, but nothing calls it.
+12. `#%#` rules are raw JavaScript from the list. The app does not run them:
+    only scriptlets (code from the vetted library, with the list giving only
+    arguments), CSS and extended CSS.
+13. `SafariVersion.autodetect()` returns Safari 13 on tvOS, and
+    `convertArray` defaults to it. The app always passes `SafariVersion(26)`,
+    as the build does.
+14. `Compiler.swift:249` iterates a dictionary, so the order of some CSS
+    entries changes between runs (Swift randomises hashing per process). The
+    rules are the same; the bytes, and so the digest, can differ. The app
+    converts only when a list changed, so the cost is an extra compile then;
+    comparisons between the build's output and the app's are made on the
+    parsed rules, not the bytes.
+
+## The binary data in swift-psl
+
+`ResourceBuilder` (in the same package) builds the three `.bin` files from a
+`public_suffix_list.dat` given as an argument; it downloads nothing. Built
+from publicsuffix/list at `94ec5df7` (2026-11-06 09:01:36 UTC, matching
+`version.txt`), its output is byte-identical to the shipped files:
+
+| File | SHA-256 |
+| --- | --- |
+| `common.bin` | `1dadcde6b43d7b5e34dd6df8dcbce287fed117991c2e1c75f66f35b83c23d90f` |
+| `negated.bin` | `7bbb0cd0f4bbbf48567726988596e29d740a9575827bb26be1e86c1d6e2298cc` |
+| `asterisk.bin` | `8c6b7e88d87ed68d79130991e5268c70679b79e23b21074969ad94fbd37f6621` |
+
+swift-psl publishes a release a day with new data; SafariConverterLib allows
+any 1.x, so the pin is exact.
+
+## The two JavaScript libraries
+
+Both come from the npm registry, and each tarball matched the registry's
+`dist.integrity`:
+
+| Package | Tarball SHA-256 | File committed |
+| --- | --- | --- |
+| `@adguard/scriptlets` 2.5.1 | `347c98bb6557e982ab2a4427a620446727b850dd286e1f98b7b27d7afd0ba12f` | `dist/scriptlets.corelibs.json` (101 scriptlets as function source) |
+| `@adguard/extended-css` 2.3.0 | `af78bc7d5f501b76487c9ed9e35e5a8b8234414bf31d3dc213e666a9a7956d9d` | `dist/extended-css.min.js` |
+
+- **Scriptlets.** Searched each scriptlet's source for `fetch(`,
+  `XMLHttpRequest`, `sendBeacon`, `WebSocket`, `eval(`, `new Function`,
+  `import(` and URLs. Only `google-ima3-dai` contacts hosts the library
+  names (`dai.google.com`, `pubads.g.doubleclick.net`); the app leaves it
+  out. The others that touch `fetch` or `XMLHttpRequest` wrap the page's own
+  requests to change their responses (`json-prune-xhr-response`,
+  `prevent-fetch`, `trusted-replace-xhr-response` and the like); `noeval`
+  and `log-eval` wrap `eval`; `set-cookie` and `set-local-storage-item`
+  write the page's own storage, as their rules ask.
+- **Extended CSS.** No network calls, no `eval`; the one URL is the
+  project's home page in the header comment. It defines one global,
+  `ExtendedCss`.
