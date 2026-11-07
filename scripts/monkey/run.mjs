@@ -443,11 +443,12 @@ const summary = {
 writeFileSync(join(out, 'summary.json'), JSON.stringify(summary, null, 2) + '\n');
 writeFileSync(join(out, 'phone-last.log'), recent.join('\n') + '\n');
 console.log(JSON.stringify({ ...summary, findings: findings.map((f) => `${f.kind} @${f.at}s`) }, null, 2));
-if (findings.length) {
+const failed = findings.some((f) => f.kind !== 'process-crash');
+if (failed) {
   console.log('Last presses:');
   for (const line of testText.split('\n').filter((l) => l.startsWith('WB-MONKEY ')).slice(-50)) console.log(`  ${line}`);
   console.log(`Last phone commands: ${join(out, 'phone-last.log')}`);
   console.log(`Replay: node scripts/monkey/run.mjs --sim ${sim} --derived-data ${derived} --seed ${seed} `
     + `--seconds ${seconds}${steps.length ? ` --steps ${Math.max(...steps)}` : ''}`);
 }
-process.exit(findings.some((f) => f.kind !== 'process-crash') ? 1 : 0);
+process.exit(failed ? 1 : 0);

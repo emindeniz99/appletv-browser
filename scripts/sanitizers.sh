@@ -73,6 +73,10 @@ curl -s -o /dev/null "http://127.0.0.1:$port/find" || {
     sleep 5
 }
 xctestrun=$(ls -t "$derived"/Build/Products/*.xctestrun | head -1)
+# A fresh install: the monkey leaves per-site choices behind (Dark Pages on for the test server's
+# host failed testThisSiteChoicesAndReset), and FocusTransitions expects the defaults.
+xcrun simctl uninstall "$udid" local.appletvbrowser
+xcrun simctl install "$udid" "$derived/Build/Products/Debug-appletvsimulator/Browser.app"
 TEST_RUNNER_WB_SERVER="http://127.0.0.1:$port" TEST_RUNNER_WB_APP_ENV="$app_env" \
     lock native-tests "sanitizers: $sanitizer FocusTransitions" 1200 -- \
     xcodebuild test-without-building -xctestrun "$xctestrun" -destination "id=$udid" \
@@ -83,9 +87,13 @@ xcrun simctl terminate "$udid" local.appletvbrowser 2>/dev/null || true
 
 if [ "$sanitizer" != undefined ]; then
     echo "== BrowserCore tests"
+    skip=()
+    # deepRecursion builds a 30,000-level trie on LargeStack's 64 MB thread, about 2 KB a level.
+    # Address Sanitizer's frames are larger, so it overflows there and nowhere else (2026-11-07).
+    [ "$sanitizer" = address ] && skip=(--skip deepRecursion)
     lock native-tests "sanitizers: $sanitizer package tests" 1500 -- \
         swift test --package-path "$root/Packages/BrowserCore" --scratch-path "$scratch" --sanitize="$sanitizer" \
-        >"$out/package.log" 2>&1 || status=1
+        ${skip[@]+"${skip[@]}"} >"$out/package.log" 2>&1 || status=1
     grep -E "Test run with|Executed .* tests|ThreadSanitizer|AddressSanitizer|Fatal error" "$out/package.log" | tail -10 || true
 fi
 
