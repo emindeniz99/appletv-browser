@@ -880,6 +880,26 @@
         }
       }
     },
+    "Block All Cookies" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm Çerezleri Engelle"
+          }
+        }
+      }
+    },
+    "Block All Cookies applies to every site and to private tabs, not to one site: no site can set a cookie, so sign-ins and saved choices stop working. Cookies already saved are still sent until you clear them." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm Çerezleri Engelle tek bir siteye değil, her siteye ve gizli sekmelere uygulanır: hiçbir site çerez kaydedemez, bu yüzden oturum açma ve kaydedilen seçimler çalışmaz. Önceden kaydedilmiş çerezler, siz temizleyene kadar gönderilmeye devam eder."
+          }
+        }
+      }
+    },
     "Blocked a pop-up" : {
       "localizations" : {
         "tr" : {
@@ -1539,6 +1559,17 @@
         }
       }
     },
+    "Default" : {
+      "comment" : "Referrer: WebKit's own policy",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan"
+          }
+        }
+      }
+    },
     "Default (%@)" : {
       "localizations" : {
         "tr" : {
@@ -1569,6 +1600,17 @@
         }
       }
     },
+    "Default (None)" : {
+      "comment" : "Referrer: send no referrer",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan (Yok)"
+          }
+        }
+      }
+    },
     "Default (Off)" : {
       "localizations" : {
         "tr" : {
@@ -1585,6 +1627,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Varsayılan (Açık)"
+          }
+        }
+      }
+    },
+    "Default (Origin Only)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan (Yalnızca Kaynak)"
           }
         }
       }
@@ -2843,6 +2895,7 @@
       }
     },
     "None" : {
+      "comment" : "Referrer: send no referrer",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -3130,6 +3183,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Favorilerinizden birini açar."
+          }
+        }
+      }
+    },
+    "Origin Only" : {
+      "comment" : "Referrer choice",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca Kaynak"
           }
         }
       }
@@ -3523,6 +3587,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Son Kullanılanlar"
+          }
+        }
+      }
+    },
+    "Referrer" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yönlendiren"
           }
         }
       }
@@ -4229,6 +4303,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saklanan Veriler"
+          }
+        }
+      }
+    },
+    "Strict Security" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sıkı Güvenlik"
+          }
+        }
+      }
+    },
+    "Strict Security turns off WebAssembly, WebGL, web audio, gamepads and other features attackers use, so games, maps and some players stop working. Referrer is what the site and the servers its pages load from are told about the page: Origin Only sends just the site's address, None sends nothing." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sıkı Güvenlik; WebAssembly, WebGL, web sesi, oyun kumandaları ve saldırganların kullandığı diğer özellikleri kapatır, bu yüzden oyunlar, haritalar ve bazı oynatıcılar çalışmaz. Yönlendiren, sitenin ve sayfalarının yüklendiği sunucuların sayfa hakkında öğrendiğidir: Yalnızca Kaynak sadece sitenin adresini gönderir, Yok hiçbir şey göndermez."
           }
         }
       }

@@ -922,6 +922,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         settings.sitePreferences(for: page).allowsJavaScript
     }
 
+    func webView(_ webView: BrowserWebView, sitePreferencesFor page: URL?) -> SitePreferences {
+        settings.sitePreferences(for: page)
+    }
+
     /// A new document: what the old one loaded no longer belongs to the tab.
     func webViewDidCommitLoad(_ webView: BrowserWebView) {
         let site = BlockingOffSites.site(of: webView.url)

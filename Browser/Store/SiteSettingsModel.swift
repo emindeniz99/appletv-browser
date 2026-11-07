@@ -59,6 +59,10 @@ struct SiteSettingsModel {
     var canBlock: Bool { !isPrivate && ContentBlocker.isSupported && settings.blockAds }
     var canAnswerBanners: Bool { settings.answerCookieBanners }
     var canTurnOffJavaScript: Bool { !isPrivate && WebKitRuntime.canTurnOffJavaScript }
+    /// Strict Security needs `securityRestrictionMode` (tvOS 26.4); the referrer needs
+    /// `overrideReferrer` (tvOS 27). Without them the rows are dimmed.
+    var canRestrictSecurity: Bool { !isPrivate && WebKitRuntime.canRestrictSecurity }
+    var canChooseReferrer: Bool { !isPrivate && WebKitRuntime.canOverrideReferrer }
     var canClearData: Bool { WebKitRuntime.canClearSiteData }
     var canReset: Bool { !isPrivate }
 
@@ -74,7 +78,9 @@ struct SiteSettingsModel {
     }
 
     /// The fields whose change only shows after a reload (the others apply to the open page).
-    static func reloads(_ key: PartialKeyPath<SitePreferences>) -> Bool { key == \SitePreferences.javaScript }
+    static func reloads(_ key: PartialKeyPath<SitePreferences>) -> Bool {
+        key == \SitePreferences.javaScript || key == \SitePreferences.strict || key == \SitePreferences.referrer
+    }
 
     /// Blocking on this site. The page reloads to show it.
     @discardableResult

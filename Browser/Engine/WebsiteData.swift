@@ -24,8 +24,14 @@ import Foundation
 enum WebsiteData {
 
     /// The store every normal web view uses, the cookie backup reads and Clear Cookies & Website
-    /// Data empties.
+    /// Data empties. It takes Block All Cookies when it is made, before any page loads.
     static let persistentStore: WebKitWebsiteDataStore? = {
+        let store = makePersistentStore()
+        if let store { applyCookiePolicy(to: store) }
+        return store
+    }()
+
+    private static func makePersistentStore() -> WebKitWebsiteDataStore? {
         guard let storeClass = WebKitRuntime.websiteDataStore else { return nil }
         let fileManager = FileManager.default
         guard let (configurationClass, customStore) = WebKitRuntime.websiteDataStoreConfiguration,
@@ -52,7 +58,22 @@ enum WebsiteData {
             return storeClass.defaultDataStore()
         }
         return store
-    }()
+    }
+
+    /// Settings > Block All Cookies, on both stores. WebKit's cookie policy is per store, not per
+    /// site: with it on, no response or script can set a cookie (measured in the simulator,
+    /// docs/privacy.md). Called when the setting changes; each store also takes it when made.
+    static func applyCookiePolicy() {
+        for store in [persistentStore, privateStore].compactMap({ $0 }) { applyCookiePolicy(to: store) }
+    }
+
+    private static func applyCookiePolicy(to store: WebKitWebsiteDataStore) {
+        guard WebKitRuntime.canBlockCookies,
+            let cookies = (store.httpCookieStore as AnyObject) as? WebKitHTTPCookiePolicy
+        else { return }
+        // WKCookiePolicyDisallow is 1, WKCookiePolicyAllow 0.
+        cookies.setCookiePolicy(BrowserSettings.shared.blockAllCookies ? 1 : 0, completionHandler: nil)
+    }
 
     /// Shared by every private web view, so a sign-in carries from one private tab to the next.
     /// It outlives a suspended tab's web view and goes only when the last private tab closes.
@@ -67,6 +88,7 @@ enum WebsiteData {
             return nil
         }
         privateStore = store
+        applyCookiePolicy(to: store)
         return store
     }
 

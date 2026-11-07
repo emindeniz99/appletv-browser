@@ -1298,18 +1298,24 @@ def strict(handler, query):
 @route("/referrer")
 def referrer(handler, query):
     # Each request below is logged with the Referer the browser sent. Default sends the full
-    # address (with ?secret=); Origin Only the origin; None nothing.
+    # address (with its query); Origin Only the origin; None an empty one. ?go=1 follows the
+    # link by script after 1.5 s, so the next page's request shows what a navigation sends.
+    go = "setTimeout(function() { document.getElementById('next').click(); }, 1500);" if query.get("go") else ""
     return page(
         "Referrer probe",
         '<img src="/beacon?ref=img" width=1 height=1>'
-        "<script>fetch('/beacon?ref=fetch&doc=' + encodeURIComponent(document.referrer));</script>"
+        "<script>fetch('/beacon?ref=fetch&doc=' + encodeURIComponent(document.referrer));" + go + "</script>"
         '<p><a id=next href="/referrer-next">Next page</a> (its request is logged too)</p>',
     )
 
 
 @route("/referrer-next")
 def referrer_next(handler, query):
-    return page("Referrer next", "<p>Look at the referer of this page's request in the server log.</p>")
+    return page(
+        "Referrer next",
+        "<p>Look at the referer of this page's request in the server log.</p>"
+        "<script>fetch('/beacon?ref=next&doc=' + encodeURIComponent(document.referrer));</script>",
+    )
 
 
 @route("/cookie-probe")

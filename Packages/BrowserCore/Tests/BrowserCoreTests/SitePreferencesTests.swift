@@ -225,3 +225,63 @@ import Testing
                 event: "timeupdate", isPlaying: true, allowsAutoplay: false, lastGesture: nil, now: now))
     }
 }
+
+/// Strict Security and the referrer are for sites the owner distrusts or does not want told where he came from.
+/// They must reach the site's subdomains like every other choice, cost nothing when left at Default, show in
+/// Website Settings so they can be found and undone, and send exactly the header the choice names.
+@Suite struct SitePrivacyChoiceTests {
+    private func url(_ string: String) -> URL { URL(string: string)! }
+
+    @Test("Strict Security and the referrer cover subdomains, and a subdomain's own choice wins")
+    func covering() {
+        var list = SitePreferenceList()
+        list.set(SitePreferences(site: "example.com", strict: true, referrer: .omitted))
+        list.set(SitePreferences(site: "news.example.com", referrer: .origin))
+        let news = list.resolved(for: url("https://news.example.com/a"))
+        #expect(news.isStrict)
+        #expect(news.referrer == .origin)
+        let shop = list.resolved(for: url("https://shop.example.com/"))
+        #expect(shop.referrer == .omitted)
+        #expect(!list.resolved(for: url("https://other.test/")).isStrict)
+        #expect(list.resolved(for: url("https://other.test/")).referrer == nil)
+    }
+
+    @Test("Strict off is what Default means, so it is not stored; a referrer choice is")
+    func normalized() throws {
+        #expect(SitePreferences(site: "example.com", strict: false).isEmpty)
+        #expect(!SitePreferences(site: "example.com", strict: true).isEmpty)
+        #expect(!SitePreferences(site: "example.com", referrer: .omitted).isEmpty)
+        let json = String(
+            decoding: try JSONEncoder().encode(SitePreferences(site: "a.com", strict: true, referrer: .omitted)),
+            as: UTF8.self)
+        #expect(json.contains(#""x":true"#) && json.contains(#""r":"none""#))
+        // A record with every field still fits far inside one item of the share.
+        let full = SitePreferences(
+            site: "a-rather-long-subdomain.example-site.com", requestAs: .desktop, dark: true, pointer: .scroll,
+            autoplay: false, popups: .block, javaScript: false, strict: true, referrer: .origin)
+        #expect(try JSONEncoder().encode(full).count < DefaultsBudget.sitePreferences.maxItemBytes / 2)
+    }
+
+    @Test("Origin Only sends the page's origin with a slash; None sends an empty override; non-web pages keep WebKit's")
+    func header() {
+        #expect(
+            SiteReferrer.origin.header(for: url("https://www.example.com/path?q=secret#f"))
+                == "https://www.example.com/")
+        #expect(SiteReferrer.origin.header(for: url("http://127.0.0.1:8590/referrer")) == "http://127.0.0.1:8590/")
+        #expect(SiteReferrer.omitted.header(for: url("https://example.com/a")) == "")
+        #expect(SiteReferrer.origin.header(for: url("about:blank")) == nil)
+        #expect(SiteReferrer.origin.header(for: nil) == nil)
+    }
+
+    @Test("Website Settings lists a site whose only choice is Strict Security or the referrer")
+    func listed() {
+        var list = SitePreferenceList()
+        list.set(SitePreferences(site: "strict.test", strict: true))
+        list.set(SitePreferences(site: "quiet.test", referrer: .omitted))
+        let items = WebsiteSettingsIndex.items(
+            preferences: list, zooms: [], blockingOff: [], bannersOff: [], parametersKept: [], siteRules: [])
+        #expect(items.map(\.site) == ["quiet.test", "strict.test"])
+        #expect(items.first { $0.site == "strict.test" }?.kinds == [.strict])
+        #expect(items.first { $0.site == "quiet.test" }?.kinds == [.referrer])
+    }
+}

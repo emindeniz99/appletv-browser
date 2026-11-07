@@ -126,7 +126,7 @@ Updates shows the sheet for the new one.
 | Cookies, cache, local storage, IndexedDB of normal tabs | The app's persistent store: cookies in `Library/Cookies`, site storage in `Caches/WebKit/WebsiteData`, the HTTP cache in `Caches/WebKit` ([`storage.md`](storage.md)) | Clear Cookies & Website Data; tvOS may empty Caches |
 | Sites with ad blocking turned off (the blocked count in the menu's header) | `UserDefaults`, at most 200 sites | Clear History and Reset Everything |
 | Sites with Answer Cookie Banners or Remove Tracking Parameters turned off (This Site in the menu's header) | `UserDefaults`, at most 100 sites each | Clear History and Reset Everything |
-| This Site's other choices per site (Request As, Dark Pages, Pointer Mode, Autoplay, Pop-ups, JavaScript); the menu's Dark button writes here too | `UserDefaults`, at most 200 sites, 8 KB | Reset This Site, Remove in Settings > Website Settings, Clear History and Reset Everything |
+| This Site's other choices per site (Request As, Dark Pages, Pointer Mode, Autoplay, Pop-ups, JavaScript, Strict Security, Referrer); the menu's Dark button writes here too | `UserDefaults`, at most 200 sites, 8 KB | Reset This Site, Remove in Settings > Website Settings, Clear History and Reset Everything |
 | Which block lists are on, and the ETag, version and last fetch of each list fetched on the TV | `UserDefaults`, at most 8 KB | turning a list back to its default |
 | Compiled block lists, refreshed catalogs (and later the lists themselves) | `Caches/ContentRuleLists`, `Caches/Blocklists` | tvOS may empty Caches; the app compiles again from its bundled lists |
 | A copy of the persistent cookies of normal tabs | the Keychain, this device only, at most 256 KB ([`storage.md`](storage.md#keychain-copy-of-the-cookies)) | Clear Cookies & Website Data; deleting the app (the next install's first launch deletes it before anything is restored) |
@@ -165,6 +165,32 @@ goes to the Keychain.
 Clear Cookies & Website Data also resets the ephemeral sessions and deletes
 what older Webby builds left: the shared session's cookies and cache, its
 `HSTS.plist` host list, and Webby's `BrowserCache` folder.
+
+## Block All Cookies
+
+Settings > Privacy > Block All Cookies (off by default) sets WebKit's
+cookie policy to disallow (`setCookiePolicy:`) on the persistent store
+and the private one, and on each store when it is made, so it holds from
+the first page after a launch. WebKit's policy is per store, so it covers
+every site and private tabs alike; there is no per-site version (This
+Site's Referrer and Strict Security are per site). Measured in the
+simulator with `/cookie-probe`: with it on, neither the response's
+`Set-Cookie` nor the page's `document.cookie` write was kept, on a host
+with no cookies. Cookies saved before it was turned on were still sent
+(`localhost`'s sign-in cookie reached the server), so it stops new
+cookies, not old ones: Clear Cookies & Website Data removes those. Sign-ins
+and consent choices stop working while it is on.
+
+## Referrer and Strict Security
+
+This Site > Referrer sets the `Referer` of the site's pages and of
+everything they load: Origin Only sends the site's origin, None an empty
+header. The page's own `document.referrer` is unchanged, and a link to
+another site follows that site's choice ([`engine.md`](engine.md#this-site)).
+Without a choice WebKit's policy already sends only the origin across
+origins. Strict Security runs the site's pages in WebKit's lockdown mode,
+without WebAssembly, WebGL, web audio, gamepads, speech or `FileReader`.
+Private tabs follow both choices but cannot change them.
 
 ## Private tabs
 

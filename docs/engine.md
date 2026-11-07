@@ -56,7 +56,10 @@ Only a class that passes adopts its protocol.
   scripts in frames), `WKSnapshotConfiguration` (no tab thumbnails), the
   configuration's URL scheme handlers and `WKURLSchemeTaskImpl` (no
   extensions), `WKWebView`'s `themeColor` and `underPageBackgroundColor`
-  (the menu's header keeps its default look).
+  (the menu's header keeps its default look), `WKWebpagePreferences`'
+  `securityRestrictionMode` (Strict Security dimmed) and `overrideReferrer`
+  (Referrer dimmed), and `WKHTTPCookieStore`'s `setCookiePolicy:` (Block
+  All Cookies dimmed).
 - Optional protocol members (`pauseAllMediaPlaybackWithCompletionHandler:`,
   per-frame `evaluateJavaScript`, `setWebsiteDataStore:`,
   `nonPersistentDataStore`, `defaultClientWorld`, `worldWithName:`) are not
@@ -76,6 +79,8 @@ with the selector spelled out:
 | --- | --- | --- |
 | `WebKitWebView` | `WKWebView` | create, load, history, KVO state, `customUserAgent`, `evaluateJavaScript` (also in one frame), `takeSnapshot`, `scrollView` |
 | `WebKitWebViewPageColors` | `WKWebView`'s `themeColor`, `underPageBackgroundColor` (iOS 15) | the site's colour in the menu's header and the status capsule |
+| `WebKitWebpageSecurityRestriction`, `WebKitWebpageReferrer` | `WKWebpagePreferences`' `securityRestrictionMode` (iOS 26.4), `overrideReferrer` (iOS 27) | This Site's Strict Security and Referrer, per navigation |
+| `WebKitHTTPCookiePolicy` | `-[WKHTTPCookieStore setCookiePolicy:completionHandler:]` (iOS 17) | Settings > Block All Cookies |
 | `WebKitWebViewConfiguration` | `WKWebViewConfiguration` | content controller, data store, inline media, autoplay |
 | `WebKitUserContentController` | `WKUserContentController` | user scripts, script message handler, content rule lists |
 | `WebKitUserScript` | `WKUserScript` | scripts at document start |
@@ -467,6 +472,35 @@ needs it, and every open tab takes a new agent or Dark Pages then.
     with it off, `/storage` sent no report while a page-world probe read
     the bootstrap's flag. `WKWebpagePreferences` is in the bridge check;
     without it the row is dimmed.
+  - Strict Security: Default (Off) or On. On loads the site's pages with
+    `WKWebpagePreferences.securityRestrictionMode` 2 (lockdown), set for
+    each main-frame navigation in the same delegate method; WebKit ignores
+    it for subframes, which inherit the page's, and runs such pages in a
+    separate `com.apple.WebKit.WebContent.EnhancedSecurity` process. In the
+    simulator `/strict` reported WebAssembly, WebGL, `AudioContext`,
+    `FileReader`, speech synthesis and `getGamepads` all present before and
+    all absent after the reload. tvOS 26.4 API: without it the row is
+    dimmed.
+  - Referrer: Default (WebKit's policy: the full address within the origin,
+    the origin alone across origins), Origin Only or None, through
+    `WKWebpagePreferences.overrideReferrer` for each navigation of the
+    site's pages (a subframe's value is the origin of what it loads). It
+    sets the `Referer` of every load in the frame, the request for the page
+    itself included, so the site's own server sees it too. None is an empty
+    override, and WebKit then sends an empty `Referer` header: no way to
+    leave the header out was found. It changes the header only:
+    `document.referrer` still reads what WebKit's policy gives (on
+    `/referrer-next` it read the previous page's full address, query
+    included, with None set). A link to another site takes that site's
+    choice, not this one's. In the simulator `/referrer?go=1` sent `''`
+    for the page, its image, its `fetch` and the next page with None, and
+    `http://127.0.0.1:8590/` with Origin Only. tvOS 27 API: without it the
+    row is dimmed.
+  - Per-site cookie blocking is left out: WebKit's cookie policy is per
+    store, and a per-site version would need a compiled rule list of
+    `block-cookies` actions per change with its own share of the defaults
+    budget. Settings > Privacy > Block All Cookies covers the store-wide
+    case (see [`privacy.md`](privacy.md#block-all-cookies)).
 - **Data.** Clear Site Data asks first, then removes every data type of
   WebKit's records for the site, its parent domain and its subdomains
   (`fetchDataRecordsOfTypes:` and `removeDataOfTypes:forDataRecords:`;
@@ -486,7 +520,9 @@ What the panel reads, dims and writes lives in `SiteSettingsModel`
 (`Browser/Store`), which the phone remote's Page tab uses too
 ([`remote.md`](remote.md#the-page-tab)): the phone changes a choice
 through the same writes, and the page reloads at once for a change that
-needs it, as the panel does when it closes.
+needs it, as the panel does when it closes. The Page tab lists its rows
+itself (`PhonePage`, `RemoteCommand.SiteSetting` and the panel's
+`app.js`), so Strict Security and Referrer are not on the phone yet.
 
 On the Apple TV (tvOS 27.2, 2026-11-07, with the choices passed as a
 launch argument so nothing was written): JavaScript and Clear Site Data
@@ -503,7 +539,8 @@ click does not start that page's `<audio>` there even without Block (see
 Settings > Browsing > Website Settings lists every site with a choice of
 its own in any list (This Site's record, zoom, blocking, cookie banners,
 tracking parameters, site CSS and hidden elements;
-`WebsiteSettingsIndex`), with what each has, and opens the same sections
+`WebsiteSettingsIndex`; Strict Security and Referrer included), with
+what each has, and opens the same sections
 without the page (Go to, Fit to Width and Hide an Element dimmed). Long
 press a site for Remove. Open tabs take a new agent or Dark Pages when
 Settings closes; the rest applies from the next load.

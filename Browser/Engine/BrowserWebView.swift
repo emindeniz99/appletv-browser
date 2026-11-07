@@ -40,6 +40,9 @@ protocol BrowserWebViewDelegate: AnyObject {
     /// Whether the page's own JavaScript may run on `page` (This Site > JavaScript), asked for
     /// each navigation the browser allows.
     func webView(_ webView: BrowserWebView, allowsJavaScriptOn page: URL?) -> Bool
+    /// This Site's choices for `page` that WebKit applies per navigation: Strict Security and
+    /// the referrer. Asked for each navigation the browser allows.
+    func webView(_ webView: BrowserWebView, sitePreferencesFor page: URL?) -> SitePreferences
     /// The page's web content process ended (often memory on Apple TV); the view shows nothing.
     func webViewContentProcessDidTerminate(_ webView: BrowserWebView)
     /// A frame called `alert`, `confirm` or `prompt`. `answer` must get a reply; one released
@@ -575,7 +578,28 @@ final class BrowserWebView: UIView {
                 page.allowsContentJavaScript = delegate.webView(
                     owner, allowsJavaScriptOn: isMain ? action.request.url : owner.blockingPage)
             }
+            if allow { applySitePrivacy(to: preferences, for: action) }
             decisionHandler(allow ? 1 : 0, preferences)
+        }
+
+        /// Strict Security (main frame only: WebKit ignores it for subframes, which inherit the
+        /// page's) and the referrer, from the choices of the page's site. The referrer value is
+        /// the origin of what this navigation loads, so a subframe sends its own origin.
+        private func applySitePrivacy(to preferences: AnyObject, for action: WebKitNavigationAction) {
+            guard let owner, let delegate = owner.delegate else { return }
+            let isMain = action.targetFrame?.isMainFrame == true
+            let site = delegate.webView(owner, sitePreferencesFor: isMain ? action.request.url : owner.blockingPage)
+            if isMain, site.isStrict, WebKitRuntime.canRestrictSecurity,
+                let restriction = preferences as? WebKitWebpageSecurityRestriction
+            {
+                // WKSecurityRestrictionModeLockdown.
+                restriction.securityRestrictionMode = 2
+            }
+            if let referrer = site.referrer, WebKitRuntime.canOverrideReferrer,
+                let page = preferences as? WebKitWebpageReferrer, let value = referrer.header(for: action.request.url)
+            {
+                page.overrideReferrer = value
+            }
         }
 
         private func decide(_ action: WebKitNavigationAction) -> Bool {
