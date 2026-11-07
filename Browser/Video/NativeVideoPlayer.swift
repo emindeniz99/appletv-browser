@@ -6,7 +6,8 @@
 //  tvOS, so the browser reads the video's source and position from the page, pauses it, plays
 //  the source here with the system transport bar (scrubbing, skip, info panel, Picture in
 //  Picture), and gives the position back to the page when the player closes. The page's
-//  WebVTT subtitles are drawn over the video, with a Subtitles menu in the transport bar.
+//  WebVTT subtitles are drawn over the video in the user's system caption style, with a
+//  Subtitles menu in the transport bar.
 //
 //  Rewritten in Swift after nebula-browser (alan-maldonado/appletv-nebula-browser, at
 //  30809e0): _Project/Browser/BrowserNativeVideoPlayerViewController.m and
@@ -15,6 +16,7 @@
 
 import AVKit
 import BrowserCore
+import MediaAccessibility
 import UIKit
 
 final class NativeVideoPlayer: NSObject {
@@ -70,6 +72,9 @@ final class NativeVideoPlayer: NSObject {
     private let subtitleLabel = UILabel()
     /// Pins the subtitle box to the bottom of the picture; raised while the transport bar shows.
     private var subtitleBottom: NSLayoutConstraint?
+    /// The user's caption style, read when the player opens and again when it changes.
+    private var captionStyle = CaptionStyle(system: .current)
+    private var captionStyleObserver: (any NSObjectProtocol)?
     /// Subtitle files come from an ephemeral session: no cookie jar, cache or credentials,
     /// so the only cookies sent are the page's own, set on the request.
     private static let subtitleSession = URLSession(configuration: .browserEphemeral)
@@ -170,6 +175,8 @@ final class NativeVideoPlayer: NSObject {
         subtitleTask?.cancel()
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         timeObserver = nil
+        if let captionStyleObserver { NotificationCenter.default.removeObserver(captionStyleObserver) }
+        captionStyleObserver = nil
         let time = player.currentTime().seconds
         let duration = player.currentItem?.duration.seconds
         player.pause()
@@ -192,22 +199,17 @@ extension NativeVideoPlayer {
     private static let subtitleInset: CGFloat = 90
     private static let subtitleInsetAboveTransportBar: CGFloat = 340
 
-    /// A white line on a dark box at the bottom of the picture, sized for reading across a
-    /// room and scaled with the system text size. It sits in the content overlay and moves up
-    /// while the transport bar shows.
+    /// The current cue at the bottom of the picture, in the user's system caption style
+    /// (`CaptionStyle`): text colour, background behind the text, the box (the style's "window"),
+    /// font, size and edge. It sits in the content overlay and moves up while the transport bar
+    /// shows.
     private func installSubtitleView() {
         guard let overlay = controller.contentOverlayView else { return }
         subtitleBackground.translatesAutoresizingMaskIntoConstraints = false
-        subtitleBackground.backgroundColor = UIColor(white: 0, alpha: 0.65)
-        subtitleBackground.layer.cornerRadius = 12
         subtitleBackground.isHidden = true
         subtitleLabel.translatesAutoresizingMaskIntoConstraints = false
         subtitleLabel.numberOfLines = 0
         subtitleLabel.textAlignment = .center
-        subtitleLabel.textColor = .white
-        subtitleLabel.font = UIFontMetrics(forTextStyle: .title2).scaledFont(
-            for: .systemFont(ofSize: 48, weight: .semibold))
-        subtitleLabel.adjustsFontForContentSizeCategory = true
         subtitleBackground.addSubview(subtitleLabel)
         overlay.addSubview(subtitleBackground)
         NSLayoutConstraint.activate([
@@ -217,11 +219,69 @@ extension NativeVideoPlayer {
             subtitleLabel.trailingAnchor.constraint(equalTo: subtitleBackground.trailingAnchor, constant: -28),
             subtitleBackground.centerXAnchor.constraint(equalTo: overlay.centerXAnchor),
             subtitleBackground.widthAnchor.constraint(lessThanOrEqualTo: overlay.widthAnchor, multiplier: 0.8),
+            // At the largest text size a long cue, lifted above the transport bar, still ends
+            // below the top of the picture.
+            subtitleBackground.topAnchor.constraint(greaterThanOrEqualTo: overlay.topAnchor, constant: 60),
         ])
         let bottom = subtitleBackground.bottomAnchor.constraint(
             equalTo: overlay.bottomAnchor, constant: -Self.subtitleInset)
         bottom.isActive = true
         subtitleBottom = bottom
+        applyCaptionStyle()
+        captionStyleObserver = NotificationCenter.default.addObserver(
+            forName: Notification.Name(kMACaptionAppearanceSettingsChangedNotification as String), object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.captionStyle = CaptionStyle(system: .current)
+                self.applyCaptionStyle()
+                self.showSubtitles(at: self.player.currentTime().seconds)
+            }
+        }
+    }
+
+    /// Gives the box the style's window colour and corners. The text's own colours, background
+    /// and edge go on each line as it is shown (`styledCaption`).
+    private func applyCaptionStyle() {
+        subtitleBackground.backgroundColor = UIColor(captionStyle.window)
+        subtitleBackground.layer.cornerRadius = captionStyle.windowCornerRadius
+        subtitleBackground.layer.cornerCurve = .continuous
+    }
+
+    /// `text` in the caption style: the user's font at the style's size, text colour, a
+    /// background behind each line, and the edge (outline or shadow).
+    private func styledCaption(_ text: String) -> NSAttributedString {
+        let style = captionStyle
+        let size = CGFloat(style.fontSize)
+        let descriptor = MACaptionAppearanceCopyFontDescriptorForStyle(.user, nil, .default).takeRetainedValue()
+        let font = CTFontCreateWithFontDescriptor(descriptor, size, nil) as UIFont
+        var attributes: [NSAttributedString.Key: Any] = [
+            .font: font,
+            .foregroundColor: UIColor(style.text),
+        ]
+        if style.textBackground.alpha > 0 { attributes[.backgroundColor] = UIColor(style.textBackground) }
+        let shadow = NSShadow()
+        shadow.shadowColor = UIColor.black.withAlphaComponent(0.9)
+        switch style.edge {
+        case .none:
+            break
+        case .uniform:
+            // A negative width strokes the outline and still fills the text.
+            attributes[.strokeColor] = UIColor.black
+            attributes[.strokeWidth] = -4.0
+        case .dropShadow:
+            shadow.shadowOffset = CGSize(width: 3, height: 3)
+            shadow.shadowBlurRadius = 4
+            attributes[.shadow] = shadow
+        case .raised:
+            shadow.shadowOffset = CGSize(width: 0, height: 2)
+            attributes[.shadow] = shadow
+        case .depressed:
+            shadow.shadowOffset = CGSize(width: 0, height: -2)
+            attributes[.shadow] = shadow
+        }
+        return NSAttributedString(string: text, attributes: attributes)
     }
 
     /// Moves the subtitle line above the transport bar while it shows, in step with its animation.
@@ -276,17 +336,17 @@ extension NativeVideoPlayer {
             subtitleBackground.isHidden = true
             return
         }
-        subtitleLabel.text = text
+        subtitleLabel.attributedText = styledCaption(text)
         subtitleBackground.isHidden = false
     }
 
     /// Shows `message` in the subtitle box for a few seconds.
     private func flash(_ message: String) {
-        subtitleLabel.text = message
+        subtitleLabel.attributedText = styledCaption(message)
         subtitleBackground.isHidden = false
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(3))
-            guard let self, self.subtitleLabel.text == message else { return }
+            guard let self, self.subtitleLabel.attributedText?.string == message else { return }
             self.subtitleBackground.isHidden = true
         }
     }
@@ -354,5 +414,44 @@ extension NativeVideoPlayer: AVPlayerViewControllerDelegate {
             return
         }
         restoreUserInterface(playerViewController, completionHandler)
+    }
+}
+
+// MARK: - System caption style
+
+extension CaptionStyle.System {
+    /// The user's caption style from MediaAccessibility (the user domain).
+    static var current: CaptionStyle.System {
+        CaptionStyle.System(
+            foreground: .init(MACaptionAppearanceCopyForegroundColor(.user, nil).takeRetainedValue()),
+            foregroundOpacity: Double(MACaptionAppearanceGetForegroundOpacity(.user, nil)),
+            background: .init(MACaptionAppearanceCopyBackgroundColor(.user, nil).takeRetainedValue()),
+            backgroundOpacity: Double(MACaptionAppearanceGetBackgroundOpacity(.user, nil)),
+            window: .init(MACaptionAppearanceCopyWindowColor(.user, nil).takeRetainedValue()),
+            windowOpacity: Double(MACaptionAppearanceGetWindowOpacity(.user, nil)),
+            windowCornerRadius: Double(MACaptionAppearanceGetWindowRoundedCornerRadius(.user, nil)),
+            relativeCharacterSize: Double(MACaptionAppearanceGetRelativeCharacterSize(.user, nil)),
+            edge: MACaptionAppearanceGetTextEdgeStyle(.user, nil).rawValue)
+    }
+}
+
+extension CaptionStyle.RGBA {
+    /// The colour's sRGB components; the colour's own alpha is kept, the style's opacity is
+    /// applied separately.
+    init(_ color: CGColor) {
+        var red: CGFloat = 0
+        var green: CGFloat = 0
+        var blue: CGFloat = 0
+        var alpha: CGFloat = 0
+        UIColor(cgColor: color).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        self.init(red: Double(red), green: Double(green), blue: Double(blue), alpha: Double(alpha))
+    }
+}
+
+extension UIColor {
+    convenience init(_ color: CaptionStyle.RGBA) {
+        self.init(
+            red: CGFloat(color.red), green: CGFloat(color.green), blue: CGFloat(color.blue), alpha: CGFloat(color.alpha)
+        )
     }
 }
