@@ -332,7 +332,12 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     func pickVideo(at point: CGPoint?) async -> PageVideo? {
         let script = PageScripts.pickVideo(x: point.map { Double($0.x) }, y: point.map { Double($0.y) })
         guard let json = await evaluate(script), !json.isEmpty else { return nil }
-        return try? JSONDecoder().decode(PageVideo.self, from: Data(json.utf8))
+        do {
+            return try JSONDecoder().decode(PageVideo.self, from: Data(json.utf8))
+        } catch {
+            Diagnostics.log(.video, "Play Video could not read the page's answer: \(error)")
+            return nil
+        }
     }
 
     /// Pauses the page's copy of a video the native player now shows.

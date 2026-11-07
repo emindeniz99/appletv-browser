@@ -1057,6 +1057,7 @@ final class BrowserViewController: UIViewController {
     private func playPageVideo(in tab: BrowserTab, at point: CGPoint?) {
         Task {
             guard let video = await tab.pickVideo(at: point) else {
+                Diagnostics.log(.video, "Play Video found no video on the page")
                 toast.show(String(localized: "No video on this page"), duration: 2.4)
                 return
             }
@@ -1069,7 +1070,10 @@ final class BrowserViewController: UIViewController {
     private func startNativePlayback(
         of video: PageVideo, in tab: BrowserTab, frame: WebKitFrameInfo?, trigger: NativePlaybackTrigger
     ) async {
-        guard tab === currentTab, presentedViewController == nil, nativePlayer == nil else { return }
+        guard tab === currentTab, presentedViewController == nil, nativePlayer == nil else {
+            Diagnostics.log(.video, "Play Video skipped: the tab changed or something is on screen")
+            return
+        }
         let url: URL
         switch video.playback {
         case .native(let playable):
@@ -1087,6 +1091,7 @@ final class BrowserViewController: UIViewController {
                 inPageVideoTab = tab
                 toast.show(String(localized: "Playing in the page. Press Back to return."), duration: 3)
             } else {
+                Diagnostics.log(.video, "The page's video could not be enlarged")
                 tab.webView?.reachesScreenEdges = false
             }
             return
