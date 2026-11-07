@@ -14,6 +14,8 @@ struct SiteSettingsView: View {
     /// The page's site, as the switches store it ("example.com").
     let site: String
     let url: URL
+    /// Starts Hide an Element on the page.
+    let hideElement: () -> Void
     /// Called when the panel closes; `changed` is true when a switch moved.
     let dismiss: (_ changed: Bool) -> Void
 
@@ -22,10 +24,14 @@ struct SiteSettingsView: View {
     @State private var removesParameters: Bool
     private let initialRemovesParameters: Bool
 
-    init(site: String, url: URL, dismiss: @escaping (_ changed: Bool) -> Void) {
+    @State private var hiddenCount: Int
+
+    init(site: String, url: URL, hideElement: @escaping () -> Void, dismiss: @escaping (_ changed: Bool) -> Void) {
         self.site = site
         self.url = url
+        self.hideElement = hideElement
         self.dismiss = dismiss
+        _hiddenCount = State(initialValue: PageAddOns.siteRules.rules(for: url).filter { $0.kind == .hide }.count)
         let banners = !CookieBanners.offSites.isOff(for: url)
         _answersBanners = State(initialValue: banners)
         initialAnswersBanners = banners
@@ -37,6 +43,20 @@ struct SiteSettingsView: View {
     var body: some View {
         PanelContainer(title: "\(site)", dismiss: close) {
             Form {
+                Section {
+                    Button("Hide an Element", action: hideElement)
+                    if hiddenCount > 0 {
+                        Button("Show Hidden Elements Again (\(hiddenCount))") {
+                            for rule in PageAddOns.siteRules.rules(for: url) where rule.kind == .hide {
+                                PageAddOns.siteRules.remove(id: rule.id)
+                            }
+                            hiddenCount = 0
+                            hiddenChanged = true
+                        }
+                    }
+                } footer: {
+                    Text("Hides a part of this site's pages for good: an ad the block lists miss, a banner, a box.")
+                }
                 Section {
                     Toggle("Answer Cookie Banners", isOn: $answersBanners)
                         .onChange(of: answersBanners) { _, on in CookieBanners.setAnswering(on, for: url) }
@@ -61,7 +81,10 @@ struct SiteSettingsView: View {
         }
     }
 
+    @State private var hiddenChanged = false
+
     private func close() {
-        dismiss(answersBanners != initialAnswersBanners || removesParameters != initialRemovesParameters)
+        dismiss(
+            answersBanners != initialAnswersBanners || removesParameters != initialRemovesParameters || hiddenChanged)
     }
 }

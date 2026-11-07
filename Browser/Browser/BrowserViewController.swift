@@ -56,6 +56,10 @@ final class RemoteSurfaceView: UIView {
 }
 
 final class BrowserViewController: UIViewController {
+    /// Hide an Element is picking: the pointer outlines elements, Up and Down widen and narrow,
+    /// a click hides, Menu stops (`ElementPicker`).
+    private var isPicking = false
+
     /// The userscript install sheet is on screen (`tab(_:requestsInstallOf:)`).
     private var isShowingInstallSheet = false
     /// The last install sheet's address and when it closed.
@@ -441,6 +445,7 @@ final class BrowserViewController: UIViewController {
     private func displaySelectedTab() {
         guard let tab = currentTab else { return }
         if observedTab !== tab {
+            if isPicking { stopElementPicker(in: observedTab) }
             observedTab = tab
             cancelGrab()
             inPageVideoTab?.webView?.reachesScreenEdges = false
@@ -796,6 +801,19 @@ final class BrowserViewController: UIViewController {
     /// Returns true when the browser handled the press (so Menu doesn't exit the app).
     private func handlePress(_ type: UIPress.PressType) -> Bool {
         guard let tab = currentTab else { return false }
+        if isPicking {
+            switch type {
+            case .menu:
+                stopElementPicker()
+                toast.show(String(localized: "Hide an Element stopped"))
+                return true
+            case .upArrow, .downArrow:
+                Task { _ = await tab.evaluateIsolated(type == .upArrow ? ElementPicker.parent : ElementPicker.child) }
+                return true
+            default:
+                break
+            }
+        }
         switch type {
         case .menu:
             if inPageVideoTab === tab {
@@ -1092,6 +1110,9 @@ final class BrowserViewController: UIViewController {
     private func updateHover() {
         guard let tab = currentTab, let webView = tab.webView else { return }
         let point = pagePoint(for: cursor.hotspot, in: webView)
+        if isPicking {
+            Task { _ = await tab.evaluateIsolated(ElementPicker.point(x: Double(point.x), y: Double(point.y))) }
+        }
         hoverTask = Task { [weak self] in
             let result = await tab.evaluate(PageScripts.hoverTest(x: Double(point.x), y: Double(point.y)))
             guard let self else { return }
@@ -1112,7 +1133,7 @@ final class BrowserViewController: UIViewController {
     /// nearest one in reach (`PointerMagnet`). An answer that comes back after the pointer moved
     /// again is dropped, so it never pulls a moving pointer.
     private func snapToNearbyLink() {
-        guard let tab = currentTab, let webView = tab.webView else { return }
+        guard !isPicking, let tab = currentTab, let webView = tab.webView else { return }
         let start = cursor.hotspot
         let heading = lastPointerHeading
         let point = pagePoint(for: start, in: webView)
@@ -1146,6 +1167,10 @@ final class BrowserViewController: UIViewController {
     /// the network, so their timing here says nothing); the remote's clicks are counted here.
     func performClick(detail override: Int? = nil) {
         guard let tab = currentTab, let webView = tab.webView else { return }
+        if isPicking {
+            confirmPickedElement(in: tab)
+            return
+        }
         cursor.pulse()
         tab.noteUserClick()
         let point = pagePoint(for: cursor.hotspot, in: webView)
@@ -1516,6 +1541,9 @@ final class BrowserViewController: UIViewController {
             presentPanel(
                 SiteSettingsView(
                     site: site, url: url,
+                    hideElement: { [weak self] in
+                        self?.dismiss(animated: true) { self?.startElementPicker() }
+                    },
                     dismiss: { [weak self, weak tab] changed in
                         self?.dismiss(animated: true) { if changed { tab?.reload() } }
                     }))
@@ -1758,6 +1786,66 @@ final class BrowserViewController: UIViewController {
             request.setValue(value, forHTTPHeaderField: field)
         }
         return request
+    }
+
+    // MARK: Hide an Element
+
+    /// Starts the picker on the page on screen, in Cursor mode.
+    private func startElementPicker() {
+        guard let tab = currentTab, !tab.isStartPage, tab.webView != nil else { return }
+        if mode != .cursor { setMode(.cursor, announce: false) }
+        isPicking = true
+        toast.show(
+            String(localized: "Point at what to hide. Up and Down: larger or smaller. Click to hide it, Menu to stop."),
+            duration: 5)
+        updateHover()
+    }
+
+    private func stopElementPicker(in tab: BrowserTab? = nil) {
+        isPicking = false
+        guard let tab = tab ?? currentTab else { return }
+        Task { _ = await tab.evaluateIsolated(ElementPicker.stop) }
+    }
+
+    /// Click while picking: asks before keeping the rule; Cancel goes on picking.
+    private func confirmPickedElement(in tab: BrowserTab) {
+        Task { [weak self] in
+            let answer = await tab.evaluateIsolated(ElementPicker.selection)
+            guard let self else { return }
+            guard let selection = ElementPicker.Selection(json: answer), let url = tab.url,
+                let site = BlockingOffSites.site(of: url), tab === self.currentTab, self.isPicking
+            else {
+                self.toast.show(String(localized: "Point at an element first"))
+                return
+            }
+            let message = String(
+                localized:
+                    "\(selection.label)\n\(selection.selector)\n\nIt will stay hidden on \(site) and its subdomains, also after a reload. Settings > Userscripts lists it."
+            )
+            let alert = UIAlertController(
+                title: String(localized: "Hide This Element?"), message: message, preferredStyle: .alert)
+            alert.addAction(
+                UIAlertAction(title: String(localized: "Hide"), style: .default) { [weak self] _ in
+                    self?.hidePickedElement(selection, site: site, in: tab)
+                })
+            alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+            self.present(alert, animated: true)
+        }
+    }
+
+    private func hidePickedElement(_ selection: ElementPicker.Selection, site: String, in tab: BrowserTab) {
+        switch PageAddOns.siteRules.add(SiteStyleRule(site: site, kind: .hide, text: selection.selector)) {
+        case .added, .exists:
+            stopElementPicker(in: tab)
+            tab.runIsolated(ElementPicker.hideNow(selection.selector))
+            toast.show(String(localized: "Hidden on \(site)"))
+        case .full:
+            toast.show(
+                String(localized: "There's no room for more site rules. Delete one in Settings > Userscripts."),
+                duration: 3)
+        case .invalid:
+            toast.show(String(localized: "That element can't be hidden with a rule"))
+        }
     }
 
     private func presentEngineUnavailableAlert() {
