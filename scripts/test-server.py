@@ -11,6 +11,7 @@ build/test-pages/ (git ignores build/). Standard library only.
 
 import argparse
 import html
+import json
 import os
 import re
 import socket
@@ -80,6 +81,7 @@ def index(handler, query):
             ("/site-captions", "A player that draws its own captions: its captions button is on, no track shows"),
             ("/broken-video", "A video whose file is not a video (the native player's failure alert)"),
             ("/embeds", "A YouTube and a Vimeo embed that report play and pause (pausing cross-origin embeds)"),
+            ("/codecs", "What the browser's media stack says it plays (canPlayType, Media Source), sent to the log"),
             ("/stream", "A blob: video filled after loading an HLS master and variant (stream capture; ?frame=1 in another origin's frame)"),
             ("/signin", "Sign-in form with position: fixed fields (30-day cookie)"),
             ("/signin-race", "Sign-in form whose page starts a slow load to another host"),
@@ -418,6 +420,57 @@ def embeds(handler, query):
         "</script>"
         "<p>Expect: once both play (youtube state 1, vimeo play), switching to another tab sends youtube state 2 "
         "and vimeo pause. Launch with <code>-WBScriptMediaPause YES</code> to test the script fallback.</p>",
+    )
+
+
+CODECS = [
+    ("H.264 Baseline", 'video/mp4; codecs="avc1.42E01E"'),
+    ("H.264 High 4.0", 'video/mp4; codecs="avc1.640028"'),
+    ("HEVC Main (hvc1)", 'video/mp4; codecs="hvc1.1.6.L120.90"'),
+    ("HEVC Main (hev1)", 'video/mp4; codecs="hev1.1.6.L120.90"'),
+    ("HEVC Main 10", 'video/mp4; codecs="hvc1.2.4.L153.B0"'),
+    ("VP9 in WebM", 'video/webm; codecs="vp9"'),
+    ("VP9 in MP4", 'video/mp4; codecs="vp09.00.10.08"'),
+    ("AV1 in MP4", 'video/mp4; codecs="av01.0.05M.08"'),
+    ("AV1 in WebM", 'video/webm; codecs="av01.0.05M.08"'),
+    ("AAC-LC", 'audio/mp4; codecs="mp4a.40.2"'),
+    ("Opus in MP4", 'audio/mp4; codecs="opus"'),
+    ("Opus in WebM", 'audio/webm; codecs="opus"'),
+    ("Opus in Ogg", 'audio/ogg; codecs="opus"'),
+    ("FLAC in MP4", 'audio/mp4; codecs="flac"'),
+    ("FLAC", "audio/flac"),
+    ("HLS", "application/vnd.apple.mpegurl"),
+]
+
+
+@route("/codecs")
+def codecs(handler, query):
+    # canPlayType for each codec, whether Media Source exists in any of its forms, and
+    # mediaCapabilities' answer for the video codecs; each line also goes to the server log as
+    # /beacon?codec=...
+    rows = "".join(f"<tr><td>{html.escape(name)}</td><td><code>{html.escape(kind)}</code></td><td></td></tr>"
+                   for name, kind in CODECS)
+    data = "[" + ",".join("[" + json.dumps(name) + "," + json.dumps(kind) + "]" for name, kind in CODECS) + "]"
+    return page(
+        "Media capabilities",
+        f"<table id=t style='font-size:22px'>{rows}</table><p id=ms></p><p id=mc></p>"
+        "<script>var list = " + html.escape(data, quote=False) + ";"
+        "function beacon(q) { return fetch('/beacon?' + q); }"
+        "var v = document.createElement('video'), rows = document.querySelectorAll('#t tr');"
+        "list.forEach(function(c, i) { var a = v.canPlayType(c[1]) || 'no';"
+        "rows[i].cells[2].textContent = a;"
+        "beacon('codec=' + encodeURIComponent(c[0]) + '&can=' + a); });"
+        "var ms = ['MediaSource', 'ManagedMediaSource', 'WebKitMediaSource'].map(function(n) {"
+        "return n + '=' + (typeof window[n] !== 'undefined'); }).join('&');"
+        "document.getElementById('ms').textContent = ms; beacon('mse=1&' + ms);"
+        "if (navigator.mediaCapabilities) { list.slice(0, 9).forEach(function(c) {"
+        "navigator.mediaCapabilities.decodingInfo({type: 'file', video: {contentType: c[1], width: 1920, height: 1080,"
+        "bitrate: 8000000, framerate: 30}}).then(function(r) {"
+        "beacon('decoding=' + encodeURIComponent(c[0]) + '&supported=' + r.supported + '&smooth=' + r.smooth +"
+        "'&efficient=' + r.powerEfficient); }, function(e) { beacon('decoding=' + encodeURIComponent(c[0]) +"
+        "'&error=' + encodeURIComponent(String(e))); }); });"
+        "} else { beacon('decoding=none'); }"
+        "</script>",
     )
 
 

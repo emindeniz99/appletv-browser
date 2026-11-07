@@ -703,7 +703,14 @@ undefined). So the browser plays videos in its own AVPlayerViewController
 
 Media Source Extensions are not available. `MediaSource`,
 `ManagedMediaSource` and `WebKitMediaSource` are all undefined in the 27.2
-simulator. WKPreferences answers `_mediaSourceEnabled` and
+simulator, and on the Apple TV (`/codecs`, 2026-11-07). On the TV the
+page's media stack answers `canPlayType` with "probably" for H.264, HEVC
+(`hvc1`, Main and Main 10; `hev1` gets no answer), AAC, Opus in Ogg and
+FLAC in MP4, and with nothing for AV1, VP9 in WebM and Opus in MP4 or
+WebM. VP9 in MP4 gets "probably" from `canPlayType` but "not supported"
+from `mediaCapabilities.decodingInfo`; HEVC is supported there but not
+"smooth" at 1080p30. The full table is in
+[`device-checklist.md`](device-checklist.md#results). WKPreferences answers `_mediaSourceEnabled` and
 `_managedMediaSourceEnabled` with NO; setting both to YES and turning on the
 `MediaSourceEnabled` feature through `_setEnabled:forFeature:` (what Nebula
 does) left all three undefined, so the browser sets none of them. HLS

@@ -91,6 +91,9 @@ Record the tvOS build (Settings > General > About) with every result.
     pauses the background tab.
 17. **YouTube.** Page 7 plays at 360p from the mobile site; note anything
     the desktop setting changes.
+17a. **Codecs.** Open `/codecs`: the server log gets one `codec=` line per
+    `canPlayType` answer, an `mse=` line for Media Source, and `decoding=`
+    lines from `navigator.mediaCapabilities`. Record them under Results.
 
 ## Input and accessibility
 
@@ -168,6 +171,32 @@ bottom, so an edge missing from a screenshot is not a layout bug.
 | 24 | Pass | Launched with `-AppleLanguages (tr)`: the menu and Settings are Turkish. |
 | 25 | Pass | The app switcher card is black over a private tab and shows the page over a normal one. |
 | 26 | Pass, in part | Nothing opened by itself; one click asking for 40 windows opened one tab. A dialog shows natively, titled with the host, and OK returns `true`; a tab in the background got no dialog. Not run: prompt, the 24-tab limit by click. |
+
+Video batch (2026-11-07, tvOS 27.2, same TV, the test pages through
+pyatv): 1b (resume after a kill, with a fresh token), 2a to 2e, 3a, 3b and
+4a pass as [`test-pages.md`](test-pages.md) describes them.
+
+17a, the codec probe (`/codecs`, Apple TV 4K 2nd generation, A12, tvOS
+27.2 24K122):
+
+| Codec | `canPlayType` | `decodingInfo` 1080p30 at 8 Mb/s |
+| --- | --- | --- |
+| H.264 Baseline `avc1.42E01E`, High 4.0 `avc1.640028` | probably | supported, smooth, power efficient |
+| HEVC Main `hvc1.1.6.L120.90` | probably | supported, power efficient, not smooth |
+| HEVC Main 10 `hvc1.2.4.L153.B0` | probably | supported, power efficient, not smooth |
+| HEVC tagged `hev1` | no (empty) | not supported |
+| VP9 in MP4 `vp09.00.10.08` | probably | not supported |
+| VP9 in WebM | no | not supported |
+| AV1 in MP4 or WebM `av01.0.05M.08` | no | not supported |
+| AAC-LC `mp4a.40.2` | probably | — |
+| Opus in Ogg | probably | — |
+| Opus in MP4 or WebM | no | — |
+| FLAC in MP4 | probably | — |
+| FLAC (`audio/flac`) | maybe | — |
+| HLS (`application/vnd.apple.mpegurl`) | maybe | — |
+
+`MediaSource`, `ManagedMediaSource` and `WebKitMediaSource` are all
+undefined, as in the simulator.
 
 Still open: 8 (a real purge needs the TV's storage filled), and the parts
 marked "in part" above. 18 waits for an explicit App ID.
