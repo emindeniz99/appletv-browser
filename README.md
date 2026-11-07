@@ -5,9 +5,11 @@ A private web browser for Apple TV, built on [Webby](https://github.com/jleybour
 time because the tvOS SDK has no WebKit headers.
 
 What it does: tabs and private tabs, a pointer and a scroll mode driven by the
-Siri Remote, page videos in the native player with subtitles, sign-in prompts
-that work with AutoFill, ad and tracker blocking, favourites, history, Find on
-Page, a reader view, dark pages, and English and Turkish. Logins are backed up
+Siri Remote, page videos in the native player with subtitles in the system
+caption style, playback speeds and resume positions, sign-in prompts that work
+with AutoFill, ad and tracker blocking, favourites, history, Find on Page, a
+reader view, dark pages, Top and Bottom, a QR code of the page for a phone,
+and English and Turkish. Logins are backed up
 to the Keychain, and a small diagnostics log stays on the TV.
 
 ## Build and install

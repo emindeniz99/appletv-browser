@@ -46,6 +46,8 @@ xcrun simctl openurl <sim-udid> "appletvbrowser://open?url=http%3A%2F%2F127.0.0.
 | 11 | `/heavy` (5,000 rows and 3 x 10^7 square roots on load) | Load it, scroll in Scroll mode | It loads; the page reports the build time and the longest frame since. Scrolling stays smooth. |
 | 12 | `/trackers` (scripts from googletagmanager.com and google-analytics.com) | Load with Block Ads & Trackers on, then off | On: both lines say "blocked" and the capsule counts 2. Off: both say "LOADED" (when the TV is online). |
 | 13 | `/find` (the word "marmalade" in a fixed banner, in the text and far down) | Find on Page "marmalade" | 3 matches, the fixed banner's included. |
+| 1a | `/video?report=1` (sends the video's time, pause state and `playbackRate` to the server log every 2 s) | Play Video, pick 1.5x in the transport bar's Playback Speed menu, close the player; Play Video again | The log shows `rate=1.5` after the first close; the second playback runs at 1.5x. Closed midway and opened again from the start (a new tab), the player resumes where it stopped. |
+| 14a | `/late-title` (sets its title 2 s after the load) | Load it, then open History | The entry is titled "Late Title Arrived". |
 | 14 | `/next?to=/find` (moves to `/find` by itself after a second) | Wait 3 s, then kill the app (simulator: `kill -9` its process) and relaunch | The tab comes back on `/find`. |
 
 `/login?user=<name>` signs in with one request, for scripted checks.
