@@ -783,9 +783,9 @@ names its world and is never moved to another:
 | --- | --- | --- |
 | Advanced rules: scriptlets | page | none |
 | Advanced rules: CSS, extended CSS; the user's site CSS and hidden elements | WebKit's default client world | none |
-| Userscript with `@grant none` (or no `@grant`) | page | none |
-| Userscript with `@grant unsafeWindow` | page | `__wbUS_<launch token>_<id>`, page world |
-| Any other userscript | `wb-userscript-<id>` | `__wbUS_<launch token>_<id>`, that world only |
+| Userscript with `@grant none` (or no `@grant`), `@unwrap` | page | none |
+| Userscript with `@grant unsafeWindow`, `@inject-into page`, or only page-safe grants | page | `__wbUS_<launch token>_<id>`, page world |
+| Any other userscript, or `@inject-into content` | `wb-userscript-<id>` | `__wbUS_<launch token>_<id>`, that world only |
 | Extension content scripts | `wb-extension-<id>` (or the page for MV3 `world: "MAIN"`) | `__wbExt_<launch token>_<id>`, that world only |
 | Extension background page | its own hidden web view | `__wbExtBg`, its page only |
 
@@ -802,8 +802,8 @@ own world. Settings changes reach pages from their next load
 The metadata block is read as Greasemonkey and Tampermonkey read it
 (`UserscriptMetadata`): `@name` (and `@name:<lang>` for the first preferred
 language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
-`@exclude-match`, `@run-at`, `@grant`, `@require`, `@resource` (listed,
-not fetched), `@connect`, `@noframes`, `@updateURL`, `@downloadURL`.
+`@exclude-match`, `@run-at`, `@grant`, `@require`, `@resource`, `@connect`,
+`@noframes`, `@inject-into`, `@unwrap`, `@updateURL`, `@downloadURL`.
 
 - **Patterns** (`UserscriptMatching`). `@match` and `@exclude-match` are
   Chrome match patterns: scheme `*` is http and https, a host `*.x.com`
@@ -817,46 +817,156 @@ not fetched), `@connect`, `@noframes`, `@updateURL`, `@downloadURL`.
   expression that runs the same in Swift and JavaScript: Swift decides for
   the main frame, and each subframe checks its own address with the same
   expressions, since WebKit injects into every frame or only the main one.
-- **Timing.** `document-start` is `AtDocumentStart`; `document-end` and
-  `document-idle` are `AtDocumentEnd`, idle one turn of the event loop
+- **Timing.** `document-start` is `AtDocumentStart`; `document-body` goes in
+  at document start and runs once `document.body` exists; `document-end`
+  and `document-idle` are `AtDocumentEnd`, idle one turn of the event loop
   later. `@noframes` is main frame only. `context-menu` never runs.
+- **World** (`UserscriptRuntime.runsInPageWorld`). `@inject-into content`
+  gives the script its own world even with `@grant none`; `@inject-into
+  page` puts it in the page's world whatever it grants. The default,
+  `auto`, follows Violentmonkey and BrownBear: the page's world for
+  `@grant none`, `unsafeWindow`, or grants that only touch the script's own
+  values, the DOM and the browser's UI (`pageSafeFunctions`: values,
+  styles, elements, menu commands, resources, notifications, tab objects);
+  its own world as soon as it asks for `GM_xmlhttpRequest`,
+  `GM_openInTab` or `GM_cookie`, which reach past the page. A script in
+  the page's world sees the page's globals without `unsafeWindow`, and the
+  page could reach what it stores. Trusted Types (Safari 26 enforces them
+  in the page's world only, WebKit PR 42707) apply to page-world scripts:
+  on YouTube, which requires them, a page-world script that assigns
+  `innerHTML` a string throws; the same script with `@inject-into content`
+  does not.
 - **Code.** The `@require` files and the script run inside one function
-  that takes the granted names as parameters, with `this` and
-  `unsafeWindow` the window of the script's world. A thrown error is logged
-  to the diagnostics log through the handler (`Userscript <name> stopped
-  with an error`).
-- **GM API** (`UserscriptRuntime`): `GM_getValue`, `GM_setValue`,
-  `GM_deleteValue`, `GM_listValues`, `GM_addValueChangeListener` (changes
-  in the same frame), `GM_addStyle`, `GM_addElement`, `GM_xmlhttpRequest`,
-  `GM_info`, `GM_log`, and the `GM.*` promise forms. `GM_registerMenuCommand`
-  does nothing (no menu); `GM_getResourceURL` and `GM_getResourceText` give
-  empty strings. Any other granted function (`GM_openInTab`,
-  `GM_setClipboard`, `GM_download`, `GM_notification`, `GM_cookie`…) throws
-  "… is not supported by this browser", and the install sheet says so.
+  that takes the granted names, `GM`, `unsafeWindow`, `cloneInto` and
+  `exportFunction` (Firefox's helpers, which here return what they are
+  given) as parameters, with `this` the window of the script's world
+  (which also gets `unsafeWindow` when granted, for bundles that test
+  `this.unsafeWindow`). The runtime's own variables live in another
+  function, so the script cannot see or shadow them. `@unwrap` runs the
+  code as written at the top level of the page's world, with no GM API,
+  after a check that throws in a frame the patterns do not match. A thrown
+  error, at run time or in a callback, is logged to the diagnostics log
+  through the handler (`Userscript <name> stopped with an error`).
+- **GM API** (`UserscriptRuntime`; the promise forms under `GM.*`).
+  `GM_info`; `GM_getValue`, `GM_setValue`, `GM_deleteValue`,
+  `GM_listValues`, `GM_getValues`, `GM_setValues`, `GM_deleteValues`;
+  `GM_addValueChangeListener` (changes in the same frame, and `remote` ones
+  from the same script in other tabs of the same kind, normal or private;
+  the app sends them to each tab's main frame) and
+  `GM_removeValueChangeListener`; `GM_addStyle`; `GM_addElement`;
+  `GM_log`; `GM_xmlhttpRequest`; `GM_registerMenuCommand` and
+  `GM_unregisterMenuCommand` (below); `GM_getResourceText` and
+  `GM_getResourceURL` (a `blob:` address, or `data:` when the second
+  argument is false); `GM_openInTab`; `GM_notification`; `GM_getTab`,
+  `GM_saveTab`, `GM_getTabs`; `GM_cookie` and `GM.cookie`; `window.onurlchange`.
+  - `GM_openInTab(url, options)` opens a tab after the current one
+    (`insert: false` puts it at the end), in the foreground unless
+    `active: false` or `loadInBackground`, private when the script runs in a
+    private tab. It follows the rule for a page's windows: one tab right
+    after a click into the page or a script command, none from a timer or a
+    load ("Blocked a tab … tried to open"). The handle's `close()` closes
+    that tab.
+  - `GM_notification` shows the browser's toast, "Script: title: text",
+    while the tab is on screen. `onclick` and `ondone` never run.
+  - `GM_setClipboard` does nothing: tvOS has no pasteboard
+    (`UIPasteboard` is unavailable in the tvOS SDK).
+  - `GM_download` refuses: the toast says the TV has nowhere to keep a
+    file, and the script's `onerror` gets `{ error: "not_supported" }`
+    (`GM.download` rejects).
+  - `GM_getTab`, `GM_saveTab` and `GM_getTabs` keep one object per script
+    and tab, in memory, for as long as the tab is open; `GM_getTabs` lists
+    the tabs of the same kind.
+  - `GM_cookie.list` (and `GM_cookie('list', …)`, `GM.cookie.list`) gives
+    the cookies the tab would send to the page's own host, `HttpOnly` ones
+    included; any other host is refused. `set` and `delete` are refused
+    through the callback or a rejected promise.
+  - `window.onurlchange`: with the grant, `window.onurlchange` starts as
+    `null`, and an address change without a load (history calls, the back
+    button, a fragment) fires a `urlchange` event (`event.url`) on the
+    script's window and calls `onurlchange({ url })`. The Navigation API's
+    `currententrychange`, `popstate` and `hashchange` tell at once; a check
+    every second catches the rest.
+  - `GM_addStyle` falls back to a constructed style sheet
+    (`adoptedStyleSheets`) when the page's `style-src` refused the
+    `<style>` element (it has no rules); `GM_addElement('style', …)` does
+    the same. `GM_addElement('script', { textContent })` hands the code to
+    the app, which runs it in the page's world of that frame with
+    `evaluateJavaScript`, past the page's `script-src`; the element it
+    returns stays empty. A script with a `src` is the page's to allow.
+  - Any other granted function (`GM_webRequest`, `GM_audio`…) returns
+    `undefined` and writes one line to the diagnostics log per launch; it
+    never throws.
+- **Menu commands.** `GM_registerMenuCommand` from the main frame adds a
+  row to This Site's Script Commands section (the command's title, the
+  script's name under it; at most 50 a page), in the order they came; a
+  new document clears them. Choosing one closes the panel and runs it in
+  the script's world, and counts as a click for one `GM_openInTab`.
 - **Storage.** The API is synchronous, so the script starts with a copy of
   its values taken when the page began to load; a write changes that copy
   at once and goes to the store by message. Two frames of one page start
   from the same copy. Values stay within `ScriptStorageBudget` (256 KB,
   64 KB a value, 500 keys), checked in the page and again in the app.
-- **`GM_xmlhttpRequest`** goes through the app (`UserscriptHost`): only to
-  the `@connect` hosts (a domain covers its subdomains, `self` is the
-  page's host, `*` any host), redirects checked against the same list, from
-  an ephemeral session without cookies, with the tab's user agent, at most
-  5 MB back. Methods are GET, HEAD, POST, PUT, DELETE, PATCH, OPTIONS;
-  `Cookie`, `Host`, `Content-Length`, `Sec-*` and `Proxy-*` headers from the
-  script are dropped. `responseType` `json`, `arraybuffer`, `blob` and
-  `document` work; a request body other than a string is sent as JSON.
+- **`GM_xmlhttpRequest`** goes through the app (`UserscriptHost`), from an
+  ephemeral session, with the tab's user agent, at most 5 MB back. Methods
+  are GET, HEAD, POST, PUT, DELETE, PATCH, OPTIONS; `Cookie`, `Host`,
+  `Content-Length`, `Sec-*` and `Proxy-*` headers from the script are
+  dropped.
+  - Where it may go (`ConnectPolicy`): the `@connect` hosts (a domain
+    covers its subdomains, `self` is the page's host, `*` any host), and
+    the domains the script's own `@match` and `@include` patterns name
+    (`*://*.youtube.com/*` gives `youtube.com`; a pattern for every site
+    gives nothing). Any other host is asked about once per script, in an
+    alert ("Let … Reach …?") while the tab is on screen and nothing else
+    is; the answer is kept for the script (in memory only from a private
+    tab), and Settings' Delete forgets it. A tab in the background asks
+    nothing and its request fails. Redirects may go only where the script
+    may already reach. Tampermonkey asks the same way; Violentmonkey does
+    not check at all. We ask because a script that runs everywhere and
+    sends cookies would otherwise reach every site with them, and refusing
+    outright broke scripts that call their own API without listing it.
+  - Cookies: a normal tab's cookies for the request's address go with it,
+    chosen as WebKit would (domain, path, `Secure`, expiry), unless the
+    script sets `anonymous: true`. A private tab's never do. `Set-Cookie`
+    in the answer is not stored.
+  - Bodies: a string as it is; `URLSearchParams` as a form; `ArrayBuffer`,
+    typed arrays and `DataView` as bytes; `Blob` and `FormData` as bytes
+    with their type (a form as `multipart/form-data` with its boundary,
+    through `Response`); anything else as JSON. `user` and `password`
+    become a Basic `Authorization` header when the script gave none.
+  - The answer comes in one piece: `onloadstart` and ready state 1 first,
+    then 2, 3 (with one `onprogress`, `loaded` and `total` the body's size)
+    and 4, `onload`, `onloadend`. `responseType` `json`, `arraybuffer`,
+    `blob` and `document` work; `responseXML` is set for `document` and for
+    an XML answer. Text is decoded in `overrideMimeType`'s charset, else
+    the server's, else UTF-8.
+- **The page's world.** A page-world script's runtime takes its own
+  references to the built-ins it calls (`Reflect.apply`, `JSON`,
+  `Object.keys`, constructors) before the page's scripts run, keeps no
+  prototype calls on its paths, and posts through the handler object it
+  found then. The app answers through a hook on `window` that cannot be
+  replaced or deleted, whose name (`__wbUSReply_<another token>_<id>`)
+  says nothing about the handler's, and that ignores any call without a
+  per-launch secret. The answer script calls it directly, never through
+  `Function.prototype`. A page can find the hook but cannot forge an
+  answer or learn the handler's name from it.
 - **Installing.** A main-frame load of a `.user.js` address is cancelled
   and the install sheet opens (one at a time; the same address again within
   10 s of closing it is ignored), whether typed, clicked or sent from the
   phone remote; an `appletvbrowser://open` link to one opens the sheet
   without a tab. The sheet's rows all take focus, so the remote can scroll
-  to every one; a pattern list shows its first eight. The sheet fetches the script and its `@require` files
-  (https, or http on the script's own host) and shows the patterns, timing,
-  frames, world, grants, `@connect` hosts, size and SHA-256. `@require`
-  addresses with `#sha256=` must match. Updates are only by Check for
-  Updates: `@updateURL` (or `@downloadURL`, or the install address) is read,
-  and a newer `@version` (Greasemonkey's comparison) shows the sheet again.
+  to every one; a pattern list shows its first eight. The sheet fetches the
+  script, its `@require` files and its `@resource` files (https, or http on
+  the script's own host) and shows the patterns, timing, frames, world,
+  grants (with what `GM_setClipboard`, `GM_download` and unknown ones do
+  here), `@connect` hosts, sizes and SHA-256. `@require` and `@resource`
+  addresses with `#sha256=` must match. Resources are pinned like
+  `@require` files and handed to the script in its injection.
+- **Updates.** Check for Updates reads `@updateURL` (or `@downloadURL`, or
+  the install address), and a newer `@version` (Greasemonkey's comparison)
+  shows the sheet again. Once a day, 20 s after a launch when the last
+  check is a day old, the app reads the same address for every installed
+  script; Settings then shows "Update to <version>" on each that has one,
+  and a toast says how many. Nothing installs without the sheet.
 - **Built in.** AdGuard Popup Blocker 2.5.117, off by default. It grants
   `unsafeWindow`, so it runs among the page's scripts in every frame. On a
   window asked for without any event it does nothing, and the browser's own
@@ -866,6 +976,9 @@ not fetched), `@connect`, `@noframes`, `@updateURL`, `@downloadURL`.
   and `window.open` returned its stand-in window; `/popups` still opened
   one tab per click. AdGuard Extra is listed and installed from AdGuard's
   server (see [`SOURCES.md`](SOURCES.md)).
+
+How well real scripts run, measured with 30 from Greasy Fork:
+[`userscript-compat.md`](userscript-compat.md).
 
 ### Extensions
 

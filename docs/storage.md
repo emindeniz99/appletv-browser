@@ -231,7 +231,9 @@ again except Check for Updates (userscripts) or installing again, which
 show the sheet first.
 
 The two records share one 5 KB share (12 items, 1 KB each; a userscript with
-two `@require` files takes about 600 bytes). Past it, the install sheet says
+two `@require` files takes about 600 bytes, and each `@resource` adds about
+200). The `@resource` files sit beside the script as `resource-<n>`, pinned
+like `@require` files. Past it, the install sheet says
 there is no room. The share came out of the fallback tabs', which held 21
 typical tabs in 3 KB of its 16. Site rules have their own 3 KB, which holds
 about 40 hidden elements; past it, Hide an Element says so and nothing
@@ -245,6 +247,13 @@ refused in the page and again in the app. `storage.session` stays in memory.
 What a script or extension stores from a private tab stays in memory for the
 run and is never written. Deleting a script or an extension deletes its
 values.
+
+The same store keeps, under their own owners: the hosts the user allowed or
+refused for a userscript's requests (`userscript-connect:<id>`, one key per
+host; from a private tab only in memory), and the daily update check's time
+and the newer versions it found (`userscripts:updates`). Deleting the script
+deletes its answers. `GM_saveTab` objects and the page's menu commands live
+in memory only.
 
 Built-in userscripts (AdGuard Popup Blocker) live in the app bundle; only
 their switches are stored.

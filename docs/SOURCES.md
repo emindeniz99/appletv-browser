@@ -93,6 +93,7 @@ we last read through; anything between the two is unread.
 | duckduckgo/autoconsent | npm `@duckduckgo/autoconsent` | 18.1.0 (2026-11-07; a release most days) | 17.2.0 (2026-10-31), the bundle and the 93 snippets for network calls and `eval`. To move: the steps in [`Browser/Resources/Autoconsent/README.md`](../Browser/Resources/Autoconsent/README.md). |
 | ClearURLs/rules | master | `c080ff4` (2026-11-03) | `c080ff4`, data only |
 | AdguardTeam/PopupBlocker | master | `v2.5.117` (2026-07-06) | `v2.5.117`, the userscript (see its README in the app). To move: the steps there. |
+| DudeAint/brownbear | main | `052389f` (2026-11-07; pre-alpha, 483 commits in its first 11 days) | `brownbear-runtime.js` at `052389f`, the parts `UserscriptRuntime` adapts (request bodies, the style-sheet fallback, `onurlchange`, resource URLs, batch values, clean references). Nothing else in the repository was read. |
 | AdGuard Extra | `userscripts.adtidy.org` | 1.1.38 (Last-Modified 2026-09-03) | 1.1.38. To move: fetch the new file, decode and read it, update `CuratedUserscript.reviewedSHA256`. |
 | darkreader/darkreader | main | `v4.9.135` (2026-11-06) | the release zip's manifest and the `chrome.*` calls of its background and content scripts |
 | dchest/tweetnacl-js | master | `5bf1ff5` (npm 1.0.3, the latest release) | 1.0.3's `nacl.js`, the parts the panel uses (above). To move: replace the file from the npm tarball after checking its integrity, read the diff, run `node scripts/remote/vectors.cjs` and the BrowserRemote tests. |
