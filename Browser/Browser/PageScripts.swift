@@ -827,6 +827,50 @@ enum PageScripts {
         """
     }
 
+    /// The page's layout at zoom 1 for Fit to Width (`FitToWidth.Layout` as JSON): the viewport,
+    /// the document's scroll width and the boxes of the outer elements (six levels under the
+    /// body, at most 800 looked at), at least a fifth of the viewport wide. The root's zoom is set
+    /// to 1 for the measurement and put back in the same run, so nothing is drawn in between.
+    static let layoutBoxes = #"""
+        (function(){
+          var root = document.documentElement, body = document.body;
+          if (!body) { return ''; }
+          var px = function(v) { return parseFloat(v) || 0; };
+          // The margins, borders and padding of the full-width ancestors, which grow with the zoom.
+          var gutter = function(el) {
+            var sum = 0;
+            for (var a = el.parentElement; a && a !== root; a = a.parentElement) {
+              var s = getComputedStyle(a), w = a.getBoundingClientRect().width;
+              var m = px(s.marginLeft) + px(s.marginRight);
+              if (Math.abs(w + m - vw) > 2) { continue; }
+              sum += m + px(s.paddingLeft) + px(s.paddingRight) + px(s.borderLeftWidth) + px(s.borderRightWidth);
+            }
+            return sum;
+          };
+          var previous = root.style.zoom;
+          root.style.zoom = '1';
+          try {
+            var vw = window.innerWidth, vh = window.innerHeight, sx = window.scrollX || 0;
+            var boxes = [], queue = [], looked = 0;
+            for (var c = body.firstElementChild; c; c = c.nextElementSibling) { queue.push([c, 1]); }
+            while (queue.length && looked < 800) {
+              var item = queue.shift(), el = item[0], depth = item[1];
+              looked++;
+              var r = el.getBoundingClientRect();
+              if (r.width >= vw * 0.2 && r.height > 0 && boxes.length < 300) {
+                boxes.push({x: r.left + sx, width: r.width, height: r.height, gutter: gutter(el)});
+              }
+              if (depth < 6) {
+                for (var k = el.firstElementChild; k; k = k.nextElementSibling) { queue.push([k, depth + 1]); }
+              }
+            }
+            return JSON.stringify({viewportWidth: vw, viewportHeight: vh, scrollWidth: root.scrollWidth, boxes: boxes});
+          } finally {
+            root.style.zoom = previous;
+          }
+        })();
+        """#
+
     static func setZoom(_ zoom: Double) -> String {
         "(function(){ document.documentElement.style.zoom = '\(zoom)'; return '1'; })();"
     }

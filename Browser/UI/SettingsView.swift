@@ -110,6 +110,7 @@ struct SettingsView: View {
                     ChoiceRow(
                         "Default Page Zoom", selection: $settings.defaultZoom,
                         choices: zooms.map { (String(localized: "\(Int(($0 * 100).rounded()))%"), $0) })
+                    Toggle("Fit Narrow Pages to Width", isOn: $settings.fitNarrowPages)
                 }
 
                 Section("Siri Remote") {

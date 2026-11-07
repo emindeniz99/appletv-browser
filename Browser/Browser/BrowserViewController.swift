@@ -1553,6 +1553,9 @@ final class BrowserViewController: UIViewController {
                     },
                     goTo: { [weak self, weak tab] root in
                         self?.dismiss(animated: true) { tab?.load(root) }
+                    },
+                    fitToWidth: { [weak self, weak tab] in
+                        self?.dismiss(animated: true) { if let tab { self?.fitToWidth(tab) } }
                     }))
         case .nextTab:
             tabManager.selectNext(offset: 1)
@@ -1562,6 +1565,19 @@ final class BrowserViewController: UIViewController {
             if let target = tabManager.tabs.first(where: { $0.id == id }) { tabManager.select(target) }
         case .phoneRemote:
             PhoneRemote.shared.present(from: self)
+        }
+    }
+
+    /// This Site > Fit to Width: zooms the page so its content fills the screen's width
+    /// (`FitToWidth.zoom`), and keeps the zoom for the site like Zoom In and Out do.
+    private func fitToWidth(_ tab: BrowserTab) {
+        Task {
+            guard let layout = await tab.measureLayout(), let fit = FitToWidth.zoom(for: layout) else {
+                toast.show(String(localized: "This page already fills the screen's width."))
+                return
+            }
+            tab.applyZoom(fit)
+            toast.show(String(localized: "Zoom \(Int((tab.zoom * 100).rounded()))%"))
         }
     }
 

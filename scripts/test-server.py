@@ -92,6 +92,7 @@ def index(handler, query):
             ("/trackers", "Tracker page (ad blocking)"),
             ("/find", "Find on Page: fixed text"),
             ("/article", "An article long enough for Reader"),
+            ("/narrow", "A fixed 1000-pixel centred column (Fit to Width)"),
             ("/next?to=/find", "A page that moves on by itself (session saving)"),
             ("/late-title", "A page that sets its title two seconds after it loaded (history titles)"),
             ("/drag", "Drag mode: a range slider, a box moved by mouse handlers, a canvas to draw on"),
@@ -857,6 +858,20 @@ def find(handler, query):
         "A fixed banner with the word marmalade in it.</div>"
         "<p>Ordinary text with marmalade in it.</p>" + "<p>Filler line.</p>" * 40 + "<p>Last marmalade, far down.</p>"
         "<p>Expect: Find on Page for marmalade finds 3.</p>",
+    )
+
+
+@route("/narrow")
+def narrow(handler, query):
+    # Like hurriyet.com.tr: a full-width bar, then a fixed 1000-pixel column centred on the page.
+    # 2.5 s after the load the page reports the root's zoom, which Fit to Width sets.
+    rows = "".join(f"<p>Row {i} of a column exactly one thousand pixels wide.</p>" for i in range(1, 80))
+    return page(
+        "A narrow fixed-width page",
+        '<div style="background:#246;color:#fff;padding:10px">A full-width bar</div>'
+        f'<div id="column" style="width:1000px;margin:0 auto;background:#eef">{rows}</div>'
+        "<script>setTimeout(function(){fetch('/beacon?narrow-zoom='+"
+        "(document.documentElement.style.zoom||'none'))},2500)</script>",
     )
 
 

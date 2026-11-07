@@ -1154,6 +1154,36 @@ Page (`UIKeyCommand`s on the browser, ahead of the system's own handling).
 They do nothing while a panel is open. Arrow keys still move the pointer,
 and Page Up and Page Down still jump the page.
 
+## Fit to Width
+
+Some sites (hurriyet.com.tr among them) centre a fixed column about 1,000
+CSS pixels wide, so on a TV most of the screen is empty margin. Fit to
+Width zooms such a page until its column fills the screen's width. The
+page reports its layout at zoom 1 (`PageScripts.layoutBoxes`, run in the
+client world: it sets the root's zoom to 1, measures and puts it back in
+one run, so nothing is drawn in between): the viewport, the document's
+scroll width, and the boxes of the elements up to six levels under the
+body. The column is the widest box that is centred, 30 to 95% of the
+viewport wide and at least half its height; a page wider than the screen
+uses its scroll width and zooms out. The zoom is the viewport's width
+times 0.98 over the column's width plus the margins and padding of its
+full-width ancestors (the body's margin grows with the zoom too), in 5%
+steps, between 50% and 300% (`FitToWidth`).
+
+- This Site > Fit to Width applies it and keeps the zoom for the site, as
+  Zoom In and Out do; a page that already fills the width says so in a
+  toast.
+- Settings > Browsing > Fit Narrow Pages to Width (off by default) fits
+  every page that would grow by 15% or more, half a second after it loads,
+  unless its site has a zoom of its own. It never shrinks a page and is not
+  remembered, so the page is measured on every load.
+
+In the simulator (2026-11-07), `/narrow` (a 1,000-pixel column in a body
+with margins) went to 155% automatically and its column ended inside the
+screen; before the margins were counted, 185% pushed it past the right
+edge. A focus UI test chooses Fit to Width in This Site. hurriyet.com.tr
+itself is a check for the Apple TV.
+
 ## Scroll position
 
 A tab keeps where its page was scrolled when its engine is dropped (a

@@ -59,6 +59,9 @@ final class BrowserSettings {
     /// Whether a swipe on the touch surface moves the pointer, or the surface only clicks.
     var touchSurface: TouchSurface { didSet { defaults.set(touchSurface.rawValue, forKey: Keys.touchSurface) } }
     var defaultZoom: Double { didSet { defaults.set(defaultZoom, forKey: Keys.defaultZoom) } }
+    /// Fit Narrow Pages: a page with a centred column much narrower than the screen is zoomed to
+    /// fill its width when it loads, unless its site has a zoom of its own (`FitToWidth`).
+    var fitNarrowPages: Bool { didSet { defaults.set(fitNarrowPages, forKey: Keys.fitNarrowPages) } }
     var showHints: Bool { didSet { defaults.set(showHints, forKey: Keys.showHints) } }
     var darkPages: Bool { didSet { defaults.set(darkPages, forKey: Keys.darkPages) } }
     /// The phone remote's server runs only while this is on and the app is in front (PhoneRemote).
@@ -99,6 +102,7 @@ final class BrowserSettings {
         static let snapToLinks = "settings.snapToLinks"
         static let modeSwitch = "settings.modeSwitch"
         static let defaultZoom = "settings.defaultZoom"
+        static let fitNarrowPages = "settings.fitNarrowPages"
         static let showHints = "settings.showHints"
         static let darkPages = "settings.darkPages"
         static let phoneRemote = "settings.phoneRemote"
@@ -131,6 +135,7 @@ final class BrowserSettings {
             Keys.snapToLinks: true,
             Keys.modeSwitch: ModeSwitch.clickAndHold.rawValue,
             Keys.defaultZoom: 1.0,
+            Keys.fitNarrowPages: false,
             Keys.showHints: true,
             Keys.darkPages: false,
             Keys.phoneRemote: false,
@@ -156,6 +161,7 @@ final class BrowserSettings {
         arrowButtons = ArrowButtons(rawValue: defaults.string(forKey: Keys.arrowButtons) ?? "") ?? .movePointer
         touchSurface = TouchSurface(rawValue: defaults.string(forKey: Keys.touchSurface) ?? "") ?? .movePointer
         defaultZoom = defaults.double(forKey: Keys.defaultZoom)
+        fitNarrowPages = defaults.bool(forKey: Keys.fitNarrowPages)
         showHints = defaults.bool(forKey: Keys.showHints)
         darkPages = defaults.bool(forKey: Keys.darkPages)
         phoneRemote = defaults.bool(forKey: Keys.phoneRemote)
@@ -179,6 +185,12 @@ final class BrowserSettings {
     func zoom(for url: URL?) -> Double {
         guard let url, url.host != nil else { return defaultZoom }
         return siteZooms.zoom(for: URLResolver.displayHost(url)) ?? defaultZoom
+    }
+
+    /// Whether the user chose a zoom for this site (Zoom In or Out, or Fit to Width in This Site).
+    func hasSiteZoom(for url: URL?) -> Bool {
+        guard let url, url.host != nil else { return false }
+        return siteZooms.zoom(for: URLResolver.displayHost(url)) != nil
     }
 
     /// Remembers a site's zoom; going back to the default forgets it. Private tabs never call it.

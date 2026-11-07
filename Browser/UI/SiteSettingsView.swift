@@ -18,17 +18,23 @@ struct SiteSettingsView: View {
     let dismiss: (_ changed: Bool) -> Void
     /// Opens the site's front page in the tab (Go to).
     let goTo: (URL) -> Void
+    /// Zooms the page so its content fills the screen's width, and keeps that zoom for the site.
+    let fitToWidth: () -> Void
 
     @State private var answersBanners: Bool
     private let initialAnswersBanners: Bool
     @State private var removesParameters: Bool
     private let initialRemovesParameters: Bool
 
-    init(site: String, url: URL, dismiss: @escaping (_ changed: Bool) -> Void, goTo: @escaping (URL) -> Void) {
+    init(
+        site: String, url: URL, dismiss: @escaping (_ changed: Bool) -> Void, goTo: @escaping (URL) -> Void,
+        fitToWidth: @escaping () -> Void
+    ) {
         self.site = site
         self.url = url
         self.dismiss = dismiss
         self.goTo = goTo
+        self.fitToWidth = fitToWidth
         let banners = !CookieBanners.offSites.isOff(for: url)
         _answersBanners = State(initialValue: banners)
         initialAnswersBanners = banners
@@ -50,8 +56,14 @@ struct SiteSettingsView: View {
                     }
                     .disabled(root == nil)
                     .accessibilityIdentifier("site.goToRoot")
+                    Button(action: fitToWidth) {
+                        Label("Fit to Width", systemImage: "arrow.left.and.right.square")
+                    }
+                    .accessibilityIdentifier("site.fitToWidth")
                 } footer: {
-                    Text("Opens the site's front page.")
+                    Text(
+                        "Go to opens the site's front page. Fit to Width zooms the page until its content fills the screen's width, and keeps that zoom for this site."
+                    )
                 }
                 Section {
                     Toggle("Answer Cookie Banners", isOn: $answersBanners)

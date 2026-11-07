@@ -93,6 +93,27 @@ nonisolated final class FocusTransitions: XCTestCase {
     }
 
     @MainActor
+    func testFitToWidthInThisSite() {
+        let app = launch(page: "/narrow")
+        openMenu(app)
+        choose(app, "menu.siteSettings")
+        let goTo = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Go to'")
+        XCTAssertTrue(app.descendants(matching: .any).matching(goTo).firstMatch.waitForExistence(timeout: 5))
+        XCUIRemote.shared.press(.down)
+        let fit = NSPredicate(format: "hasFocus == true AND label == 'Fit to Width'")
+        XCTAssertTrue(app.descendants(matching: .any).matching(fit).firstMatch.waitForExistence(timeout: 3))
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, on: Self.surface, "the page after Fit to Width")
+        Thread.sleep(forTimeInterval: 1.5)
+        openMenu(app)
+        let zoom = app.buttons["menu.zoomReset"].label
+        // The 1000-pixel column on a 1920-point screen, less the body's margins: about 155%.
+        XCTAssertNotEqual(zoom, "100%", "Fit to Width left the zoom at 100%")
+        // The zoom is kept for the test server's host; reset it so other tests load at 100%.
+        choose(app, "menu.zoomReset")
+    }
+
+    @MainActor
     func testCloseTabFromMenu() {
         let app = launch(page: "/find")
         openNewTab(app)

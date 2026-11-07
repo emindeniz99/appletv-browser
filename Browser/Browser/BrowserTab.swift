@@ -383,6 +383,30 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         if !isPrivate { settings.setZoom(zoom, for: url) }
     }
 
+    /// The page's layout at zoom 1 (`PageScripts.layoutBoxes`), measured in the client world.
+    func measureLayout() async -> FitToWidth.Layout? {
+        guard let json = await evaluateIsolated(PageScripts.layoutBoxes), let data = json.data(using: .utf8)
+        else { return nil }
+        return try? JSONDecoder().decode(FitToWidth.Layout.self, from: data)
+    }
+
+    /// Settings' Fit Narrow Pages: once the page has settled, zooms a narrow fixed-width page to
+    /// fill the screen (`FitToWidth.automaticZoom`). Not remembered for the site, so the page is
+    /// measured again on every load.
+    private func fitNarrowPage(in webView: BrowserWebView) {
+        let loaded = webView.url
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self, weak webView] in
+            Task { @MainActor in
+                guard let self, let webView, webView === self.webView, webView.url == loaded,
+                    let layout = await self.measureLayout(),
+                    let fit = FitToWidth.automaticZoom(for: layout, current: self.zoom)
+                else { return }
+                self.zoom = fit
+                self.run(PageScripts.setZoom(fit))
+            }
+        }
+    }
+
     /// Turns Dark Pages on or off for this page. The engine's own background (seen around the
     /// page, e.g. in the overscan area) follows, so a darkened page has no white edges.
     func applyDarkPages(_ on: Bool) {
@@ -582,6 +606,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         zoom = settings.zoom(for: url)
         if abs(zoom - 1.0) > 0.01 { run(PageScripts.setZoom(zoom)) }
         if settings.darkPages { applyDarkPages(true) }
+        if settings.fitNarrowPages, !isReaderActive, !settings.hasSiteZoom(for: url) { fitNarrowPage(in: webView) }
         restoreScroll(in: webView)
         if !isPrivate, !webView.isPrivate, !isReaderActive, let url {
             library.recordVisit(title: title, url: url)
