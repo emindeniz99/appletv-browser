@@ -1917,8 +1917,12 @@ final class BrowserViewController: UIViewController {
             .video,
             "Native player request: Referer \(referrer.kind)\(mediaFrameURL == nil ? "" : " from its frame"), "
                 + "\(cookies.count) cookies")
-        // A video's text tracks belong to the video's own frame.
         let userAgent = tab.webView?.userAgentInUse
+        let headers = referrer.value.map { ["Referer": $0] } ?? [:]
+        let mimeType =
+            PlaylistSniff.needsSniff(url)
+            ? await Self.sniffPlaylist(url, headers: headers, cookies: cookies, userAgent: userAgent) : nil
+        // A video's text tracks belong to the video's own frame.
         let subtitles = (video?.subtitleTracks ?? []).map { track in
             NativeVideoPlayer.Subtitles(
                 name: track.localizedDisplayName,
@@ -1940,9 +1944,9 @@ final class BrowserViewController: UIViewController {
             url: url, title: tab.isPrivate ? String(localized: "Private Tab") : title,
             startTime: resumeTime ?? video?.startTime ?? 0,
             autoplays: NativePlayback.autoplays(trigger: trigger, pageWasPaused: video?.paused ?? true),
-            headers: referrer.value.map { ["Referer": $0] } ?? [:], cookies: cookies,
+            headers: headers, cookies: cookies,
             // The agent the page's own requests carry, so the host sees the same browser.
-            userAgent: userAgent, subtitles: subtitles,
+            userAgent: userAgent, mimeType: mimeType, subtitles: subtitles,
             initialSubtitles: video?.startingSubtitleIndex(
                 captionsAlwaysOn: NativeVideoPlayer.systemCaptionsAlwaysOn,
                 preferredLanguages: NativeVideoPlayer.systemCaptionLanguages),
@@ -2005,6 +2009,30 @@ final class BrowserViewController: UIViewController {
         case .keep: break
         }
     }
+
+    /// The HLS type for an address whose path names no media type but whose first bytes open a
+    /// playlist (`PlaylistSniff`), read with the same Referer, cookies and agent the player will
+    /// send; nil otherwise, and after 4 s without an answer.
+    private static func sniffPlaylist(
+        _ url: URL, headers: [String: String], cookies: [HTTPCookie], userAgent: String?
+    ) async -> String? {
+        var request = URLRequest(url: url, timeoutInterval: 4)
+        request.setValue("bytes=0-\(PlaylistSniff.prefixLength - 1)", forHTTPHeaderField: "Range")
+        for (field, value) in headers { request.setValue(value, forHTTPHeaderField: field) }
+        for (field, value) in HTTPCookie.requestHeaderFields(with: cookies) {
+            request.setValue(value, forHTTPHeaderField: field)
+        }
+        if let userAgent { request.setValue(userAgent, forHTTPHeaderField: "User-Agent") }
+        guard let (data, response) = try? await sniffSession.data(for: request),
+            let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status),
+            PlaylistSniff.isHLSPlaylist(data.prefix(PlaylistSniff.prefixLength))
+        else { return nil }
+        Diagnostics.log(.video, "The video's address holds an HLS playlist; playing it as one")
+        return PlaylistSniff.hlsMIMEType
+    }
+
+    /// No cookie jar, cache or credentials: the only cookies sent are those set on the request.
+    private static let sniffSession = URLSession(configuration: .browserEphemeral)
 
     /// A request for a WebVTT file, with the Referer and cookies on the same rules as the video
     /// itself: from the video's frame (`frameURL`, nil for the main frame), else the page; and

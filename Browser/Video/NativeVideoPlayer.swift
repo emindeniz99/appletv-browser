@@ -33,6 +33,9 @@ final class NativeVideoPlayer: NSObject {
         var cookies: [HTTPCookie]
         /// The tab's user agent; nil keeps AVFoundation's.
         var userAgent: String?
+        /// The type to play the address as when its own says nothing useful (`PlaylistSniff`:
+        /// an HLS playlist served as text/plain); nil leaves it to AVFoundation.
+        var mimeType: String?
         /// The video's subtitle tracks, in menu order.
         var subtitles: [Subtitles] = []
         /// The track to start with; nil starts with subtitles off.
@@ -109,6 +112,7 @@ final class NativeVideoPlayer: NSObject {
         }
         if !source.cookies.isEmpty { options[AVURLAssetHTTPCookiesKey] = source.cookies }
         if let userAgent = source.userAgent { options[AVURLAssetHTTPUserAgentKey] = userAgent }
+        if let mimeType = source.mimeType { options[AVURLAssetOverrideMIMETypeKey] = mimeType }
         let item = AVPlayerItem(asset: AVURLAsset(url: source.url, options: options))
         let title = AVMutableMetadataItem()
         title.identifier = .commonIdentifierTitle

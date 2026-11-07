@@ -1376,6 +1376,17 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   as Referer and no cookie. A video in a same-origin frame that Play Video
   reaches from the main frame still takes the page as its document: same
   origin, so only the path differs from a browser's.
+- An address whose path names no media type (`.txt`, `.php`, none) is read
+  first: up to 1 KB (`Range: bytes=0-1023`), with the same Referer, cookies
+  and agent, from an ephemeral session, 4 s at most. When it opens with
+  `#EXTM3U` the player gets `AVURLAssetOverrideMIMETypeKey`
+  `application/vnd.apple.mpegurl` (`PlaylistSniff`). JW Player on
+  the film site's "Close" source loads its master from
+  `…/master.txt?s=<token>` as text/plain, with segments named `.jpg`;
+  AVPlayer refused that with `AVFoundationErrorDomain -11850`. In the
+  simulator, `/hotlink?kind=txt` (the same, on the test server) failed so
+  before and played after: the override reached the variant playlist and
+  the `.jpg` segments too.
 - Only http(s) sources open natively. A `blob:` source (a file the page
   fetched, or a Media Source stream) exists only inside the page, but the
   page usually fetched a playlist or a file to fill it. The stream

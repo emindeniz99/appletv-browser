@@ -69,7 +69,15 @@ WebKit reports it (`WKFrameInfo`) for a video or captured stream in a
 subframe; cookies still go only when the video, its frame and the page
 are one site; the player sends the page's user agent. After it, `/hotlink`
 (HLS and `?kind=mp4`) played with the frame's address as Referer and no
-cookie. Whether that is all the film site needs is for the owner's
+cookie, in the simulator and on the TV (private tab, build `39e0889a7fff`).
+
+The site's other source ("Close", JW Player in a frame on
+embed.example, found by agent AB with Web Inspector) serves its HLS
+master as `master.txt` in text/plain and its segments as `.jpg`. AVPlayer
+refused that even with the right Referer (`AVFoundationErrorDomain
+-11850` on `/hotlink?kind=txt`); the player now reads the first bytes of
+such an address and plays a playlist as HLS (`PlaylistSniff`), which
+played. Whether that is all the film site needs is for the owner's
 retest on the TV.
 
 ### The search screen threw an exception as it opened (2026-11-07)
