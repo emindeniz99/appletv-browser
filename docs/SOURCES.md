@@ -16,7 +16,9 @@ file notes its source path and commit in a header comment.
 | [stormychel/AeroTV](https://github.com/stormychel/AeroTV) | none | A Swift port of tvOSBrowser; its remote-input handling avoids swizzling. |
 | [steventroughtonsmith/tvOSBrowser](https://github.com/steventroughtonsmith/tvOSBrowser) | none | The original 2015 project. |
 | [eugenezimin/AppleTVBrowser](https://github.com/eugenezimin/AppleTVBrowser) | MIT for its own changes; the tvOSBrowser code under it has none | Ideas, rewritten in Swift: compiled lists named by a digest of their JSON, looked up before compiling, old names removed, unfinished compiles swept at launch (`BrowserContentBlocker.m`), and building lists with a pinned `ConverterTool` (`update-content-blockers.sh`). |
-| [AdguardTeam/SafariConverterLib](https://github.com/AdguardTeam/SafariConverterLib) | GPL-3.0 | Build tool only: `scripts/blocklists/build.sh` builds its `ConverterTool` at `1cfdcaf` (v4.3.1), outside the repo, and runs it on the filter lists. Nothing of it is linked into the app; the converted lists carry the lists' own licences ([`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)). |
+| [AdguardTeam/SafariConverterLib](https://github.com/AdguardTeam/SafariConverterLib) | GPL-3.0 | **Vendored** at `1cfdcaf` (v4.3.1) in [`Vendor/SafariConverterLib`](../Vendor/SafariConverterLib/README.md): its `ContentBlockerConverter` and `FilterEngine` sources, unchanged, without the `GenerateVersion` build plugin (a hand-written file holds the versions it would generate). The app converts block lists on the TV with it and looks up the advanced rules with its engine; `scripts/blocklists` runs the same code at build time. Audit: [`docs/audits/2026-11-07-safariconverterlib.md`](audits/2026-11-07-safariconverterlib.md). Update with `scripts/vendor/update-safariconverter.sh [<tag-or-commit>]`. |
+| [gumob/PunycodeSwift](https://github.com/gumob/PunycodeSwift) | MIT | SwiftPM dependency of the vendored converter, exactly 3.0.0 (`30a462b`). |
+| [ameshkov/swift-psl](https://github.com/ameshkov/swift-psl) | MIT; its data is the Public Suffix List, MPL-2.0 | SwiftPM dependency, exactly 1.1.193 (`c370fb7`, list of 2026-11-06): the converter's, and BrowserCore's registrable domains (`MediaRequest.site(of:)`). |
 
 ## Filter lists
 
@@ -68,7 +70,9 @@ we last read through; anything between the two is unread.
 | eugenezimin/AppleTVBrowser | master | `1e4fb82` (2026-10-21) | `1e4fb82` (all 10 of Eugene's commits read 2026-11-07) |
 | johncapfull/tvbro | jay | `2cfd08e` (2026-05-16) | `2cfd08e` |
 | truefedex/tv-bro (Android TV Bro) | master | `c9b109e` (2026-11-02) | not read; its D-pad pointer is the model for ours |
-| AdguardTeam/SafariConverterLib | master | `1cfdcaf` (2026-10-15) | `1cfdcaf` for side effects only (2026-11-07): `Package.swift` and `Package.resolved`, the `GenerateVersion` plugin (reads `CHANGELOG.md` and `Extension/package.json`, writes one Swift file), `CommandLineWrapper` (reads the input file, writes the output files), the converter's entry point, and the three dependencies' manifests. No network access, no process spawning; file writes only in `FilterEngine`, which `convert` does not use. The rule conversion itself was not reviewed. |
+| AdguardTeam/SafariConverterLib | master | `1cfdcaf` (2026-10-15) | `1cfdcaf`, every line of `ContentBlockerConverter`, `FilterEngine` and the build plugin ([audit](audits/2026-11-07-safariconverterlib.md)). To move: `scripts/vendor/update-safariconverter.sh`, read its diff, add to the audit. |
+| gumob/PunycodeSwift | master | `30a462b` (3.0.0) | `30a462b`, all of it (audit above) |
+| ameshkov/swift-psl | master | `c370fb7` (v1.1.193, a release a day) | `c370fb7`, the code; the data files rebuilt from the Public Suffix List and compared (audit above). A newer release only changes the data: move the exact pin in both `Package.swift` files. |
 | uBlockOrigin/uAssets | master | `32e4fa4` (2026-11-07) | lists only, no code |
 
 To see what is new since the commit we read through:

@@ -1,0 +1,44 @@
+# SafariConverterLib (vendored)
+
+AdGuard's filter list converter and advanced-rule engine, copied from
+<https://github.com/AdguardTeam/SafariConverterLib> at
+`1cfdcaf042880a5e0027a8fc6f7ebf9ee667acc9` (tag v4.3.1). Licence: GPL-3.0,
+in `LICENSE` next to this file.
+
+- `Sources/ContentBlockerConverter` and `Sources/FilterEngine` are upstream's
+  files, byte for byte, read line by line before they came in
+  ([`docs/audits/2026-11-07-safariconverterlib.md`](../../docs/audits/2026-11-07-safariconverterlib.md)).
+- `Sources/ContentBlockerConverter/ContentBlockerConverterVersion.swift` is
+  ours. Upstream generates it with its `GenerateVersion` build plugin, which
+  Xcode will not run until someone trusts it; the file holds the values the
+  plugin generated at this commit.
+- `Package.swift` is ours: the two targets, no plugin, no command-line tool,
+  and the dependencies at exact versions (PunycodeSwift 3.0.0, swift-psl
+  1.1.193; neither has a plugin).
+
+The app reaches it through `BrowserBlocking` in `Packages/BrowserCore`.
+
+## Updating
+
+```bash
+scripts/vendor/update-safariconverter.sh            # the newest v* release tag
+scripts/vendor/update-safariconverter.sh v4.3.2     # or a tag or a full commit
+```
+
+It fetches that revision into a temporary folder, replaces the two source
+folders and `LICENSE`, writes the versions into
+`ContentBlockerConverterVersion.swift` from upstream's `CHANGELOG.md` and
+`Extension/package.json` (nothing from upstream runs), moves the pinned
+commit here, in `Package.swift`, `docs/SOURCES.md`,
+`Packages/BrowserCore/Package.swift` and `scripts/blocklists/build.sh`, and
+prints the files added, removed and changed, the line delta, upstream's
+dependency pins and `git diff --stat`. It never commits.
+
+Then:
+
+1. Read the diff to the audit's standard and add what you found to
+   `docs/audits/`.
+2. Move the PunycodeSwift and swift-psl pins in `Package.swift` here (and
+   swift-psl in `Packages/BrowserCore/Package.swift`) if upstream moved them.
+3. Rebuild the block lists (`scripts/blocklists/build.sh`), run the tests,
+   then commit.

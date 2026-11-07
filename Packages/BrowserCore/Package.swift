@@ -3,9 +3,10 @@
 // the page's QR code).
 // BrowserStore: the app's SwiftData store for what may be lost (history, the full tab session),
 // a separate library so the Top Shelf extension does not link SwiftData.
-// BrowserBlocking: AdGuard's filter list converter and advanced-rule engine (SafariConverterLib),
-// for the app and the block list builder; a separate library so the Top Shelf extension does
-// not link them. Read docs/audits/2026-11-07-safariconverterlib.md before moving a pin.
+// BrowserBlocking: AdGuard's filter list converter and advanced-rule engine (SafariConverterLib,
+// vendored in Vendor/SafariConverterLib), for the app and the block list builder; a separate
+// library so the Top Shelf extension does not link them. Read
+// docs/audits/2026-11-07-safariconverterlib.md before moving a pin.
 // macOS is listed so the package also builds and tests on the Mac.
 
 import PackageDescription
@@ -19,12 +20,9 @@ let package = Package(
         .library(name: "BrowserBlocking", targets: ["BrowserBlocking"]),
     ],
     dependencies: [
-        // v4.3.1. Also pins PunycodeSwift at exactly 3.0.0.
-        .package(
-            url: "https://github.com/AdguardTeam/SafariConverterLib.git",
-            revision: "1cfdcaf042880a5e0027a8fc6f7ebf9ee667acc9"),
-        // SafariConverterLib's own dependency, pinned here: it accepts any 1.x, and a new release
-        // comes out daily with new list data.
+        // AdGuard's SafariConverterLib v4.3.1 (1cfdcaf), vendored without its build plugin.
+        .package(path: "../../Vendor/SafariConverterLib"),
+        // The vendored converter's, pinned here too: a new release comes out daily with new list data.
         .package(url: "https://github.com/ameshkov/swift-psl.git", exact: "1.1.193"),
     ],
     targets: [

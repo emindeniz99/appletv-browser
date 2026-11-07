@@ -14,6 +14,16 @@ hangs that a filter list from the internet could trigger.
 | [@adguard/scriptlets](https://www.npmjs.com/package/@adguard/scriptlets) `dist/scriptlets.corelibs.json` | 2.5.1 | GPL-3.0 | read for network and `eval` use | Pass, one scriptlet left out |
 | [@adguard/extended-css](https://www.npmjs.com/package/@adguard/extended-css) `dist/extended-css.min.js` | 2.3.0 | GPL-3.0 | read for network and `eval` use | Pass |
 
+How it is linked: the two targets are copied unchanged into
+[`Vendor/SafariConverterLib`](../../Vendor/SafariConverterLib/README.md), with
+a package manifest of ours and a hand-written `ContentBlockerConverterVersion.swift`
+in place of the `GenerateVersion` plugin, which Xcode refuses to run until
+someone trusts it. PunycodeSwift and swift-psl have no plugins and stay
+SwiftPM dependencies at exact versions. A new upstream revision comes in with
+`scripts/vendor/update-safariconverter.sh`, which copies the sources, prints
+what changed and commits nothing; its diff gets read to this standard and
+recorded here or in a new audit.
+
 Not linked and not in scope: SafariConverterLib's `CommandLineWrapper` (read
 only to reproduce its options), `FileLockTester`, its tests, and
 swift-argument-parser, which SwiftPM resolves because the package lists it

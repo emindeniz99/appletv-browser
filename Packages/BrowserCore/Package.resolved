@@ -1,5 +1,5 @@
 {
-  "originHash" : "4a87f83e69c3a7106ad7708661e76059369f795e891dc466e8e7dbc830902811",
+  "originHash" : "0a67d98beae7a05d69739d482e6e9de8419fec8b563a6a773e876c40d1c9382a",
   "pins" : [
     {
       "identity" : "punycodeswift",
@@ -8,23 +8,6 @@
       "state" : {
         "revision" : "30a462bdb4398ea835a3585472229e0d74b36ba5",
         "version" : "3.0.0"
-      }
-    },
-    {
-      "identity" : "safariconverterlib",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/AdguardTeam/SafariConverterLib.git",
-      "state" : {
-        "revision" : "1cfdcaf042880a5e0027a8fc6f7ebf9ee667acc9"
-      }
-    },
-    {
-      "identity" : "swift-argument-parser",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-argument-parser",
-      "state" : {
-        "revision" : "41982a3656a71c768319979febd796c6fd111d5c",
-        "version" : "1.5.0"
       }
     },
     {
