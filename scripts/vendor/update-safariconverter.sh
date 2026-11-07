@@ -9,9 +9,11 @@
 # 2. Replaces Sources/ContentBlockerConverter and Sources/FilterEngine and LICENSE with
 #    upstream's, keeping our ContentBlockerConverterVersion.swift.
 # 3. Writes that file's three versions the way upstream's GenerateVersion plugin would: the
-#    first released "## [x.y.z]" in CHANGELOG.md, and @adguard/scriptlets and
+#    first released "## [x.y.z]" in CHANGELOG.md (older releases, which committed the file
+#    themselves, wrote "## [vx.y.z]"), and @adguard/scriptlets and
 #    @adguard/extended-css from Extension/package.json. Nothing from upstream runs.
-# 4. Moves the pinned commit in the vendored README, its Package.swift, docs/SOURCES.md,
+# 4. Moves the pinned commit in the vendored README, its Package.swift, docs/SOURCES.md (the
+#    vendored row; the watch table's "read through" moves by hand once the code is read),
 #    Packages/BrowserCore/Package.swift and scripts/blocklists/build.sh.
 # 5. Prints the old and new commit, the files added, removed and changed, the line delta,
 #    upstream's dependency pins (PunycodeSwift and swift-psl stay SwiftPM dependencies; move
@@ -75,7 +77,8 @@ else
 fi
 
 # The versions GenerateVersion would write.
-LIBRARY_VERSION="$(grep -E '^## \[[0-9]' "${SRC}/CHANGELOG.md" | head -1 | sed -E 's/^## \[([^]]+)\].*/\1/')"
+# Releases before v4.3.1 wrote "## [v4.3.0]"; the plugin reads the number either way.
+LIBRARY_VERSION="$(grep -E '^## \[v?[0-9]' "${SRC}/CHANGELOG.md" | head -1 | sed -E 's/^## \[v?([^]]+)\].*/\1/')"
 package_version() {
     /usr/bin/python3 -I -c '
 import json, sys
@@ -121,10 +124,16 @@ import sys
 old, new, old_tag, new_tag, *paths = sys.argv[1:]
 pairs = [(old, new), (old[:7], new[:7]), (old_tag, new_tag)]
 for path in paths:
-    text = open(path, encoding="utf-8").read()
-    for a, b in pairs:
-        text = text.replace(a, b)
-    open(path, "w", encoding="utf-8").write(text)
+    lines = open(path, encoding="utf-8").read().split("\n")
+    for index, line in enumerate(lines):
+        # In SOURCES.md only the vendored row: its watch table's "read through" moves by hand,
+        # once someone has read the new code.
+        if path.endswith("SOURCES.md") and "**Vendored**" not in line:
+            continue
+        for a, b in pairs:
+            line = line.replace(a, b)
+        lines[index] = line
+    open(path, "w", encoding="utf-8").write("\n".join(lines))
 PY
 
 snapshot >"${WORK}/after"
