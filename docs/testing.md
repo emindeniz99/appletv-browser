@@ -205,6 +205,57 @@ xcrun devicectl device process terminate --device <udid> --pid <pid>
 Holding TV and Back on the remote for a few seconds also ends Automation
 Mode.
 
+## Focus tests in the simulator
+
+`BrowserUITests/FocusTransitions` walks every screen change in a simulator
+and checks where focus is afterwards: on the page's surface
+(`browser.surface`) while a page shows, on the start page's search field or
+another of its buttons there, and inside whatever screen is on top
+otherwise. Checking only that something has focus is not enough: when focus
+was lost after Home in the menu, the covered surface still held it
+([`engine.md`](engine.md#focus)).
+
+The transitions: menu to Home; the search screen and back; a new tab;
+Close Tab in the menu; the tab overview and Close All; Settings, a list and
+back twice; the native player opening and closing; Reader on and off; Find;
+a page's `alert`; the app going to the background and back, on a page and
+on the start page; a tab switch from the menu's thumbnails; Down and Up
+through the start page's rows. For the menu: Down through its four rows and
+back Up to the address bar and the header, and the context slot showing
+Play Video on `/video` (which then opens the player), Send Enter with a
+field active (`/forms?focus=B`), and nothing on `/find`.
+
+Start the test server on port 8200, then run the class in your simulator
+(about 4 minutes; the scheme tests the Release build):
+
+```bash
+/usr/bin/python3 scripts/test-server.py --port 8200
+xcodebuild test -project Browser.xcodeproj -scheme Browser \
+  -destination 'platform=tvOS Simulator,id=<sim-udid>' \
+  -only-testing:BrowserUITests/FocusTransitions
+```
+
+Each test launches the app afresh with `-settings.showHints NO`,
+`-settings.restoreTabs NO` and `-WBOpenURL <address>`, which opens a page at
+launch (XCUITest on tvOS cannot open a URL in the app).
+`TEST_RUNNER_WB_SERVER` changes the server's address and
+`TEST_RUNNER_WB_LAUNCH_ARGS` adds launch arguments. On a wrong focus the
+test prints the accessibility tree between `WB-TREE-BEGIN` and
+`WB-TREE-END`.
+
+Never run them on the Apple TV: a UI test puts it in Automation Mode and
+the physical remote stops working.
+
+What the harness cannot do (simulator, 2026-11-07):
+
+- `XCUIRemote`'s long Select does not open a SwiftUI context menu, so a tab
+  card's own Close Tab is not tested; Close All and the menu's Close Tab are.
+- XCUITest reports no focused element inside AVKit's player, so the player
+  test waits for focus to leave the surface, and presses Menu (up to six
+  times, each after the last one's result) until the surface has it again.
+- A Play/Pause right after a screen change was dropped now and then; the
+  tests press once more only when the menu is not on screen at all.
+
 ## Touch-surface swipes and clicks: pyatv
 
 `XCUIRemote` has no touch surface, so the pointer cannot move with it.
