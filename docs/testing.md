@@ -260,7 +260,11 @@ start page's search field `start.search`, All Tabs' buttons `tabs.*`,
 Settings' rows `settings.*`. `press` first tries the text as an identifier,
 then as a label; labels follow the TV's language, identifiers do not. A
 press activates the control without moving focus, so a check of where
-focus goes still needs pyatv's arrow keys.
+focus goes still needs pyatv's arrow keys. `key menu` dismisses the screen on top
+directly, so that screen's own Menu handling does not run: This Site
+closed that way does not reload the page for a change that needs it, as
+the remote's Menu does. Alert buttons cannot be pressed by label; move
+focus with arrow keys and press select.
 
 The connection file (address, port, secret) is
 `~/.config/wb-browser/agent-remote.json`, mode 0600; `WB_AGENT_REMOTE`
@@ -348,7 +352,9 @@ a tab card (focus stays on a card); This Site's Go to (the site's root
 loads) and Fit to Width (`/narrow` leaves 100%); Settings, a list and
 back twice; the native player opening and closing; Reader on and off; Find;
 a page's `alert`; the app going to the background and back, on a page and
-on the start page; a tab switch from the menu's thumbnails; Down and Up
+on the start page; a tab switch from the menu's thumbnails; This Site's Dark Pages row
+stepped with Right, the menu's Dark button following it, and Reset This
+Site's alert; Down and Up
 through the start page's rows. For the menu: Down through its four rows and
 back Up to the address bar and the header, and the context slot showing
 Play Video on `/video` (which then opens the player), Send Enter with a

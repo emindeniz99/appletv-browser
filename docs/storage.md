@@ -17,7 +17,8 @@ So the app splits its data by whether losing it is acceptable (owner,
 | --- | --- |
 | Settings | `UserDefaults` |
 | Bookmarks and favourites, up to 1,500 typical ones | `UserDefaults`, 328 KB share |
-| Per-site zoom, 200 sites (This Site > Fit to Width writes here too, so it needs no list of its own) | `UserDefaults`, 16 KB share |
+| Per-site zoom, 200 sites (This Site > Page Zoom and Fit to Width write here too) | `UserDefaults`, 8 KB share |
+| This Site's other choices (Request As, Dark Pages, Pointer Mode, Autoplay, Pop-ups, JavaScript), 200 sites | `UserDefaults` key `settings.sitePreferences`, 8 KB share |
 | Fallback tabs: the selected tab and the 20 opened most recently, address and title only | `UserDefaults` key `tabs.fallback`, 8 KB share |
 | Installed userscripts and extensions: name, version, where from, digests, the two switches | `UserDefaults` keys `userscripts.installed` and `extensions.installed`, one 5 KB share for both |
 | Per-site CSS and the elements hidden with the element picker | `UserDefaults` key `addOns.siteRules`, 3 KB share |
@@ -68,7 +69,7 @@ after signing in to a local test site that sets a 30-day cookie and writes
 | Site icons | `Library/Caches/Favicons/` | yes |
 | Diagnostics log | `Library/Caches/Diagnostics/wb.log` and `wb.1.log`, at most 128 KB each | yes |
 | Media and network scratch files | `tmp/` | yes |
-| Settings, bookmarks, per-site zoom, fallback tabs | `Library/Preferences/<bundle id>.plist` (`UserDefaults`) | no |
+| Settings, bookmarks, per-site zoom and choices, fallback tabs | `Library/Preferences/<bundle id>.plist` (`UserDefaults`) | no |
 | History, the full tab session, video positions | `Library/Caches/Store/wb.store`, with `-wal` and `-shm` | yes |
 | Tab snapshots | memory only | n/a |
 | Private tabs | memory only (non-persistent data store) | n/a |
@@ -172,7 +173,8 @@ far below the 512 KB warning, measured as the app encodes them:
 | --- | --- | --- | --- |
 | Bookmarks | 1,500 | 328 KB | 2 KB |
 | Fallback tabs | 21 | 8 KB | 4 KB |
-| Per-site zoom | 200 | 16 KB | 320 bytes |
+| Per-site zoom | 200 | 8 KB | 320 bytes |
+| This Site's choices | 200 | 8 KB | 320 bytes |
 | Sites with ad blocking off | 200 | 8 KB | 256 bytes |
 | Block list choices, validators and compile times | 120 | 8 KB | 512 bytes |
 | Sites with Answer Cookie Banners off | 100 | 4 KB | 256 bytes |
@@ -201,6 +203,17 @@ like the sites with blocking off, and are the same type (`SiteList` in
 BrowserCore). Their 8 KB came from the bookmarks, whose share went from 336
 to 328 KB: 1,500 typical bookmarks take about 326 KB, and the test that
 adds them still passes.
+
+This Site's choices (`SitePreferenceList`) are one record per site with
+one-letter keys, and a field left at Default is not written:
+`{"s":"example.com","d":true}` takes about 30 bytes, a record with every
+field about 80, so 200 sites with a choice or two fit 8 KB. Like per-site
+zoom, a change makes the site the newest, and past the share the site
+changed longest ago goes. The 8 KB came from per-site zoom, whose 16 KB
+was sized for 200 hosts at the largest item: a typical entry
+(`{"host":"example.com","zoom":1.25}`) takes about 35 bytes, so 200 take
+about 7 KB. The settings' room stays at 16 KB (a test holds it there).
+Website Settings reads every per-site list; no list moved.
 
 The fallback tabs are the selected tab plus the 20 tabs opened most
 recently, in tab order (`FallbackSession`, which uses

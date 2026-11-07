@@ -150,6 +150,16 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.defaultZoom")
                     Toggle("Fit Narrow Pages to Width", isOn: $settings.fitNarrowPages)
                         .accessibilityIdentifier("settings.fitNarrowPages")
+                    NavigationLink {
+                        WebsiteSettingsView()
+                    } label: {
+                        HStack {
+                            Text("Website Settings")
+                            Spacer()
+                            Text(websiteSettingsValue).foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityIdentifier("settings.websiteSettings")
                 }
 
                 Section("Siri Remote") {
@@ -270,6 +280,11 @@ struct SettingsView: View {
         }
     }
 
+    private var websiteSettingsValue: String {
+        let count = WebsiteSettings.items().count
+        return count == 0 ? String(localized: "None") : count.formatted()
+    }
+
     private var userscriptsValue: String {
         let on = UserscriptLibrary.shared.scripts.filter(\.isEnabled).count
         return on == 0 ? String(localized: "Off") : String(localized: "\(on) On")
@@ -300,7 +315,7 @@ struct SettingsView: View {
 /// for a minimal `NavigationStack` > `Form` > `Picker` with two static options and `@State`
 /// selection, presented over full screen or full screen, while a `NavigationLink` to a list
 /// built here showed every option. So the list is built here.
-private struct ChoiceRow<Value: Hashable>: View {
+struct ChoiceRow<Value: Hashable>: View {
     let title: LocalizedStringKey
     @Binding var selection: Value
     let choices: [(String, Value)]
