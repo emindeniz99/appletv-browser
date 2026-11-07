@@ -1,0 +1,126 @@
+import BrowserCore
+import Foundation
+import JavaScriptCore
+import Testing
+
+/// Runs `script` in a fresh JavaScriptCore context with the stand-ins the pointer scripts need:
+/// documents whose `elementFromPoint` answers from a list of boxes, and a recording element.
+func runPointerScript(_ script: String) throws -> JSValue {
+    let context = try #require(JSContext())
+    context.evaluateScript(
+        """
+        var window = this;
+        // A document whose elementFromPoint returns the last box containing the point.
+        function makeDoc(boxes) {
+          var doc = {boxes: boxes, calls: [],
+                     elementFromPoint: function(x, y) {
+                       this.calls.push([x, y]);
+                       for (var i = boxes.length - 1; i >= 0; i--) {
+                         var b = boxes[i];
+                         if (x >= b.l && x < b.r && y >= b.t && y < b.b) { return b.el; }
+                       }
+                       return null;
+                     }};
+          doc.defaultView = {getComputedStyle: function(el) { return el.style || {}; }};
+          for (var i = 0; i < boxes.length; i++) { boxes[i].el.ownerDocument = doc; }
+          return doc;
+        }
+        function box(el, l, t, r, b) { return {el: el, l: l, t: t, r: r, b: b}; }
+        function element(tag, props) {
+          var el = {tagName: tag, events: [],
+                    dispatchEvent: function(e) { this.events.push(e); return true; }};
+          for (var k in props) { el[k] = props[k]; }
+          return el;
+        }
+        """)
+    let value = try #require(context.evaluateScript(script))
+    #expect(context.exception == nil, "script threw: \(String(describing: context.exception))")
+    return value
+}
+
+/// The pointer must reach what the user sees under it. Elements inside open shadow roots (web
+/// components) and inside same-origin frames were unreachable: hover, click and drag stopped at
+/// the host or the frame element, so a field in a frame could not be clicked.
+@Suite struct DeepElementTests {
+    private func resolve(_ setup: String, x: Double, y: Double) throws -> String {
+        try runPointerScript(
+            """
+            (function(){
+              \(setup)
+              var hit = (\(PageFunctions.deepElement))(doc, \(x), \(y));
+              return hit ? hit.el.name + '@' + hit.x + ',' + hit.y : 'none';
+            })()
+            """
+        ).toString()
+    }
+
+    @Test("A plain element is returned with the point unchanged")
+    func plain() throws {
+        #expect(
+            try resolve("var doc = makeDoc([box(element('A', {name: 'link'}), 0, 0, 100, 100)]);", x: 10, y: 20)
+                == "link@10,20")
+    }
+
+    @Test("An open shadow root is asked with the same viewport point, not one relative to its host")
+    func shadowRootUsesViewportPoint() throws {
+        let setup = """
+            var inner = element('BUTTON', {name: 'inner'});
+            var host = element('MY-PLAYER', {name: 'host'});
+            var root = makeDoc([box(inner, 300, 300, 400, 400)]);
+            host.shadowRoot = root;
+            var doc = makeDoc([box(host, 200, 200, 600, 600)]);
+            """
+        // The host starts at 200, 200; subtracting that would ask the root for (150, 150) and miss.
+        #expect(try resolve(setup, x: 350, y: 350) == "inner@350,350")
+    }
+
+    @Test("A same-origin frame is entered with the frame's offset, border and padding subtracted")
+    func sameOriginFrame() throws {
+        let setup = """
+            var field = element('INPUT', {name: 'field'});
+            var inside = makeDoc([box(field, 10, 10, 200, 60)]);
+            var frame = element('IFRAME', {name: 'frame', contentDocument: inside, clientLeft: 2, clientTop: 2,
+                                           style: {paddingLeft: '5px', paddingTop: '3px'},
+                                           getBoundingClientRect: function() { return {left: 100, top: 400}; }});
+            var doc = makeDoc([box(frame, 100, 400, 900, 900)]);
+            """
+        #expect(try resolve(setup, x: 150, y: 430) == "field@43,25")
+    }
+
+    @Test("A frame from another origin stops the walk at the frame element", arguments: ["null", "throws"])
+    func crossOriginFrame(kind: String) throws {
+        let document =
+            kind == "throws"
+            ? "Object.defineProperty(frame, 'contentDocument', {get: function() { throw new Error('denied'); }});"
+            : "frame.contentDocument = null;"
+        let setup = """
+            var frame = element('IFRAME', {name: 'frame', getBoundingClientRect: function() { return {left: 0, top: 0}; }});
+            \(document)
+            var doc = makeDoc([box(frame, 0, 0, 500, 500)]);
+            """
+        #expect(try resolve(setup, x: 50, y: 50) == "frame@50,50")
+    }
+
+    @Test("A shadow root inside a frame is reached in the frame's coordinates")
+    func shadowInFrame() throws {
+        let setup = """
+            var inner = element('BUTTON', {name: 'inner'});
+            var host = element('X-WIDGET', {name: 'host', shadowRoot: makeDoc([box(inner, 0, 0, 50, 50)])});
+            var frame = element('IFRAME', {name: 'frame', contentDocument: makeDoc([box(host, 0, 0, 300, 300)]),
+                                           getBoundingClientRect: function() { return {left: 100, top: 100}; }});
+            var doc = makeDoc([box(frame, 100, 100, 500, 500)]);
+            """
+        #expect(try resolve(setup, x: 120, y: 130) == "inner@20,30")
+    }
+
+    @Test("A shadow root that answers with its own host, or nothing, keeps the host")
+    func hostItself() throws {
+        let setup = """
+            var host = element('X-EMPTY', {name: 'host'});
+            host.shadowRoot = {elementFromPoint: function() { return host; }};
+            var doc = makeDoc([box(host, 0, 0, 100, 100)]);
+            """
+        #expect(try resolve(setup, x: 5, y: 5) == "host@5,5")
+        #expect(try resolve("var doc = makeDoc([]);", x: 5, y: 5) == "none")
+    }
+}

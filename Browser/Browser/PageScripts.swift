@@ -267,14 +267,20 @@ enum PageScripts {
         return "(function(){ return window.__wbVideo ? \(call) : '0'; })();"
     }
 
-    /// Returns "1" when the element at page point (x, y), in CSS pixels, is interactive.
+    /// What the hover test and link magnetism count as clickable.
+    static let clickableSelector =
+        "a[href],button,input,select,textarea,label,summary,[onclick],[role=button],[role=link],[role=tab],[role=menuitem],[contenteditable=true],[tabindex]"
+
+    /// Returns "1" when the element at page point (x, y), in CSS pixels, is interactive. It looks
+    /// into open shadow roots and same-origin frames (`PageFunctions.deepElement`).
     static func hoverTest(x: Double, y: Double) -> String {
         """
         (function(x,y){
-          var e = document.elementFromPoint(x - window.scrollX, y - window.scrollY);
-          if (!e) { return '0'; }
-          if (e.closest && e.closest('a[href],button,input,select,textarea,label,summary,[onclick],[role=button],[role=link],[role=tab],[role=menuitem],[contenteditable=true],[tabindex]')) { return '1'; }
-          try { if (window.getComputedStyle(e).cursor === 'pointer') { return '1'; } } catch (err) {}
+          var hit = (\(PageFunctions.deepElement))(document, x - window.scrollX, y - window.scrollY);
+          if (!hit) { return '0'; }
+          var e = hit.el;
+          if (e.closest && e.closest('\(clickableSelector)')) { return '1'; }
+          try { if (e.ownerDocument.defaultView.getComputedStyle(e).cursor === 'pointer') { return '1'; } } catch (err) {}
           return '0';
         })(\(x),\(y));
         """
@@ -285,8 +291,9 @@ enum PageScripts {
     /// field or sign-in form also reports the page's `location.origin`, which names the prompt
     /// and which the fill (`PageFill`) checks again before it writes anything.
     ///
-    /// It hit-tests the main frame's document only. A field inside a frame is not reached: the
-    /// click lands on the frame element, so no frame's origin can name a prompt. Run it, and the
+    /// It looks into open shadow roots and same-origin frames (`PageFunctions.deepElement`), so a
+    /// field in a same-origin frame is reached; its origin is the page's. A frame from another
+    /// origin is not entered: the click lands on the frame element. Run it, and the
     /// fill, select and Send Enter scripts that read the state it leaves on `window`, in the
     /// client world (`BrowserTab.evaluateIsolated`), where the page cannot change what they see.
     static func click(x: Double, y: Double) -> String {
@@ -298,7 +305,7 @@ enum PageScripts {
           // text field just before it. Returns the username (may be null) and password inputs.
           function __wbLoginFields(field) {
             var visible = \(PageFunctions.isUsableField);
-            var scope = field.form || document;
+            var scope = field.form || field.ownerDocument || document;
             var inputs = Array.prototype.filter.call(scope.querySelectorAll('input'), visible);
             var passwords = inputs.filter(function(el) { return (el.type || '').toLowerCase() === 'password'; });
             if (passwords.length !== 1) { return null; }
@@ -311,8 +318,11 @@ enum PageScripts {
             if (field !== pass && field !== user) { return null; }
             return {user: user, pass: pass};
           }
-          var e = document.elementFromPoint(x,y);
-          if (!e) { return JSON.stringify({kind:'none'}); }
+          var hit = (\(PageFunctions.deepElement))(document, x, y);
+          if (!hit) { return JSON.stringify({kind:'none'}); }
+          var e = hit.el, view = (e.ownerDocument && e.ownerDocument.defaultView) || window;
+          x = hit.x;
+          y = hit.y;
           var textTypes = ['text','search','email','url','tel','password','number',''];
           var field = e.closest ? e.closest('input,textarea,select,[contenteditable=true]') : null;
           if (field) {
@@ -337,12 +347,12 @@ enum PageScripts {
               window.__wbFocused = field;
               try { field.focus(); } catch (err) {}
               var label = field.getAttribute('aria-label') || field.getAttribute('placeholder') || field.getAttribute('name') || field.getAttribute('title') || '';
-              if (!label) { label = (\(PageFunctions.labelText))(document, field); }
+              if (!label) { label = (\(PageFunctions.labelText))(field.ownerDocument || document, field); }
               var value = field.isContentEditable ? field.innerText : field.value;
               return JSON.stringify({kind:'text', value:value || '', inputType: field.isContentEditable ? 'text' : (tag === 'textarea' ? 'textarea' : type || 'text'), label:label || '', hasForm: !!field.form, autocomplete: (field.getAttribute('autocomplete') || '').toLowerCase(), origin: location.origin});
             }
           }
-          var opts = {bubbles:true, cancelable:true, view:window, clientX:x, clientY:y, button:0};
+          var opts = {bubbles:true, cancelable:true, view:view, clientX:x, clientY:y, button:0};
           try {
             if (window.PointerEvent) {
               e.dispatchEvent(new PointerEvent('pointerover', opts));

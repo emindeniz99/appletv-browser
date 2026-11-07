@@ -83,6 +83,7 @@ def index(handler, query):
             ("/find", "Find on Page: fixed text"),
             ("/next?to=/find", "A page that moves on by itself (session saving)"),
             ("/late-title", "A page that sets its title two seconds after it loaded (history titles)"),
+            ("/frames", "A field and a button in a same-origin frame, and a button in a shadow root"),
         ]
     )
     remote = (
@@ -114,6 +115,38 @@ def video(handler, query):
         '<track kind=subtitles label="English" srclang=en src="/test.vtt" default></video>'
         "<p>Expect: Play Video or a held Play/Pause opens the native player at the page's time, "
         "with the subtitle lines and a Subtitles menu.</p>" + report,
+    )
+
+
+@route("/frames")
+def frames(handler, query):
+    # A same-origin frame with a text field and a button, and a web component whose button sits
+    # in an open shadow root. Each reports to the server log (/beacon), so a check needs no
+    # screenshot. The frame sits away from the page's corner, so its offset matters.
+    return page(
+        "Frames and shadow roots",
+        '<iframe src="/frame-inner" style="margin-left:300px; width:900px; height:300px; border:6px solid #888; '
+        'padding:10px"></iframe>'
+        "<p><shadow-button></shadow-button></p>"
+        "<script>customElements.define('shadow-button', class extends HTMLElement { constructor() { super();"
+        "var root = this.attachShadow({mode: 'open'}); var b = document.createElement('button');"
+        "b.textContent = 'Button in a shadow root'; b.style.fontSize = '32px'; b.style.marginLeft = '600px';"
+        "b.onclick = function() { fetch('/beacon?shadow=click'); b.textContent = 'Shadow button clicked'; };"
+        "root.appendChild(b); } });</script>"
+        "<p>Expect: the field in the frame opens the keyboard and its text reaches the log "
+        "(<code>frame=input</code>); both buttons report a click.</p>",
+    )
+
+
+@route("/frame-inner")
+def frame_inner(handler, query):
+    return (
+        "<!doctype html><html><head><meta charset=utf-8><style>body{font:28px sans-serif;margin:20px}"
+        "input,button{font-size:28px;margin:8px}</style></head><body>"
+        "<input id=f placeholder='Field in a frame'> <button id=b>Button in a frame</button>"
+        "<script>document.getElementById('b').onclick = function() { fetch('/beacon?frame=click'); };"
+        "document.getElementById('f').addEventListener('change', function(e) {"
+        "fetch('/beacon?frame=input&v=' + encodeURIComponent(e.target.value)); });</script></body></html>"
     )
 
 
