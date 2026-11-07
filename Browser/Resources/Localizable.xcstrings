@@ -740,12 +740,12 @@
         }
       }
     },
-    "Anyone who scans this code can control the browser while the app is open. Private tabs are never shown on the phone." : {
+    "Anyone who scans this code can control the browser and read the buttons and lists on its screens while the app is open. Private tabs are never shown on the phone." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu kodu okutan herkes, uygulama açıkken tarayıcıyı kontrol edebilir. Gizli sekmeler telefonda hiçbir zaman gösterilmez."
+            "value" : "Bu kodu okutan herkes, uygulama açıkken tarayıcıyı kontrol edebilir ve ekranlarındaki düğmeleri ve listeleri okuyabilir. Gizli sekmeler telefonda hiçbir zaman gösterilmez."
           }
         }
       }

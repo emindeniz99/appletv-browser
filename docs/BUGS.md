@@ -7,6 +7,28 @@ entry with the commit that fixed it. Planned features live in
 
 ## Open
 
+### Five focus UI tests fail on main (2026-11-07)
+
+`BrowserUITests/FocusTransitions` fails 5 of 21 on unmodified main
+(`332fe39`, simulator, agent V): `testNativePlayer` ("Focus is wrong on the
+native player: browser.surface … holds it"), `testContextSlotPlaysVideo`,
+`testContextSlotSendsEnter`, `testFitToWidthInThisSite` and
+`testPageDialog`. They passed when they were written. Not traced yet: find
+the commit that broke each (the edge-to-edge change made the phone
+remote's e2e stale the same way), then fix the app or the test.
+### WebKit stopped the app while updating Now Playing (2026-11-06)
+
+Found in the TV's crash reports: at 22:27:36 on 11-06 a WebCore assertion in
+`Style::Resolver::~Resolver` stopped the app. The stack runs from WebKit's
+own Now Playing timer (`MediaSessionManagerCocoa::updateNowPlayingInfo`)
+through `HTMLMediaElement::isNowPlayingEligible` into `Page::~Page`: a page
+was destroyed while its media session was still being listed, so the last
+reference to it went inside that loop. That points at a web view released
+while its page still had media. Not reproduced. Open: close a tab, or let
+a page process end, while its video or audio plays, and read the crash
+reports afterwards; if it repeats, pause the page's media before the web
+view goes.
+
 ### kur.doviz.com's page process ends every minute or two (2026-11-07)
 
 The diagnostics log shows `Web content process ended on
@@ -16,6 +38,31 @@ reloaded it each time. That was G's build at `03da5f5`. Not traced yet:
 check whether it repeats on main, then whether WebKit's process was killed
 for memory (the live chart and its ads) or crashed, and whether the
 reload loses the user's place.
+
+## Fixed
+
+### The search screen threw an exception as it opened (2026-11-07)
+
+Found in the TV's crash reports by `scripts/device/crashes.sh`, not seen by
+the owner: at 19:20:52 the app stopped with an `NSException` raised in
+`-[UISearchController initWithSearchResultsController:]`, called from
+`AddressSearchController.init` when the menu's Search ran `presentSearch()`.
+The accessibility runtime was on, so it was an agent's run (agent access or
+the phone's screen list). The report holds no exception message. In the
+tvOS 27.2 simulator's UIKit (24K150; the TV runs 24K122) the method's only
+raise is for a nil results controller, and `AddressSearchController` always
+passes a new `UIHostingController`. The build's commit is unknown (binary
+`c4915d74`, launched 19:17); `install.sh` now records every build's UUID so
+the next report names its commit. Open: try the menu's Search with agent
+access on in the simulator, several times and right after another panel
+closes.
+
+Explained (coordinator, 2026-11-07): that build was the coordinator's
+typing experiment, not a product build. Its fourth search-screen variant
+("bare") passed a nil results controller to see whether the iPhone
+keyboard's echo came from the results; tvOS refuses nil there, which is
+the raise above. The experiment was never committed, and the shipped code
+always passes a results controller. Closed.
 
 ### A thumb brushing the touch surface moves the pointer (2026-11-07)
 
@@ -52,7 +99,25 @@ away from where the arrows put it.
   6. Say which steps failed; for a drift, say whether it came at the press,
      during the hold or after.
 
-## Fixed
+The owner tried it on the TV on 2026-11-07 (main with `7a8b67e`, the stuck
+arrow fix): taps step evenly and the pointer stops. Closed.
+
+### Numbers from a page could stop the app (2026-11-07)
+
+Found by the crash audit ([`crash-audit.md`](crash-audit.md)), before
+anyone hit them; each test trapped before its fix.
+
+- A subtitle file's hours were multiplied by 3600 in `Int`: hours past
+  2.5e15 overflowed with the native player open. Fixed in `23a8cec`, which
+  also clamps Continue Watching's minutes left (`Int(saturating:)`), read on
+  every launch.
+- The cookie banner script's duration went through `Int(_:)`, which traps
+  on NaN, infinity and huge values. Fixed in `d6b79c1`.
+- The phone's screen list converted UIKit frames with `Int(_:)`;
+  `CGRect.null` is infinite. Fixed in `89ed0a5`.
+- Now Playing's remote commands were main-actor closures with no documented
+  queue, the shape of the artwork crash below. They now hop to the main
+  queue when called elsewhere, and log it (`1de2f42`).
 
 ### The app quit while page media played (2026-11-07)
 

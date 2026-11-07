@@ -140,7 +140,9 @@ Remotes and Devices > Remote App and Devices). Then, with its UDID from
 WB_ATV_UDID=<udid> scripts/device/install.sh
 ```
 
-It builds Release from the checkout it sits in, stamps the build with its
+It prints the app's crash reports from the TV since the previous install
+(see [After every device run: crashes](#after-every-device-run-crashes)), then
+builds Release from the checkout it sits in, stamps the build with its
 commit (`-dirty` when the checkout has uncommitted changes, new files
 included), branch and UTC time, stops every running copy, installs,
 launches and fails unless exactly one copy runs. Settings shows the stamp
@@ -234,6 +236,48 @@ Deep links, the server log and
 the diagnostics log cover every check that needs no remote press. The rest
 need the Siri Remote; [`device-checklist.md`](device-checklist.md) marks
 which.
+
+## After every device run: crashes
+
+Read the TV's crash reports of the app after every run on it, under the
+same lock:
+
+```bash
+devlock run appletv "<who>: crash reports" 300 -- env WB_ATV_UDID=<udid> scripts/device/crashes.sh
+```
+
+It copies the TV's crash log folder (about 30 s), keeps the app's
+`Browser-*.ips` in `~/Library/Caches/appletv-browser/crashes` (shared by
+every checkout; `WB_CRASH_DIR` moves it) and prints the ones it has not
+printed before: when, the build, the exception and termination, and the
+crashing thread's frames with image and symbol. `--all` prints every report
+the TV still has, `--since-install` those since the last `install.sh`, and
+`crashes.sh <file.ips>` reads files you already have. It prints nothing
+when there is nothing new. Example, one of the Now Playing crashes:
+
+```text
+Browser-2026-11-07-214411.ips  2026-11-07 21:44:11.00 +0300  Apple TVOS 27.2 (24K122)
+  build unknown (no install record or DerivedData build with this UUID); app 1.0.0 (1), binary 3d75d749-fba1-34fc-be42-70315320fe3b, Foreground
+  EXC_BREAKPOINT (SIGTRAP) 0x0000000000000001, 0x00000002498b1510
+  terminated: Trace/BPT trap: 5 by exc handler
+  crashed thread 8 (*/accessQueue):
+     0 libdispatch.dylib            _dispatch_assert_queue_fail + 120
+     ...
+     5 Browser                      closure #1 in static PageMediaCenter.artwork(_:) + 72
+     7 MediaPlayer                  -[MPMediaItemArtwork jpegDataWithSize:] + 20
+```
+
+Release builds keep their symbols in the report. A frame of the app without
+one is symbolicated with `atos` against the dSYM in DerivedData whose UUID
+matches the crashed binary. The build line comes from the record
+`install.sh` now keeps of every build it installs (binary UUID and
+`build-info.json`), else from a build in DerivedData with that UUID; the
+2026-11-07 crashes predate the record, so they say `unknown`.
+
+`install.sh` runs `crashes.sh --since-install` before it installs and prints
+any crash since the previous install as a warning, so whoever installs next
+sees it even if the last tester did not look. A crash found this way goes to
+[`BUGS.md`](BUGS.md), and becomes a test before its fix.
 
 ## Reading the screen as text
 
@@ -375,8 +419,8 @@ a page's `alert`; the app going to the background and back, on a page and
 on the start page; a tab switch from the menu's thumbnails; This Site's Dark Pages row
 stepped with Right, the menu's Dark button following it, and Reset This
 Site's alert; Down and Up
-through the start page's rows; a double Play/Pause on a page, which switches
-the touch surface and opens no menu. For the menu: Down through its four rows and
+through the start page's rows; a held Select on a page stepping pointer,
+Clicks Only and Scroll mode. For the menu: Down through its four rows and
 back Up to the address bar and the header, and the context slot showing
 Play Video on `/video` (which then opens the player), Send Enter with a
 field active (`/forms?focus=B`), and nothing on `/find`.
@@ -567,9 +611,18 @@ the TV clicks a quadrant (with the click's `detail`), scrolls, or submits
 the field the phone filled. It also checks Now Playing on a 30-second clip
 that ffmpeg renders, and sends the requests an attacker would (wrong Host,
 a GET that acts, a POST, another origin, cross-site, wrong and missing
-token, a replay, a wrong key). It checks that this launch refuses agent
-requests, then relaunches with agent access and checks `ui`, `key` and
-`press` (Reading the screen as text). Node 22 or later.
+token, a replay, a wrong key). Round 2's checks drive the Page tab (zoom,
+two of This Site's choices for the Mac's address, then Reset This Site to
+put them back), the buttons (Back twice on a tab's first page and on a new
+tab's start page must leave the tabs and the app alone; Menu, Select,
+Home) and the screen list (sections, focus, a tap that opens the search
+screen, a stale list refused, no field values). It checks that this launch
+refuses agent requests, then relaunches with agent access, checks `ui`,
+`key` and `press` (Reading the screen as text), and uses them to open a
+private tab on a page with a random title that no state message may
+contain, over the page, the menu or the tab grid; then it closes that tab.
+Node 22 or later. 53 checks; on 2026-11-07 they passed in the simulator
+and on the Apple TV.
 
 ```bash
 # simulator: install the build first
@@ -584,7 +637,9 @@ Things that misled checks on 2026-11-07:
 
 - `xcrun simctl launch --terminate-running-process` left the new instance
   in the background, so its server stopped at once. `simctl terminate` and
-  then `simctl launch` works; the script does that.
+  then `simctl launch` works; the script does that. On the Apple TV,
+  `devicectl process launch --terminate-existing` over the app in front did
+  the same (tvOS 27.2); the script terminates the running copy by pid first.
 - The owner's Default Page Zoom of 200% makes `vw` and `vh` twice as
   large, so the test page divides the zoom back out.
 - Page Margins moves the page on screen, so a target the pointer reaches

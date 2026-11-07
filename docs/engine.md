@@ -349,13 +349,10 @@ sideways, no row has more than eight stops, every button has a text label,
 switches are drawn in the accent colour while on, and buttons keep their
 places: a button that does not apply is dimmed, never removed.
 
-On a page the menu opens 0.25 s after Play/Pause comes up
-(`DoublePress.window`): a second press within that time moves to the
-next of three instead, with a toast, and opens no menu: the pointer moving
-with the thumb (Touch Surface: Move Pointer), Clicks Only, Scroll mode,
-then the pointer again (`ModeCycle`). A held Play/Pause still plays the
-video. On the start page the menu opens at once. Why this slot and not a
-double click: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
+Holding Select on a page with nothing to drag steps on through three, with
+a toast: the pointer moving with the thumb (Touch Surface: Move Pointer),
+Clicks Only, Scroll mode, then the pointer again (`ModeCycle`). Why this
+gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
 
 - Header: the page's title, its site, a lock for https, the blocked count
   (the switch for blocking on this site, where that applies), This Site
@@ -473,6 +470,12 @@ needs it, and every open tab takes a new agent or Dark Pages then.
 Over a private tab the choices show but are dimmed, and Reset too, since a
 private tab writes nothing per site; Answer Cookie Banners and Remove
 Tracking Parameters stay as they were.
+
+What the panel reads, dims and writes lives in `SiteSettingsModel`
+(`Browser/Store`), which the phone remote's Page tab uses too
+([`remote.md`](remote.md#the-page-tab)): the phone changes a choice
+through the same writes, and the page reloads at once for a change that
+needs it, as the panel does when it closes.
 
 On the Apple TV (tvOS 27.2, 2026-11-07, with the choices passed as a
 launch argument so nothing was written): JavaScript and Clear Site Data
@@ -1831,6 +1834,14 @@ is installed.
 | Open Website | "Open a website in Web Browser", "Go to a website in Web Browser" | "Web Browser ile bir web sitesi aç", "Web Browser ile bir siteye git" |
 | New Private Tab | "Open a private tab in Web Browser", "New private tab in Web Browser" | "Web Browser ile gizli sekme aç", "Web Browser ile yeni gizli sekme" |
 | Go to Start Page | "Go to the start page in Web Browser", "Go home in Web Browser" | "Web Browser ile başlangıç sayfasına git", "Web Browser ile ana sayfaya git" |
+
+**On the Apple TV (owner, 2026-11-07, tvOS 27.2):** saying "Open YouTube
+in Web Browser" to the Siri Remote did not open anything: Siri on Apple TV
+does not run third-party App Shortcuts, as the open developer forum threads
+reported. A single press of the Siri button while the app is in front opens
+the app's own search screen, which the owner likes; that is the in-app
+search intent (`ShowInAppSearchResultsIntent`). The shortcuts stay: they
+cost nothing and start working if a tvOS update lets Siri run them.
 
 App Intents accept only an entity in the first sentence, so a favourite's
 name can be said there and a search or an address cannot: for those Siri

@@ -287,13 +287,31 @@ What a paired phone is told:
 - that the TV is asking for text, with the field's label (no label in a
   private tab), and whether it hides what is typed. Never what a field
   holds;
-- what plays: the title (not in a private tab), position, length, rate.
+- what plays: the title (not in a private tab), position, length, rate;
+- for the Page tab, the page's zoom and This Site's choices for its site.
+  Over a private tab: no site name, and no value for a choice This Site
+  dims there;
+- on a screen without the pointer (the menu, the start page, a panel, the
+  tab grid, the search screen, an alert), the labels of its buttons,
+  switches and lists, with the switches' and choices' values. That covers
+  what those screens show: Settings, history and bookmarks while their
+  panels are open, the start page's favorites and Continue Watching. Never
+  a field's value, never a private tab's title, address or site on any
+  screen, and while a private tab is on screen only the browser's own
+  controls (those with an accessibility identifier).
 
 What it can do: move the pointer, click, scroll, type into the TV's open
 prompt, open an address or search, switch, open and close normal tabs,
-open favorites, and play, pause, skip and seek. It cannot read a page,
-bookmarks other than favorites, history, cookies or settings, and cannot
-select or close a private tab.
+open favorites, play, pause, skip and seek, press Back, Menu, Home and
+Select, change the page's zoom and This Site's choices, and press any
+control on a screen without the pointer, Settings' included, as the Siri
+Remote can. It cannot read a page, cookies, or what a field holds, and
+cannot select or close a private tab. Its Back never leaves the app.
+
+To list a screen's controls the app runs its accessibility runtime while
+the phone remote is on ([`remote.md`](remote.md#the-accessibility-runtime));
+it reads only the app's own views and sends nothing anywhere but to a
+connected phone.
 
 What stays on the TV: the pairing secret, in the Keychain on this device
 only. Forget Paired Phones in Settings replaces it, which disconnects every

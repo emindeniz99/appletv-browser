@@ -196,26 +196,25 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, on: Self.surface, "the page after the native player closed")
     }
 
-    /// A double Play/Pause on a page walks pointer, Clicks Only, Scroll mode and back, and
-    /// opens no menu; a single one still opens the menu.
+    /// Holding Select on a page with nothing to drag walks pointer, Clicks Only, Scroll mode and
+    /// back to the pointer; Play/Pause still opens the menu at once. The hold fires at 0.55 s and
+    /// its toast fades 1.6 s later, while an accessibility query takes about a second; a longer
+    /// press leaves the toast gone before the test looks for it.
     @MainActor
-    func testDoublePlayPauseCyclesModes() {
+    func testHoldSelectCyclesModes() {
         let app = launch(page: "/find", arguments: ["-settings.touchSurface", "movePointer"])
-        XCUIRemote.shared.press(.playPause)
-        XCUIRemote.shared.press(.playPause)
+        XCUIRemote.shared.press(.select, forDuration: 0.7)
         XCTAssertTrue(
             app.staticTexts["Touch Surface: Clicks Only"].waitForExistence(timeout: 3),
             "no toast for the switch to Clicks Only")
-        XCTAssertFalse(app.descendants(matching: .any)["menu.address"].exists, "a double press opened the menu")
         expectFocus(app, on: Self.surface, "the page after the switch")
-        XCUIRemote.shared.press(.playPause)
-        XCUIRemote.shared.press(.playPause)
+        Thread.sleep(forTimeInterval: 1)
+        XCUIRemote.shared.press(.select, forDuration: 0.7)
         XCTAssertTrue(
             app.staticTexts["Scroll Mode — swipe to scroll"].waitForExistence(timeout: 3),
             "no toast for the switch to Scroll mode")
         Thread.sleep(forTimeInterval: 1)
-        XCUIRemote.shared.press(.playPause)
-        XCUIRemote.shared.press(.playPause)
+        XCUIRemote.shared.press(.select, forDuration: 0.7)
         XCTAssertTrue(
             app.staticTexts["Touch Surface: Move Pointer"].waitForExistence(timeout: 3),
             "no toast for the switch back to the pointer")
