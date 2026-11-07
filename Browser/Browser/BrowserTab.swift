@@ -349,9 +349,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         _ = await webView?.evaluate(PageScripts.pauseVideo(id: video.id), in: frame)
     }
 
-    /// Moves the page's video to where the native player stopped.
-    func restoreVideo(_ video: PageVideo, time: Double?, in frame: WebKitFrameInfo?) async {
-        _ = await webView?.evaluate(PageScripts.restoreVideo(id: video.id, time: time), in: frame)
+    /// Moves the page's video to where the native player stopped, at the speed it was left at
+    /// (nil leaves the page's own).
+    func restoreVideo(_ video: PageVideo, time: Double?, rate: Double?, in frame: WebKitFrameInfo?) async {
+        _ = await webView?.evaluate(PageScripts.restoreVideo(id: video.id, time: time, rate: rate), in: frame)
     }
 
     /// The cookies this tab's data store holds, for the native player's requests.

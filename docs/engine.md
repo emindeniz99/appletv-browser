@@ -232,6 +232,17 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   action is "Play From Beginning" (`infoViewActions`). So the player shows
   a Start Over contextual action (`contextualActions`, the control behind
   "Skip Intro") for 12 seconds, and the info panel keeps its own action.
+- Speed: AVKit's own speed control (`AVPlayerViewController.speeds`, in the
+  tvOS SDK since tvOS 16) offers 0.5×, 1×, 1.25×, 1.5× and 2×
+  (`PlaybackSpeed` in BrowserCore); a rate in
+  `AVPlaybackSpeed.systemDefaultSpeeds` keeps the system's name. The player
+  starts at the page video's `playbackRate` when the menu has it, else at
+  1×. On the way back the page gets the player's speed only if the user
+  changed it there: pressing play in the page then goes on at the chosen
+  speed, and a page's own speed control, which follows `playbackRate`,
+  shows it. An untouched speed leaves the page's rate alone, so a page at a
+  rate the menu lacks (1.75×) keeps it. Resetting to 1× was the other
+  choice; it would throw away a speed the user just picked.
 - `<track kind=subtitles|captions>` files are fetched from an ephemeral
   session and parsed by `WebVTT` in BrowserCore; tracks a page built in
   script send their cues. The player draws the current cue over the video

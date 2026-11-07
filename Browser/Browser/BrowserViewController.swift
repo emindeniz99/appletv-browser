@@ -1149,7 +1149,8 @@ final class BrowserViewController: UIViewController {
             autoplays: NativePlayback.autoplays(trigger: trigger, pageWasPaused: video.paused),
             headers: MediaRequest.headers(mediaURL: url, pageURL: pageURL), cookies: cookies,
             userAgent: tab.webView?.customUserAgent, subtitles: subtitles,
-            initialSubtitles: video.initialSubtitleIndex, isResuming: resumeTime != nil)
+            initialSubtitles: video.initialSubtitleIndex, isResuming: resumeTime != nil,
+            rate: PlaybackSpeed.startRate(pageRate: video.rate))
         guard tab === currentTab, presentedViewController == nil, nativePlayer == nil else { return }
         await tab.pauseVideo(video, in: frame)
 
@@ -1166,7 +1167,8 @@ final class BrowserViewController: UIViewController {
             self?.nativePlayer = nil
             if let resumeKey { Self.rememberPosition(ending, forKey: resumeKey) }
             guard let tab else { return }
-            Task { await tab.restoreVideo(video, time: ending.handbackTime, in: frame) }
+            let rate = PlaybackSpeed.handbackRate(selected: ending.rate, started: source.rate)
+            Task { await tab.restoreVideo(video, time: ending.handbackTime, rate: rate, in: frame) }
         }
         nativePlayer = player
         present(player.controller, animated: true)

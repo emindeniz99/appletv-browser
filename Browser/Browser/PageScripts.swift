@@ -96,7 +96,7 @@ enum PageScripts {
             var sources = [], list = v.querySelectorAll('source');
             for (var i = 0; i < list.length; i++) { if (list[i].src) { sources.push(list[i].src); } }
             return {id: idOf(v), src: v.currentSrc || v.src || '', sources: sources, time: v.currentTime || 0,
-                    duration: isFinite(v.duration) ? v.duration : -1, paused: v.paused || v.ended,
+                    duration: isFinite(v.duration) ? v.duration : -1, paused: v.paused || v.ended, rate: v.playbackRate || 1,
                     title: document.title || '', tracks: tracks(v)};
           }
           // Enlarged elements of this document (the in-page full screen), with their old style.
@@ -182,13 +182,14 @@ enum PageScripts {
               v.__wbNative = true;
               return '1';
             },
-            restore: function(id, time) {
+            restore: function(id, time, rate) {
               var r = route(window, id);
-              if (r && r.win !== window) { return r.win.__wbVideo.restore(r.id, time); }
+              if (r && r.win !== window) { return r.win.__wbVideo.restore(r.id, time, rate); }
               var v = r && byId(r.id);
               if (!v) { return '0'; }
               v.__wbNative = false;
               if (time >= 0) { try { v.currentTime = time; } catch (err) {} }
+              if (rate > 0) { try { v.playbackRate = rate; } catch (err) {} }
               return '1';
             },
             // The in-page full screen for a video AVPlayer cannot open (a blob: source): the
@@ -258,10 +259,12 @@ enum PageScripts {
     /// Puts a video `fillVideo` enlarged back where it was.
     static let unfillVideo = "(function(){ return window.__wbVideo ? window.__wbVideo.unfill() : '0'; })();"
 
-    /// Moves the video to `time` (nil leaves it) after the native player closes.
-    static func restoreVideo(id: String, time: Double?) -> String {
+    /// Moves the video to `time` and sets its `playbackRate` to `rate` after the native player
+    /// closes; nil leaves either as it is.
+    static func restoreVideo(id: String, time: Double?, rate: Double?) -> String {
         let id = JavaScript.stringLiteral(id)
-        return "(function(){ return window.__wbVideo ? window.__wbVideo.restore(\(id), \(time ?? -1)) : '0'; })();"
+        let call = "window.__wbVideo.restore(\(id), \(time ?? -1), \(rate ?? -1))"
+        return "(function(){ return window.__wbVideo ? \(call) : '0'; })();"
     }
 
     /// Returns "1" when the element at page point (x, y), in CSS pixels, is interactive.

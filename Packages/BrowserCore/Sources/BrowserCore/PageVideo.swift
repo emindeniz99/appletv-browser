@@ -22,6 +22,8 @@ public struct PageVideo: Decodable, Equatable, Sendable {
     /// `duration` in seconds, or nil while unknown or for a live stream.
     public var duration: Double?
     public var paused: Bool
+    /// `playbackRate`, 1 when the page did not say.
+    public var rate: Double
     /// The page's title, shown in the player's info panel.
     public var title: String
     /// The element's text tracks: `<track>` children and tracks the page added from script.
@@ -29,7 +31,7 @@ public struct PageVideo: Decodable, Equatable, Sendable {
 
     public init(
         id: String, src: String, sources: [String] = [], time: Double = 0, duration: Double? = nil,
-        paused: Bool = true, title: String = "", tracks: [PageTextTrack] = []
+        paused: Bool = true, rate: Double = 1, title: String = "", tracks: [PageTextTrack] = []
     ) {
         self.id = id
         self.src = src
@@ -37,6 +39,7 @@ public struct PageVideo: Decodable, Equatable, Sendable {
         self.time = time
         self.duration = duration
         self.paused = paused
+        self.rate = rate
         self.title = title
         self.tracks = tracks
     }
@@ -51,12 +54,14 @@ public struct PageVideo: Decodable, Equatable, Sendable {
         let duration = try container.decodeIfPresent(Double.self, forKey: .duration)
         self.duration = duration.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
         paused = try container.decodeIfPresent(Bool.self, forKey: .paused) ?? true
+        let rate = try container.decodeIfPresent(Double.self, forKey: .rate)
+        self.rate = rate.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? 1
         title = try container.decodeIfPresent(String.self, forKey: .title) ?? ""
         tracks = try container.decodeIfPresent([PageTextTrack].self, forKey: .tracks) ?? []
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, src, sources, time, duration, paused, title, tracks
+        case id, src, sources, time, duration, paused, rate, title, tracks
     }
 
     /// The first source AVPlayer can open. Only http(s) URLs qualify: a `blob:` source is a

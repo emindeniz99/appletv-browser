@@ -40,6 +40,8 @@ final class NativeVideoPlayer: NSObject {
         /// `startTime` is a position remembered from an earlier session, not the page's own, so
         /// the player offers Start Over for a while.
         var isResuming = false
+        /// The speed to start at, one of `PlaybackSpeed.rates`.
+        var rate: Float = 1
     }
 
     /// How the session ended, reported once when the player closes for good.
@@ -50,6 +52,8 @@ final class NativeVideoPlayer: NSObject {
         var duration: Double?
         /// The position to write back into the page video (`NativePlayback.handbackTime`).
         var handbackTime: Double?
+        /// The speed chosen in the player's speed menu when it closed.
+        var rate: Float?
     }
 
     /// One subtitle track: a WebVTT file to fetch, or cues the page already had.
@@ -104,6 +108,9 @@ final class NativeVideoPlayer: NSObject {
 
         controller.player = player
         controller.allowsPictureInPicturePlayback = true
+        controller.speeds = Self.speeds
+        // `play()` starts at the default rate, and the speed menu shows it as selected.
+        player.defaultRate = source.rate
         controller.delegate = self
         installSubtitleView()
         selectSubtitles(source.initialSubtitles)
@@ -142,6 +149,16 @@ final class NativeVideoPlayer: NSObject {
             Task { @MainActor in
                 if autoplays { self?.player.play() }
             }
+        }
+    }
+
+    /// AVKit's own speed menu with `PlaybackSpeed.rates`. A rate the system's default list has
+    /// keeps the system's name for it; any other gets ours ("1.25×").
+    private static var speeds: [AVPlaybackSpeed] {
+        let system = AVPlaybackSpeed.systemDefaultSpeeds
+        return PlaybackSpeed.rates.map { rate in
+            system.first { $0.rate == rate }
+                ?? AVPlaybackSpeed(rate: rate, localizedName: PlaybackSpeed.name(of: rate))
         }
     }
 
@@ -184,7 +201,8 @@ final class NativeVideoPlayer: NSObject {
         onFinish?(
             Ending(
                 time: time, duration: knownDuration,
-                handbackTime: NativePlayback.handbackTime(nativeTime: time, duration: duration)))
+                handbackTime: NativePlayback.handbackTime(nativeTime: time, duration: duration),
+                rate: controller.selectedSpeed?.rate ?? player.defaultRate))
         onFinish = nil
         restoreUserInterface = nil
     }
