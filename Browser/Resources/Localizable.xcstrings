@@ -573,6 +573,16 @@
         }
       }
     },
+    "Clear History On Exit" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çıkışta Geçmişi Temizle"
+          }
+        }
+      }
+    },
     "Clear Log" : {
       "localizations" : {
         "tr" : {
@@ -640,6 +650,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "İmlecin altındaki bağlantılara, düğmelere ve metin alanlarına tıklar"
+          }
+        }
+      }
+    },
+    "Clicks Only" : {
+      "comment" : "Touch Surface setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca Tıklama"
           }
         }
       }
@@ -1076,6 +1097,26 @@
         }
       }
     },
+    "Fit Narrow Pages to Width" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dar Sayfaları Genişliğe Sığdır"
+          }
+        }
+      }
+    },
+    "Fit to Width" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genişliğe Sığdır"
+          }
+        }
+      }
+    },
     "Forget Paired Phones" : {
       "localizations" : {
         "tr" : {
@@ -1147,6 +1188,16 @@
         }
       }
     },
+    "Go to opens the site's front page. Fit to Width zooms the page until its content fills the screen's width, and keeps that zoom for this site." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Git, sitenin ana sayfasını açar. Genişliğe Sığdır, sayfanın içeriği ekranın genişliğini dolduruncaya kadar yakınlaştırır ve bu yakınlığı bu site için saklar."
+          }
+        }
+      }
+    },
     "Good afternoon" : {
       "localizations" : {
         "tr" : {
@@ -1207,6 +1258,16 @@
         }
       }
     },
+    "History, Continue Watching and Recently Closed are cleared when you leave the app. Cookies and open tabs stay." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulamadan çıktığınızda geçmiş, İzlemeye Devam Et ve Son Kapatılanlar temizlenir. Çerezler ve açık sekmeler kalır."
+          }
+        }
+      }
+    },
     "Hold Play / Pause" : {
       "localizations" : {
         "tr" : {
@@ -1227,12 +1288,34 @@
         }
       }
     },
+    "Home Page" : {
+      "comment" : "On Launch setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ana Sayfa"
+          }
+        }
+      }
+    },
     "Home Page (blank = Start Page)" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ana Sayfa (boş = Başlangıç Sayfası)"
+          }
+        }
+      }
+    },
+    "Last Session" : {
+      "comment" : "On Launch setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son Oturum"
           }
         }
       }
@@ -1311,7 +1394,7 @@
       }
     },
     "Move Pointer" : {
-      "comment" : "Arrow Buttons setting",
+      "comment" : "Arrow Buttons setting\nTouch Surface setting",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -1520,6 +1603,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Açık"
+          }
+        }
+      }
+    },
+    "On Launch" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açılışta"
           }
         }
       }
@@ -2008,16 +2101,6 @@
         }
       }
     },
-    "Restore Tabs on Launch" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Açılışta Sekmeleri Geri Yükle"
-          }
-        }
-      }
-    },
     "Rose" : {
       "comment" : "Accent color name",
       "localizations" : {
@@ -2122,6 +2205,16 @@
         }
       }
     },
+    "Search %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ile Ara"
+          }
+        }
+      }
+    },
     "Search %@ for “%@”" : {
       "localizations" : {
         "en" : {
@@ -2164,6 +2257,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arama Önerileri"
+          }
+        }
+      }
+    },
+    "Search for “%@” instead?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bunun yerine “%@” aransın mı?"
           }
         }
       }
@@ -2571,6 +2674,16 @@
         }
       }
     },
+    "This page already fills the screen's width." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sayfa zaten ekranın genişliğini dolduruyor."
+          }
+        }
+      }
+    },
     "This page has no address to share" : {
       "localizations" : {
         "tr" : {
@@ -2647,6 +2760,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En Üst"
+          }
+        }
+      }
+    },
+    "Touch Surface" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokunma Yüzeyi"
           }
         }
       }
@@ -2838,6 +2961,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ güncellendi"
+          }
+        }
+      }
+    },
+    "“%@” could not be reached." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” adresine ulaşılamadı."
           }
         }
       }
