@@ -228,7 +228,7 @@ private func run(_ script: String) throws -> JSValue {
 }
 
 /// Back from a `blob:` video enlarged in the page. In tvOS 27.2 a fired `webkitendfullscreen` left the video
-/// blank in the page, and black when it was enlarged again.
+/// blank, and a video left playing took the next held Play/Pause, so the second round did nothing.
 @Suite struct RestoreEnlargedTests {
     /// Enlarges a video (style attribute before: none) inside a frame element (before: 'width:50%'), restores
     /// both, and reports the video's paused state, both style attributes, every event fired and what is left.
@@ -254,14 +254,19 @@ private func run(_ script: String) throws -> JSValue {
         ).toString()
     }
 
+    @Test("Back leaves the video paused, so the remote's next Play/Pause reaches the browser and not the video")
+    func pausesTheVideo() throws {
+        #expect(try restore().hasPrefix("true|"))
+    }
+
     @Test("Back fires no fullscreen event: in tvOS 27.2 one fired from script stops WebKit drawing the video")
     func firesNoEvent() throws {
         #expect(try restore().split(separator: "|", omittingEmptySubsequences: false)[4] == "")
     }
 
-    @Test("Every enlarged element gets its own style attribute back")
+    @Test("Every enlarged element gets its own style attribute back, and only the video is paused")
     func restoresStyles() throws {
-        #expect(try restore() == "false|null|false|width:50%||0")
+        #expect(try restore() == "true|null|false|width:50%||0")
     }
 }
 

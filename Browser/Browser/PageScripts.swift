@@ -215,7 +215,7 @@ enum PageScripts {
               return '1';
             },
             enlargeFrame: function(el) { enlarge(el); },
-            // Undoes `fill` here and in every same-origin frame.
+            // Undoes `fill` here and in every same-origin frame, leaving the video paused.
             unfill: function() {
               restoreEnlarged(enlarged);
               if (savedOverflow !== null) { document.documentElement.style.overflow = savedOverflow; savedOverflow = null; }

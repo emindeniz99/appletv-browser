@@ -95,14 +95,18 @@ public enum PageFunctions {
 
     /// `function(enlarged)`: undoes the in-page full screen in one document. `enlarged` holds
     /// `[element, styleAttribute]` pairs from before; each element gets its style attribute
-    /// back and the list ends empty. No `webkitendfullscreen` is fired: in tvOS 27.2, on the
-    /// Apple TV and in the simulator, one dispatched from script makes WebKit stop drawing the
-    /// video (blank in the page, black when enlarged again) until its source loads again.
+    /// back and the list ends empty. A video among them is paused: while a page video plays,
+    /// the Apple TV hands the Siri Remote's Play/Pause to it and the browser never sees the
+    /// press, so a video left playing would take the next hold. No `webkitendfullscreen` is
+    /// fired: in tvOS 27.2, on the Apple TV and in the simulator, one dispatched from script
+    /// makes WebKit stop drawing the video (blank in the page, black when enlarged again)
+    /// until its source loads again.
     public static let restoreEnlarged = """
         function(enlarged) {
           while (enlarged.length) {
             var item = enlarged.pop(), el = item[0];
             if (item[1] === null) { el.removeAttribute('style'); } else { el.setAttribute('style', item[1]); }
+            if (el.tagName === 'VIDEO') { try { el.pause(); } catch (err) {} }
           }
         }
         """

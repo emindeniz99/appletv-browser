@@ -240,8 +240,18 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   CSS full-screen fallback: fixed position, the viewport's size divided by
   the page zoom, the web view's safe-area insets dropped meanwhile, and
   every same-origin frame on the way enlarged too. Back puts it all back,
-  scroll position included. A `blob:` video in a frame from another origin
-  gets a toast. A video with no source gets a toast that says so.
+  scroll position included, and pauses the video (see the next point). A
+  `blob:` video in a frame from another origin gets a toast. A video with
+  no source gets a toast that says so.
+- While a page's video plays, the Apple TV sends the Siri Remote's
+  Play/Pause to that video, not to the browser: no press reaches the app
+  (`pressesBegan` sees nothing, the hold gesture never begins), and the
+  video pauses. The next press, with the video paused, reaches the
+  browser. Measured with a held press on tvOS 27.2 and a video with
+  sound; a muted video and a short press were not tried. The simulator's
+  keyboard press always reaches the app. So a held Play/Pause over a page
+  video that is already playing pauses it, and only the second hold
+  plays it.
 - A tab that leaves the screen pauses its media: in the simulator a muted
   autoplaying video reported `paused=true` at 7.5 s once another tab was
   selected, and stayed there.
