@@ -10,19 +10,24 @@
 import Foundation
 
 extension PageFunctions {
-    /// `function(document, x, y) -> {el, x, y} | null`: the element under viewport point (x, y)
-    /// of `document`, looking into open shadow roots and same-origin frames (after Nebula's
-    /// `resolvedElementScriptForPoint`, BrowserDOMInteractionService.m). `x` and `y` come back in
-    /// the viewport of the element's own frame, which is what its events' `clientX`/`clientY`
-    /// need.
+    /// `function(document, x, y) -> {el, x, y, s, ox, oy} | null`: the element under viewport
+    /// point (x, y) of `document`, looking into open shadow roots and same-origin frames (after
+    /// Nebula's `resolvedElementScriptForPoint`, BrowserDOMInteractionService.m). `x` and `y` come
+    /// back in the viewport of the element's own frame, which is what its events' `clientX` and
+    /// `clientY` need; a point (lx, ly) of that frame is (ox + lx × s, oy + ly × s) in `document`'s
+    /// viewport.
     ///
     /// A shadow root's `elementFromPoint` takes the same viewport coordinates as its document, so
-    /// nothing is subtracted there; only stepping into a frame subtracts the frame's offset (its
-    /// box, border and padding). A frame from another origin has no `contentDocument` (or throws),
-    /// so the walk stops at the frame element, as a closed shadow root stops at its host.
+    /// nothing is subtracted there. Stepping into a frame subtracts the frame's offset, border and
+    /// padding, and divides by the frame's scale: with the browser's page zoom (CSS `zoom` on the
+    /// root), the parent's boxes are zoomed while the frame's document keeps its own unzoomed
+    /// pixels (measured on tvOS 27.2 at 150%). The scale is the frame element's box width over
+    /// its CSS width (`innerWidth` plus border and padding). A frame from another origin has no
+    /// `contentDocument` (or throws), so the walk stops at the frame element, as a closed shadow
+    /// root stops at its host.
     public static let deepElement = """
         function(doc, x, y) {
-          var el = doc.elementFromPoint(x, y);
+          var el = doc.elementFromPoint(x, y), s = 1, ox = 0, oy = 0;
           for (var depth = 0; el && depth < 16; depth++) {
             var root = el.shadowRoot;
             if (root && root.elementFromPoint) {
@@ -34,20 +39,27 @@ extension PageFunctions {
             var sub = null;
             try { sub = el.contentDocument; } catch (err) { sub = null; }
             if (!sub || !sub.elementFromPoint) { break; }
-            var r = el.getBoundingClientRect(), padLeft = 0, padTop = 0;
+            var r = el.getBoundingClientRect(), left = 0, top = 0, wide = 0;
             try {
-              var style = el.ownerDocument.defaultView.getComputedStyle(el);
-              padLeft = parseFloat(style.paddingLeft) || 0;
-              padTop = parseFloat(style.paddingTop) || 0;
+              var st = el.ownerDocument.defaultView.getComputedStyle(el);
+              left = (parseFloat(st.borderLeftWidth) || 0) + (parseFloat(st.paddingLeft) || 0);
+              top = (parseFloat(st.borderTopWidth) || 0) + (parseFloat(st.paddingTop) || 0);
+              wide = left + (parseFloat(st.borderRightWidth) || 0) + (parseFloat(st.paddingRight) || 0);
             } catch (err) {}
-            var nx = x - r.left - (el.clientLeft || 0) - padLeft, ny = y - r.top - (el.clientTop || 0) - padTop;
+            var view = sub.defaultView, z = 1;
+            if (view && view.innerWidth > 0 && r.width > 0) { z = r.width / (view.innerWidth + wide); }
+            if (!(z > 0.05 && z < 20)) { z = 1; }
+            var nx = (x - r.left) / z - left, ny = (y - r.top) / z - top;
             var hit = sub.elementFromPoint(nx, ny);
             if (!hit) { break; }
+            ox += s * (r.left + left * z);
+            oy += s * (r.top + top * z);
+            s *= z;
             el = hit;
             x = nx;
             y = ny;
           }
-          return el ? {el: el, x: x, y: y} : null;
+          return el ? {el: el, x: x, y: y, s: s, ox: ox, oy: oy} : null;
         }
         """
 
@@ -55,7 +67,7 @@ extension PageFunctions {
     /// main viewport's coordinates, of the clickable elements (`selector`) seen around viewport
     /// point (x, y): at the point itself and at 8 directions at `r / 2` and `r`. Sampling with
     /// `deepElement` finds only what is drawn on top, frames and shadow roots included; an element
-    /// in a frame has its box moved back by the frame's offset. A wrapped inline link gives one
+    /// in a frame has its box mapped back through the frame's offset and scale. A wrapped inline link gives one
     /// box per line. For Snap to Links (`PointerMagnet`), which picks the target.
     public static let clickableBoxes = """
         function(deep, doc, x, y, r, selector) {
@@ -71,11 +83,13 @@ extension PageFunctions {
             var el = hit.el.closest(selector);
             if (!el || seen.indexOf(el) >= 0) { continue; }
             seen.push(el);
-            var ox = points[p][0] - hit.x, oy = points[p][1] - hit.y;
             var rects = el.getClientRects ? el.getClientRects() : [];
             for (var k = 0; k < rects.length && k < 8; k++) {
               var b = rects[k];
-              if (b.width > 0 && b.height > 0) { out.push({l: b.left + ox, t: b.top + oy, r: b.right + ox, b: b.bottom + oy}); }
+              if (b.width > 0 && b.height > 0) {
+                out.push({l: hit.ox + b.left * hit.s, t: hit.oy + b.top * hit.s,
+                          r: hit.ox + b.right * hit.s, b: hit.oy + b.bottom * hit.s});
+              }
             }
           }
           return out;

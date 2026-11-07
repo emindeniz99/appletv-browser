@@ -79,12 +79,31 @@ func runPointerScript(_ script: String) throws -> JSValue {
         let setup = """
             var field = element('INPUT', {name: 'field'});
             var inside = makeDoc([box(field, 10, 10, 200, 60)]);
-            var frame = element('IFRAME', {name: 'frame', contentDocument: inside, clientLeft: 2, clientTop: 2,
-                                           style: {paddingLeft: '5px', paddingTop: '3px'},
-                                           getBoundingClientRect: function() { return {left: 100, top: 400}; }});
+            inside.defaultView.innerWidth = 784;
+            var frame = element('IFRAME', {name: 'frame', contentDocument: inside,
+                                           style: {borderLeftWidth: '2px', borderTopWidth: '2px', borderRightWidth: '2px',
+                                                   paddingLeft: '5px', paddingTop: '3px', paddingRight: '5px'},
+                                           getBoundingClientRect: function() { return {left: 100, top: 400, width: 798}; }});
             var doc = makeDoc([box(frame, 100, 400, 900, 900)]);
             """
         #expect(try resolve(setup, x: 150, y: 430) == "field@43,25")
+    }
+
+    @Test("Under the page zoom, the point is divided by the frame's scale on the way in")
+    func zoomedFrame() throws {
+        // At 150% the parent's box for a 400-pixel frame (with a 10-pixel border) is 630 wide,
+        // while the frame's own document still counts 400 pixels.
+        let setup = """
+            var field = element('INPUT', {name: 'field'});
+            var inside = makeDoc([box(field, 20, 20, 120, 60)]);
+            inside.defaultView.innerWidth = 400;
+            var frame = element('IFRAME', {name: 'frame', contentDocument: inside,
+                                           style: {borderLeftWidth: '10px', borderTopWidth: '10px', borderRightWidth: '10px'},
+                                           getBoundingClientRect: function() { return {left: 300, top: 200, width: 630}; }});
+            var doc = makeDoc([box(frame, 300, 200, 930, 900)]);
+            """
+        // (360 - 300) / 1.5 - 10 = 30 and (260 - 200) / 1.5 - 10 = 30: inside the field.
+        #expect(try resolve(setup, x: 360, y: 260) == "field@30,30")
     }
 
     @Test("A frame from another origin stops the walk at the frame element", arguments: ["null", "throws"])
@@ -94,7 +113,7 @@ func runPointerScript(_ script: String) throws -> JSValue {
             ? "Object.defineProperty(frame, 'contentDocument', {get: function() { throw new Error('denied'); }});"
             : "frame.contentDocument = null;"
         let setup = """
-            var frame = element('IFRAME', {name: 'frame', getBoundingClientRect: function() { return {left: 0, top: 0}; }});
+            var frame = element('IFRAME', {name: 'frame', getBoundingClientRect: function() { return {left: 0, top: 0, width: 500}; }});
             \(document)
             var doc = makeDoc([box(frame, 0, 0, 500, 500)]);
             """
@@ -107,7 +126,7 @@ func runPointerScript(_ script: String) throws -> JSValue {
             var inner = element('BUTTON', {name: 'inner'});
             var host = element('X-WIDGET', {name: 'host', shadowRoot: makeDoc([box(inner, 0, 0, 50, 50)])});
             var frame = element('IFRAME', {name: 'frame', contentDocument: makeDoc([box(host, 0, 0, 300, 300)]),
-                                           getBoundingClientRect: function() { return {left: 100, top: 100}; }});
+                                           getBoundingClientRect: function() { return {left: 100, top: 100, width: 400}; }});
             var doc = makeDoc([box(frame, 100, 100, 500, 500)]);
             """
         #expect(try resolve(setup, x: 120, y: 130) == "inner@20,30")
@@ -174,9 +193,23 @@ func runPointerScript(_ script: String) throws -> JSValue {
             \(link)
             var a = link('a', 15, 5, 40, 20);
             var frame = element('IFRAME', {contentDocument: makeDoc([box(a, 15, 5, 55, 25)]),
-                                           getBoundingClientRect: function() { return {left: 100, top: 90}; }});
+                                           getBoundingClientRect: function() { return {left: 100, top: 90, width: 500}; }});
+            frame.contentDocument.defaultView.innerWidth = 500;
             var doc = makeDoc([box(frame, 100, 90, 600, 600)]);
             """
         #expect(try boxes(setup) == "115,95,155,115")
+    }
+
+    @Test("A link inside a zoomed frame comes back scaled to the main viewport")
+    func linkInZoomedFrame() throws {
+        let setup = """
+            \(link)
+            var a = link('a', 5, 2, 40, 20);
+            var frame = element('IFRAME', {contentDocument: makeDoc([box(a, 5, 2, 45, 22)]),
+                                           getBoundingClientRect: function() { return {left: 100, top: 90, width: 600}; }});
+            frame.contentDocument.defaultView.innerWidth = 300;
+            var doc = makeDoc([box(frame, 100, 90, 700, 700)]);
+            """
+        #expect(try boxes(setup) == "110,94,190,134")
     }
 }
