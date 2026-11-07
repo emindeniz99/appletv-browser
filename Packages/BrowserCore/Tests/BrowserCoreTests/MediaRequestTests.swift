@@ -2,8 +2,9 @@ import BrowserCore
 import Foundation
 import Testing
 
-/// The native player fetches a page's video outside WebKit. Sites that gate media on a session need the page's
-/// cookies and Referer, but handing them to another site would leak the session and the page the user is on.
+/// The native player fetches a page's video outside WebKit, so it must send what the browser would have: hosts that
+/// gate media on a Referer (hotlink protection) or a session answer 404 otherwise. Sending more than a browser would
+/// (cookies to another site, a page's path to another origin) would leak the session and what the user watches.
 @Suite struct MediaRequestTests {
     private func url(_ string: String) throws -> URL { try #require(URL(string: string)) }
 
@@ -18,64 +19,160 @@ import Testing
         return try #require(HTTPCookie(properties: properties))
     }
 
-    @Test("A video on the page's own site, a CDN subdomain included, gets the page's context")
+    @Test("A video on the page's own site, a CDN subdomain included, gets the tab's cookies")
     func sameSite() throws {
         let page = try url("https://www.example.com/watch?v=1")
-        #expect(MediaRequest.sharesPageContext(mediaURL: try url("https://media.example.com/a.m3u8"), pageURL: page))
-        #expect(MediaRequest.sharesPageContext(mediaURL: try url("https://www.example.com/a.mp4"), pageURL: page))
+        #expect(MediaRequest.sendsCookies(mediaURL: try url("https://media.example.com/a.m3u8"), pageURL: page))
+        #expect(MediaRequest.sendsCookies(mediaURL: try url("https://www.example.com/a.mp4"), pageURL: page))
     }
 
     @Test(
-        "A video on another site gets neither cookies nor Referer",
+        "A video on another site gets no cookies, as with third-party cookie blocking, but the page's origin as Referer",
         arguments: [
             "https://cdn.other.com/a.mp4", "https://example.com.evil.test/a.mp4", "https://other.co.uk/a.mp4",
-            "http://127.0.0.1/a.mp4",
         ])
     func crossSite(media: String) throws {
-        let page = try url("https://www.example.co.uk/watch")
+        let page = try url("https://www.example.co.uk/watch?v=secret")
         let mediaURL = try url(media)
-        #expect(!MediaRequest.sharesPageContext(mediaURL: mediaURL, pageURL: page))
-        #expect(MediaRequest.headers(mediaURL: mediaURL, pageURL: page).isEmpty)
+        #expect(!MediaRequest.sendsCookies(mediaURL: mediaURL, pageURL: page))
+        // A browser sends the origin cross-site (https to https): a hotlink-protected host answers 404 without it.
+        // The path and query, which may hold what the user watches or a token, stay behind.
+        #expect(
+            MediaRequest.headers(mediaURL: mediaURL, referrerURL: page) == ["Referer": "https://www.example.co.uk/"])
         let all = [try cookie("sid", domain: ".other.com"), try cookie("sid", domain: ".example.co.uk")]
         #expect(MediaRequest.cookies(all, for: mediaURL, pageURL: page).isEmpty)
     }
 
-    @Test("Moving from an https page to an http video sends nothing, so the session never crosses the network in clear")
+    @Test(
+        "Moving from an https page to an http video sends neither, so nothing about the page crosses the network in clear"
+    )
     func noDowngrade() throws {
         let page = try url("https://example.com/watch")
-        #expect(!MediaRequest.sharesPageContext(mediaURL: try url("http://example.com/a.mp4"), pageURL: page))
+        for media in ["http://example.com/a.mp4", "http://127.0.0.1/a.mp4"] {
+            #expect(!MediaRequest.sendsCookies(mediaURL: try url(media), pageURL: page))
+            #expect(MediaRequest.referrer(mediaURL: try url(media), referrerURL: page) == .none)
+        }
+    }
+
+    @Test("An http page still tells an https host its origin: only a drop to http hides the Referer")
+    func upgradeKeepsOrigin() throws {
+        #expect(
+            MediaRequest.headers(
+                mediaURL: try url("https://cdn.other.com/a.mp4"), referrerURL: try url("http://e.com/v"))
+                == ["Referer": "http://e.com/"])
+    }
+
+    @Test(
+        "A document that is not http(s) gives no Referer", arguments: ["about:blank", "data:text/html,x", "file:///a"])
+    func nonWebReferrer(document: String) throws {
+        #expect(
+            MediaRequest.referrer(mediaURL: try url("https://e.com/a.mp4"), referrerURL: try url(document)) == .none)
+        #expect(MediaRequest.referrer(mediaURL: try url("https://e.com/a.mp4"), referrerURL: nil) == .none)
     }
 
     @Test("localhost and 127.0.0.1 are different sites, as they are to WebKit")
     func loopbackNames() throws {
         #expect(
-            !MediaRequest.sharesPageContext(
+            !MediaRequest.sendsCookies(
                 mediaURL: try url("http://127.0.0.1:8770/a.mp4"), pageURL: try url("http://localhost:8770/v.html")))
     }
 
-    @Test("Another origin of the page's site gets only the page's origin as Referer, never its path or query")
+    @Test("Another origin, of the page's site or not, gets only the origin as Referer, never its path or query")
     func refererCrossOrigin() throws {
         let page = try url("https://www.example.com/account/settings?token=abc#x")
-        for media in ["https://media.example.com/a.mp4", "https://www.example.com:8443/a.mp4"] {
+        for media in [
+            "https://media.example.com/a.mp4", "https://www.example.com:8443/a.mp4", "https://s230.cdn.test/a.m3u8",
+        ] {
             #expect(
-                MediaRequest.headers(mediaURL: try url(media), pageURL: page) == ["Referer": "https://www.example.com/"]
-            )
+                MediaRequest.headers(mediaURL: try url(media), referrerURL: page)
+                    == ["Referer": "https://www.example.com/"])
         }
+        // The origin keeps a port that is not the default, and leaves out one that is.
+        #expect(
+            MediaRequest.referrer(
+                mediaURL: try url("http://localhost:8270/a"), referrerURL: try url("http://127.0.0.1:8270/p"))
+                == .origin("http://127.0.0.1:8270/"))
+        #expect(
+            MediaRequest.referrer(mediaURL: try url("https://b.test/a"), referrerURL: try url("https://a.test:443/p"))
+                == .origin("https://a.test/"))
     }
 
     @Test("The page's own origin gets the full page, the default port written or not")
     func refererSameOrigin() throws {
         let page = try url("https://example.com/watch?v=1")
         #expect(
-            MediaRequest.headers(mediaURL: try url("https://example.com:443/a.mp4"), pageURL: page)
+            MediaRequest.headers(mediaURL: try url("https://example.com:443/a.mp4"), referrerURL: page)
                 == ["Referer": "https://example.com/watch?v=1"])
     }
 
     @Test("The Referer is the page without fragment or credentials")
     func referer() throws {
         let headers = MediaRequest.headers(
-            mediaURL: try url("https://example.com/a.mp4"), pageURL: try url("https://u:p@example.com/watch?v=1#t=30"))
+            mediaURL: try url("https://example.com/a.mp4"),
+            referrerURL: try url("https://u:p@example.com/watch?v=1#t=30"))
         #expect(headers == ["Referer": "https://example.com/watch?v=1"])
+    }
+
+    @Test("An address over 4096 characters is cut to its origin, as the Referrer Policy spec does")
+    func longReferrer() throws {
+        let long = try url("https://example.com/watch?q=" + String(repeating: "a", count: 4100))
+        #expect(
+            MediaRequest.referrer(mediaURL: try url("https://example.com/a.mp4"), referrerURL: long)
+                == .origin("https://example.com/"))
+    }
+
+    @Test("A video in a frame from another site: its frame is the Referer's source, and no cookies go")
+    func frameFromAnotherSite() throws {
+        // the film site frames source B's player, whose file sits on s230.media-b.example and answers 404 to
+        // any other Referer. The frame's own request said the frame's origin; the top page's would be wrong.
+        let page = try url("https://www.film.test/movie-name/")
+        let frame = try url("https://media-b.example/embed/abc?t=1")
+        let media = try url("https://s230.media-b.example/hls/master.m3u8")
+        #expect(MediaRequest.headers(mediaURL: media, referrerURL: frame) == ["Referer": "https://media-b.example/"])
+        // The media's site differs from the page's: third-party cookies stay blocked even with a frame of their site.
+        let all = [try cookie("sid", domain: ".media-b.example"), try cookie("sid", domain: ".film.test")]
+        #expect(MediaRequest.cookies(all, for: media, pageURL: page, frameURL: frame).isEmpty)
+        // A frame from another site gets no cookies of the page's site either: the request is not first-party.
+        let pageMedia = try url("https://cdn.film.test/a.mp4")
+        #expect(!MediaRequest.sendsCookies(mediaURL: pageMedia, pageURL: page, frameURL: frame))
+        #expect(MediaRequest.cookies(all, for: pageMedia, pageURL: page).map(\.name) == ["sid"])
+    }
+
+    @Test("A frame of the page's own site keeps the cookies and gives its full address to its own origin")
+    func frameOfTheSameSite() throws {
+        let page = try url("https://www.example.com/watch")
+        let frame = try url("https://player.example.com/embed/1")
+        #expect(
+            MediaRequest.sendsCookies(
+                mediaURL: try url("https://cdn.example.com/a.mp4"), pageURL: page, frameURL: frame))
+        #expect(
+            MediaRequest.headers(mediaURL: try url("https://player.example.com/a.mp4"), referrerURL: frame)
+                == ["Referer": "https://player.example.com/embed/1"])
+        // A frame on http under an https page cannot hand a session to an http video.
+        #expect(
+            !MediaRequest.sendsCookies(
+                mediaURL: try url("http://cdn.example.com/a.mp4"), pageURL: try url("http://www.example.com/"),
+                frameURL: try url("https://player.example.com/")))
+    }
+
+    @Test("A frame's document is its request's address, else its security origin, else nothing")
+    func frameDocument() throws {
+        let request = try url("https://media-b.example/embed/abc")
+        #expect(
+            MediaRequest.frameDocumentURL(
+                requestURL: request, originScheme: "https", originHost: "media-b.example", originPort: 0)
+                == request)
+        // about:blank and srcdoc frames run with their parent's origin.
+        #expect(
+            MediaRequest.frameDocumentURL(
+                requestURL: try url("about:blank"), originScheme: "https", originHost: "film.test", originPort: 0)
+                == (try url("https://film.test/")))
+        #expect(
+            MediaRequest.frameDocumentURL(
+                requestURL: nil, originScheme: "http", originHost: "localhost", originPort: 8270)
+                == (try url("http://localhost:8270/")))
+        // A sandboxed frame's opaque origin has no address to send.
+        #expect(MediaRequest.frameDocumentURL(requestURL: nil, originScheme: "", originHost: "", originPort: 0) == nil)
     }
 
     @Test("Only cookies that fit the video's host, path and scheme, and are still valid, go along")
@@ -136,10 +233,10 @@ import Testing
     @Test("Two users' pages on one hosting suffix share no cookies or Referer")
     func privateSuffixesAreSeparateSites() throws {
         let page = try url("https://alice.github.io/video.html")
-        #expect(MediaRequest.sharesPageContext(mediaURL: try url("https://alice.github.io/a.mp4"), pageURL: page))
-        #expect(!MediaRequest.sharesPageContext(mediaURL: try url("https://mallory.github.io/a.mp4"), pageURL: page))
+        #expect(MediaRequest.sendsCookies(mediaURL: try url("https://alice.github.io/a.mp4"), pageURL: page))
+        #expect(!MediaRequest.sendsCookies(mediaURL: try url("https://mallory.github.io/a.mp4"), pageURL: page))
         let bbc = try url("https://www.bbc.co.uk/iplayer")
-        #expect(MediaRequest.sharesPageContext(mediaURL: try url("https://media.bbc.co.uk/a.m3u8"), pageURL: bbc))
-        #expect(!MediaRequest.sharesPageContext(mediaURL: try url("https://evil.co.uk/a.m3u8"), pageURL: bbc))
+        #expect(MediaRequest.sendsCookies(mediaURL: try url("https://media.bbc.co.uk/a.m3u8"), pageURL: bbc))
+        #expect(!MediaRequest.sendsCookies(mediaURL: try url("https://evil.co.uk/a.m3u8"), pageURL: bbc))
     }
 }

@@ -92,6 +92,14 @@ final class BrowserSettings {
     var answerCookieBanners: Bool {
         didSet { defaults.set(answerCookieBanners, forKey: Keys.answerCookieBanners) }
     }
+    /// Block All Cookies: WebKit's cookie policy for every store, normal and private tabs alike
+    /// (it is per store, never per site). Off by default; sign-ins stop working while it is on.
+    var blockAllCookies: Bool {
+        didSet {
+            defaults.set(blockAllCookies, forKey: Keys.blockAllCookies)
+            WebsiteData.applyCookiePolicy()
+        }
+    }
     /// True on the first launch after an update when the old global Private Browsing setting was
     /// on. That setting kept no session, so the browser opens its first tab as a private one.
     let openedWithLegacyPrivateBrowsing: Bool
@@ -139,6 +147,7 @@ final class BrowserSettings {
         static let phoneRemote = "settings.phoneRemote"
         static let answerCookieBanners = "settings.answerCookieBanners"
         static let pageMargins = "settings.pageMargins"
+        static let blockAllCookies = "settings.blockAllCookies"
         /// The iCloud bookmark sync switch, which is gone; deleted at launch.
         static let removedICloudSync = "settings.iCloudSync"
         static let siteZooms = "settings.siteZoomList"
@@ -179,6 +188,7 @@ final class BrowserSettings {
             Keys.phoneRemote: false,
             Keys.answerCookieBanners: true,
             Keys.pageMargins: PageMargins.fullScreen.rawValue,
+            Keys.blockAllCookies: false,
         ])
         searchEngine = SearchEngine(rawValue: defaults.string(forKey: Keys.searchEngine) ?? "") ?? .default
         userAgentMode = UserAgentMode(rawValue: defaults.string(forKey: Keys.userAgent) ?? "") ?? .desktop
@@ -210,6 +220,7 @@ final class BrowserSettings {
         hideStickyBars = defaults.bool(forKey: Keys.hideStickyBars)
         phoneRemote = defaults.bool(forKey: Keys.phoneRemote)
         answerCookieBanners = defaults.bool(forKey: Keys.answerCookieBanners)
+        blockAllCookies = defaults.bool(forKey: Keys.blockAllCookies)
         pageMargins = PageMargins(rawValue: defaults.string(forKey: Keys.pageMargins) ?? "") ?? .fullScreen
         defaults.removeObject(forKey: Keys.removedICloudSync)
         sitePreferences =

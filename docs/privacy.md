@@ -14,6 +14,7 @@ storage, no URL cache and no credential storage
 | --- | --- | --- | --- |
 | Search suggestions | You turned on Settings > Search Suggestions (off by default) and typed two or more characters that are not an address | The chosen engine only: `suggestqueries.google.com`, `duckduckgo.com/ac`, `www.bing.com/osjson.aspx`, `search.brave.com/api/suggest`, `ac.ecosia.org/autocomplete` or `search.yahoo.com/sugg/os`; Startpage has no endpoint, so nothing is sent | never |
 | Site icons | A tile, tab card, history row or Top Shelf tile needs an icon the cache lacks, or a normal tab finishes loading a site with no cached icon | The site itself: the icon the page declares (Apple touch icon first; it can sit on the site's CDN), then `/apple-touch-icon.png`, then `/favicon.ico` on the page's origin. Never over http for an https page | never fetched; icons already in the cache still show |
+| A favourite's web app manifest and large icon | A normal tab finishes loading a page on the origin of a bookmark (once per site and launch), or the page is made a favourite | The page's own origin for the manifest its `<link rel="manifest">` names (a manifest elsewhere is not fetched), then the best icon in it or the page's Apple touch icon, which can sit on the site's CDN; never over http for an https page. At most 64 KB for the manifest, 512 KB for the icon. WebKit also fetches the manifest itself, with the page's cookies, whatever the app does | never |
 | Block list catalogs | At launch or when the app returns to the front, at most every 7 days | `raw.githubusercontent.com` (uBlock Origin's `assets.json`) and `filters.adtidy.org` (AdGuard's Safari `filters.json`) | not per tab |
 | Block lists | At launch, on return to the front and when you turn a list on or off: each list that is on and past its `! Expires:` interval, and its `!#include` files whenever its group is converted | Each list's own server: `ublockorigin.github.io`, `easylist.to`, `pgl.yoyo.org` and `filters.adtidy.org` for the defaults, plus the server of any list you turn on in Settings > Ad Blocking | not per tab |
 | A userscript and its `@require` and `@resource` files | You open a `.user.js` address (typed, clicked, or sent from the phone remote), choose a script in Settings > Userscripts > More Scripts, or install from an address there; and Check for Updates | The script's own server, and each `@require` and `@resource` file's (https only, or http on the script's own host for a local test server). AdGuard Extra comes from `userscripts.adtidy.org` | same; the sheet is the same |
@@ -22,7 +23,7 @@ storage, no URL cache and no credential storage
 | An extension | You open a `.crx` or `.xpi` address, or install a `.crx`, `.xpi` or `.zip` from Settings > Extensions | The extension's server | same |
 | An extension's background `fetch` | An extension's background page fetches an http(s) address its host permissions cover (Dark Reader: a page's cross-origin style sheets and images, and `darkreader.org/blog/posts.json` for its news) | That address; no cookies | not per tab |
 | Now Playing image | A page's audio or video plays (or the native player opens) in a normal tab, once per page | The address in the page's `og:image` (or `twitter:image`) meta tag, often the site's CDN; no cookies, at most 4 MB. Without one, the site icon already cached is used and nothing is sent | never fetched; Now Playing shows only "Private Tab" |
-| Video in the native player | You choose Play Video, hold Play/Pause, or click a page's full-screen button | The video URL the page plays, or for a `blob:` video the stream the page loaded for it (see below), through AVPlayer. On the page's own site it carries the tab's cookies for that URL and a Referer: the full page URL for the page's own origin, the page's origin alone for another host or port of the site. Another site, or http from an https page, gets neither | same, with the private tab's in-memory cookies; nothing reaches disk |
+| Video in the native player | You choose Play Video, hold Play/Pause, or click a page's full-screen button | The video URL the page plays, or for a `blob:` video the stream the page loaded for it (see below), through AVPlayer. It carries the Referer a browser would send (strict-origin-when-cross-origin) from the document that loaded the video, which is the video's frame when it sits in one: that document's full address for its own origin, its origin alone (scheme, host, port) for any other origin, another site included, and nothing for http from an https page. The tab's cookies for that URL go only when the video, its frame and the page are one site, and not over http from an https page. The user agent is the page's own. Subtitle files follow the same rules from the video's frame. An address whose path names no media type is read once first (its first 1 KB, same headers), to tell an HLS playlist served as text from a file | same, with the private tab's in-memory cookies; nothing reaches disk |
 
 Each suggestion and icon request opts out of cookies, so a site cannot tie
 it to your signed-in session. The block list servers see the TV's IP
@@ -125,23 +126,35 @@ Updates shows the sheet for the new one.
 | Cookies, cache, local storage, IndexedDB of normal tabs | The app's persistent store: cookies in `Library/Cookies`, site storage in `Caches/WebKit/WebsiteData`, the HTTP cache in `Caches/WebKit` ([`storage.md`](storage.md)) | Clear Cookies & Website Data; tvOS may empty Caches |
 | Sites with ad blocking turned off (the blocked count in the menu's header) | `UserDefaults`, at most 200 sites | Clear History and Reset Everything |
 | Sites with Answer Cookie Banners or Remove Tracking Parameters turned off (This Site in the menu's header) | `UserDefaults`, at most 100 sites each | Clear History and Reset Everything |
-| This Site's other choices per site (Request As, Dark Pages, Minimum Font Size, Text Size, Bolder Text, Hide Sticky Bars, Pointer Mode, Autoplay, Pop-ups, JavaScript); the menu's Dark button writes here too | `UserDefaults`, at most 200 sites, 8 KB | Reset This Site, Remove in Settings > Website Settings, Clear History and Reset Everything |
+| This Site's other choices per site (Request As, Dark Pages, Minimum Font Size, Text Size, Bolder Text, Hide Sticky Bars, Pointer Mode, Autoplay, Pop-ups, JavaScript, Strict Security, Referrer); the menu's Dark button writes here too | `UserDefaults`, at most 200 sites, 8 KB | Reset This Site, Remove in Settings > Website Settings, Clear History and Reset Everything |
 | Which block lists are on, and the ETag, version and last fetch of each list fetched on the TV | `UserDefaults`, at most 8 KB | turning a list back to its default |
 | Compiled block lists, refreshed catalogs (and later the lists themselves) | `Caches/ContentRuleLists`, `Caches/Blocklists` | tvOS may empty Caches; the app compiles again from its bundled lists |
 | A copy of the persistent cookies of normal tabs | the Keychain, this device only, at most 256 KB ([`storage.md`](storage.md#keychain-copy-of-the-cookies)) | Clear Cookies & Website Data; deleting the app (the next install's first launch deletes it before anything is restored) |
 | A log of engine, page and video failures and launches; pages as scheme, host and path, private tabs as "(private tab)" | `Caches/Diagnostics`, at most 256 KB ([`storage.md`](storage.md#diagnostics-log)) | Clear Log in Settings > About; tvOS may empty Caches |
 | Site icons | `Caches/Favicons`, one PNG per site, hashed file names, at most 200 | Clear Cookies & Website Data |
+| Favourites' large icons, and the site's colour and short name from its manifest | the icons in `Caches/FavoriteIcons` (one PNG per distinct icon, named by its hash); the colour, the name and the icon's file name in the bookmark | removing the bookmark (its icon file goes at the next save); tvOS may empty Caches |
 | Bookmarks, settings, per-site zoom, the selected tab and the 20 opened most recently (address and title) | `UserDefaults`, kept to a 400 KB budget ([`storage.md`](storage.md#userdefaults-budget)) | Per-site zoom: Clear History and Reset Everything, which keep bookmarks |
 | History (no count limit) and every saved normal tab | the store in `Caches/Store`, which tvOS may empty ([`storage.md`](storage.md#the-store-in-caches)) | History: Clear History (Settings or the History panel), Reset Everything, and Clear History On Exit. Saved tabs: closing them |
 | Each normal tab's Back and Forward list (WebKit's `interactionState`: the addresses, titles and form state of the pages behind and ahead) and its session storage, at most 64 KB each | the store in `Caches/Store`, with the tab ([`storage.md`](storage.md#tab-history)) | The list: Clear History, Reset Everything, Clear History On Exit, closing the tab. Session storage: Clear Cookies & Website Data and any Clear Site Data in a normal tab. Private tabs: never written |
 | Where the native player stopped in each video of normal tabs, the newest 500, with the page's address and title and the video's length (the start page's Continue Watching row) | the store in `Caches/Store` | Clear History, Reset Everything and Clear History On Exit; watching a video to the end |
 | What the page's audio and video are doing (play state, time, rate, per element) | memory, per tab | the next page in that tab, closing the tab. Never written to disk or the log |
 | The stream addresses the page loaded (`.m3u8`, `.mpd`, `.mp4`, `.m4v`, `.mov` from `fetch` and `XMLHttpRequest`, and the `src` of `<video>` elements), with the kind, the host of the frame that loaded them (as WebKit reports it) and the time, the newest 50 per tab | memory, per tab | the next page in that tab (a committed navigation), closing the tab, quitting the app. Never written to disk or the log, private tabs included |
+| Each subframe's place in the page's frame tree (its index in each parent, `1.0`) with WebKit's handle for that frame, so a click can go into a frame from another origin | memory, per tab | the next page in that tab, closing the tab. Never written to disk or the log |
 | Installed userscripts and extensions, and the switches for the built-in ones | records in `UserDefaults`, code in `Library/Caches/AddOns` ([`storage.md`](storage.md#userscripts-and-extensions)) | deleting the script or extension in Settings; tvOS may empty Caches (the script or extension then asks to be installed again) |
 | What userscripts and extensions stored | the store in `Caches/Store`, 256 KB each at most | deleting the script or extension; tvOS may empty Caches |
 | Per-site CSS and hidden elements (site and selector) | `UserDefaults`, at most 3 KB | deleting the rule in Settings > Userscripts |
 | Recently Closed (normal tabs only) | memory, for this session | Clear History, Reset Everything, Clear History On Exit, quitting the app |
 | Top Shelf tiles | the app group folder (unused until Top Shelf has an App ID) | removing the favourite |
+
+The frame probe (`-WBFrameProbe YES`, a developer launch argument; nothing
+in the app turns it on) adds lines to the same log for every frame of a
+page: the frame's host, the origin (scheme and host) of the frames, media,
+scripts and requests it loads, error messages and the clicks its player
+receives. Addresses leave the page as scheme and host, and the app cuts any
+address left in a message (an error's text) to the same before writing it,
+so the paths and query strings where players keep their tokens never reach
+the log. At most 400 lines per page. A private tab gets no probe unless
+`-WBTestPrivate` is given too ([`testing.md`](testing.md#diagnosing-a-site)).
 
 Settings > Privacy > Clear History On Exit (off by default) clears the
 history, the video positions behind Continue Watching and Recently Closed
@@ -188,6 +201,39 @@ Clear Cookies & Website Data also resets the ephemeral sessions and deletes
 what older Webby builds left: the shared session's cookies and cache, its
 `HSTS.plist` host list, and Webby's `BrowserCache` folder.
 
+## Block All Cookies
+
+Settings > Privacy > Block All Cookies (off by default) sets WebKit's
+cookie policy to disallow (`setCookiePolicy:`) on the persistent store
+and the private one, and on each store when it is made, so it holds from
+the first page after a launch. WebKit's policy is per store, so it covers
+every site and private tabs alike; there is no per-site version (This
+Site's Referrer and Strict Security are per site). Measured in the
+simulator with `/cookie-probe`: with it on, neither the response's
+`Set-Cookie` nor the page's `document.cookie` write was kept, on a host
+with no cookies. Cookies saved before it was turned on were still sent
+(`localhost`'s sign-in cookie reached the server), so it stops new
+cookies, not old ones: Clear Cookies & Website Data removes those. Sign-ins
+and consent choices stop working while it is on.
+
+WebKit keeps the policy itself, with the cookie file, across launches: a
+build of origin/main without this switch, installed over one with it on,
+still refused every new cookie in the simulator, and only turning the
+switch off again (which sets allow) brought them back. So turn it off
+before going back to an older build. Whether Clear Cookies & Website Data
+resets it was not checked.
+
+## Referrer and Strict Security
+
+This Site > Referrer sets the `Referer` of the site's pages and of
+everything they load: Origin Only sends the site's origin, None an empty
+header. The page's own `document.referrer` is unchanged, and a link to
+another site follows that site's choice ([`engine.md`](engine.md#this-site)).
+Without a choice WebKit's policy already sends only the origin across
+origins. Strict Security runs the site's pages in WebKit's lockdown mode,
+without WebAssembly, WebGL, web audio, gamepads, speech or `FileReader`.
+Private tabs follow both choices but cannot change them.
+
 ## Private tabs
 
 Open one with Private Tab in the menu or on the start page, or New Private
@@ -205,7 +251,9 @@ turns purple), the menu header, its start page and its card.
   session storage included. Its start page has no
   Continue Watching row. A video in a private tab never resumes from a position a normal
   tab saved.
-- It sends no suggestions and fetches no icons.
+- It sends no suggestions and fetches no icons or manifests; a favourite
+  made from a private tab gets its large icon at the site's next visit
+  in a normal tab.
 - It follows the sites' choices in This Site but cannot change them (the
   rows are dimmed), and the menu's Dark button there switches Settings'
   Dark Pages, not the site's. Clear Site Data in a private tab clears only
@@ -288,7 +336,9 @@ requests:
   the app fetched the site's icon again.
 - The native player sent the page as Referer and the tab's cookies with a
   video on the page's own host, and neither with a video on 127.0.0.1 from
-  a localhost page. In a private tab it sent the private store's cookie;
+  a localhost page (before 2026-11-07; another site now gets the page's
+  origin as Referer, still no cookie, see `/hotlink` in
+  [`engine.md`](engine.md)). In a private tab it sent the private store's cookie;
   after quitting the app no file in the simulator contained that cookie,
   and a cookie a video response set during native playback reached neither
   WebKit's cookie file nor the app's own cookie storage.

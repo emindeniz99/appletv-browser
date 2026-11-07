@@ -527,7 +527,7 @@ final class BrowserViewController: UIViewController {
         hud.update(
             url: tab.url, isPrivate: tab.isPrivate, isLoading: tab.isLoading, blocked: tab.blockedCount,
             blockingOff: !tab.isStartPage && ContentBlocker.isEnabled && ContentBlocker.isBlockingOff(for: tab.url),
-            mode: mode.label)
+            mode: mode.label, siteColor: tab.isStartPage ? nil : tab.siteColor)
         surface.accessibilityLabel = hud.accessibilityLabel
         switch mode {
         case .cursor:
@@ -1316,8 +1316,7 @@ final class BrowserViewController: UIViewController {
                 ? 1 : clickCounter.register(at: CACurrentMediaTime(), point: cursor.hotspot))
         isClickInFlight = true
         Task {
-            let json = await tab.evaluatePointer(
-                PageScripts.click(x: Double(point.x), y: Double(point.y), detail: detail), fallback: .client)
+            let json = await tab.click(x: Double(point.x), y: Double(point.y), detail: detail)
             isClickInFlight = false
             pointerFreeze.release()
             guard tab === currentTab, presentedViewController == nil else { return }
@@ -1462,6 +1461,7 @@ final class BrowserViewController: UIViewController {
             tabCount: tabManager.tabs.count,
             isPrivate: tab.isPrivate,
             isDarkPages: settings.isDarkPages(for: tab.url),
+            siteColor: tab.isPrivate ? nil : tab.siteColor,
             recentTabs: recentMenuTabs()
         )
         let menu = BrowserMenuView(
@@ -1605,7 +1605,9 @@ final class BrowserViewController: UIViewController {
         case .toggleBookmark:
             guard let url = tab.url else { return }
             switch library.toggleBookmark(title: tab.displayTitle, url: url) {
-            case .added: toast.show(String(localized: "★ Added to Favorites"))
+            case .added:
+                toast.show(String(localized: "★ Added to Favorites"))
+                tab.pageBecameFavorite()
             case .removed: toast.show(String(localized: "Removed from Favorites"))
             case .full: toast.show(String(localized: "Favorites are full. Remove one to add another."), duration: 3)
             }
@@ -1895,14 +1897,22 @@ final class BrowserViewController: UIViewController {
         // With element full screen the page's own request also made the page full screen; the
         // player opens over it and ends it on closing. What the player cannot open stays there.
         let pageGoesFullscreen = trigger == .pageFullScreen && tab.webView?.hasElementFullscreen == true
+        // The document that asked for the video: a subframe's own address as WebKit reports the
+        // frame (never what the page says about itself), nil for the main frame. A browser takes
+        // the Referer of a frame's request from the frame, so a hotlink-protected host behind a
+        // player in a frame answers 404 to the top page's (BUGS.md).
+        let videoFrameURL = frame.flatMap { $0.isMainFrame ? nil : $0.documentURL }
         let url: URL
+        let mediaFrameURL: URL?
         switch StreamCapture.source(for: video, captured: tab.streams.preferred) {
         case .video(let playable):
             url = playable
+            mediaFrameURL = videoFrameURL
         case .stream(let stream):
-            // The stream's own address decides the Referer and cookies below, never what the
-            // page or its frame says about itself.
+            // The stream's own address, and the frame WebKit says loaded it, decide the Referer
+            // and cookies below.
             url = stream.url
+            mediaFrameURL = stream.frameURL
             Diagnostics.log(.video, "Playing the \(stream.kind.rawValue) the page loaded; its video has no address")
         case .inPage:
             guard let video, !pageGoesFullscreen else { return }
@@ -1932,12 +1942,27 @@ final class BrowserViewController: UIViewController {
         }
         let pageURL = tab.webView?.url ?? tab.url
         let storedCookies = await tab.storedCookies()
-        // Only the cookies the page's own site would send with this URL; none for other sites.
-        let cookies = MediaRequest.cookies(storedCookies, for: url, pageURL: pageURL)
+        // Only the cookies the page's own site would send with this URL, from a frame of that site.
+        let cookies = MediaRequest.cookies(storedCookies, for: url, pageURL: pageURL, frameURL: mediaFrameURL)
+        let referrer = MediaRequest.referrer(mediaURL: url, referrerURL: mediaFrameURL ?? pageURL)
+        Diagnostics.log(
+            .video,
+            "Native player request: Referer \(referrer.kind)\(mediaFrameURL == nil ? "" : " from its frame"), "
+                + "\(cookies.count) cookies")
+        let userAgent = tab.webView?.userAgentInUse
+        let headers = referrer.value.map { ["Referer": $0] } ?? [:]
+        let mimeType =
+            PlaylistSniff.needsSniff(url)
+            ? await Self.sniffPlaylist(url, headers: headers, cookies: cookies, userAgent: userAgent) : nil
+        // A video's text tracks belong to the video's own frame.
         let subtitles = (video?.subtitleTracks ?? []).map { track in
             NativeVideoPlayer.Subtitles(
                 name: track.localizedDisplayName,
-                request: track.url.map { subtitleRequest(for: $0, pageURL: pageURL, cookies: storedCookies) },
+                request: track.url.map {
+                    subtitleRequest(
+                        for: $0, pageURL: pageURL, frameURL: videoFrameURL, cookies: storedCookies,
+                        userAgent: userAgent)
+                },
                 cues: track.inlineTimeline)
         }
         // A normal tab remembers where each video stopped; a private tab neither reads nor writes it.
@@ -1951,8 +1976,9 @@ final class BrowserViewController: UIViewController {
             url: url, title: tab.isPrivate ? String(localized: "Private Tab") : title,
             startTime: resumeTime ?? video?.startTime ?? 0,
             autoplays: NativePlayback.autoplays(trigger: trigger, pageWasPaused: video?.paused ?? true),
-            headers: MediaRequest.headers(mediaURL: url, pageURL: pageURL), cookies: cookies,
-            userAgent: tab.webView?.customUserAgent, subtitles: subtitles,
+            headers: headers, cookies: cookies,
+            // The agent the page's own requests carry, so the host sees the same browser.
+            userAgent: userAgent, mimeType: mimeType, subtitles: subtitles,
             initialSubtitles: video?.startingSubtitleIndex(
                 captionsAlwaysOn: NativeVideoPlayer.systemCaptionsAlwaysOn,
                 preferredLanguages: NativeVideoPlayer.systemCaptionLanguages),
@@ -2017,14 +2043,42 @@ final class BrowserViewController: UIViewController {
         }
     }
 
-    /// A request for a WebVTT file, with the page's Referer and cookies on the same rules as
-    /// the video itself.
-    private func subtitleRequest(for url: URL, pageURL: URL?, cookies: [HTTPCookie]) -> URLRequest {
-        var request = URLRequest(url: url)
-        for (field, value) in MediaRequest.headers(mediaURL: url, pageURL: pageURL) {
+    /// The HLS type for an address whose path names no media type but whose first bytes open a
+    /// playlist (`PlaylistSniff`), read with the same Referer, cookies and agent the player will
+    /// send; nil otherwise, and after 4 s without an answer.
+    private static func sniffPlaylist(
+        _ url: URL, headers: [String: String], cookies: [HTTPCookie], userAgent: String?
+    ) async -> String? {
+        var request = URLRequest(url: url, timeoutInterval: 4)
+        request.setValue("bytes=0-\(PlaylistSniff.prefixLength - 1)", forHTTPHeaderField: "Range")
+        for (field, value) in headers { request.setValue(value, forHTTPHeaderField: field) }
+        for (field, value) in HTTPCookie.requestHeaderFields(with: cookies) {
             request.setValue(value, forHTTPHeaderField: field)
         }
-        let matching = MediaRequest.cookies(cookies, for: url, pageURL: pageURL)
+        if let userAgent { request.setValue(userAgent, forHTTPHeaderField: "User-Agent") }
+        guard let (data, response) = try? await sniffSession.data(for: request),
+            let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status),
+            PlaylistSniff.isHLSPlaylist(data.prefix(PlaylistSniff.prefixLength))
+        else { return nil }
+        Diagnostics.log(.video, "The video's address holds an HLS playlist; playing it as one")
+        return PlaylistSniff.hlsMIMEType
+    }
+
+    /// No cookie jar, cache or credentials: the only cookies sent are those set on the request.
+    private static let sniffSession = URLSession(configuration: .browserEphemeral)
+
+    /// A request for a WebVTT file, with the Referer and cookies on the same rules as the video
+    /// itself: from the video's frame (`frameURL`, nil for the main frame), else the page; and
+    /// the page's user agent.
+    private func subtitleRequest(
+        for url: URL, pageURL: URL?, frameURL: URL?, cookies: [HTTPCookie], userAgent: String?
+    ) -> URLRequest {
+        var request = URLRequest(url: url)
+        if let userAgent { request.setValue(userAgent, forHTTPHeaderField: "User-Agent") }
+        for (field, value) in MediaRequest.headers(mediaURL: url, referrerURL: frameURL ?? pageURL) {
+            request.setValue(value, forHTTPHeaderField: field)
+        }
+        let matching = MediaRequest.cookies(cookies, for: url, pageURL: pageURL, frameURL: frameURL)
         for (field, value) in HTTPCookie.requestHeaderFields(with: matching) {
             request.setValue(value, forHTTPHeaderField: field)
         }

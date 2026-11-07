@@ -57,7 +57,11 @@ Only a class that passes adopts its protocol.
   `WKPreferences` and the configuration's `preferences` (the reading
   script draws the minimum font size instead), the
   configuration's URL scheme handlers and `WKURLSchemeTaskImpl` (no
-  extensions), the configuration's `preferences`, `WKPreferences`'
+  extensions), `WKWebView`'s `themeColor` and `underPageBackgroundColor`
+  (the menu's header keeps its default look), `WKWebpagePreferences`'
+  `securityRestrictionMode` (Strict Security dimmed) and `overrideReferrer`
+  (Referrer dimmed), `WKHTTPCookieStore`'s `setCookiePolicy:` (Block
+  All Cookies dimmed), the configuration's `preferences`, `WKPreferences`'
   element full screen and `WKWebView`'s `fullscreenState` and
   `closeAllMediaPresentationsWithCompletionHandler:` (no page full
   screen: full-screen requests go to the native player alone, as before),
@@ -87,6 +91,9 @@ with the selector spelled out:
 | Protocol | WebKit type | Used for |
 | --- | --- | --- |
 | `WebKitWebView` | `WKWebView` | create, load, history, KVO state, `customUserAgent`, `evaluateJavaScript` (also in one frame), `takeSnapshot`, `scrollView` |
+| `WebKitWebViewPageColors` | `WKWebView`'s `themeColor`, `underPageBackgroundColor` (iOS 15) | the site's colour in the menu's header and the status capsule |
+| `WebKitWebpageSecurityRestriction`, `WebKitWebpageReferrer` | `WKWebpagePreferences`' `securityRestrictionMode` (iOS 26.4), `overrideReferrer` (iOS 27) | This Site's Strict Security and Referrer, per navigation |
+| `WebKitHTTPCookiePolicy` | `-[WKHTTPCookieStore setCookiePolicy:completionHandler:]` (iOS 17) | Settings > Block All Cookies |
 | `WebKitWebViewConfiguration` | `WKWebViewConfiguration` | content controller, data store, inline media, autoplay |
 | `WebKitUserContentController` | `WKUserContentController` | user scripts, script message handler, content rule lists |
 | `WebKitUserScript` | `WKUserScript` | scripts at document start |
@@ -273,7 +280,8 @@ browser's page zoom (CSS `zoom` on the root) the parent's boxes are zoomed
 while the frame's document keeps its own pixels; on the TV at 200% a frame's
 box was 1864 wide for an `innerWidth` of 900 plus 32 of border and padding.
 A frame from another origin stops the walk at the frame. After Nebula's
-`resolvedElementScriptForPoint`.
+`resolvedElementScriptForPoint`. A click goes on into a frame from another
+origin (next section); hover, Snap to Links and drag still stop at it.
 
 Closed shadow roots: on tvOS 27 the pointer scripts (the hover test, Snap
 to Links, the click and the fill, select and Send Enter scripts that act on
@@ -317,6 +325,28 @@ so the value was empty).
   `BrowserRemoteInputController`), so a thumb that slides while pressing
   cannot move the click off its target. A hold releases it, a press without
   a click 0.35 s after it ends, and anything else after 1.2 s.
+- A click that lands on a frame from another origin goes into it. The
+  page's script cannot enter such a frame, so the click script answers with
+  the frame's path in the frame tree (each frame's index in its parent's
+  `frames`, which every origin can read: `PageFunctions.framePath`) and the
+  point relative to the frame's content box (`framePoint`, border and
+  padding scaled with the page zoom). Every subframe reports its path to a
+  client-world handler when it loads (`PageScripts.frameRegistry`), so the
+  tab holds a `WKFrameInfo` per path, and runs the same click script in that
+  frame (`PageScripts.frameClick`) through
+  `evaluateJavaScript:inFrame:inContentWorld:`. The frame checks its own path
+  first (a frame added beside it shifts the indexes; the tab then tries the
+  other frames) and scales the point by its `innerWidth` over the box's
+  width. Nested frames from yet another origin repeat this, up to four deep
+  (`FrameClickTarget` in BrowserCore). Only the browser's own script runs
+  there, and only at the pointer. A field in such a frame gets focus and the
+  click but no text prompt, since the fill targets the main frame. Before,
+  the click went to the `<iframe>` element and the frame saw nothing: on
+  films.example the JW Player embedded from embed.example never
+  started ([research](research/2026-11-07-film-site-players.md)). In the
+  simulator, `/frames?cross=1` and the nested `?cross=2` reported their
+  buttons' clicks, and at a page zoom of 150% the click landed 3 points from
+  the button's centre.
 - Text fields, sign-in forms, `<select>`, Send Enter, the client world and
   the pop-up rule work as before; a field in a same-origin frame now opens
   the prompt and is filled.
@@ -400,6 +430,22 @@ gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
   active in the page (the field Send Enter would use), else Play Video when
   the page has a video or a captured stream, else nothing; it keeps its size
   when empty and fills in when the page answers (`MenuContext`).
+  The title and site sit on the site's own colour, with white or black
+  text, whichever contrasts more (`SiteColor` in BrowserCore): the page's
+  `<meta name="theme-color">`, else the colour WebKit draws behind the
+  page (`underPageBackgroundColor`, blended from the page's background).
+  A colour near white (relative luminance above 0.8, most pages) or near
+  black (below 0.015) leaves the default look; between the two the better
+  text colour has at least 4.58:1 contrast (a test sweeps the colour
+  cube). A private tab keeps its purple and never gets one. WebKit reports
+  `themeColor` about a second after the load finishes, so both colours are
+  observed with KVO and the header and capsule follow when it arrives
+  (`/theme-color?late=1` sets it two seconds after the load). The status
+  capsule takes the colour at 60% too, only where white text reads on it
+  (`SiteColor.foreground` light). In the simulator `/theme-color` tinted
+  the header red (`#cc0000`, white text), yellow (`#ffcc00`, black text,
+  set late) and the capsule navy (`#123456`). On the Apple TV the header
+  turned red for `#cc0000` too.
 - The address bar, where focus starts.
 - TABS: the four most recent tabs as thumbnails, current first, then by
   last use, then the newest of the rest (`RecentTabs`); New Tab, All Tabs,
@@ -495,6 +541,35 @@ needs it, and every open tab takes a new agent or Dark Pages then.
     with it off, `/storage` sent no report while a page-world probe read
     the bootstrap's flag. `WKWebpagePreferences` is in the bridge check;
     without it the row is dimmed.
+  - Strict Security: Default (Off) or On. On loads the site's pages with
+    `WKWebpagePreferences.securityRestrictionMode` 2 (lockdown), set for
+    each main-frame navigation in the same delegate method; WebKit ignores
+    it for subframes, which inherit the page's, and runs such pages in a
+    separate `com.apple.WebKit.WebContent.EnhancedSecurity` process. In the
+    simulator `/strict` reported WebAssembly, WebGL, `AudioContext`,
+    `FileReader`, speech synthesis and `getGamepads` all present before and
+    all absent after the reload. tvOS 26.4 API: without it the row is
+    dimmed.
+  - Referrer: Default (WebKit's policy: the full address within the origin,
+    the origin alone across origins), Origin Only or None, through
+    `WKWebpagePreferences.overrideReferrer` for each navigation of the
+    site's pages (a subframe's value is the origin of what it loads). It
+    sets the `Referer` of every load in the frame, the request for the page
+    itself included, so the site's own server sees it too. None is an empty
+    override, and WebKit then sends an empty `Referer` header: no way to
+    leave the header out was found. It changes the header only:
+    `document.referrer` still reads what WebKit's policy gives (on
+    `/referrer-next` it read the previous page's full address, query
+    included, with None set). A link to another site takes that site's
+    choice, not this one's. In the simulator `/referrer?go=1` sent `''`
+    for the page, its image, its `fetch` and the next page with None, and
+    `http://127.0.0.1:8590/` with Origin Only. tvOS 27 API: without it the
+    row is dimmed.
+  - Per-site cookie blocking is left out: WebKit's cookie policy is per
+    store, and a per-site version would need a compiled rule list of
+    `block-cookies` actions per change with its own share of the defaults
+    budget. Settings > Privacy > Block All Cookies covers the store-wide
+    case (see [`privacy.md`](privacy.md#block-all-cookies)).
 - **Data.** Clear Site Data asks first, then removes every data type of
   WebKit's records for the site, its parent domain and its subdomains
   (`fetchDataRecordsOfTypes:` and `removeDataOfTypes:forDataRecords:`;
@@ -514,7 +589,9 @@ What the panel reads, dims and writes lives in `SiteSettingsModel`
 (`Browser/Store`), which the phone remote's Page tab uses too
 ([`remote.md`](remote.md#the-page-tab)): the phone changes a choice
 through the same writes, and the page reloads at once for a change that
-needs it, as the panel does when it closes.
+needs it, as the panel does when it closes. The Page tab lists its rows
+itself (`PhonePage`, `RemoteCommand.SiteSetting` and the panel's
+`app.js`), so Strict Security and Referrer are not on the phone yet.
 
 On the Apple TV (tvOS 27.2, 2026-11-07, with the choices passed as a
 launch argument so nothing was written): JavaScript and Clear Site Data
@@ -531,10 +608,40 @@ click does not start that page's `<audio>` there even without Block (see
 Settings > Browsing > Website Settings lists every site with a choice of
 its own in any list (This Site's record, zoom, blocking, cookie banners,
 tracking parameters, site CSS and hidden elements;
-`WebsiteSettingsIndex`), with what each has, and opens the same sections
+`WebsiteSettingsIndex`; Strict Security and Referrer included), with
+what each has, and opens the same sections
 without the page (Go to, Fit to Width and Hide an Element dimmed). Long
 press a site for Remove. Open tabs take a new agent or Dark Pages when
 Settings closes; the rest applies from the next load.
+
+### Favourite icons
+
+A favourite's tile on the start page and in Bookmarks shows its site's
+large icon, the one the site draws for home screens, instead of a favicon
+on white (`FavoriteIconStore`, `WebAppManifest` in BrowserCore). When a
+normal tab finishes loading a page on the origin of a bookmark, once per
+site and launch, or when the page is made a favourite, a page script reads
+the page's `<link rel="manifest">` and the declared icons (no private API:
+WebKit's `_getApplicationManifestWithCompletionHandler:` would also do it).
+The app fetches the manifest itself, through the site icons' session (no
+cookies), and only from the page's own origin, at most 64 KB; an in-page
+`fetch` would run into the page's `connect-src` policy. The icon is the
+manifest's best square one of at least 192 pixels ("any" before
+"maskable"), else the page's Apple touch icon, else another raster icon of
+at least 120; SVG and monochrome icons are skipped. Within each kind the
+smallest at or above 256 pixels wins, since that is what is kept. It is
+fetched through FaviconStore's path, redrawn at most 256 pixels square and
+stored in `Caches/FavoriteIcons` under its hash. Every bookmark on that
+origin keeps the file name, the manifest's `theme_color` (drawn behind an
+icon with transparent parts) and its short name (else its name), which the
+tile shows instead of the page title; budget and sizes in
+[`storage.md`](storage.md#userdefaults-budget). Nothing changes when the
+site has neither a manifest icon nor a touch icon. A private tab never
+reads or fetches any of it. In the simulator, favouriting `/manifest`
+fetched the manifest and its 512-pixel "any" icon (not the 192 maskable
+one, the 48 one, the SVG or the 180 touch icon) and the start page showed
+the green icon full size, named "WB Test". WebKit fetched the manifest on
+its own as well, with the page's referrer.
 
 ## Website data
 
@@ -1396,14 +1503,45 @@ own AVPlayerViewController
   the first (`PageVideo.startingSubtitleIndex`). A track the page shows
   always wins. AVKit's `appliesMediaSelectionCriteriaAutomatically` covers
   only a stream's own text tracks, not the page's WebVTT drawn here.
-- Requests: on the page's own site (registrable domain, approximated in
-  `MediaRequest`) and without an https to http drop, the video and subtitle
-  requests carry a Referer and the tab's cookies for that URL. The Referer
-  follows strict-origin-when-cross-origin: the full page URL for the page's
-  own origin, the page's origin alone for another origin of the same site.
-  It goes through `AVURLAssetHTTPHeaderFieldsKey`, an undocumented
-  AVFoundation key; cookies through `AVURLAssetHTTPCookiesKey`. Another site
-  gets neither, which is stricter than a browser's default.
+- Requests (`MediaRequest`): the video and subtitle requests carry what
+  the browser's own request would have. The Referer follows
+  strict-origin-when-cross-origin, WebKit's default policy: the full
+  address of the document that loaded the video for that document's own
+  origin, its origin and a slash for any other origin (of the same site or
+  another), nothing from https to http. That document is the video's frame
+  when it sits in a subframe: the frame whose full-screen button asked, or
+  the frame WebKit says loaded a captured stream (`WKFrameInfo`'s request,
+  else its security origin; never what the page says about itself);
+  otherwise the tab's page. The tab's cookies for that URL go only when the
+  video, its frame and the page are one site (registrable domain) and
+  without an https to http drop, as with WebKit's third-party cookie
+  blocking. The user agent is the one the page's requests carry: the
+  custom one, else WebKit's own (`-[WKWebView _userAgent]`), not
+  AVFoundation's `AppleCoreMedia`. The Referer goes through
+  `AVURLAssetHTTPHeaderFieldsKey`, an undocumented AVFoundation key, and
+  applies to every request of the asset, a playlist's variants, keys and
+  segments included, so a segment on another origin than the playlist gets
+  the same Referer as the playlist; cookies go through
+  `AVURLAssetHTTPCookiesKey`. Before 2026-11-07 the Referer came from the
+  top page and went only to the page's own site, so a hotlink-protected
+  host behind another site's player frame answered 404 (`BUGS.md`). In the
+  simulator, `/hotlink` (a page whose video sits in a frame on the server's
+  other host and answers 404 to any other Referer) failed with
+  `NSURLErrorDomain -1100` before and played after, with the frame's origin
+  as Referer and no cookie. A video in a same-origin frame that Play Video
+  reaches from the main frame still takes the page as its document: same
+  origin, so only the path differs from a browser's.
+- An address whose path names no media type (`.txt`, `.php`, none) is read
+  first: up to 1 KB (`Range: bytes=0-1023`), with the same Referer, cookies
+  and agent, from an ephemeral session, 4 s at most. When it opens with
+  `#EXTM3U` the player gets `AVURLAssetOverrideMIMETypeKey`
+  `application/vnd.apple.mpegurl` (`PlaylistSniff`). JW Player on
+  the film site's "Close" source loads its master from
+  `…/master.txt?s=<token>` as text/plain, with segments named `.jpg`;
+  AVPlayer refused that with `AVFoundationErrorDomain -11850`. In the
+  simulator, `/hotlink?kind=txt` (the same, on the test server) failed so
+  before and played after: the override reached the variant playlist and
+  the `.jpg` segments too.
 - Only http(s) sources open natively. A `blob:` source (a file the page
   fetched, or a Media Source stream) exists only inside the page, but the
   page usually fetched a playlist or a file to fill it. The stream
@@ -1426,10 +1564,11 @@ own AVPlayerViewController
   source, else the first playlist of the newest burst (within 3 s: the
   master, not its variants), else the newest whole file; never a DASH
   manifest. Its Referer and cookies follow `MediaRequest` from the
-  stream's own address and the tab's page, never from the frame. On the
+  stream's own address and the frame WebKit says loaded it. On the
   TV, `/stream` played `/hls/master.m3u8` with the page as Referer, and
   `/stream?frame=1` (the same page in a frame on the Mac's `.local`
-  name) played it with neither Referer nor cookie. Without a captured
+  name) played it without a cookie; since 2026-11-07 its Referer is the
+  frame's address, as the frame's own request had it. Without a captured
   stream, the page's own video is enlarged to fill the screen instead, after Nebula's
   CSS full-screen fallback: fixed position, the viewport's size divided by
   the page zoom, the web view's safe-area insets dropped meanwhile, and

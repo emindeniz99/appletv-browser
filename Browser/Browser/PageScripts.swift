@@ -428,6 +428,26 @@ enum PageScripts {
         })();
         """#
 
+    /// The script message handler the frame registry posts to; only the client world has it.
+    static let frameBridgeName = "__wbFrames"
+
+    /// Runs at document start in every subframe, in the default client world: posts `{path}`,
+    /// the frame's place in the frame tree (`PageFunctions.framePath`), at once and again on
+    /// `load`, so the browser holds a `WKFrameInfo` for every frame and can run a click in a
+    /// frame from another origin (`frameClick`). The page cannot post to the handler.
+    static let frameRegistry = """
+        (function(){
+          if (window.top === window || window.__wbFrameRegistry) { return; }
+          window.__wbFrameRegistry = true;
+          var handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.__wbFrames;
+          if (!handler) { return; }
+          var framePath = \(PageFunctions.framePath);
+          function send() { try { handler.postMessage({path: framePath(window)}); } catch (err) {} }
+          send();
+          window.addEventListener('load', send);
+        })();
+        """
+
     /// The script message handler the media state script posts to; only the client world has it.
     static let mediaBridgeName = "__wbMedia"
 
@@ -586,7 +606,8 @@ enum PageScripts {
     ///
     /// It looks into open shadow roots and same-origin frames (`PageFunctions.deepElement`), so a
     /// field in a same-origin frame is reached; its origin is the page's. A frame from another
-    /// origin is not entered: the click lands on the frame element. Run it, and the
+    /// origin cannot be entered from here: the script answers `{kind: 'frame', path, x, y, w, h}`
+    /// (`FrameClickTarget`) and the browser runs `frameClick` in that frame. Run it, and the
     /// fill, select and Send Enter scripts that read the state it leaves on `window`, in the
     /// client world (`BrowserTab.evaluateIsolated`), where the page cannot change what they see.
     ///
@@ -598,6 +619,37 @@ enum PageScripts {
         (function(x,y){
           x -= window.scrollX;
           y -= window.scrollY;
+          var fields = true;
+        \(clickBody(detail: detail))
+        })(\(x),\(y));
+        """
+    }
+
+    /// The click of `click(x:y:detail:)`, run in the frame from another origin that a click in the
+    /// frame holding it landed on (`target`). The frame first checks that it is the frame at
+    /// `target.path`, else answers `{kind: 'wrongFrame'}`; it scales the point by its own width
+    /// over the box's (`PageFunctions.framePoint`). Fields are clicked like anything else: the
+    /// text prompt and its fill work only in the main frame and its same-origin frames, so a
+    /// field in such a frame gets focus and the click, not the prompt. A frame inside it from yet
+    /// another origin answers with a target of its own.
+    static func frameClick(_ target: FrameClickTarget, detail: Int = 1) -> String {
+        """
+        (function(path,x,y,w){
+          if ((\(PageFunctions.framePath))(window) !== path) { return JSON.stringify({kind:'wrongFrame'}); }
+          var scale = window.innerWidth > 0 && w > 0 ? w / window.innerWidth : 1;
+          if (!(scale > 0.05 && scale < 20)) { scale = 1; }
+          x /= scale;
+          y /= scale;
+          var fields = false;
+        \(clickBody(detail: detail))
+        })(\(JavaScript.stringLiteral(target.path)),\(target.x),\(target.y),\(target.width));
+        """
+    }
+
+    /// The click at viewport point (x, y) of the frame it runs in, with `fields` saying whether a
+    /// text field, sign-in form or `<select>` gets the browser's prompt.
+    private static func clickBody(detail: Int) -> String {
+        """
           // A sign-in form: the clicked field is its only visible password field, or the
           // text field just before it. Returns the username (may be null) and password inputs.
           function __wbLoginFields(field) {
@@ -620,9 +672,20 @@ enum PageScripts {
           var e = hit.el, view = (e.ownerDocument && e.ownerDocument.defaultView) || window;
           x = hit.x;
           y = hit.y;
+          // A frame from another origin: deepElement stopped at the frame element. Hand the
+          // browser the frame's path and the point in it, and it runs this click there.
+          var hitTag = (e.tagName || '').toUpperCase();
+          if (hitTag === 'IFRAME' || hitTag === 'FRAME') {
+            var inside = null;
+            try { inside = e.contentDocument; } catch (err) { inside = null; }
+            if (!inside) {
+              var target = (\(PageFunctions.framePoint))(\(PageFunctions.framePath), e, x, y);
+              if (target) { target.kind = 'frame'; return JSON.stringify(target); }
+            }
+          }
           var textTypes = ['text','search','email','url','tel','password','number',''];
           var field = e.closest ? e.closest('input,textarea,select,[contenteditable=true]') : null;
-          if (field) {
+          if (field && fields) {
             var tag = field.tagName.toLowerCase();
             var type = (field.getAttribute('type') || '').toLowerCase();
             if (tag === 'select') {
@@ -652,7 +715,6 @@ enum PageScripts {
           try { (\(PageFunctions.mouseClick))(e, view, x, y, \(detail)); } catch (err) {}
           if (field && field.tagName.toLowerCase() === 'input') { return JSON.stringify({kind:'toggle'}); }
           return JSON.stringify({kind:'click'});
-        })(\(x),\(y));
         """
     }
 
@@ -907,6 +969,14 @@ enum PageScripts {
             out.push({href: l.href, rel: rel, sizes: l.getAttribute('sizes') || '', type: l.getAttribute('type') || ''});
           }
           return JSON.stringify(out);
+        })();
+        """#
+
+    /// The address of the page's `<link rel="manifest">`, resolved against the page, or "".
+    static let manifestLink = #"""
+        (function(){
+          var l = document.querySelector('link[rel~="manifest" i][href]');
+          return l ? l.href : '';
         })();
         """#
 

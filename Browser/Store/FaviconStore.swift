@@ -65,20 +65,35 @@ final class FaviconStore {
         await session.reset()
     }
 
+    /// The first of `candidates` that downloads as an image at least `minPixels` on each side,
+    /// redrawn at most `maxPixels` square: the same session, size limit and no cookies as site
+    /// icons. Favourite icons (`FavoriteIconStore`) come through here too.
+    func firstImage(of candidates: [URL], minPixels: CGFloat = 16, maxPixels: CGFloat) async -> UIImage? {
+        for url in candidates {
+            guard !Task.isCancelled, let data = await download(url, maxBytes: maxBytes),
+                let image = UIImage(data: data),
+                image.size.width * image.scale >= minPixels, image.size.height * image.scale >= minPixels
+            else { continue }
+            return Self.shrink(image, maxPixels: maxPixels)
+        }
+        return nil
+    }
+
+    /// The body of `url` when it answers 200 with at most `maxBytes`, over the icon session:
+    /// ephemeral, no cookies sent or kept. Nil otherwise.
+    func download(_ url: URL, maxBytes: Int) async -> Data? {
+        var request = URLRequest(url: url, timeoutInterval: 6)
+        request.httpShouldHandleCookies = false
+        guard let (data, response) = try? await session.data(for: request),
+            (response as? HTTPURLResponse)?.statusCode == 200, data.count <= maxBytes
+        else { return nil }
+        return data
+    }
+
     private func fetch(key: String, candidates: [URL]) async -> UIImage? {
         if let running = inFlight[key] { return await running.value }
-        let task = Task { [session, maxBytes, maxPixels] () -> UIImage? in
-            for url in candidates {
-                var request = URLRequest(url: url, timeoutInterval: 6)
-                request.httpShouldHandleCookies = false
-                guard !Task.isCancelled,
-                    let (data, response) = try? await session.data(for: request),
-                    (response as? HTTPURLResponse)?.statusCode == 200, data.count <= maxBytes,
-                    let image = UIImage(data: data), image.size.width >= 16, image.size.height >= 16
-                else { continue }
-                return Self.shrink(image, maxPixels: maxPixels)
-            }
-            return nil
+        let task = Task { [maxPixels] () -> UIImage? in
+            await self.firstImage(of: candidates, maxPixels: maxPixels)
         }
         inFlight[key] = task
         let image = await task.value

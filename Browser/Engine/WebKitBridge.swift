@@ -134,6 +134,18 @@ enum WebKitRuntime {
         .init(
             className: "WKWebView", proto: WebKitWebViewData.self, isRequired: false,
             feature: "a tab's session storage after a relaunch or a dropped engine"),
+        .init(
+            className: "WKWebView", proto: WebKitWebViewPageColors.self, isRequired: false,
+            feature: "the site's colour in the menu's header"),
+        .init(
+            className: "WKWebpagePreferences", proto: WebKitWebpageSecurityRestriction.self, isRequired: false,
+            feature: "Strict Security for a site"),
+        .init(
+            className: "WKWebpagePreferences", proto: WebKitWebpageReferrer.self, isRequired: false,
+            feature: "choosing a site's referrer"),
+        .init(
+            className: "WKHTTPCookieStore", proto: WebKitHTTPCookiePolicy.self, isRequired: false,
+            feature: "Block All Cookies"),
     ]
 
     /// The path that loaded WebKit, or nil when the class was already present or nothing loaded.
@@ -284,6 +296,19 @@ enum WebKitRuntime {
             && passes("WKPreferences", WebKitPreferences.self)
     }
 
+    /// Whether a navigation can be loaded under WebKit's strictest security restrictions
+    /// (This Site > Strict Security; tvOS 26.4).
+    static var canRestrictSecurity: Bool { passes("WKWebpagePreferences", WebKitWebpageSecurityRestriction.self) }
+
+    /// Whether a navigation's referrer can be replaced (This Site > Referrer; tvOS 27).
+    static var canOverrideReferrer: Bool { passes("WKWebpagePreferences", WebKitWebpageReferrer.self) }
+
+    /// Whether a cookie store can refuse every cookie (Settings > Block All Cookies; tvOS 17).
+    static var canBlockCookies: Bool { hasCookieStore && passes("WKHTTPCookieStore", WebKitHTTPCookiePolicy.self) }
+
+    /// Whether a web view tells its page's theme colour and the colour behind the page.
+    static var hasPageColors: Bool { passes("WKWebView", WebKitWebViewPageColors.self) }
+
     /// Whether a data store can list its records and remove some of them (Clear Site Data).
     static var canClearSiteData: Bool {
         websiteDataStore != nil && passes("WKWebsiteDataStore", WebKitWebsiteDataRecords.self)
@@ -359,6 +384,9 @@ enum WebKitRuntime {
     @objc(canGoBack) var canGoBack: Bool { get }
     @objc(canGoForward) var canGoForward: Bool { get }
     @objc(customUserAgent) var customUserAgent: String? { get set }
+    /// The user agent the web view sends: `customUserAgent`, else WebKit's own (WKWebViewPrivate.h).
+    /// Optional, as private API.
+    @objc(_userAgent) optional var userAgentInUse: String { get }
     @objc(scrollView) var scrollView: UIScrollView { get }
 
     @discardableResult @objc(loadRequest:) func load(_ request: URLRequest) -> AnyObject?
@@ -386,6 +414,20 @@ enum WebKitRuntime {
     /// Optional, so a WebKit without it is asked through `respondsToSelector:` first.
     @objc(pauseAllMediaPlaybackWithCompletionHandler:)
     optional func pauseAllMediaPlayback(completionHandler: (() -> Void)?)
+
+    /// Lets Safari's Develop menu inspect the page (iOS 16.4+ in the iOS headers). Optional, for
+    /// a WebKit without it; only testing turns it on (`TestMode.inspectable`).
+    @objc(setInspectable:) optional func setInspectable(_ inspectable: Bool)
+}
+
+/// `WKWebView`'s page colours (WKWebView.h, iOS 15), checked on their own: without them the
+/// menu's header keeps its default look. Both are key-value observable; `themeColor` arrives
+/// about a second after the load finishes, so it is observed rather than read at `didFinish`.
+@objc protocol WebKitWebViewPageColors: NSObjectProtocol {
+    /// The page's `<meta name="theme-color">`, nil without one.
+    @objc(themeColor) var themeColor: UIColor? { get }
+    /// What WebKit draws behind the page, blended from the page's own background.
+    @objc(underPageBackgroundColor) var underPageBackgroundColor: UIColor? { get }
 }
 
 /// `WKWebViewConfiguration` (WKWebViewConfiguration.h).
@@ -635,13 +677,29 @@ enum WebKitRuntime {
 /// `WKFrameInfo` (WKFrameInfo.h).
 @objc protocol WebKitFrameInfo: NSObjectProtocol {
     @objc(isMainFrame) var isMainFrame: Bool { get }
+    /// The frame's current request: its document's address.
+    @objc(request) var request: URLRequest? { get }
     @objc(securityOrigin) var securityOrigin: WebKitSecurityOrigin { get }
+}
+
+extension WebKitFrameInfo {
+    /// The address of the frame's document (`MediaRequest.frameDocumentURL`): WebKit's own
+    /// record of the frame, which the page cannot change beyond its own origin.
+    var documentURL: URL? {
+        let origin = securityOrigin
+        return MediaRequest.frameDocumentURL(
+            requestURL: request?.url, originScheme: origin.scheme, originHost: origin.host, originPort: origin.port)
+    }
 }
 
 /// `WKSecurityOrigin` (WKSecurityOrigin.h).
 @objc protocol WebKitSecurityOrigin: NSObjectProtocol {
+    /// "https", "http" and the like; empty for an opaque origin.
+    @objc(protocol) var scheme: String { get }
     /// Empty for an origin without a host.
     @objc(host) var host: String { get }
+    /// 0 for the scheme's default port.
+    @objc(port) var port: Int { get }
 }
 
 /// `_WKContentRuleListAction`, private WebKit API (_WKContentRuleListAction.h in WebKit's
@@ -671,6 +729,28 @@ enum WebKitRuntime {
 /// `navigator.globalPrivacyControl` as true, subframes and subresources included.
 @objc protocol WebKitWebpagePreferencesPrivacy: NSObjectProtocol {
     @objc(globalPrivacyControlEnabled) var globalPrivacyControlEnabled: Bool { get set }
+}
+
+/// `WKWebpagePreferences.securityRestrictionMode` (WKWebpagePreferences.h, iOS 26.4), checked on
+/// its own: a tvOS without it dims Strict Security. `WKSecurityRestrictionMode`: 0 none, 1
+/// maximize compatibility (no JIT), 2 lockdown (WebAssembly, WebGL, gamepads, speech, MathML,
+/// AudioContext and FileReader off, in a separate EnhancedSecurity content process). It applies
+/// to main-frame navigations; subframes and opened windows inherit it.
+@objc protocol WebKitWebpageSecurityRestriction: NSObjectProtocol {
+    @objc(securityRestrictionMode) var securityRestrictionMode: Int { get set }
+}
+
+/// `WKWebpagePreferences.overrideReferrer` (WKWebpagePreferences.h, iOS 27), checked on its own:
+/// a tvOS without it dims This Site > Referrer. The `Referer` for every load in the frame this
+/// navigation loads.
+@objc protocol WebKitWebpageReferrer: NSObjectProtocol {
+    @objc(overrideReferrer) var overrideReferrer: String? { get set }
+}
+
+/// `-[WKHTTPCookieStore setCookiePolicy:completionHandler:]` (WKHTTPCookieStore.h, iOS 17),
+/// checked on its own. `WKCookiePolicy`: 0 allow, 1 disallow. Per store, not per site.
+@objc protocol WebKitHTTPCookiePolicy: NSObjectProtocol {
+    @objc(setCookiePolicy:completionHandler:) func setCookiePolicy(_ policy: Int, completionHandler: (() -> Void)?)
 }
 
 /// `WKScriptMessage` (WKScriptMessage.h).

@@ -73,6 +73,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// The page's web content process ended twice in a short time; the tab waits for the user
     /// to reload it (`CrashRecovery`).
     private(set) var isPageStopped = false
+    /// The page's own colour for the menu's header and the status capsule (`SiteColor.tint`), nil
+    /// for none, one too light or too dark, and the start page. Set for private tabs too; the
+    /// chrome leaves a private tab purple.
+    private(set) var siteColor: SiteColor?
     var snapshot: UIImage?
 
     /// Page zoom applied with CSS after every load.
@@ -101,6 +105,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// The media addresses the current page loaded, the native player's fallback for a video
     /// without an address of its own. In memory only, cleared on every new document.
     @ObservationIgnored private(set) var streams = StreamCapture()
+    /// The current page's subframes by their path in the frame tree, as each last reported it
+    /// (`PageScripts.frameRegistry`): where a click into a frame from another origin runs.
+    @ObservationIgnored private var frameTargets: [String: WebKitFrameInfo] = [:]
+    /// How many frame probe lines this page may still write (`-WBFrameProbe`).
+    @ObservationIgnored private var probeBudget = FrameProbe.Budget()
     /// When a crashed page was last reloaded by itself.
     @ObservationIgnored private var lastAutoReload: Date?
     /// HTTPS first: the http address to try when the https load of a host typed without a scheme
@@ -169,12 +178,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         var blockedCount: Int
         var lastError: String?
         var isPageStopped: Bool
+        var siteColor: SiteColor?
     }
 
     var chromeState: ChromeState {
         ChromeState(
             url: url, isStartPage: isStartPage, isLoading: isLoading, progress: progress, blockedCount: blockedCount,
-            lastError: lastError, isPageStopped: isPageStopped)
+            lastError: lastError, isPageStopped: isPageStopped, siteColor: siteColor)
     }
 
     var displayTitle: String {
@@ -194,7 +204,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             let view = BrowserWebView(
                 userAgent: userAgent(for: pendingURL ?? url), mainFrameScript: PageScripts.bootstrap,
                 allFramesScript: PageScripts.videoBridge, messageName: PageScripts.bridgeName,
-                videoMessageName: PageScripts.videoBridgeName, clientScripts: Self.clientScripts, isPrivate: isPrivate)
+                videoMessageName: PageScripts.videoBridgeName, clientScripts: clientScripts, isPrivate: isPrivate)
         else {
             let message =
                 isPrivate
@@ -308,17 +318,27 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         return true
     }
 
-    /// The scripts every page gets in WebKit's client world: the stream capture, and the cookie
-    /// banner script when the app has it.
+    /// The scripts every page gets in WebKit's client world: the stream capture, the media state,
+    /// the frame registry, and the cookie banner script when the app has it.
     private static let clientScripts: [BrowserWebView.ClientScript] =
         [
             BrowserWebView.ClientScript(source: PageScripts.streamCapture, messageName: PageScripts.streamBridgeName),
             BrowserWebView.ClientScript(source: PageScripts.mediaState, messageName: PageScripts.mediaBridgeName),
+            BrowserWebView.ClientScript(source: PageScripts.frameRegistry, messageName: PageScripts.frameBridgeName),
         ]
         + (CookieBanners.script.map {
             [BrowserWebView.ClientScript(source: $0, messageName: CookieBanners.messageName)]
         }
             ?? [])
+
+    /// The client scripts this tab's pages get: the shared ones, and the frame probe when testing
+    /// asked for it (`-WBFrameProbe`), never in a private tab unless `-WBTestPrivate` says so.
+    private var clientScripts: [BrowserWebView.ClientScript] {
+        guard TestMode.frameProbe, !isPrivate || TestMode.privateTabs else { return Self.clientScripts }
+        return Self.clientScripts + [
+            BrowserWebView.ClientScript(source: FrameProbe.script, messageName: FrameProbe.messageName)
+        ]
+    }
 
     /// The agent to send to `url`: This Site's choice, else the one chosen in Settings, or a
     /// mobile one on sites whose desktop page cannot play video here
@@ -536,6 +556,38 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         Task { await evaluatePointer(script, fallback: .client) }
     }
 
+    /// Runs the click at the point under the pointer and, while it lands on a frame from another
+    /// origin, runs it again in that frame (`PageScripts.frameClick`), up to
+    /// `FrameClickTarget.maxDepth` frames deep. Returns the last click script's answer.
+    func click(x: Double, y: Double, detail: Int) async -> String? {
+        var result = await evaluatePointer(PageScripts.click(x: x, y: y, detail: detail), fallback: .client)
+        var depth = 0
+        while let target = FrameClickTarget(clickResult: result), depth < FrameClickTarget.maxDepth {
+            depth += 1
+            guard let answer = await clickInFrame(target, detail: detail) else {
+                Diagnostics.log(.input, "A click on a frame from another origin found no frame at \(target.path)")
+                return nil
+            }
+            result = answer
+        }
+        return result
+    }
+
+    /// Runs `PageScripts.frameClick` in the frame at `target.path`: the frame that last reported
+    /// that path first, then the others, since a frame added or removed beside it shifts the
+    /// indexes; each checks its own path before it clicks. Nil when no frame took it.
+    private func clickInFrame(_ target: FrameClickTarget, detail: Int) async -> String? {
+        guard let webView else { return nil }
+        let script = PageScripts.frameClick(target, detail: detail)
+        var candidates = frameTargets.filter { $0.key != target.path }.map(\.value)
+        if let reported = frameTargets[target.path] { candidates.insert(reported, at: 0) }
+        for frame in candidates.prefix(16) {
+            let answer = await webView.evaluateIsolated(script, in: frame)
+            if answer != nil, !FrameClickTarget.isWrongFrame(answer) { return answer }
+        }
+        return nil
+    }
+
     func captureSnapshot() {
         guard let webView, url != nil else { return }
         Task {
@@ -608,13 +660,33 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     /// Reads the icons the page declares and lets FaviconStore fetch the site's icon if it has
-    /// none yet. Never called for a private web view.
+    /// none yet; on a site with a favourite, also its manifest, for the favourite's large icon
+    /// (`FavoriteIconStore`). Never called for a private web view.
     private func fetchSiteIcon(for url: URL) {
         Task {
             let json = await evaluate(PageScripts.declaredIcons)
             let icons = json.flatMap { try? JSONDecoder().decode([DeclaredIcon].self, from: Data($0.utf8)) } ?? []
             FaviconStore.shared.pageDidLoad(url, declaredIcon: FaviconSource.bestDeclaredIcon(icons, pageURL: url))
+            if FavoriteIconStore.shared.wants(url) { await refreshFavoriteIcon(for: url, declared: icons) }
         }
+    }
+
+    /// The page was just made a favourite: read its large icon now rather than at the next visit.
+    func pageBecameFavorite() {
+        guard !isPrivate, let url, webView != nil, !isReaderActive, FavoriteIconStore.shared.wants(url, force: true)
+        else { return }
+        Task {
+            let json = await evaluate(PageScripts.declaredIcons)
+            let icons = json.flatMap { try? JSONDecoder().decode([DeclaredIcon].self, from: Data($0.utf8)) } ?? []
+            await refreshFavoriteIcon(for: url, declared: icons)
+        }
+    }
+
+    private func refreshFavoriteIcon(for url: URL, declared: [DeclaredIcon]) async {
+        guard !isPrivate else { return }
+        let manifest = await evaluate(PageScripts.manifestLink)
+        await FavoriteIconStore.shared.refresh(
+            page: url, manifest: manifest?.isEmpty == false ? manifest : nil, declared: declared)
     }
 
     // MARK: Video
@@ -690,8 +762,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         // goes back to it.
         guard url != nil else {
             resetProgress()
+            if siteColor != nil { siteColor = nil }
             return
         }
+        let color = isReaderActive ? nil : webView.siteColor
+        if color != siteColor { siteColor = color }
         canGoBack = webView.canGoBack || isReaderActive
         canGoForward = webView.canGoForward
         isLoading = webView.isLoading
@@ -1020,9 +1095,26 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     ) {
         switch name {
         case PageScripts.streamBridgeName:
-            streams.record(message: body, frameHost: frame.securityOrigin.host, at: Date())
+            streams.record(
+                message: body, frameHost: frame.securityOrigin.host,
+                frameURL: frame.isMainFrame ? nil : frame.documentURL, at: Date())
         case CookieBanners.messageName:
             CookieBanners.handle(body, from: frame, in: webView, page: webView.url ?? url)
+        case PageScripts.frameBridgeName:
+            guard !frame.isMainFrame, let body = body as? [String: Any], let path = body["path"] as? String,
+                FrameClickTarget.isPath(path)
+            else { return }
+            frameTargets[path] = frame
+        case FrameProbe.messageName:
+            guard
+                let line = FrameProbe.line(
+                    message: body, frameHost: frame.securityOrigin.host, isMainFrame: frame.isMainFrame)
+            else { return }
+            switch probeBudget.admit() {
+            case .write: Diagnostics.log(.navigation, line)
+            case .notice(let notice): Diagnostics.log(.navigation, notice)
+            case .drop: break
+            }
         case PageScripts.mediaBridgeName:
             guard let report = PageMediaReport(body: body) else { return }
             if report.event == "unload" {
@@ -1063,6 +1155,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         return policy
     }
 
+    func webView(_ webView: BrowserWebView, sitePreferencesFor page: URL?) -> SitePreferences {
+        settings.sitePreferences(for: page)
+    }
+
     /// A new document: what the old one loaded no longer belongs to the tab.
     func webViewDidCommitLoad(_ webView: BrowserWebView) {
         let site = BlockingOffSites.site(of: webView.url)
@@ -1084,6 +1180,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         mediaFrames = [:]
         delegate?.tabMediaDidChange(self)
         streams.clear()
+        probeBudget.reset()
+        frameTargets = [:]
     }
 
     /// The video script's full-screen request, honoured only right after the user clicked

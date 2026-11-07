@@ -45,6 +45,9 @@ protocol BrowserWebViewDelegate: AnyObject {
     var sendsGlobalPrivacyControl: Bool { get }
     /// The https upgrade for a main-frame navigation to `url` the browser allows (`HTTPSFirst`).
     func webView(_ webView: BrowserWebView, httpsPolicyFor url: URL?) -> HTTPSFirst.Policy
+    /// This Site's choices for `page` that WebKit applies per navigation: Strict Security and
+    /// the referrer. Asked for each navigation the browser allows.
+    func webView(_ webView: BrowserWebView, sitePreferencesFor page: URL?) -> SitePreferences
     /// The page's web content process ended (often memory on Apple TV); the view shows nothing.
     func webViewContentProcessDidTerminate(_ webView: BrowserWebView)
     /// The page entered, left or is moving in or out of element full screen (`fullscreenState`).
@@ -98,11 +101,14 @@ final class BrowserWebView: UIView {
     private var namedHandlers: [(world: String, name: String)] = []
 
     /// Key paths of `WKWebView` whose changes the tab shows.
-    private static let stateKeyPaths = ["title", "URL", "loading", "estimatedProgress", "canGoBack", "canGoForward"]
+    private static let observedKeyPaths = ["title", "URL", "loading", "estimatedProgress", "canGoBack", "canGoForward"]
+    /// The page's colours, observed too where this WebKit has them (`WebKitWebViewPageColors`).
+    private static let pageColorKeyPaths = ["themeColor", "underPageBackgroundColor"]
     /// `WKWebView.fullscreenState`, observed when this WebKit has element full screen.
     fileprivate static let fullscreenKeyPath = "fullscreenState"
-    /// The key paths observed on this view's engine.
-    private let observedKeyPaths: [String]
+    /// What this view observes: `observedKeyPaths`, the page colours where WebKit has them, and
+    /// `fullscreenState` where it has element full screen.
+    private let keyPaths: [String]
 
     /// A script that runs at document start in every frame, in WebKit's default client world, and
     /// posts to `window.webkit.messageHandlers[messageName]`, a handler only that world has.
@@ -199,7 +205,9 @@ final class BrowserWebView: UIView {
         self.baseUserScripts = baseUserScripts
         self.preferences = preferences
         autosizesText = preferences?.textAutosizingEnabled ?? true
-        observedKeyPaths = Self.stateKeyPaths + (hasElementFullscreen ? [Self.fullscreenKeyPath] : [])
+        keyPaths =
+            Self.observedKeyPaths + (WebKitRuntime.hasPageColors ? Self.pageColorKeyPaths : [])
+            + (hasElementFullscreen ? [Self.fullscreenKeyPath] : [])
         super.init(frame: .zero)
 
         backgroundColor = .black
@@ -216,6 +224,7 @@ final class BrowserWebView: UIView {
         addSubview(engineView)
 
         engine.customUserAgent = userAgent
+        if TestMode.inspectable { engine.setInspectable?(true) }
         applyContentBlocker()
         NotificationCenter.default.addObserver(
             self, selector: #selector(applyContentBlocker), name: .contentBlockerDidChange, object: nil)
@@ -228,7 +237,7 @@ final class BrowserWebView: UIView {
         engine.navigationDelegate = coordinator
         engine.uiDelegate = coordinator
         if let object = engine as? NSObject {
-            for keyPath in observedKeyPaths {
+            for keyPath in keyPaths {
                 object.addObserver(coordinator, forKeyPath: keyPath, options: [], context: nil)
             }
         }
@@ -239,7 +248,7 @@ final class BrowserWebView: UIView {
 
     isolated deinit {
         if let object = engine as? NSObject {
-            for keyPath in observedKeyPaths {
+            for keyPath in keyPaths {
                 object.removeObserver(coordinator, forKeyPath: keyPath)
             }
         }
@@ -315,7 +324,7 @@ final class BrowserWebView: UIView {
     var pageView: UIView { engineView }
 
     /// Whether a page in this view can make an element full screen (`requestFullscreen`).
-    var hasElementFullscreen: Bool { observedKeyPaths.contains(Self.fullscreenKeyPath) }
+    var hasElementFullscreen: Bool { keyPaths.contains(Self.fullscreenKeyPath) }
 
     /// `WKFullscreenState`: 0 not in full screen, 1 entering, 2 in full screen, 3 exiting.
     var fullscreenState: Int {
@@ -333,10 +342,26 @@ final class BrowserWebView: UIView {
         fullscreen.closeAllMediaPresentations(completionHandler: nil)
     }
 
+    /// The page's own colour for the browser's chrome: its theme colour, else the colour WebKit
+    /// draws behind it, when that is neither near-white nor near-black (`SiteColor.tint`). Nil
+    /// on a WebKit that cannot tell.
+    var siteColor: SiteColor? {
+        guard WebKitRuntime.hasPageColors, let colors = (engine as AnyObject) as? WebKitWebViewPageColors else {
+            return nil
+        }
+        return SiteColor.tint(SiteColor(colors.themeColor), SiteColor(colors.underPageBackgroundColor))
+    }
+
     /// The user agent sent with every request; nil uses the system's.
     var customUserAgent: String? {
         get { engine.customUserAgent }
         set { engine.customUserAgent = newValue }
+    }
+
+    /// The user agent the page's requests carry: the custom one, else WebKit's own; nil when
+    /// this WebKit does not say.
+    var userAgentInUse: String? {
+        engine.customUserAgent ?? engine.userAgentInUse
     }
 
     /// Whether WebKit itself draws Reading's Minimum Font Size (`minimumFontSize`); without it
@@ -688,7 +713,7 @@ final class BrowserWebView: UIView {
             forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?,
             context: UnsafeMutableRawPointer?
         ) {
-            // WKWebView posts these on the main thread.
+            // WKWebView posts these on the main thread (its page colours too).
             MainActor.assumeIsolated {
                 guard let owner else { return }
                 if keyPath == BrowserWebView.fullscreenKeyPath {
@@ -738,7 +763,28 @@ final class BrowserWebView: UIView {
             {
                 privacy.globalPrivacyControlEnabled = delegate.sendsGlobalPrivacyControl
             }
+            if allow { applySitePrivacy(to: preferences, for: action) }
             decisionHandler(allow ? 1 : 0, preferences)
+        }
+
+        /// Strict Security (main frame only: WebKit ignores it for subframes, which inherit the
+        /// page's) and the referrer, from the choices of the page's site. The referrer value is
+        /// the origin of what this navigation loads, so a subframe sends its own origin.
+        private func applySitePrivacy(to preferences: AnyObject, for action: WebKitNavigationAction) {
+            guard let owner, let delegate = owner.delegate else { return }
+            let isMain = action.targetFrame?.isMainFrame == true
+            let site = delegate.webView(owner, sitePreferencesFor: isMain ? action.request.url : owner.blockingPage)
+            if isMain, site.isStrict, WebKitRuntime.canRestrictSecurity,
+                let restriction = preferences as? WebKitWebpageSecurityRestriction
+            {
+                // WKSecurityRestrictionModeLockdown.
+                restriction.securityRestrictionMode = 2
+            }
+            if let referrer = site.referrer, WebKitRuntime.canOverrideReferrer,
+                let page = preferences as? WebKitWebpageReferrer, let value = referrer.header(for: action.request.url)
+            {
+                page.overrideReferrer = value
+            }
         }
 
         private func decide(_ action: WebKitNavigationAction) -> Bool {
@@ -872,5 +918,18 @@ final class BrowserWebView: UIView {
                 owner.delegate?.webView(owner, didReceiveMessage: message.body)
             }
         }
+    }
+}
+
+extension SiteColor {
+    /// The colour as sRGB, or nil for none or one mostly transparent. `getRed` converts from any
+    /// colour space UIKit can (a page may declare a Display P3 colour); a pattern colour fails.
+    init?(_ color: UIColor?) {
+        var red: CGFloat = 0
+        var green: CGFloat = 0
+        var blue: CGFloat = 0
+        var alpha: CGFloat = 0
+        guard let color, color.getRed(&red, green: &green, blue: &blue, alpha: &alpha) else { return nil }
+        self.init(red: Double(red), green: Double(green), blue: Double(blue), alpha: Double(alpha))
     }
 }
