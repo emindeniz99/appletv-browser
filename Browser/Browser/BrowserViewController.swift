@@ -126,6 +126,9 @@ final class BrowserViewController: UIViewController {
     private var heldArrows = Set<UIPress.PressType>()
     private var arrowHoldStart: CFTimeInterval = 0
     private var arrowTravelled: Double = 0
+    /// Takes back and holds off the touch moves of a thumb that brushes the surface while it
+    /// presses the clickpad's edges (`ArrowTouchGuard`).
+    private var arrowTouchGuard = ArrowTouchGuard()
 
     private lazy var selectTap = makeSelectTap()
 
@@ -590,6 +593,7 @@ final class BrowserViewController: UIViewController {
         guard newMode != mode else { return }
         mode = newMode
         scrollVelocity = .zero
+        if !heldArrows.isEmpty { arrowTouchGuard.arrowsReleased(at: CACurrentMediaTime()) }
         heldArrows.removeAll()
         UIView.animate(withDuration: 0.2) {
             self.cursor.alpha = newMode == .scroll ? 0 : 1
@@ -781,14 +785,14 @@ final class BrowserViewController: UIViewController {
     }
 
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        for press in presses { heldArrows.remove(press.type) }
+        releaseArrows(presses)
         if presses.contains(where: { $0.type == .select }) { releaseFreezeUnlessClicking() }
         if let press = presses.first, consumedPresses.remove(press.type) != nil { return }
         super.pressesEnded(presses, with: event)
     }
 
     override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        for press in presses { heldArrows.remove(press.type) }
+        releaseArrows(presses)
         if presses.contains(where: { $0.type == .select }) { releaseFreezeUnlessClicking() }
         if let press = presses.first, consumedPresses.remove(press.type) != nil { return }
         super.pressesCancelled(presses, with: event)
@@ -869,11 +873,24 @@ final class BrowserViewController: UIViewController {
     /// diagonal, or a release that arrives late): on the TV, taps that followed a held arrow
     /// otherwise went on at the held arrow's full speed.
     private func beginArrowMove(_ type: UIPress.PressType) {
+        // The thumb that pushed the edge may have slid on the surface on the way down: put the
+        // pointer back where it was before the arrow moves it.
+        let undo = arrowTouchGuard.arrowBegan(at: CACurrentMediaTime())
+        if undo != .zero { moveCursor(by: CGPoint(x: undo.dx, y: undo.dy)) }
         heldArrows.insert(type)
         arrowHoldStart = CACurrentMediaTime()
         arrowTravelled = PointerKeys.distance(heldFor: 0, scale: arrowScale)
         moveCursor(along: arrowDirection, by: arrowTravelled)
     }
+
+    private func releaseArrows(_ presses: Set<UIPress>) {
+        let wasHeld = !heldArrows.isEmpty
+        for press in presses { heldArrows.remove(press.type) }
+        if wasHeld, heldArrows.isEmpty { arrowTouchGuard.arrowsReleased(at: CACurrentMediaTime()) }
+    }
+
+    /// Whether a swipe moves the pointer (Settings > Touch Surface). Scroll mode scrolls anyway.
+    private var touchMovesPointer: Bool { settings.touchSurface == .movePointer }
 
     /// Cursor Speed, with Normal (1.6) as 1.
     private var arrowScale: Double { settings.cursorSpeed / 1.6 }
@@ -910,8 +927,15 @@ final class BrowserViewController: UIViewController {
         let point = touch.location(in: view)
         let delta = CGPoint(x: point.x - last.x, y: point.y - last.y)
         // A thumb on the clickpad's edge, pressing an arrow, must not also drag the pointer, nor
-        // one pressing Select (until its click is sent).
-        if !heldArrows.isEmpty || pointerFreeze.isFrozen(at: CACurrentMediaTime()) {
+        // one pressing Select (until its click is sent). With Touch Surface on Clicks Only, touch
+        // never moves it.
+        let now = CACurrentMediaTime()
+        let isPointerMove = mode != .scroll
+        if pointerFreeze.isFrozen(at: now)
+            || (isPointerMove
+                && (!touchMovesPointer
+                    || !arrowTouchGuard.admits(dx: Double(delta.x), dy: Double(delta.y), at: now)))
+        {
             lastTouchPoint = point
             lastTouchTimestamp = touch.timestamp
             return
@@ -925,7 +949,10 @@ final class BrowserViewController: UIViewController {
         case .cursor, .drag:
             let move = touchPointer.move(
                 dx: Double(delta.x), dy: Double(delta.y), dt: dt, multiplier: settings.cursorSpeed)
-            if move != .zero { moveCursor(by: CGPoint(x: move.dx, y: move.dy)) }
+            if move != .zero {
+                moveCursor(by: CGPoint(x: move.dx, y: move.dy))
+                arrowTouchGuard.recordTouchMove(move, at: now)
+            }
         case .scroll:
             let factor = settings.scrollSpeed * 1.6
             let scrollDelta = CGPoint(x: delta.x * factor, y: delta.y * factor)
@@ -1043,7 +1070,7 @@ final class BrowserViewController: UIViewController {
         }
 
         // Edge scrolling: push the pointer against an edge to scroll that way.
-        if mode != .scroll, isTouching || !heldArrows.isEmpty, settings.edgeScrolling {
+        if mode != .scroll, (isTouching && touchMovesPointer) || !heldArrows.isEmpty, settings.edgeScrolling {
             let margin: CGFloat = 70
             let bounds = view.bounds
             let p = cursor.hotspot

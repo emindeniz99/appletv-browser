@@ -115,6 +115,9 @@ struct SettingsView: View {
                     ChoiceRow(
                         "Arrow Buttons", selection: $settings.arrowButtons,
                         choices: ArrowButtons.allCases.map { ($0.localizedName, $0) })
+                    ChoiceRow(
+                        "Touch Surface", selection: $settings.touchSurface,
+                        choices: TouchSurface.allCases.map { ($0.localizedName, $0) })
                     Toggle("Scroll at Screen Edges", isOn: $settings.edgeScrolling)
                     Toggle("Snap to Links", isOn: $settings.snapToLinks)
                     ChoiceRow(

@@ -44,6 +44,8 @@ final class BrowserSettings {
     /// What switches between Cursor, Scroll and Drag mode.
     var modeSwitch: ModeSwitch { didSet { defaults.set(modeSwitch.rawValue, forKey: Keys.modeSwitch) } }
     var arrowButtons: ArrowButtons { didSet { defaults.set(arrowButtons.rawValue, forKey: Keys.arrowButtons) } }
+    /// Whether a swipe on the touch surface moves the pointer, or the surface only clicks.
+    var touchSurface: TouchSurface { didSet { defaults.set(touchSurface.rawValue, forKey: Keys.touchSurface) } }
     var defaultZoom: Double { didSet { defaults.set(defaultZoom, forKey: Keys.defaultZoom) } }
     var showHints: Bool { didSet { defaults.set(showHints, forKey: Keys.showHints) } }
     var darkPages: Bool { didSet { defaults.set(darkPages, forKey: Keys.darkPages) } }
@@ -80,6 +82,7 @@ final class BrowserSettings {
         static let scrollSpeed = "settings.scrollSpeed"
         static let edgeScrolling = "settings.edgeScrolling"
         static let arrowButtons = "settings.arrowButtons"
+        static let touchSurface = "settings.touchSurface"
         static let snapToLinks = "settings.snapToLinks"
         static let modeSwitch = "settings.modeSwitch"
         static let defaultZoom = "settings.defaultZoom"
@@ -110,6 +113,7 @@ final class BrowserSettings {
             Keys.scrollSpeed: 1.6,
             Keys.edgeScrolling: true,
             Keys.arrowButtons: ArrowButtons.movePointer.rawValue,
+            Keys.touchSurface: TouchSurface.movePointer.rawValue,
             Keys.snapToLinks: true,
             Keys.modeSwitch: ModeSwitch.clickAndHold.rawValue,
             Keys.defaultZoom: 1.0,
@@ -135,6 +139,7 @@ final class BrowserSettings {
         snapToLinks = defaults.bool(forKey: Keys.snapToLinks)
         modeSwitch = ModeSwitch(rawValue: defaults.string(forKey: Keys.modeSwitch) ?? "") ?? .clickAndHold
         arrowButtons = ArrowButtons(rawValue: defaults.string(forKey: Keys.arrowButtons) ?? "") ?? .movePointer
+        touchSurface = TouchSurface(rawValue: defaults.string(forKey: Keys.touchSurface) ?? "") ?? .movePointer
         defaultZoom = defaults.double(forKey: Keys.defaultZoom)
         showHints = defaults.bool(forKey: Keys.showHints)
         darkPages = defaults.bool(forKey: Keys.darkPages)
@@ -190,6 +195,23 @@ enum ArrowButtons: String, CaseIterable {
         switch self {
         case .movePointer: String(localized: "Move Pointer", comment: "Arrow Buttons setting")
         case .scrollPage: String(localized: "Scroll Page", comment: "Arrow Buttons setting")
+        }
+    }
+}
+
+/// What a swipe on the Siri Remote's touch surface does in Cursor and Drag mode. Scroll mode
+/// scrolls with it either way.
+enum TouchSurface: String, CaseIterable {
+    /// A swipe moves the pointer.
+    case movePointer
+    /// The surface never moves the pointer: the clickpad still clicks and holds, and the arrows
+    /// move the pointer. For a thumb that brushes the surface while pressing the edges.
+    case clicksOnly
+
+    var localizedName: String {
+        switch self {
+        case .movePointer: String(localized: "Move Pointer", comment: "Touch Surface setting")
+        case .clicksOnly: String(localized: "Clicks Only", comment: "Touch Surface setting")
         }
     }
 }

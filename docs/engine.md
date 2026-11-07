@@ -200,10 +200,21 @@ are their constants.
   320 points per second, gaining 1,500 per second, up to 1,500. A held arrow
   crosses a 1920-point screen in about 1.9 s; Cursor Speed scales it. Every
   new press starts over from a step. A keyboard's two arrows together glide
-  diagonally at the same speed. Touch moves are ignored while an arrow is
-  down. In Scroll mode, and with a keyboard's Page Up and Page Down, the
+  diagonally at the same speed. In Scroll mode, and with a keyboard's Page Up and Page Down, the
   arrows jump the page as before; Scroll Page in the setting keeps the old
   jumps in Cursor mode too.
+- **A thumb on the surface while the arrows move** (`ArrowTouchGuard`). The
+  owner's thumb brushed the touch surface while pressing the clickpad's
+  edges, and the pointer slid off where the arrows put it. When an arrow
+  press begins, the touch moves of the last 0.15 s are undone (the thumb
+  rolls before the press reaches the app); while an arrow is held, touch
+  moves nothing; for 0.5 s after the last arrow comes up, touch must travel
+  60 touch points (a fresh touch needs 8) before it moves the pointer.
+  Settings > Siri Remote > Touch Surface > Clicks Only stops touch moving
+  the pointer at all, in Cursor and Drag mode: the clickpad still clicks,
+  holding still switches to Scroll or Drag mode, the arrows move the
+  pointer, and Scroll mode still scrolls with a swipe. A resting thumb
+  then does not drive Scroll at Screen Edges either.
 - **Screen edges.** A pointer pushed to an edge, by touch or a held arrow,
   scrolls the page (Scroll at Screen Edges).
 - **Snap to Links** (`PointerMagnet`, on by default). 0.18 s after the
