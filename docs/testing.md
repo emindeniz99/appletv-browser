@@ -125,6 +125,15 @@ read a worktree's git folder, so a build from Xcode itself in a worktree
 says `unknown`; the script reads git outside the sandbox and passes the
 commit in.
 
+The Apple TV is the owner's own: their tabs, history, favorites and
+Continue Watching live on it. Test there in a Private tab unless the check
+needs a normal one (cookies that must survive, Continue Watching, the
+session); then close the tabs you opened and remove what the test left on
+the start page (Play/Pause on a Continue Watching card). Never close or
+change the owner's tabs or settings, and put back any setting a test
+changed. Take the `appletv` lock with `devlock` first: the owner may be
+watching.
+
 The steps it runs, and the other device commands:
 
 ```bash
