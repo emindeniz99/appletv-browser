@@ -1,0 +1,99 @@
+import BrowserCore
+import Foundation
+import Testing
+
+/// Siri hands the app text as it heard it. "Open youtube.com" must open the site, not search for
+/// "YouTube dot com.", and a favourite's name must find that favourite however Siri spelt it.
+@Suite struct SpokenInputTests {
+    @Test(
+        "A spoken address opens the site, whatever way Siri wrote it",
+        arguments: [
+            "youtube.com",
+            "YouTube.com",
+            "youtube.com.",
+            "  YouTube dot com ",
+            "youtube nokta com",
+            "YouTube Dot Com",
+        ])
+    func spokenAddressOpensTheSite(spoken: String) throws {
+        let url = try #require(SpokenInput.address(spoken, engine: .google))
+        #expect(url.absoluteString == "https://youtube.com")
+    }
+
+    @Test("A path keeps its case, since servers tell /Watch from /watch")
+    func pathKeepsItsCase() throws {
+        let url = try #require(SpokenInput.address("example.com/About", engine: .google))
+        #expect(url.absoluteString == "https://example.com/About")
+    }
+
+    @Test("Words that are not an address become a search, as in the address bar")
+    func nonAddressSearches() throws {
+        let url = try #require(SpokenInput.address("weather in Istanbul", engine: .duckDuckGo))
+        #expect(url == SearchEngine.duckDuckGo.searchURL(for: "weather in Istanbul"))
+    }
+
+    @Test("Nothing said opens nothing, rather than an empty search page", arguments: ["", "   ", "."])
+    func emptyInputOpensNothing(spoken: String) {
+        #expect(SpokenInput.address(spoken, engine: .google) == nil)
+    }
+
+    @Test("An empty search opens nothing", arguments: ["", "  \n"])
+    func emptySearchOpensNothing(spoken: String) {
+        #expect(SpokenInput.search(spoken, engine: .google) == nil)
+    }
+
+    @Test("A spoken search uses the chosen engine, even when the words look like an address")
+    func searchUsesTheEngine() throws {
+        let url = try #require(SpokenInput.search(" node.js ", engine: .bing))
+        #expect(url == SearchEngine.bing.searchURL(for: "node.js"))
+    }
+
+    private struct Favorite: Equatable {
+        let title: String
+        let url: URL
+        init(_ title: String, _ url: String) {
+            self.title = title
+            self.url = URL(string: url)!
+        }
+    }
+
+    private let favorites = [
+        Favorite("YouTube Music", "https://music.youtube.com"),
+        Favorite("YouTube", "https://www.youtube.com"),
+        Favorite("Hacker News", "https://news.ycombinator.com"),
+        Favorite("Ekşi Sözlük", "https://eksisozluk.com"),
+    ]
+
+    private func titles(for name: String) -> [String] {
+        SpokenInput.favorites(named: name, in: favorites, title: \.title, url: \.url).map(\.title)
+    }
+
+    @Test("The favourite named exactly comes first, ahead of one that only starts with the name")
+    func exactNameFirst() {
+        #expect(titles(for: "youtube") == ["YouTube", "YouTube Music"])
+    }
+
+    @Test(
+        "Case, spaces, punctuation and accents do not stop a match",
+        arguments: ["hackernews", "Hacker News.", "HACKER-NEWS"])
+    func looseSpelling(spoken: String) {
+        #expect(titles(for: spoken) == ["Hacker News"])
+    }
+
+    @Test("Turkish letters fold, so Siri's \"eksi sozluk\" or \"EKŞİ SÖZLÜK\" both find it")
+    func turkishLettersFold() {
+        #expect(titles(for: "eksi sozluk") == ["Ekşi Sözlük"])
+        #expect(titles(for: "EKŞİ SÖZLÜK") == ["Ekşi Sözlük"])
+    }
+
+    @Test("A favourite is found by its site when its title is not what was said")
+    func matchBySite() {
+        #expect(titles(for: "ycombinator") == ["Hacker News"])
+    }
+
+    @Test("An empty or unknown name finds nothing, so Siri asks again instead of opening a wrong site")
+    func noMatch() {
+        #expect(titles(for: "").isEmpty)
+        #expect(titles(for: "netflix").isEmpty)
+    }
+}

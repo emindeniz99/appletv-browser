@@ -184,6 +184,15 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     `key:down` moves focus off the search field (to Continue Watching when
     it shows, else a favourite); Phone Remote showed its QR code
     (`http://192.0.2.208:47801`) and Turn Off closed the port.
+34. **Siri.** Hold the Siri button and say each phrase; the app should open
+    with the page. In English: "Open YouTube in Web Browser", "Search in
+    Web Browser" (Siri asks what to search for), "Search for cats in Web
+    Browser", "Open a website in Web Browser" (answer "wikipedia dot org"),
+    "Open a private tab in Web Browser", "Go to the start page in Web
+    Browser". In Turkish, with Siri set to Türkçe: "Web Browser ile YouTube
+    aç", "Web Browser ile ara", "Web Browser ile gizli sekme aç". Try once
+    with the app closed and once with it open. Note what Siri answers when
+    nothing opens. See [`engine.md`](engine.md#siri).
 
 ## Results
 

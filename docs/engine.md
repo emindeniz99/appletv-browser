@@ -1700,3 +1700,50 @@ it. If WebKit, a required class or a method the app calls on it disappears,
 the app shows "Web Engine Unavailable" and logs what was missing (see
 [Checking the bridge](#checking-the-bridge)); a missing optional piece turns
 off only its feature.
+
+## Siri
+
+The app offers five App Shortcuts (`Browser/App/SiriIntents.swift`), with
+phrases in English and Turkish (`Browser/Resources/AppShortcuts.xcstrings`).
+They need no App ID, entitlement or setup: tvOS registers them when the app
+is installed.
+
+| Shortcut | English phrases | Turkish phrases |
+|---|---|---|
+| Open Favorite | "Open *favourite* in Web Browser", "Go to *favourite* in Web Browser", "Open a favorite in Web Browser" | "Web Browser ile *favori* aç", "Web Browser ile *favori* sitesine git", "Web Browser ile bir favori aç" |
+| Search the Web | "Search in Web Browser", "Search the web in Web Browser", "Search Web Browser" | "Web Browser ile ara", "Web Browser ile web'de ara", "Web Browser ile arama yap" |
+| Open Website | "Open a website in Web Browser", "Go to a website in Web Browser" | "Web Browser ile bir web sitesi aç", "Web Browser ile bir siteye git" |
+| New Private Tab | "Open a private tab in Web Browser", "New private tab in Web Browser" | "Web Browser ile gizli sekme aç", "Web Browser ile yeni gizli sekme" |
+| Go to Start Page | "Go to the start page in Web Browser", "Go home in Web Browser" | "Web Browser ile başlangıç sayfasına git", "Web Browser ile ana sayfaya git" |
+
+App Intents accept only an entity in the first sentence, so a favourite's
+name can be said there and a search or an address cannot: for those Siri
+asks a second question ("What do you want to search for?", "Which
+website?"). Search the Web adopts the system's in-app search intent
+(`ShowInAppSearchResultsIntent`), in case Siri takes "Search for … in Web
+Browser" in one sentence. The app gives Siri the favourites' names at
+launch and whenever the bookmarks are saved
+(`updateAppShortcutParameters`).
+
+Every intent ends in `SiriRouter`, which calls `BrowserViewController.perform`.
+A favourite, an address or a search opens like an `appletvbrowser://open`
+link (the start page's tab, or a new tab). New Private Tab and Go to Start
+Page run the menu's own actions, so a private tab from Siri records no
+history, as from the menu. If an intent launches the app, the command waits
+until the scene has its browser. `SpokenInput` (BrowserCore) turns what Siri
+heard into an address: "YouTube dot com" and "youtube nokta com" open
+`https://youtube.com`, other words search, and favourite names match without
+case, accents, spaces or punctuation.
+
+What the simulator showed (tvOS 27.2, 2026-11-07): `linkd` indexed the five
+shortcuts and the entity, built 30 phrases in English and in Turkish (ten
+favourites × two phrases, plus ten fixed ones) and donated them to Siri. Each
+intent's `perform`, run in the app at launch, opened the page, the private
+tab or the start page. Nobody has spoken to Siri on the Apple TV yet. Apple
+documents App Shortcuts as available on tvOS 16 and later and says nothing
+about whether the Siri Remote runs third-party phrases. The Apple TV User
+Guide's Siri page lists no third-party actions, and two 2026 forum threads
+(developer.apple.com/forums 836636 and 821708) report custom intents on tvOS
+that Siri never reached. tvOS has no Shortcuts app. The newer
+`AppSchema.browser` and assistant schemas are unavailable on tvOS.
+
