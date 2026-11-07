@@ -14,7 +14,7 @@ import Testing
         #expect(SiteColor(hex: "#0a84ff80")?.hex == "#0a84ff")
         // Mostly transparent: the page has no colour to show.
         #expect(SiteColor(hex: "#0a84ff10") == nil)
-        #expect(SiteColor(hex: "#f008") == nil)
+        #expect(SiteColor(hex: "#f004") == nil)
         for bad in ["red", "0a84ff", "#12345", "#gg0000", "", "#", "rgb(1,2,3)"] {
             #expect(SiteColor(hex: bad) == nil, "\(bad)")
         }
