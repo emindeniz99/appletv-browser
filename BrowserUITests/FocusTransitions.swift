@@ -149,7 +149,7 @@ nonisolated final class FocusTransitions: XCTestCase {
         let reset = NSPredicate(format: "hasFocus == true AND label == 'Reset This Site'")
         XCTAssertTrue(pressDown(app, until: reset), "Reset This Site is not in This Site")
         XCUIRemote.shared.press(.select)
-        let confirm = app.alerts.buttons["Reset"]
+        let confirm = app.alerts.buttons["Reset"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 3), "Reset This Site asked nothing")
         moveFocus(app, to: confirm)
         XCUIRemote.shared.press(.select)
