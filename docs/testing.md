@@ -172,6 +172,11 @@ export WB_ATV_IP=<apple-tv-lan-ip>
 ~/.venvs/wb-pyatv/bin/python -I scripts/touch/atv.py steps "swipe:450:500:540:500:300,wait:0.5,click"
 ```
 
+`key:<button>` presses a remote button the same way (`up`, `down`, `left`,
+`right`, `select`, `menu`, `home`, `play_pause`; add `:hold` to hold, except
+Play/Pause). Unlike `XCUIRemote`, it does not put the TV in Automation Mode,
+so focus behaves as it does for a person.
+
 Coordinates run from 0 to 1000 across the touch surface. A swipe moves the
 pointer by the distance, with acceleration (on the TV here, 250 units moved
 it about a third of the screen). In the native player a swipe moves the scrub

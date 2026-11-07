@@ -42,6 +42,12 @@ nonisolated final class RemotePresses: XCTestCase {
                 app.typeText(String(step.dropFirst("type:".count)))
             case "wait":
                 Thread.sleep(forTimeInterval: Double(parts.dropFirst().first ?? "1") ?? 1)
+            case "shot":
+                // XCUIScreen's own capture, kept in the result bundle (-resultBundlePath).
+                let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+                attachment.name = parts.count > 1 ? parts[1] : "shot"
+                attachment.lifetime = .keepAlways
+                add(attachment)
             case "tree":
                 // The accessibility tree, for what a device screenshot leaves out (AVKit's
                 // controls) and for the labels VoiceOver reads.

@@ -7,6 +7,7 @@ pointer moves and swipe scrubbing go through this. See docs/testing.md for the s
     atv.py swipe X1 Y1 X2 Y2 MS                   swipe, 0-1000 coordinates, MS milliseconds
     atv.py click                                  click the touch surface
     atv.py steps "swipe:450:500:540:500:300,wait:0.5,click"
+    atv.py steps "key:play_pause,wait:1,key:down,key:select:hold"
 
 Environment:
     WB_ATV_IP        the Apple TV's LAN address (required)
@@ -30,6 +31,7 @@ from pyatv.storage.file_storage import FileStorage
 IP = os.environ.get("WB_ATV_IP") or sys.exit("Set WB_ATV_IP to the Apple TV's address")
 CREDS = os.environ.get("WB_ATV_CREDS", os.path.expanduser("~/.config/wb-browser/pyatv.conf"))
 PIN_FILE = os.environ.get("WB_ATV_PIN_FILE")
+KEYS = {"up", "down", "left", "right", "select", "menu", "home", "play_pause"}
 
 
 async def find(loop, storage):
@@ -76,6 +78,18 @@ async def run(loop, storage, steps):
                 await atv.touch.swipe(x1, y1, x2, y2, ms)
             elif name == "click":
                 await atv.touch.click(InputAction.SingleTap)
+            elif name == "key":
+                # A button press like the physical remote's, with no Automation Mode:
+                # up, down, left, right, select, menu (Back), home, play_pause.
+                key = args[0]
+                if key not in KEYS:
+                    sys.exit(f"Unknown key: {key}")
+                press = getattr(atv.remote_control, key)
+                if key == "play_pause":
+                    await press()  # pyatv has no hold for Play/Pause
+                else:
+                    hold = len(args) > 1 and args[1] == "hold"
+                    await press(action=InputAction.Hold if hold else InputAction.SingleTap)
             elif name == "wait":
                 await asyncio.sleep(float(args[0]))
             else:
