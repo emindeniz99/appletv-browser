@@ -355,7 +355,22 @@ Apple TV and pushed before the next starts.
    Home, search and back, Tabs and close, Settings and back, the native
    player closing, Reader, Find, dialogs, background and foreground, a
    tab switch, and the start page's own rows.
-3. **Polish.** Cookie banners answered by DuckDuckGo's autoconsent;
+3. **Menu redesign** (owner, 2026-11-07: the two rows that scroll
+   sideways had grown too long). No sideways scrolling and at most 8 stops
+   a row, so everything shows at once; text labels always; toggles show
+   their state; buttons never move, so muscle memory holds. Layout, top to
+   bottom: a header with the page title, site, lock and blocked count; a
+   fixed context slot at the top right that shows Play Video when the page
+   has a video and Send Enter when a field is active, without shifting
+   anything else; the address bar (first focus); TABS with the last four
+   tabs as thumbnails, New, All Tabs and Close Tab; GO with Back, Forward,
+   Reload, Home, Top and Bottom; PAGE with Find, Reader, Dark, Mobile,
+   zoom (minus, level, plus) and Scroll mode; LIBRARY with Favorite,
+   Bookmarks, History, Private Tab, QR code, Phone Remote, Settings and
+   Help. The page stays visible behind system glass. Choosing the first
+   row's buttons yourself can come later. The focus tests from step 2
+   cover it.
+4. **Polish.** Cookie banners answered by DuckDuckGo's autoconsent;
    a Continue Watching row on the start page from the resume positions;
    tracking parameters (`utm_`, `fbclid`, `gclid`…) removed with ClearURLs'
    rules; HTTPS first for typed addresses; the screen kept awake while a
@@ -363,17 +378,17 @@ Apple TV and pushed before the next starts.
    Control Center and the iPhone remote show and control it; audio pages
    keep playing in the background; keyboard shortcuts for a Bluetooth
    keyboard (address bar, new tab, close tab, reload, back).
-4. **Small items.** Restore a tab's scroll position after it wakes;
+5. **Small items.** Restore a tab's scroll position after it wakes;
    Play/Pause or swipe up closes a tab card; On Launch (last session or
    home page); Clear History On Exit; offer a search when a typed address
    fails; "Go to" the site's root; Left/Right changes a setting in place.
-5. **Reading.** Reader view on Mozilla's Readability.js; dark pages on the
+6. **Reading.** Reader view on Mozilla's Readability.js; dark pages on the
    Dark Reader engine instead of an invert; Read Aloud with the system
    voices (AVSpeechSynthesizer, English and Turkish); a text size that
    scales text rather than the whole page.
-6. **SponsorBlock.** Skip sponsor segments of YouTube videos in the native
+7. **SponsorBlock.** Skip sponsor segments of YouTube videos in the native
    player, asking the SponsorBlock API by a hash prefix of the video id.
-7. **Phone remote** (design chosen by the owner, 2026-11-07: a web page,
+8. **Phone remote** (design chosen by the owner, 2026-11-07: a web page,
    no app to install). The TV app runs a small HTTP and WebSocket server
    (Network framework) only while the user has turned it on and the app is
    in front. "Phone Remote" in the menu shows a QR code; the phone's
@@ -389,26 +404,26 @@ Apple TV and pushed before the next starts.
    keyboard, send a URL, tabs, favorites and a Now Playing card. Check on
    the TV whether tvOS asks for local network access. A native iPhone app
    can come later on the same server.
-8. **Userscripts and a small extension host.** Per-site scripts and CSS run
+9. **Userscripts and a small extension host.** Per-site scripts and CSS run
    at page load or on entering and leaving full screen, added by hand, off
    in private tabs. Then a host for extensions that are mostly content
    scripts (a `chrome.storage` / `chrome.runtime` layer and a hidden
    background page), since WebKit's own WKWebExtension is compiled out of
    tvOS. AdGuard Extra and AdGuard Popup Blocker ship as built-in scripts.
    An element picker hides a chosen element on a site for good.
-9. **More languages** after English and Turkish: German, Spanish, French
+10. **More languages** after English and Turkish: German, Spanish, French
    and others.
-10. **Design pass.** Review every screen against the tvOS guidelines:
+11. **Design pass.** Review every screen against the tvOS guidelines:
    focus states (the start page's search field is too faint), Liquid
    Glass from system components only, motion and spacing.
-11. **Ultrawide output.** On the owner's 3440 x 1440 monitor some sites
+12. **Ultrawide output.** On the owner's 3440 x 1440 monitor some sites
     did not fill the screen and left empty bands at the edges. With the
     TV switched back from the 1080p development format to the monitor's
     native format, find out why (web view and safe-area sizing, overscan,
     the page's viewport width, the native player's video gravity) and make
     pages and video use the whole width. Screenshots crop on that format,
     so compare against what the owner sees.
-12. **Comparison.** An agent compares the app with every other
+13. **Comparison.** An agent compares the app with every other
     implementation in [`SOURCES.md`](SOURCES.md) (strengths, gaps, new
     repositories and commits), and the owner picks the next round from it.
 
