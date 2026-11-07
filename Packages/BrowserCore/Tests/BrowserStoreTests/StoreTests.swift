@@ -66,6 +66,19 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         #expect(entries.first?.lastVisited == date + 60)
     }
 
+    @Test("A title that arrives after the visit fills the entry, and the address bar then finds it")
+    func lateTitleReachesEntry() {
+        let store = BrowserStore.inMemory()
+        store.recordVisit(title: "", url: page(1))
+        #expect(store.updateTitle("Late Title", for: page(1)))
+        #expect(store.recentHistory(limit: 1).first?.title == "Late Title")
+        #expect(store.historyMatches("late title", limit: 8).map(\.url) == [page(1)])
+        // Nothing to change: the same title again, or a page with no entry.
+        #expect(!store.updateTitle("Late Title", for: page(1)))
+        #expect(!store.updateTitle("Other", for: page(2)))
+        #expect(store.historyCount() == 1)
+    }
+
     @Test("Matches come newest first, from title or address, without regard to case")
     func matchesNewestFirst() {
         let store = BrowserStore.inMemory()

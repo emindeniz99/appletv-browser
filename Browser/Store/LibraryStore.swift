@@ -112,8 +112,7 @@ final class LibraryStore {
     }
 
     func updateTitle(_ title: String, for url: URL) {
-        store.updateTitle(title, for: url)
-        historyChanged()
+        if store.updateTitle(title, for: url) { historyChanged() }
     }
 
     func remove(_ entry: HistoryEntry) {

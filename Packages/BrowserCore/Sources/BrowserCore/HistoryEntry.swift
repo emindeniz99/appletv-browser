@@ -22,3 +22,21 @@ public struct HistoryEntry: Identifiable, Hashable, Sendable {
         self.visitCount = visitCount
     }
 }
+
+public enum HistoryTitle {
+    /// The title to write into the history entry of `url` after the tab's title changed from
+    /// `oldTitle` to `newTitle`, or nil to write nothing. A page often sets `document.title` after
+    /// it finished loading (single-page apps, pages that fill it from script), so the entry made
+    /// at the end of the load would otherwise keep an empty or stale title. A private tab writes
+    /// no history, a reader view's title is not the page's, and only http(s) pages are recorded.
+    public static func update(
+        oldTitle: String, newTitle: String, url: URL?, isPrivate: Bool, isReaderActive: Bool
+    ) -> (title: String, url: URL)? {
+        guard !isPrivate, !isReaderActive, let url, let scheme = url.scheme?.lowercased(),
+            scheme == "http" || scheme == "https"
+        else { return nil }
+        let title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty, newTitle != oldTitle else { return nil }
+        return (title, url)
+    }
+}

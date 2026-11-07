@@ -384,7 +384,17 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         {
             url = current
         }
-        if let pageTitle = webView.title, !pageTitle.isEmpty { title = pageTitle }
+        if let pageTitle = webView.title, !pageTitle.isEmpty, pageTitle != title {
+            // The history entry was written when the load finished; a title the page sets later
+            // reaches it here.
+            if let update = HistoryTitle.update(
+                oldTitle: title, newTitle: pageTitle, url: url, isPrivate: isPrivate || webView.isPrivate,
+                isReaderActive: isReaderActive)
+            {
+                library.updateTitle(update.title, for: update.url)
+            }
+            title = pageTitle
+        }
         delegate?.tabDidUpdate(self)
     }
 

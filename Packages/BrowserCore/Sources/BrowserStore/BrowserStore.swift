@@ -115,12 +115,17 @@ import SwiftData
         saveOrReport("a visit")
     }
 
-    public func updateTitle(_ title: String, for url: URL) {
+    /// Sets the title of the visit record for `url`, when there is one and the title differs.
+    /// Returns true when it changed. A page whose title arrives after its load finished gets it
+    /// here (`HistoryTitle` in BrowserCore decides when).
+    @discardableResult
+    public func updateTitle(_ title: String, for url: URL) -> Bool {
         guard !title.isEmpty, let record = visit(key: url.normalizedForComparison), record.title != title else {
-            return
+            return false
         }
         record.title = title
         saveOrReport("a title")
+        return true
     }
 
     public func removeVisit(id: UUID) {
