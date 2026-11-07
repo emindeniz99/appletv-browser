@@ -6,7 +6,11 @@
 #   - stops every running copy first, because installing over a running app left a stale
 #     process in front that ignored every press;
 #   - checks that exactly one copy runs afterwards.
-# Usage: scripts/device/install.sh [--no-build] [--agent]
+# Usage: scripts/device/install.sh [--no-build] [--agent] [--behind-main]
+#   It refuses a checkout that lacks a commit of origin/main: the TV is the owner's, and a
+#   branch cut before a fix would take that fix away from them (2026-11-07: a branch build
+#   replaced the stuck-pointer fix while the owner was about to test it). Merge origin/main
+#   first, or pass --behind-main for a deliberate older build (a bisect, say).
 #   --agent launches with a fresh random secret and agent access, and writes the connection file
 #   scripts/remote/wb.mjs reads (docs/testing.md, Reading the screen as text). Needs WB_ATV_IP.
 # Environment: WB_ATV_UDID (required), WB_DERIVED_DATA (default build/DerivedData), WB_ATV_IP
@@ -20,10 +24,12 @@ app="$derived/Build/Products/Release-appletvos/Browser.app"
 bundle=local.appletvbrowser
 build=1
 agent=0
+behind=0
 for arg in "$@"; do
     case "$arg" in
     --no-build) build=0 ;;
     --agent) agent=1 ;;
+    --behind-main) behind=1 ;;
     *) echo "unknown option: $arg" >&2; exit 2 ;;
     esac
 done
@@ -36,6 +42,16 @@ if [ -n "$(git -C "$root" status --porcelain | head -1)" ]; then
     commit="$commit-dirty"
 fi
 branch=$(git -C "$root" rev-parse --abbrev-ref HEAD)
+
+if [ "$behind" = 0 ]; then
+    git -C "$root" fetch -q origin main || echo "warning: could not fetch origin/main" >&2
+    missing=$(git -C "$root" rev-list --count HEAD..origin/main)
+    if [ "$missing" != 0 ]; then
+        echo "error: this checkout lacks $missing commit(s) of origin/main; merge it first" >&2
+        echo "       (or pass --behind-main for a deliberate older build)" >&2
+        exit 1
+    fi
+fi
 
 if [ "$build" = 1 ]; then
     log="$derived/install-build.log"

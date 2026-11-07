@@ -79,6 +79,16 @@
         }
       }
     },
+    "%@ follows Settings again." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ yeniden Ayarlar'ı izliyor."
+          }
+        }
+      }
+    },
     "%@ has been reset." : {
       "localizations" : {
         "tr" : {
@@ -566,6 +576,26 @@
         }
       }
     },
+    "Allow" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzin Ver"
+          }
+        }
+      }
+    },
+    "And %lld more patterns" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ve %lld kalıp daha"
+          }
+        }
+      }
+    },
     "Annoyances" : {
       "comment" : "Block list kind",
       "localizations" : {
@@ -627,6 +657,17 @@
         }
       }
     },
+    "Apple TV" : {
+      "comment" : "Request As choice",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV"
+          }
+        }
+      }
+    },
     "Apple TV (default)" : {
       "localizations" : {
         "tr" : {
@@ -643,6 +684,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yön Tuşları"
+          }
+        }
+      }
+    },
+    "Autoplay" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otomatik Oynatma"
+          }
+        }
+      }
+    },
+    "Autoplay > Block pauses audio and video the site starts by itself; what you click still plays. Pop-ups > Block stops every new window, even after a click. With JavaScript off, many sites stop working." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otomatik Oynatma > Engelle, sitenin kendiliğinden başlattığı sesi ve videoyu durdurur; tıkladığınız oynamaya devam eder. Açılır Pencereler > Engelle, tıklamadan sonra bile her yeni pencereyi durdurur. JavaScript kapalıyken birçok site çalışmaz."
           }
         }
       }
@@ -687,12 +748,32 @@
         }
       }
     },
+    "Block" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engelle"
+          }
+        }
+      }
+    },
     "Block Ads & Trackers" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reklam ve İzleyicileri Engelle"
+          }
+        }
+      }
+    },
+    "Block Ads and Trackers" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reklamları ve İzleyicileri Engelle"
           }
         }
       }
@@ -937,12 +1018,52 @@
         }
       }
     },
+    "Clear Site Data" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Site Verilerini Temizle"
+          }
+        }
+      }
+    },
+    "Clear Site Data clears what this site keeps in your private tabs." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Site Verilerini Temizle, bu sitenin özel sekmelerinizde tuttuklarını temizler."
+          }
+        }
+      }
+    },
+    "Clear Site Data signs you out of this site and removes what it stored. Reset This Site puts every setting above back to Default." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Site Verilerini Temizle sizi bu siteden çıkarır ve sitenin sakladıklarını siler. Bu Siteyi Sıfırla, yukarıdaki her ayarı Varsayılan'a döndürür."
+          }
+        }
+      }
+    },
     "Clear all browsing history?" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tüm tarama geçmişi silinsin mi?"
+          }
+        }
+      }
+    },
+    "Clear data for %@?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ verileri temizlensin mi?"
           }
         }
       }
@@ -1069,6 +1190,16 @@
         }
       }
     },
+    "Content" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İçerik"
+          }
+        }
+      }
+    },
     "Continue" : {
       "localizations" : {
         "tr" : {
@@ -1121,6 +1252,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ dönüştürülüyor (%2$lld/%3$lld)…"
+          }
+        }
+      }
+    },
+    "Cookie Banners" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çerez Bildirimleri"
           }
         }
       }
@@ -1236,6 +1377,16 @@
         }
       }
     },
+    "Dark Pages Off for %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ için Koyu Sayfalar Kapalı"
+          }
+        }
+      }
+    },
     "Dark Pages On" : {
       "localizations" : {
         "tr" : {
@@ -1246,12 +1397,123 @@
         }
       }
     },
+    "Dark Pages On for %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ için Koyu Sayfalar Açık"
+          }
+        }
+      }
+    },
+    "Data" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veriler"
+          }
+        }
+      }
+    },
+    "Data for %@ cleared." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ verileri temizlendi."
+          }
+        }
+      }
+    },
+    "Default (%@)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan (%@)"
+          }
+        }
+      }
+    },
+    "Default (After a Click)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan (Tıklamadan Sonra)"
+          }
+        }
+      }
+    },
+    "Default (Cursor)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan (İmleç)"
+          }
+        }
+      }
+    },
+    "Default (Off)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan (Kapalı)"
+          }
+        }
+      }
+    },
+    "Default (On)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan (Açık)"
+          }
+        }
+      }
+    },
+    "Default (Scroll)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan (Kaydırma)"
+          }
+        }
+      }
+    },
+    "Default (Unchanged)" : {
+      "comment" : "Pointer Mode: leave the mode as it is",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan (Değişmez)"
+          }
+        }
+      }
+    },
     "Default Page Zoom" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Varsayılan Sayfa Yakınlığı"
+          }
+        }
+      }
+    },
+    "Default follows Settings. Fit to Width zooms the page until its content fills the screen and keeps that zoom. Pointer Mode is the mode this site's pages open in." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan, Ayarlar'ı izler. Genişliğe Sığdır, içerik ekranı doldurana kadar sayfayı yakınlaştırır ve bu yakınlaştırmayı saklar. İmleç Modu, bu sitenin sayfalarının açıldığı moddur."
           }
         }
       }
@@ -1307,7 +1569,7 @@
       }
     },
     "Desktop" : {
-      "comment" : "Kind of website requested, as in “Requesting Desktop sites”",
+      "comment" : "Kind of website requested, as in “Requesting Desktop sites”\nRequest As choice",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -1446,6 +1708,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Metin Girin"
+          }
+        }
+      }
+    },
+    "Every setting for this site goes back to Default, and its hidden elements show again." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sitenin her ayarı Varsayılan'a döner ve gizlenen öğeleri yeniden görünür."
           }
         }
       }
@@ -1683,6 +1955,7 @@
       }
     },
     "Go to opens the site's front page. Fit to Width zooms the page until its content fills the screen's width, and keeps that zoom for this site." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -1728,6 +2001,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yardım"
+          }
+        }
+      }
+    },
+    "Hidden Elements and CSS" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizlenen Öğeler ve CSS"
           }
         }
       }
@@ -1793,6 +2076,7 @@
       }
     },
     "Hides a part of this site's pages for good: an ad the block lists miss, a banner, a box." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -2093,6 +2377,16 @@
         }
       }
     },
+    "JavaScript" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JavaScript"
+          }
+        }
+      }
+    },
     "Last Session" : {
       "comment" : "On Launch setting",
       "localizations" : {
@@ -2389,6 +2683,16 @@
         }
       }
     },
+    "No website has settings of its own. Choose them in This Site, in the menu over a page." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kendi ayarları olan bir web sitesi yok. Bunları bir sayfanın üzerindeki menüde, Bu Site'de seçin."
+          }
+        }
+      }
+    },
     "None" : {
       "localizations" : {
         "tr" : {
@@ -2662,6 +2966,16 @@
         }
       }
     },
+    "Page Zoom" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfa Yakınlaştırma"
+          }
+        }
+      }
+    },
     "Page and its frames" : {
       "localizations" : {
         "tr" : {
@@ -2853,6 +3167,26 @@
         }
       }
     },
+    "Pointer Mode" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmleç Modu"
+          }
+        }
+      }
+    },
+    "Pop-ups" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açılır Pencereler"
+          }
+        }
+      }
+    },
     "Press Play/Pause on any page and choose Favorite to save it here." : {
       "localizations" : {
         "tr" : {
@@ -3006,6 +3340,7 @@
       }
     },
     "Rejects cookie pop-ups on this site, or hides them when they offer no way to reject." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -3031,6 +3366,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kumanda Rehberi"
+          }
+        }
+      }
+    },
+    "Remove" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaldır"
           }
         }
       }
@@ -3075,6 +3420,26 @@
         }
       }
     },
+    "Removes the cookies and data this site keeps in your private tabs." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sitenin özel sekmelerinizde tuttuğu çerezleri ve verileri siler."
+          }
+        }
+      }
+    },
+    "Removes this site's cookies, caches and stored data. You'll be signed out of it." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sitenin çerezlerini, önbelleklerini ve sakladığı verileri siler. Siteden çıkış yapmış olursunuz."
+          }
+        }
+      }
+    },
     "Reopen Closed Tab" : {
       "localizations" : {
         "tr" : {
@@ -3091,6 +3456,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ sürümünün yerini alır. Ayarları ve sakladığı veriler kalır."
+          }
+        }
+      }
+    },
+    "Request As" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şöyle İste"
           }
         }
       }
@@ -3151,6 +3526,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Her Şeyi Sıfırla"
+          }
+        }
+      }
+    },
+    "Reset This Site" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Siteyi Sıfırla"
           }
         }
       }
@@ -3730,6 +4115,7 @@
       }
     },
     "Takes utm_, fbclid, gclid and other tracking parameters out of this site's addresses before they load. Turn it off if the site's links stop working." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -3999,6 +4385,16 @@
         }
       }
     },
+    "This version of tvOS can't clear one site's data." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tvOS'un bu sürümü tek bir sitenin verilerini temizleyemiyor."
+          }
+        }
+      }
+    },
     "This version of tvOS cannot run extensions." : {
       "localizations" : {
         "tr" : {
@@ -4095,6 +4491,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dokunma Yüzeyi: %@"
+          }
+        }
+      }
+    },
+    "Tracking Parameters" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzleme Parametreleri"
           }
         }
       }
@@ -4256,6 +4662,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Web Motoru Kullanılamıyor"
+          }
+        }
+      }
+    },
+    "Website Settings" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web Sitesi Ayarları"
           }
         }
       }

@@ -37,6 +37,9 @@ protocol BrowserWebViewDelegate: AnyObject {
         _ webView: BrowserWebView, didReceiveClientMessage body: Any, named name: String, from frame: WebKitFrameInfo)
     /// The main frame committed a navigation: a new document replaced the old one.
     func webViewDidCommitLoad(_ webView: BrowserWebView)
+    /// Whether the page's own JavaScript may run on `page` (This Site > JavaScript), asked for
+    /// each navigation the browser allows.
+    func webView(_ webView: BrowserWebView, allowsJavaScriptOn page: URL?) -> Bool
     /// The page's web content process ended (often memory on Apple TV); the view shows nothing.
     func webViewContentProcessDidTerminate(_ webView: BrowserWebView)
     /// A frame called `alert`, `confirm` or `prompt`. `answer` must get a reply; one released
@@ -539,15 +542,33 @@ final class BrowserWebView: UIView {
             _ webView: WebKitWebView, decidePolicyFor action: WebKitNavigationAction,
             decisionHandler: @escaping (Int) -> Void
         ) {
-            guard let owner, let delegate = owner.delegate else {
-                decisionHandler(1)
-                return
+            decisionHandler(decide(action) ? 1 : 0)
+        }
+
+        /// The one WebKit calls when it has this selector: the same decision, and the page's
+        /// JavaScript switched for the site. A subframe follows the page it is in.
+        func webView(
+            _ webView: WebKitWebView, decidePolicyFor action: WebKitNavigationAction, preferences: AnyObject,
+            decisionHandler: @escaping (Int, AnyObject) -> Void
+        ) {
+            let allow = decide(action)
+            if allow, WebKitRuntime.canTurnOffJavaScript, let owner, let delegate = owner.delegate,
+                let page = preferences as? WebKitWebpagePreferences
+            {
+                let isMain = action.targetFrame?.isMainFrame == true
+                page.allowsContentJavaScript = delegate.webView(
+                    owner, allowsJavaScriptOn: isMain ? action.request.url : owner.blockingPage)
             }
+            decisionHandler(allow ? 1 : 0, preferences)
+        }
+
+        private func decide(_ action: WebKitNavigationAction) -> Bool {
+            guard let owner, let delegate = owner.delegate else { return true }
             let allow = delegate.webView(
                 owner, shouldStartLoad: action.request, kind: NavigationKind(webKitValue: action.navigationType),
                 destination: NavigationTarget(targetFrameIsMain: action.targetFrame?.isMainFrame))
             if allow, action.targetFrame?.isMainFrame == true { owner.willLoadPage(action.request.url) }
-            decisionHandler(allow ? 1 : 0)
+            return allow
         }
 
         func webView(_ webView: WebKitWebView, didStartProvisionalNavigation navigation: AnyObject?) {

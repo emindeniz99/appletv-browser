@@ -292,8 +292,10 @@ final class BrowserViewController: UIViewController {
             })
         observe(
             { [settings] in settings.darkPages }, skipFirst: true,
-            onChange: { [weak self] on in
-                for tab in self?.tabManager.tabs ?? [] { tab.applyDarkPages(on) }
+            onChange: { [weak self] _ in
+                guard let self else { return }
+                // A site with Dark Pages of its own in This Site keeps it.
+                for tab in self.tabManager.tabs { tab.applyDarkPages(self.settings.isDarkPages(for: tab.url)) }
             })
         NotificationCenter.default.addObserver(
             forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
@@ -1441,7 +1443,7 @@ final class BrowserViewController: UIViewController {
             userAgent: settings.userAgentMode,
             tabCount: tabManager.tabs.count,
             isPrivate: tab.isPrivate,
-            isDarkPages: settings.darkPages,
+            isDarkPages: settings.isDarkPages(for: tab.url),
             recentTabs: recentMenuTabs()
         )
         let menu = BrowserMenuView(
@@ -1538,8 +1540,7 @@ final class BrowserViewController: UIViewController {
         case .find:
             presentFind()
         case .toggleDarkPages:
-            settings.darkPages.toggle()
-            toast.show(settings.darkPages ? String(localized: "Dark Pages On") : String(localized: "Dark Pages Off"))
+            toggleDarkPages(in: tab)
         case .tabs:
             presentPanel(
                 TabSwitcherView(
@@ -1602,7 +1603,11 @@ final class BrowserViewController: UIViewController {
                                 ControlsGuideView(dismiss: { [weak self] in self?.dismiss(animated: true) }))
                         }
                     },
-                    dismiss: { [weak self] in self?.dismiss(animated: true) }
+                    dismiss: { [weak self] in
+                        // Website Settings may have changed a site's agent or Dark Pages.
+                        for tab in self?.tabManager.tabs ?? [] { tab.applySiteSettings() }
+                        self?.dismiss(animated: true)
+                    }
                 ))
         case .reader:
             Task {
@@ -1661,20 +1666,32 @@ final class BrowserViewController: UIViewController {
             syncContent()
         case .siteSettings:
             guard let url = tab.url, let site = BlockingOffSites.site(of: url) else { return }
+            let page = SitePageActions(
+                goTo: { [weak self, weak tab] root in
+                    self?.dismiss(animated: true) { tab?.load(root) }
+                },
+                fitToWidth: { [weak self, weak tab] in
+                    self?.dismiss(animated: true) { if let tab { self?.fitToWidth(tab) } }
+                },
+                hideElement: { [weak self] in
+                    self?.dismiss(animated: true) { self?.startElementPicker() }
+                },
+                applyZoom: { [weak tab] zoom in tab?.applyZoom(zoom) })
             presentPanel(
                 SiteSettingsView(
-                    site: site, url: url,
-                    hideElement: { [weak self] in
-                        self?.dismiss(animated: true) { self?.startElementPicker() }
-                    },
+                    site: site, url: url, isPrivate: tab.isPrivate, page: page,
                     dismiss: { [weak self, weak tab] changed in
-                        self?.dismiss(animated: true) { if changed { tab?.reload() } }
-                    },
-                    goTo: { [weak self, weak tab] root in
-                        self?.dismiss(animated: true) { tab?.load(root) }
-                    },
-                    fitToWidth: { [weak self, weak tab] in
-                        self?.dismiss(animated: true) { if let tab { self?.fitToWidth(tab) } }
+                        self?.dismiss(animated: true) {
+                            guard let self else { return }
+                            // Other tabs of the site take a new agent or Dark Pages at once too.
+                            for other in self.tabManager.tabs where other !== tab { other.applySiteSettings() }
+                            guard let tab else { return }
+                            if !tab.applySiteSettings(), changed {
+                                tab.resetBlockedCount()
+                                tab.reload()
+                            }
+                            self.syncContent()
+                        }
                     }))
         case .nextTab:
             tabManager.selectNext(offset: 1)
@@ -1685,6 +1702,26 @@ final class BrowserViewController: UIViewController {
         case .phoneRemote:
             PhoneRemote.shared.present(from: self)
         }
+    }
+
+    /// Dark in the menu: remembered for the page's site (This Site > Dark Pages), or, in a private
+    /// tab or on a page with no site, Dark Pages in Settings as before, since a private tab
+    /// writes nothing per site. Going back to what the site would get anyway forgets the choice.
+    private func toggleDarkPages(in tab: BrowserTab) {
+        guard !tab.isPrivate, let site = BlockingOffSites.site(of: tab.url) else {
+            settings.darkPages.toggle()
+            toast.show(settings.darkPages ? String(localized: "Dark Pages On") : String(localized: "Dark Pages Off"))
+            return
+        }
+        let on = !settings.isDarkPages(for: tab.url)
+        let fallback = settings.sitePreferences.resolved(for: tab.url, skipping: site).isDark(
+            settings: settings.darkPages)
+        var preferences = settings.sitePreferences.preferences(forSite: site)
+        preferences.dark = on == fallback ? nil : on
+        settings.setSitePreferences(preferences)
+        for other in tabManager.tabs { other.applyDarkPages(settings.isDarkPages(for: other.url)) }
+        toast.show(
+            on ? String(localized: "Dark Pages On for \(site)") : String(localized: "Dark Pages Off for \(site)"))
     }
 
     /// This Site > Fit to Width: zooms the page so its content fills the screen's width
@@ -1706,6 +1743,7 @@ final class BrowserViewController: UIViewController {
     private func clearHistory() {
         library.clearHistory()
         settings.clearSiteZooms()
+        settings.clearSitePreferences()
         ContentBlocker.clearOffSites()
         CookieBanners.clearOffSites()
         TrackingParameterRemoval.clearKeptSites()
@@ -2018,8 +2056,8 @@ final class BrowserViewController: UIViewController {
 
 extension BrowserViewController: BrowserTabDelegate {
     /// A link a private tab opens in a new tab stays private.
-    func tab(_ tab: BrowserTab, requestsNewTabWith url: URL) {
-        tabManager.newTab(url: url, after: tab, isPrivate: tab.isPrivate)
+    func tab(_ tab: BrowserTab, requestsNewTabWith url: URL, inBackground: Bool) {
+        tabManager.newTab(url: url, select: !inBackground, after: tab, isPrivate: tab.isPrivate)
         toast.show(String(localized: "Opened in New Tab"))
     }
 
@@ -2104,6 +2142,14 @@ extension BrowserViewController: BrowserTabDelegate {
 
     func tab(_ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo) {
         Task { await startNativePlayback(of: video, in: tab, frame: frame, trigger: .pageFullScreen) }
+    }
+
+    /// This Site > Pointer Mode: a page of a site with a mode of its own opens in it. Drag mode
+    /// is left alone: something is held.
+    func tabDidOpenSite(_ tab: BrowserTab) {
+        guard tab === currentTab, mode != .drag, let pointer = settings.sitePreferences(for: tab.url).pointer
+        else { return }
+        setMode(pointer == .scroll ? .scroll : .cursor)
     }
 
     func tabMediaDidChange(_ tab: BrowserTab) {

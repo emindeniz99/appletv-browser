@@ -19,4 +19,14 @@ import Testing
             !PopupPolicy.allows(at: click.addingTimeInterval(PopupPolicy.userActivationWindow + 0.1), lastClick: click))
         #expect(!PopupPolicy.allows(at: click.addingTimeInterval(-1), lastClick: click))
     }
+
+    @Test("This Site's Block refuses even a window right after a click; Allow opens one with no click")
+    func siteChoice() {
+        let justAfter = click.addingTimeInterval(0.2)
+        #expect(!PopupPolicy.allows(at: justAfter, lastClick: click, site: .block))
+        #expect(PopupPolicy.allows(at: click, lastClick: nil, site: .allow))
+        // Default keeps the click rule.
+        #expect(PopupPolicy.allows(at: justAfter, lastClick: click, site: nil))
+        #expect(!PopupPolicy.allows(at: click, lastClick: nil, site: nil))
+    }
 }

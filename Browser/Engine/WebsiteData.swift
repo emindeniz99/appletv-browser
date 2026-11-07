@@ -18,6 +18,7 @@
 //  non-persistent data store"), rewritten here in Swift.
 //
 
+import BrowserCore
 import Foundation
 
 enum WebsiteData {
@@ -84,6 +85,33 @@ enum WebsiteData {
         await withCheckedContinuation { continuation in
             store.removeData(ofTypes: storeClass.allWebsiteDataTypes(), modifiedSince: .distantPast) {
                 continuation.resume()
+            }
+        }
+    }
+
+    /// This Site > Clear Site Data: removes every kind of data (cookies, caches, local storage,
+    /// IndexedDB, service workers) that WebKit keeps for `site`, its parent domain and its
+    /// subdomains (`SiteDataMatch`), from the persistent store, or from the private store for a
+    /// private tab, never the other. Returns how many of WebKit's records went; nil when this
+    /// WebKit cannot list them or there is no such store.
+    static func clear(site: String, isPrivate: Bool) async -> Int? {
+        guard WebKitRuntime.canClearSiteData, let storeClass = WebKitRuntime.websiteDataStore,
+            let store = isPrivate ? privateStore : persistentStore,
+            let records = (store as AnyObject) as? WebKitWebsiteDataRecords
+        else { return nil }
+        let types = storeClass.allWebsiteDataTypes()
+        return await withCheckedContinuation { continuation in
+            records.fetchDataRecords(ofTypes: types) { all in
+                let matching = all.filter { record in
+                    guard let record = record as? WebKitWebsiteDataRecord else { return false }
+                    return SiteDataMatch.matches(displayName: record.displayName, site: site)
+                }
+                guard !matching.isEmpty else {
+                    continuation.resume(returning: 0)
+                    return
+                }
+                let count = matching.count
+                records.removeData(ofTypes: types, for: matching) { continuation.resume(returning: count) }
             }
         }
     }

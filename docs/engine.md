@@ -355,8 +355,8 @@ double click: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch
 
 - Header: the page's title, its site, a lock for https, the blocked count
   (the switch for blocking on this site, where that applies), This Site
-  (Go to, which opens the site's front page, dimmed on the front page
-  itself, then the per-site switches) and the context slot at the right. The slot shows Send Enter when a text field is
+  (everything that can differ per site, see [This Site](#this-site)) and
+  the context slot at the right. The slot shows Send Enter when a text field is
   active in the page (the field Send Enter would use), else Play Video when
   the page has a video or a captured stream, else nothing; it keeps its size
   when empty and fills in when the page answers (`MenuContext`).
@@ -374,7 +374,8 @@ double click: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch
   swipes moved neither focus nor anything else in the Tabs grid (left or
   up), so they say nothing about a thumb; it needs the owner's remote.
 - GO: Back, Forward, Reload (Stop while loading), Home, Top, Bottom.
-- PAGE: Find, Reader, Dark, Mobile (iPad or iPhone agent on, Desktop off),
+- PAGE: Find, Reader, Dark (remembered for the page's site, see
+  [This Site](#this-site)), Mobile (iPad or iPhone agent on, Desktop off),
   Zoom Out, the zoom level (resets to 100%), Zoom In, Scroll Mode.
 - LIBRARY: Favorite, Bookmarks, History, Private Tab, QR Code, Phone Remote,
   Settings, Help (the remote's controls). Phone Remote says it is coming
@@ -394,6 +395,97 @@ takes the move command, not the row, so the focused row hands the Form
 its stepper (after Nebula's adjustable menu rows). In the simulator, Right
 on Search Engine chose Bing and Left went back, and moving down from On
 Launch through Page Margins to Default Page Zoom, Right set 110%.
+
+### This Site
+
+This Site in the menu's header holds everything that can differ for one
+site, as Safari's Website Settings does (owner, 2026-11-07), in three
+sections. A site is the host without `www.` and covers its subdomains, as
+the per-site switches always have; a subdomain's own choice wins over its
+site's, field by field. Default follows Settings, or a parent site's own
+choice, and the row names what that is ("Default (Off)"). Choice rows step
+with Left and Right like Settings' (`ChoiceStep`); Select opens the list.
+Every control has an identifier (`site.zoom`, `site.requestAs`, …). A
+choice is written at once; the page reloads when the panel closes if one
+needs it, and every open tab takes a new agent or Dark Pages then.
+
+- **Page.** Go to and Fit to Width as before. Page Zoom: Default or a zoom
+  from 50% to 300%, written to the per-site zoom list (exact host, as Zoom
+  In and Out write it) and applied to the page at once. Request As:
+  Default, Apple TV, iPhone, iPad or Desktop. A site's choice beats
+  Settings and the built-in exceptions (`SitePreferences.userAgent`), so
+  YouTube can be asked for its desktop page. Dark Pages: Default, On or
+  Off. The menu's Dark button now sets this for the page's site and goes
+  back to Default when it lands on what the site would get anyway; in a
+  private tab, or on a page with no site, it still switches Settings' Dark
+  Pages. Pointer Mode: Default (unchanged), Cursor or Scroll, the mode the
+  pointer switches to when the tab commits a page of another site
+  (`tabDidOpenSite`); Drag mode is left alone.
+- **Content.** Hide an Element and Show Hidden Elements Again (dimmed with
+  none), Block Ads and Trackers (the same list as the header's switch),
+  Answer Cookie Banners, Remove Tracking Parameters, then:
+  - Autoplay: Allow or Block. There is no Settings value: the browser has
+    always let media start by itself (`mediaTypesRequiringUserActionForPlayback`
+    is 0), so Default and Allow are the same and the row offers Allow.
+    WebKit's own switch is per configuration, fixed when the web view is
+    made, and the browser's clicks are synthetic, so WebKit would refuse
+    the user's clicks on a play button too. Block works in the app instead:
+    the media state script already reports every element's `play` event
+    from every frame, and a `play` with no click into the page and no
+    media command (Now Playing, the native player's return) in the last
+    3 s is paused at once in its frame (`AutoplayGuard`). The page may
+    sound for a moment first. On `/audio?autoplay=1` in the simulator the
+    page's `audio=playing` reports stopped with Block and came every 2 s
+    without.
+  - Pop-ups: Default (a window only right after a click, `PopupPolicy`),
+    Block (no window, not even after a click: for sites that open an ad on
+    every click) or Allow (windows without a click too). Allowed windows
+    that came without a click open in background tabs: shown at once, each
+    loaded and opened more, and `/popups` reached 221 tabs in 7 s in the
+    simulator; in the background a tab makes no web view until it is
+    shown, and the same page made 8 tabs in 10 s. AdGuard Popup Blocker
+    keeps its own switch (Settings > Userscripts).
+  - JavaScript: On or Off, through `WKWebpagePreferences.allowsContentJavaScript`
+    for each navigation (`webView:decidePolicyForNavigationAction:preferences:decisionHandler:`,
+    which WebKit calls instead of the plain one when the delegate has it;
+    a subframe follows the page it is in). The app's own scripts still run:
+    with it off, `/storage` sent no report while a page-world probe read
+    the bootstrap's flag. `WKWebpagePreferences` is in the bridge check;
+    without it the row is dimmed.
+- **Data.** Clear Site Data asks first, then removes every data type of
+  WebKit's records for the site, its parent domain and its subdomains
+  (`fetchDataRecordsOfTypes:` and `removeDataOfTypes:forDataRecords:`;
+  WebKit names a record by its registrable domain, so clearing
+  news.example.com clears example.com's records too). A normal tab clears
+  the persistent store and schedules a cookie backup, so the Keychain copy
+  forgets the site too; a private tab clears only the private store. In
+  the simulator `/storage` read both values empty after it. Reset This
+  Site asks first, then removes every choice that applies to the site,
+  parent sites' included, from every list (`WebsiteSettings.reset`).
+
+Over a private tab the choices show but are dimmed, and Reset too, since a
+private tab writes nothing per site; Answer Cookie Banners and Remove
+Tracking Parameters stay as they were.
+
+On the Apple TV (tvOS 27.2, 2026-11-07, with the choices passed as a
+launch argument so nothing was written): JavaScript and Clear Site Data
+were enabled, so `WKWebpagePreferences` and the data records passed the
+bridge check; `/storage` arrived with the iPhone agent and sent no report
+with JavaScript off; Clear Site Data took the test site's session cookie
+(the reload after Menu carried none); and Autoplay > Block paused
+`/audio?autoplay=1` ("Paused media that started by itself" in the
+diagnostics log, no `audio=playing` reports). Whether a click on a page's
+play button still plays with Block is unchecked on the TV: a synthetic
+click does not start that page's `<audio>` there even without Block (see
+[Page media](#page-media)).
+
+Settings > Browsing > Website Settings lists every site with a choice of
+its own in any list (This Site's record, zoom, blocking, cookie banners,
+tracking parameters, site CSS and hidden elements;
+`WebsiteSettingsIndex`), with what each has, and opens the same sections
+without the page (Go to, Fit to Width and Hide an Element dimmed). Long
+press a site for Remove. Open tabs take a new agent or Dark Pages when
+Settings closes; the rest applies from the next load.
 
 ## Website data
 
