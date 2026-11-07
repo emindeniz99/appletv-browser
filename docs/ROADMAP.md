@@ -462,19 +462,24 @@ Apple TV and pushed before the next starts. Open bugs in
    background page), since WebKit's own WKWebExtension is compiled out of
    tvOS. AdGuard Extra and AdGuard Popup Blocker ship as built-in scripts.
    An element picker hides a chosen element on a site for good.
-4. **More languages** after English and Turkish: German, Spanish, French
+4. **Siri.** App Intents so Siri opens the app with a search or an
+   address ("search for … in Web Browser", "open youtube.com in Web
+   Browser"). App Intents need no App ID; check first how far tvOS 27.2's
+   Siri supports app phrases. The Siri button itself stays the system's:
+   apps never receive it, and it dictates into any open text field.
+5. **More languages** after English and Turkish: German, Spanish, French
    and others.
-5. **Design pass.** Review every screen against the tvOS guidelines:
+6. **Design pass.** Review every screen against the tvOS guidelines:
    focus states (the start page's search field is too faint), Liquid
    Glass from system components only, motion and spacing.
-6. **Ultrawide output.** On the owner's 3440 x 1440 monitor some sites
+7. **Ultrawide output.** On the owner's 3440 x 1440 monitor some sites
     did not fill the screen and left empty bands at the edges. With the
     TV switched back from the 1080p development format to the monitor's
     native format, find out why (web view and safe-area sizing, overscan,
     the page's viewport width, the native player's video gravity) and make
     pages and video use the whole width. Screenshots crop on that format,
     so compare against what the owner sees.
-7. **Comparison.** An agent compares the app with every other
+8. **Comparison.** An agent compares the app with every other
     implementation in [`SOURCES.md`](SOURCES.md) (strengths, gaps, new
     repositories and commits), and the owner picks the next round from it.
 
