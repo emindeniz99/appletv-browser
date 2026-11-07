@@ -12,6 +12,8 @@ protocol BrowserTabDelegate: AnyObject {
     /// The page asked for a window without a click from the user, and got none.
     func tabDidBlockPopup(_ tab: BrowserTab)
     func tabDidUpdate(_ tab: BrowserTab)
+    /// The page on screen changed by itself (its DOM, or a scroll), in a burst that has ended.
+    func tabPageDidChange(_ tab: BrowserTab)
     /// Whether `tab` is the one on screen.
     func tabIsShown(_ tab: BrowserTab) -> Bool
     /// A frame of the page called `alert`, `confirm` or `prompt`. Reply to `answer`, or let it go.
@@ -559,6 +561,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                 scheme == "http" || scheme == "https"
             else { return }
             self.webView(webView, requestsNewTabWith: target)
+        case "changed":
+            delegate?.tabPageDidChange(self)
         default:
             break
         }

@@ -40,6 +40,15 @@ enum PageScripts {
               send('open', a.href);
             }
           }, true);
+          // The page changed under the pointer (its DOM, or a scroll anywhere in it): one 'changed'
+          // message per burst, so the browser checks the hover state again.
+          var changed = (\#(PageFunctions.changeNotifier))(function() { send('changed', ''); }, setTimeout,
+            clearTimeout, Date.now, 300, 1000);
+          try {
+            new MutationObserver(changed).observe(document, {childList: true, subtree: true, attributes: true,
+              attributeFilter: ['class', 'style', 'hidden', 'disabled', 'href']});
+          } catch (err) {}
+          document.addEventListener('scroll', changed, true);
           function addStyle() {
             var style = document.createElement('style');
             style.textContent = '.__wb-focus{outline:4px solid rgba(10,132,255,.9)!important;outline-offset:2px!important;border-radius:4px}';

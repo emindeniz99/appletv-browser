@@ -213,3 +213,52 @@ func runPointerScript(_ script: String) throws -> JSValue {
         #expect(try boxes(setup) == "110,94,190,134")
     }
 }
+
+/// The hover state used to refresh only after the pointer moved, so a menu that opened under a
+/// resting pointer, or a page that scrolled itself, left the pointer showing the old state. The
+/// page now reports changes, but a burst of mutations must cost one report, and a page that
+/// changes all the time must still report now and then.
+@Suite struct ChangeNotifierTests {
+    /// Runs `calls` (times in ms at which the page changed) through the notifier with a fake
+    /// clock, and returns the times at which it sent.
+    private func sends(_ calls: [Int], until end: Int = 5_000) throws -> [Int] {
+        let script = """
+            (function(){
+              var clock = 0, timers = [], sent = [];
+              function setTimer(f, ms) { var t = {at: clock + ms, f: f, live: true}; timers.push(t); return t; }
+              function clearTimer(t) { t.live = false; }
+              var changed = (\(PageFunctions.changeNotifier))(function() { sent.push(clock); }, setTimer, clearTimer,
+                function() { return clock; }, 300, 1000);
+              var calls = \(calls);
+              for (clock = 0; clock <= \(end); clock++) {
+                while (calls.length && calls[0] === clock) { calls.shift(); changed(); }
+                for (var i = 0; i < timers.length; i++) {
+                  var t = timers[i];
+                  if (t.live && t.at <= clock) { t.live = false; t.f(); }
+                }
+              }
+              return sent.join(',');
+            })()
+            """
+        let text = try runPointerScript(script).toString() ?? ""
+        return text.isEmpty ? [] : text.split(separator: ",").compactMap { Int($0) }
+    }
+
+    @Test("A burst of changes sends once, after the page goes quiet")
+    func burstSendsOnce() throws {
+        #expect(try sends([0, 10, 20, 50, 120]) == [420])
+    }
+
+    @Test("A page that keeps changing still sends about once a second")
+    func continuousChangesStillSend() throws {
+        let everyFrame = Array(stride(from: 0, through: 2_500, by: 16))
+        let sent = try sends(everyFrame)
+        #expect(sent.count >= 2 && sent.count <= 3)
+        #expect(sent.first == 1_000)
+    }
+
+    @Test("No change, no report")
+    func quietPage() throws {
+        #expect(try sends([]) == [])
+    }
+}

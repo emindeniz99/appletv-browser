@@ -354,6 +354,8 @@ final class BrowserViewController: UIViewController {
                 subview.removeFromSuperview()
             }
             lastHUDKey = ""
+            // Another page is under the pointer now.
+            hoverNeedsCheck = true
             // Moving between two start pages keeps the host; give it the new tab's look.
             startPageHost?.rootView = makeStartPage(for: tab)
             // A new root view can drop the focused button with it; check once SwiftUI is done.
@@ -723,6 +725,9 @@ final class BrowserViewController: UIViewController {
                 withDuration: 0.35, delay: 0, options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState]
             ) {
                 scrollView.contentOffset = target
+            } completion: { [weak self] _ in
+                // The page has come to rest under the pointer.
+                self?.hoverNeedsCheck = true
             }
         } else {
             scrollView.contentOffset = target
@@ -1420,6 +1425,12 @@ extension BrowserViewController: BrowserTabDelegate {
         // The page under the pointer may have changed, so refresh its hover state.
         hoverNeedsCheck = true
         syncContent()
+    }
+
+    /// The page changed under a pointer that may not have moved: check what it is over again.
+    func tabPageDidChange(_ tab: BrowserTab) {
+        guard tab === currentTab else { return }
+        hoverNeedsCheck = true
     }
 
     func tab(_ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo) {

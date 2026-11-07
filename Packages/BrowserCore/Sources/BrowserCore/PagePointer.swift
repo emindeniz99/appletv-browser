@@ -95,4 +95,21 @@ extension PageFunctions {
           return out;
         }
         """
+
+    /// `function(send, setTimer, clearTimer, now, quiet, most) -> function()`: a notifier for
+    /// page changes. Each call (a DOM mutation, a scroll) restarts a `quiet`-millisecond wait,
+    /// and `send` runs when the wait ends, so a burst of changes sends once. A page that never
+    /// goes quiet still sends at most `most` milliseconds after the burst began. The browser then
+    /// checks the hover state again under a pointer that has not moved.
+    public static let changeNotifier = """
+        function(send, setTimer, clearTimer, now, quiet, most) {
+          var timer = null, first = 0;
+          return function() {
+            var t = now();
+            if (timer === null) { first = t; } else { clearTimer(timer); }
+            var wait = Math.max(0, Math.min(quiet, first + most - t));
+            timer = setTimer(function() { timer = null; send(); }, wait);
+          };
+        }
+        """
 }

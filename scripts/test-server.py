@@ -83,6 +83,7 @@ def index(handler, query):
             ("/find", "Find on Page: fixed text"),
             ("/next?to=/find", "A page that moves on by itself (session saving)"),
             ("/late-title", "A page that sets its title two seconds after it loaded (history titles)"),
+            ("/late-button", "A button that appears under the resting pointer 3 s after the load (hover refresh)"),
             ("/frames", "A field and a button in a same-origin frame, and a button in a shadow root"),
         ]
     )
@@ -147,6 +148,20 @@ def frame_inner(handler, query):
         "<script>document.getElementById('b').onclick = function() { fetch('/beacon?frame=click'); };"
         "document.getElementById('f').addEventListener('change', function(e) {"
         "fetch('/beacon?frame=input&v=' + encodeURIComponent(e.target.value)); });</script></body></html>"
+    )
+
+
+@route("/late-button")
+def late_button(handler, query):
+    # A button appears in the middle of the screen, where the pointer starts, 3 s after the load.
+    # The pointer is not moved, so only a hover check after a page change can light it up.
+    return page(
+        "A button that appears late",
+        "<p>Expect: after 3 seconds a button appears under the resting pointer, and the pointer "
+        "shows it is over something clickable without moving.</p>"
+        "<script>setTimeout(function() { var b = document.createElement('button'); b.textContent = 'Late button';"
+        "b.style.cssText = 'position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); font-size:40px; "
+        "padding:40px 80px'; document.body.appendChild(b); }, 3000);</script>",
     )
 
 
