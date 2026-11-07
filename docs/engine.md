@@ -508,6 +508,35 @@ without the page (Go to, Fit to Width and Hide an Element dimmed). Long
 press a site for Remove. Open tabs take a new agent or Dark Pages when
 Settings closes; the rest applies from the next load.
 
+### Favourite icons
+
+A favourite's tile on the start page and in Bookmarks shows its site's
+large icon, the one the site draws for home screens, instead of a favicon
+on white (`FavoriteIconStore`, `WebAppManifest` in BrowserCore). When a
+normal tab finishes loading a page on the origin of a bookmark, once per
+site and launch, or when the page is made a favourite, a page script reads
+the page's `<link rel="manifest">` and the declared icons (no private API:
+WebKit's `_getApplicationManifestWithCompletionHandler:` would also do it).
+The app fetches the manifest itself, through the site icons' session (no
+cookies), and only from the page's own origin, at most 64 KB; an in-page
+`fetch` would run into the page's `connect-src` policy. The icon is the
+manifest's best square one of at least 192 pixels ("any" before
+"maskable"), else the page's Apple touch icon, else another raster icon of
+at least 120; SVG and monochrome icons are skipped. Within each kind the
+smallest at or above 256 pixels wins, since that is what is kept. It is
+fetched through FaviconStore's path, redrawn at most 256 pixels square and
+stored in `Caches/FavoriteIcons` under its hash. Every bookmark on that
+origin keeps the file name, the manifest's `theme_color` (drawn behind an
+icon with transparent parts) and its short name (else its name), which the
+tile shows instead of the page title; budget and sizes in
+[`storage.md`](storage.md#userdefaults-budget). Nothing changes when the
+site has neither a manifest icon nor a touch icon. A private tab never
+reads or fetches any of it. In the simulator, favouriting `/manifest`
+fetched the manifest and its 512-pixel "any" icon (not the 192 maskable
+one, the 48 one, the SVG or the 180 touch icon) and the start page showed
+the green icon full size, named "WB Test". WebKit fetched the manifest on
+its own as well, with the page's referrer.
+
 ## Website data
 
 Normal tabs share one persistent store, `WebsiteData.persistentStore`. On

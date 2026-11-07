@@ -129,8 +129,8 @@ struct StartPageView: View {
             LazyVGrid(columns: favoriteColumns, alignment: .leading, spacing: 50) {
                 ForEach(library.favorites) { favorite in
                     SiteTile(
-                        title: favorite.title, url: favorite.url, subtitle: URLResolver.displayHost(favorite.url),
-                        allowsNetwork: !isPrivate
+                        title: favorite.tileTitle, url: favorite.url, subtitle: URLResolver.displayHost(favorite.url),
+                        allowsNetwork: !isPrivate, icon: favorite.icon
                     ) {
                         onOpen(favorite.url)
                     }

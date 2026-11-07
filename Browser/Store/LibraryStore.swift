@@ -18,6 +18,12 @@ struct Bookmark: Codable, Identifiable, Hashable {
     var url: URL
     var isFavorite: Bool
     var dateAdded = Date()
+    /// The site's large icon, colour and short name from its manifest (`FavoriteIconStore`);
+    /// nil until the site is visited in a normal tab, and not written while nil.
+    var icon: FavoriteIcon?
+
+    /// What the tile shows: the site's short name when its manifest gives one, else the title.
+    var tileTitle: String { icon?.name ?? title }
 }
 
 @Observable
@@ -89,6 +95,22 @@ final class LibraryStore {
         guard let index = bookmarks.firstIndex(where: { $0.id == bookmark.id }) else { return }
         bookmarks[index].isFavorite.toggle()
         scheduleSave()
+    }
+
+    /// Gives `icon` to every bookmark on `page`'s origin (`FavoriteIcon.applies`). Returns false
+    /// when none changed for lack of room: the bookmarks would leave their share of the defaults
+    /// budget, and an icon never pushes out a bookmark.
+    @discardableResult
+    func setIcon(_ icon: FavoriteIcon, forPage page: URL) -> Bool {
+        var changed = bookmarks
+        for index in changed.indices where FavoriteIcon.applies(to: changed[index].url, page: page) {
+            changed[index].icon = icon
+        }
+        guard changed != bookmarks else { return true }
+        guard DefaultsBudget.fits(changed, in: DefaultsBudget.bookmarks) else { return false }
+        bookmarks = changed
+        scheduleSave()
+        return true
     }
 
     func remove(_ bookmark: Bookmark) {
@@ -172,6 +194,8 @@ final class LibraryStore {
         // and none the user saved is ever dropped, even from a list an older build let grow.
         // History is saved by the store as it changes.
         if let data = try? JSONEncoder().encode(bookmarks) { defaults.set(data, forKey: Keys.bookmarks) }
+        // Icon files of removed favourites, or replaced icons, go with them.
+        FavoriteIconStore.shared.prune(keeping: Set(bookmarks.compactMap(\.icon?.file)))
         // Siri listens for favourites' names (`FavoriteEntity`) and must learn changed ones.
         BrowserShortcuts.updateAppShortcutParameters()
     }

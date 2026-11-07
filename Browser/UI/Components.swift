@@ -73,14 +73,18 @@ extension SiteColor {
 }
 
 /// A site's icon (from FaviconStore) on white, over a coloured monogram that shows until the
-/// icon arrives or when the site has none.
+/// icon arrives or when the site has none. A favourite with its site's large icon
+/// (`FavoriteIcon`) shows that instead, filling the tile, on the site's colour.
 struct FaviconView: View {
     let url: URL
     var size: CGFloat = 96
     /// False for private tabs: only an icon already in the cache is shown.
     var allowsNetwork = true
+    /// A favourite's large icon; its file may be gone from Caches, and then the favicon shows.
+    var favoriteIcon: FavoriteIcon? = nil
 
     @State private var icon: UIImage?
+    @State private var largeIcon: UIImage?
 
     private var host: String { URLResolver.displayHost(url) }
 
@@ -91,7 +95,15 @@ struct FaviconView: View {
             Text(String(host.first ?? "W").uppercased())
                 .font(.system(size: size * 0.48, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
-            if let icon {
+            if let largeIcon {
+                // Drawn for a home screen: edge to edge, on the site's colour where it has
+                // transparent parts.
+                ZStack {
+                    RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+                        .fill(favoriteIcon?.color.flatMap(SiteColor.init(hex:))?.color ?? .white)
+                    Image(uiImage: largeIcon).resizable().interpolation(.high).scaledToFit()
+                }
+            } else if let icon {
                 ZStack {
                     RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).fill(.white)
                     Image(uiImage: icon).resizable().interpolation(.high).scaledToFit().padding(size * 0.18)
@@ -102,7 +114,9 @@ struct FaviconView: View {
         .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
         // Always shown next to the site's name, so VoiceOver skips the icon and its monogram.
         .accessibilityHidden(true)
-        .task(id: url) {
+        .task(id: "\(url.absoluteString)|\(favoriteIcon?.file ?? "")") {
+            largeIcon = favoriteIcon.flatMap { FavoriteIconStore.shared.image(file: $0.file) }
+            guard largeIcon == nil else { return }
             icon = FaviconStore.shared.cachedImage(for: url)
             if icon == nil { icon = await FaviconStore.shared.image(for: url, allowsNetwork: allowsNetwork) }
         }
@@ -117,12 +131,14 @@ struct SiteTile: View {
     var subtitle: String? = nil
     var badge: String? = nil
     var allowsNetwork = true
+    /// A favourite's large icon from its site's manifest.
+    var icon: FavoriteIcon? = nil
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             VStack(spacing: 18) {
-                FaviconView(url: url, size: 110, allowsNetwork: allowsNetwork)
+                FaviconView(url: url, size: 110, allowsNetwork: allowsNetwork, favoriteIcon: icon)
                     .overlay(alignment: .topTrailing) {
                         if let badge {
                             Image(systemName: badge)

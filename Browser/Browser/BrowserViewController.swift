@@ -1582,7 +1582,9 @@ final class BrowserViewController: UIViewController {
         case .toggleBookmark:
             guard let url = tab.url else { return }
             switch library.toggleBookmark(title: tab.displayTitle, url: url) {
-            case .added: toast.show(String(localized: "★ Added to Favorites"))
+            case .added:
+                toast.show(String(localized: "★ Added to Favorites"))
+                tab.pageBecameFavorite()
             case .removed: toast.show(String(localized: "Removed from Favorites"))
             case .full: toast.show(String(localized: "Favorites are full. Remove one to add another."), duration: 3)
             }
