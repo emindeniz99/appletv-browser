@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<title>TV Remote</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <span id="dot" class="dot"></span>
+  <span id="status" data-t="connecting">Connecting…</span>
+</header>
+
+<main>
+  <section id="unpaired" class="panel" hidden>
+    <h1 data-t="unpairedTitle">Not paired</h1>
+    <p data-t="unpairedText">On the TV, open the menu, choose Phone Remote, and scan the code with your phone's camera.</p>
+  </section>
+
+  <section id="pad" class="panel active">
+    <div id="media" class="card" hidden>
+      <div class="row"><strong id="mediaTitle"></strong><span id="mediaWhere" class="muted"></span></div>
+      <input id="mediaSeek" type="range" min="0" max="1" step="0.1" value="0" aria-label="Position">
+      <div class="row"><span id="mediaTime">0:00</span><span id="mediaDuration" class="muted"></span></div>
+      <div class="row buttons">
+        <button type="button" id="mediaBack" aria-label="Back 10 seconds">−10</button>
+        <button type="button" id="mediaToggle" class="primary" aria-label="Play or pause">▶</button>
+        <button type="button" id="mediaForward" aria-label="Forward 10 seconds">+10</button>
+      </div>
+    </div>
+    <div id="surface" class="surface" aria-label="Trackpad">
+      <span id="padHint" data-t="padHint">Drag to move · tap to click · two fingers to scroll</span>
+    </div>
+    <div class="row buttons">
+      <button type="button" id="click" data-t="click">Click</button>
+      <label class="speed"><span data-t="speed">Speed</span> <input id="speed" type="range" min="1" max="5" step="0.5" value="2.5"></label>
+    </div>
+  </section>
+
+  <section id="type" class="panel">
+    <div id="prompt" class="card" hidden>
+      <p><span data-t="tvAsks">The TV asks for</span> <strong id="promptTitle"></strong></p>
+      <input id="promptText" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <div class="row buttons">
+        <button type="button" id="promptFill" data-t="fill">Fill</button>
+        <button type="button" id="promptGo" class="primary" data-t="go">Fill and Go</button>
+      </div>
+    </div>
+    <div class="card">
+      <input id="openText" type="url" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off"
+             spellcheck="false" data-t-placeholder="openPlaceholder" placeholder="Address or search">
+      <div class="row buttons">
+        <button type="button" id="openHere" class="primary" data-t="open">Open</button>
+        <button type="button" id="openTab" data-t="openNewTab">Open in New Tab</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="tabs" class="panel">
+    <ul id="tabList" class="list"></ul>
+    <button type="button" id="newTab" data-t="newTab">New Tab</button>
+  </section>
+
+  <section id="favorites" class="panel">
+    <ul id="favList" class="list"></ul>
+  </section>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<nav id="bar">
+  <button type="button" data-section="pad" class="active" data-t="trackpad">Trackpad</button>
+  <button type="button" data-section="type" data-t="typeTab">Type</button>
+  <button type="button" data-section="tabs" data-t="tabsTab">Tabs</button>
+  <button type="button" data-section="favorites" data-t="favoritesTab">Favorites</button>
+</nav>
+
+<script src="nacl.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

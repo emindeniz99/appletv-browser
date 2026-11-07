@@ -47,6 +47,8 @@ final class BrowserSettings {
     var defaultZoom: Double { didSet { defaults.set(defaultZoom, forKey: Keys.defaultZoom) } }
     var showHints: Bool { didSet { defaults.set(showHints, forKey: Keys.showHints) } }
     var darkPages: Bool { didSet { defaults.set(darkPages, forKey: Keys.darkPages) } }
+    /// The phone remote's server runs only while this is on and the app is in front (PhoneRemote).
+    var phoneRemote: Bool { didSet { defaults.set(phoneRemote, forKey: Keys.phoneRemote) } }
     /// Answer Cookie Banners: autoconsent rejects consent pop-ups (`CookieBanners`), from the
     /// next page on. A site can be switched off on its own.
     var answerCookieBanners: Bool {
@@ -81,6 +83,7 @@ final class BrowserSettings {
         static let defaultZoom = "settings.defaultZoom"
         static let showHints = "settings.showHints"
         static let darkPages = "settings.darkPages"
+        static let phoneRemote = "settings.phoneRemote"
         static let answerCookieBanners = "settings.answerCookieBanners"
         /// The iCloud bookmark sync switch, which is gone; deleted at launch.
         static let removedICloudSync = "settings.iCloudSync"
@@ -109,6 +112,7 @@ final class BrowserSettings {
             Keys.defaultZoom: 1.0,
             Keys.showHints: true,
             Keys.darkPages: false,
+            Keys.phoneRemote: false,
             Keys.answerCookieBanners: true,
         ])
         searchEngine = SearchEngine(rawValue: defaults.string(forKey: Keys.searchEngine) ?? "") ?? .default
@@ -130,6 +134,7 @@ final class BrowserSettings {
         defaultZoom = defaults.double(forKey: Keys.defaultZoom)
         showHints = defaults.bool(forKey: Keys.showHints)
         darkPages = defaults.bool(forKey: Keys.darkPages)
+        phoneRemote = defaults.bool(forKey: Keys.phoneRemote)
         answerCookieBanners = defaults.bool(forKey: Keys.answerCookieBanners)
         defaults.removeObject(forKey: Keys.removedICloudSync)
         if let data = defaults.data(forKey: Keys.siteZooms),

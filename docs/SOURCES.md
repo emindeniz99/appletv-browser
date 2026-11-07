@@ -23,6 +23,8 @@ file notes its source path and commit in a header comment.
 | [AdguardTeam/Scriptlets](https://github.com/AdguardTeam/Scriptlets) | GPL-3.0 | `scriptlets.corelibs.json` from the npm package `@adguard/scriptlets` 2.5.1, unchanged, in [`Browser/Resources/AdGuard`](../Browser/Resources/AdGuard/README.md): the scriptlets the lists' advanced rules call, injected per page. `google-ima3-dai` is left out. |
 | [AdguardTeam/ExtendedCss](https://github.com/AdguardTeam/ExtendedCss) | GPL-3.0 | `extended-css.min.js` from the npm package `@adguard/extended-css` 2.3.0, unchanged, same folder: the lists' extended CSS selectors. |
 | [duckduckgo/autoconsent](https://github.com/duckduckgo/autoconsent) | MPL-2.0 | `dist/autoconsent.playwright.js` and `rules/compact-rules.json` from the npm package `@duckduckgo/autoconsent` 17.2.0, unchanged, in [`Browser/Resources/Autoconsent`](../Browser/Resources/Autoconsent/README.md): Answer Cookie Banners. `CookieBannerRules` (BrowserCore) is a Swift port of its `filterCompactRules`. |
+| [dchest/tweetnacl-js](https://github.com/dchest/tweetnacl-js) | Unlicense (public domain) | **Vendored** for the phone remote's page: `nacl.js` of the npm release 1.0.3 (git `5bf1ff5`), unmodified, in `Packages/BrowserCore/Sources/BrowserRemote/Panel/`. The tarball matched the registry's `sha512-6rt+RN7aOi1nGMyC4Xa5DdYiukl2UWCbcJft7YhxReBGQD7OAM8Pbxw6YMo4r2diNEA8FEmu32YOn9rhaiE5yw==`; the file's SHA-256 is `2555523ab79e980c7aec94aaf6c80e3c120fba04e9c4a95ab9faa7878602380e` (`RemoteServerTests` checks its size). Read on 2026-11-07: the Salsa20 core, the stream, Poly1305, secretbox, SHA-512, the high-level wrappers and the PRNG hookup (`crypto.getRandomValues`); no network, `eval` or DOM access. Audited by Cure53 in 2017. [`remote.md`](remote.md#crypto-choice) says why this and not ChaCha20-Poly1305. |
+| [TweetNaCl](https://tweetnacl.cr.yp.to) 20140427 | public domain | `crypto_secretbox` ported to Swift (`BrowserRemote/SecretBox.swift`), checked against NaCl's test vector and boxes from the vendored `nacl.js`. |
 
 ## Filter lists
 
@@ -83,6 +85,7 @@ we last read through; anything between the two is unread.
 | AdguardTeam/ExtendedCss | npm `@adguard/extended-css` | 2.3.0 (2026-10-15) | 2.3.0, the bundle for network calls and `eval` (audit above) |
 | duckduckgo/autoconsent | npm `@duckduckgo/autoconsent` | 18.1.0 (2026-11-07; a release most days) | 17.2.0 (2026-10-31), the bundle and the 93 snippets for network calls and `eval`. To move: the steps in [`Browser/Resources/Autoconsent/README.md`](../Browser/Resources/Autoconsent/README.md). |
 | ClearURLs/rules | master | `c080ff4` (2026-11-03) | `c080ff4`, data only |
+| dchest/tweetnacl-js | master | `5bf1ff5` (npm 1.0.3, the latest release) | 1.0.3's `nacl.js`, the parts the panel uses (above). To move: replace the file from the npm tarball after checking its integrity, read the diff, run `node scripts/remote/vectors.cjs` and the BrowserRemote tests. |
 | uBlockOrigin/uAssets | master | `32e4fa4` (2026-11-07) | lists only, no code |
 
 To see what is new since the commit we read through:

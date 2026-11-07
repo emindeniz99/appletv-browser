@@ -325,9 +325,24 @@ the TV was off for every step.
   - The menu: four rows of at most eight buttons with text labels, no
     sideways scrolling, switches drawn in the accent colour while on,
     a fixed context slot (Play Video, Send Enter), tab thumbnails, glass
-    behind. This Site (from main, merged in) sits in the header. Phone Remote is a hook that says it is coming
-    (`BrowserAction.phoneRemote`).
+    behind. This Site (from main, merged in) sits in the header. Phone Remote opens the phone remote
+    (`BrowserAction.phoneRemote`, merged from `feat/phone-remote`).
   - Not checked on the TV yet.
+- Phone remote (branch `feat/phone-remote`; design and threat
+  model in [`remote.md`](remote.md)). A server on the Network framework,
+  on only while Settings > Phone Remote is on and the app is in front; a QR
+  code with the pairing secret in its fragment; every message sealed with
+  `nacl.secretbox` (tweetnacl-js 1.0.3 in the panel, a Swift port of
+  TweetNaCl's secretbox on the TV, checked against NaCl's vector and boxes
+  from the vendored `nacl.js`). Exact Host, own Origin only, no GET that
+  acts, per-connection challenge and counter against replays, rate limits,
+  Forget Paired Phones. The panel: trackpad (frame-batched moves that keep
+  their fraction, tap, double tap, two-finger scroll), Type box, the TV's
+  text prompt, tabs, favorites, Now Playing. Private tabs and field values
+  are never sent. 46 Swift tests; `scripts/remote/e2e.mjs` passed 26/26 in
+  the simulator and 26/26 on the Apple TV (2026-11-07), and a Mac browser
+  paired over the LAN. tvOS showed its local-network prompt once; inbound
+  connections worked before it was answered ([`remote.md`](remote.md#local-network-access)).
 
 ## Known limits
 
@@ -414,42 +429,26 @@ Apple TV and pushed before the next starts.
    scales text rather than the whole page.
 4. **SponsorBlock.** Skip sponsor segments of YouTube videos in the native
    player, asking the SponsorBlock API by a hash prefix of the video id.
-5. **Phone remote** (design chosen by the owner, 2026-11-07: a web page,
-   no app to install). The TV app runs a small HTTP and WebSocket server
-   (Network framework) only while the user has turned it on and the app is
-   in front. "Phone Remote" in the menu shows a QR code; the phone's
-   camera opens the panel in Safari, served by the TV. The QR code carries
-   a one-time pairing secret in the URL fragment, which never reaches a
-   server log. Every request and the WebSocket carry a token derived from
-   it, and the traffic is encrypted with a small vendored library
-   (tweetnacl), because Safari offers no WebCrypto on a plain-HTTP LAN
-   page. An exact Host check, no GET path that acts, and private tabs and
-   field values are never published. The panel takes Nebula's features
-   and touchpad maths (tap and double-tap timing, two-finger scroll,
-   frame-batched moves that keep their sub-pixel remainder): trackpad,
-   keyboard, send a URL, tabs, favorites and a Now Playing card. Check on
-   the TV whether tvOS asks for local network access. A native iPhone app
-   can come later on the same server.
-6. **Userscripts and a small extension host.** Per-site scripts and CSS run
+5. **Userscripts and a small extension host.** Per-site scripts and CSS run
    at page load or on entering and leaving full screen, added by hand, off
    in private tabs. Then a host for extensions that are mostly content
    scripts (a `chrome.storage` / `chrome.runtime` layer and a hidden
    background page), since WebKit's own WKWebExtension is compiled out of
    tvOS. AdGuard Extra and AdGuard Popup Blocker ship as built-in scripts.
    An element picker hides a chosen element on a site for good.
-7. **More languages** after English and Turkish: German, Spanish, French
+6. **More languages** after English and Turkish: German, Spanish, French
    and others.
-8. **Design pass.** Review every screen against the tvOS guidelines:
+7. **Design pass.** Review every screen against the tvOS guidelines:
    focus states (the start page's search field is too faint), Liquid
    Glass from system components only, motion and spacing.
-9. **Ultrawide output.** On the owner's 3440 x 1440 monitor some sites
+8. **Ultrawide output.** On the owner's 3440 x 1440 monitor some sites
     did not fill the screen and left empty bands at the edges. With the
     TV switched back from the 1080p development format to the monitor's
     native format, find out why (web view and safe-area sizing, overscan,
     the page's viewport width, the native player's video gravity) and make
     pages and video use the whole width. Screenshots crop on that format,
     so compare against what the owner sees.
-10. **Comparison.** An agent compares the app with every other
+9. **Comparison.** An agent compares the app with every other
     implementation in [`SOURCES.md`](SOURCES.md) (strengths, gaps, new
     repositories and commits), and the owner picks the next round from it.
 

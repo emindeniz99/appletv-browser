@@ -17,7 +17,7 @@ public enum DiagnosticsLog {
     public static let maxMessageLength = 400
 
     public enum Category: String, Sendable {
-        case launch, engine, navigation, video, storage, memory, input
+        case launch, engine, navigation, video, storage, memory, input, remote
     }
 
     /// `2026-11-07T03:12:45Z video Native player failed: ...`, one line, ending in a newline.

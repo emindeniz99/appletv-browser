@@ -1,0 +1,96 @@
+//
+//  PhoneRemoteView.swift
+//  Browser
+//
+//  Phone Remote in the menu: turns the remote on or off and, while it runs, shows the QR code
+//  that pairs a phone. The code holds the pairing secret, so only the address without it is
+//  written out under the code.
+//
+
+import BrowserCore
+import SwiftUI
+
+struct PhoneRemoteView: View {
+    let remote: PhoneRemote
+    let dismiss: () -> Void
+
+    var body: some View {
+        PanelContainer(title: "Phone Remote", dismiss: dismiss) {
+            HStack(alignment: .center, spacing: 70) {
+                code
+                VStack(alignment: .leading, spacing: 28) {
+                    if remote.isOn {
+                        Text("Point your phone's camera at the code to use it as a trackpad and keyboard.")
+                            .font(.system(size: 34, weight: .semibold))
+                        if let address = remote.address {
+                            Text(address)
+                                .font(.system(size: 28))
+                                .foregroundStyle(.secondary)
+                        } else if remote.failed {
+                            Text("The remote could not start. Try again later.")
+                                .font(.system(size: 28))
+                                .foregroundStyle(.yellow)
+                        }
+                        Text(
+                            "Anyone who scans this code can control the browser while the app is open. Private tabs are never shown on the phone."
+                        )
+                        .font(.system(size: 24))
+                        .foregroundStyle(.secondary)
+                        if remote.phones > 0 {
+                            Label("\(remote.phones) connected", systemImage: "iphone")
+                                .font(.system(size: 26, weight: .semibold))
+                                .foregroundStyle(.green)
+                        }
+                        HStack(spacing: 30) {
+                            Button("Done", action: dismiss)
+                            Button("Turn Off") { remote.setOn(false) }
+                            Button("Forget Paired Phones", role: .destructive) { remote.forgetPairedPhones() }
+                        }
+                        .font(.system(size: 28, weight: .semibold))
+                    } else {
+                        Text("Use your phone as a trackpad and keyboard for this browser.")
+                            .font(.system(size: 34, weight: .semibold))
+                        Text(
+                            "The Apple TV serves a page to phones on your network while the app is open. Nothing is installed on the phone."
+                        )
+                        .font(.system(size: 26))
+                        .foregroundStyle(.secondary)
+                        HStack(spacing: 30) {
+                            Button("Turn On") { remote.setOn(true) }
+                            Button("Done", action: dismiss)
+                        }
+                        .font(.system(size: 30, weight: .semibold))
+                    }
+                }
+                .frame(maxWidth: 900, alignment: .leading)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 20)
+            Spacer()
+        }
+    }
+
+    @ViewBuilder private var code: some View {
+        if let url = remote.pairingURL, let image = PageQRCode.image(for: url) {
+            let module = max(1, (440 / CGFloat(image.width)).rounded(.down))
+            Image(decorative: image, scale: 1)
+                .interpolation(.none)
+                .resizable()
+                .frame(width: module * CGFloat(image.width), height: module * CGFloat(image.height))
+                // Three more modules of white, which with the generator's own make the quiet zone.
+                .padding(module * 3)
+                .background(.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .accessibilityLabel(Text("Pairing code for the phone remote"))
+        } else {
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(.white.opacity(0.08))
+                .frame(width: 500, height: 500)
+                .overlay {
+                    Image(systemName: "iphone.gen3.radiowaves.left.and.right")
+                        .font(.system(size: 120))
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityHidden(true)
+        }
+    }
+}

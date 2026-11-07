@@ -1,0 +1,153 @@
+//
+//  RemoteState.swift
+//  BrowserRemote
+//
+//  What the TV tells the phone. It is built here from plain descriptions of the tabs, so the
+//  privacy rule lives in one tested place: a private tab is never in it (not its title, address
+//  or existence in the list), nothing about the page on screen is in it while that page is a
+//  private tab's, and a prompt is announced with its label at most, never with what it holds.
+//
+
+import Foundation
+
+public struct RemoteState: Codable, Sendable, Equatable {
+    public struct Page: Codable, Sendable, Equatable {
+        public var title: String
+        public var url: String
+
+        public init(title: String, url: String) {
+            self.title = title
+            self.url = url
+        }
+    }
+
+    public struct Tab: Codable, Sendable, Equatable {
+        public var id: String
+        public var title: String
+        public var url: String
+        public var active: Bool
+    }
+
+    public struct Favorite: Codable, Sendable, Equatable {
+        public var id: String
+        public var title: String
+        public var url: String
+    }
+
+    /// The TV is asking for text. `title` is nil in a private tab.
+    public struct Prompt: Codable, Sendable, Equatable {
+        public var title: String?
+        public var secure: Bool
+
+        public init(title: String?, secure: Bool) {
+            self.title = title
+            self.secure = secure
+        }
+    }
+
+    public struct Media: Codable, Sendable, Equatable {
+        /// Nil in a private tab.
+        public var title: String?
+        public var playing: Bool
+        /// Seconds when the state was made; the phone moves it on at `rate` while playing.
+        public var time: Double
+        /// Nil for a live stream.
+        public var duration: Double?
+        public var rate: Double
+        /// The native player, or the page's own video.
+        public var native: Bool
+
+        public init(title: String?, playing: Bool, time: Double, duration: Double?, rate: Double, native: Bool) {
+            self.title = title
+            self.playing = playing
+            self.time = time
+            self.duration = duration.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+            self.rate = rate.isFinite ? rate : 1
+            self.native = native
+        }
+    }
+
+    public var page: Page?
+    public var tabs: [Tab]
+    public var favorites: [Favorite]
+    public var prompt: Prompt?
+    public var media: Media?
+
+    /// A tab as the browser knows it.
+    public struct TabInput: Sendable {
+        public var id: UUID
+        public var title: String
+        public var url: URL?
+        public var isPrivate: Bool
+
+        public init(id: UUID, title: String, url: URL?, isPrivate: Bool) {
+            self.id = id
+            self.title = title
+            self.url = url
+            self.isPrivate = isPrivate
+        }
+    }
+
+    /// The state for `tabs`, the one shown being `selected`. `promptTitle` is the open prompt's
+    /// label, if a prompt is open; `media` what plays.
+    public static func make(
+        tabs: [TabInput], selected: UUID?, favorites: [(id: UUID, title: String, url: URL)],
+        prompt: (title: String, secure: Bool)?, media: Media?
+    ) -> RemoteState {
+        let shown = tabs.first { $0.id == selected }
+        let shownIsPrivate = shown?.isPrivate ?? false
+        let page = shown.flatMap { tab -> Page? in
+            guard !tab.isPrivate, let url = tab.url else { return nil }
+            return Page(title: tab.title, url: url.absoluteString)
+        }
+        var media = media
+        if shownIsPrivate { media?.title = nil }
+        return RemoteState(
+            page: page,
+            tabs: tabs.filter { !$0.isPrivate }.map {
+                Tab(id: $0.id.uuidString, title: $0.title, url: $0.url?.absoluteString ?? "", active: $0.id == selected)
+            },
+            favorites: favorites.map { Favorite(id: $0.id.uuidString, title: $0.title, url: $0.url.absoluteString) },
+            prompt: prompt.map { Prompt(title: shownIsPrivate ? nil : $0.title, secure: $0.secure) },
+            media: media)
+    }
+
+    /// The message the server sends: `{"t":"state", ...}`.
+    public var message: [String: any Sendable] {
+        let data = (try? JSONEncoder().encode(self)) ?? Data("{}".utf8)
+        let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        var message: [String: any Sendable] = ["t": "state"]
+        for (key, value) in object { message[key] = Self.sendable(value) }
+        return message
+    }
+
+    private static func sendable(_ value: Any) -> any Sendable {
+        switch value {
+        case let value as String: return value
+        case let value as NSNumber: return value
+        case let value as [Any]: return value.map(sendable)
+        case let value as [String: Any]: return value.mapValues(sendable)
+        default: return NSNull()
+        }
+    }
+}
+
+/// When the phone needs a new playhead. It moves the time on by itself between messages, so the
+/// TV sends one only when that guess would be off: a pause, a seek, a new rate or video.
+public enum MediaClock {
+    /// How far the guess may drift before the TV corrects it.
+    public static let tolerance = 1.0
+
+    public static func needsUpdate(sent: RemoteState.Media?, sentAt: Double, current: RemoteState.Media?, now: Double)
+        -> Bool
+    {
+        guard let sent, let current else { return (sent == nil) != (current == nil) }
+        if sent.playing != current.playing || sent.rate != current.rate || sent.title != current.title
+            || sent.duration != current.duration || sent.native != current.native
+        {
+            return true
+        }
+        let guess = sent.time + (sent.playing ? (now - sentAt) * sent.rate : 0)
+        return abs(guess - current.time) > tolerance
+    }
+}

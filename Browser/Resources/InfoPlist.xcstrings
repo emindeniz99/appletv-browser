@@ -1,0 +1,24 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSLocalNetworkUsageDescription" : {
+      "comment" : "Why the app uses the local network: the phone remote's server (tvOS asks once)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Phone Remote lets a phone on your network control the browser. The Apple TV serves its page only while you have it turned on."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefon Kumandası, ağınızdaki bir telefonun tarayıcıyı kontrol etmesini sağlar. Apple TV bu sayfayı yalnızca siz açtığınızda sunar."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

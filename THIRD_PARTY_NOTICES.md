@@ -47,6 +47,8 @@ would require offering its whole source under the GPL.
 | ClearURLs rules (`data.min.json`) at `c080ff4`, Kevin Röbert and the ClearURLs contributors, <https://gitlab.com/ClearURLs/rules> | `Browser/Resources/ClearURLs` (licence next to it), unchanged | GNU Lesser General Public License v3.0 |
 | PunycodeSwift 3.0.0, Gumob, <https://github.com/gumob/PunycodeSwift> | SwiftPM | MIT |
 | swift-psl 1.1.193, Andrey Meshkov, <https://github.com/ameshkov/swift-psl> | SwiftPM | MIT; its data is the Public Suffix List, Mozilla Public License 2.0 (<https://publicsuffix.org/>) |
+| tweetnacl-js 1.0.3 (`nacl.js`), Dmitry Chestnykh, Devi Mandiri and the TweetNaCl-js contributors, <https://github.com/dchest/tweetnacl-js>; the phone remote serves it to phones | `Packages/BrowserCore/Sources/BrowserRemote/Panel` (licence next to it as `nacl.LICENSE`), unchanged | The Unlicense (public domain) |
+| TweetNaCl 20140427's `crypto_secretbox`, ported to Swift for the phone remote, Daniel J. Bernstein, Bernard van Gastel, Wesley Janssen, Tanja Lange, Peter Schwabe and Sjaak Smetsers, <https://tweetnacl.cr.yp.to> | `Packages/BrowserCore/Sources/BrowserRemote/SecretBox.swift` | Public domain |
 
 ## Build tool
 

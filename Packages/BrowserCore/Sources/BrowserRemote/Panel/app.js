@@ -1,0 +1,477 @@
+'use strict';
+// The phone remote's panel (docs/remote.md). Served by the TV; talks to it over one WebSocket.
+// Every message either way is nacl.secretbox-sealed under a key derived from the pairing secret,
+// which arrives in the URL fragment and never reaches the server. Text from the TV goes through
+// textContent, never innerHTML.
+(function () {
+  var nacl = window.nacl;
+  var SECRET_KEY = 'tvremote.secret';
+  var SPEED_KEY = 'tvremote.speed';
+
+  // ---- Strings -----------------------------------------------------------------------------
+
+  var STRINGS = {
+    en: {
+      connecting: 'Connecting…', connected: 'Connected to the TV', onTV: 'On the TV: ',
+      privateTab: 'The TV shows a private tab', offline: 'Not connected to the TV, retrying…',
+      unpairedTitle: 'Not paired',
+      unpairedText: "On the TV, open the menu, choose Phone Remote, and scan the code with your phone's camera.",
+      forgotten: 'The TV forgot this phone. Scan the code on the TV again.',
+      padHint: 'Drag to move · tap to click · two fingers to scroll', click: 'Click', speed: 'Speed',
+      tvAsks: 'The TV asks for', text: 'text', fill: 'Fill', go: 'Fill and Go',
+      openPlaceholder: 'Address or search', open: 'Open', openNewTab: 'Open in New Tab', newTab: 'New Tab',
+      trackpad: 'Trackpad', typeTab: 'Type', tabsTab: 'Tabs', favoritesTab: 'Favorites',
+      noTabs: 'No tabs', noFavorites: 'No favorites yet', sent: 'Sent', opened: 'Opened on the TV',
+      openedNewTab: 'Opened in a new tab', close: 'Close',
+      inPage: 'In the page', player: 'TV player', live: 'LIVE', video: 'Video',
+      'no-prompt': 'The TV is not asking for text', 'tab-gone': 'That tab is gone',
+      'no-media': 'Nothing is playing on the TV', 'favorite-gone': 'That favorite is gone',
+      busy: 'The TV is busy, try again'
+    },
+    tr: {
+      connecting: 'Bağlanıyor…', connected: 'TV’ye bağlı', onTV: 'TV’de: ',
+      privateTab: 'TV gizli bir sekme gösteriyor', offline: 'TV’ye bağlı değil, yeniden deneniyor…',
+      unpairedTitle: 'Eşleşmedi',
+      unpairedText: 'TV’de menüyü açın, Telefon Kumandası’nı seçin ve kodu telefonunuzun kamerasıyla okutun.',
+      forgotten: 'TV bu telefonu unuttu. TV’deki kodu yeniden okutun.',
+      padHint: 'Taşımak için sürükleyin · tıklamak için dokunun · kaydırmak için iki parmak',
+      click: 'Tıkla', speed: 'Hız',
+      tvAsks: 'TV şunu istiyor:', text: 'metin', fill: 'Doldur', go: 'Doldur ve Git',
+      openPlaceholder: 'Adres veya arama', open: 'Aç', openNewTab: 'Yeni Sekmede Aç', newTab: 'Yeni Sekme',
+      trackpad: 'İzleme Paneli', typeTab: 'Yaz', tabsTab: 'Sekmeler', favoritesTab: 'Favoriler',
+      noTabs: 'Sekme yok', noFavorites: 'Henüz favori yok', sent: 'Gönderildi', opened: 'TV’de açıldı',
+      openedNewTab: 'Yeni sekmede açıldı', close: 'Kapat',
+      inPage: 'Sayfada', player: 'TV oynatıcısı', live: 'CANLI', video: 'Video',
+      'no-prompt': 'TV metin istemiyor', 'tab-gone': 'O sekme artık yok',
+      'no-media': 'TV’de oynatılan bir şey yok', 'favorite-gone': 'O favori artık yok',
+      busy: 'TV meşgul, yeniden deneyin'
+    }
+  };
+  var lang = (navigator.language || 'en').toLowerCase().indexOf('tr') === 0 ? 'tr' : 'en';
+  function t(key) { return STRINGS[lang][key] || STRINGS.en[key] || key; }
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function translatePage() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-t]').forEach(function (node) { node.textContent = t(node.getAttribute('data-t')); });
+    document.querySelectorAll('[data-t-placeholder]').forEach(function (node) {
+      node.placeholder = t(node.getAttribute('data-t-placeholder'));
+    });
+  }
+
+  var toastTimer = null;
+  function toast(text, warn) {
+    var node = $('toast');
+    node.textContent = '';
+    var span = document.createElement('span');
+    span.textContent = text;
+    node.appendChild(span);
+    node.className = 'toast show' + (warn ? ' warn' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { node.className = 'toast'; }, 2200);
+  }
+
+  function status(text, on) {
+    $('status').textContent = text;
+    $('dot').className = on ? 'dot on' : 'dot';
+  }
+
+  // ---- Pairing ------------------------------------------------------------------------------
+
+  function utf8(text) { return new TextEncoder().encode(text); }
+  function concat(a, b) { var out = new Uint8Array(a.length + b.length); out.set(a, 0); out.set(b, a.length); return out; }
+  function base64(bytes) { var s = ''; for (var i = 0; i < bytes.length; i++) { s += String.fromCharCode(bytes[i]); } return btoa(s); }
+  function base64url(bytes) { return base64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function fromBase64url(text) {
+    if (!/^[A-Za-z0-9_-]+$/.test(text)) { return null; }
+    var s = text.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) { s += '='; }
+    try {
+      var raw = atob(s), out = new Uint8Array(raw.length);
+      for (var i = 0; i < raw.length; i++) { out[i] = raw.charCodeAt(i); }
+      return out;
+    } catch (e) { return null; }
+  }
+
+  // The secret from the QR code's fragment, kept for the next visit; the fragment is then removed
+  // from the address bar so it is not shared by accident.
+  function readSecret() {
+    var match = /(?:^#|&)s=([A-Za-z0-9_-]+)/.exec(location.hash);
+    if (match) {
+      var fresh = fromBase64url(match[1]);
+      history.replaceState(null, '', location.pathname);
+      if (fresh && fresh.length === 32) {
+        try { localStorage.setItem(SECRET_KEY, match[1]); } catch (e) {}
+        return fresh;
+      }
+    }
+    var saved = null;
+    try { saved = localStorage.getItem(SECRET_KEY); } catch (e) {}
+    var bytes = saved && fromBase64url(saved);
+    return bytes && bytes.length === 32 ? bytes : null;
+  }
+
+  var secret = readSecret();
+  var key = null, token = null;
+  if (secret) {
+    key = nacl.hash(concat(utf8('tvremote/v1/key'), secret)).subarray(0, 32);
+    token = base64url(nacl.hash(concat(utf8('tvremote/v1/token'), secret)).subarray(0, 18));
+  }
+
+  function forget() {
+    try { localStorage.removeItem(SECRET_KEY); } catch (e) {}
+    secret = key = token = null;
+    showUnpaired(t('forgotten'));
+  }
+
+  function showUnpaired(text) {
+    status(t('unpairedTitle'), false);
+    document.querySelectorAll('.panel').forEach(function (panel) { panel.classList.remove('active'); });
+    $('unpaired').hidden = false;
+    $('unpaired').classList.add('active');
+    if (text) { $('unpaired').querySelector('p').textContent = text; }
+    $('bar').hidden = true;
+  }
+
+  // ---- Connection ---------------------------------------------------------------------------
+  // Reconnects with a jittered backoff (0.5 s doubling to 10 s); a keepalive every 15 s keeps the
+  // TV from closing an idle socket (it closes after 45 s).
+
+  var conn = { ws: null, challenge: null, sent: 0, received: 0, failures: 0, retry: null };
+
+  function connect() {
+    if (conn.ws || !token || document.hidden) { return; }
+    clearTimeout(conn.retry);
+    var ws = new WebSocket('ws://' + location.host + '/ws', ['tvremote.v1', 'tvremote.token.' + token]);
+    ws.binaryType = 'arraybuffer';
+    conn.ws = ws;
+    conn.challenge = null;
+    conn.sent = 0;
+    conn.received = 0;
+    ws.onmessage = function (event) {
+      if (conn.ws !== ws || !(event.data instanceof ArrayBuffer)) { return; }
+      var message = openMessage(new Uint8Array(event.data));
+      // The TV counts its messages too; an old one replayed into this socket is dropped.
+      if (!message || typeof message.n !== 'number' || message.n <= conn.received) { return; }
+      conn.received = message.n;
+      handle(message);
+    };
+    ws.onclose = function (event) {
+      if (conn.ws !== ws) { return; }
+      conn.ws = null;
+      conn.challenge = null;
+      if (event.code === 4401) { forget(); return; }
+      status(t('offline'), false);
+      if (document.hidden || !token) { return; }
+      var delay = Math.min(10000, 500 * Math.pow(2, conn.failures)) * (0.75 + Math.random() * 0.5);
+      conn.failures = Math.min(conn.failures + 1, 6);
+      conn.retry = setTimeout(connect, delay);
+    };
+  }
+
+  function disconnect() {
+    clearTimeout(conn.retry);
+    if (conn.ws) { var ws = conn.ws; conn.ws = null; ws.close(1000); }
+  }
+
+  function openMessage(bytes) {
+    if (bytes.length < 24 + 16) { return null; }
+    var plain = nacl.secretbox.open(bytes.subarray(24), bytes.subarray(0, 24), key);
+    if (!plain) { return null; }
+    try { return JSON.parse(new TextDecoder().decode(plain)); } catch (e) { return null; }
+  }
+
+  function send(message) {
+    if (!conn.ws || conn.ws.readyState !== WebSocket.OPEN || !conn.challenge) { return false; }
+    message.ch = conn.challenge;
+    message.n = ++conn.sent;
+    var nonce = nacl.randomBytes(24);
+    conn.ws.send(concat(nonce, nacl.secretbox(utf8(JSON.stringify(message)), nonce, key)));
+    return true;
+  }
+
+  function handle(message) {
+    switch (message.t) {
+      case 'hello':
+        conn.challenge = message.ch;
+        conn.failures = 0;
+        status(t('connected'), true);
+        break;
+      case 'state':
+        render(message);
+        break;
+      case 'notice':
+        toast(t(message.code), message.warn !== false);
+        break;
+    }
+  }
+
+  // ---- Trackpad -----------------------------------------------------------------------------
+  // One finger moves; a tap (under 200 ms and 10 px) clicks; a second tap within 300 ms is the
+  // second click of a double click; two fingers scroll. Moves add up and go out once per animation
+  // frame as whole points, keeping the fraction for the next frame, so slow moves are not lost.
+
+  var pad = { move: { x: 0, y: 0 }, scroll: { x: 0, y: 0 }, frame: false, gesture: null, lastTap: 0 };
+
+  function speed() { return parseFloat($('speed').value) || 2.5; }
+
+  function queue(kind, dx, dy) {
+    var total = kind === 'm' ? pad.move : pad.scroll;
+    total.x += dx;
+    total.y += dy;
+    if (!pad.frame) { pad.frame = true; requestAnimationFrame(flush); }
+  }
+
+  function emit(kind, total) {
+    var x = Math.trunc(total.x), y = Math.trunc(total.y);
+    if (!x && !y) { return; }
+    total.x -= x;
+    total.y -= y;
+    send({ t: kind, dx: x, dy: y });
+  }
+
+  function flush() {
+    pad.frame = false;
+    emit('m', pad.move);
+    emit('s', pad.scroll);
+  }
+
+  function tap() {
+    flush();
+    var now = Date.now();
+    if (now - pad.lastTap < 300) { pad.lastTap = 0; send({ t: 'd' }); } else { pad.lastTap = now; send({ t: 'c' }); }
+  }
+
+  function center(list) {
+    var x = 0, y = 0;
+    for (var i = 0; i < list.length; i++) { x += list[i].clientX; y += list[i].clientY; }
+    return { x: x / list.length, y: y / list.length };
+  }
+
+  function begin(point, fingers) {
+    pad.gesture = { start: Date.now(), origin: point, last: point, fingers: fingers, moved: false };
+  }
+
+  function track(point, fingers) {
+    var g = pad.gesture;
+    if (!g) { return; }
+    var dx = point.x - g.last.x, dy = point.y - g.last.y;
+    g.last = point;
+    // A finger added or lifted moves the centre; skip that jump.
+    if (fingers !== g.current) { g.current = fingers; g.fingers = Math.max(g.fingers, fingers); return; }
+    if (Math.abs(point.x - g.origin.x) > 10 || Math.abs(point.y - g.origin.y) > 10) { g.moved = true; }
+    if (fingers >= 2) { queue('s', -dx * 2, -dy * 2); } else { queue('m', dx * speed(), dy * speed()); }
+  }
+
+  function end() {
+    var g = pad.gesture;
+    pad.gesture = null;
+    if (g && !g.moved && g.fingers === 1 && Date.now() - g.start < 200) { tap(); }
+  }
+
+  function setupPad() {
+    var surface = $('surface');
+    try { var saved = localStorage.getItem(SPEED_KEY); if (saved) { $('speed').value = saved; } } catch (e) {}
+    $('speed').oninput = function () { try { localStorage.setItem(SPEED_KEY, $('speed').value); } catch (e) {} };
+    $('click').onclick = function () { flush(); send({ t: 'c' }); };
+
+    surface.addEventListener('touchstart', function (event) {
+      event.preventDefault();
+      if (!pad.gesture) { begin(center(event.touches), event.touches.length); pad.gesture.current = event.touches.length; }
+      else { track(center(event.touches), event.touches.length); }
+    }, { passive: false });
+    surface.addEventListener('touchmove', function (event) {
+      event.preventDefault();
+      track(center(event.touches), event.touches.length);
+    }, { passive: false });
+    surface.addEventListener('touchend', function (event) {
+      event.preventDefault();
+      if (event.touches.length === 0) { end(); } else { track(center(event.touches), event.touches.length); }
+    }, { passive: false });
+    surface.addEventListener('touchcancel', function () { pad.gesture = null; });
+
+    // A Mac or PC browser: drag with the button held, click, and the wheel scrolls.
+    surface.addEventListener('mousedown', function (event) {
+      begin({ x: event.clientX, y: event.clientY }, 1);
+      pad.gesture.current = 1;
+    });
+    window.addEventListener('mousemove', function (event) {
+      if (pad.gesture && event.buttons) { track({ x: event.clientX, y: event.clientY }, 1); }
+    });
+    window.addEventListener('mouseup', function () { if (pad.gesture) { end(); } });
+    surface.addEventListener('wheel', function (event) {
+      event.preventDefault();
+      queue('s', event.deltaX, event.deltaY);
+    }, { passive: false });
+  }
+
+  // ---- Now Playing --------------------------------------------------------------------------
+  // The TV sends the playhead only when it changes course; between messages the panel moves it
+  // on by itself from when the state arrived.
+
+  var media = null, mediaAt = 0, seeking = false;
+
+  function formatTime(seconds) {
+    seconds = Math.max(0, Math.floor(seconds));
+    var h = Math.floor(seconds / 3600), m = Math.floor(seconds / 60) % 60, s = seconds % 60;
+    return (h ? h + ':' + String(m).padStart(2, '0') : String(m)) + ':' + String(s).padStart(2, '0');
+  }
+
+  function playhead() {
+    var time = media.time + (media.playing ? (performance.now() - mediaAt) / 1000 * media.rate : 0);
+    return media.duration != null ? Math.min(time, media.duration) : time;
+  }
+
+  function tick() {
+    if (!media || seeking) { return; }
+    var time = playhead();
+    $('mediaTime').textContent = formatTime(time);
+    if (media.duration != null) { $('mediaSeek').value = String(time); }
+  }
+
+  function renderMedia(next) {
+    media = next || null;
+    mediaAt = performance.now();
+    $('media').hidden = !media;
+    if (!media) { return; }
+    $('mediaTitle').textContent = media.title || t('video');
+    $('mediaWhere').textContent = media.native ? t('player') : t('inPage');
+    $('mediaToggle').textContent = media.playing ? '❚❚' : '▶';
+    var live = media.duration == null;
+    $('mediaSeek').hidden = live;
+    if (!live) { $('mediaSeek').max = String(media.duration); }
+    $('mediaDuration').textContent = live ? t('live') : formatTime(media.duration);
+    tick();
+  }
+
+  function mediaCommand(command, localTime) {
+    if (media && localTime !== undefined) {
+      media.time = Math.max(0, media.duration != null ? Math.min(localTime, media.duration) : localTime);
+      mediaAt = performance.now();
+      tick();
+    }
+    send(command);
+  }
+
+  // ---- State --------------------------------------------------------------------------------
+
+  var state = null, promptKey = null;
+
+  function host(url) { try { return new URL(url).host || url; } catch (e) { return url; } }
+
+  function item(title, subtitle, active, onOpen, onClose) {
+    var li = document.createElement('li');
+    if (active) { li.className = 'active'; }
+    var main = document.createElement('div');
+    main.className = 'main';
+    var a = document.createElement('span'); a.className = 'title'; a.textContent = title;
+    var b = document.createElement('span'); b.className = 'host'; b.textContent = subtitle;
+    main.appendChild(a); main.appendChild(b);
+    main.onclick = onOpen;
+    li.appendChild(main);
+    if (onClose) {
+      var close = document.createElement('button');
+      close.type = 'button'; close.className = 'icon'; close.textContent = '✕';
+      close.setAttribute('aria-label', t('close'));
+      close.onclick = onClose;
+      li.appendChild(close);
+    }
+    return li;
+  }
+
+  function empty(text) { var li = document.createElement('li'); li.className = 'empty'; li.textContent = text; return li; }
+
+  function render(next) {
+    state = next;
+    status(state.page ? t('onTV') + (state.page.title || host(state.page.url)) : t('connected'), true);
+
+    var tabs = $('tabList');
+    tabs.textContent = '';
+    (state.tabs || []).forEach(function (tab) {
+      tabs.appendChild(item(tab.title || host(tab.url) || t('newTab'), host(tab.url), tab.active,
+        function () { if (!tab.active) { send({ t: 'tab', op: 'select', id: tab.id }); } },
+        function () { send({ t: 'tab', op: 'close', id: tab.id }); }));
+    });
+    if (!tabs.children.length) { tabs.appendChild(empty(t('noTabs'))); }
+
+    var favorites = $('favList');
+    favorites.textContent = '';
+    (state.favorites || []).forEach(function (favorite) {
+      favorites.appendChild(item(favorite.title, host(favorite.url), false, function () {
+        if (send({ t: 'fav', id: favorite.id })) { toast(t('opened')); }
+      }));
+    });
+    if (!favorites.children.length) { favorites.appendChild(empty(t('noFavorites'))); }
+
+    var prompt = state.prompt;
+    var nextKey = prompt ? (prompt.title || '') + '|' + prompt.secure : null;
+    if (nextKey !== promptKey) {
+      promptKey = nextKey;
+      $('prompt').hidden = !prompt;
+      if (prompt) {
+        $('promptTitle').textContent = prompt.title || t('text');
+        $('promptText').type = prompt.secure ? 'password' : 'text';
+        $('promptText').value = '';
+        show('type');
+        $('promptText').focus();
+      }
+    }
+    renderMedia(state.media);
+  }
+
+  // ---- Sections and wiring ------------------------------------------------------------------
+
+  function show(name) {
+    document.querySelectorAll('#bar button').forEach(function (node) {
+      node.classList.toggle('active', node.getAttribute('data-section') === name);
+    });
+    document.querySelectorAll('.panel').forEach(function (panel) { panel.classList.toggle('active', panel.id === name); });
+  }
+
+  function openText(newTab) {
+    var text = $('openText').value.trim();
+    if (!text) { return; }
+    if (send({ t: 'open', text: text, newTab: newTab })) {
+      $('openText').value = '';
+      toast(newTab ? t('openedNewTab') : t('opened'));
+    }
+  }
+
+  function typeText(submit) {
+    if (send({ t: 'type', text: $('promptText').value, submit: submit })) {
+      $('promptText').value = '';
+      toast(t('sent'));
+    }
+  }
+
+  translatePage();
+  document.querySelectorAll('#bar button').forEach(function (node) {
+    node.onclick = function () { show(node.getAttribute('data-section')); };
+  });
+  $('openHere').onclick = function () { openText(false); };
+  $('openTab').onclick = function () { openText(true); };
+  $('openText').onkeydown = function (event) { if (event.key === 'Enter') { openText(false); } };
+  $('promptFill').onclick = function () { typeText(false); };
+  $('promptGo').onclick = function () { typeText(true); };
+  $('promptText').onkeydown = function (event) { if (event.key === 'Enter') { typeText(true); } };
+  $('newTab').onclick = function () { send({ t: 'tab', op: 'new' }); };
+  $('mediaToggle').onclick = function () { mediaCommand({ t: 'media', op: 'toggle' }); };
+  $('mediaBack').onclick = function () { if (media) { mediaCommand({ t: 'media', op: 'skip', by: -10 }, playhead() - 10); } };
+  $('mediaForward').onclick = function () { if (media) { mediaCommand({ t: 'media', op: 'skip', by: 10 }, playhead() + 10); } };
+  $('mediaSeek').oninput = function () { seeking = true; $('mediaTime').textContent = formatTime(parseFloat($('mediaSeek').value)); };
+  $('mediaSeek').onchange = function () {
+    seeking = false;
+    var time = parseFloat($('mediaSeek').value);
+    mediaCommand({ t: 'media', op: 'seek', to: time }, time);
+  };
+  setInterval(tick, 250);
+  setInterval(function () { send({ t: 'k' }); }, 15000);
+  setupPad();
+
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { disconnect(); } else { connect(); } });
+  window.addEventListener('pagehide', disconnect);
+  window.addEventListener('pageshow', connect);
+
+  if (secret) { connect(); } else { showUnpaired(); }
+})();

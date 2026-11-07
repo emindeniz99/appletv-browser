@@ -113,6 +113,47 @@
         }
       }
     },
+    "%lld connected" : {
+      "comment" : "Phones connected to the phone remote",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld phone connected"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld phones connected"
+                }
+              }
+            }
+          }
+        },
+        "tr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld telefon bağlı"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld telefon bağlı"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld of %lld" : {
       "comment" : "Find on Page: current match of all matches",
       "localizations" : {
@@ -238,6 +279,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rahatsız Ediciler"
+          }
+        }
+      }
+    },
+    "Anyone who scans this code can control the browser while the app is open. Private tabs are never shown on the phone." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu kodu okutan herkes, uygulama açıkken tarayıcıyı kontrol edebilir. Gizli sekmeler telefonda hiçbir zaman gösterilmez."
           }
         }
       }
@@ -965,6 +1016,16 @@
         }
       }
     },
+    "Forget Paired Phones" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eşleşmiş Telefonları Unut"
+          }
+        }
+      }
+    },
     "Forward" : {
       "localizations" : {
         "tr" : {
@@ -1483,6 +1544,26 @@
         }
       }
     },
+    "Paired phones forgotten. Scan the new code to pair again." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eşleşmiş telefonlar unutuldu. Yeniden eşleştirmek için yeni kodu okutun."
+          }
+        }
+      }
+    },
+    "Pairing code for the phone remote" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefon kumandasının eşleştirme kodu"
+          }
+        }
+      }
+    },
     "Password" : {
       "localizations" : {
         "tr" : {
@@ -1509,6 +1590,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Telefon Kumandası yakında geliyor"
+          }
+        }
+      }
+    },
+    "Phone remote connected" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefon kumandası bağlandı"
           }
         }
       }
@@ -1549,6 +1640,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sayfanın içinde oynatılıyor. Dönmek için Geri'ye basın."
+          }
+        }
+      }
+    },
+    "Point your phone's camera at the code to use it as a trackpad and keyboard." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefonunuzu izleme paneli ve klavye olarak kullanmak için kamerasını koda tutun."
           }
         }
       }
@@ -2267,12 +2368,32 @@
         }
       }
     },
+    "The Apple TV serves a page to phones on your network while the app is open. Nothing is installed on the phone." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama açıkken Apple TV, ağınızdaki telefonlara bir sayfa sunar. Telefona hiçbir şey yüklenmez."
+          }
+        }
+      }
+    },
     "The lists that are on need %lld compiled lists; each one adds to memory use and compile time." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Açık listeler için %lld derlenmiş liste gerekiyor; her biri bellek kullanımını ve derleme süresini artırır."
+          }
+        }
+      }
+    },
+    "The remote could not start. Try again later." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kumanda başlatılamadı. Daha sonra yeniden deneyin."
           }
         }
       }
@@ -2407,6 +2528,26 @@
         }
       }
     },
+    "Turn Off" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kapat"
+          }
+        }
+      }
+    },
+    "Turn On" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aç"
+          }
+        }
+      }
+    },
     "Turns blocking on or off for this site" : {
       "localizations" : {
         "tr" : {
@@ -2433,6 +2574,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bilinmeyen site"
+          }
+        }
+      }
+    },
+    "Use your phone as a trackpad and keyboard for this browser." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefonunuzu bu tarayıcı için izleme paneli ve klavye olarak kullanın."
           }
         }
       }
@@ -2494,6 +2645,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Site verileri temizlendi."
+          }
+        }
+      }
+    },
+    "While the app is open, phones that scanned the code in the menu's Phone Remote can move the pointer, type, and open tabs and favorites. Private tabs are never shown on the phone." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama açıkken, menüdeki Telefon Kumandası’ndaki kodu okutan telefonlar imleci hareket ettirebilir, yazı yazabilir, sekmeleri ve favorileri açabilir. Gizli sekmeler telefonda hiçbir zaman gösterilmez."
           }
         }
       }

@@ -99,6 +99,27 @@ final class PageEntryViewController: UIViewController {
         }
     }
 
+    // MARK: Phone remote
+
+    /// The field the phone's text goes into: the focused one, else the first empty one.
+    private var remoteTarget: SiteBoundTextField? {
+        textFields.first { $0.isFocused } ?? textFields.first { ($0.text ?? "").isEmpty } ?? textFields.first
+    }
+
+    /// What the phone is told the TV asks for: that field's label, and whether it hides its text.
+    /// Never what the field holds.
+    var remoteDescription: (title: String, secure: Bool) {
+        let field = remoteTarget
+        let label = field?.placeholder ?? ""
+        return (label.isEmpty ? heading : label, field?.isSecureTextEntry ?? false)
+    }
+
+    /// Puts the phone's `text` into that field; with `submit`, finishes as the primary button does.
+    func fillFromRemote(_ text: String, submit: Bool) {
+        remoteTarget?.text = text
+        if submit { finish(submit: true) }
+    }
+
     private func finish(submit: Bool) {
         let values = textFields.map { $0.text ?? "" }
         dismiss(animated: true) { [onFinish] in onFinish(values, submit) }

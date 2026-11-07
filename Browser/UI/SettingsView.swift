@@ -16,6 +16,7 @@ struct SettingsView: View {
     let dismiss: () -> Void
 
     @State private var status: String?
+    @State private var phoneStatus: String?
     @State private var confirmClearAll = false
     /// Bytes in the diagnostics log; nil until measured.
     @State private var logBytes: Int?
@@ -117,6 +118,26 @@ struct SettingsView: View {
                         "Switch Modes With", selection: $settings.modeSwitch,
                         choices: ModeSwitch.allCases.map { ($0.localizedName, $0) })
                     Button("Remote Controls Guide", action: onShowControls)
+                }
+
+                Section {
+                    Toggle(
+                        "Phone Remote",
+                        isOn: Binding(get: { settings.phoneRemote }, set: { PhoneRemote.shared.setOn($0) }))
+                    Button("Forget Paired Phones") {
+                        PhoneRemote.shared.forgetPairedPhones()
+                        phoneStatus = String(localized: "Paired phones forgotten. Scan the new code to pair again.")
+                    }
+                } header: {
+                    Text("Phone Remote")
+                } footer: {
+                    if let phoneStatus {
+                        Text(phoneStatus).foregroundStyle(.green)
+                    } else {
+                        Text(
+                            "While the app is open, phones that scanned the code in the menu's Phone Remote can move the pointer, type, and open tabs and favorites. Private tabs are never shown on the phone."
+                        )
+                    }
                 }
 
                 Section {
