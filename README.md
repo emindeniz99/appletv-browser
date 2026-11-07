@@ -110,6 +110,8 @@ xcrun devicectl device copy from --device <apple-tv-udid> \
 - [`docs/test-pages.md`](docs/test-pages.md): the fixed test pages.
 - [`docs/engine.md`](docs/engine.md): how the app loads and drives WebKit,
   and how video works.
+- [`docs/userscript-compat.md`](docs/userscript-compat.md): how 30 real
+  userscripts run, before and after the second userscript round.
 - [`docs/privacy.md`](docs/privacy.md): every request the app makes on its
   own, what it keeps, and what a private tab changes.
 - [`docs/storage.md`](docs/storage.md): where data lands on the TV, the
