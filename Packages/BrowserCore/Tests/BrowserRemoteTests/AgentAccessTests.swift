@@ -126,4 +126,14 @@ import Testing
         #expect(AgentSnapshot.shortTypeName("Browser.PageEntryViewController") == "PageEntryViewController")
         #expect(AgentSnapshot.shortTypeName("AVPlayerViewController") == "AVPlayerViewController")
     }
+
+    @Test("A frame UIKit reports as null or not a number becomes zeros, never a crash")
+    func oddFrames() {
+        // CGRect.null is (inf, inf, 0, 0); a focus item outside the window can report it, and
+        // Int(inf) trapped while the phone listed the screen's controls.
+        #expect(Self.frame(.infinity, .infinity, 0, 0) == Self.frame(0, 0, 0, 0))
+        #expect(Self.frame(.nan, 10, .nan, 20) == Self.frame(0, 10, 0, 20))
+        let far = Self.frame(1e300, -1e300, 1e300, 1e300)
+        #expect(far.intersection(Self.frame(0, 0)) == 0)
+    }
 }

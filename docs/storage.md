@@ -390,6 +390,18 @@ page is written as "(private tab)". Past 128 KB the file becomes `wb.1.log`
 and a new one starts, so the log never takes more than 256 KB. Settings >
 About shows its size and has Clear Log.
 
+A crash leaves no line of its own, so the app keeps a crash marker,
+`running.json` in the same folder, while it is in front: written at launch
+and whenever the app comes to the front, removed when it goes to the
+background. A launch that finds one writes `Previous run ended unexpectedly
+while in front (in front since <time>, <build>)` before its own launch line.
+That covers a crash, a watchdog or memory kill in front, and also a stop by
+devicectl, the debugger or `simctl terminate` while the app is in front;
+the crash report (`scripts/device/crashes.sh`) tells them apart. A run that
+crashes in the background (page audio playing there) leaves no marker.
+tvOS gives apps no crash reports of their own: MetricKit's diagnostics are
+unavailable there ([`crash-audit.md`](crash-audit.md#metrickit)).
+
 Read it from the Apple TV with the TV paired to the Mac:
 
 ```bash

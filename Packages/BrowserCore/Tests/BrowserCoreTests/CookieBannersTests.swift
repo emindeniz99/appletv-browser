@@ -87,6 +87,18 @@ import Testing
         #expect(CookieBannerMessage(body: ["type": "eval", "id": "7"]) == nil)
     }
 
+    @Test("A duration no page should send is clamped, never a crash")
+    func oddDurations() {
+        // The message comes from a script running in the page; a number Int cannot hold
+        // trapped the conversion and took the app down.
+        func done(_ duration: Double) -> CookieBannerMessage? {
+            CookieBannerMessage(body: ["type": "autoconsentDone", "cmp": "X", "duration": duration])
+        }
+        #expect(done(1e300) == .done(cmp: "X", isCosmetic: false, milliseconds: Int.max, clicks: 0))
+        #expect(done(-.infinity) == .done(cmp: "X", isCosmetic: false, milliseconds: Int.min, clicks: 0))
+        #expect(done(.nan) == .done(cmp: "X", isCosmetic: false, milliseconds: 0, clicks: 0))
+    }
+
     @Test("The init answer opts out by itself and lets heuristics click only reject")
     func initAnswer() throws {
         let script = CookieBannerMessage.initResponse(rulesJSON: #"{"v":1,"s":[],"r":[]}"#)
