@@ -117,8 +117,15 @@ enum CookieVault {
         pendingBackup?.cancel()
         pendingBackup = nil
         generation += 1
-        _ = writeChunks([])
-        lastWritten = []
+        // writeChunks counts errSecItemNotFound as success. Any other failure leaves the old
+        // copy in the Keychain: say so, and forget what was written, so the next backup
+        // replaces it rather than skipping as unchanged.
+        if writeChunks([]) {
+            lastWritten = []
+        } else {
+            lastWritten = nil
+            Diagnostics.log(.storage, "Cookie backup could not be deleted from the Keychain")
+        }
     }
 
     // MARK: WebKit
