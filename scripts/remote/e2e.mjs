@@ -186,10 +186,12 @@ phone.send({ t: 'ui' });
 phone.send({ t: 'press', id: 'menu.settings' });
 check('without agent access, ui and press are refused', (await unanswered) === null);
 
-// Open the page in the tab on screen.
-phone.send({ t: 'open', text: pageURL, newTab: false });
+// Open the page in a tab of the test's own: on the owner's Apple TV, the tabs already there are
+// theirs (docs/testing.md). The test closes it at the end.
+phone.send({ t: 'open', text: pageURL, newTab: true });
 let state = await phone.until((s) => s.page && s.page.url.startsWith(pageURL) && s.page.title === 'ready', 15000);
 check('an opened address loads on the TV', !!state, state ? state.page.url : JSON.stringify(phone.state?.page));
+const testTab = phone.state?.tabs.find((tab) => tab.active);
 await sleep(800);
 
 // The pointer: to the top-left corner, then into quadrant A, click; across into B, click, then the
@@ -250,6 +252,10 @@ const added = phone.state.tabs.find((tab) => tab.active);
 phone.send({ t: 'tab', op: 'close', id: added.id });
 state = await phone.until((s) => s.tabs.length === before && !s.tabs.some((tab) => tab.id === added.id));
 check('a tab closes by its id', !!state, `${phone.state?.tabs.length} tabs`);
+if (testTab) {
+  phone.send({ t: 'tab', op: 'select', id: testTab.id });
+  await phone.until((s) => s.tabs.some((tab) => tab.id === testTab.id && tab.active));
+}
 
 // Now Playing: the page's video shows up, plays and pauses, and skips and seeks from the phone.
 if (video) {
@@ -271,6 +277,15 @@ if (video) {
 } else {
   check('Now Playing (needs ffmpeg for the test clip)', false, 'skipped: no ffmpeg');
 }
+
+// Close the test's own tab.
+if (testTab) {
+  phone.send({ t: 'tab', op: 'close', id: testTab.id });
+  await phone.until((s) => !s.tabs.some((tab) => tab.id === testTab.id));
+}
+const tabIDs = (s) => (s?.tabs || []).map((tab) => tab.id).sort().join();
+check('the test leaves the tabs as it found them', tabIDs(phone.state) === tabIDs(first),
+  `${phone.state?.tabs.length} tabs, ${first.tabs.length} before`);
 
 // A message under the wrong key ends the connection (1008).
 phone.ws.onclose = (event) => { phone.closed = event.code; };
