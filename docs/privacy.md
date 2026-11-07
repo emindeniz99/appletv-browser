@@ -72,6 +72,17 @@ for the value in its own prompt and writes it into the page. The prompt
 shows the page's host under the title, with a lock, or a yellow "Not
 Secure" warning on http.
 
+That host is the page's own `location.origin`, read by the click script
+in the page you clicked. It is not the tab's address: while a load is
+pending, WebKit already reports the next page's address although the old
+page is still on screen, so a page could otherwise start a slow load to
+your bank and get a prompt titled with the bank's name. The values are
+written only if the page is still on that origin when you answer
+(`PageFill` in BrowserCore). The click, fill, select and Send Enter
+scripts run in WebKit's client world, so the page cannot change what they
+read or report. Fields inside a frame are not reached: the click lands on
+the frame element, so a frame never names a prompt.
+
 Sign-in fields use the `username`, `password`, `newPassword` and
 `oneTimeCode` content types, so tvOS can offer a login from your iPhone or
 the TV's saved passwords. They also answer UIKit's private

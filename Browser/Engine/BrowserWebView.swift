@@ -256,6 +256,31 @@ final class BrowserWebView: UIView {
         }
     }
 
+    /// Runs `script` in the main frame in WebKit's default client world, as `evaluate(_:)` does.
+    /// The script sees the page's DOM, but not its JavaScript: the page cannot replace what the
+    /// script calls (`JSON.stringify`, say) or plant what it keeps on `window`. A WebKit without
+    /// content worlds runs it in the page world instead.
+    func evaluateIsolated(_ script: String) async -> String? {
+        guard
+            (engine as AnyObject).responds(
+                to: #selector(WebKitWebView.evaluateJavaScript(_:in:in:completionHandler:))),
+            let worldClass = WebKitRuntime.contentWorld,
+            (worldClass as AnyObject).responds(to: NSSelectorFromString("defaultClientWorld"))
+        else { return await evaluate(script) }
+        let world = worldClass.defaultClientWorld
+        return await withCheckedContinuation { continuation in
+            engine.evaluateJavaScript(script, in: nil, in: world) { result, _ in
+                let text: String? =
+                    switch result {
+                    case let string as String: string
+                    case let number as NSNumber: number.stringValue
+                    default: nil
+                    }
+                continuation.resume(returning: text)
+            }
+        }
+    }
+
     /// Every cookie in this view's data store: the persistent one for a normal tab, the
     /// in-memory one for a private tab.
     func cookies() async -> [HTTPCookie] {

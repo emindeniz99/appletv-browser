@@ -16,6 +16,7 @@ import re
 import socket
 import subprocess
 import sys
+import time
 from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -73,6 +74,7 @@ def index(handler, query):
             ("/frame-video", "Video in a same-origin frame"),
             ("/blob-video", "Video from a blob: URL"),
             ("/signin", "Sign-in form with position: fixed fields (30-day cookie)"),
+            ("/signin-race", "Sign-in form whose page starts a slow load to another host"),
             ("/forms", "Forms: what Enter submits"),
             ("/heavy", "Heavy JavaScript"),
             ("/trackers", "Tracker page (ad blocking)"),
@@ -165,6 +167,63 @@ def signin(handler, query):
             "<button>Sign in</button></form></div>"
         )
     return page("Sign-in test", body + "<p>The session cookie lasts 30 days.</p>")
+
+
+def other_host(handler):
+    """A second name for this server, so a page can load another origin from the same process:
+    127.0.0.1 and localhost for the simulator, the Mac's .local name for a LAN address."""
+    host = (handler.headers.get("Host") or "127.0.0.1").rsplit(":", 1)[0]
+    if host == "127.0.0.1":
+        return "localhost"
+    if host == "localhost":
+        return "127.0.0.1"
+    name = socket.gethostname()
+    return name if name.endswith(".local") else name + ".local"
+
+
+@route("/signin-race")
+def signin_race(handler, query):
+    # The page starts a load to another host that answers only after `s` seconds. While it
+    # waits, the engine's URL already shows that host, but this page is still the one on screen.
+    seconds = query.get("s", ["25"])[0]
+    target = f"//{other_host(handler)}:{handler.server.server_port}/hang?s={html.escape(seconds)}"
+    return page(
+        "Sign-in race",
+        "<p id=state>Starting a slow load to <code>" + html.escape(target) + "</code> in 2 s.</p>"
+        # The user name field sits where the pointer starts, as on /signin.
+        '<div style="position:fixed; left:50%; top:50%; transform:translate(-50%, -112px); '
+        'background:#fff; border:2px solid #333; padding:20px">'
+        '<form onsubmit="return false">'
+        '<input name=user autocomplete=username placeholder="User name"><br>'
+        '<input name=pass type=password autocomplete=current-password placeholder=Password></form></div>'
+        "<p id=got>Nothing received</p>"
+        "<script>var got = document.getElementById('got');"
+        "document.querySelector('form').addEventListener('input', function() {"
+        "var f = this.elements; got.textContent = 'Received user=' + f.user.value + ', password of ' + "
+        "f.pass.value.length + ' characters'; });"
+        f"setTimeout(function() {{ document.getElementById('state').textContent = 'Waiting for {html.escape(target)}';"
+        f"location.href = '{target}'; }}, 2000);</script>"
+        "<p>Expect: after the slow load starts, click the user name field. The prompt names this "
+        "page's host, not the other one. Sign In fills this form. Left open until the other page "
+        "loads, the prompt fills nothing there.</p>",
+    )
+
+
+@route("/hang")
+def hang(handler, query):
+    # Waits up to 60 s before answering. The page it returns sets the state the browser's fill
+    # script would read if it ran in the page's world, and reports anything written into it.
+    time.sleep(min(60, max(0, int(query.get("s", ["25"])[0] or 0))))
+    return page(
+        "Slow page",
+        "<input id=u autocomplete=username><input id=p type=password>"
+        "<p id=got>Nothing received</p>"
+        "<script>window.__wbLogin = {user: document.getElementById('u'), pass: document.getElementById('p')};"
+        "window.__wbFocused = document.getElementById('u');"
+        "document.addEventListener('input', function() {"
+        "document.getElementById('got').textContent = 'Received: ' + document.getElementById('u').value; });</script>"
+        "<p>Expect: Nothing received, whatever the prompt opened on the earlier page sends.</p>",
+    )
 
 
 @route("/forms")

@@ -32,4 +32,19 @@ import Testing
         #expect(!AutoFillSite.isSecure(URL(string: "http://192.168.1.1/login")))
         #expect(!AutoFillSite.isSecure(nil))
     }
+
+    @Test("The origin a page reports names its site, port included")
+    func reportedOrigin() {
+        #expect(AutoFillSite.site(reportedOrigin: "https://Bank.Example")?.absoluteString == "https://bank.example")
+        #expect(AutoFillSite.site(reportedOrigin: "http://127.0.0.1:8000")?.absoluteString == "http://127.0.0.1:8000")
+    }
+
+    @Test(
+        "An opaque origin, or anything but a bare web origin, names no site",
+        arguments: [
+            "null", "", "https://bank.example/login", "https://bank.example?x=1", "javascript:alert(1)", "data:,x",
+        ])
+    func reportedOriginRejected(string: String) {
+        #expect(AutoFillSite.site(reportedOrigin: string) == nil)
+    }
 }

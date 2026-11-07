@@ -172,8 +172,10 @@ enum WebKitRuntime {
 }
 
 /// `WKContentWorld` (WKContentWorld.h). Page scripts and our user scripts share the page world.
+/// The default client world shares the page's DOM but not its JavaScript globals.
 @objc protocol WebKitContentWorld: NSObjectProtocol {
     @objc(pageWorld) static var pageWorld: WebKitContentWorld { get }
+    @objc(defaultClientWorld) static var defaultClientWorld: WebKitContentWorld { get }
 }
 
 /// `WKContentRuleListStore` (WKContentRuleListStore.h).

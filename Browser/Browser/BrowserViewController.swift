@@ -661,18 +661,21 @@ final class BrowserViewController: UIViewController {
         tab.noteUserClick()
         let point = pagePoint(for: cursor.hotspot, in: webView)
         Task {
-            let json = await tab.evaluate(PageScripts.click(x: Double(point.x), y: Double(point.y)))
+            let json = await tab.evaluateIsolated(PageScripts.click(x: Double(point.x), y: Double(point.y)))
             guard tab === currentTab, presentedViewController == nil else { return }
-            handleClickResult(json)
+            handleClickResult(json, in: tab)
         }
     }
 
-    private func handleClickResult(_ json: String?) {
+    private func handleClickResult(_ json: String?, in tab: BrowserTab) {
         guard let json, let data = json.data(using: .utf8),
             let result = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
             let kind = result["kind"] as? String
         else { return }
 
+        // The page's own origin, as its script read it. The engine's URL is no use here: it
+        // already shows a pending navigation's address while this page is still on screen.
+        let origin = result["origin"] as? String ?? ""
         switch kind {
         case "text":
             presentTextInput(
@@ -680,25 +683,28 @@ final class BrowserViewController: UIViewController {
                 label: result["label"] as? String ?? "",
                 inputType: result["inputType"] as? String ?? "text",
                 hasForm: result["hasForm"] as? Bool ?? false,
-                autocomplete: result["autocomplete"] as? String ?? "")
+                autocomplete: result["autocomplete"] as? String ?? "",
+                origin: origin, in: tab)
         case "login":
             presentLogin(
                 username: result["username"] as? String,
-                isNewPassword: result["newPassword"] as? Bool ?? false)
+                isNewPassword: result["newPassword"] as? Bool ?? false,
+                origin: origin, in: tab)
         case "select":
             presentSelect(
                 options: result["options"] as? [String] ?? [],
-                selected: result["selected"] as? Int ?? -1)
+                selected: result["selected"] as? Int ?? -1, in: tab)
         default:
             hoverNeedsCheck = true
         }
     }
 
-    /// The page's own URL as the engine reports it, for the site a prompt fills.
-    private var currentPageURL: URL? { currentTab?.webView?.url ?? currentTab?.url }
-
-    private func presentTextInput(value: String, label: String, inputType: String, hasForm: Bool, autocomplete: String)
-    {
+    /// A prompt for the text field the user clicked. `origin` is the page's `location.origin`:
+    /// it names the site, and the fill writes nothing once the page has left it.
+    private func presentTextInput(
+        value: String, label: String, inputType: String, hasForm: Bool, autocomplete: String, origin: String,
+        in tab: BrowserTab
+    ) {
         let title =
             label.isEmpty ? String(localized: "Enter Text") : label.trimmingCharacters(in: .whitespacesAndNewlines)
         var field = PageEntryViewController.Field(
@@ -718,10 +724,10 @@ final class BrowserViewController: UIViewController {
         default: if inputType == "password" { field.contentType = .password }
         }
         let entry = PageEntryViewController(
-            title: title, site: currentPageURL, fields: [field],
+            title: title, site: AutoFillSite.site(reportedOrigin: origin), fields: [field],
             primaryTitle: inputType == "search" ? String(localized: "Search") : String(localized: "Go")
-        ) { [weak self] values, submit in
-            self?.currentTab?.run(PageScripts.setFocusedValue(values.first ?? "", submit: submit))
+        ) { [weak tab] values, submit in
+            tab?.runIsolated(PageFill.focusedValue(values.first ?? "", submit: submit, origin: origin))
         }
         present(entry, animated: true)
     }
@@ -729,8 +735,9 @@ final class BrowserViewController: UIViewController {
     /// One prompt for a whole sign-in form. The fields are marked as username and password and
     /// carry the page's origin, so tvOS can offer the matching login from the user's iPhone or
     /// their Apple TV's saved passwords.
-    private func presentLogin(username: String?, isNewPassword: Bool) {
-        let host = AutoFillSite.displayHost(of: currentPageURL)
+    private func presentLogin(username: String?, isNewPassword: Bool, origin: String, in tab: BrowserTab) {
+        let site = AutoFillSite.site(reportedOrigin: origin)
+        let host = AutoFillSite.displayHost(of: site)
         let title =
             host == nil
             ? (isNewPassword ? String(localized: "Create Account") : String(localized: "Sign In"))
@@ -748,24 +755,25 @@ final class BrowserViewController: UIViewController {
                 placeholder: String(localized: "Password"), contentType: isNewPassword ? .newPassword : .password,
                 isSecure: true))
         let entry = PageEntryViewController(
-            title: title, site: currentPageURL, fields: fields,
+            title: title, site: site, fields: fields,
             primaryTitle: isNewPassword ? String(localized: "Continue") : String(localized: "Sign In")
-        ) { [weak self] values, submit in
+        ) { [weak tab] values, submit in
             let user = username == nil ? nil : values.first ?? ""
             let password = values.last ?? ""
-            self?.currentTab?.run(PageScripts.setLogin(username: user, password: password, submit: submit))
+            tab?.runIsolated(
+                PageFill.login(username: user, password: password, submit: submit, origin: origin))
         }
         present(entry, animated: true)
     }
 
-    private func presentSelect(options: [String], selected: Int) {
+    private func presentSelect(options: [String], selected: Int, in tab: BrowserTab) {
         guard !options.isEmpty else { return }
         let sheet = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
         for (index, option) in options.enumerated() {
             let title = index == selected ? "✓  \(option)" : option
             sheet.addAction(
-                UIAlertAction(title: title, style: .default) { [weak self] _ in
-                    self?.currentTab?.run(PageScripts.selectOption(index))
+                UIAlertAction(title: title, style: .default) { [weak tab] _ in
+                    tab?.runIsolated(PageScripts.selectOption(index))
                 })
         }
         sheet.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
@@ -935,7 +943,7 @@ final class BrowserViewController: UIViewController {
             playPageVideo(in: tab, at: nil)
         case .sendEnter:
             Task {
-                switch await tab.evaluate(PageScripts.sendEnter) {
+                switch await tab.evaluateIsolated(PageScripts.sendEnter) {
                 case "submitted": toast.show(String(localized: "Submitted"))
                 case "sent": toast.show(String(localized: "Sent Enter"))
                 default: toast.show(String(localized: "Click a text field first"), duration: 2.4)

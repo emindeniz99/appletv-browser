@@ -283,7 +283,14 @@ enum PageScripts {
     }
 
     /// Simulates a full mouse click at page point (x, y), in CSS pixels. Returns JSON describing
-    /// what was hit so native code can present a keyboard or picker for form controls.
+    /// what was hit so native code can present a keyboard or picker for form controls. A text
+    /// field or sign-in form also reports the page's `location.origin`, which names the prompt
+    /// and which the fill (`PageFill`) checks again before it writes anything.
+    ///
+    /// It hit-tests the main frame's document only. A field inside a frame is not reached: the
+    /// click lands on the frame element, so no frame's origin can name a prompt. Run it, and the
+    /// fill, select and Send Enter scripts that read the state it leaves on `window`, in the
+    /// client world (`BrowserTab.evaluateIsolated`), where the page cannot change what they see.
     static func click(x: Double, y: Double) -> String {
         """
         (function(x,y){
@@ -324,7 +331,8 @@ enum PageScripts {
               if (login) {
                 window.__wbLogin = login;
                 return JSON.stringify({kind:'login', username: login.user ? login.user.value : null,
-                                       newPassword: (login.pass.getAttribute('autocomplete') || '') === 'new-password'});
+                                       newPassword: (login.pass.getAttribute('autocomplete') || '') === 'new-password',
+                                       origin: location.origin});
               }
             }
             if (tag === 'textarea' || field.isContentEditable || (tag === 'input' && textTypes.indexOf(type) >= 0)) {
@@ -333,7 +341,7 @@ enum PageScripts {
               var label = field.getAttribute('aria-label') || field.getAttribute('placeholder') || field.getAttribute('name') || field.getAttribute('title') || '';
               if (!label) { label = (\(PageFunctions.labelText))(document, field); }
               var value = field.isContentEditable ? field.innerText : field.value;
-              return JSON.stringify({kind:'text', value:value || '', inputType: field.isContentEditable ? 'text' : (tag === 'textarea' ? 'textarea' : type || 'text'), label:label || '', hasForm: !!field.form, autocomplete: (field.getAttribute('autocomplete') || '').toLowerCase()});
+              return JSON.stringify({kind:'text', value:value || '', inputType: field.isContentEditable ? 'text' : (tag === 'textarea' ? 'textarea' : type || 'text'), label:label || '', hasForm: !!field.form, autocomplete: (field.getAttribute('autocomplete') || '').toLowerCase(), origin: location.origin});
             }
           }
           var opts = {bubbles:true, cancelable:true, view:window, clientX:x, clientY:y, button:0};
@@ -355,26 +363,6 @@ enum PageScripts {
         """
     }
 
-    /// Writes text into the field that was last clicked and fires the events frameworks listen for.
-    static func setFocusedValue(_ value: String, submit: Bool) -> String {
-        """
-        (function(v, submit){
-          var f = window.__wbFocused;
-          if (!f) { return '0'; }
-          if (f.isContentEditable) { f.innerText = v; }
-          else {
-            var proto = f.tagName.toLowerCase() === 'textarea' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-            var setter = Object.getOwnPropertyDescriptor(proto, 'value');
-            if (setter && setter.set) { setter.set.call(f, v); } else { f.value = v; }
-          }
-          f.dispatchEvent(new Event('input', {bubbles:true}));
-          f.dispatchEvent(new Event('change', {bubbles:true}));
-          if (submit) { (\(PageFunctions.pressEnter))(f); }
-          return '1';
-        })(\(JavaScript.stringLiteral(value)), \(submit ? "true" : "false"));
-        """
-    }
-
     /// Presses Enter in the field the user last clicked (or the page's focused field, or the
     /// sign-in form's password field). Returns "submitted", "sent", or "none" without a field.
     static let sendEnter = """
@@ -390,26 +378,6 @@ enum PageScripts {
           return 'none';
         })();
         """
-
-    /// Fills the sign-in form found by `click`, then optionally submits it.
-    static func setLogin(username: String?, password: String, submit: Bool) -> String {
-        """
-        (function(u, p, submit){
-          var login = window.__wbLogin;
-          if (!login) { return '0'; }
-          function set(f, v) {
-            var setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
-            if (setter && setter.set) { setter.set.call(f, v); } else { f.value = v; }
-            f.dispatchEvent(new Event('input', {bubbles:true}));
-            f.dispatchEvent(new Event('change', {bubbles:true}));
-          }
-          if (login.user && u !== null) { set(login.user, u); }
-          set(login.pass, p);
-          if (submit) { (\(PageFunctions.pressEnter))(login.pass); }
-          return '1';
-        })(\(username.map(JavaScript.stringLiteral) ?? "null"), \(JavaScript.stringLiteral(password)), \(submit ? "true" : "false"));
-        """
-    }
 
     /// Dark Pages: inverts light pages (and inverts media back) so they read light-on-dark.
     /// Pages that are already dark are left alone.

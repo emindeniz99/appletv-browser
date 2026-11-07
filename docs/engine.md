@@ -83,6 +83,16 @@ Two `WKUserScript`s run at document start:
 Every script call is async. Nothing waits for the page on the main thread or
 runs the run loop, which tvOS 26 and 27 punish with re-entrant event delivery.
 
+The click script and the scripts that act on what it found (filling a
+field or sign-in form, choosing a `<select>` option, Send Enter) run in
+WebKit's default client world through
+`evaluateJavaScript:inFrame:inContentWorld:completionHandler:`. They share
+the page's DOM but not its JavaScript, so a page cannot replace
+`JSON.stringify` to forge the click's answer or plant the field the fill
+writes into. A WebKit without content worlds runs them in the page world.
+The hover test, Find, zoom, Dark Pages and the video scripts stay in the
+page world.
+
 The display link asks the page what is under the pointer at most about 8 times
 a second, and only after the previous answer came back. An answer for a tab
 that is no longer shown is dropped. Click, hover and form filling each take one

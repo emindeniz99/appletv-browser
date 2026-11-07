@@ -33,6 +33,17 @@ public enum AutoFillSite {
         pageURL?.webOrigin
     }
 
+    /// The site a page reported as its own `location.origin` ("https://example.com:8443"), as a
+    /// URL `origin(of:)` accepts. Nil for an opaque origin ("null") and for anything that is not a
+    /// bare http(s) origin. The prompt names its site from this, not from the engine's URL, which
+    /// already shows a pending navigation's address while the old page is still the one on screen.
+    public static func site(reportedOrigin: String?) -> URL? {
+        guard let reportedOrigin, let url = URL(string: reportedOrigin), url.path.isEmpty, url.query == nil,
+            url.fragment == nil, url.user == nil, url.password == nil
+        else { return nil }
+        return url.webOrigin
+    }
+
     /// The host shown in the prompt: the full host, with "www." and nothing else removed, so a
     /// look-alike such as "accounts.example.com.evil.test" reads in full.
     public static func displayHost(of pageURL: URL?) -> String? {

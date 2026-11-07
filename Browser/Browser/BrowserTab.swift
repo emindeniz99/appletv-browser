@@ -228,6 +228,17 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         Task { await evaluate(script) }
     }
 
+    /// Runs `script` in the client world, out of the page's reach (`BrowserWebView.evaluateIsolated`).
+    /// The click, fill, select and Send Enter scripts run here, since they share state on `window`.
+    func evaluateIsolated(_ script: String) async -> String? {
+        await webView?.evaluateIsolated(script)
+    }
+
+    /// Runs `script` in the client world without waiting for its result.
+    func runIsolated(_ script: String) {
+        Task { await evaluateIsolated(script) }
+    }
+
     func captureSnapshot() {
         guard let webView, url != nil else { return }
         Task {
