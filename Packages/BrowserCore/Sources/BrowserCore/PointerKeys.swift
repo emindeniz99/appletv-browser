@@ -13,7 +13,7 @@ public enum PointerKeys {
     /// The step a press moves at once, so a tap nudges the pointer onto a nearby link.
     public static let tapStep: Double = 18
     /// How long a press must last before the pointer starts gliding. A tap ends sooner.
-    public static let holdDelay: Double = 0.18
+    public static let holdDelay: Double = 0.25
     /// The glide's speed when it starts, in points per second.
     public static let startSpeed: Double = 320
     /// How fast the glide speeds up, in points per second per second.
