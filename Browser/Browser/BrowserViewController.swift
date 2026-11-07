@@ -133,7 +133,8 @@ final class BrowserViewController: UIViewController {
     private var isClickInFlight = false
     /// Arrow buttons held down while they move the pointer, when the hold began, and how far
     /// the pointer has gone since (`PointerKeys`).
-    private var heldArrows = Set<UIPress.PressType>()
+    /// One entry per press, so a lost release can be found (`HeldPresses`, `releaseLostArrows`).
+    private var heldArrows = HeldPresses<UIPress, UIPress.PressType>()
     private var arrowHoldStart: CFTimeInterval = 0
     private var arrowTravelled: Double = 0
     /// Takes back and holds off the touch moves of a thumb that brushes the surface while it
@@ -788,38 +789,45 @@ final class BrowserViewController: UIViewController {
         playPageVideo(in: tab, at: point)
     }
 
+    // Every press in a set is handled, not only the first: quick taps on the clickpad can arrive
+    // together, and a press that was looked past kept its arrow held (BUGS.md, 2026-11-07).
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        guard let press = presses.first, presentedViewController == nil else {
+        guard presentedViewController == nil else {
             super.pressesBegan(presses, with: event)
             return
         }
-        // A thumb that slides while it presses the clickpad must not move the click off target.
-        if press.type == .select, !isStartPageVisible, mode != .scroll {
-            pointerFreeze.freeze(at: CACurrentMediaTime())
+        var unhandled = Set<UIPress>()
+        for press in presses {
+            // A thumb that slides while it presses the clickpad must not move the click off target.
+            if press.type == .select, !isStartPageVisible, mode != .scroll {
+                pointerFreeze.freeze(at: CACurrentMediaTime())
+            }
+            if handlePress(press) {
+                consumedPresses.insert(press.type)
+            } else {
+                unhandled.insert(press)
+            }
         }
-        if handlePress(press.type) {
-            consumedPresses.insert(press.type)
-        } else {
-            super.pressesBegan(presses, with: event)
-        }
+        if !unhandled.isEmpty { super.pressesBegan(unhandled, with: event) }
     }
 
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         releaseArrows(presses)
         if presses.contains(where: { $0.type == .select }) { releaseFreezeUnlessClicking() }
-        if let press = presses.first, consumedPresses.remove(press.type) != nil { return }
-        super.pressesEnded(presses, with: event)
+        let unhandled = presses.filter { consumedPresses.remove($0.type) == nil }
+        if !unhandled.isEmpty { super.pressesEnded(unhandled, with: event) }
     }
 
     override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         releaseArrows(presses)
         if presses.contains(where: { $0.type == .select }) { releaseFreezeUnlessClicking() }
-        if let press = presses.first, consumedPresses.remove(press.type) != nil { return }
-        super.pressesCancelled(presses, with: event)
+        let unhandled = presses.filter { consumedPresses.remove($0.type) == nil }
+        if !unhandled.isEmpty { super.pressesCancelled(unhandled, with: event) }
     }
 
     /// Returns true when the browser handled the press (so Menu doesn't exit the app).
-    private func handlePress(_ type: UIPress.PressType) -> Bool {
+    private func handlePress(_ press: UIPress) -> Bool {
+        let type = press.type
         guard let tab = currentTab else { return false }
         if isPicking {
             switch type {
@@ -872,7 +880,7 @@ final class BrowserViewController: UIViewController {
             // Arrow buttons move the pointer while it shows (TV Bro style). Page Up and Page
             // Down, and every arrow in Scroll mode, still jump the page.
             if mode != .scroll, settings.arrowButtons == .movePointer, type != .pageUp, type != .pageDown {
-                beginArrowMove(type)
+                beginArrowMove(press)
                 return true
             }
             let page = scrollView.bounds.size
@@ -905,21 +913,41 @@ final class BrowserViewController: UIViewController {
     /// press starts over from a step, even while another arrow is still held (a keyboard's
     /// diagonal, or a release that arrives late): on the TV, taps that followed a held arrow
     /// otherwise went on at the held arrow's full speed.
-    private func beginArrowMove(_ type: UIPress.PressType) {
+    private func beginArrowMove(_ press: UIPress) {
         // The thumb that pushed the edge may have slid on the surface on the way down: put the
         // pointer back where it was before the arrow moves it.
         let undo = arrowTouchGuard.arrowBegan(at: CACurrentMediaTime())
         if undo != .zero { moveCursor(by: CGPoint(x: undo.dx, y: undo.dy)) }
-        heldArrows.insert(type)
+        heldArrows.began(press, kind: press.type)
         arrowHoldStart = CACurrentMediaTime()
         arrowTravelled = PointerKeys.distance(heldFor: 0, scale: arrowScale)
         moveCursor(along: arrowDirection, by: arrowTravelled)
     }
 
     private func releaseArrows(_ presses: Set<UIPress>) {
-        let wasHeld = !heldArrows.isEmpty
-        for press in presses { heldArrows.remove(press.type) }
-        if wasHeld, heldArrows.isEmpty { arrowTouchGuard.arrowsReleased(at: CACurrentMediaTime()) }
+        var released = false
+        for press in presses where heldArrows.ended(press) { released = true }
+        if released { arrowTouchGuard.arrowsReleased(at: CACurrentMediaTime()) }
+    }
+
+    /// Lets go of every held arrow whose release never reached the browser: UIKit says the press
+    /// has ended (or the press object now stands for another button), or a screen came up over
+    /// the page, which then gets the release. Without this the pointer glided on for good
+    /// after quick taps on the clickpad's edge (BUGS.md, 2026-11-07).
+    private func releaseLostArrows(all: Bool = false) {
+        guard !heldArrows.isEmpty else { return }
+        let dropped: Int
+        if all {
+            dropped = heldArrows.kinds.count
+            heldArrows.removeAll()
+        } else {
+            dropped = heldArrows.reconcile { press, kind in
+                press.type == kind && press.phase != .ended && press.phase != .cancelled
+            }
+        }
+        guard dropped > 0 else { return }
+        if heldArrows.isEmpty { arrowTouchGuard.arrowsReleased(at: CACurrentMediaTime()) }
+        Diagnostics.log(.input, "An arrow's release never arrived\(all ? " (a screen came up)" : ""); let go of it")
     }
 
     /// Whether a swipe moves the pointer (Settings > Touch Surface). Scroll mode scrolls anyway.
@@ -1085,6 +1113,8 @@ final class BrowserViewController: UIViewController {
             lastFocusCheck = link.timestamp
             restoreFocusIfLost()
         }
+        // A screen over the page gets the arrows' releases, so nothing it covers stays held.
+        releaseLostArrows(all: presentedViewController != nil || isStartPageVisible)
         guard presentedViewController == nil, !isStartPageVisible else { return }
         let dt = max(link.targetTimestamp - link.timestamp, 1.0 / 120.0)
 
