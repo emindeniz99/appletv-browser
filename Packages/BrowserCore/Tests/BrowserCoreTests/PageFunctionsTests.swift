@@ -226,3 +226,47 @@ private func run(_ script: String) throws -> JSValue {
         #expect(try run("(\(PageFunctions.videoID))([], '5')").toString() == "5")
     }
 }
+
+/// A text field's prompt is titled with its `<label for=...>`. Building a `label[for="..."]` selector from the
+/// id threw on ids holding a quote or a backslash, which broke the whole click on such a field.
+@Suite struct LabelTextTests {
+    private func label(id: String) throws -> String? {
+        let id = JavaScript.stringLiteral(id)
+        return try run(
+            #"""
+            (function(){
+              var labels = [{htmlFor: 'other', innerText: 'Other'}, {htmlFor: \#(id), innerText: 'Name'}];
+              var doc = {
+                getElementsByTagName: function(tag) { return tag === 'label' ? labels : []; },
+                // Throws on a selector whose id breaks it, as WebKit's does.
+                querySelector: function(sel) {
+                  var inner = sel.slice('label[for="'.length, sel.length - 2);
+                  if (inner.indexOf('"') >= 0 || inner.indexOf('\\') >= 0) { throw new SyntaxError('bad selector'); }
+                  for (var i = 0; i < labels.length; i++) { if (labels[i].htmlFor === inner) { return labels[i]; } }
+                  return null;
+                }
+              };
+              return (\#(PageFunctions.labelText))(doc, {id: \#(id)});
+            })()
+            """#
+        ).toString()
+    }
+
+    @Test("A plain id finds its label")
+    func plainID() throws {
+        #expect(try label(id: "email") == "Name")
+    }
+
+    @Test(
+        "Ids with a quote or a backslash find their label instead of throwing", arguments: [#"a"b"#, #"a\b"#, #"x"]"#])
+    func awkwardIDs(id: String) throws {
+        #expect(try label(id: id) == "Name")
+    }
+
+    @Test("A field without an id, or with no label for it, gets no label")
+    func noLabel() throws {
+        let doc = "{getElementsByTagName: function() { return []; }}"
+        #expect(try run("(\(PageFunctions.labelText))(\(doc), {id: ''})").toString() == "")
+        #expect(try run("(\(PageFunctions.labelText))(\(doc), {id: 'x'})").toString() == "")
+    }
+}

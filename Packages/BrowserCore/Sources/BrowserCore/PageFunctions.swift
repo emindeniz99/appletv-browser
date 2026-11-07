@@ -72,6 +72,20 @@ public enum PageFunctions {
         }
         """
 
+    /// `function(document, field) -> string`: the text of the `<label for=...>` that names
+    /// `field`, or ''. It compares each label's `htmlFor` with the field's id instead of building
+    /// a `label[for="..."]` selector, which throws on an id holding a quote or a backslash.
+    public static let labelText = """
+        function(doc, field) {
+          if (!field || !field.id) { return ''; }
+          var labels = doc.getElementsByTagName('label');
+          for (var i = 0; i < labels.length; i++) {
+            if (labels[i].htmlFor === field.id) { return labels[i].innerText || ''; }
+          }
+          return '';
+        }
+        """
+
     /// `function(path, localID) -> string`: the id the main frame hands out for a video in a
     /// same-origin frame. `path` is the frame indices from the main frame down (`frames[i]`);
     /// the main frame's own videos keep their plain id.

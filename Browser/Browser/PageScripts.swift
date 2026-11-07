@@ -331,7 +331,7 @@ enum PageScripts {
               window.__wbFocused = field;
               try { field.focus(); } catch (err) {}
               var label = field.getAttribute('aria-label') || field.getAttribute('placeholder') || field.getAttribute('name') || field.getAttribute('title') || '';
-              if (!label && field.id) { var l = document.querySelector('label[for="' + field.id + '"]'); if (l) { label = l.innerText; } }
+              if (!label) { label = (\(PageFunctions.labelText))(document, field); }
               var value = field.isContentEditable ? field.innerText : field.value;
               return JSON.stringify({kind:'text', value:value || '', inputType: field.isContentEditable ? 'text' : (tag === 'textarea' ? 'textarea' : type || 'text'), label:label || '', hasForm: !!field.form, autocomplete: (field.getAttribute('autocomplete') || '').toLowerCase()});
             }
