@@ -98,28 +98,83 @@ enum PageScripts {
                     duration: isFinite(v.duration) ? v.duration : -1, paused: v.paused || v.ended,
                     title: document.title || '', tracks: tracks(v)};
           }
-          function area(v) { var r = v.getBoundingClientRect(); return r.width * r.height; }
+          // Enlarged elements of this document (the in-page full screen), with their old style.
+          var enlarged = [], savedOverflow = null;
+          function enlarge(el) {
+            enlarged.push([el, el.getAttribute('style')]);
+            // The browser's page zoom scales the viewport units too; divide it back out.
+            var z = parseFloat(document.documentElement.style.zoom) || 1;
+            var css = {position: 'fixed', top: '0', left: '0', width: (100 / z) + 'vw', height: (100 / z) + 'vh', 'max-width': 'none',
+                       'max-height': 'none', margin: '0', padding: '0', border: '0', 'z-index': '2147483647',
+                       'background-color': 'black', 'object-fit': 'contain'};
+            for (var k in css) { el.style.setProperty(k, css[k], 'important'); }
+            if (savedOverflow === null) { savedOverflow = document.documentElement.style.overflow || ''; }
+            document.documentElement.style.overflow = 'hidden';
+          }
+          var route = \#(PageFunctions.videoRoute), makeID = \#(PageFunctions.videoID);
+          // The videos of `win` and of its same-origin frames, with rectangles in this window's
+          // viewport. Another origin's frame throws on access and is left to its own button.
+          function gather(win, path, ox, oy, depth, out) {
+            var list = win.document.querySelectorAll('video');
+            for (var i = 0; i < list.length; i++) {
+              var r = list[i].getBoundingClientRect();
+              out.push({v: list[i], bridge: win.__wbVideo, path: path,
+                        l: r.left + ox, t: r.top + oy, r: r.right + ox, b: r.bottom + oy, area: r.width * r.height});
+            }
+            if (depth >= 3) { return out; }
+            for (var j = 0; j < win.frames.length; j++) {
+              try {
+                var child = win.frames[j], fe = child.frameElement;
+                if (!child.__wbVideo || !fe) { continue; }
+                var fr = fe.getBoundingClientRect();
+                gather(child, path.concat(j), ox + fr.left + fe.clientLeft, oy + fr.top + fe.clientTop, depth + 1, out);
+              } catch (err) {}
+            }
+            return out;
+          }
+          // The video under viewport point (cx, cy) of `win`, looking into same-origin frames.
+          function hit(win, path, cx, cy, depth) {
+            var e = win.document.elementFromPoint(cx, cy);
+            if (!e) { return null; }
+            var v = e.closest ? e.closest('video') : null;
+            if (v) { return {v: v, bridge: win.__wbVideo, path: path}; }
+            if (depth < 3 && (e.tagName === 'IFRAME' || e.tagName === 'FRAME')) {
+              for (var j = 0; j < win.frames.length; j++) {
+                if (win.frames[j] !== e.contentWindow) { continue; }
+                try {
+                  var r = e.getBoundingClientRect();
+                  return hit(e.contentWindow, path.concat(j), cx - r.left - e.clientLeft, cy - r.top - e.clientTop, depth + 1);
+                } catch (err) { return null; }
+              }
+            }
+            return null;
+          }
           window.__wbVideo = {
-            // The video at page point (x, y), else the one playing, else the largest. JSON or ''.
+            info: info,
+            // The video at page point (x, y), else the one playing, else the largest, in this
+            // frame or a same-origin frame inside it. JSON or ''.
             pick: function(x, y) {
-              var all = Array.prototype.slice.call(document.querySelectorAll('video'));
+              var all = gather(window, [], 0, 0, 0, []);
               if (!all.length) { return ''; }
-              var hit = null;
+              var found = null;
               if (x !== null) {
                 var cx = x - window.scrollX, cy = y - window.scrollY;
-                var e = document.elementFromPoint(cx, cy);
-                hit = e && e.closest ? e.closest('video') : null;
-                for (var i = 0; !hit && i < all.length; i++) {
-                  var r = all[i].getBoundingClientRect();
-                  if (cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom) { hit = all[i]; }
+                found = hit(window, [], cx, cy, 0);
+                for (var i = 0; !found && i < all.length; i++) {
+                  var c = all[i];
+                  if (cx >= c.l && cx <= c.r && cy >= c.t && cy <= c.b) { found = c; }
                 }
               }
-              if (!hit) { hit = all.filter(function(v) { return !v.paused && !v.ended; })[0]; }
-              if (!hit) { hit = all.reduce(function(a, b) { return area(b) > area(a) ? b : a; }); }
-              return JSON.stringify(info(hit));
+              if (!found) { found = all.filter(function(c) { return !c.v.paused && !c.v.ended; })[0]; }
+              if (!found) { found = all.reduce(function(a, b) { return b.area > a.area ? b : a; }); }
+              var out = found.bridge.info(found.v);
+              out.id = makeID(found.path, out.id);
+              return JSON.stringify(out);
             },
             pause: function(id) {
-              var v = byId(id);
+              var r = route(window, id);
+              if (r && r.win !== window) { return r.win.__wbVideo.pause(r.id); }
+              var v = r && byId(r.id);
               if (!v) { return '0'; }
               v.pause();
               v.__wbNative = true;
@@ -127,11 +182,51 @@ enum PageScripts {
               return '1';
             },
             restore: function(id, time) {
-              var v = byId(id);
+              var r = route(window, id);
+              if (r && r.win !== window) { return r.win.__wbVideo.restore(r.id, time); }
+              var v = r && byId(r.id);
               if (!v) { return '0'; }
               v.__wbNative = false;
               if (time >= 0) { try { v.currentTime = time; } catch (err) {} }
               fire(v, 'webkitendfullscreen');
+              return '1';
+            },
+            // The in-page full screen for a video AVPlayer cannot open (a blob: source): the
+            // video, and each frame that holds it, fill the screen. Returns '1' or '0'.
+            fill: function(id) {
+              var r = route(window, id);
+              if (!r) { return '0'; }
+              if (r.win !== window) {
+                if (r.win.__wbVideo.fill(r.id) !== '1') { return '0'; }
+                // Each frame on the way enlarges the frame element that holds the next one.
+                var steps = id.slice(0, id.indexOf(':')).split('.'), w = window;
+                for (var i = 0; i < steps.length; i++) {
+                  var child = w.frames[parseInt(steps[i], 10)];
+                  w.__wbVideo.enlargeFrame(child.frameElement);
+                  w = child;
+                }
+                return '1';
+              }
+              var v = byId(r.id);
+              if (!v) { return '0'; }
+              enlarge(v);
+              v.controls = true;
+              try { var p = v.play(); if (p && p.catch) { p.catch(function() {}); } } catch (err) {}
+              fire(v, 'webkitbeginfullscreen');
+              return '1';
+            },
+            enlargeFrame: function(el) { enlarge(el); },
+            // Undoes `fill` here and in every same-origin frame.
+            unfill: function() {
+              while (enlarged.length) {
+                var item = enlarged.pop();
+                if (item[1] === null) { item[0].removeAttribute('style'); } else { item[0].setAttribute('style', item[1]); }
+                if (item[0].tagName === 'VIDEO') { fire(item[0], 'webkitendfullscreen'); }
+              }
+              if (savedOverflow !== null) { document.documentElement.style.overflow = savedOverflow; savedOverflow = null; }
+              for (var j = 0; j < window.frames.length; j++) {
+                try { if (window.frames[j].__wbVideo) { window.frames[j].__wbVideo.unfill(); } } catch (err) {}
+              }
               return '1';
             }
           };
@@ -159,6 +254,14 @@ enum PageScripts {
     static func pauseVideo(id: String) -> String {
         "(function(){ return window.__wbVideo ? window.__wbVideo.pause(\(JavaScript.stringLiteral(id))) : '0'; })();"
     }
+
+    /// Fills the screen with the page's own video (a `blob:` source AVPlayer cannot open).
+    static func fillVideo(id: String) -> String {
+        "(function(){ return window.__wbVideo ? window.__wbVideo.fill(\(JavaScript.stringLiteral(id))) : '0'; })();"
+    }
+
+    /// Puts a video `fillVideo` enlarged back where it was.
+    static let unfillVideo = "(function(){ return window.__wbVideo ? window.__wbVideo.unfill() : '0'; })();"
 
     /// Moves the video to `time` (nil leaves it) after the native player closes.
     static func restoreVideo(id: String, time: Double?) -> String {

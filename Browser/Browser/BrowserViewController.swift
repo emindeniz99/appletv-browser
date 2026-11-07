@@ -54,6 +54,9 @@ final class BrowserViewController: UIViewController {
     private var lastShownError: String?
     /// The native video session, kept while it plays full screen or in Picture in Picture.
     private var nativePlayer: NativeVideoPlayer?
+    /// The tab whose page shows a video enlarged to fill the screen (a `blob:` source the native
+    /// player cannot open). Back puts it back.
+    private weak var inPageVideoTab: BrowserTab?
     /// False until the launch has put back the backed-up cookies; no page loads before that,
     /// so the first request of a restored tab already carries its login.
     private var isEngineReady = false
@@ -255,6 +258,8 @@ final class BrowserViewController: UIViewController {
         guard let tab = currentTab else { return }
         if observedTab !== tab {
             observedTab = tab
+            inPageVideoTab?.webView?.reachesScreenEdges = false
+            inPageVideoTab = nil
             tabObservation?.cancel()
             tabObservation = observe(
                 { [weak tab] in tab?.chromeState }, onChange: { [weak self] _ in self?.syncContent() })
@@ -435,6 +440,12 @@ final class BrowserViewController: UIViewController {
         guard let tab = currentTab else { return false }
         switch type {
         case .menu:
+            if inPageVideoTab === tab {
+                inPageVideoTab = nil
+                tab.webView?.reachesScreenEdges = false
+                tab.run(PageScripts.unfillVideo)
+                return true
+            }
             if isStartPageVisible {
                 return tab.resumeFromStartPage()
             }
@@ -966,8 +977,8 @@ final class BrowserViewController: UIViewController {
     // MARK: Native video
 
     /// Plays the page's video (the one at `point`, in page coordinates, if there is one) in
-    /// the native player. Videos inside frames are reached through their own full-screen
-    /// button instead.
+    /// the native player. The main frame's script also reaches videos in same-origin frames;
+    /// a frame from another origin is reached through its own full-screen button.
     private func playPageVideo(in tab: BrowserTab, at point: CGPoint?) {
         Task {
             guard let video = await tab.pickVideo(at: point) else {
@@ -984,10 +995,29 @@ final class BrowserViewController: UIViewController {
         of video: PageVideo, in tab: BrowserTab, frame: WebKitFrameInfo?, trigger: NativePlaybackTrigger
     ) async {
         guard tab === currentTab, presentedViewController == nil, nativePlayer == nil else { return }
-        guard let url = video.playableURL else {
-            // A Media Source stream (blob:) lives only inside the page, and a video that failed
-            // to load has no source at all; AVPlayer can open neither.
-            toast.show("This video can't play in the native player", duration: 2.4)
+        let url: URL
+        switch video.playback {
+        case .native(let playable):
+            url = playable
+        case .inPage:
+            // A blob: source exists only inside the page, so the page's own video is enlarged
+            // instead (after Nebula's CSS full-screen fallback). A frame from another origin
+            // cannot enlarge itself on the page, so only its button's request is refused there.
+            guard frame == nil || frame?.isMainFrame == true else {
+                toast.show("This video plays only in its frame on the page", duration: 3)
+                return
+            }
+            tab.webView?.reachesScreenEdges = true
+            if await tab.evaluate(PageScripts.fillVideo(id: video.id)) == "1" {
+                inPageVideoTab = tab
+                toast.show("Playing in the page. Press Back to return.", duration: 3)
+            } else {
+                tab.webView?.reachesScreenEdges = false
+            }
+            return
+        case .unavailable:
+            // A video that failed to load, or has not chosen a source yet, has nothing to play.
+            toast.show("This video has no source the player can open", duration: 2.4)
             return
         }
         let pageURL = tab.webView?.url ?? tab.url

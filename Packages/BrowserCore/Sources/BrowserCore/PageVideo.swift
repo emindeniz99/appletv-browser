@@ -66,6 +66,23 @@ public struct PageVideo: Decodable, Equatable, Sendable {
         ([src] + sources).lazy.compactMap(Self.playable).first
     }
 
+    /// Where the video can play when the user asks for it full screen.
+    public enum Playback: Equatable, Sendable {
+        /// In the native player, from this URL.
+        case native(URL)
+        /// Only in the page: its source is a `blob:` URL that AVPlayer cannot open (a file the
+        /// page fetched, or a Media Source stream), so the page's own element is enlarged.
+        case inPage
+        /// Nowhere: the video has no source yet, or one of a kind nothing here can play.
+        case unavailable
+    }
+
+    public var playback: Playback {
+        if let url = playableURL { return .native(url) }
+        if ([src] + sources).contains(where: { $0.lowercased().hasPrefix("blob:") }) { return .inPage }
+        return .unavailable
+    }
+
     static func playable(_ string: String) -> URL? {
         guard let url = URL(string: string), let scheme = url.scheme?.lowercased(),
             scheme == "http" || scheme == "https", url.host() != nil

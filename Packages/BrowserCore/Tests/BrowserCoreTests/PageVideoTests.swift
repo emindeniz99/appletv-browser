@@ -129,3 +129,24 @@ import Testing
         #expect(timeline.cues == [SubtitleCue(start: 1, end: 2, text: "Built in script")])
     }
 }
+
+/// A video AVPlayer cannot open must still be watchable full screen when the page itself can play it.
+@Suite struct PageVideoPlaybackTests {
+    @Test("An http(s) source plays natively, even when a blob: source is listed too")
+    func native() {
+        let video = PageVideo(id: "1", src: "blob:https://e.com/x", sources: ["https://e.com/a.mp4"])
+        #expect(video.playback == .native(URL(string: "https://e.com/a.mp4")!))
+    }
+
+    @Test("A blob: source plays in the page, enlarged, since only the page can read it")
+    func blob() {
+        #expect(PageVideo(id: "1", src: "blob:https://e.com/1234").playback == .inPage)
+        #expect(PageVideo(id: "1", src: "BLOB:https://e.com/1234").playback == .inPage)
+    }
+
+    @Test("A video with no source, or a data: one, has nowhere to play")
+    func unavailable() {
+        #expect(PageVideo(id: "1", src: "").playback == .unavailable)
+        #expect(PageVideo(id: "1", src: "data:video/mp4;base64,AAAA").playback == .unavailable)
+    }
+}

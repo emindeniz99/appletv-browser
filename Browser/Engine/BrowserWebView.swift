@@ -146,6 +146,25 @@ final class BrowserWebView: UIView {
     // MARK: State
 
     var scrollView: UIScrollView { engine.scrollView }
+
+    /// While a page video fills the screen, the page's viewport reaches the screen's edges
+    /// instead of stopping at the TV's safe area, so the video has no white frame.
+    var reachesScreenEdges = false {
+        didSet {
+            guard reachesScreenEdges != oldValue else { return }
+            if reachesScreenEdges {
+                insetBehaviorBeforeEdges = scrollView.contentInsetAdjustmentBehavior
+                offsetBeforeEdges = scrollView.contentOffset
+                scrollView.contentInsetAdjustmentBehavior = .never
+            } else {
+                scrollView.contentInsetAdjustmentBehavior = insetBehaviorBeforeEdges
+                // The page goes back to where it was scrolled, under the restored insets.
+                scrollView.contentOffset = offsetBeforeEdges
+            }
+        }
+    }
+    private var insetBehaviorBeforeEdges: UIScrollView.ContentInsetAdjustmentBehavior = .automatic
+    private var offsetBeforeEdges: CGPoint = .zero
     var url: URL? { engine.url }
     var title: String? { engine.title }
     var isLoading: Bool { engine.isLoading }

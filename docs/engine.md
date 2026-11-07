@@ -153,7 +153,12 @@ undefined). So the browser plays videos in its own AVPlayerViewController
 - Three ways in: the page's full-screen button, Play Video in the menu, and
   holding Play/Pause (the video under the pointer, else the playing one,
   else the largest). A page's request counts only within 5 s of a click the
-  browser sent (`NativePlayback` in BrowserCore).
+  browser sent (`NativePlayback` in BrowserCore). Play Video and the held
+  button also reach videos in same-origin frames: the main frame's script
+  walks into them and hands out ids like `1.0:5` (frame path, then the
+  frame's own id), which the pause and handback scripts route back to that
+  frame (`PageFunctions.videoRoute`). A frame from another origin is reached
+  only through its own full-screen button.
 - The browser pauses the page video, fires `webkitbeginfullscreen`, and
   starts the native player at the page's time; it plays unless the page's
   own button asked for a paused video. AVKit's transport bar gives play,
@@ -172,8 +177,17 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   Referer goes through `AVURLAssetHTTPHeaderFieldsKey`, an undocumented
   AVFoundation key; cookies through `AVURLAssetHTTPCookiesKey`. Another site
   gets neither.
-- Only http(s) sources open natively. A `blob:` source is a Media Source
-  stream inside the page, so the browser shows a toast and leaves it there.
+- Only http(s) sources open natively. A `blob:` source (a file the page
+  fetched, or a Media Source stream) exists only inside the page, so the
+  page's own video is enlarged to fill the screen instead, after Nebula's
+  CSS full-screen fallback: fixed position, the viewport's size divided by
+  the page zoom, the web view's safe-area insets dropped meanwhile, and
+  every same-origin frame on the way enlarged too. Back puts it all back,
+  scroll position included. A `blob:` video in a frame from another origin
+  gets a toast. A video with no source gets a toast that says so.
+- A tab that leaves the screen pauses its media: in the simulator a muted
+  autoplaying video reported `paused=true` at 7.5 s once another tab was
+  selected, and stayed there.
 
 Media Source Extensions are not available. `MediaSource`,
 `ManagedMediaSource` and `WebKitMediaSource` are all undefined in the 27.2

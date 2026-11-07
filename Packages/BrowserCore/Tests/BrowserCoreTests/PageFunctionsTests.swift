@@ -183,3 +183,46 @@ private func run(_ script: String) throws -> JSValue {
         #expect(result == ["submitted", "1"])
     }
 }
+
+/// Play Video and a held Play/Pause run in the main frame, but the video can sit in a same-origin frame.
+/// Its id says which frame, so pausing it and handing the time back reach that frame's video and no other.
+@Suite struct VideoFrameRouteTests {
+    private func route(_ id: String) throws -> String {
+        try run(
+            """
+            (function(){
+              function win(name, frames) { return {name: name, frames: frames || [], __wbVideo: {}}; }
+              var top = win('top', [win('a'), win('b', [win('b0')])]);
+              var r = (\(PageFunctions.videoRoute))(top, \(JavaScript.stringLiteral(id)));
+              return r ? r.win.name + '/' + r.id : 'none';
+            })()
+            """
+        ).toString()
+    }
+
+    @Test("A main-frame id stays in the main frame")
+    func mainFrame() throws {
+        #expect(try route("7") == "top/7")
+    }
+
+    @Test("A framed video's id leads to its own frame, nested frames included")
+    func framed() throws {
+        #expect(try route("1:3") == "b/3")
+        #expect(try route("1.0:12") == "b0/12")
+    }
+
+    @Test("A frame that is gone, or an id that does not parse, reaches nothing rather than another video")
+    func missing() throws {
+        #expect(try route("2:1") == "none")
+        #expect(try route("0.4:1") == "none")
+        #expect(try route("x:1") == "none")
+    }
+
+    @Test("Ids made for a frame path route back to the same frame")
+    func roundTrip() throws {
+        let id = try run("(\(PageFunctions.videoID))([1, 0], '5')").toString()
+        #expect(id == "1.0:5")
+        #expect(try route(id ?? "") == "b0/5")
+        #expect(try run("(\(PageFunctions.videoID))([], '5')").toString() == "5")
+    }
+}

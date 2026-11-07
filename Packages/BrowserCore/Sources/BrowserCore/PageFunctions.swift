@@ -71,4 +71,31 @@ public enum PageFunctions {
           return 'submitted';
         }
         """
+
+    /// `function(path, localID) -> string`: the id the main frame hands out for a video in a
+    /// same-origin frame. `path` is the frame indices from the main frame down (`frames[i]`);
+    /// the main frame's own videos keep their plain id.
+    public static let videoID = """
+        function(path, id) { return path.length ? path.join('.') + ':' + id : id; }
+        """
+
+    /// `function(window, id) -> {win, id} | null`: finds the frame window that owns a video id
+    /// made by `videoID`, walking `frames[i]` from `window`, and the id within that frame. Null
+    /// when a frame on the way is gone or cannot be reached (another origin now).
+    public static let videoRoute = """
+        function(win, id) {
+          var colon = id.indexOf(':');
+          if (colon < 0) { return {win: win, id: id}; }
+          var steps = id.slice(0, colon).split('.');
+          try {
+            for (var i = 0; i < steps.length; i++) {
+              var n = parseInt(steps[i], 10);
+              if (!(n >= 0) || !win.frames || n >= win.frames.length) { return null; }
+              win = win.frames[n];
+              if (!win || !win.__wbVideo) { return null; }
+            }
+          } catch (err) { return null; }
+          return {win: win, id: id.slice(colon + 1)};
+        }
+        """
 }
