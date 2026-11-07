@@ -382,7 +382,8 @@ gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
   capsule takes the colour at 60% too, only where white text reads on it
   (`SiteColor.foreground` light). In the simulator `/theme-color` tinted
   the header red (`#cc0000`, white text), yellow (`#ffcc00`, black text,
-  set late) and the capsule navy (`#123456`).
+  set late) and the capsule navy (`#123456`). On the Apple TV the header
+  turned red for `#cc0000` too.
 - The address bar, where focus starts.
 - TABS: the four most recent tabs as thumbnails, current first, then by
   last use, then the newest of the rest (`RecentTabs`); New Tab, All Tabs,

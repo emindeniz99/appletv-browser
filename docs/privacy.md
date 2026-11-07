@@ -181,6 +181,13 @@ with no cookies. Cookies saved before it was turned on were still sent
 cookies, not old ones: Clear Cookies & Website Data removes those. Sign-ins
 and consent choices stop working while it is on.
 
+WebKit keeps the policy itself, with the cookie file, across launches: a
+build of origin/main without this switch, installed over one with it on,
+still refused every new cookie in the simulator, and only turning the
+switch off again (which sets allow) brought them back. So turn it off
+before going back to an older build. Whether Clear Cookies & Website Data
+resets it was not checked.
+
 ## Referrer and Strict Security
 
 This Site > Referrer sets the `Referer` of the site's pages and of
