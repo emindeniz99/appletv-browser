@@ -24,9 +24,20 @@ public enum PointerMagnet {
     /// to the nearest point at least `edgeInset` inside its edge. So a small button is hit in
     /// its middle, while a long text link is entered where the pointer is, not dragged sideways
     /// to its centre.
-    public static func target(pointer: CGPoint, candidates: [CGRect], radius: CGFloat = radius) -> CGPoint? {
-        let usable = candidates.filter { !$0.isNull && $0.width > 0 && $0.height > 0 }
+    ///
+    /// `heading` is the pointer's last movement. An element behind it (the pointer just left it)
+    /// does not pull: otherwise a row of arrow taps, each followed by a short rest, is pulled back
+    /// onto the link it is leaving after every tap.
+    public static func target(
+        pointer: CGPoint, candidates: [CGRect], radius: CGFloat = radius, heading: CGVector = .zero
+    ) -> CGPoint? {
+        var usable = candidates.filter { !$0.isNull && $0.width > 0 && $0.height > 0 }
         if usable.contains(where: { $0.contains(pointer) }) { return nil }
+        usable.removeAll { rect in
+            let nearest = CGPoint(
+                x: min(max(pointer.x, rect.minX), rect.maxX), y: min(max(pointer.y, rect.minY), rect.maxY))
+            return (nearest.x - pointer.x) * heading.dx + (nearest.y - pointer.y) * heading.dy < 0
+        }
         guard
             let nearest = usable.map({ ($0, distance(from: pointer, to: $0)) }).min(by: { $0.1 < $1.1 }),
             nearest.1 <= radius

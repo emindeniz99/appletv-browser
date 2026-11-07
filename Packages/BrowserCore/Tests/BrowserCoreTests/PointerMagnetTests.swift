@@ -48,4 +48,14 @@ import Testing
         let empty = CGRect(x: 150, y: 110, width: 0, height: 0)
         #expect(PointerMagnet.target(pointer: CGPoint(x: 150, y: 110), candidates: [empty]) == nil)
     }
+
+    @Test("An element the pointer is moving away from does not pull it back")
+    func notBehind() {
+        // Moving right, just past the button's right edge: no pull back to the left.
+        let pointer = CGPoint(x: 160, y: 120)
+        #expect(PointerMagnet.target(pointer: pointer, candidates: [button], heading: CGVector(dx: 18, dy: 0)) == nil)
+        // Moving left toward it, or down past it sideways, it still pulls.
+        #expect(PointerMagnet.target(pointer: pointer, candidates: [button], heading: CGVector(dx: -18, dy: 0)) != nil)
+        #expect(PointerMagnet.target(pointer: pointer, candidates: [button], heading: CGVector(dx: 0, dy: 18)) != nil)
+    }
 }

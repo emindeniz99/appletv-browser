@@ -86,6 +86,7 @@ final class BrowserViewController: UIViewController {
     private var hoverTask: Task<Void, Never>?
     /// When the user last moved the pointer, and whether Snap to Links has looked since.
     private var lastPointerMove: CFTimeInterval = 0
+    private var lastPointerHeading = CGVector.zero
     private var hasLookedForSnap = true
     private var snapTask: Task<Void, Never>?
     private var consumedPresses = Set<UIPress.PressType>()
@@ -697,6 +698,7 @@ final class BrowserViewController: UIViewController {
         cursor.hotspot = point
         hoverNeedsCheck = true
         lastPointerMove = CACurrentMediaTime()
+        if delta != .zero { lastPointerHeading = CGVector(dx: delta.x, dy: delta.y) }
         hasLookedForSnap = false
         snapTask?.cancel()
         snapTask = nil
@@ -827,6 +829,7 @@ final class BrowserViewController: UIViewController {
     private func snapToNearbyLink() {
         guard let tab = currentTab, let webView = tab.webView else { return }
         let start = cursor.hotspot
+        let heading = lastPointerHeading
         let point = pagePoint(for: start, in: webView)
         let scale = max(webView.scrollView.zoomScale, 0.01)
         snapTask = Task { [weak self] in
@@ -846,7 +849,7 @@ final class BrowserViewController: UIViewController {
                 return CGRect(
                     x: topLeft.x, y: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y)
             }
-            guard let target = PointerMagnet.target(pointer: start, candidates: rects) else { return }
+            guard let target = PointerMagnet.target(pointer: start, candidates: rects, heading: heading) else { return }
             UIView.animate(withDuration: 0.16, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
                 self.cursor.hotspot = target
             }
