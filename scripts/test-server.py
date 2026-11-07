@@ -83,7 +83,8 @@ def index(handler, query):
             ("/embeds", "A YouTube and a Vimeo embed that report play and pause (pausing cross-origin embeds)"),
             ("/codecs", "What the browser's media stack says it plays (canPlayType, Media Source), sent to the log"),
             ("/stream", "A blob: video filled after loading an HLS master and variant (stream capture; ?frame=1 in another origin's frame)"),
-            ("/signin", "Sign-in form with position: fixed fields (30-day cookie)"),
+            ("/hotlink", "A video in another site's frame whose host wants the frame's origin as Referer (?kind=mp4, ?kind=txt)"),
+            ("/signin","Sign-in form with position: fixed fields (30-day cookie)"),
             ("/signin-race", "Sign-in form whose page starts a slow load to another host"),
             ("/forms", "Forms: what Enter submits"),
             ("/popups", "Pop-ups: a flood without clicks, and one per click"),
@@ -508,6 +509,36 @@ def stream(handler, query):
         "x.send(); });</script>"
         "<p>Expect: Play Video plays /hls/master.m3u8 in the native player (the first playlist of the "
         "burst), with this page as Referer.</p>",
+    )
+
+
+@route("/hotlink")
+def hotlink(handler, query):
+    # Like a film site whose player is another site's frame (the film site with source B's
+    # player): the page on this host frames /hotlink-frame on the server's other host, and the
+    # frame's video comes from /hotlink/, which answers 404 unless the Referer has the frame's
+    # origin, as a hotlink-protected host does. ?kind=mp4 plays a file instead of HLS; ?kind=txt
+    # serves the HLS playlists as text/plain .txt files and the segments as .jpg images, as the
+    # site's other player (JW Player) gets them.
+    kind = query.get("kind", [""])[0]
+    kind = kind if kind in ("mp4", "txt") else "hls"
+    src = f"//{other_host(handler)}:{handler.server.server_port}/hotlink-frame?kind={kind}"
+    return page(
+        "Hotlinked video in another site's frame",
+        f'<iframe src="{src}" width=1100 height=660 style="border:6px solid #888" allowfullscreen></iframe>'
+        "<p>Expect: Play Video plays the frame's video. The server log shows the /hotlink/ requests "
+        "with the frame's address as Referer and no cookie; without it they answer 404.</p>",
+    )
+
+
+@route("/hotlink-frame")
+def hotlink_frame(handler, query):
+    kind = query.get("kind", [""])[0]
+    name = {"mp4": "test.mp4", "txt": "master.txt?s=token"}.get(kind, "master.m3u8")
+    return (
+        "<!doctype html><body style='margin:0; background:#000'>"
+        f'<video controls playsinline width=1080 src="/hotlink/{name}">'
+        '<track kind=subtitles label="English" srclang=en src="/hotlink/test.vtt"></video></body>'
     )
 
 
@@ -1312,6 +1343,33 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, b"not a video " * 4096, "video/mp4")
         if url.path.startswith("/hls/"):
             return self.send_hls(os.path.basename(url.path))
+        if url.path.startswith("/hotlink/"):
+            # Hotlink protection: only a Referer from this host and port (the frame's origin, as
+            # a browser sends it) gets the media.
+            referer = urlparse(self.headers.get("Referer") or "")
+            if referer.netloc != (self.headers.get("Host") or ""):
+                return self.send(404, "Hotlinking is not allowed.", "text/plain")
+            name = os.path.basename(url.path)
+            if name == "test.mp4":
+                return self.send_video()
+            if name == "test.vtt":
+                return self.send(200, VTT, "text/vtt; charset=utf-8")
+            if name.endswith(".txt"):
+                # A playlist disguised as text: the same lines, every .m3u8 and .ts renamed.
+                path = os.path.join(HLS, name[:-4] + ".m3u8")
+                if not os.path.isfile(path):
+                    return self.send(404, "No such playlist.", "text/plain")
+                with open(path) as f:
+                    text = f.read().replace(".m3u8", ".txt").replace(".ts", ".jpg")
+                return self.send(200, text, "text/plain; charset=utf-8")
+            if name.endswith(".jpg"):
+                # A segment disguised as an image.
+                path = os.path.join(HLS, name[:-4] + ".ts")
+                if not re.fullmatch(r"seg\d+\.jpg", name) or not os.path.isfile(path):
+                    return self.send(404, "No such segment.", "text/plain")
+                with open(path, "rb") as f:
+                    return self.send(200, f.read(), "image/jpeg")
+            return self.send_hls(name)
         if url.path == "/test.vtt":
             return self.send(200, VTT, "text/vtt; charset=utf-8")
         if url.path in ("/userscripts/sample.user.js", "/userscripts/sample.meta.js"):

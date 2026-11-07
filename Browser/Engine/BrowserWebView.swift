@@ -296,6 +296,12 @@ final class BrowserWebView: UIView {
         set { engine.customUserAgent = newValue }
     }
 
+    /// The user agent the page's requests carry: the custom one, else WebKit's own; nil when
+    /// this WebKit does not say.
+    var userAgentInUse: String? {
+        engine.customUserAgent ?? engine.userAgentInUse
+    }
+
     /// Whether WebKit itself draws Reading's Minimum Font Size (`minimumFontSize`); without it
     /// the reading script does.
     var drawsMinimumFontSize: Bool { preferences != nil }
