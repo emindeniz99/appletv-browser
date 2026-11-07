@@ -138,6 +138,14 @@ the TV was off for every step.
   the selected tab and the most recently opened ones. A memory
   warning drops background tabs' thumbnails (`99acee3`).
 
+- Storage split by what may be lost (owner, 2026-11-07): history (no
+  count limit) and every saved tab moved to a SwiftData store in
+  `Caches/Store`; `UserDefaults` keeps settings, up to 1,500 bookmarks,
+  per-site zoom and 21 fallback tabs inside 400 KB, and logs tvOS's 512 KB
+  warning. The old history and session keys are deleted, not moved (the
+  app is unreleased). A reinstall deletes the Keychain cookie copy before
+  the launch restore (`install.marker`).
+
 ## Known limits
 
 These are choices or platform limits, not planned work:
@@ -172,7 +180,8 @@ Both need an explicit App ID; the app signs with a wildcard profile
 (owner, 2026-11-06):
 
 - Top Shelf (needs an App Group).
-- iCloud sync of favorites and history.
+- iCloud sync of favorites and history. The store's models already avoid
+  unique attributes and give every property a default, as CloudKit needs.
 
 ## Ongoing
 

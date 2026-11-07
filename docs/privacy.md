@@ -30,12 +30,20 @@ WebKit ships them; we have not measured what they send on tvOS.
 | What | Where | Cleared by |
 | --- | --- | --- |
 | Cookies, cache, local storage, IndexedDB of normal tabs | WebKit's persistent store: cookies in `Library/Cookies`, site storage in `Library/WebKit`, the HTTP cache in `Caches/<bundle id>/WebKit` ([`storage.md`](storage.md)) | Clear Cookies & Website Data |
-| A copy of the persistent cookies of normal tabs | the Keychain, this device only, at most 256 KB ([`storage.md`](storage.md#keychain-copy-of-the-cookies)) | Clear Cookies & Website Data |
+| A copy of the persistent cookies of normal tabs | the Keychain, this device only, at most 256 KB ([`storage.md`](storage.md#keychain-copy-of-the-cookies)) | Clear Cookies & Website Data; deleting the app (the next install's first launch deletes it before anything is restored) |
 | A log of engine, page and video failures and launches; pages as scheme, host and path, private tabs as "(private tab)" | `Caches/Diagnostics`, at most 256 KB ([`storage.md`](storage.md#diagnostics-log)) | Clear Log in Settings > About; tvOS may empty Caches |
 | Site icons | `Caches/Favicons`, one PNG per site, hashed file names, at most 200 | Clear Cookies & Website Data |
-| History, bookmarks, settings, per-site zoom, saved tabs | `UserDefaults`, history and saved tabs kept to a size budget | History and per-site zoom: Clear History (Settings or the History panel) and Reset Everything, which keeps bookmarks |
+| Bookmarks, settings, per-site zoom, the selected tab and the 20 opened most recently (address and title) | `UserDefaults`, kept to a 400 KB budget ([`storage.md`](storage.md#userdefaults-budget)) | Per-site zoom: Clear History and Reset Everything, which keep bookmarks |
+| History (no count limit) and every saved normal tab | the store in `Caches/Store`, which tvOS may empty ([`storage.md`](storage.md#the-store-in-caches)) | History: Clear History (Settings or the History panel) and Reset Everything. Saved tabs: closing them |
 | Recently Closed (normal tabs only) | memory, for this session | Clear History, Reset Everything, quitting the app |
 | Top Shelf tiles | the app group folder (unused until Top Shelf has an App ID) | removing the favourite |
+
+Deleting the app removes its container, `UserDefaults` included. Keychain
+items can outlive it (the simulator kept the cookie copy through a delete),
+so the first launch after an install deletes the app's Keychain items before
+the cookie restore runs, and only then sets `install.marker` in
+`UserDefaults`. A reinstall starts signed out. Nothing but the cookie copy
+goes to the Keychain.
 
 Clear Cookies & Website Data also resets the ephemeral sessions and deletes
 what older Webby builds left: the shared session's cookies and cache, its

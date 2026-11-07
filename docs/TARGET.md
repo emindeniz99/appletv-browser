@@ -29,12 +29,12 @@ TV before we depend on it.
 | | KVO and delegates | old | | only inside the engine bridge |
 | Concurrency | Swift 6 strict concurrency, async/await | new | | **pick** |
 | | GCD | old | | bridge only |
-| Settings, favorites, history | `NSUserDefaults` | current | persists; Apple staff once put the budget at ~500 KB | **pick**, in use; history, saved tabs, bookmarks and per-site zoom each kept to a share ([`storage.md`](storage.md)) |
+| Settings, favorites | `NSUserDefaults` | current | persists; on tvOS a warning at 512 KB, the app ended at 1 MB | **pick**, in use; bookmarks, per-site zoom and 21 fallback tabs each kept to a share of 400 KB ([`storage.md`](storage.md)) |
 | Cookies and logins | WebKit's persistent store | current | `Library/Cookies` and `Library/WebKit`, outside Caches; survived a simulated purge in the 27.2 simulator | **pick** (step 6); probe a real purge on the TV |
 | | Keychain backup of the cookies | current | persists | **pick** (owner, 2026-11-07): a copy restored at launch, since only the Keychain is promised to stay |
 | | Cookie copy in `NSUserDefaults` | old | eats the 500 KB budget | no; this app never had one |
 | Site data cache | WebKit's HTTP cache and Cache API in Caches | current | tvOS can empty Caches at any time | keep, treat as a cache |
-| Bigger local data | SwiftData | new | tvOS 17+, but its file most likely lands in purgeable storage | no |
+| Bigger local data | SwiftData | new | tvOS 17+; its file is in Caches, which tvOS may empty | **pick** (owner, 2026-11-07) for what may be lost: full history and the full tab session, in `Caches/Store/wb.store`, shaped for CloudKit later |
 | | Core Data | old | | no |
 | Sync | CloudKit / iCloud key-value store | current | tvOS yes; needs an explicit App ID with the iCloud entitlement | **later**; Webby's bookmark sync removed in step 6 |
 | Remote input | UIKit presses and gestures, no `sendEvent:` swizzling | current | the tvOS 26/27 re-entrancy trap lives in swizzled `sendEvent:` | **pick**, remove swizzling where we can |

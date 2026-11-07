@@ -1,9 +1,35 @@
 # Storage
 
 What WB keeps on the Apple TV, where it lands, and what a system purge
-takes. tvOS gives an app two stores it promises to keep: `UserDefaults`
-(Apple staff once put its budget near 500 KB) and the Keychain. It can
-empty `Library/Caches` and `tmp` while the app is not running.
+takes. tvOS gives an app two stores it promises to keep: `UserDefaults` and
+the Keychain. On tvOS, `UserDefaults` posts
+`NSUserDefaultsSizeLimitExceededNotification` at 512 KB and the system ends
+the app at 1 MB (`NSUserDefaults.h`). tvOS can empty `Library/Caches` and
+`tmp` while the app is not running, generally at a reboot or under storage
+pressure, and Apple staff say any other local file can go the same way.
+
+So the app splits its data by whether losing it is acceptable (owner,
+2026-11-07).
+
+## What lives where
+
+| Survives | Where |
+| --- | --- |
+| Settings | `UserDefaults` |
+| Bookmarks and favourites, up to 1,500 typical ones | `UserDefaults`, 336 KB share |
+| Per-site zoom, 200 sites | `UserDefaults`, 16 KB share |
+| Fallback tabs: the selected tab and the 20 opened most recently, address and title only | `UserDefaults` key `tabs.fallback`, 16 KB share |
+| A copy of the persistent cookies | the Keychain, at most 256 KB; deleted at the first launch after a reinstall |
+
+| Fine to lose | Where |
+| --- | --- |
+| Full history, no count limit | the store, `Library/Caches/Store/wb.store` |
+| The full tab session, every normal tab | the store |
+| WebKit's HTTP cache, site icons, the diagnostics log | `Library/Caches` |
+
+Private tabs are written nowhere. Recently Closed lives in memory only, as
+before. WebKit's own cookie and site-data files sit outside Caches (next
+section).
 
 ## Where things land
 
@@ -21,7 +47,8 @@ after signing in to a local test site that sets a 30-day cookie and writes
 | Site icons | `Library/Caches/Favicons/` | yes |
 | Diagnostics log | `Library/Caches/Diagnostics/wb.log` and `wb.1.log`, at most 128 KB each | yes |
 | Media and network scratch files | `tmp/` | yes |
-| Settings, bookmarks, history, per-site zoom, saved tabs | `Library/Preferences/<bundle id>.plist` (`UserDefaults`) | no |
+| Settings, bookmarks, per-site zoom, fallback tabs | `Library/Preferences/<bundle id>.plist` (`UserDefaults`) | no |
+| History, the full tab session | `Library/Caches/Store/wb.store`, with `-wal` and `-shm` | yes |
 | Tab snapshots | memory only | n/a |
 | Private tabs | memory only (non-persistent data store) | n/a |
 
@@ -31,7 +58,8 @@ To stand in for a purge, we stopped the app, deleted `Library/Caches` and
 `tmp`, and launched it again. The restored tab came back signed in: the
 test server logged `cookie='wbsession=user42'` on the first request, and
 the page read its `localStorage` value back. Settings, bookmarks, history
-and the saved tabs came back too. The purge took the site icons (the app
+and the saved tabs came back too (this was before history and the session
+moved to Caches; a purge now takes them, see below). The purge took the site icons (the app
 fetches each one again when a tile or page needs it), WebKit's HTTP cache
 and the shader cache. A site's Cache API data goes with them, which the Cache
 API allows.
@@ -75,6 +103,16 @@ default store to the Keychain:
   nothing.
 - Private tabs use another store, which the copy never reads.
 - Clear Cookies & Website Data and Reset Everything delete the copy.
+- Deleting the app deletes the copy too, at the next install's first
+  launch. Keychain items can outlive the app: in the simulator a reinstall
+  found the item of the deleted copy and logged `First launch after install;
+  deleted 1 Keychain cookie items`. The app sets `install.marker` in
+  `UserDefaults`, which a delete wipes, only after deleting the items, and
+  the launch restore runs after that, so a reinstall never signs back in
+  (`CookieBackup.launchBackup` in BrowserCore). Nothing else goes to the
+  Keychain: bookmarks and settings stay in `UserDefaults` only. The first
+  launch of the build that added the marker deleted the copy once on
+  upgraded installs too; WebKit's cookies stayed.
 
 Checked in the simulator: after signing in to the local test site, we
 stopped the app, deleted `Library/Cookies` and `Library/WebKit`, and
@@ -85,23 +123,104 @@ database, and the reloaded page arrived without a cookie.
 
 ## UserDefaults budget
 
-`DefaultsBudget` in BrowserCore gives history 160 KB (400 entries, none
-over 2 KB) and the saved tabs 112 KB (500 tabs, none over 4 KB), measured
-as the app encodes them. Open tabs have no limit; the session keeps the
-newest 500, as many as Safari on iPhone keeps open, and a typical tab takes
-about 200 bytes, so 500 fit. The app trims history to its share on every save,
-dropping the oldest visits first. When the tabs outgrow theirs,
-`DefaultsBudget.trimmedSession` keeps the selected tab, then the tabs
-opened most recently, and writes them in tab order. Each saved tab carries
-its place in the opening order (`opened`), since tab order cannot tell: a
-page's window and a reopened tab go next to the current tab. A tab whose
-URL alone runs past 4 KB is not restored, even the selected one. Bookmarks get 112 KB (500
-of them, none over 2 KB): past that a new favourite is refused with a
-toast, and nothing the user saved is dropped, not even from a list an
-older build let grow past the share. Per-site zoom gets 16 KB
-(200 sites), kept most recently set first, so a new site pushes out the
-one zoomed longest ago. That leaves 100 KB for the settings
-themselves.
+`DefaultsBudget` in BrowserCore keeps the app's defaults at 400 KB at most,
+far below the 512 KB warning, measured as the app encodes them:
+
+| Share | Items | Bytes | Largest item |
+| --- | --- | --- | --- |
+| Bookmarks | 1,500 | 336 KB | 2 KB |
+| Fallback tabs | 21 | 16 KB | 4 KB |
+| Per-site zoom | 200 | 16 KB | 320 bytes |
+| Left for the settings | | 32 KB | |
+
+A typical bookmark (a 35-character title, an 80-character URL) takes about
+225 bytes, so 1,500 fit. Past the share a new favourite is refused with a
+toast, and nothing the user saved is dropped, not even from a list an older
+build let grow past it. Per-site zoom is kept most recently set first, so a
+new site pushes out the one zoomed longest ago. The settings themselves take
+about 1 KB. A test checks that the shares and the settings' room add up to
+400 KB at most.
+
+The fallback tabs are the selected tab plus the 20 tabs opened most
+recently, in tab order (`FallbackSession`, which uses
+`DefaultsBudget.trimmedSession`). Each saved tab carries its place in the
+opening order (`opened`), since tab order cannot tell: a page's window and a
+reopened tab go next to the current tab. A tab whose URL alone runs past
+4 KB is left out, even the selected one; it is still in the store.
+
+If tvOS posts the size warning anyway, the app writes the total and the five
+largest keys to the diagnostics log and cuts the fallback to the selected
+tab for the rest of the run (`DefaultsSize`, `TabManager.shrinkFallback`).
+Since the app's own shares stay under 400 KB, the log line is what tells
+which key grew.
+
+## The store in Caches
+
+`BrowserStore` (a library next to BrowserCore in `Packages/BrowserCore`, so
+the Top Shelf extension does not link SwiftData) keeps history and the full
+tab session in a SwiftData store at `Library/Caches/Store/wb.store`, with
+an explicit URL and no CloudKit. It runs on the main context: every call is
+a small indexed query or one session write.
+
+- **Opening.** A missing store is created empty. A store that does not open
+  (a corrupt file, a schema from a newer build) is deleted and created
+  empty; if even that fails, the run keeps history and tabs in memory. Each
+  case writes a `storage` line to the diagnostics log; the app never stops
+  for it.
+- **Tabs at launch.** From the store; when it has no session (tvOS emptied
+  Caches), from the fallback in `UserDefaults`, with a log line. Both are
+  written right after.
+- **Saving.** History is saved as each visit is recorded. The session is
+  saved on the schedule below; a save updates the rows of tabs that changed,
+  removes those of closed tabs, and writes the fallback only when it
+  changed. Every normal tab is saved: the 500-tab limit of the old session
+  is gone, since it existed only to fit the defaults budget.
+- **History.** One record per page (`URL.normalizedForComparison`), no count
+  limit. The address bar asks the store for the newest 8 matches of title
+  or address (case- and diacritic-insensitive), so SQLite filters and stops
+  early; it asks once per change of the typed text. Frequently Visited reads
+  the most visited records 200 at a time, one per host, and stops after
+  2,000. The History panel shows the newest 300 and adds 300 more with Show
+  Older Pages. With 20,000 visits on the Mac, a match took 1 ms, a query
+  that matches nothing (a full scan) 32 ms, Frequently Visited 4 ms; the
+  test allows 100 ms each, and loading every record instead took 410 ms.
+- **CloudKit later.** Every property has a default, nothing is
+  `@Attribute(.unique)` and there are no relationships, the shapes SwiftData
+  can mirror to CloudKit. Uniqueness is kept by the code that writes.
+
+### The old keys
+
+Builds before this one kept history (`library.history`) and the session
+(`tabs.session`) in `UserDefaults`. The app is unreleased, so they are not
+moved (owner, 2026-11-07): every launch deletes the two keys, and history
+and the session start empty in the store. Bookmarks and settings stay where
+they were.
+
+### Checked
+
+In the simulator (`WebBrowser-Testbed`, tvOS 27.2) on 2026-11-07:
+
+- Over the previous main build (`622a333`) with 4 pages visited: the two
+  keys went, the plist went from 2,471 to 1,633 bytes, and the store started
+  with no history and one start-page tab.
+- A fresh install: the store was created (`Store missing` in the log), the
+  visits and tabs reached it, and `tabs.fallback` held the tabs.
+- With `Library/Caches/Store` deleted: the next launch logged `Store
+  missing` and `No tabs in the store; restored 3 from the UserDefaults
+  fallback`, the three tabs came back with the same one selected, and
+  bookmarks and two changed settings were unchanged in the plist.
+- Clear History in the History panel left 0 history rows and every tab row.
+
+On the Apple TV (tvOS 27.2) on 2026-11-07, installing the Release build over
+the previous one: the plist went from 15,346 to 1,835 bytes. `library.history`
+(63 entries, 10 KB) and `tabs.session` (27 tabs, 3.5 KB) went, as decided;
+bookmarks and the six settings were unchanged; `install.marker` and
+`tabs.fallback` were new. The store held no history and one start-page tab.
+Since that build was the first to write the install marker, the launch also
+deleted the 1 Keychain cookie item of the earlier build (next section);
+WebKit's own cookies stayed, and the next backup writes the copy again.
+
+### Saving the session
 
 The tab session is saved two seconds after the last page change of any
 tab, and at least every 10 seconds while changes keep coming
@@ -111,17 +230,15 @@ after a pause, and at most 10 seconds on a page that never stops changing. In th
 went from one test page to another by itself, killed with `kill -9` four
 seconds later, came back on the second page.
 
-Measured plist sizes:
+### Plist sizes before the store
+
+Measured while history and the session were still in `UserDefaults`:
 
 | Data | Before the budget | With it |
 | --- | --- | --- |
 | Fresh install, a few visits | 1.9 KB | same |
 | 400 history entries with typical URLs, 40 bookmarks, 24 tabs | 172 KB | same (all kept) |
 | 400 history entries with long search URLs, 40 bookmarks, 24 tabs, one with a 10 KB URL | 395 KB | 209 KB (322 entries, 23 tabs) |
-
-These rows date from the 24-tab limit. On the Apple TV on 2026-11-07, 27
-open tabs of a test page took 3.5 KB of the session share (about 130 bytes
-each).
 
 ## Diagnostics log
 
@@ -131,7 +248,7 @@ in BrowserCore) appends one line per event: a marker at every launch
 not be made, a web content process that ended, a page load that failed, a
 block list that did not compile, a native player or subtitle failure, a
 video with no playable source, a memory warning and Keychain backup
-problems. A page is written as scheme, host and path only; a private tab's
+problems, and what the store and the size warning report. A page is written as scheme, host and path only; a private tab's
 page is written as "(private tab)". Past 128 KB the file becomes `wb.1.log`
 and a new one starts, so the log never takes more than 256 KB. Settings >
 About shows its size and has Clear Log.
@@ -164,3 +281,8 @@ Items 6 to 10 of [`device-checklist.md`](device-checklist.md) cover these.
   relaunch, and check the cookie.
 - Whether WebKit on the device uses the same paths as the simulator.
 - Whether a cookie set seconds before the app is killed reaches the disk.
+- Whether tvOS 27 empties `Library/Caches/Store` at a reboot or under
+  storage pressure, and whether the fallback tabs then come back as they
+  did in the simulator.
+- Whether Keychain items outlive deleting the app on the Apple TV, as they
+  did in the simulator.
