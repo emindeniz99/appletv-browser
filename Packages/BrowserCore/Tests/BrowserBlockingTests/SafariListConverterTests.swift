@@ -29,6 +29,33 @@ import Testing
         #expect(selector == "div:has(> a.sponsored)")
     }
 
+    /// uBlock Unbreak turns Peter Lowe's `||ads.pinterest.com^` into a third-party-only rule. The
+    /// converter's own `$badfilter` matching ignored `$3p` and dropped both, so the TV blocked the
+    /// host nowhere, where uBlock Origin and AdGuard block it on every other site.
+    @Test("A $badfilter cancels the rule it names, not the third-party rule written to replace it")
+    func badfilterKeepsThirdPartyReplacement() throws {
+        let text = "||ads.pinterest.com^\n||ads.pinterest.com^$badfilter\n||ads.pinterest.com^$3p"
+        let converted = try rules(SafariListConverter.convertNow(text).json)
+        #expect(converted.count == 1)
+        let trigger = try #require(converted.first?["trigger"] as? [String: Any])
+        #expect((trigger["url-filter"] as? String)?.contains("ads\\.pinterest\\.com") == true)
+        #expect(trigger["load-type"] as? [String] == ["third-party"])
+    }
+
+    @Test("A $badfilter still cancels exactly its rule, whatever the alias, and leaves other rules alone")
+    func badfilterCancelsItsRule() throws {
+        let text = [
+            "||ads.tiktok.com^", "||ads.tiktok.com^$badfilter", "||tracker.example^$third-party",
+            "||tracker.example^$3p,badfilter", "||tracker.example/pixel^$script", "||kept.example^",
+        ].joined(separator: "\n")
+        let converted = try rules(SafariListConverter.convertNow(text).json)
+        let filters = converted.compactMap { ($0["trigger"] as? [String: Any])?["url-filter"] as? String }
+        #expect(!filters.contains { $0.contains("tiktok") })
+        #expect(!filters.contains { $0.hasSuffix("tracker\\.example[/:]") }, "\(filters)")
+        #expect(filters.contains { $0.contains("tracker\\.example\\/pixel") })
+        #expect(filters.contains { $0.contains("kept\\.example") })
+    }
+
     @Test("The lines that crash the converter are dropped, and the rest still convert")
     func crashLinesDropped() throws {
         let text = "[##.x\nexample.com#%#//scriptlet(\n||ads.example.com^"
