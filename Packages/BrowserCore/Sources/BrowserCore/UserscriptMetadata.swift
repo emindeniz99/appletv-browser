@@ -126,10 +126,11 @@ public struct UserscriptMetadata: Equatable, Sendable, Codable {
         return source[start.upperBound..<end.lowerBound]
     }
 
-    /// The name to show for `languages` (most preferred first): `@name:<language>` when the
-    /// script has one, else `@name`.
+    /// The name to show for `languages` (most preferred first): `@name:<language>` for the first
+    /// language when the script has one, else `@name`. Only the first counts: `@name` is usually
+    /// in English, so an English user must not get a second language's name.
     public func displayName(languages: [String]) -> String {
-        for language in languages {
+        for language in languages.prefix(1) {
             if let name = localizedNames[language] { return name }
             if let base = language.split(separator: "-").first, let name = localizedNames[String(base)] {
                 return name

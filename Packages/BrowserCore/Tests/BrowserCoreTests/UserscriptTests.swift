@@ -58,6 +58,7 @@ import Testing
         #expect(metadata.downloadURL == "https://example.org/s.user.js")
         #expect(metadata.displayName(languages: ["tr-TR", "en"]) == "Örnek Betik")
         #expect(metadata.displayName(languages: ["de"]) == "Example Script")
+        #expect(metadata.displayName(languages: ["en-US", "tr-TR"]) == "Example Script")
     }
 
     @Test("A script without a block or without a name is refused; no @run-at is document-idle")
