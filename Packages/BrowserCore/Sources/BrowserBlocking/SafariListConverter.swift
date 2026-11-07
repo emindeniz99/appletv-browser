@@ -17,10 +17,11 @@ public struct SafariListConverter: ListConverter {
     /// was run with `--safari-version 26`; the library's own default is Safari 13.
     public static let safariVersion: Double = 26
 
-    /// Names what `convert` produces: the library's version, the Safari version, and "advanced"
-    /// since the advanced rules came along. Groups converted under another name are stale.
+    /// Names what `convert` produces: the library's version, the Safari version, "advanced"
+    /// since the advanced rules came along and "badfilter" since `Badfilter` runs first. Groups
+    /// converted under another name are stale.
     public static let outputFormat =
-        "\(ContentBlockerConverterVersion.library)-safari\(Int(safariVersion))-advanced"
+        "\(ContentBlockerConverterVersion.library)-safari\(Int(safariVersion))-advanced-badfilter"
 
     public init() {}
 
@@ -30,11 +31,12 @@ public struct SafariListConverter: ListConverter {
     }
 
     /// What `ConverterTool convert --safari-version 26 --advanced-blocking true` does with a
-    /// file of `text`, without the lines `ConverterInput` drops: the JSON, and the advanced rules
-    /// set aside. Runs on the calling thread.
+    /// file of `text`, without the lines `ConverterInput` drops and with `$badfilter` applied by
+    /// `Badfilter`: the JSON, and the advanced rules set aside. Runs on the calling thread.
     public static func convertNow(_ text: String) -> ConvertedRules {
+        let version = SafariVersion(safariVersion)
         let result = ContentBlockerConverter().convertArray(
-            rules: ConverterInput.lines(from: text), safariVersion: SafariVersion(safariVersion),
+            rules: Badfilter.apply(ConverterInput.lines(from: text), version: version), safariVersion: version,
             advancedBlocking: true, maxJsonSizeBytes: nil)
         return ConvertedRules(
             json: result.safariRulesJSON, rules: result.safariRulesCount, discarded: result.discardedSafariRules,

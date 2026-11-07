@@ -307,6 +307,13 @@ the TV was off for every step.
     rules AdGuard Base writes for the test page itself (it blocks every
     third-party request there). d3ward's tester is archived and runs no
     test any more.
+  - AdGuard Base, Tracking Protection and Social Media and the EasyList
+    Cookie List as defaults (`51e1369`, `03da5f5`), in six groups of
+    354,116 rules; `$badfilter` applied before conversion (`8800fc1`), which
+    brings back uBlock's third-party blocks for 46 hosts such as
+    `ads.pinterest.com`. TV: 132 of 132 on
+    adblock.turtlecute.org, cold compile 27.5 s (19.7 s before), NTV's
+    "OKUDUM" notice hidden, autoconsent still rejecting on The Guardian.
 - Focus reliability and the menu redesign (2026-11-07;
   details in [`engine.md`](engine.md#focus), tests in
   [`testing.md`](testing.md#focus-tests-in-the-simulator)):
@@ -414,20 +421,18 @@ These are choices or platform limits, not planned work:
   then losing the app within 5 s looks like a purge, and the next launch
   signs back in.
 - After an install or a purge of Caches, the block lists compile for about
-  20 s (four groups) and pages load unblocked meanwhile; the advanced rules
-  follow 2.5 s later. A page loaded before they are ready gets none.
+  28 s (six groups) and pages load unblocked meanwhile; the advanced rules
+  follow 5 s later. A page loaded before they are ready gets none.
 - Sites' localStorage and IndexedDB live in Caches on the TV, the only place
   WebKit writes them there, so a purge takes them.
 - HTML filtering and raw JavaScript rules are not applied, and subframes
   get no advanced rules. About 900 scriptlet calls in uBlock's lists name a
   scriptlet AdGuard's library has no alias for (`ubo-rpnt`,
   `ubo-trusted-replace-argument` and others) and are skipped.
-- adblock.turtlecute.org still misses 12 hosts: eight are in none of the
-  default lists (TikTok's and Yahoo's ad APIs, Yandex Metrica), Peter Lowe
-  lists `ads.tiktok.com` and `ads.pinterest.com` but the converted groups
-  do not block them, and uBlock Unbreak turns `analytics.google.com` off
-  on purpose. Its cosmetic and script checks pass only with rules written
-  for the test page, which only AdGuard Base has.
+- adblock.turtlecute.org scores 132 of 132 only through AdGuard Base's
+  rules for the test page. Eight of its hosts are in none of the default
+  lists (TikTok's and Yahoo's ad APIs, Yandex Metrica), and uBlock Unbreak
+  unblocks `ads.tiktok.com` on purpose, so elsewhere those go through.
 - The crash recovery (reload once, then stop) has run only in unit tests:
   the simulator's web content process could not be killed from this
   session.

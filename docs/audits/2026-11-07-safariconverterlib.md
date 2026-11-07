@@ -119,6 +119,16 @@ Notes, not handled in code:
     converts only when a list changed, so the cost is an extra compile then;
     comparisons between the build's output and the app's are made on the
     parsed rules, not the bytes.
+15. `Rules/NetworkRule.swift:124-158` (`negatesBadfilter`, unchanged on
+    upstream master on 2026-11-07) compares a `$badfilter` rule with the
+    rules it may cancel on pattern, content types, options and domains, but
+    not on `isCheckThirdParty`/`isThirdParty`, `isImportant`, `isMatchCase`
+    or `requestMethods`. uBlock Unbreak's `||ads.pinterest.com^$badfilter`
+    then also cancelled the `||ads.pinterest.com^$3p` written to replace
+    Peter Lowe's rule, and the host was blocked nowhere. **Handled:**
+    `Badfilter` in BrowserBlocking applies `$badfilter` before conversion,
+    with this comparison plus the five fields, and drops the `$badfilter`
+    lines; the vendored file is unchanged.
 
 ## The binary data in swift-psl
 

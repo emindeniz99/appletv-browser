@@ -262,7 +262,13 @@ Ad blocking stage 2 (2026-11-07, same TV):
   with subtitles) still worked with the advanced rules.
 - 5c: 88 of 132 before (hosts 87 of 128, cosmetic 1 of 2, scripts 0 of 2),
   88 with the advanced rules, 117 with AdGuard DNS and Mobile Ads (hosts
-  116). See [`engine.md`](engine.md#measured).
+  116), 132 with AdGuard Base, Tracking Protection and Social Media (hosts
+  128, cosmetic 2, scripts 2). See [`engine.md`](engine.md#measured).
+- Cookie notices (EasyList Cookie List): NTV's "OKUDUM" bar computed
+  `display: none`; after the Guardian's Sourcepoint consent was cleared by
+  a probe, autoconsent rejected it again (`sourcepoint-top` and
+  `Sourcepoint-frame`). BBC, hurriyet.com.tr, YouTube (no `adPlacements`,
+  playable) and `/signin` still loaded with all six groups.
 - The start page's focus fix (`b239828`): after Play/Pause > Home,
   `key:down` focused the Wikipedia favourite.
 
