@@ -1,0 +1,193 @@
+# Remote controls
+
+Every input the app can receive, in every context, as the code handles it
+on 2026-11-07. Built from the code; where a cell says "unverified", nobody
+has watched it happen. [`engine.md`](engine.md#remote-input) explains how the
+pointer, the modes and the menu work; this page is the map.
+
+File names in the cells are short:
+
+| Short | File |
+| --- | --- |
+| BVC | `Browser/Browser/BrowserViewController.swift` |
+| KB | `Browser/Browser/BrowserViewController+Keyboard.swift` |
+| Menu | `Browser/UI/BrowserMenuView.swift` |
+| Lib | `Browser/UI/LibraryViews.swift` |
+| CW | `Browser/UI/ContinueWatchingRow.swift` |
+| Comp | `Browser/UI/Components.swift` (`PanelContainer`) |
+| Set | `Browser/UI/SettingsView.swift` |
+| Search | `Browser/UI/AddressSearchView.swift` |
+| Prompt | `Browser/UI/PageEntryViewController.swift` |
+| Phone | `Browser/Remote/PhoneRemote.swift` |
+
+## Contexts
+
+- **Page**: a web page with nothing over it, in Cursor, Scroll or Drag mode.
+  `BrowserViewController` takes the presses (`pressesBegan`, BVC:835) and
+  three press recognizers: Select tap, Select hold (0.55 s, BVC:167) or
+  Select double (Settings > Switch Modes With), Play/Pause tap and
+  Play/Pause hold (0.6 s, BVC:187). Hide an Element's picker takes Back and
+  Up/Down first (BVC:874).
+- **Menu**: the Play/Pause menu (`BrowserMenuView`).
+- **Start page**: SwiftUI over the page; the browser's Play/Pause
+  recognizers still see its presses, the Select ones are off.
+- **Tabs grid**: All Tabs (`TabSwitcherView`).
+- **Panels**: This Site, Settings, Bookmarks, History, QR Code, Phone
+  Remote, Help, all in `PanelContainer`.
+- **Search**: the search screen (`UISearchController` with the system
+  keyboard). The text prompt for a page's field (`PageEntryViewController`)
+  behaves the same for Back.
+- **Native player**: `AVPlayerViewController` (AVKit's own controls; the app
+  adds only the Subtitles and speed menus).
+- **In-page full screen**: a `blob:` video the native player cannot open,
+  enlarged in the page. Everything is as on a page, except Back.
+
+## The table
+
+"Free" means the app does nothing with the input there today. "System"
+means tvOS keeps the input and the app never receives it. Double presses
+outside a page are worked out from the single press, not watched.
+
+| Input | Page: Cursor | Page: Scroll | Page: Drag | Menu | Start page | Tabs grid | Panels | Search | Native player | In-page full screen |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **Select press** | Click at the pointer; reloads a stopped page; hides the picked element while picking (BVC:736) | Back to Cursor mode (BVC:736) | Drop (BVC:736) | Activates the focused button | Activates the focused item | Opens the tab | Activates the row; a Settings choice opens its list | System keyboard key or result row | AVKit | As Cursor |
+| **Select double** | Click & Hold (default): two clicks, the second with `detail` 2 and a `dblclick` (BVC:1296). Double Click: Scroll mode (BVC:768) | Click & Hold: Cursor, then a click. Double Click: grabs what is under the pointer (BVC:768) | Click & Hold: drop, then a click. Double Click: drop (BVC:768) | Two activations | Two activations | Two activations | Two activations | Two keys | AVKit | As Cursor |
+| **Select hold** | Click & Hold: grab a draggable thing, else Scroll mode (BVC:756). Double Click: free | Click & Hold: Cursor mode (BVC:756). Double Click: free | Click & Hold: drop (BVC:756). Double Click: free | Free | Continue Watching card: Remove (CW:34); elsewhere free | Card: Close Tab (Lib:70) | Bookmarks: Start Page and remove (Lib:238); History: Delete (Lib:309); others free | System keyboard (unverified) | AVKit | As Cursor |
+| **Back press** | Go back, else close the tab when there are others, else the start page (BVC:888); stops the picker (BVC:876). Acts when the button goes down | Cursor mode (BVC:888) | Drop (BVC:888) | Closes the menu (Menu:88) | Back to the tab's page if it has one, else tvOS leaves the app (BVC:888) | Closes it (Comp:283) | Closes it (Comp:283, Set:40) | Results to keyboard, else closes (Search:82); the prompt closes (Prompt:94) | AVKit: hides the controls, then closes the player | Puts the video back in the page (BVC:888) |
+| **Back double** | Two Backs: each acts at once | Two Backs | Two Backs | Closes the menu, then Back on the page | Two Backs | Closes, then Back underneath | Closes, then Back underneath | Two Backs | AVKit | Two Backs |
+| **Back hold** | System: goes to the Home Screen ([Apple](https://support.apple.com/102337)); the press-down Back runs first | System | System | System | System | System | System | System | System | System |
+| **Play/Pause press** | Menu, 0.25 s after the press comes up (BVC:789) | Menu (BVC:789) | Menu; drops the grab (BVC:781) | Closes the menu (Menu:89) | Menu at once (BVC:789). Continue Watching card: removes it (CW:33); whether the menu also opens is unverified | Closes the focused card (Lib:69) | Free | Free (unverified what the system keyboard does) | AVKit: play or pause | Menu |
+| **Play/Pause double** | Touch Surface: Move Pointer or Clicks Only, with a toast (BVC:789, BVC:817) | Same | Same | Closes the menu, then opens it again | Menu, then closes it | Closes two cards | Free | Free | AVKit | Same as Cursor |
+| **Play/Pause hold** | Plays the video under the pointer in the native player (BVC:823) | Plays the page's main video (BVC:823) | Drops, then as Cursor (BVC:823) | Unverified (SwiftUI's command) | Free (BVC:823 skips the start page) | Unverified | Free | Free | AVKit | As Cursor |
+| **Arrow press** | Move Pointer (default): 18-point step (BVC:920). Scroll Page: jumps the page | Jumps the page: 0.6 screen up or down, half a screen sideways (BVC:920) | Moves the grab one step | Moves focus | Moves focus | Moves focus | Moves focus; Left and Right step a Settings choice (Set:261) | Moves on the keyboard | AVKit: Left and Right skip back or ahead | As Cursor |
+| **Arrow hold** | Glides from 0.25 s, faster, and scrolls at the edges (BVC:958, BVC:1177) | One jump; the hold adds nothing | Glides the grab | Focus repeats (system) | Focus repeats | Focus repeats | Focus repeats | Focus repeats | AVKit: rewind or fast-forward | As Cursor |
+| **Touch swipe** | Move Pointer: moves it (BVC:1025). Clicks Only: nothing | Scrolls, with inertia (BVC:1025) | Move Pointer: drags. Clicks Only: nothing | Moves focus (system) | Moves focus | Up on a card closes it (Lib:86); else focus | Moves focus | Moves on the keyboard | AVKit: scrub | As Cursor |
+| **Touch click** | The clickpad's press is Select: see Select press | | | | | | | | | |
+| **Touch tap, no click** | Nothing: 8 touch points of travel before a move | Nothing | Nothing | System | System | System | System | System | AVKit | Nothing |
+| **Touch rest** | At a screen edge, with Move Pointer, keeps the page scrolling (BVC:1177) | Nothing | As Cursor | System | System | System | System | System | AVKit | As Cursor |
+| **Siri / mic button** | System: hold for Siri | System | System | System | System | System | System | System: hold to dictate into the field | System: Siri | System |
+| **TV button** | System: TV app or Home; hold for Control Center; double for the App Switcher ([Apple](https://support.apple.com/102337)) | System | System | System | System | System | System | System | System | System |
+| **Volume, Mute, Power** | System | System | System | System | System | System | System | System | System | System |
+
+Sources for "system": Apple's guide to the Siri Remote
+([support.apple.com/102337](https://support.apple.com/102337)) gives Back
+held as the Home Screen, the TV button's three actions and the Siri button
+held as Siri or dictation. `UIPress.PressType` has no case for the Siri, TV,
+volume, mute or power buttons: its cases are the arrows, Select, Menu,
+Play/Pause, Page Up, Page Down and two buttons of other TV remotes
+(`tvRemoteOneTwoThree`, `tvRemoteFourColors`), so an app cannot see those.
+
+Back held, measured in the tvOS 27.2 simulator with `XCUIRemote`
+(2026-11-07): held 0.6 s the app stayed in front; held 1.0 s and 2.0 s
+tvOS sent it to the background (diagnostics: `App in the background`).
+Not yet tried on the Apple TV.
+
+While a page's video plays with sound, tvOS may send Play/Pause to the
+video instead of the app ([`device-checklist.md`](device-checklist.md),
+row 16); then neither the menu nor the double press happens.
+
+### Other inputs
+
+- **Keyboard** (Bluetooth): ⌘L search, ⌘T new tab, ⌘W close tab, ⌘R
+  reload, ⌘[ and ⌘] back and forward, ⌘F Find on Page (KB:25), only with
+  nothing over the page. Arrows act like the clickpad's; Page Up and Page
+  Down jump the page (BVC:920). The `tvRemoteOneTwoThree` and
+  `tvRemoteFourColors` buttons of other remotes are free.
+- **Phone remote**: pointer moves, scrolls, clicks and double clicks, an
+  address to open, text to type, tabs, favourites, and play, pause, skip and
+  seek for the page's video or the native player (Phone:210 to Phone:253,
+  Phone:321, Phone:436). See [`remote.md`](remote.md).
+
+### Quick search by voice
+
+There is no hold-Back shortcut (tvOS keeps a held Back). The fastest way
+today: Play/Pause opens the menu with focus on the address bar, Select
+opens the search screen, then hold the Siri button and say the address or
+the search.
+
+## Free slots
+
+Ranked by how natural each would be for a new action:
+
+1. **Play/Pause in a panel** (This Site, Settings, Bookmarks, History).
+   Free everywhere in panels. In Bookmarks and History it could do what it
+   does in the tabs grid: remove the focused item.
+2. **Arrow hold in Scroll mode.** A held arrow jumps once and then nothing;
+   it could keep scrolling while held, as the clickpad's edges do in tvOS's
+   own lists.
+3. **Select hold with Switch Modes With > Double Click.** That setting frees
+   the hold on a page. Only for people who chose that setting, so a poor
+   home for anything everyone needs.
+4. **Select hold in the menu.** No button there has a context menu; a long
+   press on a tab thumbnail could close that tab.
+5. **Play/Pause hold on the start page.** Free, but the start page already
+   has focus on its search field, so voice search is one Select away.
+6. **`tvRemoteOneTwoThree`, `tvRemoteFourColors`.** Free, but only some
+   other remotes have them (unverified which).
+
+Not free, though they look it: **Back double** (each Back acts on its own,
+when the button goes down), **Back hold** (system), **Select double** on a
+page (the page's own double click), and the Siri, TV and volume buttons
+(system).
+
+Taken on 2026-11-07: **Play/Pause double on a page** switches the touch
+surface between Move Pointer and Clicks Only.
+
+## The touch surface switch
+
+Owner's request: switch Settings > Siri Remote > Touch Surface without
+opening Settings. Two places were weighed:
+
+- **Double click of the touch surface** (Nebula's and HSBTV's mode
+  switch). Select's double is the page's: today the second click reaches the
+  page with `detail` 2 and a `dblclick`, and the first click is never
+  delayed. Taking it would hold back every single click on every page until
+  a second one is ruled out (Nebula waits 0.3 s), break double clicks on
+  pages, and clash with Switch Modes With > Double Click, which already uses
+  it for Cursor, Scroll and Drag.
+- **Double Play/Pause on a page** (chosen). Free before: a quick double
+  opened the menu and closed it again. Its only cost is that a single
+  Play/Pause on a page waits `DoublePress.window` (0.25 s) after the button
+  comes up before the menu opens. On the start page there is no pointer, so
+  the menu opens at once there. A held Play/Pause still plays the video: a
+  hold resets the double press (BVC:823), and `FocusTransitions`'
+  `testNativePlayer` still passes.
+
+The window counts from the first press coming up to the second going
+down. `XCUIRemote`'s double press left 0.17 to 0.20 s there (simulator); a
+0.2 s window missed one double in four, 0.25 s none in four runs of the
+UI test. The model is `DoublePress` in BrowserCore, with tests; the UI test
+is `testDoublePlayPauseSwitchesTouchSurface`. The switch shows a toast,
+"Touch Surface: Clicks Only" or "Touch Surface: Move Pointer", and
+changes the setting itself, so Settings shows the new value. Scroll as a
+third state was left out: Select hold already toggles it.
+
+## What other TV browsers map
+
+Read from their code or READMEs (2026-11-07); nothing was taken.
+
+| Browser | Mode switch | Play/Pause | Back | Video keys |
+| --- | --- | --- | --- | --- |
+| Nebula / tvOSBrowser (`BrowserRemoteInputController.m`) | Double click of the touch surface toggles cursor and scroll; each single click waits 0.3 s for it | Press: quick menu. Double: side menu | Back, or an "Exit App?" alert | Native player: a double press of Left or Right skips 5 s; a single press does nothing |
+| Webby (our base) | Select held 0.55 s toggles Cursor and Scroll | Press: menu | Back, close the tab, start page | None |
+| Eugene's AppleTVBrowser (README) | Double click toggles cursor and scroll | Press: quick menu. Double: side menu | Back; on a tab's first page offers to quit | Edge presses skip 10 s; swipe down shows -10, play, +10 |
+| HSBTVBrowser / Tanghulu (README) | Double click cycles Click, Scroll, Touch and Drag | Press: play or pause the page video. Double: advanced menu. Held: full screen. Its README notes tvOS takes the first press while a video plays | Back | Left and Right seek the page's video |
+| TV Bro, Android (`CursorDrawerDelegate.kt`, `ShortcutMgr.kt`) | A long OK press opens a cursor menu | Media keys go to the page | Back; held B on a game controller only | Every key can be bound as a short or a long press |
+
+None of them maps a held Back on a TV remote to anything, which fits tvOS
+keeping it. Only TV Bro lets people bind keys themselves.
+
+## Proposal: Left and Right seek a page's video
+
+Not built. On a page, Left and Right move the pointer (or jump the page in
+Scroll mode), so seeking there would take the arrows from the pointer.
+Two narrower places would not:
+
+- **In-page full screen** (a `blob:` video the native player cannot open):
+  the pointer is rarely needed there, and Left and Right could seek 10 s,
+  as AVKit does in the native player.
+- **The phone remote** already skips and seeks the page's video
+  (Phone:436).
+
+The native player keeps AVKit's own keys. Worth building only if in-page
+full screen gets used: most page videos open in the native player.
