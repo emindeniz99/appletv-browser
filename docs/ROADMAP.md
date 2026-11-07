@@ -251,6 +251,37 @@ the TV was off for every step.
   - localStorage and IndexedDB survive a relaunch on the TV (`5abe905`):
     WebKit's default store kept them in memory only; the app's store keeps
     them in `Caches/WebKit/WebsiteData`, since `Library` does not work.
+- Next step 2, video (2026-11-07; details in [`engine.md`](engine.md#video),
+  each checked on the TV with the test page named):
+  - The resume key takes the page address and the source's site and path,
+    so signed tokens and rotating CDN hosts still match (`ff54f18`), and
+    the position is saved every 10 s while playing (`29751d9`). TV:
+    `/video?signed=1`, killed after 16 s, resumed at 10 s.
+  - Stream capture (`c0588ff`): fetch and XHR loads (resource timing) and
+    `<video>` sources, from a script in the client world with a handler
+    only that world has, as the player's source for a `blob:` video or a
+    video in another origin's frame. TV: `/stream` played the HLS master
+    with the page as Referer; `/stream?frame=1` played the frame's
+    playlist with neither Referer nor cookie.
+  - `requestFullscreen` and its webkit names open the native player
+    (`2d9dee8`). TV: `/fullscreen`, a button and two double clicks.
+  - Among several videos: playing first, then nearest the pointer, no
+    small or muted looping ones (`46fbe4e`). TV: `/multi-video`.
+  - A play overlay is clicked, and `preload=none` videos primed, for a
+    source (`dc7aa22`). TV: `/lazy-video`, both kinds.
+  - A site's own captions button marked on starts the first track
+    (`bdd23f6`). TV: `/site-captions`, on and off.
+  - "Can't Play This Video" with the reason and host when AVPlayer fails
+    (`074126b`). TV: `/broken-video`.
+  - Without `pauseAllMediaPlayback`, YouTube and Vimeo embeds get their own
+    pause command (`22f4747`). TV: `/embeds` with `-WBScriptMediaPause`.
+  - Codec probe (`2d926e6`): H.264, HEVC (`hvc1`), AAC, Opus in Ogg and
+    FLAC in MP4 play; AV1 and VP9 do not; no Media Source in any form.
+  - Not built: reading `hlsManifestUrl` from YouTube's player response for
+    live streams. On the TV, the mobile site's live `<video>` already has
+    an http(s) source that the native player plays (Al Jazeera English
+    live, sharp at 1080p output, with no capture fallback in the log), so
+    it would add nothing. The source address itself was not logged.
 
 ## Known limits
 
@@ -266,6 +297,14 @@ These are choices or platform limits, not planned work:
   is missed. Loads from a worker are not seen either.
 - The same-site test for the native player's Referer and cookies
   approximates the Public Suffix List.
+- Two videos on one page whose sources differ only in the query (or the
+  host within one site) share a resume position.
+- A page's full-screen request never makes the page itself full screen:
+  `fullscreenElement` stays null and no `fullscreenchange` fires, so a
+  player that waits for that event may leave its button in the wrong state.
+- The play overlay is found by its id, class, label or title; an overlay
+  without the word play, watch or resume is clicked only when the pointer
+  is on it.
 - `.local` hosts get https like any domain; WebKit's fraudulent-website
   warning keeps its default and is unmeasured.
 - The subtitle lift over the transport bar is a fixed 340 points. It
@@ -316,17 +355,7 @@ Apple TV and pushed before the next starts.
    off switch and a blocked counter. Also: test on the TV whether
    localStorage and IndexedDB survive a relaunch (Nebula's code says the
    default store keeps them in memory only on hardware).
-2. **Video.** Fix the resume key: it holds the whole source URL, so a
-   signed or rotating URL never matches again (key on the page URL and the
-   source path). Save the position every 10 s while playing. Capture
-   stream URLs from the page's own requests (fetch, XHR, `src`) as a
-   fallback source, behind the click gate and our same-site header rules.
-   Route `requestFullscreen` and its kin to the native player. Choose
-   among several videos: playing before paused, then nearest the pointer,
-   skipping tiny or muted looping ones. Click a play overlay and wait up
-   to 1.5 s for a source; prime `preload=none` videos. Start captions a
-   site draws itself. Show an alert when playback fails. Measure what
-   codecs the TV plays.
+2. **Video.** Done (see Done above).
 3. **Small items.** Restore a tab's scroll position after it wakes;
    Play/Pause or swipe up closes a tab card; On Launch (last session or
    home page); Clear History On Exit; offer a search when a typed address

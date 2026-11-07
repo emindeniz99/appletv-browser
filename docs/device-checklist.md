@@ -188,12 +188,12 @@ pyatv): 1b (resume after a kill, with a fresh token), 2a to 2e, 3a, 3b and
 | VP9 in MP4 `vp09.00.10.08` | probably | not supported |
 | VP9 in WebM | no | not supported |
 | AV1 in MP4 or WebM `av01.0.05M.08` | no | not supported |
-| AAC-LC `mp4a.40.2` | probably | — |
-| Opus in Ogg | probably | — |
-| Opus in MP4 or WebM | no | — |
-| FLAC in MP4 | probably | — |
-| FLAC (`audio/flac`) | maybe | — |
-| HLS (`application/vnd.apple.mpegurl`) | maybe | — |
+| AAC-LC `mp4a.40.2` | probably | not asked |
+| Opus in Ogg | probably | not asked |
+| Opus in MP4 or WebM | no | not asked |
+| FLAC in MP4 | probably | not asked |
+| FLAC (`audio/flac`) | maybe | not asked |
+| HLS (`application/vnd.apple.mpegurl`) | maybe | not asked |
 
 `MediaSource`, `ManagedMediaSource` and `WebKitMediaSource` are all
 undefined, as in the simulator.
