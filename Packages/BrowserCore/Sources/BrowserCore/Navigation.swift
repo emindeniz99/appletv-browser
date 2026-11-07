@@ -29,6 +29,24 @@ public enum NavigationKind: Equatable, Sendable {
     public var isUserNavigation: Bool { self == .linkActivated || self == .formSubmitted }
 }
 
+/// Where a navigation would load, from `WKNavigationAction.targetFrame`.
+public enum NavigationTarget: Equatable, Sendable {
+    case mainFrame, subframe
+    /// No frame: the page asked for a new window (`target=_blank`, `window.open`). WebKit then
+    /// asks the UI delegate for a web view; the current tab's page does not change.
+    case newWindow
+
+    /// `targetFrameIsMain` is the target frame's `isMainFrame`, or nil when the action has no
+    /// target frame.
+    public init(targetFrameIsMain: Bool?) {
+        switch targetFrameIsMain {
+        case .some(true): self = .mainFrame
+        case .some(false): self = .subframe
+        case .none: self = .newWindow
+        }
+    }
+}
+
 public enum NavigationPolicy {
     /// Schemes a page may navigate to. Others (tel:, mailto:, itms-apps:, app links) have
     /// nothing to open them on Apple TV, so the navigation is cancelled.

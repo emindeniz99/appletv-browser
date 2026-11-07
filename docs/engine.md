@@ -55,8 +55,11 @@ shows. It wraps one `WKWebView` and gives `BrowserTab` a small Swift API:
 - Loading, history, `stopLoading`, `reload`. Title, URL, loading state,
   `estimatedProgress` and back/forward come from key-value observation.
 - Navigation policy: every navigation reaches `BrowserTab` as a
-  `NavigationKind` plus a main-frame flag. Schemes the TV cannot open (tel:,
-  mailto:, app links) are cancelled. A new-window request opens a new tab.
+  `NavigationKind` plus a `NavigationTarget`: the main frame, a subframe, or
+  a new window (WebKit gave no target frame). Schemes the TV cannot open
+  (tel:, mailto:, app links) are cancelled. A new-window navigation leaves
+  the tab's address and user agent alone; WebKit then asks for a web view,
+  and that request opens a new tab.
 - A crashed web content process reloads the page.
 - `customUserAgent` per view, chosen per page (see YouTube under Video).
   Switching the user agent reloads the page.

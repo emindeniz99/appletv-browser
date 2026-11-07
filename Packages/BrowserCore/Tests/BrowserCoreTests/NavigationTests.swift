@@ -76,3 +76,18 @@ import Testing
         #expect(!LoadError.isSilent(domain: domain, code: code))
     }
 }
+
+/// A navigation with no target frame opens a new window. Taken for the main frame, a `target=_blank` link
+/// rewrote the current tab's address to the popup's and could reload the tab with another user agent.
+@Suite struct NavigationTargetTests {
+    @Test("No target frame is a new window, not the current tab's main frame")
+    func noFrameIsNewWindow() {
+        #expect(NavigationTarget(targetFrameIsMain: nil) == .newWindow)
+    }
+
+    @Test("A target frame is the main frame or a subframe, as WebKit says")
+    func frames() {
+        #expect(NavigationTarget(targetFrameIsMain: true) == .mainFrame)
+        #expect(NavigationTarget(targetFrameIsMain: false) == .subframe)
+    }
+}

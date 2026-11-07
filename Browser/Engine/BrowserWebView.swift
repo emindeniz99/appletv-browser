@@ -10,9 +10,10 @@ import BrowserCore
 import UIKit
 
 protocol BrowserWebViewDelegate: AnyObject {
-    /// Asked before every navigation, in the main frame and in subframes.
+    /// Asked before every navigation: in the main frame, in subframes, and for a new window.
     func webView(
-        _ webView: BrowserWebView, shouldStartLoad request: URLRequest, kind: NavigationKind, isMainFrame: Bool
+        _ webView: BrowserWebView, shouldStartLoad request: URLRequest, kind: NavigationKind,
+        destination: NavigationTarget
     ) -> Bool
     func webViewDidStartLoad(_ webView: BrowserWebView)
     func webViewDidFinishLoad(_ webView: BrowserWebView)
@@ -333,7 +334,7 @@ final class BrowserWebView: UIView {
             }
             let allow = delegate.webView(
                 owner, shouldStartLoad: action.request, kind: NavigationKind(webKitValue: action.navigationType),
-                isMainFrame: action.targetFrame?.isMainFrame ?? true)
+                destination: NavigationTarget(targetFrameIsMain: action.targetFrame?.isMainFrame))
             decisionHandler(allow ? 1 : 0)
         }
 

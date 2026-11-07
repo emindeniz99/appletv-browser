@@ -357,10 +357,15 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     // MARK: BrowserWebViewDelegate
 
     func webView(
-        _ webView: BrowserWebView, shouldStartLoad request: URLRequest, kind: NavigationKind, isMainFrame: Bool
+        _ webView: BrowserWebView, shouldStartLoad request: URLRequest, kind: NavigationKind,
+        destination: NavigationTarget
     ) -> Bool {
         guard let target = request.url else { return true }
         guard NavigationPolicy.allows(target) else { return false }
+        // A new window: WebKit asks for a web view next, and that request becomes a tab (or is
+        // blocked). This tab's address and user agent stay as they are.
+        if destination == .newWindow { return true }
+        let isMainFrame = destination == .mainFrame
         if isMainFrame, !isReaderActive, let scheme = target.scheme?.lowercased(), scheme == "http" || scheme == "https"
         {
             let wanted = userAgent(for: target)
