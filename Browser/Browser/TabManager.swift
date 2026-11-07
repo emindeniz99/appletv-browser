@@ -76,9 +76,11 @@ final class TabManager {
     /// Writes the normal tabs; private tabs never reach the disk (PrivateTabs in BrowserCore).
     func saveSession() {
         let saved = PrivateTabs.savedSession(tabs: tabs.map { ($0.id, $0.isPrivate) }, selected: selectedID)
-        let session = SavedSession(
-            tabs: tabs.filter { saved.ids.contains($0.id) }.map { SavedTab(id: $0.id, url: $0.url, title: $0.title) },
-            selected: saved.selected)
+        // Kept to its share of the defaults budget; a tab with a huge URL is not restored.
+        let savedTabs = DefaultsBudget.trimmed(
+            tabs.filter { saved.ids.contains($0.id) }.map { SavedTab(id: $0.id, url: $0.url, title: $0.title) },
+            to: DefaultsBudget.session)
+        let session = SavedSession(tabs: savedTabs, selected: saved.selected)
         if let data = try? JSONEncoder().encode(session) {
             defaults.set(data, forKey: Self.sessionKey)
         }

@@ -38,7 +38,6 @@ final class LibraryStore {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let cloud = NSUbiquitousKeyValueStore.default
     @ObservationIgnored private var cloudObserver: NSObjectProtocol?
-    @ObservationIgnored private let maxHistory = 400
     @ObservationIgnored private var saveWorkItem: DispatchWorkItem?
 
     private enum Keys {
@@ -117,7 +116,6 @@ final class LibraryStore {
             history.insert(entry, at: 0)
         } else {
             history.insert(HistoryEntry(title: title, url: url, lastVisited: Date(), visitCount: 1), at: 0)
-            if history.count > maxHistory { history.removeLast(history.count - maxHistory) }
         }
         scheduleSave()
     }
@@ -229,6 +227,9 @@ final class LibraryStore {
         saveWorkItem = nil
         let encoder = JSONEncoder()
         if let data = try? encoder.encode(bookmarks) { defaults.set(data, forKey: Keys.bookmarks) }
+        // History keeps to its share of the defaults budget: the oldest visits go first.
+        let trimmed = DefaultsBudget.trimmed(history, to: DefaultsBudget.history)
+        if trimmed.count != history.count { history = trimmed }
         if let data = try? encoder.encode(history) { defaults.set(data, forKey: Keys.history) }
     }
 
