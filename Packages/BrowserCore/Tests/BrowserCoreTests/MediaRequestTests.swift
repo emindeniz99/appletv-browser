@@ -53,6 +53,24 @@ import Testing
                 mediaURL: try url("http://127.0.0.1:8770/a.mp4"), pageURL: try url("http://localhost:8770/v.html")))
     }
 
+    @Test("Another origin of the page's site gets only the page's origin as Referer, never its path or query")
+    func refererCrossOrigin() throws {
+        let page = try url("https://www.example.com/account/settings?token=abc#x")
+        for media in ["https://media.example.com/a.mp4", "https://www.example.com:8443/a.mp4"] {
+            #expect(
+                MediaRequest.headers(mediaURL: try url(media), pageURL: page) == ["Referer": "https://www.example.com/"]
+            )
+        }
+    }
+
+    @Test("The page's own origin gets the full page, the default port written or not")
+    func refererSameOrigin() throws {
+        let page = try url("https://example.com/watch?v=1")
+        #expect(
+            MediaRequest.headers(mediaURL: try url("https://example.com:443/a.mp4"), pageURL: page)
+                == ["Referer": "https://example.com/watch?v=1"])
+    }
+
     @Test("The Referer is the page without fragment or credentials")
     func referer() throws {
         let headers = MediaRequest.headers(

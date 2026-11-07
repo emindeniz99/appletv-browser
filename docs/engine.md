@@ -215,10 +215,12 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   and adds a Subtitles menu (Off and each track) to the transport bar.
 - Requests: on the page's own site (registrable domain, approximated in
   `MediaRequest`) and without an https to http drop, the video and subtitle
-  requests carry the page as Referer and the tab's cookies for that URL. The
-  Referer goes through `AVURLAssetHTTPHeaderFieldsKey`, an undocumented
+  requests carry a Referer and the tab's cookies for that URL. The Referer
+  follows strict-origin-when-cross-origin: the full page URL for the page's
+  own origin, the page's origin alone for another origin of the same site.
+  It goes through `AVURLAssetHTTPHeaderFieldsKey`, an undocumented
   AVFoundation key; cookies through `AVURLAssetHTTPCookiesKey`. Another site
-  gets neither.
+  gets neither, which is stricter than a browser's default.
 - Only http(s) sources open natively. A `blob:` source (a file the page
   fetched, or a Media Source stream) exists only inside the page, so the
   page's own video is enlarged to fill the screen instead, after Nebula's

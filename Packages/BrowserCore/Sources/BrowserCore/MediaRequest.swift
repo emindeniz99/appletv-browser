@@ -22,9 +22,15 @@ public enum MediaRequest {
         return site(of: mediaHost) == site(of: pageHost)
     }
 
-    /// Headers for a media request: the page as Referer when the page context may go along.
+    /// Headers for a media request, after the strict-origin-when-cross-origin policy: the full
+    /// page URL for the page's own origin, the origin alone for another origin of the same
+    /// site, and nothing for another site or from https to http.
     public static func headers(mediaURL: URL, pageURL: URL?) -> [String: String] {
         guard let pageURL, sharesPageContext(mediaURL: mediaURL, pageURL: pageURL) else { return [:] }
+        guard isSameOrigin(mediaURL, pageURL) else {
+            guard let origin = pageURL.webOrigin?.absoluteString else { return [:] }
+            return ["Referer": origin + "/"]
+        }
         // The page URL without its fragment, which browsers never send.
         var components = URLComponents(url: pageURL, resolvingAgainstBaseURL: false)
         components?.fragment = nil
@@ -32,6 +38,15 @@ public enum MediaRequest {
         components?.password = nil
         guard let referer = components?.url?.absoluteString else { return [:] }
         return ["Referer": referer]
+    }
+
+    /// Same scheme, host and port, with the scheme's default port filled in.
+    static func isSameOrigin(_ a: URL, _ b: URL) -> Bool {
+        guard let schemeA = webScheme(a), let schemeB = webScheme(b), schemeA == schemeB,
+            let hostA = a.host()?.lowercased(), let hostB = b.host()?.lowercased(), hostA == hostB
+        else { return false }
+        let defaultPort = schemeA == "https" ? 443 : 80
+        return (a.port ?? defaultPort) == (b.port ?? defaultPort)
     }
 
     /// The page's cookies that a request for `mediaURL` would carry: none for another site,
