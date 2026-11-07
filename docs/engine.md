@@ -254,7 +254,9 @@ browser's page zoom (CSS `zoom` on the root) the parent's boxes are zoomed
 while the frame's document keeps its own pixels; on the TV at 200% a frame's
 box was 1864 wide for an `innerWidth` of 900 plus 32 of border and padding.
 A frame from another origin, and a closed shadow root, stop the walk at the
-frame or host. After Nebula's `resolvedElementScriptForPoint`.
+frame or host. After Nebula's `resolvedElementScriptForPoint`. A click goes
+on into a frame from another origin (next section); hover, Snap to Links and
+drag still stop at it.
 
 ### Clicks
 
@@ -275,6 +277,28 @@ frame or host. After Nebula's `resolvedElementScriptForPoint`.
   `BrowserRemoteInputController`), so a thumb that slides while pressing
   cannot move the click off its target. A hold releases it, a press without
   a click 0.35 s after it ends, and anything else after 1.2 s.
+- A click that lands on a frame from another origin goes into it. The
+  page's script cannot enter such a frame, so the click script answers with
+  the frame's path in the frame tree (each frame's index in its parent's
+  `frames`, which every origin can read: `PageFunctions.framePath`) and the
+  point relative to the frame's content box (`framePoint`, border and
+  padding scaled with the page zoom). Every subframe reports its path to a
+  client-world handler when it loads (`PageScripts.frameRegistry`), so the
+  tab holds a `WKFrameInfo` per path, and runs the same click script in that
+  frame (`PageScripts.frameClick`) through
+  `evaluateJavaScript:inFrame:inContentWorld:`. The frame checks its own path
+  first (a frame added beside it shifts the indexes; the tab then tries the
+  other frames) and scales the point by its `innerWidth` over the box's
+  width. Nested frames from yet another origin repeat this, up to four deep
+  (`FrameClickTarget` in BrowserCore). Only the browser's own script runs
+  there, and only at the pointer. A field in such a frame gets focus and the
+  click but no text prompt, since the fill targets the main frame. Before,
+  the click went to the `<iframe>` element and the frame saw nothing: on
+  films.example the JW Player embedded from embed.example never
+  started ([research](research/2026-11-07-film-site-players.md)). In the
+  simulator, `/frames?cross=1` and the nested `?cross=2` reported their
+  buttons' clicks, and at a page zoom of 150% the click landed 3 points from
+  the button's centre.
 - Text fields, sign-in forms, `<select>`, Send Enter, the client world and
   the pop-up rule work as before; a field in a same-origin frame now opens
   the prompt and is filled.
