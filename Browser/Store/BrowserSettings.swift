@@ -43,9 +43,10 @@ final class BrowserSettings {
     /// True on the first launch after an update when the old global Private Browsing setting was
     /// on. That setting kept no session, so the browser opens its first tab as a private one.
     let openedWithLegacyPrivateBrowsing: Bool
-    /// Zoom chosen for each site (keyed by display host), applied whenever that site loads.
-    private(set) var siteZooms: [String: Double] {
-        didSet { defaults.set(siteZooms, forKey: Keys.siteZooms) }
+    /// Zoom chosen for each site (keyed by display host), applied whenever that site loads. Kept
+    /// to its share of the defaults budget (`SiteZooms`).
+    private(set) var siteZooms: SiteZooms {
+        didSet { defaults.set(try? JSONEncoder().encode(siteZooms), forKey: Keys.siteZooms) }
     }
 
     private enum Keys {
@@ -67,7 +68,9 @@ final class BrowserSettings {
         static let darkPages = "settings.darkPages"
         /// The iCloud bookmark sync switch, which is gone; deleted at launch.
         static let removedICloudSync = "settings.iCloudSync"
-        static let siteZooms = "settings.siteZooms"
+        static let siteZooms = "settings.siteZoomList"
+        /// Per-site zoom as an unordered dictionary, before it had a cap; read once, then removed.
+        static let legacySiteZooms = "settings.siteZooms"
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -104,19 +107,29 @@ final class BrowserSettings {
         showHints = defaults.bool(forKey: Keys.showHints)
         darkPages = defaults.bool(forKey: Keys.darkPages)
         defaults.removeObject(forKey: Keys.removedICloudSync)
-        siteZooms = defaults.dictionary(forKey: Keys.siteZooms) as? [String: Double] ?? [:]
+        if let data = defaults.data(forKey: Keys.siteZooms),
+            let stored = try? JSONDecoder().decode(SiteZooms.self, from: data)
+        {
+            siteZooms = stored
+        } else if let legacy = defaults.dictionary(forKey: Keys.legacySiteZooms) as? [String: Double] {
+            // An initializer's assignment does not run didSet, so the moved list is written here.
+            siteZooms = SiteZooms(legacy: legacy)
+            defaults.set(try? JSONEncoder().encode(siteZooms), forKey: Keys.siteZooms)
+        } else {
+            siteZooms = SiteZooms()
+        }
+        defaults.removeObject(forKey: Keys.legacySiteZooms)
     }
 
     func zoom(for url: URL?) -> Double {
         guard let url, url.host != nil else { return defaultZoom }
-        return siteZooms[URLResolver.displayHost(url)] ?? defaultZoom
+        return siteZooms.zoom(for: URLResolver.displayHost(url)) ?? defaultZoom
     }
 
     /// Remembers a site's zoom; going back to the default forgets it. Private tabs never call it.
     func setZoom(_ zoom: Double, for url: URL?) {
         guard let url, url.host != nil else { return }
-        let host = URLResolver.displayHost(url)
-        if abs(zoom - defaultZoom) < 0.01 { siteZooms[host] = nil } else { siteZooms[host] = zoom }
+        siteZooms.set(zoom, for: URLResolver.displayHost(url), defaultZoom: defaultZoom)
     }
 
     var homePageURL: URL? {

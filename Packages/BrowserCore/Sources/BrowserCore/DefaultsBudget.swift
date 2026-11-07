@@ -3,9 +3,10 @@
 //  BrowserCore
 //
 //  UserDefaults is the one store tvOS promises to keep, and Apple staff put its budget near
-//  500 KB. Bookmarks and settings are chosen by hand and stay small, but history and the tab
-//  session grow with every page, and one URL can be kilobytes long. Each of those two gets a
-//  share of the budget and is trimmed to it before it is written.
+//  500 KB. History and the tab session grow with every page, and one URL can be kilobytes
+//  long; bookmarks and per-site zoom grow with every choice the user makes. Each gets a share
+//  of the budget. History and the session are trimmed to theirs before they are written; a
+//  bookmark or zoom past its share is refused or replaces the oldest, so settings always fit.
 //
 
 import Foundation
@@ -18,6 +19,10 @@ public enum DefaultsBudget {
     public static let history = Share(maxItems: 400, maxBytes: 160 * 1024, maxItemBytes: 2 * 1024)
     /// Saved tabs, in tab order. The tab strip holds 24 at most.
     public static let session = Share(maxItems: 24, maxBytes: 48 * 1024, maxItemBytes: 4 * 1024)
+    /// Bookmarks, newest first. 500 with typical titles and URLs take about 100 KB.
+    public static let bookmarks = Share(maxItems: 500, maxBytes: 128 * 1024, maxItemBytes: 2 * 1024)
+    /// Per-site zoom, most recently set first. A host name is at most 253 characters.
+    public static let siteZooms = Share(maxItems: 200, maxBytes: 16 * 1024, maxItemBytes: 320)
 
     public struct Share: Sendable {
         /// Most items written.
@@ -32,6 +37,16 @@ public enum DefaultsBudget {
             self.maxBytes = maxBytes
             self.maxItemBytes = maxItemBytes
         }
+    }
+
+    /// Whether `item` can join `items` (put first) without leaving the share: it is not over
+    /// `maxItemBytes`, and the count and bytes still fit with it.
+    public static func canAdd<Item: Encodable>(_ item: Item, to items: [Item], in share: Share) -> Bool {
+        let encoder = JSONEncoder()
+        guard items.count < share.maxItems, let size = try? encoder.encode(item).count, size <= share.maxItemBytes,
+            let current = try? encoder.encode(items).count
+        else { return false }
+        return current + size + (items.isEmpty ? 0 : 1) <= share.maxBytes
     }
 
     /// The items to write: each one larger than `maxItemBytes` is left out, then the leading

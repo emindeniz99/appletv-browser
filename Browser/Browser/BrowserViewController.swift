@@ -872,9 +872,11 @@ final class BrowserViewController: UIViewController {
                 ))
         case .toggleBookmark:
             guard let url = tab.url else { return }
-            let wasBookmarked = library.isBookmarked(url)
-            library.toggleBookmark(title: tab.displayTitle, url: url)
-            toast.show(wasBookmarked ? "Removed from Favorites" : "★ Added to Favorites")
+            switch library.toggleBookmark(title: tab.displayTitle, url: url) {
+            case .added: toast.show("★ Added to Favorites")
+            case .removed: toast.show("Removed from Favorites")
+            case .full: toast.show("Favorites are full. Remove one to add another.", duration: 3)
+            }
         case .bookmarks:
             presentPanel(
                 BookmarksView(
@@ -1060,6 +1062,8 @@ extension BrowserViewController: BrowserTabDelegate {
     }
 
     func tabDidUpdate(_ tab: BrowserTab) {
+        // A tab's newest page reaches the saved session soon, not only when tabs change.
+        tabManager.scheduleSave()
         guard tab === currentTab else { return }
         // The page under the pointer may have changed, so refresh its hover state.
         hoverNeedsCheck = true

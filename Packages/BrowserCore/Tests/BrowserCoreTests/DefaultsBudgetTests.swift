@@ -69,3 +69,85 @@ import Testing
         #expect(DefaultsBudget.history.maxBytes + DefaultsBudget.session.maxBytes <= DefaultsBudget.total / 2)
     }
 }
+
+/// Bookmarks and per-site zoom grow with the user's own choices. Without a cap enough of them would push the
+/// app's defaults past the budget, and tvOS could then refuse to keep settings at all.
+@Suite struct ChosenDataBudgetTests {
+    private struct Mark: Codable {
+        var id = UUID()
+        var title: String
+        var url: String
+        var isFavorite = true
+        var dateAdded = Date(timeIntervalSinceReferenceDate: 784_000_000)
+    }
+
+    private func mark(_ n: Int, urlLength: Int = 60) -> Mark {
+        Mark(
+            title: "Bookmark \(n) with a typical title",
+            url: "https://example.com/" + String(repeating: "b", count: urlLength))
+    }
+
+    @Test("Every share together leaves room for the settings themselves")
+    func allSharesFit() {
+        let shares = [
+            DefaultsBudget.history, DefaultsBudget.session, DefaultsBudget.bookmarks, DefaultsBudget.siteZooms,
+        ]
+        #expect(shares.map(\.maxBytes).reduce(0, +) <= DefaultsBudget.total - 100 * 1024)
+    }
+
+    @Test("Ordinary bookmarks are accepted up to the count cap and refused after it, inside the byte share")
+    func bookmarksStopAtTheShare() {
+        var marks: [Mark] = []
+        while DefaultsBudget.canAdd(mark(marks.count), to: marks, in: DefaultsBudget.bookmarks) {
+            marks.insert(mark(marks.count), at: 0)
+        }
+        #expect(marks.count == DefaultsBudget.bookmarks.maxItems)
+        #expect((try? JSONEncoder().encode(marks).count) ?? .max <= DefaultsBudget.bookmarks.maxBytes)
+    }
+
+    @Test("Long bookmarks stop at the byte share before the count")
+    func longBookmarksStopAtBytes() {
+        var marks: [Mark] = []
+        while DefaultsBudget.canAdd(mark(marks.count, urlLength: 1_500), to: marks, in: DefaultsBudget.bookmarks) {
+            marks.insert(mark(marks.count, urlLength: 1_500), at: 0)
+        }
+        #expect(marks.count < DefaultsBudget.bookmarks.maxItems)
+        #expect((try? JSONEncoder().encode(marks).count) ?? .max <= DefaultsBudget.bookmarks.maxBytes)
+    }
+
+    @Test("A bookmark with a URL too long to keep is refused even into an empty list")
+    func hugeBookmarkRefused() {
+        #expect(!DefaultsBudget.canAdd(mark(0, urlLength: 5_000), to: [Mark](), in: DefaultsBudget.bookmarks))
+    }
+
+    @Test("Setting a zoom makes the site the newest; the default zoom forgets it")
+    func zoomOrder() {
+        var zooms = SiteZooms()
+        zooms.set(1.5, for: "a.com", defaultZoom: 1)
+        zooms.set(1.25, for: "b.com", defaultZoom: 1)
+        zooms.set(2, for: "a.com", defaultZoom: 1)
+        #expect(zooms.entries.map(\.host) == ["a.com", "b.com"])
+        #expect(zooms.zoom(for: "a.com") == 2)
+        zooms.set(1, for: "a.com", defaultZoom: 1)
+        #expect(zooms.zoom(for: "a.com") == nil)
+    }
+
+    @Test("Past the cap a new site pushes out the one zoomed longest ago, never the new one")
+    func zoomCap() {
+        var zooms = SiteZooms()
+        for n in 0..<(DefaultsBudget.siteZooms.maxItems + 20) {
+            zooms.set(1.5, for: "site\(n).example", defaultZoom: 1)
+        }
+        #expect(zooms.entries.count <= DefaultsBudget.siteZooms.maxItems)
+        #expect(zooms.zoom(for: "site219.example") == 1.5)
+        #expect(zooms.zoom(for: "site0.example") == nil)
+        #expect((try? JSONEncoder().encode(zooms.entries).count) ?? .max <= DefaultsBudget.siteZooms.maxBytes)
+    }
+
+    @Test("Zoom levels from the old dictionary format carry over")
+    func legacyZooms() {
+        let zooms = SiteZooms(legacy: ["b.com": 1.25, "a.com": 1.5])
+        #expect(zooms.zoom(for: "a.com") == 1.5)
+        #expect(zooms.zoom(for: "b.com") == 1.25)
+    }
+}

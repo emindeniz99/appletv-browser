@@ -67,16 +67,21 @@ final class LibraryStore {
         return bookmarks.contains { $0.url.normalizedForComparison == url.normalizedForComparison }
     }
 
-    func toggleBookmark(title: String, url: URL) {
+    enum BookmarkChange { case added, removed, full }
+
+    /// Adds the page as a favourite, or removes it when it is one. A new bookmark is refused
+    /// once the list has used its share of the defaults budget (`DefaultsBudget.bookmarks`).
+    func toggleBookmark(title: String, url: URL) -> BookmarkChange {
         if let index = bookmarks.firstIndex(where: { $0.url.normalizedForComparison == url.normalizedForComparison }) {
             bookmarks.remove(at: index)
-        } else {
-            bookmarks.insert(
-                Bookmark(
-                    title: title.isEmpty ? URLResolver.displayHost(url) : title,
-                    url: url, isFavorite: true), at: 0)
+            scheduleSave()
+            return .removed
         }
+        let bookmark = Bookmark(title: title.isEmpty ? URLResolver.displayHost(url) : title, url: url, isFavorite: true)
+        guard DefaultsBudget.canAdd(bookmark, to: bookmarks, in: DefaultsBudget.bookmarks) else { return .full }
+        bookmarks.insert(bookmark, at: 0)
         scheduleSave()
+        return .added
     }
 
     func toggleFavorite(_ bookmark: Bookmark) {
@@ -176,6 +181,9 @@ final class LibraryStore {
         saveWorkItem?.cancel()
         saveWorkItem = nil
         let encoder = JSONEncoder()
+        // New bookmarks stop at their share; this only trims a list an older build let grow.
+        let keptBookmarks = DefaultsBudget.trimmed(bookmarks, to: DefaultsBudget.bookmarks)
+        if keptBookmarks.count != bookmarks.count { bookmarks = keptBookmarks }
         if let data = try? encoder.encode(bookmarks) { defaults.set(data, forKey: Keys.bookmarks) }
         // History keeps to its share of the defaults budget: the oldest visits go first.
         let trimmed = DefaultsBudget.trimmed(history, to: DefaultsBudget.history)

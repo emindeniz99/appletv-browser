@@ -28,6 +28,7 @@ final class TabManager {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let settings = BrowserSettings.shared
     @ObservationIgnored private var lruOrder: [UUID] = []
+    @ObservationIgnored private var pendingSave: Task<Void, Never>?
 
     private struct SavedTab: Codable {
         var id: UUID
@@ -73,8 +74,21 @@ final class TabManager {
         }
     }
 
+    /// Saves the session two seconds after the last call, so the page loads of a navigation
+    /// write it once, and a kill soon after still finds the newest page.
+    func scheduleSave() {
+        pendingSave?.cancel()
+        pendingSave = Task {
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            saveSession()
+        }
+    }
+
     /// Writes the normal tabs; private tabs never reach the disk (PrivateTabs in BrowserCore).
     func saveSession() {
+        pendingSave?.cancel()
+        pendingSave = nil
         let saved = PrivateTabs.savedSession(tabs: tabs.map { ($0.id, $0.isPrivate) }, selected: selectedID)
         // Kept to its share of the defaults budget; a tab with a huge URL is not restored.
         let savedTabs = DefaultsBudget.trimmed(

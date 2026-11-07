@@ -75,8 +75,18 @@ database, and the reloaded page arrived without a cookie.
 over 2 KB) and the saved tabs 48 KB (24 tabs, none over 4 KB), measured
 as the app encodes them. The app trims history to its share on every save,
 dropping the oldest visits first, and saves only the tabs that fit. A tab
-whose URL alone runs past 4 KB is not restored. Bookmarks, settings and
-per-site zoom stay whole and get the other half of the budget.
+whose URL alone runs past 4 KB is not restored. Bookmarks get 128 KB (500
+of them, none over 2 KB): past that a new favourite is refused with a
+toast, and nothing the user saved is dropped. Per-site zoom gets 16 KB
+(200 sites), kept most recently set first, so a new site pushes out the
+one zoomed longest ago. That leaves about 150 KB for the settings
+themselves.
+
+The tab session is saved two seconds after the last page change of any
+tab, as well as when tabs change and when the app goes to the background,
+so a kill loses at most the last two seconds. In the simulator a tab that
+went from one test page to another by itself, killed with `kill -9` four
+seconds later, came back on the second page.
 
 Measured plist sizes:
 
