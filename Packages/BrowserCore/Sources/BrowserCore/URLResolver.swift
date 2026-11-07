@@ -59,6 +59,25 @@ public enum URLResolver {
         }
     }
 
+    /// What to offer to search for when the address typed as `input` could not load: the typed
+    /// text, when it was taken as an address (not already a search) and the load failed because
+    /// the host does not exist or nothing answered there, as for a word that only looks like a
+    /// host ("node.js", "tv.show"). Nil for every other failure, where a search would not help.
+    public static func searchOffer(for input: String, engine: SearchEngine, errorDomain: String, code: Int)
+        -> String?
+    {
+        guard errorDomain == NSURLErrorDomain else { return nil }
+        switch code {
+        case NSURLErrorCannotFindHost, NSURLErrorDNSLookupFailed, NSURLErrorCannotConnectToHost:
+            break
+        default:
+            return nil
+        }
+        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, resolve(text, engine: engine).url != engine.searchURL(for: text) else { return nil }
+        return text
+    }
+
     private static func looksLikeHost(_ text: String) -> Bool {
         let hostPart = text.split(separator: "/", maxSplits: 1).first.map(String.init) ?? text
         if isLocalhost(text) { return true }

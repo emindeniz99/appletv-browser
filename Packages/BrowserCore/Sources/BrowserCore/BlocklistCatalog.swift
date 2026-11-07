@@ -67,7 +67,12 @@ public enum BlocklistCatalog {
     /// catalog points EasyList and EasyPrivacy at its own mirror and Peter Lowe at a hosts file;
     /// these are the publishers' own Adblock Plus versions. AdGuard's DNS filter and Mobile Ads
     /// filter joined them the same day: the hosts they list (OEM telemetry, app ad networks)
-    /// are what the browser lists miss and AdGuard's DNS protection blocks on an iPhone.
+    /// are what the browser lists miss and AdGuard's DNS protection blocks on an iPhone. AdGuard
+    /// Base, Tracking Protection and Social Media followed, to come close to AdGuard on the
+    /// owner's iPhone, and the EasyList Cookie List, which hides cookie notices that offer no
+    /// "reject" for autoconsent to press (NTV's "OKUDUM"); it only hides and blocks, it accepts
+    /// nothing. AdGuard's Cookie Notices filter was not taken: 2,781 of its rules are scriptlets,
+    /// most of them clicking banner buttons or writing consent cookies.
     public static let defaults: [Blocklist] = {
         func list(
             _ id: String, _ title: String, _ url: String, _ kind: BlocklistKind, group: String? = nil,
@@ -111,6 +116,21 @@ public enum BlocklistCatalog {
                 "https://filters.adtidy.org/extension/safari/filters/11_optimized.txt", .ads,
                 homepage: "https://adguard.com/kb/general/ad-filtering/adguard-filters/"),
             list(
+                "adguard-2", "AdGuard Base filter",
+                "https://filters.adtidy.org/extension/safari/filters/2_optimized.txt", .ads,
+                homepage: "https://adguard.com/kb/general/ad-filtering/adguard-filters/"),
+            list(
+                "adguard-3", "AdGuard Tracking Protection filter",
+                "https://filters.adtidy.org/extension/safari/filters/3_optimized.txt", .privacy,
+                homepage: "https://adguard.com/kb/general/ad-filtering/adguard-filters/"),
+            list(
+                "adguard-4", "AdGuard Social Media filter",
+                "https://filters.adtidy.org/extension/safari/filters/4_optimized.txt", .social,
+                homepage: "https://adguard.com/kb/general/ad-filtering/adguard-filters/"),
+            list(
+                "fanboy-cookiemonster", "EasyList Cookie List", "https://secure.fanboy.co.nz/fanboy-cookiemonster.txt",
+                .annoyances, homepage: "https://easylist.to/"),
+            list(
                 "adguard-15", "AdGuard DNS filter",
                 "https://filters.adtidy.org/extension/safari/filters/15_optimized.txt",
                 .other, group: HostPruning.group, homepage: "https://adguard-dns.io/kb/general/dns-filtering/"),
@@ -118,10 +138,11 @@ public enum BlocklistCatalog {
     }()
 
     /// AdGuard catalog entries that are lists uBlock's catalog already names, under another
-    /// address: EasyList, EasyPrivacy, Peter Lowe, uBlock badware, LAN block, URLhaus, phishing.
+    /// address: EasyList, EasyPrivacy, Peter Lowe, uBlock badware, LAN block, URLhaus, phishing,
+    /// EasyList Cookie.
     static let adGuardDuplicates: [Int: String] = [
         101: "easylist", 118: "easyprivacy", 204: "plowe-0", 257: "ublock-badware", 258: "block-lan",
-        208: "urlhaus-1", 255: "curben-phishing",
+        208: "urlhaus-1", 255: "curben-phishing", 241: "fanboy-cookiemonster",
     ]
 
     /// Every list: the defaults, then uBlock's catalog, then AdGuard's. Unreadable catalog data

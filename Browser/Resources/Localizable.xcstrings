@@ -1,7 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%@" : {},
+    "%@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        }
+      }
+    },
     "%@\n%@\n\nIt will stay hidden on %@ and its subdomains, also after a reload. Settings > Userscripts lists it." : {
       "localizations" : {
         "en" : {
@@ -80,7 +89,16 @@
         }
       }
     },
-    "%@ has no secure connection. Opened over HTTP." : {},
+    "%@ has no secure connection. Opened over HTTP." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ güvenli bağlantı sunmuyor. HTTP ile açıldı."
+          }
+        }
+      }
+    },
     "%@ is damaged." : {
       "localizations" : {
         "tr" : {
@@ -274,7 +292,16 @@
         }
       }
     },
-    "%lld min left" : {},
+    "%lld min left" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dk kaldı"
+          }
+        }
+      }
+    },
     "%lld of %lld" : {
       "comment" : "Find on Page: current match of all matches",
       "localizations" : {
@@ -550,8 +577,26 @@
         }
       }
     },
-    "Answer Cookie Banners" : {},
-    "Answer Cookie Banners is off in Settings." : {},
+    "Answer Cookie Banners" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çerez Uyarılarını Yanıtla"
+          }
+        }
+      }
+    },
+    "Answer Cookie Banners is off in Settings." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çerez Uyarılarını Yanıtla, Ayarlar'da kapalı."
+          }
+        }
+      }
+    },
     "Any website" : {
       "localizations" : {
         "tr" : {
@@ -872,6 +917,16 @@
         }
       }
     },
+    "Clear History On Exit" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çıkışta Geçmişi Temizle"
+          }
+        }
+      }
+    },
     "Clear Log" : {
       "localizations" : {
         "tr" : {
@@ -939,6 +994,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "İmlecin altındaki bağlantılara, düğmelere ve metin alanlarına tıklar"
+          }
+        }
+      }
+    },
+    "Clicks Only" : {
+      "comment" : "Touch Surface setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca Tıklama"
           }
         }
       }
@@ -1013,7 +1079,16 @@
         }
       }
     },
-    "Continue Watching" : {},
+    "Continue Watching" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzlemeye Devam Et"
+          }
+        }
+      }
+    },
     "Controls" : {
       "localizations" : {
         "tr" : {
@@ -1486,6 +1561,26 @@
         }
       }
     },
+    "Fit Narrow Pages to Width" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dar Sayfaları Genişliğe Sığdır"
+          }
+        }
+      }
+    },
+    "Fit to Width" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genişliğe Sığdır"
+          }
+        }
+      }
+    },
     "For extensions that are mostly content scripts. The browser provides storage, messages, translations and a little of tabs; it shows no toolbar button or options page." : {
       "localizations" : {
         "tr" : {
@@ -1546,6 +1641,17 @@
         }
       }
     },
+    "Full Screen" : {
+      "comment" : "Page Margins setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tam Ekran"
+          }
+        }
+      }
+    },
     "Go" : {
       "localizations" : {
         "tr" : {
@@ -1572,6 +1678,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ adresine git"
+          }
+        }
+      }
+    },
+    "Go to opens the site's front page. Fit to Width zooms the page until its content fills the screen's width, and keeps that zoom for this site." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Git, sitenin ana sayfasını açar. Genişliğe Sığdır, sayfanın içeriği ekranın genişliğini dolduruncaya kadar yakınlaştırır ve bu yakınlığı bu site için saklar."
           }
         }
       }
@@ -1706,6 +1822,16 @@
         }
       }
     },
+    "History, Continue Watching and Recently Closed are cleared when you leave the app. Cookies and open tabs stay." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulamadan çıktığınızda geçmiş, İzlemeye Devam Et ve Son Kapatılanlar temizlenir. Çerezler ve açık sekmeler kalır."
+          }
+        }
+      }
+    },
     "Hold Play / Pause" : {
       "localizations" : {
         "tr" : {
@@ -1717,6 +1843,17 @@
       }
     },
     "Home" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ana Sayfa"
+          }
+        }
+      }
+    },
+    "Home Page" : {
+      "comment" : "On Launch setting",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -1956,6 +2093,17 @@
         }
       }
     },
+    "Last Session" : {
+      "comment" : "On Launch setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son Oturum"
+          }
+        }
+      }
+    },
     "Lavender" : {
       "comment" : "Accent color name",
       "localizations" : {
@@ -2060,7 +2208,7 @@
       }
     },
     "Move Pointer" : {
-      "comment" : "Arrow Buttons setting",
+      "comment" : "Arrow Buttons setting\nTouch Surface setting",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -2413,6 +2561,16 @@
         }
       }
     },
+    "On Launch" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açılışta"
+          }
+        }
+      }
+    },
     "On Start Page" : {
       "localizations" : {
         "tr" : {
@@ -2490,6 +2648,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sayfa"
+          }
+        }
+      }
+    },
+    "Page Margins" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfa Kenarları"
           }
         }
       }
@@ -2837,7 +3005,16 @@
         }
       }
     },
-    "Rejects cookie pop-ups on this site, or hides them when they offer no way to reject." : {},
+    "Rejects cookie pop-ups on this site, or hides them when they offer no way to reject." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sitedeki çerez pencerelerini reddeder; reddetme seçeneği sunmayanları gizler."
+          }
+        }
+      }
+    },
     "Reload" : {
       "localizations" : {
         "tr" : {
@@ -2858,7 +3035,16 @@
         }
       }
     },
-    "Remove Tracking Parameters" : {},
+    "Remove Tracking Parameters" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzleme Parametrelerini Kaldır"
+          }
+        }
+      }
+    },
     "Remove from Start Page" : {
       "localizations" : {
         "tr" : {
@@ -2960,6 +3146,7 @@
       }
     },
     "Restore Tabs on Launch" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -3006,6 +3193,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SHA-256"
+          }
+        }
+      }
+    },
+    "Safe Area" : {
+      "comment" : "Page Margins setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güvenli Alan"
           }
         }
       }
@@ -3092,6 +3290,16 @@
         }
       }
     },
+    "Search %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ile Ara"
+          }
+        }
+      }
+    },
     "Search %@ for “%@”" : {
       "localizations" : {
         "en" : {
@@ -3134,6 +3342,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arama Önerileri"
+          }
+        }
+      }
+    },
+    "Search for “%@” instead?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bunun yerine “%@” aransın mı?"
           }
         }
       }
@@ -3501,7 +3719,16 @@
         }
       }
     },
-    "Takes utm_, fbclid, gclid and other tracking parameters out of this site's addresses before they load. Turn it off if the site's links stop working." : {},
+    "Takes utm_, fbclid, gclid and other tracking parameters out of this site's addresses before they load. Turn it off if the site's links stop working." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sitenin adreslerinden utm_, fbclid, gclid ve diğer izleme parametrelerini sayfa yüklenmeden çıkarır. Sitenin bağlantıları çalışmazsa kapatın."
+          }
+        }
+      }
+    },
     "That element can't be hidden with a rule" : {
       "localizations" : {
         "tr" : {
@@ -3712,6 +3939,16 @@
         }
       }
     },
+    "This page already fills the screen's width." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sayfa zaten ekranın genişliğini dolduruyor."
+          }
+        }
+      }
+    },
     "This page has no address to share" : {
       "localizations" : {
         "tr" : {
@@ -3828,6 +4065,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yalnızca üst sayfa"
+          }
+        }
+      }
+    },
+    "Touch Surface" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokunma Yüzeyi"
           }
         }
       }
@@ -4129,6 +4376,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ güncellendi"
+          }
+        }
+      }
+    },
+    "“%@” could not be reached." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” adresine ulaşılamadı."
           }
         }
       }

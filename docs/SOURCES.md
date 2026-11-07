@@ -42,7 +42,11 @@ any other list in the two catalogs. Each list keeps its own licence;
 | EasyPrivacy | `https://easylist.to/easylist/easyprivacy.txt` | GPL-3.0 or CC BY-SA 3.0 |
 | Peter Lowe's ad and tracking server list | `https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&showintro=1&mimetype=plaintext` | none stated |
 | AdGuard Turkish filter | `https://filters.adtidy.org/extension/safari/filters/13_optimized.txt` | GPL-3.0 |
+| AdGuard Base filter | `https://filters.adtidy.org/extension/safari/filters/2_optimized.txt` | GPL-3.0 |
+| AdGuard Tracking Protection filter | `https://filters.adtidy.org/extension/safari/filters/3_optimized.txt` | GPL-3.0 |
+| AdGuard Social Media filter | `https://filters.adtidy.org/extension/safari/filters/4_optimized.txt` | GPL-3.0 |
 | AdGuard Mobile Ads filter | `https://filters.adtidy.org/extension/safari/filters/11_optimized.txt` | GPL-3.0 |
+| EasyList Cookie List | `https://secure.fanboy.co.nz/fanboy-cookiemonster.txt` | CC BY 3.0 |
 | AdGuard DNS filter (the "hosts" group, without the hosts other groups block) | `https://filters.adtidy.org/extension/safari/filters/15_optimized.txt` | GPL-3.0 |
 | uBlock Origin's catalog | `https://raw.githubusercontent.com/gorhill/uBlock/master/assets/assets.json` | GPL-3.0 (uBlock Origin) |
 | AdGuard's Safari catalog | `https://filters.adtidy.org/extension/safari/filters.json` | AdGuard's filter metadata, no licence stated |

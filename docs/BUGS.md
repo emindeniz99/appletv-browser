@@ -7,25 +7,113 @@ entry with the commit that fixed it. Planned features live in
 
 ## Open
 
-### Typing from the phone remote loses input (2026-11-07)
+### Typing from the iPhone keyboard loses characters (2026-11-07, reopened)
 
-Typing into a search box or a page's input from the phone remote is
-unreliable: characters get lost and entering text on the phone is awkward.
+**Reopened 2026-11-07, evening.** With `98c3fa4` installed (the build G put
+on the TV at 18:39), the owner still sees the text on the iPhone jump back
+while typing. Apple's own apps' search on the same TV, typed from the same
+iPhone, works. So the fix below removed one cause but not the one the owner
+hits, and the pyatv `keys:` test, which passes, does not send what the
+iPhone sends. Next: record what the TV sends to a passive keyboard session
+while the owner types on the real iPhone, and compare with Apple's app.
 
-- The owner used the iPhone's own Apple TV remote and its keyboard
-  (Continuity keyboard), typing into the address/search screen and page
-  text prompts. Our phone panel was not involved.
-- Not yet reproduced. Continuity typing arrives through the system's remote
-  text input, often as whole-string replacements, so any write-back from our
-  side while it edits (state reset, suggestions re-rendering the field,
-  trimming on change) can drop characters.
-- Likely suspects: sending each keystroke as its own message (a lost or
-  reordered message drops a character), the TV prompt being replaced while
-  the phone still edits it, or focus moving on the TV while text arrives.
-- Fix with a test that types quickly from the end-to-end script
-  (`scripts/remote/e2e.mjs`) and checks the exact text that lands.
+
+Typing into the search screen from the iPhone's Apple TV keyboard lost
+characters at normal speed. The cursor jumped back and forth, and on the
+phone, text just typed disappeared and came back. Slow typing worked. The
+phone remote's panel was not involved.
+
+- Cause: SwiftUI's `.searchable` set the search bar's text from its
+  binding on every update, and the binding lagged the field, so it wrote
+  an older string and then the newer one. The iPhone keyboard edits the
+  field through a remote text session, and every write sent the field's
+  text back to the phone: about two updates per key, some of them older
+  than what the phone already showed.
+- Evidence: in the simulator, a breakpoint on `-[UISearchBar setText:]`
+  logged 20 writes while 85 characters went in
+  (`scripts/typing/field-writes.sh`). On the Apple TV, 207 keys sent like
+  the iPhone keyboard at 30 ms each made the TV send 279 updates back, 7
+  of them to an older text (`scripts/touch/atv.py`, `keys:` step).
+- Fix: the search screen uses UIKit's `UISearchController`, and the text
+  flows one way, from the field to the results; nothing writes the field
+  while you type (`98c3fa4`). After it: no writes in the simulator, no
+  updates at all on the TV, and all 207 characters landed.
+- The page text prompt (`PageEntryViewController`) never had this: the
+  system keyboard edits its own field and the app writes nothing until
+  Done (checked with the same breakpoint).
+- Find on Page's field and Settings' Home Page field were checked the same
+  way (2026-11-07, simulator, the same breakpoints driven by
+  `RemotePresses`): each got one write, SwiftUI setting the new field up
+  before the keyboard opened, and none while the text went in. The Home
+  Page text landed whole. Nothing to fix there.
+
+### A thumb brushing the touch surface moves the pointer (2026-11-07)
+
+Pressing the edges of the Siri Remote's clickpad to move the pointer step
+by step, the thumb also touches the touch surface, and the pointer slides
+away from where the arrows put it.
+
+- Fixed in code, waiting for the owner's thumb: an arrow press
+  undoes the touch moves of the 0.15 s before it, touch moves nothing while
+  an arrow is held, and for 0.5 s after one it needs 60 touch points of
+  travel instead of 8 (`ArrowTouchGuard`, [`engine.md`](engine.md#moving-the-pointer)).
+  Settings > Siri Remote > Touch Surface > Clicks Only stops touch moving
+  the pointer at all.
+- pyatv cannot brush the surface the way a thumb does, so this stays open
+  until the owner has run this on the TV:
+  1. Open a page with small links close together (a news site's list).
+     Settings > Siri Remote: Arrow Buttons Move Pointer, Touch Surface
+     Move Pointer.
+  2. Tap the clickpad's right edge ten times, the way you did when the
+     pointer slid. The pointer should move in even 18-point steps, in a
+     straight line, and not drift up or down between taps.
+  3. Hold the right edge for a second with the thumb resting on the
+     surface. The pointer should glide straight, and stop where you let go.
+  4. Right after letting go, brush the surface lightly: the pointer should
+     stay. Then swipe on purpose: it should move as usual.
+  5. Set Touch Surface to Clicks Only. Swipe: the pointer stays. Click a
+     link: it opens. Hold Select on empty page space: Scroll mode starts,
+     and a swipe scrolls the page.
+  6. Say which steps failed; for a drift, say whether it came at the press,
+     during the hold or after.
 
 ## Fixed
+
+### Top Shelf extension carried AdGuard's page scripts and did not build (2026-11-07)
+
+Found by agent D. The project's "Exceptions for Browser folder in TopShelf
+target" set listed AdGuard's `extended-css.min.js`,
+`scriptlets.corelibs.json`, both licences and the README. For a target that
+does not own a synchronized folder, that list *adds* files, so the Top
+Shelf extension took about 710 KB of page scripts it never runs, and the
+two files named `LICENSE` collided: building the TopShelf target alone
+stopped with "Multiple commands produce .../TopShelf.appex/LICENSE". Only
+`Localizable.xcstrings` belongs in that list. After the fix the target
+builds (Release, simulator) and `TopShelf.appex` is 3.8 MB: the binary,
+the strings and swift-psl's bundle, no AdGuard files. Nothing embeds the
+extension yet (Top Shelf waits for an App ID), so the app was not affected.
+
+### Peter Lowe's hosts not blocked: ads.tiktok.com, ads.pinterest.com (2026-11-07)
+
+On adblock.turtlecute.org two hosts that Peter Lowe's list names were not
+blocked. The cause was uBlock Unbreak, which joins every group:
+
+- `||ads.pinterest.com^$badfilter` followed by `||ads.pinterest.com^$3p`
+  means "block it only as a third party". The converter's `$badfilter`
+  matching ignores the party options, so it cancelled the `$3p` rule as
+  well and the host was blocked in no group. Fixed in `8800fc1`:
+  `Badfilter` applies `$badfilter` before conversion with the options the
+  converter leaves out (audit finding 15), with tests.
+- The same shape covers 46 hosts in Unbreak, `analytics.google.com` among
+  them: it stays allowed as a first party, as Unbreak intends, and is
+  blocked again as a third party.
+- `||ads.tiktok.com^$badfilter` cancels the block on purpose (uAssets
+  #13655: TikTok's advertiser site), with no replacement. Left as it is;
+  AdGuard Base's rule for the test page blocks it there (turtlecute 132 of
+  132 on the TV).
+
+Neither the list's `hostformat=adblockplus` lines nor the hosts-group
+pruning was involved.
 
 ### The TV ignored every press after an install (2026-11-07)
 

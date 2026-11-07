@@ -14,14 +14,19 @@ from those lists and keep their licences. The app's own code is under
 | EasyList | The EasyList authors, <https://easylist.to/> | GNU General Public License v3.0, or Creative Commons Attribution-ShareAlike 3.0 Unported, at your choice |
 | EasyPrivacy | The EasyList authors, <https://easylist.to/> | GNU General Public License v3.0, or Creative Commons Attribution-ShareAlike 3.0 Unported, at your choice |
 | AdGuard Turkish filter | AdGuard, <https://github.com/AdguardTeam/AdguardFilters> | GNU General Public License v3.0 |
+| AdGuard Base filter | AdGuard, <https://github.com/AdguardTeam/AdguardFilters> | GNU General Public License v3.0 |
+| AdGuard Tracking Protection filter | AdGuard, <https://github.com/AdguardTeam/AdguardFilters> | GNU General Public License v3.0 |
+| AdGuard Social Media filter | AdGuard, <https://github.com/AdguardTeam/AdguardFilters> | GNU General Public License v3.0 |
 | AdGuard Mobile Ads filter | AdGuard, <https://github.com/AdguardTeam/AdguardFilters> | GNU General Public License v3.0 |
 | AdGuard DNS filter | AdGuard, <https://github.com/AdguardTeam/AdGuardSDNSFilter> | GNU General Public License v3.0 |
+| EasyList Cookie List | The EasyList authors, <https://easylist.to/> | Creative Commons Attribution 3.0 Unported (as its header states) |
 | Peter Lowe's ad and tracking server list | Peter Lowe, <https://pgl.yoyo.org/adservers/> | No licence stated |
 
 The full texts:
 
 - GNU GPL v3.0: <https://www.gnu.org/licenses/gpl-3.0.html>
 - CC BY-SA 3.0: <https://creativecommons.org/licenses/by-sa/3.0/>
+- CC BY 3.0: <https://creativecommons.org/licenses/by/3.0/>
 
 ## Catalogs
 

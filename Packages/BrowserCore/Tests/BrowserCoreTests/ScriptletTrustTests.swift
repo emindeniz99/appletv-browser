@@ -28,8 +28,8 @@ import Testing
     func trustComesFromThePublisher() throws {
         #expect(
             BlocklistCatalog.defaults.filter(\.isTrusted).map(\.id).sorted() == [
-                "adguard-11", "adguard-13", "adguard-15", "ublock-badware", "ublock-filters", "ublock-privacy",
-                "ublock-quick-fixes", "ublock-unbreak",
+                "adguard-11", "adguard-13", "adguard-15", "adguard-2", "adguard-3", "adguard-4", "ublock-badware",
+                "ublock-filters", "ublock-privacy", "ublock-quick-fixes", "ublock-unbreak",
             ])
         let adGuard = Data(
             #"""

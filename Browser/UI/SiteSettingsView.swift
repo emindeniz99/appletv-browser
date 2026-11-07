@@ -18,6 +18,10 @@ struct SiteSettingsView: View {
     let hideElement: () -> Void
     /// Called when the panel closes; `changed` is true when a switch moved.
     let dismiss: (_ changed: Bool) -> Void
+    /// Opens the site's front page in the tab (Go to).
+    let goTo: (URL) -> Void
+    /// Zooms the page so its content fills the screen's width, and keeps that zoom for the site.
+    let fitToWidth: () -> Void
 
     @State private var answersBanners: Bool
     private let initialAnswersBanners: Bool
@@ -26,12 +30,17 @@ struct SiteSettingsView: View {
 
     @State private var hiddenCount: Int
 
-    init(site: String, url: URL, hideElement: @escaping () -> Void, dismiss: @escaping (_ changed: Bool) -> Void) {
+    init(
+        site: String, url: URL, hideElement: @escaping () -> Void, dismiss: @escaping (_ changed: Bool) -> Void,
+        goTo: @escaping (URL) -> Void, fitToWidth: @escaping () -> Void
+    ) {
         self.site = site
         self.url = url
         self.hideElement = hideElement
         self.dismiss = dismiss
         _hiddenCount = State(initialValue: PageAddOns.siteRules.rules(for: url).filter { $0.kind == .hide }.count)
+        self.goTo = goTo
+        self.fitToWidth = fitToWidth
         let banners = !CookieBanners.offSites.isOff(for: url)
         _answersBanners = State(initialValue: banners)
         initialAnswersBanners = banners
@@ -44,7 +53,29 @@ struct SiteSettingsView: View {
         PanelContainer(title: "\(site)", dismiss: close) {
             Form {
                 Section {
-                    Button("Hide an Element", action: hideElement)
+                    // Dimmed, not removed, on the front page itself: buttons keep their places.
+                    let root = SiteRoot.url(of: url)
+                    Button {
+                        if let root { goTo(root) }
+                    } label: {
+                        Label("Go to \(URLResolver.displayHost(url))", systemImage: "house")
+                    }
+                    .disabled(root == nil)
+                    .accessibilityIdentifier("site.goToRoot")
+                    Button(action: fitToWidth) {
+                        Label("Fit to Width", systemImage: "arrow.left.and.right.square")
+                    }
+                    .accessibilityIdentifier("site.fitToWidth")
+                } footer: {
+                    Text(
+                        "Go to opens the site's front page. Fit to Width zooms the page until its content fills the screen's width, and keeps that zoom for this site."
+                    )
+                }
+                Section {
+                    Button(action: hideElement) {
+                        Label("Hide an Element", systemImage: "eye.slash")
+                    }
+                    .accessibilityIdentifier("site.hideElement")
                     if hiddenCount > 0 {
                         Button("Show Hidden Elements Again (\(hiddenCount))") {
                             for rule in PageAddOns.siteRules.rules(for: url) where rule.kind == .hide {

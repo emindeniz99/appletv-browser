@@ -59,6 +59,61 @@ nonisolated final class FocusTransitions: XCTestCase {
     }
 
     @MainActor
+    func testPlayPauseClosesTabCard() {
+        let app = launch(page: "/find")
+        openNewTab(app)
+        openMenu(app)
+        choose(app, "menu.tabs")
+        let cards = app.buttons.matching(identifier: "tabs.card")
+        expectFocus(app, on: "tabs.card", "a card in the tab overview")
+        XCTAssertEqual(cards.count, 2)
+        XCUIRemote.shared.press(.playPause)
+        let gone = NSPredicate(format: "count == 1")
+        wait(for: [XCTNSPredicateExpectation(predicate: gone, object: cards)], timeout: 5)
+        expectFocus(app, on: "tabs.card", "the card that took the closed card's place")
+    }
+
+    @MainActor
+    func testGoToSiteRoot() {
+        let app = launch(page: "/find")
+        openMenu(app)
+        choose(app, "menu.siteSettings")
+        // Go to is the panel's first row, so it has focus; XCUITest reports the Form's cell as
+        // focused, not the button inside it, so the choose helper cannot steer to it.
+        let goTo = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Go to'")
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(goTo).firstMatch.waitForExistence(timeout: 5),
+            "Go to is not focused first in This Site")
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, on: Self.surface, "the site's front page")
+        Thread.sleep(forTimeInterval: 1.5)
+        openMenu(app)
+        let address = app.buttons["menu.address"].label
+        XCTAssertTrue(address.hasSuffix("/") && !address.contains("/find"), "not the site's root: \(address)")
+    }
+
+    @MainActor
+    func testFitToWidthInThisSite() {
+        let app = launch(page: "/narrow")
+        openMenu(app)
+        choose(app, "menu.siteSettings")
+        let goTo = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Go to'")
+        XCTAssertTrue(app.descendants(matching: .any).matching(goTo).firstMatch.waitForExistence(timeout: 5))
+        XCUIRemote.shared.press(.down)
+        let fit = NSPredicate(format: "hasFocus == true AND label == 'Fit to Width'")
+        XCTAssertTrue(app.descendants(matching: .any).matching(fit).firstMatch.waitForExistence(timeout: 3))
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, on: Self.surface, "the page after Fit to Width")
+        Thread.sleep(forTimeInterval: 1.5)
+        openMenu(app)
+        let zoom = app.buttons["menu.zoomReset"].label
+        // The 1000-pixel column on a 1920-point screen, less the body's margins: about 155%.
+        XCTAssertNotEqual(zoom, "100%", "Fit to Width left the zoom at 100%")
+        // The zoom is kept for the test server's host; reset it so other tests load at 100%.
+        choose(app, "menu.zoomReset")
+    }
+
+    @MainActor
     func testCloseTabFromMenu() {
         let app = launch(page: "/find")
         openNewTab(app)

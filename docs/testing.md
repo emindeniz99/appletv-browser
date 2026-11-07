@@ -256,7 +256,9 @@ was lost after Home in the menu, the covered surface still held it
 ([`engine.md`](engine.md#focus)).
 
 The transitions: menu to Home; the search screen and back; a new tab;
-Close Tab in the menu; the tab overview and Close All; Settings, a list and
+Close Tab in the menu; the tab overview and Close All; Play/Pause closing
+a tab card (focus stays on a card); This Site's Go to (the site's root
+loads) and Fit to Width (`/narrow` leaves 100%); Settings, a list and
 back twice; the native player opening and closing; Reader on and off; Find;
 a page's `alert`; the app going to the background and back, on a page and
 on the start page; a tab switch from the menu's thumbnails; Down and Up
@@ -276,7 +278,7 @@ xcodebuild test -project Browser.xcodeproj -scheme Browser \
 ```
 
 Each test launches the app afresh with `-settings.showHints NO`,
-`-settings.restoreTabs NO` and `-WBOpenURL <address>`, which opens a page at
+`-settings.restoreTabs NO` (Settings > On Launch > Home Page) and `-WBOpenURL <address>`, which opens a page at
 launch (XCUITest on tvOS cannot open a URL in the app).
 `TEST_RUNNER_WB_SERVER` changes the server's address and
 `TEST_RUNNER_WB_LAUNCH_ARGS` adds launch arguments. On a wrong focus the
@@ -367,6 +369,56 @@ Other routes, checked on 2026-11-07:
   they do not offer a physical Apple TV.
 - Appium's tvOS driver wraps `XCUIRemote` and says gestures do not work on
   tvOS, so it adds nothing here.
+
+## Typing from the iPhone keyboard
+
+The iPhone's Apple TV keyboard (the notification that appears when a TV
+field is edited) types through a remote text session: each key arrives as
+an insertion, and the TV sends the field's text back to the phone whenever
+the field changes. A field the app writes while you type sends an older
+text back, and the phone deletes what you just typed (BUGS.md). Two checks
+cover it.
+
+On the Apple TV, `atv.py`'s `keys:` step types the way the iPhone does, one
+insertion per character into one session, `WB_TYPE_MS` apart (default 90).
+It prints how many text updates the TV sent back and fails when one went
+back to an older text; `expect:` then reads the field. With the search
+screen open (Play/Pause for the menu, then select on the address bar):
+
+```bash
+WB_TYPE_MS=30 ~/.venvs/wb-pyatv/bin/python -I scripts/touch/atv.py steps \
+  "text:,keys:hızlı yazınca ışık ĞÜŞİÖÇ https://example.com/a?q=1,expect:hızlı yazınca ışık ĞÜŞİÖÇ https://example.com/a?q=1"
+```
+
+Steps are split at commas, so the text cannot hold one. The TV returns
+only the text near the cursor once it is long; `expect:` then checks that
+the field ends with it. A text field gives the keyboard no input while the
+screen saver is up (`No text field is being edited`): press `key:menu`
+once to wake it.
+
+In the simulator, `scripts/typing/field-writes.sh` types into the search
+screen under lldb and fails when anything sets the field's text meanwhile,
+with each write's old and new value and the function that made it. It
+needs the build and the UI test runner from `build-for-testing`, installed:
+
+```bash
+scripts/typing/field-writes.sh <sim-udid> <derived-data>
+```
+
+XCUITest's own `typeText` cannot show the loss: a local keyboard edits in
+step with the app, so the field ends right even while the app writes it.
+
+Measured on 2026-11-07 (tvOS 27.2): before the fix, 207 keys at 30 ms made
+the TV send 279 updates, 7 of them back to an older text, and the
+simulator check logged 20 writes for 85 characters. After it, the TV sent
+none and the simulator logged none.
+
+To check by hand with a real iPhone: open the search screen, type a long
+line at your normal speed on the phone's keyboard (for example
+`hızlı yazınca harf kaybolmasın 0123456789`), and watch both screens. The
+text on the phone must never shrink, and the TV must show exactly what
+you typed. Do the same in a page's text field (the prompt that opens when
+you click one).
 
 ## Phone remote
 

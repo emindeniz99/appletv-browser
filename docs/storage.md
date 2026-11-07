@@ -22,6 +22,8 @@ So the app splits its data by whether losing it is acceptable (owner,
 | Installed userscripts and extensions: name, version, where from, digests, the two switches | `UserDefaults` keys `userscripts.installed` and `extensions.installed`, one 5 KB share for both |
 | Per-site CSS and the elements hidden with the element picker | `UserDefaults` key `addOns.siteRules`, 3 KB share |
 | Sites with ad blocking off, 200 sites | `UserDefaults` key `blocking.offSites`, 8 KB share |
+| Sites with Answer Cookie Banners off, 100 sites | `UserDefaults` key `cookieBanners.offSites`, 4 KB share |
+| Sites that keep their tracking parameters, 100 sites | `UserDefaults` key `trackingParameters.keptSites`, 4 KB share |
 | Which block lists are on, each fetched list's ETag, version and last fetch, each group's compile time | `UserDefaults` key `blocking.lists`, 8 KB share |
 | A copy of the persistent cookies | the Keychain, at most 256 KB; deleted at the first launch after a reinstall |
 
@@ -29,7 +31,7 @@ So the app splits its data by whether losing it is acceptable (owner,
 | --- | --- |
 | Full history, no count limit | the store, `Library/Caches/Store/wb.store` |
 | The full tab session, every normal tab | the store |
-| Where the native player stopped in each video, the newest 500 | the store |
+| Where the native player stopped in each video, the newest 500, with the page, title and length for Continue Watching | the store |
 | WebKit's HTTP cache, site icons, the diagnostics log | `Library/Caches` |
 | The code of installed userscripts (with their `@require` files) and extensions (the downloaded file) | `Library/Application Support/Userscripts/<id>/` and `Library/Application Support/Extensions/<id>.bin`, each pinned by SHA-256 in its record (see [Userscripts and extensions](#userscripts-and-extensions)) |
 | What userscripts (`GM_setValue`) and extensions (`storage.local`, `storage.sync`) store, at most 256 KB, 64 KB per value and 500 keys each | the store, `Library/Caches/Store/wb.store` |
@@ -167,7 +169,7 @@ far below the 512 KB warning, measured as the app encodes them:
 | Per-site zoom | 200 | 16 KB | 320 bytes |
 | Sites with ad blocking off | 200 | 8 KB | 256 bytes |
 | Block list choices, validators and compile times | 120 | 8 KB | 512 bytes |
-| Sites with cookie banners left alone | 100 | 4 KB | 256 bytes |
+| Sites with Answer Cookie Banners off | 100 | 4 KB | 256 bytes |
 | Sites that keep their tracking parameters | 100 | 4 KB | 256 bytes |
 | Installed userscripts and extensions | 12 | 5 KB | 1 KB |
 | Per-site CSS and hidden elements | 60 | 3 KB | 512 bytes |
@@ -187,6 +189,12 @@ state drops the validators of lists that are off first, then the oldest
 (each costs one full download), while the on and off choices stay. The
 settings room went from 32 to 16 KB to make room for both shares; the
 settings take about 1 KB.
+
+The two per-site lists from the Polish step (This Site in the menu) behave
+like the sites with blocking off, and are the same type (`SiteList` in
+BrowserCore). Their 8 KB came from the bookmarks, whose share went from 336
+to 328 KB: 1,500 typical bookmarks take about 326 KB, and the test that
+adds them still passes.
 
 The fallback tabs are the selected tab plus the 20 tabs opened most
 recently, in tab order (`FallbackSession`, which uses
@@ -275,7 +283,12 @@ a small indexed query or one session write.
   whose sources differ only in the query share a position. A video past 95% of its duration,
   one closed in its first 5 seconds and a live stream (no duration) lose
   their position instead. The store keeps the 500 positions updated most
-  recently and deletes the oldest past that. Private tabs neither read nor
+  recently and deletes the oldest past that. Each also keeps the page's
+  address as it was opened, its title and the video's length, which the
+  start page's Continue Watching row shows (`continueWatching`: the newest
+  ten with a page and a known length, one per page; positions saved before
+  this have neither and do not show). SwiftData adds the three columns with
+  their defaults to an existing store. Private tabs neither read nor
   write them. Clear History, and so Reset Everything, deletes them with the
   visits, since they show what was watched.
 - **CloudKit later.** Every property has a default, nothing is

@@ -10,11 +10,14 @@
 //    site, its share image or icon, the duration, position and rate, so Control Center and the
 //    iPhone remote show it; `MPRemoteCommandCenter` play, pause, toggle, skip ±10 s and seek
 //    reach the page's element. A private tab shows only "Private Tab".
+//  - The audio session is `.playback` and active while the page plays sound, so an audio page can
+//    keep playing in the background (`UIBackgroundModes` audio).
 //
 //  While the native player is on screen AVKit does all of this itself (`updatesNowPlayingInfoCenter`
 //  and its own remote commands), so the page's part steps aside.
 //
 
+import AVFoundation
 import BrowserCore
 import MediaPlayer
 import UIKit
@@ -26,6 +29,9 @@ final class PageMediaCenter {
     private var artwork: MPMediaItemArtwork?
     private var artworkPage: URL?
     private var artworkTask: Task<Void, Never>?
+    private var isSessionActive = false
+    /// The element Now Playing shows (frame token and id), to log when it changes.
+    private var nowPlayingKey: String?
 
     /// Images for Now Playing come from an ephemeral session: no cookies, cache or credentials.
     private static let imageSession = URLSession(configuration: .browserEphemeral)
@@ -40,13 +46,20 @@ final class PageMediaCenter {
             removeCommands()
             return
         }
+        updateAudioSession(playing: media.isPlayingAudio)
         guard let tab, let item = media.nowPlaying else {
             removeCommands()
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+            nowPlayingKey = nil
             return
         }
         addCommandsIfNeeded()
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info(for: item, in: tab)
+        let key = item.report.frame + ":" + item.report.id
+        if key != nowPlayingKey {
+            nowPlayingKey = key
+            Diagnostics.log(.video, "Now Playing: the page's \(item.report.isVideo ? "video" : "audio")")
+        }
         if !tab.isPrivate, let page = tab.url, page != artworkPage { loadArtwork(for: page, in: tab) }
     }
 
@@ -145,5 +158,25 @@ final class PageMediaCenter {
     private func removeCommands() {
         for (command, target) in commandTargets { command.removeTarget(target) }
         commandTargets = []
+    }
+
+    // MARK: Audio session
+
+    /// `.playback` while the page plays sound, so it is heard with the Silent switch and can go on
+    /// in the background; let go once nothing plays.
+    private func updateAudioSession(playing: Bool) {
+        guard playing != isSessionActive else { return }
+        let session = AVAudioSession.sharedInstance()
+        do {
+            if playing {
+                try session.setCategory(.playback, mode: .default)
+                try session.setActive(true)
+            } else {
+                try session.setActive(false, options: .notifyOthersOnDeactivation)
+            }
+            isSessionActive = playing
+        } catch {
+            Diagnostics.log(.video, "Audio session \(playing ? "activation" : "release") failed: \(error)")
+        }
     }
 }

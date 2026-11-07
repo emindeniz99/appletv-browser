@@ -18,6 +18,7 @@ struct SettingsView: View {
     @State private var status: String?
     @State private var phoneStatus: String?
     @State private var confirmClearAll = false
+    @State private var choiceStepper = ChoiceStepper()
     /// Bytes in the diagnostics log; nil until measured.
     @State private var logBytes: Int?
 
@@ -118,10 +119,16 @@ struct SettingsView: View {
                     }
                     Toggle("Dark Pages", isOn: $settings.darkPages)
                     Toggle("Open Pop-ups in New Tabs", isOn: $settings.openPopupsInNewTab)
-                    Toggle("Restore Tabs on Launch", isOn: $settings.restoreTabs)
+                    ChoiceRow(
+                        "On Launch", selection: $settings.onLaunch,
+                        choices: OnLaunch.allCases.map { ($0.localizedName, $0) })
+                    ChoiceRow(
+                        "Page Margins", selection: $settings.pageMargins,
+                        choices: PageMargins.allCases.map { ($0.localizedName, $0) })
                     ChoiceRow(
                         "Default Page Zoom", selection: $settings.defaultZoom,
                         choices: zooms.map { (String(localized: "\(Int(($0 * 100).rounded()))%"), $0) })
+                    Toggle("Fit Narrow Pages to Width", isOn: $settings.fitNarrowPages)
                 }
 
                 Section("Siri Remote") {
@@ -130,6 +137,9 @@ struct SettingsView: View {
                     ChoiceRow(
                         "Arrow Buttons", selection: $settings.arrowButtons,
                         choices: ArrowButtons.allCases.map { ($0.localizedName, $0) })
+                    ChoiceRow(
+                        "Touch Surface", selection: $settings.touchSurface,
+                        choices: TouchSurface.allCases.map { ($0.localizedName, $0) })
                     Toggle("Scroll at Screen Edges", isOn: $settings.edgeScrolling)
                     Toggle("Snap to Links", isOn: $settings.snapToLinks)
                     ChoiceRow(
@@ -170,11 +180,18 @@ struct SettingsView: View {
                         onClearHistory()
                         status = String(localized: "History cleared.")
                     }
+                    Toggle("Clear History On Exit", isOn: $settings.clearHistoryOnExit)
                     Button("Reset Everything", role: .destructive) { confirmClearAll = true }
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    if let status { Text(status).foregroundStyle(.green) }
+                    if let status {
+                        Text(status).foregroundStyle(.green)
+                    } else if settings.clearHistoryOnExit {
+                        Text(
+                            "History, Continue Watching and Recently Closed are cleared when you leave the app. Cookies and open tabs stay."
+                        )
+                    }
                 }
 
                 Section {
@@ -201,6 +218,14 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle("Settings")
+            .onMoveCommand { direction in
+                switch direction {
+                case .left: choiceStepper.step?(-1)
+                case .right: choiceStepper.step?(1)
+                default: break
+                }
+            }
+            .environment(choiceStepper)
             .task { logBytes = await Diagnostics.size() }
         }
     }
@@ -252,18 +277,72 @@ private struct ChoiceRow<Value: Hashable>: View {
         self.color = color
     }
 
+    @FocusState private var isFocused: Bool
+    @State private var rowID = UUID()
+    @Environment(ChoiceStepper.self) private var stepper
+
     private var currentName: String { choices.first { $0.1 == selection }?.0 ?? "" }
 
     var body: some View {
         NavigationLink {
             ChoiceList(title: title, selection: $selection, choices: choices, color: color)
         } label: {
-            HStack(spacing: 14) {
-                Text(title)
-                Spacer()
-                if let color { ColorDot(color: color(selection)) }
-                Text(currentName).foregroundStyle(.secondary)
+            ChoiceRowLabel(
+                title: title, value: currentName, dot: color.map { $0(selection) })
+        }
+        // Left and Right change the value in place (`ChoiceStep`); select still opens the list.
+        // The Form takes the move command, so the focused row hands it its stepper.
+        .focused($isFocused)
+        .onChange(of: isFocused) { _, focused in
+            if focused {
+                stepper.focus(rowID) { step in
+                    let current = choices.firstIndex { $0.1 == selection }
+                    guard let next = ChoiceStep.index(from: current, count: choices.count, direction: step)
+                    else { return }
+                    selection = choices[next].1
+                }
+            } else {
+                stepper.blur(rowID)
             }
+        }
+    }
+}
+
+/// What Left and Right do in Settings: step the focused choice row, if one has focus. Focus moving
+/// between two choice rows may tell the new row before the old one, so a row clears the stepper
+/// only while it is still the owner.
+@Observable
+final class ChoiceStepper {
+    private(set) var step: ((Int) -> Void)?
+    private var owner: UUID?
+
+    func focus(_ row: UUID, step: @escaping (Int) -> Void) {
+        owner = row
+        self.step = step
+    }
+
+    func blur(_ row: UUID) {
+        guard owner == row else { return }
+        owner = nil
+        step = nil
+    }
+}
+
+/// A choice row's label: the title, and the value between ‹ › while the row has focus, the hint
+/// that Left and Right change it.
+private struct ChoiceRowLabel: View {
+    let title: LocalizedStringKey
+    let value: String
+    let dot: Color?
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Text(title)
+            Spacer()
+            if let dot { ColorDot(color: dot) }
+            Text(isFocused ? "‹ \(value) ›" : value).foregroundStyle(.secondary)
+                .accessibilityLabel(value)
         }
     }
 }

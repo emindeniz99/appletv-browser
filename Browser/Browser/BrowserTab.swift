@@ -22,6 +22,8 @@ protocol BrowserTabDelegate: AnyObject {
         answer: OnceReply<JavaScriptDialog.Answer>)
     /// The page's full-screen button asked to play `video`, which sits in `frame`.
     func tab(_ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo)
+    /// The address the user typed as `text` could not be reached; offer a search for it instead.
+    func tab(_ tab: BrowserTab, offersSearchFor text: String)
     /// Something the user should know about the tab's page, for a toast.
     func tab(_ tab: BrowserTab, showsNotice message: String)
     /// The page's audio or video started, stopped or moved (`media`).
@@ -81,10 +83,16 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// HTTPS first: the http address to try when the https load of a host typed without a scheme
     /// cannot connect (`URLResolver.resolve`). Kept until that load commits or the user goes on.
     @ObservationIgnored private var httpFallback: URL?
+    /// What the user typed for the load in progress, to offer a search when its host cannot be
+    /// found (`URLResolver.searchOffer`). Kept until a page commits or another load starts.
+    @ObservationIgnored private var typedInput: String?
     /// What the page's audio and video are doing, from the media state script, in memory only.
     @ObservationIgnored private(set) var media = PageMediaSession()
     /// The frame each media report came from, by its document token, to send commands back.
     @ObservationIgnored private var mediaFrames: [String: WebKitFrameInfo] = [:]
+    /// Where the page was scrolled when its engine was dropped or it was reloaded, put back once
+    /// the same page has loaded again (`ScrollRestore`).
+    @ObservationIgnored private var scrollRestore: ScrollRestore?
 
     @ObservationIgnored private let settings = BrowserSettings.shared
     @ObservationIgnored private let library = LibraryStore.shared
@@ -155,6 +163,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
         view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.delegate = self
+        view.fillsScreen = settings.pageMargins == .fullScreen
         webView = view
         if let pendingURL {
             self.pendingURL = nil
@@ -165,6 +174,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     /// Drops the engine; the current page loads again in a new one when the tab is next shown.
     func rebuildWebView() {
+        rememberScroll()
         let current = url
         webView?.delegate = nil
         webView?.stopLoading()
@@ -218,7 +228,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Loads `url` without its tracking parameters (`TrackingParameterRemoval`).
     func load(_ url: URL) {
         let url = TrackingParameterRemoval.cleaned(url)
+        if scrollRestore?.belongs(to: url) != true { scrollRestore = nil }
         httpFallback = nil
+        typedInput = nil
         lastError = nil
         isPageStopped = false
         isReaderActive = false
@@ -238,6 +250,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         let resolution = URLResolver.resolve(input, engine: settings.searchEngine)
         load(resolution.url)
         httpFallback = resolution.httpFallback
+        typedInput = input
     }
 
     func goBack() {
@@ -261,7 +274,52 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             load(source)
             return
         }
+        rememberScroll()
         if webView?.url == nil, let url { load(url) } else { webView?.reload() }
+    }
+
+    /// Keeps where the page is scrolled, to put it back after a reload or a new engine.
+    private func rememberScroll() {
+        guard let webView, let page = webView.url, page.scheme == "http" || page.scheme == "https" else { return }
+        scrollRestore = ScrollRestore(url: page, offset: webView.scrollView.contentOffset)
+    }
+
+    /// Puts the page back where `scrollRestore` says, once it has loaded and taken its zoom. A
+    /// page that comes back shorter stops at its end and gets one more try a second later, when
+    /// more of it may have loaded, unless the user has scrolled since.
+    private func restoreScroll(in webView: BrowserWebView) {
+        guard let restore = scrollRestore else { return }
+        scrollRestore = nil
+        guard restore.belongs(to: webView.url) else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self, weak webView] in
+            guard let self, let webView, webView === self.webView,
+                let applied = Self.scroll(webView, to: restore, from: nil)
+            else { return }
+            guard restore.isShort(of: applied) else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self, weak webView] in
+                guard let self, let webView, webView === self.webView, restore.belongs(to: webView.url) else { return }
+                _ = Self.scroll(webView, to: restore, from: applied)
+            }
+        }
+    }
+
+    /// Scrolls to `restore`'s offset within the page's range and returns where it went. `from`
+    /// is where an earlier try left the page; the page must still be there (not scrolled by the
+    /// user since), and counts as its top.
+    private static func scroll(_ webView: BrowserWebView, to restore: ScrollRestore, from: CGPoint?) -> CGPoint? {
+        let scrollView = webView.scrollView
+        let inset = scrollView.adjustedContentInset
+        let range = PageGeometry.scrollRange(
+            contentSize: scrollView.contentSize, boundsSize: scrollView.bounds.size,
+            inset: (inset.top, inset.left, inset.bottom, inset.right))
+        var current = scrollView.contentOffset
+        if let from {
+            guard abs(current.x - from.x) <= 1, abs(current.y - from.y) <= 1 else { return nil }
+            current = range.min
+        }
+        guard let target = restore.target(current: current, range: range) else { return nil }
+        scrollView.setContentOffset(target, animated: false)
+        return target
     }
 
     func stop() {
@@ -326,6 +384,30 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         zoom = min(3.0, max(0.5, value))
         run(PageScripts.setZoom(zoom))
         if !isPrivate { settings.setZoom(zoom, for: url) }
+    }
+
+    /// The page's layout at zoom 1 (`PageScripts.layoutBoxes`), measured in the client world.
+    func measureLayout() async -> FitToWidth.Layout? {
+        guard let json = await evaluateIsolated(PageScripts.layoutBoxes), let data = json.data(using: .utf8)
+        else { return nil }
+        return try? JSONDecoder().decode(FitToWidth.Layout.self, from: data)
+    }
+
+    /// Settings' Fit Narrow Pages: once the page has settled, zooms a narrow fixed-width page to
+    /// fill the screen (`FitToWidth.automaticZoom`). Not remembered for the site, so the page is
+    /// measured again on every load.
+    private func fitNarrowPage(in webView: BrowserWebView) {
+        let loaded = webView.url
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self, weak webView] in
+            Task { @MainActor in
+                guard let self, let webView, webView === self.webView, webView.url == loaded,
+                    let layout = await self.measureLayout(),
+                    let fit = FitToWidth.automaticZoom(for: layout, current: self.zoom)
+                else { return }
+                self.zoom = fit
+                self.run(PageScripts.setZoom(fit))
+            }
+        }
     }
 
     /// Turns Dark Pages on or off for this page. The engine's own background (seen around the
@@ -540,6 +622,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         zoom = settings.zoom(for: url)
         if abs(zoom - 1.0) > 0.01 { run(PageScripts.setZoom(zoom)) }
         if settings.darkPages { applyDarkPages(true) }
+        if settings.fitNarrowPages, !isReaderActive, !settings.hasSiteZoom(for: url) { fitNarrowPage(in: webView) }
+        restoreScroll(in: webView)
         if !isPrivate, !webView.isPrivate, !isReaderActive, let url {
             library.recordVisit(title: title, url: url)
             fetchSiteIcon(for: url)
@@ -570,7 +654,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                 .navigation,
                 "HTTPS failed on \(DiagnosticsLog.page(plain, isPrivate: isPrivate)) (\(nsError.code)); opened over http"
             )
+            let typed = typedInput
             load(plain)
+            typedInput = typed
             delegate?.tab(
                 self,
                 showsNotice: String(
@@ -581,6 +667,16 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             .navigation,
             "Load failed on \(DiagnosticsLog.page(webView.url ?? url, isPrivate: isPrivate)): \(nsError.domain) \(nsError.code)"
         )
+        if let typed = typedInput,
+            let text = URLResolver.searchOffer(
+                for: typed, engine: settings.searchEngine, errorDomain: nsError.domain, code: nsError.code),
+            delegate?.tabIsShown(self) == true
+        {
+            typedInput = nil
+            delegate?.tab(self, offersSearchFor: text)
+            return
+        }
+        typedInput = nil
         lastError = nsError.localizedDescription
         delegate?.tabDidUpdate(self)
     }
@@ -638,6 +734,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         case .reload:
             Diagnostics.log(.engine, "Web content process ended on \(page); reloading")
             lastAutoReload = Date()
+            rememberScroll()
             webView.reload()
         case .showStopped:
             Diagnostics.log(.engine, "Web content process ended again on \(page); stopped until the user reloads")
@@ -699,6 +796,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// A new document: what the old one loaded no longer belongs to the tab.
     func webViewDidCommitLoad(_ webView: BrowserWebView) {
         httpFallback = nil
+        typedInput = nil
         media.clear()
         mediaFrames = [:]
         delegate?.tabMediaDidChange(self)
