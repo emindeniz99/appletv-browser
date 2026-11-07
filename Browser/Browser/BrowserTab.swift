@@ -403,6 +403,20 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         _ = await webView?.evaluate(PageScripts.restoreVideo(id: video.id, time: time, rate: rate), in: frame)
     }
 
+    /// Sends a Now Playing command to the page's media `item`, in the frame it plays in.
+    func send(_ command: PageMediaCommand, to item: PageMediaSession.Item) {
+        guard let webView, let frame = mediaFrames[item.report.frame] else { return }
+        Task { _ = await webView.evaluateIsolated(command.script(id: item.report.id), in: frame) }
+    }
+
+    /// The page's share image address (`og:image`), or nil.
+    func shareImageURL() async -> URL? {
+        guard let text = await evaluate(PageScripts.shareImage), let url = URL(string: text),
+            let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https"
+        else { return nil }
+        return url
+    }
+
     /// The cookies this tab's data store holds, for the native player's requests.
     func storedCookies() async -> [HTTPCookie] {
         await webView?.cookies() ?? []

@@ -160,6 +160,31 @@ final class NativeVideoPlayer: NSObject {
         }
     }
 
+    /// What Now Playing and the info panel show besides the title: the site, as the subtitle, and
+    /// the page's image. AVKit publishes the item's metadata to Now Playing itself.
+    func setNowPlaying(site: String?, artwork: UIImage?) {
+        guard let item = player.currentItem else { return }
+        var metadata = item.externalMetadata.filter {
+            $0.identifier != .iTunesMetadataTrackSubTitle && $0.identifier != .commonIdentifierArtwork
+        }
+        if let site {
+            let subtitle = AVMutableMetadataItem()
+            subtitle.identifier = .iTunesMetadataTrackSubTitle
+            subtitle.value = site as NSString
+            subtitle.extendedLanguageTag = "und"
+            metadata.append(subtitle)
+        }
+        if let data = artwork?.pngData() {
+            let image = AVMutableMetadataItem()
+            image.identifier = .commonIdentifierArtwork
+            image.value = data as NSData
+            image.dataType = kCMMetadataBaseDataType_PNG as String
+            image.extendedLanguageTag = "und"
+            metadata.append(image)
+        }
+        item.externalMetadata = metadata
+    }
+
     /// The player is on screen: a failure that came while it was animating in shows now.
     func playerDidAppear() {
         if let failure = failures.playerAppeared() { showFailure(failure) }

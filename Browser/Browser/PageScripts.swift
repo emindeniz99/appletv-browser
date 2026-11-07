@@ -467,6 +467,15 @@ enum PageScripts {
         })();
         """#
 
+    /// The page's share image (`og:image`, else `twitter:image`) as an absolute address, or ''.
+    static let shareImage = #"""
+        (function(){
+          var m = document.querySelector('meta[property="og:image"], meta[name="og:image"], meta[name="twitter:image"]');
+          if (!m || !m.content) { return ''; }
+          try { return new URL(m.content, document.baseURI).href; } catch (err) { return ''; }
+        })();
+        """#
+
     /// Pauses the page's media and YouTube and Vimeo embeds (`PageFunctions.pauseEverything`), for
     /// a WebKit without `pauseAllMediaPlayback`. Returns "media,embeds".
     static let pauseEverything =

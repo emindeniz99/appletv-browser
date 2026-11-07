@@ -1610,8 +1610,10 @@ final class BrowserViewController: UIViewController {
             saved: resumeKey.flatMap { BrowserStore.shared.playbackPosition(forKey: $0) },
             pageStart: video?.startTime ?? 0, duration: video?.duration)
         let title = video.map(\.title).flatMap { $0.isEmpty ? nil : $0 } ?? tab.displayTitle
+        // Now Playing shows the player's title too; a private tab shows only "Private Tab".
         let source = NativeVideoPlayer.Source(
-            url: url, title: title, startTime: resumeTime ?? video?.startTime ?? 0,
+            url: url, title: tab.isPrivate ? String(localized: "Private Tab") : title,
+            startTime: resumeTime ?? video?.startTime ?? 0,
             autoplays: NativePlayback.autoplays(trigger: trigger, pageWasPaused: video?.paused ?? true),
             headers: MediaRequest.headers(mediaURL: url, pageURL: pageURL), cookies: cookies,
             userAgent: tab.webView?.customUserAgent, subtitles: subtitles,
@@ -1653,6 +1655,14 @@ final class BrowserViewController: UIViewController {
         }
         nativePlayer = player
         updateMedia()
+        if !tab.isPrivate {
+            let site = URLResolver.displayHost(pageURL)
+            player.setNowPlaying(site: site, artwork: pageURL.flatMap { FaviconStore.shared.cachedImage(for: $0) })
+            Task { [weak player, weak tab] in
+                guard let tab, let image = await PageMediaCenter.shareImage(of: tab) else { return }
+                player?.setNowPlaying(site: site, artwork: image)
+            }
+        }
         present(player.controller, animated: true) { player.playerDidAppear() }
     }
 
