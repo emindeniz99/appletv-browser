@@ -71,7 +71,7 @@ struct SettingsView: View {
                 Section("Appearance") {
                     ChoiceRow(
                         "Accent Color", selection: $settings.accentTheme,
-                        choices: AccentTheme.allCases.map { ($0.name, $0) }, swatch: settings.accentTheme.color)
+                        choices: AccentTheme.allCases.map { ($0.name, $0) }, color: { $0.color })
                 }
 
                 Section("Browsing") {
@@ -137,41 +137,82 @@ struct SettingsView: View {
     }
 }
 
-/// A Settings row that opens its choices in a menu over the form, with a checkmark on the current
-/// one. A picker's pushed list shows a blank screen in this presented Settings on tvOS 27.2 (the
-/// row's whole screen fades out and nothing replaces it), so no row pushes one.
+/// A Settings row that pushes its choices as a list, with a checkmark on the current one.
+///
+/// SwiftUI's own picker list (a `Picker` with the navigation-link style, which a `Form` uses
+/// by default) arrives empty on tvOS 27.2: its accessibility tree reads "Empty list". That held
+/// for a minimal `NavigationStack` > `Form` > `Picker` with two static options and `@State`
+/// selection, presented over full screen or full screen, while a `NavigationLink` to a list
+/// built here showed every option. So the list is built here.
 private struct ChoiceRow<Value: Hashable>: View {
     let title: LocalizedStringKey
     @Binding var selection: Value
     let choices: [(String, Value)]
-    /// A colour dot before the current value (the accent colour row).
-    var swatch: Color?
+    /// A colour dot for each choice (the accent colour row).
+    var color: ((Value) -> Color)?
 
-    init(_ title: LocalizedStringKey, selection: Binding<Value>, choices: [(String, Value)], swatch: Color? = nil) {
+    init(
+        _ title: LocalizedStringKey, selection: Binding<Value>, choices: [(String, Value)],
+        color: ((Value) -> Color)? = nil
+    ) {
         self.title = title
         self._selection = selection
         self.choices = choices
-        self.swatch = swatch
+        self.color = color
     }
 
     private var currentName: String { choices.first { $0.1 == selection }?.0 ?? "" }
 
     var body: some View {
-        Menu {
-            Picker(title, selection: $selection) {
-                ForEach(choices.indices, id: \.self) { Text(choices[$0].0).tag(choices[$0].1) }
-            }
-            .pickerStyle(.inline)
+        NavigationLink {
+            ChoiceList(title: title, selection: $selection, choices: choices, color: color)
         } label: {
             HStack(spacing: 14) {
                 Text(title)
                 Spacer()
-                if let swatch {
-                    Circle().fill(swatch).frame(width: 24, height: 24).accessibilityHidden(true)
-                }
+                if let color { ColorDot(color: color(selection)) }
                 Text(currentName).foregroundStyle(.secondary)
             }
         }
+    }
+}
+
+private struct ChoiceList<Value: Hashable>: View {
+    let title: LocalizedStringKey
+    @Binding var selection: Value
+    let choices: [(String, Value)]
+    var color: ((Value) -> Color)?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        List {
+            ForEach(choices.indices, id: \.self) { index in
+                let choice = choices[index]
+                Button {
+                    selection = choice.1
+                    dismiss()
+                } label: {
+                    HStack(spacing: 20) {
+                        if let color { ColorDot(color: color(choice.1)) }
+                        Text(choice.0)
+                        Spacer()
+                        if choice.1 == selection {
+                            Image(systemName: "checkmark").accessibilityHidden(true)
+                        }
+                    }
+                }
+                .accessibilityAddTraits(choice.1 == selection ? .isSelected : [])
+            }
+        }
+        .navigationTitle(title)
+    }
+}
+
+private struct ColorDot: View {
+    let color: Color
+
+    var body: some View {
+        Circle().fill(color).frame(width: 28, height: 28).accessibilityHidden(true)
     }
 }
 

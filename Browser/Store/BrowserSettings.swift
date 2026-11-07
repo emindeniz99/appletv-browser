@@ -84,7 +84,8 @@ final class BrowserSettings {
             Keys.restoreTabs: true,
             Keys.popups: true,
             Keys.cursorSpeed: 1.6,
-            Keys.scrollSpeed: 1.4,
+            // "Normal" in Settings; 1.4 matched no choice, so the row showed no value.
+            Keys.scrollSpeed: 1.6,
             Keys.edgeScrolling: true,
             Keys.defaultZoom: 1.0,
             Keys.showHints: true,

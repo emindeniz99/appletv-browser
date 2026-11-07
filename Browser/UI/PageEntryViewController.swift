@@ -49,15 +49,11 @@ final class PageEntryViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        let backdrop = UIVisualEffectView(effect: UIBlurEffect(style: .dark))
-        backdrop.frame = view.bounds
+        // A content panel, so it is solid like Settings and the other panels (PanelBackground):
+        // the page does not show through, whatever it is or whichever accessibility setting.
+        let backdrop = PanelBackdropView(frame: view.bounds)
         backdrop.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(backdrop)
-        // A dark wash, so white text stays readable over a bright page.
-        let dim = UIView(frame: view.bounds)
-        dim.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        dim.backgroundColor = UIColor(white: 0, alpha: 0.6)
-        view.addSubview(dim)
 
         let titleLabel = UILabel()
         titleLabel.text = heading
@@ -156,6 +152,25 @@ final class PageEntryViewController: UIViewController {
         button.addAction(UIAction { _ in action() }, for: .primaryActionTriggered)
         return button
     }
+}
+
+/// The gradient of `Theme.backdrop`, for panels built in UIKit.
+private final class PanelBackdropView: UIView {
+    override class var layerClass: AnyClass { CAGradientLayer.self }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        guard let gradient = layer as? CAGradientLayer else { return }
+        gradient.colors = [
+            UIColor(red: 0.05, green: 0.06, blue: 0.11, alpha: 1).cgColor,
+            UIColor(red: 0.02, green: 0.02, blue: 0.04, alpha: 1).cgColor,
+        ]
+        gradient.startPoint = CGPoint(x: 0, y: 0)
+        gradient.endPoint = CGPoint(x: 1, y: 1)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 }
 
 /// A text field that tells the system keyboard which website it belongs to. UIKit's keyboard
