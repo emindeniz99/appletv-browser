@@ -71,6 +71,10 @@ Phone to TV (`t`):
 | `media` | `op`: `toggle`, `skip` with `by`, `seek` with `to` | the native player, or else the page's main video |
 | `k` | | keepalive, every 15 s |
 
+The iPhone's own Apple TV keyboard does not go through this server; it is
+tvOS's remote text session (see `testing.md`, Typing from the iPhone
+keyboard).
+
 TV to phone: `state` (the page on screen, the normal tabs, favorites, an
 open prompt, Now Playing), and `notice` with a code when a command could
 not run (`no-prompt`, `tab-gone`, `favorite-gone`, `no-media`, `busy`).

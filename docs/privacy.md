@@ -16,6 +16,7 @@ storage, no URL cache and no credential storage
 | Site icons | A tile, tab card, history row or Top Shelf tile needs an icon the cache lacks, or a normal tab finishes loading a site with no cached icon | The site itself: the icon the page declares (Apple touch icon first; it can sit on the site's CDN), then `/apple-touch-icon.png`, then `/favicon.ico` on the page's origin. Never over http for an https page | never fetched; icons already in the cache still show |
 | Block list catalogs | At launch or when the app returns to the front, at most every 7 days | `raw.githubusercontent.com` (uBlock Origin's `assets.json`) and `filters.adtidy.org` (AdGuard's Safari `filters.json`) | not per tab |
 | Block lists | At launch, on return to the front and when you turn a list on or off: each list that is on and past its `! Expires:` interval, and its `!#include` files whenever its group is converted | Each list's own server: `ublockorigin.github.io`, `easylist.to`, `pgl.yoyo.org` and `filters.adtidy.org` for the defaults, plus the server of any list you turn on in Settings > Ad Blocking | not per tab |
+| Now Playing image | A page's audio or video plays (or the native player opens) in a normal tab, once per page | The address in the page's `og:image` (or `twitter:image`) meta tag, often the site's CDN; no cookies, at most 4 MB. Without one, the site icon already cached is used and nothing is sent | never fetched; Now Playing shows only "Private Tab" |
 | Video in the native player | You choose Play Video, hold Play/Pause, or click a page's full-screen button | The video URL the page plays, or for a `blob:` video the stream the page loaded for it (see below), through AVPlayer. On the page's own site it carries the tab's cookies for that URL and a Referer: the full page URL for the page's own origin, the page's origin alone for another host or port of the site. Another site, or http from an https page, gets neither | same, with the private tab's in-memory cookies; nothing reaches disk |
 
 Each suggestion and icon request opts out of cookies, so a site cannot tie
@@ -31,6 +32,32 @@ The blocking itself happens on the TV: a blocked load never leaves it, and
 nothing reports what was blocked. No new hosts came with the lists' advanced
 rules: the converter and its engine are linked into the app, and the two
 AdGuard JavaScript libraries are bundled.
+
+Answering cookie banners adds no host either. Autoconsent's script and
+rules are bundled, run at document start in every frame in WebKit's client
+world, and answer the consent pop-up the way a click on its Reject button
+would: what the consent manager then sends is its own. A rule may run one
+of autoconsent's fixed snippets in the page's world, to call the consent
+manager's JavaScript API (`Didomi.setUserDisagreeToAll()` and the like) or
+read its cookie. It runs in private tabs too, where the choice ends with
+the tab. Settings > Answer Cookie Banners turns it off, and This Site in
+the menu turns it off for one site.
+
+Tracking parameters (`utm_`, `fbclid`, `gclid` and the others in ClearURLs'
+rules, which are bundled) come out of the addresses you open before they
+load, so the site never receives them; a known redirector such as
+Google's `/url?q=` is skipped for the page it leads to, so the redirector
+never sees the click. This happens in private tabs too. This Site in the
+menu keeps a site's parameters, for a page that breaks without them.
+
+HTTPS first: a host typed without a scheme opens over https, and over http
+only when https cannot connect; a toast says so. Links and addresses typed
+with a scheme load as they are.
+
+Now Playing: while a page's audio or video plays, Control Center, the
+iPhone remote and anyone with the TV's Control Center see the tab's title,
+the site and the page's image. In a private tab they see only "Private
+Tab". Nothing about it is stored.
 
 The advanced rules do put code into pages. For each page the app injects
 the scriptlets its lists name for that site (code from AdGuard's scriptlet
@@ -49,17 +76,29 @@ WebKit ships them; we have not measured what they send on tvOS.
 | --- | --- | --- |
 | Cookies, cache, local storage, IndexedDB of normal tabs | The app's persistent store: cookies in `Library/Cookies`, site storage in `Caches/WebKit/WebsiteData`, the HTTP cache in `Caches/WebKit` ([`storage.md`](storage.md)) | Clear Cookies & Website Data; tvOS may empty Caches |
 | Sites with ad blocking turned off (the blocked count in the menu's header) | `UserDefaults`, at most 200 sites | Clear History and Reset Everything |
+| Sites with Answer Cookie Banners or Remove Tracking Parameters turned off (This Site in the menu's header) | `UserDefaults`, at most 100 sites each | Clear History and Reset Everything |
 | Which block lists are on, and the ETag, version and last fetch of each list fetched on the TV | `UserDefaults`, at most 8 KB | turning a list back to its default |
 | Compiled block lists, refreshed catalogs (and later the lists themselves) | `Caches/ContentRuleLists`, `Caches/Blocklists` | tvOS may empty Caches; the app compiles again from its bundled lists |
 | A copy of the persistent cookies of normal tabs | the Keychain, this device only, at most 256 KB ([`storage.md`](storage.md#keychain-copy-of-the-cookies)) | Clear Cookies & Website Data; deleting the app (the next install's first launch deletes it before anything is restored) |
 | A log of engine, page and video failures and launches; pages as scheme, host and path, private tabs as "(private tab)" | `Caches/Diagnostics`, at most 256 KB ([`storage.md`](storage.md#diagnostics-log)) | Clear Log in Settings > About; tvOS may empty Caches |
 | Site icons | `Caches/Favicons`, one PNG per site, hashed file names, at most 200 | Clear Cookies & Website Data |
 | Bookmarks, settings, per-site zoom, the selected tab and the 20 opened most recently (address and title) | `UserDefaults`, kept to a 400 KB budget ([`storage.md`](storage.md#userdefaults-budget)) | Per-site zoom: Clear History and Reset Everything, which keep bookmarks |
-| History (no count limit) and every saved normal tab | the store in `Caches/Store`, which tvOS may empty ([`storage.md`](storage.md#the-store-in-caches)) | History: Clear History (Settings or the History panel) and Reset Everything. Saved tabs: closing them |
-| Where the native player stopped in each video of normal tabs, the newest 500 | the store in `Caches/Store` | Clear History and Reset Everything; watching a video to the end |
+| History (no count limit) and every saved normal tab | the store in `Caches/Store`, which tvOS may empty ([`storage.md`](storage.md#the-store-in-caches)) | History: Clear History (Settings or the History panel), Reset Everything, and Clear History On Exit. Saved tabs: closing them |
+| Where the native player stopped in each video of normal tabs, the newest 500, with the page's address and title and the video's length (the start page's Continue Watching row) | the store in `Caches/Store` | Clear History, Reset Everything and Clear History On Exit; watching a video to the end |
+| What the page's audio and video are doing (play state, time, rate, per element) | memory, per tab | the next page in that tab, closing the tab. Never written to disk or the log |
 | The stream addresses the page loaded (`.m3u8`, `.mpd`, `.mp4`, `.m4v`, `.mov` from `fetch` and `XMLHttpRequest`, and the `src` of `<video>` elements), with the kind, the host of the frame that loaded them (as WebKit reports it) and the time, the newest 50 per tab | memory, per tab | the next page in that tab (a committed navigation), closing the tab, quitting the app. Never written to disk or the log, private tabs included |
-| Recently Closed (normal tabs only) | memory, for this session | Clear History, Reset Everything, quitting the app |
+| Recently Closed (normal tabs only) | memory, for this session | Clear History, Reset Everything, Clear History On Exit, quitting the app |
 | Top Shelf tiles | the app group folder (unused until Top Shelf has an App ID) | removing the favourite |
+
+Settings > Privacy > Clear History On Exit (off by default) clears the
+history, the video positions behind Continue Watching and Recently Closed
+whenever the app goes to the background or is quit. It keeps cookies and
+website data, the open tabs (On Launch can still bring them back) and the
+per-site lists (zoom, blocking, banners, tracking parameters) that Clear
+History also takes. tvOS can end a background app without warning, so the
+clearing runs on the way to the background, not only on quit. In the
+simulator (2026-11-07): with it on, a page visited before leaving was gone
+from the start page and Continue Watching was empty on the next launch.
 
 Deleting the app removes its container, `UserDefaults` included. Keychain
 items can outlive it (the simulator kept the cookie copy through a delete),
@@ -84,8 +123,9 @@ turns purple), the menu header, its start page and its card.
   store and the next private tab starts empty. If WebKit cannot give a
   non-persistent store, the tab shows a message and loads nothing.
 - A private tab writes no history, per-site zoom, site icon or video
-  position, never enters Recently Closed, and is left out of the saved
-  session. A video in a private tab never resumes from a position a normal
+  position (so it never shows in Continue Watching), never enters Recently
+  Closed, and is left out of the saved session. Its start page has no
+  Continue Watching row. A video in a private tab never resumes from a position a normal
   tab saved.
 - It sends no suggestions and fetches no icons.
 - When the app stops being active (the app switcher, the TV's Home

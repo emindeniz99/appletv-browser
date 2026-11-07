@@ -351,6 +351,33 @@ the TV was off for every step.
   paired over the LAN. tvOS showed its local-network prompt once; inbound
   connections worked before it was answered ([`remote.md`](remote.md#local-network-access)).
 
+- Polish (2026-11-07; details in [`engine.md`](engine.md#cookie-banners),
+  privacy in [`privacy.md`](privacy.md)):
+  - Cookie banners answered by DuckDuckGo's autoconsent 17.2.0 in the
+    client world, opting out, heuristic in "reject" mode (`dc0deb8`). On
+    the TV: The Guardian (Sourcepoint), didomi.io and the local test page
+    answered; BBC, Hürriyet and Sözcü showed nothing to answer from
+    Turkey; NTV's notice has only "OKUDUM" and stays. Setting on by
+    default, per-site switch under This Site.
+  - HTTPS first for typed hosts, with an http fallback and a toast;
+    `.local` names now get http (`ca78089`). The fallback ran only in unit
+    tests (see engine.md).
+  - Tracking parameters removed with ClearURLs' rules at `c080ff4`
+    (`a80bc8f`); on the TV a deep link and a clicked link loaded clean.
+  - Continue Watching on the start page from the resume positions, which
+    now keep the page, title and length (`2c7bcd8`); shown on the TV,
+    and choosing it resumed in the simulator.
+  - The screen kept awake while page media plays (`f60ab14`), Now Playing
+    for page media and the native player with remote commands
+    (`f1d8cd8`), page audio in the background (`f0479cd`; on the TV it
+    played on from the home screen). tvOS 27.2's Control Center showed no
+    Now Playing tile, not even for AVKit's player, so that part is
+    unchecked.
+  - Keyboard shortcuts (`13b9613`), checked in the simulator with axe.
+  - Pages edge to edge, with Settings > Page Margins > Safe Area for TVs
+    that overscan (`26b9ab2`, owner's request during the step). Turkish
+    strings (`5579d16`).
+
 ## Known limits
 
 These are choices or platform limits, not planned work:
@@ -409,6 +436,14 @@ These are choices or platform limits, not planned work:
 - The crash recovery (reload once, then stop) has run only in unit tests:
   the simulator's web content process could not be killed from this
   session.
+- Now Playing for page media is published but unseen on tvOS 27.2's
+  Control Center (no tile appears for AVKit's own player either); the
+  iPhone remote is unchecked.
+- Answer Cookie Banners never clicks "accept" or an acknowledge-only
+  button, so notice-only banners (common on Turkish sites) stay.
+- Switching Page Margins to Safe Area insets the sides only from the next
+  page loaded.
+- A cleaned link click loads without a Referer.
 
 ## Next
 
@@ -416,28 +451,27 @@ In this order (owner, 2026-11-07). Each step is built, checked on the
 Apple TV and pushed before the next starts. Open bugs in
 [`BUGS.md`](BUGS.md) come before new features.
 
-1. **Polish.** Cookie banners answered by DuckDuckGo's autoconsent;
-   a Continue Watching row on the start page from the resume positions;
-   tracking parameters (`utm_`, `fbclid`, `gclid`…) removed with ClearURLs'
-   rules; HTTPS first for typed addresses; the screen kept awake while a
-   page video plays; Now Playing information for page audio and video, so
-   Control Center and the iPhone remote show and control it; audio pages
-   keep playing in the background; keyboard shortcuts for a Bluetooth
-   keyboard (address bar, new tab, close tab, reload, back).
-2. **Open bugs.** Fix what [`BUGS.md`](BUGS.md) lists as open, starting
+1. **Open bugs.** Fix what [`BUGS.md`](BUGS.md) lists as open, starting
    with text lost while typing from the phone remote.
-3. **Small items.** Restore a tab's scroll position after it wakes;
+2. **Small items.** First the stray-touch fix from [`BUGS.md`](BUGS.md)
+   (touch ignored around arrow presses, a Clicks Only setting). Then:
+   restore a tab's scroll position after it wakes;
    Play/Pause or swipe up closes a tab card; On Launch (last session or
    home page); Clear History On Exit; offer a search when a typed address
    fails; "Go to" the site's root; Left/Right changes a setting in place; "Fit to Width", a zoom that makes a narrow fixed-width page (such
    as hurriyet.com.tr) fill the screen's width, per site or automatic.
-4. **Userscripts and a small extension host.** Per-site scripts and CSS run
+3. **Userscripts and a small extension host.** Per-site scripts and CSS run
    at page load or on entering and leaving full screen, added by hand, off
    in private tabs. Then a host for extensions that are mostly content
    scripts (a `chrome.storage` / `chrome.runtime` layer and a hidden
    background page), since WebKit's own WKWebExtension is compiled out of
    tvOS. AdGuard Extra and AdGuard Popup Blocker ship as built-in scripts.
    An element picker hides a chosen element on a site for good.
+4. **Siri.** App Intents so Siri opens the app with a search or an
+   address ("search for … in Web Browser", "open youtube.com in Web
+   Browser"). App Intents need no App ID; check first how far tvOS 27.2's
+   Siri supports app phrases. The Siri button itself stays the system's:
+   apps never receive it, and it dictates into any open text field.
 5. **More languages** after English and Turkish: German, Spanish, French
    and others.
 6. **Design pass.** Review every screen against the tvOS guidelines:

@@ -16,10 +16,12 @@ So the app splits its data by whether losing it is acceptable (owner,
 | Survives | Where |
 | --- | --- |
 | Settings | `UserDefaults` |
-| Bookmarks and favourites, up to 1,500 typical ones | `UserDefaults`, 336 KB share |
+| Bookmarks and favourites, up to 1,500 typical ones | `UserDefaults`, 328 KB share |
 | Per-site zoom, 200 sites | `UserDefaults`, 16 KB share |
 | Fallback tabs: the selected tab and the 20 opened most recently, address and title only | `UserDefaults` key `tabs.fallback`, 16 KB share |
 | Sites with ad blocking off, 200 sites | `UserDefaults` key `blocking.offSites`, 8 KB share |
+| Sites with Answer Cookie Banners off, 100 sites | `UserDefaults` key `cookieBanners.offSites`, 4 KB share |
+| Sites that keep their tracking parameters, 100 sites | `UserDefaults` key `trackingParameters.keptSites`, 4 KB share |
 | Which block lists are on, each fetched list's ETag, version and last fetch, each group's compile time | `UserDefaults` key `blocking.lists`, 8 KB share |
 | A copy of the persistent cookies | the Keychain, at most 256 KB; deleted at the first launch after a reinstall |
 
@@ -27,7 +29,7 @@ So the app splits its data by whether losing it is acceptable (owner,
 | --- | --- |
 | Full history, no count limit | the store, `Library/Caches/Store/wb.store` |
 | The full tab session, every normal tab | the store |
-| Where the native player stopped in each video, the newest 500 | the store |
+| Where the native player stopped in each video, the newest 500, with the page, title and length for Continue Watching | the store |
 | WebKit's HTTP cache, site icons, the diagnostics log | `Library/Caches` |
 | Local storage and IndexedDB of normal tabs | `Library/Caches/WebKit/WebsiteData` (the only place they survive a relaunch on the TV; see [Site storage on the Apple TV](#site-storage-on-the-apple-tv)) |
 | Compiled block lists (77 MB for the first three groups; the `hosts` group was not measured), the refreshed catalogs and lists, groups converted on the TV, and the advanced-rule engine | `Library/Caches/ContentRuleLists`, `Library/Caches/Blocklists`; the app compiles again from its bundled lists |
@@ -158,11 +160,13 @@ far below the 512 KB warning, measured as the app encodes them:
 
 | Share | Items | Bytes | Largest item |
 | --- | --- | --- | --- |
-| Bookmarks | 1,500 | 336 KB | 2 KB |
+| Bookmarks | 1,500 | 328 KB | 2 KB |
 | Fallback tabs | 21 | 16 KB | 4 KB |
 | Per-site zoom | 200 | 16 KB | 320 bytes |
 | Sites with ad blocking off | 200 | 8 KB | 256 bytes |
 | Block list choices, validators and compile times | 120 | 8 KB | 512 bytes |
+| Sites with Answer Cookie Banners off | 100 | 4 KB | 256 bytes |
+| Sites that keep their tracking parameters | 100 | 4 KB | 256 bytes |
 | Left for the settings | | 16 KB | |
 
 A typical bookmark (a 35-character title, an 80-character URL) takes about
@@ -179,6 +183,12 @@ state drops the validators of lists that are off first, then the oldest
 (each costs one full download), while the on and off choices stay. The
 settings room went from 32 to 16 KB to make room for both shares; the
 settings take about 1 KB.
+
+The two per-site lists from the Polish step (This Site in the menu) behave
+like the sites with blocking off, and are the same type (`SiteList` in
+BrowserCore). Their 8 KB came from the bookmarks, whose share went from 336
+to 328 KB: 1,500 typical bookmarks take about 326 KB, and the test that
+adds them still passes.
 
 The fallback tabs are the selected tab plus the 20 tabs opened most
 recently, in tab order (`FallbackSession`, which uses
@@ -235,7 +245,12 @@ a small indexed query or one session write.
   whose sources differ only in the query share a position. A video past 95% of its duration,
   one closed in its first 5 seconds and a live stream (no duration) lose
   their position instead. The store keeps the 500 positions updated most
-  recently and deletes the oldest past that. Private tabs neither read nor
+  recently and deletes the oldest past that. Each also keeps the page's
+  address as it was opened, its title and the video's length, which the
+  start page's Continue Watching row shows (`continueWatching`: the newest
+  ten with a page and a known length, one per page; positions saved before
+  this have neither and do not show). SwiftData adds the three columns with
+  their defaults to an existing store. Private tabs neither read nor
   write them. Clear History, and so Reset Everything, deletes them with the
   visits, since they show what was watched.
 - **CloudKit later.** Every property has a default, nothing is

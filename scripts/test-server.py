@@ -101,6 +101,7 @@ def index(handler, query):
             ("/storage", "localStorage and IndexedDB: written on the first visit, read back on later ones"),
             ("/cookie-banner", "A cookie consent pop-up with Accept all and Reject all (Answer Cookie Banners)"),
             ("/tracking-links", "Links with tracking parameters, and one through Google's /url redirect"),
+            ("/audio", "An audio-only page that reports its playback every 2 s (background audio, Now Playing)"),
         ]
     )
     remote = (
@@ -787,6 +788,24 @@ def tracking_links(handler, query):
         f'<a {big} href="https://www.google.com/url?q=http://{html.escape(handler.headers.get("Host", ""))}'
         '/find%3Fvia%3Dgoogle%26gclid%3Dx&amp;sa=D">/find?via=google through google.com/url</a>'
         "<p>Expect /find?id=5 and /find?via=google in the log, without the trackers.</p>",
+    )
+
+
+@route("/audio")
+def audio(handler, query):
+    # The test file's 440 Hz tone in an <audio> element, looping, with a big Play button in the
+    # middle. While it plays it reports to the log every two seconds (/beacon?audio=...), so the
+    # log shows whether it goes on with the app in the background. ?autoplay=1 starts it at load.
+    autoplay = " autoplay" if query.get("autoplay", [""])[0] == "1" else ""
+    return page(
+        "Audio page",
+        f'<audio id=a controls loop{autoplay} src="/test.mp4"></audio>'
+        '<button id=play style="display:block;margin:120px auto;font-size:60px;padding:30px 80px">Play</button>'
+        "<script>var a = document.getElementById('a');"
+        "a.onerror = function() { fetch('/beacon?audio=error&code=' + (a.error && a.error.code)); };"
+        "document.getElementById('play').onclick = function() { a.play(); };"
+        "setInterval(function() { if (!a.paused) { fetch('/beacon?audio=playing&t=' + a.currentTime.toFixed(1)"
+        " + '&hidden=' + document.hidden); } }, 2000);</script>",
     )
 
 

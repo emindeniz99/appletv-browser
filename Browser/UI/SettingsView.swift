@@ -100,7 +100,12 @@ struct SettingsView: View {
                     Toggle("Answer Cookie Banners", isOn: $settings.answerCookieBanners)
                     Toggle("Dark Pages", isOn: $settings.darkPages)
                     Toggle("Open Pop-ups in New Tabs", isOn: $settings.openPopupsInNewTab)
-                    Toggle("Restore Tabs on Launch", isOn: $settings.restoreTabs)
+                    ChoiceRow(
+                        "On Launch", selection: $settings.onLaunch,
+                        choices: OnLaunch.allCases.map { ($0.localizedName, $0) })
+                    ChoiceRow(
+                        "Page Margins", selection: $settings.pageMargins,
+                        choices: PageMargins.allCases.map { ($0.localizedName, $0) })
                     ChoiceRow(
                         "Default Page Zoom", selection: $settings.defaultZoom,
                         choices: zooms.map { (String(localized: "\(Int(($0 * 100).rounded()))%"), $0) })
@@ -112,6 +117,9 @@ struct SettingsView: View {
                     ChoiceRow(
                         "Arrow Buttons", selection: $settings.arrowButtons,
                         choices: ArrowButtons.allCases.map { ($0.localizedName, $0) })
+                    ChoiceRow(
+                        "Touch Surface", selection: $settings.touchSurface,
+                        choices: TouchSurface.allCases.map { ($0.localizedName, $0) })
                     Toggle("Scroll at Screen Edges", isOn: $settings.edgeScrolling)
                     Toggle("Snap to Links", isOn: $settings.snapToLinks)
                     ChoiceRow(
@@ -152,11 +160,18 @@ struct SettingsView: View {
                         onClearHistory()
                         status = String(localized: "History cleared.")
                     }
+                    Toggle("Clear History On Exit", isOn: $settings.clearHistoryOnExit)
                     Button("Reset Everything", role: .destructive) { confirmClearAll = true }
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    if let status { Text(status).foregroundStyle(.green) }
+                    if let status {
+                        Text(status).foregroundStyle(.green)
+                    } else if settings.clearHistoryOnExit {
+                        Text(
+                            "History, Continue Watching and Recently Closed are cleared when you leave the app. Cookies and open tabs stay."
+                        )
+                    }
                 }
 
                 Section {

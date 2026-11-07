@@ -176,7 +176,7 @@ final class PageEntryViewController: UIViewController {
 }
 
 /// The gradient of `Theme.backdrop`, for panels built in UIKit.
-private final class PanelBackdropView: UIView {
+final class PanelBackdropView: UIView {
     override class var layerClass: AnyClass { CAGradientLayer.self }
 
     override init(frame: CGRect) {

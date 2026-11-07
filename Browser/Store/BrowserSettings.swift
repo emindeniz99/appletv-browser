@@ -33,7 +33,19 @@ final class BrowserSettings {
             if blockAds { BlocklistLibrary.shared.apply() }
         }
     }
+    /// Whether launch brings back the last session's tabs (On Launch > Last Session) or opens one
+    /// tab on the home page. The key is the old Restore Tabs on Launch switch's.
     var restoreTabs: Bool { didSet { defaults.set(restoreTabs, forKey: Keys.restoreTabs) } }
+    /// Settings > On Launch, kept in `restoreTabs`.
+    var onLaunch: OnLaunch {
+        get { OnLaunch(restoresSession: restoreTabs) }
+        set { restoreTabs = newValue.restoresSession }
+    }
+    /// Clear History On Exit: history, video positions and Recently Closed go when the app leaves
+    /// the screen. Cookies, tabs and per-site settings stay.
+    var clearHistoryOnExit: Bool {
+        didSet { defaults.set(clearHistoryOnExit, forKey: Keys.clearHistoryOnExit) }
+    }
     var openPopupsInNewTab: Bool { didSet { defaults.set(openPopupsInNewTab, forKey: Keys.popups) } }
     var cursorSpeed: Double { didSet { defaults.set(cursorSpeed, forKey: Keys.cursorSpeed) } }
     var scrollSpeed: Double { didSet { defaults.set(scrollSpeed, forKey: Keys.scrollSpeed) } }
@@ -44,11 +56,15 @@ final class BrowserSettings {
     /// What switches between Cursor, Scroll and Drag mode.
     var modeSwitch: ModeSwitch { didSet { defaults.set(modeSwitch.rawValue, forKey: Keys.modeSwitch) } }
     var arrowButtons: ArrowButtons { didSet { defaults.set(arrowButtons.rawValue, forKey: Keys.arrowButtons) } }
+    /// Whether a swipe on the touch surface moves the pointer, or the surface only clicks.
+    var touchSurface: TouchSurface { didSet { defaults.set(touchSurface.rawValue, forKey: Keys.touchSurface) } }
     var defaultZoom: Double { didSet { defaults.set(defaultZoom, forKey: Keys.defaultZoom) } }
     var showHints: Bool { didSet { defaults.set(showHints, forKey: Keys.showHints) } }
     var darkPages: Bool { didSet { defaults.set(darkPages, forKey: Keys.darkPages) } }
     /// The phone remote's server runs only while this is on and the app is in front (PhoneRemote).
     var phoneRemote: Bool { didSet { defaults.set(phoneRemote, forKey: Keys.phoneRemote) } }
+    /// Whether pages reach the screen's edges or stop at the TV's safe area.
+    var pageMargins: PageMargins { didSet { defaults.set(pageMargins.rawValue, forKey: Keys.pageMargins) } }
     /// Answer Cookie Banners: autoconsent rejects consent pop-ups (`CookieBanners`), from the
     /// next page on. A site can be switched off on its own.
     var answerCookieBanners: Bool {
@@ -74,10 +90,12 @@ final class BrowserSettings {
         static let legacyPrivateBrowsing = "settings.privateBrowsing"
         static let restoreTabs = "settings.restoreTabs"
         static let popups = "settings.popups"
+        static let clearHistoryOnExit = "settings.clearHistoryOnExit"
         static let cursorSpeed = "settings.cursorSpeed"
         static let scrollSpeed = "settings.scrollSpeed"
         static let edgeScrolling = "settings.edgeScrolling"
         static let arrowButtons = "settings.arrowButtons"
+        static let touchSurface = "settings.touchSurface"
         static let snapToLinks = "settings.snapToLinks"
         static let modeSwitch = "settings.modeSwitch"
         static let defaultZoom = "settings.defaultZoom"
@@ -85,6 +103,7 @@ final class BrowserSettings {
         static let darkPages = "settings.darkPages"
         static let phoneRemote = "settings.phoneRemote"
         static let answerCookieBanners = "settings.answerCookieBanners"
+        static let pageMargins = "settings.pageMargins"
         /// The iCloud bookmark sync switch, which is gone; deleted at launch.
         static let removedICloudSync = "settings.iCloudSync"
         static let siteZooms = "settings.siteZoomList"
@@ -100,13 +119,15 @@ final class BrowserSettings {
             Keys.homePage: "",
             Keys.searchSuggestions: SearchSuggestions.enabledByDefault,
             Keys.blockAds: true,
-            Keys.restoreTabs: true,
+            Keys.restoreTabs: OnLaunch.default.restoresSession,
             Keys.popups: true,
+            Keys.clearHistoryOnExit: false,
             Keys.cursorSpeed: 1.6,
             // "Normal" in Settings; 1.4 matched no choice, so the row showed no value.
             Keys.scrollSpeed: 1.6,
             Keys.edgeScrolling: true,
             Keys.arrowButtons: ArrowButtons.movePointer.rawValue,
+            Keys.touchSurface: TouchSurface.movePointer.rawValue,
             Keys.snapToLinks: true,
             Keys.modeSwitch: ModeSwitch.clickAndHold.rawValue,
             Keys.defaultZoom: 1.0,
@@ -114,6 +135,7 @@ final class BrowserSettings {
             Keys.darkPages: false,
             Keys.phoneRemote: false,
             Keys.answerCookieBanners: true,
+            Keys.pageMargins: PageMargins.fullScreen.rawValue,
         ])
         searchEngine = SearchEngine(rawValue: defaults.string(forKey: Keys.searchEngine) ?? "") ?? .default
         userAgentMode = UserAgentMode(rawValue: defaults.string(forKey: Keys.userAgent) ?? "") ?? .desktop
@@ -125,17 +147,20 @@ final class BrowserSettings {
         defaults.removeObject(forKey: Keys.legacyPrivateBrowsing)
         restoreTabs = defaults.bool(forKey: Keys.restoreTabs)
         openPopupsInNewTab = defaults.bool(forKey: Keys.popups)
+        clearHistoryOnExit = defaults.bool(forKey: Keys.clearHistoryOnExit)
         cursorSpeed = defaults.double(forKey: Keys.cursorSpeed)
         scrollSpeed = defaults.double(forKey: Keys.scrollSpeed)
         edgeScrolling = defaults.bool(forKey: Keys.edgeScrolling)
         snapToLinks = defaults.bool(forKey: Keys.snapToLinks)
         modeSwitch = ModeSwitch(rawValue: defaults.string(forKey: Keys.modeSwitch) ?? "") ?? .clickAndHold
         arrowButtons = ArrowButtons(rawValue: defaults.string(forKey: Keys.arrowButtons) ?? "") ?? .movePointer
+        touchSurface = TouchSurface(rawValue: defaults.string(forKey: Keys.touchSurface) ?? "") ?? .movePointer
         defaultZoom = defaults.double(forKey: Keys.defaultZoom)
         showHints = defaults.bool(forKey: Keys.showHints)
         darkPages = defaults.bool(forKey: Keys.darkPages)
         phoneRemote = defaults.bool(forKey: Keys.phoneRemote)
         answerCookieBanners = defaults.bool(forKey: Keys.answerCookieBanners)
+        pageMargins = PageMargins(rawValue: defaults.string(forKey: Keys.pageMargins) ?? "") ?? .fullScreen
         defaults.removeObject(forKey: Keys.removedICloudSync)
         if let data = defaults.data(forKey: Keys.siteZooms),
             let stored = try? JSONDecoder().decode(SiteZooms.self, from: data)
@@ -185,6 +210,47 @@ enum ArrowButtons: String, CaseIterable {
         switch self {
         case .movePointer: String(localized: "Move Pointer", comment: "Arrow Buttons setting")
         case .scrollPage: String(localized: "Scroll Page", comment: "Arrow Buttons setting")
+        }
+    }
+}
+
+/// What a swipe on the Siri Remote's touch surface does in Cursor and Drag mode. Scroll mode
+/// scrolls with it either way.
+enum TouchSurface: String, CaseIterable {
+    /// A swipe moves the pointer.
+    case movePointer
+    /// The surface never moves the pointer: the clickpad still clicks and holds, and the arrows
+    /// move the pointer. For a thumb that brushes the surface while pressing the edges.
+    case clicksOnly
+
+    var localizedName: String {
+        switch self {
+        case .movePointer: String(localized: "Move Pointer", comment: "Touch Surface setting")
+        case .clicksOnly: String(localized: "Clicks Only", comment: "Touch Surface setting")
+        }
+    }
+}
+
+extension OnLaunch {
+    var localizedName: String {
+        switch self {
+        case .lastSession: String(localized: "Last Session", comment: "On Launch setting")
+        case .homePage: String(localized: "Home Page", comment: "On Launch setting")
+        }
+    }
+}
+
+/// Where a page ends: at the screen's edges, or at the TV's safe area.
+enum PageMargins: String, CaseIterable {
+    /// The page fills the whole screen.
+    case fullScreen
+    /// The page stops at the safe area, for a TV that overscans and would cut its edges off.
+    case safeArea
+
+    var localizedName: String {
+        switch self {
+        case .fullScreen: String(localized: "Full Screen", comment: "Page Margins setting")
+        case .safeArea: String(localized: "Safe Area", comment: "Page Margins setting")
         }
     }
 }

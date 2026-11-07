@@ -227,6 +227,20 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         #expect(store.continueWatching(limit: 1).map(\.key) == ["old"])
     }
 
+    @Test("Clear History On Exit leaves the next launch its tabs but no visits and no Continue Watching")
+    func clearOnExitKeepsTabs() {
+        let store = BrowserStore.inMemory()
+        store.recordVisit(title: "", url: page(1))
+        store.setPlaybackPosition(
+            120, forKey: "a", page: page(2), title: "Film", duration: 3_600, at: Date())
+        let tab = SavedSession.Tab(id: UUID(), url: page(1), title: "Tab", opened: 0)
+        store.saveSession(SavedSession(tabs: [tab], selected: tab.id))
+        store.clearHistory()
+        #expect(store.historyCount() == 0)
+        #expect(store.continueWatching(limit: 5).isEmpty)
+        #expect(store.session()?.tabs == [tab])
+    }
+
     @Test("Clear History (and so Reset Everything) clears the positions")
     func clearHistoryClearsPositions() {
         let store = BrowserStore.inMemory()

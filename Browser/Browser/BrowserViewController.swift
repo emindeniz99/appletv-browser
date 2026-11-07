@@ -126,6 +126,9 @@ final class BrowserViewController: UIViewController {
     private var heldArrows = Set<UIPress.PressType>()
     private var arrowHoldStart: CFTimeInterval = 0
     private var arrowTravelled: Double = 0
+    /// Takes back and holds off the touch moves of a thumb that brushes the surface while it
+    /// presses the clickpad's edges (`ArrowTouchGuard`).
+    private var arrowTouchGuard = ArrowTouchGuard()
 
     private lazy var selectTap = makeSelectTap()
 
@@ -264,6 +267,11 @@ final class BrowserViewController: UIViewController {
                 self?.cursor.accentColor = theme.uiColor
             })
         observe(
+            { [settings] in settings.pageMargins }, skipFirst: true,
+            onChange: { [weak self] margins in
+                for tab in self?.tabManager.tabs ?? [] { tab.webView?.fillsScreen = margins == .fullScreen }
+            })
+        observe(
             { [settings] in settings.darkPages }, skipFirst: true,
             onChange: { [weak self] on in
                 for tab in self?.tabManager.tabs ?? [] { tab.applyDarkPages(on) }
@@ -271,6 +279,9 @@ final class BrowserViewController: UIViewController {
         NotificationCenter.default.addObserver(
             forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.applicationDidEnterBackground() } }
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.willTerminateNotification, object: nil, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.clearHistoryIfLeaving() } }
         NotificationCenter.default.addObserver(
             forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -406,6 +417,7 @@ final class BrowserViewController: UIViewController {
     private func applicationDidEnterBackground() {
         cancelGrab()
         updateMedia()
+        clearHistoryIfLeaving()
         tabManager.saveSession()
         library.saveNow()
         // tvOS may empty WebKit's files while the app is away; the Keychain copy is what stays.
@@ -585,6 +597,7 @@ final class BrowserViewController: UIViewController {
         guard newMode != mode else { return }
         mode = newMode
         scrollVelocity = .zero
+        if !heldArrows.isEmpty { arrowTouchGuard.arrowsReleased(at: CACurrentMediaTime()) }
         heldArrows.removeAll()
         UIView.animate(withDuration: 0.2) {
             self.cursor.alpha = newMode == .scroll ? 0 : 1
@@ -776,14 +789,14 @@ final class BrowserViewController: UIViewController {
     }
 
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        for press in presses { heldArrows.remove(press.type) }
+        releaseArrows(presses)
         if presses.contains(where: { $0.type == .select }) { releaseFreezeUnlessClicking() }
         if let press = presses.first, consumedPresses.remove(press.type) != nil { return }
         super.pressesEnded(presses, with: event)
     }
 
     override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-        for press in presses { heldArrows.remove(press.type) }
+        releaseArrows(presses)
         if presses.contains(where: { $0.type == .select }) { releaseFreezeUnlessClicking() }
         if let press = presses.first, consumedPresses.remove(press.type) != nil { return }
         super.pressesCancelled(presses, with: event)
@@ -864,11 +877,24 @@ final class BrowserViewController: UIViewController {
     /// diagonal, or a release that arrives late): on the TV, taps that followed a held arrow
     /// otherwise went on at the held arrow's full speed.
     private func beginArrowMove(_ type: UIPress.PressType) {
+        // The thumb that pushed the edge may have slid on the surface on the way down: put the
+        // pointer back where it was before the arrow moves it.
+        let undo = arrowTouchGuard.arrowBegan(at: CACurrentMediaTime())
+        if undo != .zero { moveCursor(by: CGPoint(x: undo.dx, y: undo.dy)) }
         heldArrows.insert(type)
         arrowHoldStart = CACurrentMediaTime()
         arrowTravelled = PointerKeys.distance(heldFor: 0, scale: arrowScale)
         moveCursor(along: arrowDirection, by: arrowTravelled)
     }
+
+    private func releaseArrows(_ presses: Set<UIPress>) {
+        let wasHeld = !heldArrows.isEmpty
+        for press in presses { heldArrows.remove(press.type) }
+        if wasHeld, heldArrows.isEmpty { arrowTouchGuard.arrowsReleased(at: CACurrentMediaTime()) }
+    }
+
+    /// Whether a swipe moves the pointer (Settings > Touch Surface). Scroll mode scrolls anyway.
+    private var touchMovesPointer: Bool { settings.touchSurface == .movePointer }
 
     /// Cursor Speed, with Normal (1.6) as 1.
     private var arrowScale: Double { settings.cursorSpeed / 1.6 }
@@ -905,8 +931,15 @@ final class BrowserViewController: UIViewController {
         let point = touch.location(in: view)
         let delta = CGPoint(x: point.x - last.x, y: point.y - last.y)
         // A thumb on the clickpad's edge, pressing an arrow, must not also drag the pointer, nor
-        // one pressing Select (until its click is sent).
-        if !heldArrows.isEmpty || pointerFreeze.isFrozen(at: CACurrentMediaTime()) {
+        // one pressing Select (until its click is sent). With Touch Surface on Clicks Only, touch
+        // never moves it.
+        let now = CACurrentMediaTime()
+        let isPointerMove = mode != .scroll
+        if pointerFreeze.isFrozen(at: now)
+            || (isPointerMove
+                && (!touchMovesPointer
+                    || !arrowTouchGuard.admits(dx: Double(delta.x), dy: Double(delta.y), at: now)))
+        {
             lastTouchPoint = point
             lastTouchTimestamp = touch.timestamp
             return
@@ -920,7 +953,10 @@ final class BrowserViewController: UIViewController {
         case .cursor, .drag:
             let move = touchPointer.move(
                 dx: Double(delta.x), dy: Double(delta.y), dt: dt, multiplier: settings.cursorSpeed)
-            if move != .zero { moveCursor(by: CGPoint(x: move.dx, y: move.dy)) }
+            if move != .zero {
+                moveCursor(by: CGPoint(x: move.dx, y: move.dy))
+                arrowTouchGuard.recordTouchMove(move, at: now)
+            }
         case .scroll:
             let factor = settings.scrollSpeed * 1.6
             let scrollDelta = CGPoint(x: delta.x * factor, y: delta.y * factor)
@@ -1038,7 +1074,7 @@ final class BrowserViewController: UIViewController {
         }
 
         // Edge scrolling: push the pointer against an edge to scroll that way.
-        if mode != .scroll, isTouching || !heldArrows.isEmpty, settings.edgeScrolling {
+        if mode != .scroll, (isTouching && touchMovesPointer) || !heldArrows.isEmpty, settings.edgeScrolling {
             let margin: CGFloat = 70
             let bounds = view.bounds
             let p = cursor.hotspot
@@ -1336,7 +1372,7 @@ final class BrowserViewController: UIViewController {
     }
 
     private func presentSearch() {
-        let search = AddressSearchView(
+        let search = AddressSearchController(
             library: library,
             settings: settings,
             isPrivate: currentTab?.isPrivate ?? false,
@@ -1348,7 +1384,7 @@ final class BrowserViewController: UIViewController {
             },
             dismiss: { [weak self] in self?.dismiss(animated: true) }
         )
-        presentPanel(search)
+        present(search, animated: true)
     }
 
     /// Opens a site from outside the browser (a Top Shelf favourite, `appletvbrowser://open`): in
@@ -1536,6 +1572,16 @@ final class BrowserViewController: UIViewController {
         CookieBanners.clearOffSites()
         TrackingParameterRemoval.clearKeptSites()
         tabManager.clearRecentlyClosed()
+    }
+
+    /// Clear History On Exit, as the app goes to the background or is quit: the visited pages, the
+    /// video positions (Continue Watching) and Recently Closed. Not cookies, the open tabs, nor the
+    /// per-site settings that Clear History also takes.
+    private func clearHistoryIfLeaving() {
+        guard settings.clearHistoryOnExit else { return }
+        library.clearHistory()
+        tabManager.clearRecentlyClosed()
+        Diagnostics.log(.storage, "Cleared history on exit")
     }
 
     private func presentFind() {
@@ -1873,6 +1919,27 @@ extension BrowserViewController: BrowserTabDelegate {
         mediaCenter.update(
             tab: currentTab, isAppActive: UIApplication.shared.applicationState == .active,
             isNativePlayerShown: nativePlayer != nil)
+    }
+
+    /// A typed address whose host could not be found: offer to search for the text instead, with
+    /// the search engine from Settings.
+    func tab(_ tab: BrowserTab, offersSearchFor text: String) {
+        let failed = String(localized: "“\(text)” could not be reached.")
+        guard tab === currentTab, !isStartPageVisible, presentedViewController == nil, view.window != nil else {
+            toast.show(failed, duration: 3)
+            return
+        }
+        let engine = settings.searchEngine
+        let alert = UIAlertController(
+            title: String(localized: "Search for “\(text)” instead?"), message: failed, preferredStyle: .alert)
+        let search = UIAlertAction(title: String(localized: "Search \(engine.name)"), style: .default) {
+            [weak tab] _ in
+            tab?.load(engine.searchURL(for: text))
+        }
+        alert.addAction(search)
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        alert.preferredAction = search
+        present(alert, animated: true)
     }
 
     func tab(_ tab: BrowserTab, showsNotice message: String) {
