@@ -20,4 +20,14 @@ public enum PopupPolicy {
         let elapsed = date.timeIntervalSince(lastClick)
         return elapsed >= 0 && elapsed <= userActivationWindow
     }
+
+    /// The same, with the site's choice in This Site: Block refuses every window, even right
+    /// after a click; Allow lets every one through; nil is the rule above.
+    public static func allows(at date: Date, lastClick: Date?, site: SitePopups?) -> Bool {
+        switch site {
+        case .block: return false
+        case .allow: return true
+        case nil: return allows(at: date, lastClick: lastClick)
+        }
+    }
 }

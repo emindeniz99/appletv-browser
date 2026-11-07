@@ -25,8 +25,14 @@ public enum DefaultsBudget {
     /// 20 opened most recently, address and title only. A typical tab takes about 130 bytes, so
     /// 21 take about 3 KB; the rest of the share is for long addresses.
     public static let fallbackSession = Share(maxItems: 21, maxBytes: 8 * 1024, maxItemBytes: 4 * 1024)
-    /// Per-site zoom, most recently set first. A host name is at most 253 characters.
-    public static let siteZooms = Share(maxItems: 200, maxBytes: 16 * 1024, maxItemBytes: 320)
+    /// Per-site zoom, most recently set first. A host name is at most 253 characters, but a
+    /// typical entry (`{"host":"example.com","zoom":1.25}`) takes about 35 bytes, so 200 take
+    /// about 7 KB. The share was 16 KB until 8 KB of it went to `sitePreferences`.
+    public static let siteZooms = Share(maxItems: 200, maxBytes: 8 * 1024, maxItemBytes: 320)
+    /// This Site's other choices (`SitePreferenceList`): request as, Dark, pointer mode,
+    /// autoplay, pop-ups, JavaScript. A typical record (`{"s":"example.com","d":true}`) takes
+    /// about 30 bytes and one with every field about 80, so 200 sites with a choice or two fit.
+    public static let sitePreferences = Share(maxItems: 200, maxBytes: 8 * 1024, maxItemBytes: 320)
 
     /// Sites with ad blocking off (`BlockingOffSites`), most recently turned off first. A typical
     /// one ("example.com" in quotes and a comma) takes about 16 bytes.
@@ -49,8 +55,8 @@ public enum DefaultsBudget {
 
     /// Every share; with `settingsRoom` they add up to at most `total`.
     public static let shares = [
-        bookmarks, fallbackSession, siteZooms, blockingOffSites, blocklistState, cookieBannerOffSites,
-        trackingParameterSites, addOns, siteRules,
+        bookmarks, fallbackSession, siteZooms, sitePreferences, blockingOffSites, blocklistState,
+        cookieBannerOffSites, trackingParameterSites, addOns, siteRules,
     ]
 
     public struct Share: Sendable {

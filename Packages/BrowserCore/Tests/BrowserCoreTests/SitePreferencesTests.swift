@@ -1,0 +1,227 @@
+import BrowserCore
+import Foundation
+import Testing
+
+/// This Site is where a user fixes one site without touching the others: ask YouTube for its desktop page,
+/// keep one site dark, stop a site's pop-ups. A choice must reach that site and its subdomains and nothing else,
+/// win over Settings (and over the built-in exceptions, or the user could never undo them), stay within its
+/// share of UserDefaults, and go entirely when the user resets the site.
+@Suite struct SitePreferencesTests {
+    private func url(_ string: String) -> URL { URL(string: string)! }
+
+    @Test("A site's choice covers www and its subdomains, never a look-alike host")
+    func covering() {
+        var list = SitePreferenceList()
+        list.set(SitePreferences(site: "Example.com", dark: true))
+        #expect(list.resolved(for: url("https://www.example.com/a")).dark == true)
+        #expect(list.resolved(for: url("https://news.example.com/")).dark == true)
+        #expect(list.resolved(for: url("https://notexample.com/")).dark == nil)
+        #expect(list.resolved(for: url("https://example.com.evil.test/")).dark == nil)
+        #expect(list.resolved(for: url("about:blank")).dark == nil)
+        #expect(list.resolved(for: nil).dark == nil)
+    }
+
+    @Test("A subdomain's own choice wins over its site's, field by field")
+    func mostSpecificWins() {
+        var list = SitePreferenceList()
+        list.set(SitePreferences(site: "example.com", requestAs: .iPad, dark: true))
+        list.set(SitePreferences(site: "news.example.com", dark: false))
+        let news = list.resolved(for: url("https://news.example.com/"))
+        #expect(news.dark == false)
+        #expect(news.requestAs == .iPad)
+        #expect(list.resolved(for: url("https://shop.example.com/")).dark == true)
+    }
+
+    @Test("Default for a subdomain means what its site chose, not Settings")
+    func defaultInherits() {
+        var list = SitePreferenceList()
+        list.set(SitePreferences(site: "example.com", dark: true))
+        list.set(SitePreferences(site: "news.example.com", dark: false))
+        let page = url("https://news.example.com/")
+        #expect(list.resolved(for: page, skipping: "news.example.com").dark == true)
+        #expect(list.resolved(for: page, skipping: "example.com").dark == false)
+    }
+
+    @Test("Request As: the site's choice, else Settings with the built-in exceptions")
+    func requestAs() {
+        let youtube = url("https://www.youtube.com/watch?v=1")
+        let none = SitePreferences(site: "youtube.com")
+        // No choice: Settings' Desktop becomes iPhone on YouTube, the built-in exception.
+        #expect(none.userAgent(settings: .desktop, for: youtube) == .iPhone)
+        #expect(none.userAgent(settings: .iPad, for: youtube) == .iPad)
+        // The site's choice beats both, so the exception can be undone for one site.
+        let desktop = SitePreferences(site: "youtube.com", requestAs: .desktop)
+        #expect(desktop.userAgent(settings: .iPad, for: youtube) == .desktop)
+        let appleTV = SitePreferences(site: "youtube.com", requestAs: .appleTV)
+        #expect(appleTV.userAgent(settings: .desktop, for: youtube).userAgent == nil)
+    }
+
+    @Test("Dark: the site's On or Off beats Settings; Default follows it")
+    func dark() {
+        #expect(SitePreferences(site: "a.test", dark: true).isDark(settings: false))
+        #expect(!SitePreferences(site: "a.test", dark: false).isDark(settings: true))
+        #expect(SitePreferences(site: "a.test").isDark(settings: true))
+        #expect(!SitePreferences(site: "a.test").isDark(settings: false))
+    }
+
+    @Test("Autoplay allowed and JavaScript on are the defaults, so they are never stored")
+    func defaultsAreNotStored() {
+        var list = SitePreferenceList()
+        list.set(SitePreferences(site: "a.test", autoplay: true, javaScript: true))
+        #expect(list.entries.isEmpty)
+        list.set(SitePreferences(site: "a.test", autoplay: false, javaScript: false))
+        #expect(list.entries.count == 1)
+        #expect(!list.resolved(for: url("https://a.test/")).allowsAutoplay)
+        #expect(!list.resolved(for: url("https://a.test/")).allowsJavaScript)
+        #expect(SitePreferences(site: "b.test").allowsJavaScript)
+        // Setting every field back to its default forgets the site.
+        list.set(SitePreferences(site: "a.test"))
+        #expect(list.entries.isEmpty)
+    }
+
+    @Test("Changing a site makes it the newest; the list keeps one record per site")
+    func order() {
+        var list = SitePreferenceList()
+        list.set(SitePreferences(site: "a.test", dark: true))
+        list.set(SitePreferences(site: "b.test", pointer: .scroll))
+        var a = list.preferences(forSite: "a.test")
+        a.popups = .block
+        list.set(a)
+        #expect(list.sites == ["a.test", "b.test"])
+        #expect(list.preferences(forSite: "a.test") == SitePreferences(site: "a.test", dark: true, popups: .block))
+        #expect(list.preferences(forSite: "c.test") == SitePreferences(site: "c.test"))
+    }
+
+    @Test("Reset This Site forgets the site and the parent sites whose choices it showed")
+    func reset() {
+        var list = SitePreferenceList()
+        list.set(SitePreferences(site: "example.com", dark: true))
+        list.set(SitePreferences(site: "news.example.com", pointer: .scroll))
+        list.set(SitePreferences(site: "other.test", javaScript: false))
+        list.removeAll(covering: "news.example.com")
+        #expect(list.sites == ["other.test"])
+        #expect(list.resolved(for: url("https://news.example.com/")) == SitePreferences(site: "news.example.com"))
+    }
+
+    @Test("A record stays small, and past the share the site changed longest ago goes")
+    func budget() throws {
+        let full = SitePreferences(
+            site: "example.com", requestAs: .iPhone, dark: true, pointer: .scroll, autoplay: false, popups: .block,
+            javaScript: false)
+        #expect(try JSONEncoder().encode(full).count <= 100)
+        #expect(try JSONEncoder().encode(SitePreferences(site: "example.com", dark: true)).count <= 32)
+        var list = SitePreferenceList()
+        for n in 0..<(DefaultsBudget.sitePreferences.maxItems + 50) {
+            list.set(
+                SitePreferences(
+                    site: "site\(n).example.org", requestAs: .iPad, dark: true, pointer: .cursor, popups: .allow))
+        }
+        #expect(list.entries.count <= DefaultsBudget.sitePreferences.maxItems)
+        #expect(try JSONEncoder().encode(list.entries).count <= DefaultsBudget.sitePreferences.maxBytes)
+        #expect(list.sites.first == "site249.example.org")
+        #expect(!list.sites.contains("site0.example.org"))
+        // 200 sites with one choice each, the common case, all fit.
+        var common = SitePreferenceList()
+        for n in 0..<200 { common.set(SitePreferences(site: "site\(n).example", dark: true)) }
+        #expect(common.entries.count == 200)
+    }
+
+    @Test("A stored list reads back the same")
+    func roundTrip() throws {
+        var list = SitePreferenceList()
+        list.set(SitePreferences(site: "a.test", requestAs: .appleTV, pointer: .scroll, popups: .allow))
+        let data = try JSONEncoder().encode(list)
+        #expect(try JSONDecoder().decode(SitePreferenceList.self, from: data) == list)
+    }
+}
+
+/// Settings > Website Settings lists every site the user changed anything for, wherever the choice is kept, so
+/// a setting made months ago on a page long closed can still be found and undone.
+@Suite struct WebsiteSettingsIndexTests {
+    @Test("One item per site from every list, with what each has, sorted by name")
+    func items() {
+        var preferences = SitePreferenceList()
+        preferences.set(SitePreferences(site: "b.test", requestAs: .desktop, javaScript: false))
+        let items = WebsiteSettingsIndex.items(
+            preferences: preferences, zooms: ["www.B.test", "c.test"], blockingOff: ["a.test"],
+            bannersOff: ["a.test"], parametersKept: [], siteRules: ["d.test", "d.test"])
+        #expect(items.map(\.site) == ["a.test", "b.test", "c.test", "d.test"])
+        #expect(items[0].kinds == [.blockingOff, .bannersOff])
+        #expect(items[1].kinds == [.zoom, .requestAs, .javaScript])
+        #expect(items[2].kinds == [.zoom])
+        #expect(items[3].kinds == [.siteRules])
+    }
+
+    @Test("A site with nothing set is not listed")
+    func empty() {
+        #expect(
+            WebsiteSettingsIndex.items(
+                preferences: SitePreferenceList(), zooms: [], blockingOff: [], bannersOff: [], parametersKept: [],
+                siteRules: []
+            ).isEmpty)
+    }
+
+    @Test("A listed site has an address the per-site lists answer for")
+    func address() {
+        let address = WebsiteSettingsIndex.url(forSite: "news.example.com")
+        #expect(address?.absoluteString == "https://news.example.com/")
+        #expect(BlockingOffSites.site(of: address) == "news.example.com")
+        #expect(WebsiteSettingsIndex.url(forSite: "") == nil)
+    }
+}
+
+/// Clear Site Data must take this site's cookies and storage, which WebKit files under the registrable domain,
+/// and leave every other site signed in.
+@Suite struct SiteDataMatchTests {
+    @Test("The site, its parent domain and its subdomains match; other sites do not")
+    func matching() {
+        #expect(SiteDataMatch.matches(displayName: "example.com", site: "example.com"))
+        #expect(SiteDataMatch.matches(displayName: "example.com", site: "news.example.com"))
+        #expect(SiteDataMatch.matches(displayName: "cdn.example.com", site: "example.com"))
+        #expect(!SiteDataMatch.matches(displayName: "notexample.com", site: "example.com"))
+        #expect(!SiteDataMatch.matches(displayName: "example.com.evil.test", site: "example.com"))
+        #expect(!SiteDataMatch.matches(displayName: "", site: "example.com"))
+    }
+}
+
+/// Autoplay > Block stops a page from starting media by itself, but a click on the page's own play button
+/// must still play: the browser's clicks are synthetic, so WebKit cannot tell them apart and the app decides.
+@Suite struct AutoplayGuardTests {
+    private let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
+
+    @Test("Blocked: a start with no recent click is paused")
+    func pausesAutoplay() {
+        #expect(
+            AutoplayGuard.shouldPause(event: "play", isPlaying: true, allowsAutoplay: false, lastGesture: nil, now: now)
+        )
+        #expect(
+            AutoplayGuard.shouldPause(
+                event: "play", isPlaying: true, allowsAutoplay: false,
+                lastGesture: now.addingTimeInterval(-AutoplayGuard.userActivationWindow - 1), now: now))
+    }
+
+    @Test("Blocked: a start right after a click or a media command plays")
+    func clickPlays() {
+        #expect(
+            !AutoplayGuard.shouldPause(
+                event: "play", isPlaying: true, allowsAutoplay: false, lastGesture: now.addingTimeInterval(-0.5),
+                now: now))
+    }
+
+    @Test("Allowed, or a report that is not a start, is left alone")
+    func leftAlone() {
+        #expect(
+            !AutoplayGuard.shouldPause(event: "play", isPlaying: true, allowsAutoplay: true, lastGesture: nil, now: now)
+        )
+        #expect(
+            !AutoplayGuard.shouldPause(
+                event: "pause", isPlaying: false, allowsAutoplay: false, lastGesture: nil, now: now))
+        // "playing" follows buffering, often seconds after the click; only "play" is judged.
+        #expect(
+            !AutoplayGuard.shouldPause(
+                event: "playing", isPlaying: true, allowsAutoplay: false, lastGesture: nil, now: now))
+        #expect(
+            !AutoplayGuard.shouldPause(
+                event: "timeupdate", isPlaying: true, allowsAutoplay: false, lastGesture: nil, now: now))
+    }
+}

@@ -125,6 +125,7 @@ Updates shows the sheet for the new one.
 | Cookies, cache, local storage, IndexedDB of normal tabs | The app's persistent store: cookies in `Library/Cookies`, site storage in `Caches/WebKit/WebsiteData`, the HTTP cache in `Caches/WebKit` ([`storage.md`](storage.md)) | Clear Cookies & Website Data; tvOS may empty Caches |
 | Sites with ad blocking turned off (the blocked count in the menu's header) | `UserDefaults`, at most 200 sites | Clear History and Reset Everything |
 | Sites with Answer Cookie Banners or Remove Tracking Parameters turned off (This Site in the menu's header) | `UserDefaults`, at most 100 sites each | Clear History and Reset Everything |
+| This Site's other choices per site (Request As, Dark Pages, Pointer Mode, Autoplay, Pop-ups, JavaScript); the menu's Dark button writes here too | `UserDefaults`, at most 200 sites, 8 KB | Reset This Site, Remove in Settings > Website Settings, Clear History and Reset Everything |
 | Which block lists are on, and the ETag, version and last fetch of each list fetched on the TV | `UserDefaults`, at most 8 KB | turning a list back to its default |
 | Compiled block lists, refreshed catalogs (and later the lists themselves) | `Caches/ContentRuleLists`, `Caches/Blocklists` | tvOS may empty Caches; the app compiles again from its bundled lists |
 | A copy of the persistent cookies of normal tabs | the Keychain, this device only, at most 256 KB ([`storage.md`](storage.md#keychain-copy-of-the-cookies)) | Clear Cookies & Website Data; deleting the app (the next install's first launch deletes it before anything is restored) |
@@ -145,7 +146,8 @@ Settings > Privacy > Clear History On Exit (off by default) clears the
 history, the video positions behind Continue Watching and Recently Closed
 whenever the app goes to the background or is quit. It keeps cookies and
 website data, the open tabs (On Launch can still bring them back) and the
-per-site lists (zoom, blocking, banners, tracking parameters) that Clear
+per-site lists (zoom, This Site's choices, blocking, banners, tracking
+parameters) that Clear
 History also takes. tvOS can end a background app without warning, so the
 clearing runs on the way to the background, not only on quit. In the
 simulator (2026-11-07): with it on, a page visited before leaving was gone
@@ -179,6 +181,11 @@ turns purple), the menu header, its start page and its card.
   Continue Watching row. A video in a private tab never resumes from a position a normal
   tab saved.
 - It sends no suggestions and fetches no icons.
+- It follows the sites' choices in This Site but cannot change them (the
+  rows are dimmed), and the menu's Dark button there switches Settings'
+  Dark Pages, not the site's. Clear Site Data in a private tab clears only
+  the private store; in a normal tab only the persistent one, and the
+  Keychain copy of the cookies is written again so it forgets the site.
 - When the app stops being active (the app switcher, the TV's Home
   button) with a private tab on screen, a plain black view covers the
   window, so the system's snapshot of the app shows no private page. It

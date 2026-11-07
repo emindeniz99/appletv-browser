@@ -8,7 +8,9 @@ import Observation
 import UIKit
 
 protocol BrowserTabDelegate: AnyObject {
-    func tab(_ tab: BrowserTab, requestsNewTabWith url: URL)
+    /// The page opened a window. `inBackground`: it came without a click (This Site > Pop-ups >
+    /// Allow), so the new tab is not shown.
+    func tab(_ tab: BrowserTab, requestsNewTabWith url: URL, inBackground: Bool)
     /// The page asked for a window without a click from the user, and got none.
     func tabDidBlockPopup(_ tab: BrowserTab)
     func tabDidUpdate(_ tab: BrowserTab)
@@ -38,6 +40,8 @@ protocol BrowserTabDelegate: AnyObject {
     /// A userscript wants to reach `host`, which it does not name. Reply true or false to keep
     /// the answer, nil when nobody could be asked.
     func tab(_ tab: BrowserTab, asksToReach host: String, script: String, answer: OnceReply<Bool?>)
+    /// A page of another site than the last one committed in the tab (This Site > Pointer Mode).
+    func tabDidOpenSite(_ tab: BrowserTab)
 }
 
 @Observable
@@ -77,6 +81,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// When the browser last clicked into the page. A page may open the native player only
     /// shortly after (see `NativePlayback.acceptsPageRequest`).
     @ObservationIgnored private var lastPageClick: Date?
+    /// When the user last clicked into the page or sent its media a command: media that starts
+    /// soon after is theirs (This Site > Autoplay > Block, `AutoplayGuard`).
+    @ObservationIgnored private var lastMediaGesture: Date?
+    /// The site of the page last committed, to tell when the tab opens another site.
+    @ObservationIgnored private var committedSite: String?
     /// The same click, for one window the page may open right after it (`PopupPolicy`).
     @ObservationIgnored private var popupActivation: Date?
     /// The click whose window the page already used. More windows from the same burst are
@@ -215,19 +224,33 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
             ?? [])
 
-    /// The agent to send to `url`: the one chosen in Settings, or a mobile one on sites whose
-    /// desktop page cannot play video here (`UserAgentMode.effective(for:)`).
+    /// The agent to send to `url`: This Site's choice, else the one chosen in Settings, or a
+    /// mobile one on sites whose desktop page cannot play video here
+    /// (`SitePreferences.userAgent(settings:for:)`).
     private func userAgent(for url: URL?) -> String? {
-        settings.userAgentMode.effective(for: url).userAgent
+        settings.userAgent(for: url).userAgent
     }
 
-    /// Sends the agent Settings now want for this page and reloads the page when it changed.
-    func refreshUserAgent() {
-        guard let webView else { return }
+    /// Sends the agent Settings and This Site now want for this page and reloads the page when
+    /// it changed. Returns whether it reloaded.
+    @discardableResult
+    func refreshUserAgent() -> Bool {
+        guard let webView else { return false }
         let wanted = userAgent(for: url ?? webView.url)
-        guard webView.customUserAgent != wanted else { return }
+        guard webView.customUserAgent != wanted else { return false }
         webView.customUserAgent = wanted
-        if url != nil { webView.reload() }
+        guard url != nil else { return false }
+        webView.reload()
+        return true
+    }
+
+    /// This Site changed: the agent (reloading if it changed) and Dark Pages follow at once.
+    /// Returns whether the page reloaded.
+    @discardableResult
+    func applySiteSettings() -> Bool {
+        if refreshUserAgent() { return true }
+        if url != nil { applyDarkPages(settings.isDarkPages(for: url)) }
+        return false
     }
 
     // MARK: Navigation
@@ -464,6 +487,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     func noteUserClick() {
         lastPageClick = Date()
         popupActivation = lastPageClick
+        lastMediaGesture = lastPageClick
     }
 
     /// The main frame's video at `point` (page coordinates), or its main video without one.
@@ -492,12 +516,14 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Moves the page's video to where the native player stopped, at the speed it was left at
     /// (nil leaves the page's own).
     func restoreVideo(_ video: PageVideo, time: Double?, rate: Double?, in frame: WebKitFrameInfo?) async {
+        lastMediaGesture = Date()
         _ = await webView?.evaluate(PageScripts.restoreVideo(id: video.id, time: time, rate: rate), in: frame)
     }
 
     /// Sends a Now Playing command to the page's media `item`, in the frame it plays in.
     func send(_ command: PageMediaCommand, to item: PageMediaSession.Item) {
         guard let webView, let frame = mediaFrames[item.report.frame] else { return }
+        lastMediaGesture = Date()
         Task { _ = await webView.evaluateIsolated(command.script(id: item.report.id), in: frame) }
     }
 
@@ -628,7 +654,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         syncFromEngine()
         zoom = settings.zoom(for: url)
         if abs(zoom - 1.0) > 0.01 { run(PageScripts.setZoom(zoom)) }
-        if settings.darkPages { applyDarkPages(true) }
+        if settings.isDarkPages(for: url) { applyDarkPages(true) }
         if settings.fitNarrowPages, !isReaderActive, !settings.hasSiteZoom(for: url) { fitNarrowPage(in: webView) }
         restoreScroll(in: webView)
         if !isPrivate, !webView.isPrivate, !isReaderActive, let url {
@@ -805,17 +831,24 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     /// A page's window, honoured only right after the browser clicked into the page, and only
-    /// once per click: a page cannot open windows from a timer, a load or a loop.
+    /// once per click: a page cannot open windows from a timer, a load or a loop. This Site >
+    /// Pop-ups changes that for one site: Block refuses every window, Allow takes windows
+    /// without a click too, in tabs that stay in the background, so they load only when shown
+    /// and a page that opens itself again cannot multiply.
     func webView(_ webView: BrowserWebView, requestsNewTabWith url: URL) {
         let now = Date()
-        guard PopupPolicy.allows(at: now, lastClick: popupActivation) else {
+        let sitePopups = settings.sitePreferences(for: self.url ?? webView.url).popups
+        guard PopupPolicy.allows(at: now, lastClick: popupActivation, site: sitePopups) else {
             if !PopupPolicy.allows(at: now, lastClick: usedPopupActivation) { delegate?.tabDidBlockPopup(self) }
             return
         }
-        usedPopupActivation = popupActivation
-        popupActivation = nil
+        let clicked = PopupPolicy.allows(at: now, lastClick: popupActivation)
+        if clicked {
+            usedPopupActivation = popupActivation
+            popupActivation = nil
+        }
         if settings.openPopupsInNewTab {
-            delegate?.tab(self, requestsNewTabWith: url)
+            delegate?.tab(self, requestsNewTabWith: url, inBackground: !clicked)
         } else {
             load(url)
         }
@@ -838,6 +871,17 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             } else {
                 mediaFrames[report.frame] = frame
             }
+            // This Site > Autoplay > Block: media the page started by itself is paused at once.
+            if AutoplayGuard.shouldPause(
+                event: report.event, isPlaying: report.isPlaying,
+                allowsAutoplay: settings.sitePreferences(for: webView.url ?? url).allowsAutoplay,
+                lastGesture: lastMediaGesture, now: Date())
+            {
+                Task { _ = await webView.evaluateIsolated(PageMediaCommand.pause.script(id: report.id), in: frame) }
+                Diagnostics.log(
+                    .video,
+                    "Paused media that started by itself on \(DiagnosticsLog.page(webView.url, isPrivate: isPrivate))")
+            }
             media.record(report, at: Date())
             delegate?.tabMediaDidChange(self)
         default:
@@ -845,8 +889,18 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
     }
 
+    /// This Site > JavaScript: the page's own scripts run unless its site turned them off.
+    func webView(_ webView: BrowserWebView, allowsJavaScriptOn page: URL?) -> Bool {
+        settings.sitePreferences(for: page).allowsJavaScript
+    }
+
     /// A new document: what the old one loaded no longer belongs to the tab.
     func webViewDidCommitLoad(_ webView: BrowserWebView) {
+        let site = BlockingOffSites.site(of: webView.url)
+        if site != committedSite {
+            committedSite = site
+            if site != nil { delegate?.tabDidOpenSite(self) }
+        }
         httpFallback = nil
         typedInput = nil
         media.clear()

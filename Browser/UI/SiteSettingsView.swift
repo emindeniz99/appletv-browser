@@ -2,128 +2,450 @@
 //  SiteSettingsView.swift
 //  Browser
 //
-//  "This Site" in the menu: switches that apply to the page's site only. A switch turned off
-//  covers the site and its subdomains, and the page reloads when the panel closes so the change
-//  shows at once.
+//  "This Site" in the menu, and each site in Settings > Website Settings: everything that can
+//  differ for one site, in three sections (Page, Content, Data). A choice covers the site and its
+//  subdomains; Default follows Settings. Choices are written at once; the page reloads when the
+//  panel closes if one of them needs it. Over a private tab the choices are shown but cannot be
+//  changed, since a private tab writes nothing; Clear Site Data there clears only the private
+//  tabs' store.
 //
 
 import BrowserCore
 import SwiftUI
 
-struct SiteSettingsView: View {
-    /// The page's site, as the switches store it ("example.com").
-    let site: String
-    let url: URL
-    /// Starts Hide an Element on the page.
-    let hideElement: () -> Void
-    /// Called when the panel closes; `changed` is true when a switch moved.
-    let dismiss: (_ changed: Bool) -> Void
+/// What This Site can do to the page it was opened over. Settings > Website Settings has no page.
+struct SitePageActions {
     /// Opens the site's front page in the tab (Go to).
     let goTo: (URL) -> Void
     /// Zooms the page so its content fills the screen's width, and keeps that zoom for the site.
     let fitToWidth: () -> Void
+    /// Starts Hide an Element on the page.
+    let hideElement: () -> Void
+    /// Zooms the page now, and keeps the zoom for the site (the default zoom forgets it).
+    let applyZoom: (Double) -> Void
     /// The page's userscripts' menu commands, and what runs one.
-    let scriptCommands: [UserscriptHost.Command]
-    let runScriptCommand: (UserscriptHost.Command) -> Void
+    var scriptCommands: [UserscriptHost.Command] = []
+    var runScriptCommand: (UserscriptHost.Command) -> Void = { _ in }
+}
 
-    @State private var answersBanners: Bool
-    private let initialAnswersBanners: Bool
-    @State private var removesParameters: Bool
-    private let initialRemovesParameters: Bool
+/// The panel over a page.
+struct SiteSettingsView: View {
+    /// The page's site, as the switches store it ("example.com").
+    let site: String
+    let url: URL
+    let isPrivate: Bool
+    let page: SitePageActions
+    /// Called when the panel closes; `changed` is true when the page should reload.
+    let dismiss: (_ changed: Bool) -> Void
 
-    @State private var hiddenCount: Int
+    @State private var needsReload = false
 
-    init(
-        site: String, url: URL, hideElement: @escaping () -> Void, dismiss: @escaping (_ changed: Bool) -> Void,
-        goTo: @escaping (URL) -> Void, fitToWidth: @escaping () -> Void,
-        scriptCommands: [UserscriptHost.Command] = [],
-        runScriptCommand: @escaping (UserscriptHost.Command) -> Void = { _ in }
-    ) {
-        self.scriptCommands = scriptCommands
-        self.runScriptCommand = runScriptCommand
-        self.site = site
-        self.url = url
-        self.hideElement = hideElement
-        self.dismiss = dismiss
-        _hiddenCount = State(initialValue: PageAddOns.siteRules.rules(for: url).filter { $0.kind == .hide }.count)
-        self.goTo = goTo
-        self.fitToWidth = fitToWidth
-        let banners = !CookieBanners.offSites.isOff(for: url)
-        _answersBanners = State(initialValue: banners)
-        initialAnswersBanners = banners
-        let parameters = !TrackingParameterRemoval.keptSites.isOff(for: url)
-        _removesParameters = State(initialValue: parameters)
-        initialRemovesParameters = parameters
+    private func close() {
+        dismiss(needsReload)
     }
 
     var body: some View {
         PanelContainer(title: "\(site)", dismiss: close) {
-            Form {
-                Section {
-                    // Dimmed, not removed, on the front page itself: buttons keep their places.
-                    let root = SiteRoot.url(of: url)
-                    Button {
-                        if let root { goTo(root) }
-                    } label: {
-                        Label("Go to \(URLResolver.displayHost(url))", systemImage: "house")
-                    }
-                    .disabled(root == nil)
-                    .accessibilityIdentifier("site.goToRoot")
-                    Button(action: fitToWidth) {
-                        Label("Fit to Width", systemImage: "arrow.left.and.right.square")
-                    }
-                    .accessibilityIdentifier("site.fitToWidth")
-                } footer: {
-                    Text(
-                        "Go to opens the site's front page. Fit to Width zooms the page until its content fills the screen's width, and keeps that zoom for this site."
-                    )
-                }
-                Section {
-                    Button(action: hideElement) {
-                        Label("Hide an Element", systemImage: "eye.slash")
-                    }
-                    .accessibilityIdentifier("site.hideElement")
-                    if hiddenCount > 0 {
-                        Button("Show Hidden Elements Again (\(hiddenCount))") {
-                            for rule in PageAddOns.siteRules.rules(for: url) where rule.kind == .hide {
-                                PageAddOns.siteRules.remove(id: rule.id)
-                            }
-                            hiddenCount = 0
-                            hiddenChanged = true
-                        }
-                    }
-                } footer: {
-                    Text("Hides a part of this site's pages for good: an ad the block lists miss, a banner, a box.")
-                }
-                ScriptCommandsSection(commands: scriptCommands, run: runScriptCommand)
-                Section {
-                    Toggle("Answer Cookie Banners", isOn: $answersBanners)
-                        .onChange(of: answersBanners) { _, on in CookieBanners.setAnswering(on, for: url) }
-                        .disabled(!BrowserSettings.shared.answerCookieBanners)
-                } footer: {
-                    if BrowserSettings.shared.answerCookieBanners {
-                        Text("Rejects cookie pop-ups on this site, or hides them when they offer no way to reject.")
-                    } else {
-                        Text("Answer Cookie Banners is off in Settings.")
-                    }
-                }
-                Section {
-                    Toggle("Remove Tracking Parameters", isOn: $removesParameters)
-                        .onChange(of: removesParameters) { _, on in TrackingParameterRemoval.setRemoving(on, for: url) }
-                } footer: {
-                    Text(
-                        "Takes utm_, fbclid, gclid and other tracking parameters out of this site's addresses before they load. Turn it off if the site's links stop working."
-                    )
-                }
+            NavigationStack {
+                SiteSettingsForm(site: site, url: url, isPrivate: isPrivate, page: page, needsReload: $needsReload)
             }
             .frame(maxWidth: 1100)
         }
     }
+}
 
-    @State private var hiddenChanged = false
+/// The sections themselves, shared by the panel and Website Settings.
+struct SiteSettingsForm: View {
+    let site: String
+    let url: URL
+    let isPrivate: Bool
+    let page: SitePageActions?
+    @Binding var needsReload: Bool
+    /// After Reset This Site, from Website Settings: the site is no longer listed.
+    var onReset: (() -> Void)?
 
-    private func close() {
-        dismiss(
-            answersBanners != initialAnswersBanners || removesParameters != initialRemovesParameters || hiddenChanged)
+    @State private var state: SiteState
+    @State private var choiceStepper = ChoiceStepper()
+    @State private var confirmClear = false
+    @State private var confirmReset = false
+    @State private var status: String?
+
+    init(
+        site: String, url: URL, isPrivate: Bool, page: SitePageActions?, needsReload: Binding<Bool>,
+        onReset: (() -> Void)? = nil
+    ) {
+        self.site = site
+        self.url = url
+        self.isPrivate = isPrivate
+        self.page = page
+        _needsReload = needsReload
+        self.onReset = onReset
+        _state = State(initialValue: SiteState(site: site, url: url))
+    }
+
+    private var settings: BrowserSettings { .shared }
+
+    var body: some View {
+        Form {
+            pageSection
+            if let page { ScriptCommandsSection(commands: page.scriptCommands, run: page.runScriptCommand) }
+            contentSection
+            dataSection
+        }
+        .onMoveCommand { direction in
+            switch direction {
+            case .left: choiceStepper.step?(-1)
+            case .right: choiceStepper.step?(1)
+            default: break
+            }
+        }
+        .environment(choiceStepper)
+        .alert("Clear data for \(site)?", isPresented: $confirmClear) {
+            Button("Clear", role: .destructive, action: clearData)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            if isPrivate {
+                Text("Removes the cookies and data this site keeps in your private tabs.")
+            } else {
+                Text("Removes this site's cookies, caches and stored data. You'll be signed out of it.")
+            }
+        }
+        .alert("Reset \(site)?", isPresented: $confirmReset) {
+            Button("Reset", role: .destructive, action: reset)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Every setting for this site goes back to Default, and its hidden elements show again.")
+        }
+    }
+
+    // MARK: Page
+
+    private var pageSection: some View {
+        Section {
+            // Dimmed, not removed, where they do not apply: buttons keep their places.
+            let root = page == nil ? nil : SiteRoot.url(of: url)
+            Button {
+                if let root { page?.goTo(root) }
+            } label: {
+                Label("Go to \(URLResolver.displayHost(url))", systemImage: "house")
+            }
+            .disabled(root == nil)
+            .accessibilityIdentifier("site.goToRoot")
+            Button {
+                page?.fitToWidth()
+            } label: {
+                Label("Fit to Width", systemImage: "arrow.left.and.right.square")
+            }
+            .disabled(page == nil)
+            .accessibilityIdentifier("site.fitToWidth")
+            ChoiceRow("Page Zoom", selection: zoom, choices: zoomChoices)
+                .disabled(isPrivate)
+                .accessibilityIdentifier("site.zoom")
+            ChoiceRow("Request As", selection: preference(\.requestAs, reloads: false), choices: requestAsChoices)
+                .disabled(isPrivate)
+                .accessibilityIdentifier("site.requestAs")
+            ChoiceRow("Dark Pages", selection: preference(\.dark, reloads: false), choices: darkChoices)
+                .disabled(isPrivate)
+                .accessibilityIdentifier("site.dark")
+            ChoiceRow("Pointer Mode", selection: preference(\.pointer, reloads: false), choices: pointerChoices)
+                .disabled(isPrivate)
+                .accessibilityIdentifier("site.pointer")
+        } header: {
+            Text("Page")
+        } footer: {
+            Text(
+                "Default follows Settings. Fit to Width zooms the page until its content fills the screen and keeps that zoom. Pointer Mode is the mode this site's pages open in."
+            )
+        }
+    }
+
+    private var zoomChoices: [(String, Double?)] {
+        let defaultZoom = settings.defaultZoom
+        var values = [0.5, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]
+        if let current = state.zoom, !values.contains(where: { abs($0 - current) < 0.01 }) { values.append(current) }
+        let steps = values.sorted().filter { abs($0 - defaultZoom) >= 0.01 }
+        return [(String(localized: "Default (\(Self.percent(defaultZoom)))"), nil)]
+            + steps.map { (Self.percent($0), Optional($0)) }
+    }
+
+    private static func percent(_ zoom: Double) -> String {
+        String(localized: "\(Int((zoom * 100).rounded()))%")
+    }
+
+    private var zoom: Binding<Double?> {
+        Binding(
+            get: { state.zoom },
+            set: { value in
+                state.zoom = value
+                let zoom = value ?? settings.defaultZoom
+                if let page { page.applyZoom(zoom) } else { settings.setZoom(zoom, for: url) }
+            })
+    }
+
+    /// What Default means for this site: Settings, or a parent site's own choice.
+    private var inherited: SitePreferences { settings.sitePreferences.resolved(for: url, skipping: site) }
+
+    private var requestAsChoices: [(String, UserAgentMode?)] {
+        let fallback = inherited.userAgent(settings: settings.userAgentMode, for: url)
+        return [(String(localized: "Default (\(Self.name(fallback)))"), nil)]
+            + [UserAgentMode.appleTV, .iPhone, .iPad, .desktop].map { (Self.name($0), Optional($0)) }
+    }
+
+    private static func name(_ mode: UserAgentMode) -> String {
+        switch mode {
+        case .appleTV: String(localized: "Apple TV", comment: "Request As choice")
+        case .iPhone: "iPhone"
+        case .iPad: "iPad"
+        case .desktop: String(localized: "Desktop", comment: "Request As choice")
+        }
+    }
+
+    private var darkChoices: [(String, Bool?)] {
+        let fallback = inherited.isDark(settings: settings.darkPages)
+        return [
+            (fallback ? String(localized: "Default (On)") : String(localized: "Default (Off)"), nil),
+            (String(localized: "On"), true), (String(localized: "Off"), false),
+        ]
+    }
+
+    private var pointerChoices: [(String, SitePointerMode?)] {
+        let name =
+            switch inherited.pointer {
+            case .cursor: String(localized: "Default (Cursor)")
+            case .scroll: String(localized: "Default (Scroll)")
+            case nil: String(localized: "Default (Unchanged)", comment: "Pointer Mode: leave the mode as it is")
+            }
+        return [
+            (name, nil), (String(localized: "Cursor", comment: "Input mode"), .cursor),
+            (String(localized: "Scroll", comment: "Input mode"), .scroll),
+        ]
+    }
+
+    // MARK: Content
+
+    private var contentSection: some View {
+        Section {
+            Button {
+                page?.hideElement()
+            } label: {
+                Label("Hide an Element", systemImage: "eye.slash")
+            }
+            .disabled(page == nil)
+            .accessibilityIdentifier("site.hideElement")
+            Button("Show Hidden Elements Again (\(state.hiddenCount))") {
+                for rule in PageAddOns.siteRules.rules(for: url) where rule.kind == .hide {
+                    PageAddOns.siteRules.remove(id: rule.id)
+                }
+                state.hiddenCount = 0
+                needsReload = true
+            }
+            .disabled(state.hiddenCount == 0)
+            .accessibilityIdentifier("site.showHidden")
+            Toggle("Block Ads and Trackers", isOn: switchBinding(\.blocks) { ContentBlocker.setBlocking($0, for: url) })
+                .disabled(isPrivate || !ContentBlocker.isSupported || !settings.blockAds)
+                .accessibilityIdentifier("site.blocking")
+            Toggle(
+                "Answer Cookie Banners",
+                isOn: switchBinding(\.answersBanners) { CookieBanners.setAnswering($0, for: url) }
+            )
+            .disabled(!settings.answerCookieBanners)
+            .accessibilityIdentifier("site.cookieBanners")
+            Toggle(
+                "Remove Tracking Parameters",
+                isOn: switchBinding(\.removesParameters) { TrackingParameterRemoval.setRemoving($0, for: url) }
+            )
+            .accessibilityIdentifier("site.trackingParameters")
+            ChoiceRow("Autoplay", selection: preference(\.autoplay, reloads: false), choices: autoplayChoices)
+                .disabled(isPrivate)
+                .accessibilityIdentifier("site.autoplay")
+            ChoiceRow("Pop-ups", selection: preference(\.popups, reloads: false), choices: popupChoices)
+                .disabled(isPrivate)
+                .accessibilityIdentifier("site.popups")
+            ChoiceRow("JavaScript", selection: preference(\.javaScript, reloads: true), choices: javaScriptChoices)
+                .disabled(isPrivate || !WebKitRuntime.canTurnOffJavaScript)
+                .accessibilityIdentifier("site.javaScript")
+        } header: {
+            Text("Content")
+        } footer: {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(
+                    "Autoplay > Block pauses audio and video the site starts by itself; what you click still plays. Pop-ups > Block stops every new window, even after a click. With JavaScript off, many sites stop working."
+                )
+                if !settings.answerCookieBanners { Text("Answer Cookie Banners is off in Settings.") }
+            }
+        }
+    }
+
+    private var autoplayChoices: [(String, Bool?)] {
+        [(String(localized: "Allow"), nil), (String(localized: "Block"), false)]
+    }
+
+    private var popupChoices: [(String, SitePopups?)] {
+        [
+            (String(localized: "Default (After a Click)"), nil), (String(localized: "Block"), .block),
+            (String(localized: "Allow"), .allow),
+        ]
+    }
+
+    private var javaScriptChoices: [(String, Bool?)] {
+        [(String(localized: "On"), nil), (String(localized: "Off"), false)]
+    }
+
+    // MARK: Data
+
+    private var dataSection: some View {
+        Section {
+            Button("Clear Site Data") { confirmClear = true }
+                .disabled(!WebKitRuntime.canClearSiteData)
+                .accessibilityIdentifier("site.clearData")
+            Button("Reset This Site", role: .destructive) { confirmReset = true }
+                .disabled(isPrivate)
+                .accessibilityIdentifier("site.reset")
+        } header: {
+            Text("Data")
+        } footer: {
+            if let status {
+                Text(status).foregroundStyle(.green)
+            } else if isPrivate {
+                Text("Clear Site Data clears what this site keeps in your private tabs.")
+            } else {
+                Text(
+                    "Clear Site Data signs you out of this site and removes what it stored. Reset This Site puts every setting above back to Default."
+                )
+            }
+        }
+    }
+
+    private func clearData() {
+        Task {
+            let removed = await WebsiteData.clear(site: site, isPrivate: isPrivate)
+            // The Keychain copy of the cookies follows, so it cannot bring this site's back.
+            if !isPrivate { CookieVault.scheduleBackup() }
+            needsReload = true
+            status =
+                removed == nil
+                ? String(localized: "This version of tvOS can't clear one site's data.")
+                : String(localized: "Data for \(site) cleared.")
+        }
+    }
+
+    private func reset() {
+        WebsiteSettings.reset(site: site)
+        page?.applyZoom(settings.defaultZoom)
+        state = SiteState(site: site, url: url)
+        needsReload = true
+        status = String(localized: "\(site) follows Settings again.")
+        onReset?()
+    }
+
+    // MARK: Bindings
+
+    /// A field of the site's own record, written at once.
+    private func preference<Value: Equatable>(_ key: WritableKeyPath<SitePreferences, Value>, reloads: Bool)
+        -> Binding<Value>
+    {
+        Binding(
+            get: { state.preferences[keyPath: key] },
+            set: { value in
+                guard value != state.preferences[keyPath: key] else { return }
+                state.preferences[keyPath: key] = value
+                settings.setSitePreferences(state.preferences)
+                if reloads { needsReload = true }
+            })
+    }
+
+    /// One of the per-site switches with a list of its own; the page reloads to show it.
+    private func switchBinding(_ key: WritableKeyPath<SiteState, Bool>, write: @escaping (Bool) -> Void)
+        -> Binding<Bool>
+    {
+        Binding(
+            get: { state[keyPath: key] },
+            set: { value in
+                guard value != state[keyPath: key] else { return }
+                state[keyPath: key] = value
+                write(value)
+                needsReload = true
+            })
+    }
+}
+
+/// What the form shows for one site, read from every store.
+private struct SiteState {
+    /// The site's own record (not its parent sites').
+    var preferences: SitePreferences
+    var zoom: Double?
+    var blocks: Bool
+    var answersBanners: Bool
+    var removesParameters: Bool
+    var hiddenCount: Int
+
+    init(site: String, url: URL) {
+        preferences = BrowserSettings.shared.sitePreferences.preferences(forSite: site)
+        zoom = BrowserSettings.shared.siteZoom(for: url)
+        blocks = !ContentBlocker.isBlockingOff(for: url)
+        answersBanners = !CookieBanners.offSites.isOff(for: url)
+        removesParameters = !TrackingParameterRemoval.keptSites.isOff(for: url)
+        hiddenCount = PageAddOns.siteRules.rules(for: url).filter { $0.kind == .hide }.count
+    }
+}
+
+// MARK: - Settings > Website Settings
+
+/// Every site with a setting of its own, each opening the same sections as This Site, without
+/// the page.
+struct WebsiteSettingsView: View {
+    @State private var items: [WebsiteSettingsIndex.Item] = []
+    @State private var unusedReload = false
+
+    var body: some View {
+        List {
+            if items.isEmpty {
+                Text("No website has settings of its own. Choose them in This Site, in the menu over a page.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(items) { item in
+                if let url = WebsiteSettingsIndex.url(forSite: item.site) {
+                    NavigationLink {
+                        SiteSettingsForm(
+                            site: item.site, url: url, isPrivate: false, page: nil, needsReload: $unusedReload,
+                            onReset: { items = WebsiteSettings.items() }
+                        )
+                        .navigationTitle(item.site)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(item.site)
+                            Text(item.kinds.map(Self.name).joined(separator: ", "))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .contextMenu {
+                        Button("Remove", role: .destructive) {
+                            WebsiteSettings.reset(site: item.site)
+                            items = WebsiteSettings.items()
+                        }
+                    }
+                    .accessibilityIdentifier("websiteSettings.site")
+                }
+            }
+        }
+        .navigationTitle("Website Settings")
+        .onAppear { items = WebsiteSettings.items() }
+    }
+
+    private static func name(_ kind: WebsiteSettingsIndex.Kind) -> String {
+        switch kind {
+        case .zoom: String(localized: "Page Zoom")
+        case .requestAs: String(localized: "Request As")
+        case .dark: String(localized: "Dark Pages")
+        case .pointer: String(localized: "Pointer Mode")
+        case .autoplay: String(localized: "Autoplay")
+        case .popups: String(localized: "Pop-ups")
+        case .javaScript: String(localized: "JavaScript")
+        case .blockingOff: String(localized: "Blocking Off")
+        case .bannersOff: String(localized: "Cookie Banners")
+        case .parametersKept: String(localized: "Tracking Parameters")
+        case .siteRules: String(localized: "Hidden Elements and CSS")
+        }
     }
 }
