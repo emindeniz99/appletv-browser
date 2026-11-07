@@ -92,7 +92,9 @@ Record the tvOS build (Settings > General > About) with every result.
 18. **AutoFill bound to the site.** With an iCloud Keychain login saved for
     the test site's address, click the user name field on page 8: the
     keyboard should offer that login. Offering unrelated logins, or none,
-    means tvOS ignores the `_autofillContext` origin.
+    means tvOS ignores the `_autofillContext` origin. Then test page 8a:
+    while it waits for the other host, the prompt names the page's own
+    address and AutoFill offers that address's logins, not the other's.
 19. **iPhone keyboard and dictation.** In the address bar and in page 8's
     prompt, type from the iPhone's keyboard notification and dictate with
     the remote's microphone button.
@@ -118,6 +120,10 @@ Record the tvOS build (Settings > General > About) with every result.
     page 13, then double-press the TV button to open the app switcher: the
     app's card is plain black, not the page. Back in the app, the page
     shows again. With a normal tab the card shows the page.
+26. **Pop-ups and dialogs with the real remote.** Test page 10a: nothing
+    opens by itself, each click opens one tab, and at 24 tabs none closes.
+    Test page 10b: each dialog shows, answers as the table says, and a
+    tab sent to the background gets none.
 
 ## Not on this TV
 
