@@ -930,6 +930,156 @@ Info.plist). The 27.2 simulator reports
 `AVPictureInPictureController.isPictureInPictureSupported()` as false and the
 transport bar shows no Picture in Picture button, so it has not started yet.
 
+## Cookie banners
+
+Answer Cookie Banners (Settings > Browsing, on by default; This Site in the
+menu turns it off for one site) runs DuckDuckGo's autoconsent
+(`Browser/Resources/Autoconsent`, MPL-2.0). `CookieBanners.script` is a
+sender bound to the `__wbConsent` handler followed by autoconsent's own
+`autoconsent.playwright.js` bundle. It runs at document start in every
+frame, in WebKit's client world, so the page can neither see it nor post to
+its handler. The app plays the part of autoconsent's background worker:
+
+- `init`: the app answers with its settings and the rules for that frame,
+  picked from `compact-rules.json` as autoconsent's `filterCompactRules`
+  does (`CookieBannerRules` in BrowserCore): a main frame gets every
+  generic rule plus the site rules whose pattern matches its address, a
+  subframe the frame rules that match. The 470 KB set is read and its
+  about 900 patterns compiled once, off the main thread, at launch. With
+  the setting or the site off there is no answer, and autoconsent does
+  nothing.
+- The settings opt out on their own (`autoAction: optOut`), hide what
+  cannot be answered (cosmetic rules), and run the heuristic for pop-ups no
+  rule knows in "reject" mode: it clicks a button only when it reads as a
+  rejection. Its `tier1` and `tier2` modes would click "accept".
+- `eval`: a rule asks for one of its 93 snippets (a consent manager's own
+  JavaScript API, say `Didomi.setUserDisagreeToAll()`) in the page's world.
+  The app runs it in that frame's page world and answers `evalResp` with
+  its truth in the client world.
+- `optOutResult` (failed) and `autoconsentDone` go to the diagnostics log:
+  "Cookie banner on <page>: <CMP> rejected in 812 ms, 2 clicks" or
+  "hidden"; a private tab's page is "(private tab)".
+
+On the Apple TV (2026-11-07, autoconsent 17.2.0): theguardian.com/uk
+("sourcepoint-top", then "Sourcepoint-frame" rejected with 1 click in
+0.8 s), didomi.io ("didomi" rejected, 1 click) and the local
+`/cookie-banner` page ("HEURISTIC-REJECT", 1 click) were answered.
+bbc.co.uk/news, hurriyet.com.tr and sozcu.com.tr logged nothing: no
+banner a rule or the heuristic recognised showed from Turkey. ntv.com.tr
+shows a notice whose only button is "OKUDUM" (I have read it); with no
+reject button, the "reject" heuristic leaves it, as designed.
+
+## Tracking parameters
+
+`TrackingParameterRemoval` takes tracking parameters out of an address
+before it loads, with ClearURLs' rules (`Browser/Resources/ClearURLs`,
+LGPL-3.0; `TrackingParameters` in BrowserCore). It covers what the user
+opens: a typed address, a deep link, a favourite, a history row, a new
+tab's page, and a link clicked in the main frame (the navigation is
+cancelled and the cleaned address loaded). Redirects and script
+navigations are left alone, so a server that adds a parameter back cannot
+make a loop. Known redirectors (Google's `/url?q=`, and the others in the
+rules) open their target directly.
+
+The cleaning follows ClearURLs' own, provider by provider: raw rules on the
+whole address, then each query parameter whose name matches a rule. Three
+differences keep pages working: the fragment is never touched (it is often
+a page's own route), the referral marketing rules (`ref`, `referrer`) are
+not applied, and the ten complete providers (whole tracker domains) are
+skipped. Parameters that stay keep their exact text, encoding and order.
+This Site in the menu keeps a site's parameters. The rules load at launch
+off the main thread; an address opened before that loads as it is.
+
+A cleaned click loads as a new navigation, so it carries no Referer.
+On the Apple TV a deep link to `/tracking-links?utm_source=tv&fbclid=x`
+loaded `/tracking-links`, and a click on its first link loaded
+`/find?id=5`.
+
+## HTTPS first
+
+A host typed without a scheme opens over https (`URLResolver.resolve`).
+If that load fails because the server refused or dropped the connection,
+did not answer, or its TLS failed (no certificate, an untrusted or expired
+one), the tab loads the same address over http and shows "<host> has no
+secure connection. Opened over HTTP." A host that does not exist fails the
+same way over http, so it does not fall back. `localhost`, IP addresses and
+`.local` names open over http directly. An address typed with its scheme,
+and every link, loads as it is.
+
+Only the unit tests cover the fallback itself. On the Apple TV,
+`neverssl.com` typed bare opened without needing it (its https answers),
+and `<ip>.nip.io` does not resolve there (the network's DNS drops names
+that point at private addresses), so no host on the LAN could fail https
+on purpose.
+
+## Page margins
+
+Pages reach the screen's edges: the web view's scroll view uses
+`contentInsetAdjustmentBehavior = .never` (`BrowserWebView.fillsScreen`).
+Settings > Browsing > Page Margins > Safe Area puts back the automatic
+adjustment (about 90 points at the sides and 60 at the top and bottom on
+a 1080p TV), for a TV that overscans. Only the page moves: the status
+capsule, toasts, the pointer's edge margins and the menu stay where they
+were. The in-page video fill (`reachesScreenEdges`) still forces the
+edges and puts back whichever behaviour was set when it ends.
+
+On the Apple TV: hurriyet.com.tr and `/find` (a fixed banner) reached all
+four edges, and the pointer reached the top-left corner and opened
+hurriyet's menu from the button there. Switching to Full Screen applies to
+the page on screen at once. Switching to Safe Area insets the top and
+bottom at once, and the sides only from the next page a web view loads.
+
+## Page media
+
+`PageScripts.mediaState` runs at document start in every frame, in the
+client world, and posts each `<audio>` and `<video>` element's `play`,
+`playing`, `pause`, `ended`, `seeked`, `ratechange`, `volumechange`,
+`durationchange` and `emptied` events (caught on the document, since media
+events do not bubble), and `unload` when the document goes, to the
+`__wbMedia` handler. The tab keeps the latest report per element in memory
+(`PageMediaSession` in BrowserCore) and forgets them with each new
+document. `PageMediaCenter` turns that into:
+
+- The screen stays awake (`isIdleTimerDisabled`) while something plays on
+  the shown tab and the app is in front. A muted loop (a page's moving
+  background) does not count. Pausing, the end, another tab or the
+  background lets the TV sleep again.
+- Now Playing (`MPNowPlayingInfoCenter`) shows the audible element that
+  started playing last, paused or not, until it ends or its document goes:
+  the tab's title, the site, the page's `og:image` (fetched once per page
+  from an ephemeral session, no cookies) or else its cached icon, the
+  duration (or live), the position and the rate. `MPRemoteCommandCenter`
+  play, pause, toggle, skip ±10 s and seek go to that element through
+  `window.__wbMediaCommand`, which lives in the client world, so only the
+  app can call it. A private tab shows only "Private Tab", with no site
+  and no image.
+- The audio session is `.playback` and active while something audible
+  plays, and is let go when nothing does, so audio can go on in the
+  background (`UIBackgroundModes` has `audio`).
+
+On the Apple TV the media reports arrive (the diagnostics log reads "Now
+Playing: the page's audio" for `/audio?autoplay=1`), and the audio went on
+after the TV button took the app to the home screen, `document.hidden`
+true, until the app was stopped. tvOS 27.2's Control Center showed no
+Now Playing tile, neither for the page's audio nor for AVKit's own
+player, so what the system shows from Now Playing is unchecked; the
+iPhone's remote needs the owner's phone. A synthetic click on the page's
+own Play button did not start the `<audio>` element; autoplay did.
+
+While the native player is on screen, AVKit keeps the screen awake,
+publishes Now Playing from the item's metadata and answers the remote
+commands itself, so the page's part steps aside. The player's metadata
+carries the title (in a private tab "Private Tab"), the site as subtitle
+and the page's image or icon.
+
+## Keyboard shortcuts
+
+With a Bluetooth or other hardware keyboard: ⌘L the address bar, ⌘T a new
+tab, ⌘W close the tab, ⌘R reload, ⌘[ and ⌘] back and forward, ⌘F Find on
+Page (`UIKeyCommand`s on the browser, ahead of the system's own handling).
+They do nothing while a panel is open. Arrow keys still move the pointer,
+and Page Up and Page Down still jump the page.
+
 ## What the simulator proved
 
 On the `WebBrowser-Testbed` simulator (Apple TV 4K 2nd gen, tvOS 27.2, runtime

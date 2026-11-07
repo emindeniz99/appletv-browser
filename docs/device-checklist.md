@@ -148,6 +148,43 @@ Record the tvOS build (Settings > General > About) with every result.
     Test page 10b: each dialog shows, answers as the table says, and a
     tab sent to the background gets none.
 
+## Polish
+
+Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
+
+27. **Cookie banners.** Test page 20, then a UK site (theguardian.com/uk),
+    a Turkish news site and a consent manager's own site (didomi.io). The
+    diagnostics log has a "Cookie banner on …" line for each banner
+    answered. *Result:* the test page, The Guardian (Sourcepoint, top and
+    frame) and didomi.io were rejected. Hürriyet, Sözcü and BBC News showed
+    no banner a rule knew; NTV's notice offers only "OKUDUM" and stays.
+28. **Tracking parameters.** Test page 21 by deep link with `?utm_source=`
+    added, then click its first link. *Result:* the server log showed
+    `/tracking-links` and `/find?id=5`, both clean.
+29. **HTTPS first.** Type a bare host whose https fails. *Result:* not
+    reached: `neverssl.com` answered over https, and nip.io names for LAN
+    addresses do not resolve on this network. Unit tests only.
+30. **Continue Watching.** Play a video natively for a while, close it,
+    go Home. *Result:* the row showed "Video with subtitles" with its
+    progress and "1 min left"; Home then `key:down` focuses it, a second
+    `key:down` the favourites.
+31. **Page media.** Test page 24 with `?autoplay=1`: the log reads "Now
+    Playing: the page's audio"; hold the TV button for Control Center;
+    press Home and watch the beacons. *Result:* the log line came, the
+    audio went on from the home screen (`hidden=true` beacons). Control
+    Center showed no Now Playing tile, for the page or for the native
+    player. The screen-saver check (test page 25) and the iPhone remote
+    were not run.
+32. **Page Margins.** hurriyet.com.tr and `/find` reach the edges; the
+    pointer reaches a corner and clicks there; Safe Area puts the margins
+    back. *Result:* as expected; Safe Area insets the sides only from the
+    next page loaded.
+33. **The menu and the phone remote (merged from the other steps).**
+    *Result:* four rows of at most eight, no sideways scrolling; Home then
+    `key:down` moves focus off the search field (to Continue Watching when
+    it shows, else a favourite); Phone Remote showed its QR code
+    (`http://192.0.2.208:47801`) and Turn Off closed the port.
+
 ## Results
 
 First run on 2026-11-07: Apple TV 4K (2nd generation), tvOS 27.2
