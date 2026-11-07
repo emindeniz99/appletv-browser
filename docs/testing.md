@@ -110,9 +110,11 @@ put. The presses come from `TEST_RUNNER_WB_KEYS` (xcodebuild hands variables
 with that prefix to the test without it):
 
 ```bash
-# once, and after any app change: build the app and the test runner
+# once, and after any app change: build the app and the test runner,
+# then install the app (the test run does not replace an installed one)
 xcodebuild build-for-testing -project Browser.xcodeproj -scheme Browser \
   -destination 'id=<udid>' -allowProvisioningUpdates
+xcrun devicectl device install app --device <udid> <path/to/Release-appletvos/Browser.app>
 
 # each time: press (about 12 s per run)
 TEST_RUNNER_WB_KEYS="wait:3,hold:play:1.2,wait:2" xcodebuild test-without-building \
@@ -127,7 +129,10 @@ accessibility tree between `WB-TREE-BEGIN` and `WB-TREE-END`) and
 `wait:<seconds>`, separated by commas. In the app, Play/Pause opens the
 menu, holding it plays the page's video, and Menu goes back (or closes a tab
 with no history). The scheme runs tests against the Release build. The
-first run after installing a new build relaunches the app once.
+test run does not install the app it built: on 2026-11-07, after
+`build-for-testing`, two test runs kept the TV on the older build until
+`devicectl device install app` replaced it. Diagnostics lines that never
+show up can mean the TV runs an older build.
 
 Device screenshots leave out AVKit's player controls, so read them from
 `tree` instead: the PiP button is `AVStartOrSwapPictureInPicture`, and the
