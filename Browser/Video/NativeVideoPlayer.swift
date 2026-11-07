@@ -259,6 +259,19 @@ extension NativeVideoPlayer {
     }
 }
 
+extension PageTextTrack {
+    /// `displayName`, with the fallback for a track that has neither label nor language from the
+    /// catalog: BrowserCore has no resources of its own.
+    var localizedDisplayName: String {
+        guard label.isEmpty, language.isEmpty else { return displayName }
+        switch kind.lowercased() {
+        case "subtitles": return String(localized: "Subtitles")
+        case "captions": return String(localized: "Captions")
+        default: return displayName
+        }
+    }
+}
+
 // MARK: - AVPlayerViewControllerDelegate
 
 extension NativeVideoPlayer: AVPlayerViewControllerDelegate {

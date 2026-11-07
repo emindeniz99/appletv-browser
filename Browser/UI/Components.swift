@@ -32,6 +32,40 @@ enum Theme {
 extension AccentTheme {
     var color: Color { Color(red: rgb.red, green: rgb.green, blue: rgb.blue) }
     var uiColor: UIColor { UIColor(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1) }
+
+    /// `name` from the catalog: BrowserCore has no resources of its own.
+    var localizedName: String {
+        switch self {
+        case .ocean: String(localized: "Ocean", comment: "Accent color name")
+        case .nebula: String(localized: "Nebula", comment: "Accent color name")
+        case .emerald: String(localized: "Emerald", comment: "Accent color name")
+        case .sunset: String(localized: "Sunset", comment: "Accent color name")
+        case .rose: String(localized: "Rose", comment: "Accent color name")
+        case .lavender: String(localized: "Lavender", comment: "Accent color name")
+        }
+    }
+}
+
+extension UserAgentMode {
+    /// `name` from the catalog: BrowserCore has no resources of its own. iPad and iPhone are
+    /// product names and stay as they are.
+    var localizedName: String {
+        switch self {
+        case .desktop: String(localized: "Desktop (Mac Safari)")
+        case .iPad, .iPhone: name
+        case .appleTV: String(localized: "Apple TV (default)")
+        }
+    }
+
+    /// `shortName` from the catalog.
+    var localizedShortName: String {
+        switch self {
+        case .desktop:
+            String(localized: "Desktop", comment: "Kind of website requested, as in “Requesting Desktop sites”")
+        case .iPhone: String(localized: "Mobile", comment: "Kind of website requested, as in “Requesting Mobile sites”")
+        case .iPad, .appleTV: shortName
+        }
+    }
 }
 
 /// A site's icon (from FaviconStore) on white, over a coloured monogram that shows until the
@@ -120,7 +154,7 @@ struct SiteTile: View {
 /// Icon + label button used in the menu and on the start page. These are controls, so they
 /// take the system's Liquid Glass button style; the focus lift and highlight are the system's.
 struct ChromeButton: View {
-    let title: String
+    let title: LocalizedStringKey
     let systemImage: String
     var tint: Color = .white
     var isOn = false
@@ -141,7 +175,7 @@ struct ChromeButton: View {
 
 /// The glass turns light when focused, so the label turns dark with it.
 private struct ChromeButtonLabel: View {
-    let title: String
+    let title: LocalizedStringKey
     let systemImage: String
     let tint: Color
     let isOn: Bool
@@ -188,10 +222,10 @@ struct MenuScrim: View {
 /// A button label for destructive actions. Only the icon is red: tvOS's destructive
 /// role draws red text on a light-red fill, which is hard to read.
 struct DestructiveLabel: View {
-    let title: String
+    let title: LocalizedStringKey
     let systemImage: String
 
-    init(_ title: String, systemImage: String) {
+    init(_ title: LocalizedStringKey, systemImage: String) {
         self.title = title
         self.systemImage = systemImage
     }
@@ -207,7 +241,7 @@ struct DestructiveLabel: View {
 
 /// Full-screen panel on a solid background with a title row; Menu closes it.
 struct PanelContainer<Content: View, Accessory: View>: View {
-    let title: String
+    let title: LocalizedStringKey
     let dismiss: () -> Void
     @ViewBuilder var accessory: () -> Accessory
     @ViewBuilder var content: () -> Content
@@ -235,7 +269,7 @@ struct PanelContainer<Content: View, Accessory: View>: View {
 }
 
 extension PanelContainer where Accessory == EmptyView {
-    init(title: String, dismiss: @escaping () -> Void, @ViewBuilder content: @escaping () -> Content) {
+    init(title: LocalizedStringKey, dismiss: @escaping () -> Void, @ViewBuilder content: @escaping () -> Content) {
         self.title = title
         self.dismiss = dismiss
         self.accessory = { EmptyView() }
@@ -260,9 +294,10 @@ struct PrivatePill: View {
 }
 
 struct SectionHeader: View {
-    let title: String
+    let title: LocalizedStringKey
     var body: some View {
-        Text(title.uppercased())
+        Text(title)
+            .textCase(.uppercase)
             .font(.system(size: 24, weight: .bold))
             .tracking(2)
             .foregroundStyle(.secondary)

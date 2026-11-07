@@ -31,7 +31,8 @@ struct AddressSearchView: View {
                             resultButton(
                                 icon: looksLikeURL ? "globe" : "magnifyingglass",
                                 title: looksLikeURL
-                                    ? "Go to \(trimmed)" : "Search \(settings.searchEngine.name) for “\(trimmed)”",
+                                    ? String(localized: "Go to \(trimmed)")
+                                    : String(localized: "Search \(settings.searchEngine.name) for “\(trimmed)”"),
                                 subtitle: nil
                             ) { onSubmit(trimmed) }
                         }

@@ -80,7 +80,7 @@ struct StartPageView: View {
         }
     }
 
-    private var greeting: String {
+    private var greeting: LocalizedStringKey {
         let hour = Calendar.current.component(.hour, from: Date())
         switch hour {
         case 5..<12: return "Good morning"
@@ -133,7 +133,7 @@ struct StartPageView: View {
     /// Five 250-point tiles fit inside the TV's safe area with room for the focus lift.
     private let favoriteColumns = Array(repeating: GridItem(.fixed(250), spacing: 50), count: 5)
 
-    private func tileRow(title: String, items: [SiteItem]) -> some View {
+    private func tileRow(title: LocalizedStringKey, items: [SiteItem]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             SectionHeader(title: title)
             ScrollView(.horizontal, showsIndicators: false) {

@@ -73,7 +73,7 @@ struct BrowserMenuView: View {
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(.green)
             }
-            Label("\(state.tabCount) \(state.tabCount == 1 ? "tab" : "tabs")", systemImage: "square.on.square")
+            Label("\(state.tabCount) tabs", systemImage: "square.on.square")
                 .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(.secondary)
         }
@@ -89,7 +89,7 @@ struct BrowserMenuView: View {
                     .accessibilityLabel("Secure")
                     .accessibilityHidden(state.url?.scheme != "https")
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(state.isStartPage ? "Search or enter website" : state.title)
+                    Text(state.isStartPage ? String(localized: "Search or enter website") : state.title)
                         .font(.system(size: 30, weight: .semibold))
                         .lineLimit(1)
                     if let url = state.url {

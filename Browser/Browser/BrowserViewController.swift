@@ -24,7 +24,10 @@ import UIKit
 enum InputMode {
     case cursor, scroll
 
-    var label: String { self == .cursor ? "Cursor" : "Scroll" }
+    var label: String {
+        self == .cursor
+            ? String(localized: "Cursor", comment: "Input mode") : String(localized: "Scroll", comment: "Input mode")
+    }
 }
 
 /// Invisible, focusable layer that receives Siri Remote touches and presses while a page is shown.
@@ -170,7 +173,7 @@ final class BrowserViewController: UIViewController {
             onChange: { [weak self] mode in
                 guard let self else { return }
                 for tab in self.tabManager.tabs { tab.refreshUserAgent() }
-                self.toast.show("Requesting \(mode.shortName) sites")
+                self.toast.show(String(localized: "Requesting \(mode.localizedShortName) sites"))
             })
         observe(
             { [settings] in settings.accentTheme },
@@ -382,7 +385,9 @@ final class BrowserViewController: UIViewController {
         }
         cursor.isHidden = isStartPageVisible
         if announce {
-            toast.show(newMode == .cursor ? "Cursor Mode" : "Scroll Mode — swipe to scroll")
+            toast.show(
+                newMode == .cursor
+                    ? String(localized: "Cursor Mode") : String(localized: "Scroll Mode — swipe to scroll"))
         }
         syncContent()
     }
@@ -462,7 +467,7 @@ final class BrowserViewController: UIViewController {
             }
             if tabManager.tabs.count > 1 {
                 tabManager.close(tab)
-                toast.show("Closed Tab")
+                toast.show(String(localized: "Closed Tab"))
                 return true
             }
             if !tab.isStartPage {
@@ -763,7 +768,7 @@ final class BrowserViewController: UIViewController {
                     self?.currentTab?.run(PageScripts.selectOption(index))
                 })
         }
-        sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        sheet.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
         present(sheet, animated: true)
     }
 
@@ -854,12 +859,12 @@ final class BrowserViewController: UIViewController {
         case .closeTab:
             tabManager.close(tab)
         case .reopenTab:
-            if tabManager.reopenClosedTab() == nil { toast.show("No recently closed tabs") }
+            if tabManager.reopenClosedTab() == nil { toast.show(String(localized: "No recently closed tabs")) }
         case .find:
             presentFind()
         case .toggleDarkPages:
             settings.darkPages.toggle()
-            toast.show(settings.darkPages ? "Dark Pages On" : "Dark Pages Off")
+            toast.show(settings.darkPages ? String(localized: "Dark Pages On") : String(localized: "Dark Pages Off"))
         case .tabs:
             presentPanel(
                 TabSwitcherView(
@@ -887,9 +892,9 @@ final class BrowserViewController: UIViewController {
         case .toggleBookmark:
             guard let url = tab.url else { return }
             switch library.toggleBookmark(title: tab.displayTitle, url: url) {
-            case .added: toast.show("★ Added to Favorites")
-            case .removed: toast.show("Removed from Favorites")
-            case .full: toast.show("Favorites are full. Remove one to add another.", duration: 3)
+            case .added: toast.show(String(localized: "★ Added to Favorites"))
+            case .removed: toast.show(String(localized: "Removed from Favorites"))
+            case .full: toast.show(String(localized: "Favorites are full. Remove one to add another."), duration: 3)
             }
         case .bookmarks:
             presentPanel(
@@ -924,27 +929,27 @@ final class BrowserViewController: UIViewController {
                 ))
         case .reader:
             Task {
-                if await !tab.toggleReader() { toast.show("Reader isn't available for this page") }
+                if await !tab.toggleReader() { toast.show(String(localized: "Reader isn't available for this page")) }
             }
         case .playVideo:
             playPageVideo(in: tab, at: nil)
         case .sendEnter:
             Task {
                 switch await tab.evaluate(PageScripts.sendEnter) {
-                case "submitted": toast.show("Submitted")
-                case "sent": toast.show("Sent Enter")
-                default: toast.show("Click a text field first", duration: 2.4)
+                case "submitted": toast.show(String(localized: "Submitted"))
+                case "sent": toast.show(String(localized: "Sent Enter"))
+                default: toast.show(String(localized: "Click a text field first"), duration: 2.4)
                 }
             }
         case .zoomIn:
             tab.applyZoom(tab.zoom + 0.15)
-            toast.show("Zoom \(Int((tab.zoom * 100).rounded()))%")
+            toast.show(String(localized: "Zoom \(Int((tab.zoom * 100).rounded()))%"))
         case .zoomOut:
             tab.applyZoom(tab.zoom - 0.15)
-            toast.show("Zoom \(Int((tab.zoom * 100).rounded()))%")
+            toast.show(String(localized: "Zoom \(Int((tab.zoom * 100).rounded()))%"))
         case .zoomReset:
             tab.applyZoom(1.0)
-            toast.show("Zoom 100%")
+            toast.show(String(localized: "Zoom \(Int((tab.zoom * 100).rounded()))%"))
         case .toggleMode:
             setMode(mode == .cursor ? .scroll : .cursor)
         case .toggleDesktop:
@@ -985,7 +990,7 @@ final class BrowserViewController: UIViewController {
     private func playPageVideo(in tab: BrowserTab, at point: CGPoint?) {
         Task {
             guard let video = await tab.pickVideo(at: point) else {
-                toast.show("No video on this page", duration: 2.4)
+                toast.show(String(localized: "No video on this page"), duration: 2.4)
                 return
             }
             await startNativePlayback(of: video, in: tab, frame: nil, trigger: .userRequest)
@@ -1007,13 +1012,13 @@ final class BrowserViewController: UIViewController {
             // instead (after Nebula's CSS full-screen fallback). A frame from another origin
             // cannot enlarge itself on the page, so only its button's request is refused there.
             guard frame == nil || frame?.isMainFrame == true else {
-                toast.show("This video plays only in its frame on the page", duration: 3)
+                toast.show(String(localized: "This video plays only in its frame on the page"), duration: 3)
                 return
             }
             tab.webView?.reachesScreenEdges = true
             if await tab.evaluate(PageScripts.fillVideo(id: video.id)) == "1" {
                 inPageVideoTab = tab
-                toast.show("Playing in the page. Press Back to return.", duration: 3)
+                toast.show(String(localized: "Playing in the page. Press Back to return."), duration: 3)
             } else {
                 tab.webView?.reachesScreenEdges = false
             }
@@ -1021,7 +1026,7 @@ final class BrowserViewController: UIViewController {
         case .unavailable:
             // A video that failed to load, or has not chosen a source yet, has nothing to play.
             Diagnostics.log(.video, "No source the player can open (\(URL(string: video.src)?.scheme ?? "empty"))")
-            toast.show("This video has no source the player can open", duration: 2.4)
+            toast.show(String(localized: "This video has no source the player can open"), duration: 2.4)
             return
         }
         let pageURL = tab.webView?.url ?? tab.url
@@ -1030,7 +1035,7 @@ final class BrowserViewController: UIViewController {
         let cookies = MediaRequest.cookies(storedCookies, for: url, pageURL: pageURL)
         let subtitles = video.subtitleTracks.map { track in
             NativeVideoPlayer.Subtitles(
-                name: track.displayName,
+                name: track.localizedDisplayName,
                 request: track.url.map { subtitleRequest(for: $0, pageURL: pageURL, cookies: storedCookies) },
                 cues: track.inlineTimeline)
         }
@@ -1078,11 +1083,13 @@ final class BrowserViewController: UIViewController {
     private func presentEngineUnavailableAlert() {
         Diagnostics.log(.engine, "Web engine unavailable: WKWebView not found")
         let alert = UIAlertController(
-            title: "Web Engine Unavailable",
-            message:
-                "This version of tvOS doesn't include the WebKit engine this browser relies on. Please check for an app update.",
+            title: String(localized: "Web Engine Unavailable"),
+            message: String(
+                localized:
+                    "This version of tvOS doesn't include the WebKit engine this browser relies on. Please check for an app update."
+            ),
             preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
         present(alert, animated: true)
     }
 }
@@ -1093,7 +1100,7 @@ extension BrowserViewController: BrowserTabDelegate {
     /// A link a private tab opens in a new tab stays private.
     func tab(_ tab: BrowserTab, requestsNewTabWith url: URL) {
         tabManager.newTab(url: url, select: true, after: tab, isPrivate: tab.isPrivate)
-        toast.show("Opened in New Tab")
+        toast.show(String(localized: "Opened in New Tab"))
     }
 
     func tabDidUpdate(_ tab: BrowserTab) {

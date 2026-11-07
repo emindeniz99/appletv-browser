@@ -33,6 +33,13 @@
 			);
 			target = 6C16FCF3A6043D27CFDFF9AA /* Browser */;
 		};
+		F1C3A9E27B4D4E0F9A6B2C11 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Resources/Localizable.xcstrings,
+			);
+			target = 754532A920FD4305CC635ECE /* TopShelf */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -40,6 +47,7 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				E34A5B160A304BA986463F24 /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
+				F1C3A9E27B4D4E0F9A6B2C11 /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
 			);
 			explicitFileTypes = {
 			};
@@ -204,6 +212,7 @@
 			knownRegions = (
 				Base,
 				en,
+				tr,
 			);
 			mainGroup = C5BA61127B724D31647B3F5C;
 			minimizedProjectReferenceProxies = 1;

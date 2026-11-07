@@ -18,7 +18,12 @@ struct SettingsView: View {
     /// Bytes in the diagnostics log; nil until measured.
     @State private var logBytes: Int?
 
-    private let speeds: [(String, Double)] = [("Slow", 1.0), ("Normal", 1.6), ("Fast", 2.2), ("Very Fast", 3.0)]
+    private let speeds: [(String, Double)] = [
+        (String(localized: "Slow", comment: "Pointer or scroll speed"), 1.0),
+        (String(localized: "Normal", comment: "Pointer or scroll speed"), 1.6),
+        (String(localized: "Fast", comment: "Pointer or scroll speed"), 2.2),
+        (String(localized: "Very Fast", comment: "Pointer or scroll speed"), 3.0),
+    ]
     private let zooms: [Double] = [0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0]
 
     var body: some View {
@@ -35,7 +40,7 @@ struct SettingsView: View {
                     await DataCleaner.clearWebsiteData()
                     library.clearHistory()
                     onClearData()
-                    status = "\(AppInfo.displayName) has been reset."
+                    status = String(localized: "\(AppInfo.displayName) has been reset.")
                 }
             }
             Button("Cancel", role: .cancel) {}
@@ -73,13 +78,13 @@ struct SettingsView: View {
                 Section("Appearance") {
                     ChoiceRow(
                         "Accent Color", selection: $settings.accentTheme,
-                        choices: AccentTheme.allCases.map { ($0.name, $0) }, color: { $0.color })
+                        choices: AccentTheme.allCases.map { ($0.localizedName, $0) }, color: { $0.color })
                 }
 
                 Section("Browsing") {
                     ChoiceRow(
                         "Request Websites As", selection: $settings.userAgentMode,
-                        choices: UserAgentMode.allCases.map { ($0.name, $0) })
+                        choices: UserAgentMode.allCases.map { ($0.localizedName, $0) })
                     Toggle("Block Ads & Trackers", isOn: $settings.blockAds)
                         .disabled(!ContentBlocker.isSupported)
                     Toggle("Dark Pages", isOn: $settings.darkPages)
@@ -87,7 +92,7 @@ struct SettingsView: View {
                     Toggle("Restore Tabs on Launch", isOn: $settings.restoreTabs)
                     ChoiceRow(
                         "Default Page Zoom", selection: $settings.defaultZoom,
-                        choices: zooms.map { ("\(Int(($0 * 100).rounded()))%", $0) })
+                        choices: zooms.map { (String(localized: "\(Int(($0 * 100).rounded()))%"), $0) })
                 }
 
                 Section("Siri Remote") {
@@ -102,12 +107,12 @@ struct SettingsView: View {
                         Task {
                             await DataCleaner.clearWebsiteData()
                             onClearData()
-                            status = "Website data cleared."
+                            status = String(localized: "Website data cleared.")
                         }
                     }
                     Button("Clear History") {
                         library.clearHistory()
-                        status = "History cleared."
+                        status = String(localized: "History cleared.")
                     }
                     Button("Reset Everything", role: .destructive) { confirmClearAll = true }
                 } header: {
@@ -119,7 +124,8 @@ struct SettingsView: View {
                 Section {
                     LabeledContent("Version", value: Self.version)
                     LabeledContent(
-                        "Engine", value: BrowserWebView.isEngineAvailable ? "WebKit (Safari)" : "Unavailable")
+                        "Engine",
+                        value: BrowserWebView.isEngineAvailable ? "WebKit (Safari)" : String(localized: "Unavailable"))
                     LabeledContent(
                         "Trackers on block list",
                         value: ContentBlocker.isSupported
@@ -240,7 +246,7 @@ private struct ColorDot: View {
 struct ControlsGuideView: View {
     let dismiss: () -> Void
 
-    private let rows: [(String, String, String)] = [
+    private let rows: [(String, LocalizedStringKey, LocalizedStringKey)] = [
         ("hand.draw.fill", "Swipe", "Move the pointer — or scroll the page in Scroll mode"),
         ("hand.tap.fill", "Click", "Click links, buttons and text fields under the pointer"),
         ("hand.point.up.left.fill", "Click & Hold", "Switch between Cursor and Scroll mode"),

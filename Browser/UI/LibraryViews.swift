@@ -260,15 +260,17 @@ struct HistoryView: View {
             }
         }
         return [
-            HistoryGroup(title: "Today", entries: today), HistoryGroup(title: "Yesterday", entries: yesterday),
-            HistoryGroup(title: "This Week", entries: week), HistoryGroup(title: "Older", entries: older),
+            HistoryGroup(title: String(localized: "Today"), entries: today),
+            HistoryGroup(title: String(localized: "Yesterday"), entries: yesterday),
+            HistoryGroup(title: String(localized: "This Week"), entries: week),
+            HistoryGroup(title: String(localized: "Older"), entries: older),
         ]
         .filter { !$0.entries.isEmpty }
     }
 }
 
 @ViewBuilder
-func emptyState(icon: String, text: String) -> some View {
+func emptyState(icon: String, text: LocalizedStringKey) -> some View {
     VStack(spacing: 26) {
         Spacer()
         Image(systemName: icon).font(.system(size: 90)).foregroundStyle(.secondary)

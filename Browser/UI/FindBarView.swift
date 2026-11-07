@@ -78,7 +78,7 @@ struct FindBarView: View {
         Task {
             let count = await onFind(query)
             hasMatches = count > 0
-            status = hasMatches ? Self.format(await onStep(1)) : "No matches"
+            status = hasMatches ? Self.format(await onStep(1)) : String(localized: "No matches")
         }
     }
 
@@ -88,6 +88,8 @@ struct FindBarView: View {
 
     /// "3/12" → "3 of 12".
     private static func format(_ position: String) -> String {
-        position.replacingOccurrences(of: "/", with: " of ")
+        let parts = position.split(separator: "/").compactMap { Int($0) }
+        guard parts.count == 2 else { return position }
+        return String(localized: "\(parts[0]) of \(parts[1])", comment: "Find on Page: current match of all matches")
     }
 }

@@ -26,7 +26,7 @@ nonisolated final class ContentProvider: TVTopShelfContentProvider {
             return item
         }
         let section = TVTopShelfItemCollection(items: items)
-        section.title = "Favorites"
+        section.title = String(localized: "Favorites")
         return TVTopShelfSectionedContent(sections: [section])
     }
 }

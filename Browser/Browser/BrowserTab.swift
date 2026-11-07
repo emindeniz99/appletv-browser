@@ -79,7 +79,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     var displayTitle: String {
         if !title.isEmpty { return title }
         if let url { return URLResolver.displayHost(url) }
-        return "Start Page"
+        return String(localized: "Start Page")
     }
 
     // MARK: Web view lifecycle
