@@ -521,8 +521,15 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   video. Each video gets an id in a WeakMap
   so the browser can find it again.
 - Three ways in: the page's full-screen button (either kind of request), Play Video in the menu, and
-  holding Play/Pause (the video under the pointer, else the playing one,
-  else the largest). A page's request counts only within 5 s of a click the
+  holding Play/Pause (the video under the pointer, else the one the user
+  means among several: `PageFunctions.chooseVideo` skips videos under
+  200 by 112 points and muted loops while another remains, puts a playing
+  video before a paused one, then takes the nearest to the pointer by
+  edge distance, so a control bar under a video counts, or without a
+  pointer the largest; after Nebula. Before, it was the playing one, else
+  the largest, so a muted preview loop won. On the TV, `/multi-video`:
+  Play Video took the large paused video A over the playing muted loop C,
+  and a held Play/Pause on B's control bar took B). A page's request counts only within 5 s of a click the
   browser sent (`NativePlayback` in BrowserCore). Play Video and the held
   button also reach videos in same-origin frames: the main frame's script
   walks into them and hands out ids like `1.0:5` (frame path, then the
@@ -648,7 +655,9 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   (`pressesBegan` sees nothing, the hold gesture never begins), and the
   video pauses. The next press, with the video paused, reaches the
   browser. Measured with a held press on tvOS 27.2 and a video with
-  sound; a muted video and a short press were not tried. The simulator's
+  sound. A muted looping video playing on the page (`/multi-video`) did
+  not take the held press: it reached the browser. A short press was not
+  tried. The simulator's
   keyboard press always reaches the app. So a held Play/Pause over a page
   video that is already playing pauses it, and only the second hold
   plays it.

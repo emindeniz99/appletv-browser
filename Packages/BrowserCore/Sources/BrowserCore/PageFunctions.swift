@@ -134,6 +134,37 @@ public enum PageFunctions {
         }
         """
 
+    /// `function(videos, x, y) -> index`: which of several videos the user means when none is
+    /// under the pointer. `videos` are `{l, t, r, b, paused, muted, loop}` (viewport rectangles);
+    /// `x`, `y` the pointer, or null without one. Videos under 200 by 112 points and muted
+    /// looping ones (hover previews, background loops) are left out while another remains. A
+    /// playing video comes before a paused one; then the nearest to the pointer by the distance
+    /// to its edges, so a control bar under a video counts as that video; without a pointer, the
+    /// largest. -1 for none. After Nebula's `BrowserMediaBridgeScript` and
+    /// `BrowserDOMInteractionService`.
+    public static let chooseVideo = """
+        function(list, x, y) {
+          function big(c) { return c.r - c.l >= 200 && c.b - c.t >= 112 && !(c.muted && c.loop); }
+          var pool = [];
+          for (var i = 0; i < list.length; i++) { if (big(list[i])) { pool.push(i); } }
+          if (!pool.length) { for (var j = 0; j < list.length; j++) { pool.push(j); } }
+          var best = -1, bestPlaying = false, bestScore = 0;
+          pool.forEach(function(k) {
+            var c = list[k], playing = !c.paused, score;
+            if (x === null || y === null) {
+              score = -(c.r - c.l) * (c.b - c.t);
+            } else {
+              var dx = Math.max(c.l - x, 0, x - c.r), dy = Math.max(c.t - y, 0, y - c.b);
+              score = Math.sqrt(dx * dx + dy * dy);
+            }
+            if (best < 0 || (playing && !bestPlaying) || (playing === bestPlaying && score < bestScore)) {
+              best = k; bestPlaying = playing; bestScore = score;
+            }
+          });
+          return best;
+        }
+        """
+
     /// `function(window, id) -> {win, id} | null`: finds the frame window that owns a video id
     /// made by `videoID`, walking `frames[i]` from `window`, and the id within that frame. Null
     /// when a frame on the way is gone or cannot be reached (another origin now).

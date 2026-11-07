@@ -368,3 +368,52 @@ private func run(_ script: String) throws -> JSValue {
         #expect(try video("null, null, doc") == "none")
     }
 }
+
+/// Play Video and a held Play/Pause must play the video the user is watching or pointing at, not
+/// the largest element or a muted preview loop that happens to play.
+@Suite struct ChooseVideoTests {
+    private func choose(_ videos: String, x: String = "null", y: String = "null") throws -> Int32 {
+        try run("(\(PageFunctions.chooseVideo))(\(videos), \(x), \(y))").toInt32()
+    }
+
+    /// A large paused video, a smaller playing one, and a playing muted loop (a hover preview).
+    private let page = """
+        [{l: 0, t: 0, r: 1200, b: 675, paused: true},
+         {l: 0, t: 800, r: 640, b: 1160, paused: false},
+         {l: 700, t: 800, r: 1020, b: 980, paused: false, muted: true, loop: true}]
+        """
+
+    @Test("A playing video comes before a paused one, even a larger one")
+    func playingFirst() throws {
+        #expect(try choose(page) == 1)
+    }
+
+    @Test("Muted loops and videos under 200 by 112 are skipped, however they play")
+    func skipsPreviews() throws {
+        let videos = """
+            [{l: 0, t: 0, r: 1200, b: 675, paused: true},
+             {l: 0, t: 800, r: 640, b: 1160, paused: false, muted: true, loop: true},
+             {l: 700, t: 800, r: 880, b: 900, paused: false}]
+            """
+        #expect(try choose(videos) == 0)
+    }
+
+    @Test("Among paused videos the one nearest the pointer wins: a control bar under a video counts as it")
+    func nearestPointer() throws {
+        let videos = """
+            [{l: 0, t: 0, r: 1200, b: 500, paused: true},
+             {l: 0, t: 600, r: 800, b: 1050, paused: true}]
+            """
+        // Just below the second video, where its own control bar sits.
+        #expect(try choose(videos, x: "400", y: "1080") == 1)
+        #expect(try choose(videos, x: "400", y: "520") == 0)
+        // Without a pointer, the largest.
+        #expect(try choose(videos) == 0)
+    }
+
+    @Test("When only small or looping videos exist, one of them still plays; none gives -1")
+    func fallbacks() throws {
+        #expect(try choose("[{l: 0, t: 0, r: 160, b: 90, paused: false, muted: true, loop: true}]") == 0)
+        #expect(try choose("[]") == -1)
+    }
+}

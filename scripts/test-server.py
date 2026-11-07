@@ -75,6 +75,7 @@ def index(handler, query):
             ("/frame-video", "Video in a same-origin frame"),
             ("/blob-video", "Video from a blob: URL"),
             ("/fullscreen", "Custom players whose button and double click call requestFullscreen on a container"),
+            ("/multi-video", "Several videos: a large paused one, a muted looping preview, a smaller one with a control bar"),
             ("/stream", "A blob: video filled after loading an HLS master and variant (stream capture; ?frame=1 in another origin's frame)"),
             ("/signin", "Sign-in form with position: fixed fields (30-day cookie)"),
             ("/signin-race", "Sign-in form whose page starts a slow load to another host"),
@@ -301,6 +302,26 @@ def fullscreen(handler, query):
         "</script>"
         "<p>Expect: each Full button, and a double click on either player, opens the native player with "
         "that player's video (the log shows <code>/test.mp4?player=N</code> from the player).</p>",
+    )
+
+
+@route("/multi-video")
+def multi_video(handler, query):
+    # Which video Play Video and a held Play/Pause take: A is the largest and paused, C a small
+    # muted looping preview that plays, B smaller and paused with a control bar under it. Each
+    # file has its own query, so the server log shows which one the native player fetched.
+    return page(
+        "Several videos",
+        '<video playsinline width=600 src="/test.mp4?video=A" style="display:block"></video>'
+        '<p>A: the largest, paused.</p>'
+        '<div style="display:flex; gap:30px; align-items:flex-start">'
+        '<div><video playsinline width=400 src="/test.mp4?video=B" style="display:block"></video>'
+        '<div style="width:400px; height:44px; background:#333; color:#fff; line-height:44px">'
+        "&nbsp;B's control bar</div></div>"
+        '<div><video playsinline autoplay muted loop width=160 src="/test.mp4?video=C"></video>'
+        "<p>C: a muted loop</p></div></div>"
+        "<p>Expect: Play Video plays A (not the playing preview C). With the pointer on B's control bar, "
+        "a held Play/Pause plays B.</p>",
     )
 
 

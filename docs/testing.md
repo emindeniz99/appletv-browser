@@ -206,8 +206,10 @@ export WB_ATV_IP=<apple-tv-lan-ip>
 ```
 
 `key:<button>` presses a remote button the same way (`up`, `down`, `left`,
-`right`, `select`, `menu`, `home`, `play_pause`; add `:hold` to hold, except
-Play/Pause). Unlike `XCUIRemote`, it does not put the TV in Automation Mode,
+`right`, `select`, `menu`, `home`, `play_pause`; add `:hold` to hold for a
+second). pyatv's public API has no hold for Play/Pause, so
+`key:play_pause:hold` calls the Companion remote's own press; it plays the
+page's video in the browser like a held button on the Siri Remote. Unlike `XCUIRemote`, it does not put the TV in Automation Mode,
 so focus behaves as it does for a person. `text:<value>` sets the text of the
 field the system keyboard is showing, so the browser's text prompt can be
 filled: `key:select` on the prompt's field opens the keyboard, then

@@ -124,6 +124,7 @@ enum PageScripts {
             document.documentElement.style.overflow = 'hidden';
           }
           var route = \#(PageFunctions.videoRoute), makeID = \#(PageFunctions.videoID);
+          var chooseVideo = \#(PageFunctions.chooseVideo);
           var restoreEnlarged = \#(PageFunctions.restoreEnlarged);
           // The videos of `win` and of its same-origin frames, with rectangles in this window's
           // viewport. Another origin's frame throws on access and is left to its own button.
@@ -132,7 +133,8 @@ enum PageScripts {
             for (var i = 0; i < list.length; i++) {
               var r = list[i].getBoundingClientRect();
               out.push({v: list[i], bridge: win.__wbVideo, path: path,
-                        l: r.left + ox, t: r.top + oy, r: r.right + ox, b: r.bottom + oy, area: r.width * r.height});
+                        l: r.left + ox, t: r.top + oy, r: r.right + ox, b: r.bottom + oy,
+                        paused: list[i].paused || list[i].ended, muted: list[i].muted, loop: list[i].loop});
             }
             if (depth >= 3) { return out; }
             for (var j = 0; j < win.frames.length; j++) {
@@ -164,22 +166,22 @@ enum PageScripts {
           }
           window.__wbVideo = {
             info: info,
-            // The video at page point (x, y), else the one playing, else the largest, in this
-            // frame or a same-origin frame inside it. JSON or ''.
+            // The video at page point (x, y), else the one the user means among several
+            // (`PageFunctions.chooseVideo`), in this frame or a same-origin frame inside it.
+            // JSON or ''.
             pick: function(x, y) {
               var all = gather(window, [], 0, 0, 0, []);
               if (!all.length) { return ''; }
-              var found = null;
+              var found = null, cx = null, cy = null;
               if (x !== null) {
-                var cx = x - window.scrollX, cy = y - window.scrollY;
+                cx = x - window.scrollX; cy = y - window.scrollY;
                 found = hit(window, [], cx, cy, 0);
                 for (var i = 0; !found && i < all.length; i++) {
                   var c = all[i];
                   if (cx >= c.l && cx <= c.r && cy >= c.t && cy <= c.b) { found = c; }
                 }
               }
-              if (!found) { found = all.filter(function(c) { return !c.v.paused && !c.v.ended; })[0]; }
-              if (!found) { found = all.reduce(function(a, b) { return b.area > a.area ? b : a; }); }
+              if (!found) { found = all[chooseVideo(all, cx, cy)]; }
               var out = found.bridge.info(found.v);
               out.id = makeID(found.path, out.id);
               return JSON.stringify(out);
