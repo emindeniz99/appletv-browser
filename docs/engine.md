@@ -418,16 +418,28 @@ app makes outside WebKit and what a private tab changes.
 
 ### The lists
 
-The app bundles four compiled-list inputs, built by
+The app bundles six compiled-list inputs, built by
 `scripts/blocklists/build.sh` (see [`testing.md`](testing.md#block-lists))
 from the default lists the owner chose:
 
 | Group | Lists | WebKit rules | JSON | Advanced rules |
 | --- | --- | --- | --- | --- |
-| `ads` | uBlock filters (with its 10 `!#include` files), uBlock quick fixes, EasyList, AdGuard Turkish, AdGuard Mobile Ads, uBlock Unbreak | 80,333 | 10.3 MB | 14,541 (1.5 MB) |
-| `privacy` | EasyPrivacy, uBlock privacy, Peter Lowe's list, uBlock Unbreak | 62,289 | 6.6 MB | 785 |
-| `badware` | uBlock badware risks, uBlock Unbreak | 6,165 | 0.8 MB | 453 |
-| `hosts` | AdGuard DNS filter without the hosts the other groups block, uBlock Unbreak | 117,405 | 12.1 MB | 414 |
+| `ads` | uBlock filters (with its 10 `!#include` files), uBlock quick fixes, EasyList, AdGuard Turkish, AdGuard Mobile Ads, AdGuard Base, uBlock Unbreak | 117,654 | 16.2 MB | 22,740 (2.7 MB) |
+| `privacy` | EasyPrivacy, uBlock privacy, Peter Lowe's list, uBlock Unbreak | 62,355 | 6.6 MB | 785 |
+| `privacy-2` | AdGuard Tracking Protection, uBlock Unbreak | 114,558 | 12.2 MB | 966 |
+| `badware` | uBlock badware risks, uBlock Unbreak | 6,209 | 0.8 MB | 453 |
+| `annoyances` | AdGuard Social Media, EasyList Cookie List, uBlock Unbreak | 19,400 | 3.5 MB | 3,970 (0.4 MB) |
+| `hosts` | AdGuard DNS filter without the hosts the other groups block, uBlock Unbreak | 33,940 | 3.5 MB | 414 |
+
+AdGuard Base, Tracking Protection and Social Media are AdGuard's
+Safari-optimized builds. Base fits the `ads` group, so its exceptions sit
+with its own rules and with the uBlock and EasyList rules beside it.
+Tracking Protection (113,126 rules alone) does not fit next to EasyPrivacy
+and continues in `privacy-2`, its exceptions with it. The EasyList Cookie
+List hides cookie notices that have nothing to reject, such as NTV's
+"OKUDUM" bar, and blocks some banner scripts; it has no scriptlets, so it
+accepts nothing. AdGuard's Cookie Notices filter was not used: 2,781 of its
+rules are scriptlets that click banner buttons or write consent cookies.
 
 Measured 2026-11-07 with SafariConverterLib v4.3.1 for Safari 26. The
 converter is vendored in `Vendor/SafariConverterLib` and linked into both
@@ -440,7 +452,10 @@ JavaScript), about 3,600 source rules, is dropped.
 
 Before conversion, `ConverterInput` drops three shapes of line that crash
 the converter or its engine ([audit](audits/2026-11-07-safariconverterlib.md)),
-and `ScriptletTrust` drops `trusted-` scriptlets from every list its
+`Badfilter` applies `$badfilter` rules itself, since the converter's own
+matching ignores the party options and cancelled uBlock Unbreak's
+`||ads.pinterest.com^$3p` with the `||ads.pinterest.com^$badfilter` meant
+for Peter Lowe's rule (audit finding 15), and `ScriptletTrust` drops `trusted-` scriptlets from every list its
 publisher does not vouch for (uBlock Origin's own lists and AdGuard's
 lists of full trust are vouched for). Conversion runs on a thread with a
 64 MB stack, since the engine's tries recurse once per character.
@@ -461,9 +476,10 @@ AdGuard's DNS filter (190,000 host rules) and Mobile Ads filter joined the
 defaults for the hosts browser lists miss (OEM telemetry, app ad networks;
 see [Measured](#measured)). The DNS filter alone is past the limit, so its
 `hosts` group comes last and drops every plain `||host^` rule another group
-already blocks outright (`HostPruning`): 74,000 go, 117,405 rules stay. A
-host that any exception in the other group names stays, since the converter
-drops a rule its own input excepts. The build prunes against the other
+already blocks outright (`HostPruning`). With AdGuard Tracking Protection
+on, 158,000 go and about 34,000 rules stay (117,405 before it). A host that
+any exception in the other group names stays, since that exception may leave
+it unblocked for some loads there. The build prunes against the other
 lists with their includes, the TV against its cached list text, which only
 changes how many duplicates go.
 
@@ -516,6 +532,14 @@ memory footprint went from 9 to 16 MB during the cold compile and from 9 to
 content processes' memory was not measured: `devicectl` reports no memory
 and `xctrace` did not attach to the TV.
 
+With the six groups of 2026-11-07 (354,116 rules), a cold start compiled
+ads in 9.9 s, privacy 3.8 s, privacy-2 7.2 s, badware 0.8 s, annoyances
+4.1 s and hosts 1.7 s: 27.5 s in all, 28 s from launch to "Block lists
+ready" (four groups took 19.7 s before). The footprint went from 16 to
+26 MB during the compiles and to 41 MB once the advanced-rules engine was
+built (26,896 rules, 4.8 s). The next launch found all six by name within
+the launch second, at 17 MB, and loaded the advanced rules in 0.1 s.
+
 The compiled lists live in a store at `Library/Caches/ContentRuleLists`
 (`storeWithURL:`), not in WebKit's default store. On the Apple TV the
 default store fails every compile with `WKErrorDomain` 6, "Unspecified
@@ -532,7 +556,7 @@ Settings says so.
 Settings > Ad Blocking has the global switch, the compiled groups with
 their rule counts and this TV's compile times, and a switch for every list
 in uBlock Origin's `assets.json` and AdGuard's Safari `filters.json`,
-grouped by kind (`BlocklistCatalog`). The owner's nine lists are on by
+grouped by kind (`BlocklistCatalog`). The owner's fifteen lists are on by
 default and exist even without a catalog. A list both catalogs name appears
 once: uBlock's copy of an AdGuard list gives way to AdGuard's Safari build,
 and the same address in both catalogs keeps uBlock's entry. The app bundles
@@ -658,8 +682,19 @@ iPhone:
 | Stage 1 lists | 88 of 132, 67% | 87 | 1 | 0 |
 | With the advanced rules | 88 of 132, 67% | 87 | 1 | 0 |
 | With AdGuard DNS and Mobile Ads | 117 of 132, 89% | 116 | 1 | 0 |
+| With AdGuard Base, Tracking Protection, Social Media and `Badfilter` | 132 of 132, 100% | 128 | 2 | 2 |
 
-By category, with the host lists: Ads 20/20, Analytics 29/30, Error
+The last row is AdGuard Base's rules for the test page at work: its
+`*$third-party,domain=adblock.turtlecute.org` blocks every host the test
+fetches, as on the iPhone. Without that rule, the host rules would still
+miss the eight hosts below that are in none of the lists, and
+`ads.tiktok.com` has no host rule left, since uBlock Unbreak unblocks it on
+purpose (uAssets #13655, TikTok's advertiser site). `ads.pinterest.com` and `analytics.google.com` are blocked
+again as third parties: Unbreak replaces their block with a `$3p` one,
+which the converter used to cancel together with the original (see
+[`BUGS.md`](BUGS.md)).
+
+By category, with the host lists (the row before): Ads 20/20, Analytics 29/30, Error
 Trackers 6/6, Social 14/19, Mix 13/19, OEMs 34/34 (before: 18, 29, 6, 11,
 7, 16). The host test fetches `https://<host>/fakepage.html` from the page
 (a third-party `fetch`), so any rule for the host blocks it; resource types
@@ -668,13 +703,14 @@ lists (`ads-api`, `ads-sg` and `business-api.tiktok.com`, `udcm`,
 `log.fc` and `gemini.yahoo.com`, `adtech.yahooinc.com`,
 `metrika.yandex.ru`, `appmetrica.yandex.ru` itself), Peter Lowe lists
 `ads.tiktok.com` and `ads.pinterest.com` but the converted privacy group
-does not block them (not traced further), and uBlock Unbreak cancels the
-lists' `analytics.google.com` rule with `$badfilter` on purpose. The
+did not block them (traced later to uBlock Unbreak's `$badfilter` rules,
+[`BUGS.md`](BUGS.md)), and Unbreak cancels the lists'
+`analytics.google.com` rule on purpose. The
 cosmetic and script checks look for rules written for the test page itself:
 AdGuard Base has them (`adblock.turtlecute.org##.test_block div[id$="_test"]`,
 `||adblock.turtlecute.org/js/*ad`, and `*$third-party,domain=adblock.turtlecute.org`,
-which blocks every host the test tries), none of our lists does, so most of
-the gap to the iPhone's 98% is that one list's rules for the test.
+which blocks every host the test tries), none of our lists did then, so most
+of the gap to the iPhone's 98% was that one list's rules for the test.
 
 d3ward's tester (`d3ward.github.io/toolz/adblock`) is archived: the page
 says so and runs no test.

@@ -15,9 +15,7 @@ public enum HostPruning {
 
     /// The hosts that `text` blocks outright: those of its plain `||host^` rules (no options, no
     /// wildcard, no path), lowercased, minus any host an exception names (`@@||host^` with or
-    /// without options). The converter drops a rule its own input excepts, even for one
-    /// resource type, so such a host may end up unblocked in that group (EasyList's
-    /// `@@||ads.tiktok.com^$popup` did that to Peter Lowe's `||ads.tiktok.com^`).
+    /// without options), which may leave that host unblocked for some loads in that group.
     public static func coveredHosts(in text: String) -> Set<String> {
         var hosts: Set<String> = []
         var excepted: Set<String> = []

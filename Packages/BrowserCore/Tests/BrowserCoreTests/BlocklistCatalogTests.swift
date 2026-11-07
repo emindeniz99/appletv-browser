@@ -41,10 +41,10 @@ import Testing
         ] }
         """.utf8)
 
-    @Test("Without catalogs the eleven defaults are there, on, at the owner's addresses")
+    @Test("Without catalogs the fifteen defaults are there, on, at the owner's addresses")
     func defaultsAlone() {
         let lists = BlocklistCatalog.lists(uBlock: nil, adGuard: Data("not json".utf8))
-        #expect(lists.count == 11)
+        #expect(lists.count == 15)
         #expect(lists.allSatisfy { $0.isDefault })
         let easyList = lists.first { $0.id == "easylist" }
         #expect(easyList?.url.absoluteString == "https://easylist.to/easylist/easylist.txt")
@@ -52,6 +52,13 @@ import Testing
         #expect(lists.filter(\.isExceptionList).map(\.id) == ["ublock-unbreak"])
         // The DNS filter's hosts go in a group of their own, pruned against the others.
         #expect(lists.filter { $0.group == HostPruning.group }.map(\.id) == ["adguard-15"])
+        // AdGuard's Base, Tracking Protection and Social Media filters, as its Safari app builds them.
+        for id in ["adguard-2", "adguard-3", "adguard-4"] {
+            let number = id.dropFirst("adguard-".count)
+            #expect(
+                lists.first { $0.id == id }?.url.absoluteString
+                    == "https://filters.adtidy.org/extension/safari/filters/\(number)_optimized.txt")
+        }
     }
 
     @Test("Each list appears once: AdGuard's Safari build beats uBlock's copy, the defaults beat both")
