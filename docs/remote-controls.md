@@ -20,6 +20,8 @@ File names in the cells are short:
 | Site | `Browser/UI/SiteSettingsView.swift` |
 | Prompt | `Browser/UI/PageEntryViewController.swift` |
 | Phone | `Browser/Remote/PhoneRemote.swift` |
+| PScreen | `Browser/Remote/PhoneScreen.swift` |
+| PPage | `Browser/Remote/PhonePage.swift` |
 
 ## Contexts
 
@@ -97,8 +99,23 @@ row 16); then neither the menu nor the double press happens.
   `tvRemoteFourColors` buttons of other remotes are free.
 - **Phone remote**: pointer moves, scrolls, clicks and double clicks, an
   address to open, text to type, tabs, favourites, and play, pause, skip and
-  seek for the page's video or the native player (Phone:210 to Phone:253,
-  Phone:321, Phone:436). See [`remote.md`](remote.md).
+  seek for the page's video or the native player (Phone:227 to Phone:286,
+  Phone:395, Phone:513); the page's zoom and This Site's choices in the Page
+  tab (PPage:55 to PPage:120); and the buttons and the screen list below.
+  See [`remote.md`](remote.md).
+
+### The phone's buttons
+
+The phone has no arrows: on screens without the pointer it lists the
+screen's controls instead, and a tap presses one (PScreen:136).
+
+| Phone input | Page (any mode) | Menu | Start page | Tabs grid | Panels | Search | Native player |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **Back** | As the remote's Back up to the tab's first page (stops the picker, puts an enlarged video back, Cursor mode, drop, go back), then nothing: never closes the tab or leaves the app (BVC:947, Phone:297) | Closes the menu (PScreen:181) | Back to the tab's page if it has one, else nothing | Closes it | One level: an alert's Cancel, a pushed page, else the panel through its own dismiss (PScreen:181) | Closes it | Closes the player |
+| **Menu** | Opens the menu (Play/Pause without the double-press wait) | Closes the menu | Opens the menu | Nothing | Nothing | Nothing | Nothing |
+| **Home** | Home page or start page, as the menu's Home | Closes the menu, then Home | Home | Closes it, then Home | Closes it, then Home | Closes it, then Home | Refused (`busy`) |
+| **Select** | As the remote's Select press (BVC:739) | Activates the focused button (PScreen:166) | Activates the focused item | Opens the focused tab | Activates the focused row | A focused result row (unverified); the keyboard's keys are not listed, so with focus there it answers `nothing-focused`: use the Type tab | Activates the player's focused control (unverified); Now Playing drives the player |
+| **List tap** | No list | Presses that button | Presses that item | Opens that tab | Presses that row | Presses that row | No list |
 
 ### Quick search by voice
 
