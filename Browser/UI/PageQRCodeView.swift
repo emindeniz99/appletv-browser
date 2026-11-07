@@ -17,37 +17,42 @@ struct PageQRCodeView: View {
     let isPrivate: Bool
     let dismiss: () -> Void
 
-    /// The side of the code, in points: the largest whole number of points per module that fits
-    /// 600, so nearest-neighbour scaling draws every module as an equal, sharp square.
-    private var moduleSize: CGFloat { max(1, (600 / CGFloat(code.width)).rounded(.down)) }
+    /// Points per module: the largest whole number that keeps the code within 440 points, so
+    /// nearest-neighbour scaling draws every module as an equal, sharp square, and the code and
+    /// its margin stay well inside the screen's height.
+    private var moduleSize: CGFloat { max(1, (440 / CGFloat(code.width)).rounded(.down)) }
 
     var body: some View {
         PanelContainer(title: "Open on Your Phone", dismiss: dismiss) {
             if isPrivate { PrivatePill() }
         } content: {
-            VStack(spacing: 36) {
+            HStack(alignment: .center, spacing: 70) {
                 Image(decorative: code, scale: 1)
                     .interpolation(.none)
                     .resizable()
                     .frame(width: moduleSize * CGFloat(code.width), height: moduleSize * CGFloat(code.height))
-                    // A white margin of three more modules, so the code has the quiet zone a
-                    // camera needs over a dark panel.
+                    // A white margin of three more modules, which with the generator's own makes
+                    // the four-module quiet zone a camera needs over a dark panel.
                     .padding(moduleSize * 3)
                     .background(.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .accessibilityLabel(Text("QR code of \(address)"))
-                Text("Point your phone's camera at the code.")
-                    .font(.system(size: 30, weight: .semibold))
-                Text(address)
-                    .font(.system(size: 26))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(3)
-                    .truncationMode(.middle)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 1400)
-                Button("Done", action: dismiss)
-                    .font(.system(size: 30, weight: .semibold))
+                VStack(alignment: .leading, spacing: 30) {
+                    Text("Point your phone's camera at the code.")
+                        .font(.system(size: 34, weight: .semibold))
+                    Text(address)
+                        .font(.system(size: 28))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(4)
+                        .truncationMode(.middle)
+                    Button("Done", action: dismiss)
+                        .font(.system(size: 30, weight: .semibold))
+                }
+                .frame(maxWidth: 900, alignment: .leading)
             }
             .frame(maxWidth: .infinity)
+            .padding(.top, 20)
+            // Keeps the title at the top of the panel, as in the other panels.
+            Spacer()
         }
     }
 }
