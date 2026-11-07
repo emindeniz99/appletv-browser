@@ -1,0 +1,117 @@
+import BrowserRemote
+import Foundation
+import Testing
+
+@Suite struct RemoteScreenTests {
+    typealias Element = AgentSnapshot.Element
+
+    /// One row per element: `y` steps of 10 are 100 points apart.
+    static func frame(_ y: Double) -> AgentSnapshot.Frame { .init(x: 10, y: y * 10, width: 100, height: 50) }
+
+    /// The menu over a normal tab while a private tab ("Secret plans" on private.example) is open
+    /// too: the menu's thumbnails show it.
+    let menu = AgentSnapshot(
+        screens: ["BrowserViewController", "BrowserMenuView"], page: nil,
+        elements: [
+            Element(label: "News of the day", traits: [.staticText], frame: frame(0)),
+            Element(identifier: "menu.address", label: "news.example/today", traits: [.button], frame: Self.frame(10)),
+            Element(label: "TABS", traits: [.header, .staticText], frame: frame(20)),
+            Element(identifier: "menu.tab.0", label: "News of the day", traits: [.button], frame: frame(30)),
+            Element(identifier: "menu.tab.1", label: "Secret plans", traits: [.button], frame: frame(40)),
+            Element(label: "GO", traits: [.header, .staticText], frame: frame(50)),
+            Element(
+                identifier: "menu.back", label: "Back", traits: [.button, .disabled], frame: frame(60), isFocused: true),
+            Element(label: "Untitled thing", traits: [.button], frame: frame(70)),
+            Element(
+                identifier: "menu.find", label: "Find", value: "typed words", traits: [.searchField], frame: frame(80)),
+            Element(
+                identifier: "settings.darkPages", label: "Dark Pages", value: "1", traits: [.toggle], frame: frame(90)),
+        ])
+
+    let privateTab = ["Secret plans", "https://private.example/plans", "private.example"]
+
+    @Test("Controls group under the header above them; plain text stays out; focus and dimming are marked")
+    func groups() {
+        let listing = RemoteScreen.listing(of: menu, hiding: privateTab, privateOnScreen: false)
+        #expect(listing.sections.map(\.title) == [nil, "TABS", "GO"])
+        #expect(listing.sections[0].controls.map(\.label) == ["news.example/today"])
+        #expect(listing.sections[1].controls.map(\.label) == ["News of the day"])
+        let go = listing.sections[2].controls
+        #expect(go.map(\.label) == ["Back", "Untitled thing", "Find", "Dark Pages"])
+        #expect(go[0].focused == true && go[0].disabled == true && go[1].focused == nil)
+        #expect(go[3].kind == .toggle && go[3].value == "1")
+        // A press names a control by its place in the list; that place maps back to the element.
+        #expect(listing.elements == [1, 3, 6, 7, 8, 9])
+    }
+
+    @Test("A private tab's title, address or site never reaches the phone, on any screen")
+    func hidesPrivateTabs() throws {
+        let listing = RemoteScreen.listing(of: menu, hiding: privateTab, privateOnScreen: false)
+        let json = String(decoding: try JSONEncoder().encode(listing.sections), as: UTF8.self)
+        #expect(!json.contains("Secret plans") && !json.contains("private.example"))
+        let byAddress = AgentSnapshot(
+            screens: [], page: nil,
+            elements: [
+                Element(
+                    identifier: "tabs.card", label: "PRIVATE.EXAMPLE, Plans", traits: [.button], frame: Self.frame(0))
+            ])
+        #expect(RemoteScreen.listing(of: byAddress, hiding: privateTab, privateOnScreen: false).sections.isEmpty)
+    }
+
+    @Test("A field's value is never sent: it may hold what was typed")
+    func noFieldValues() throws {
+        let listing = RemoteScreen.listing(of: menu, hiding: [], privateOnScreen: false)
+        let find = listing.sections.flatMap(\.controls).first { $0.label == "Find" }
+        #expect(find?.kind == .field && find?.value == nil)
+        let json = String(decoding: try JSONEncoder().encode(listing.sections), as: UTF8.self)
+        #expect(!json.contains("typed words"))
+    }
+
+    @Test("With a private tab on screen, only the browser's own controls (with an identifier) are listed")
+    func privateOnScreen() {
+        let listing = RemoteScreen.listing(of: menu, hiding: privateTab, privateOnScreen: true)
+        let labels = listing.sections.flatMap(\.controls).map(\.label)
+        #expect(labels == ["news.example/today", "News of the day", "Back", "Find", "Dark Pages"])
+        #expect(!labels.contains("Untitled thing"), "no identifier: it could be anything, a title too")
+        #expect(listing.sections.allSatisfy { $0.title == nil }, "headers have no identifier either")
+    }
+
+    @Test("A one-letter private title hides only a label that is exactly that letter")
+    func shortTitles() {
+        let snapshot = AgentSnapshot(
+            screens: [], page: nil,
+            elements: [
+                Element(label: "Back", traits: [.button], frame: Self.frame(0)),
+                Element(label: "a", traits: [.button], frame: Self.frame(10)),
+            ])
+        let labels = RemoteScreen.listing(of: snapshot, hiding: ["a"], privateOnScreen: false).sections
+            .flatMap(\.controls).map(\.label)
+        #expect(labels == ["Back"])
+    }
+
+    @Test("A header beside a row of taller controls leads that row; rows read top to bottom, left to right")
+    func rows() {
+        // The menu: "TABS" is centred beside 130-point thumbnails, so its top is below theirs.
+        let snapshot = AgentSnapshot(
+            screens: [], page: nil,
+            elements: [
+                Element(label: "Back", traits: [.button], frame: .init(x: 300, y: 0, width: 100, height: 60)),
+                Element(label: "Open", traits: [.button], frame: .init(x: 300, y: 100, width: 200, height: 130)),
+                Element(label: "TABS", traits: [.header], frame: .init(x: 80, y: 150, width: 90, height: 30)),
+                Element(label: "Other", traits: [.button], frame: .init(x: 520, y: 100, width: 200, height: 130)),
+                Element(label: "GO", traits: [.header], frame: .init(x: 80, y: 280, width: 90, height: 30)),
+                Element(label: "Home", traits: [.button], frame: .init(x: 300, y: 270, width: 100, height: 60)),
+            ])
+        let listing = RemoteScreen.listing(of: snapshot, hiding: [], privateOnScreen: false)
+        #expect(listing.sections.map(\.title) == [nil, "TABS", "GO"])
+        #expect(listing.sections.map { $0.controls.map(\.label) } == [["Back"], ["Open", "Other"], ["Home"]])
+        #expect(listing.elements == [0, 1, 3, 5])
+    }
+
+    @Test("The message keeps to short keys and leaves out what is false")
+    func compact() throws {
+        let control = RemoteScreen.Control(label: "Back", kind: .button, focused: true)
+        let json = String(decoding: try JSONEncoder().encode(control), as: UTF8.self)
+        #expect(json.contains("\"l\":\"Back\"") && json.contains("\"f\":true") && !json.contains("\"d\""))
+    }
+}

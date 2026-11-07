@@ -32,7 +32,7 @@ struct PhoneRemoteView: View {
                                 .foregroundStyle(.yellow)
                         }
                         Text(
-                            "Anyone who scans this code can control the browser while the app is open. Private tabs are never shown on the phone."
+                            "Anyone who scans this code can control the browser and read the buttons and lists on its screens while the app is open. Private tabs are never shown on the phone."
                         )
                         .font(.system(size: 24))
                         .foregroundStyle(.secondary)

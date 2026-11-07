@@ -375,8 +375,8 @@ a page's `alert`; the app going to the background and back, on a page and
 on the start page; a tab switch from the menu's thumbnails; This Site's Dark Pages row
 stepped with Right, the menu's Dark button following it, and Reset This
 Site's alert; Down and Up
-through the start page's rows; a double Play/Pause on a page, which switches
-the touch surface and opens no menu. For the menu: Down through its four rows and
+through the start page's rows; a held Select on a page stepping pointer,
+Clicks Only and Scroll mode. For the menu: Down through its four rows and
 back Up to the address bar and the header, and the context slot showing
 Play Video on `/video` (which then opens the player), Send Enter with a
 field active (`/forms?focus=B`), and nothing on `/find`.
@@ -711,9 +711,18 @@ the TV clicks a quadrant (with the click's `detail`), scrolls, or submits
 the field the phone filled. It also checks Now Playing on a 30-second clip
 that ffmpeg renders, and sends the requests an attacker would (wrong Host,
 a GET that acts, a POST, another origin, cross-site, wrong and missing
-token, a replay, a wrong key). It checks that this launch refuses agent
-requests, then relaunches with agent access and checks `ui`, `key` and
-`press` (Reading the screen as text). Node 22 or later.
+token, a replay, a wrong key). Round 2's checks drive the Page tab (zoom,
+two of This Site's choices for the Mac's address, then Reset This Site to
+put them back), the buttons (Back twice on a tab's first page and on a new
+tab's start page must leave the tabs and the app alone; Menu, Select,
+Home) and the screen list (sections, focus, a tap that opens the search
+screen, a stale list refused, no field values). It checks that this launch
+refuses agent requests, then relaunches with agent access, checks `ui`,
+`key` and `press` (Reading the screen as text), and uses them to open a
+private tab on a page with a random title that no state message may
+contain, over the page, the menu or the tab grid; then it closes that tab.
+Node 22 or later. 53 checks; on 2026-11-07 they passed in the simulator
+and on the Apple TV.
 
 ```bash
 # simulator: install the build first
@@ -728,7 +737,9 @@ Things that misled checks on 2026-11-07:
 
 - `xcrun simctl launch --terminate-running-process` left the new instance
   in the background, so its server stopped at once. `simctl terminate` and
-  then `simctl launch` works; the script does that.
+  then `simctl launch` works; the script does that. On the Apple TV,
+  `devicectl process launch --terminate-existing` over the app in front did
+  the same (tvOS 27.2); the script terminates the running copy by pid first.
 - The owner's Default Page Zoom of 200% makes `vw` and `vh` twice as
   large, so the test page divides the zoom back out.
 - Page Margins moves the page on screen, so a target the pointer reaches

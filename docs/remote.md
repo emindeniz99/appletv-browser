@@ -5,9 +5,13 @@ to install. The TV serves a small page; the phone opens it by scanning a QR
 code. A roadmap step under Next; design chosen by the owner on 2026-11-07.
 
 Code: `Packages/BrowserCore/Sources/BrowserRemote` (server, protocol,
-encryption, the panel's files in `Panel/`) and `Browser/Remote/PhoneRemote.swift`
+encryption, the panel's files in `Panel/`, what the phone may see of a
+screen in `RemoteScreen.swift`) and `Browser/Remote/PhoneRemote.swift`
 (turning commands into the browser's own pointer, click and scroll calls);
-`Browser/Remote/AgentInspector.swift` for agent access (below).
+`PhonePage.swift` for the Page tab, `PhoneScreen.swift` for the screen list
+and the remote's buttons on screens without the pointer, and
+`AgentInspector.swift` for agent access (below), which the screen list
+reads the screen with.
 
 ## When the server runs
 
@@ -70,6 +74,11 @@ Phone to TV (`t`):
 | `tab` | `op`: `select`, `close` with `id`; `new` | tab list actions, normal tabs only |
 | `fav` | `id` | opens a favorite in the tab on screen |
 | `media` | `op`: `toggle`, `skip` with `by`, `seek` with `to` | the native player, or else the page's main video |
+| `btn` | `b`: `back`, `menu`, `home`, `select` | the Siri Remote's buttons (below) |
+| `zoom` | `op`: `out`, `in`, `reset` | Zoom Out, Zoom In and the zoom level of the menu's PAGE row |
+| `site` | `key` and `value` (a choice, or null for Default) | one of This Site's choices for the page's site (below) |
+| `site` | `op`: `fit`, `clear`, `reset` | Fit to Width, Clear Site Data, Reset This Site (the panel asks first for the last two) |
+| `ctl` | `id`, `i` | presses control `i` of the listed screen `id` (below) |
 | `k` | | keepalive, every 15 s |
 | `ui` | `all` | agent access only: what is on screen, as text (below) |
 | `press` | `id` or `label`, `index` | agent access only: activates that element |
@@ -80,8 +89,12 @@ tvOS's remote text session (see `testing.md`, Typing from the iPhone
 keyboard).
 
 TV to phone: `state` (the page on screen, the normal tabs, favorites, an
-open prompt, Now Playing), and `notice` with a code when a command could
-not run (`no-prompt`, `tab-gone`, `favorite-gone`, `no-media`, `busy`).
+open prompt, Now Playing, `site` for the Page tab, `screen` for the screen
+list), and `notice` with a code when a command could not run (`no-prompt`,
+`tab-gone`, `favorite-gone`, `no-media`, `busy`, `no-page`, `no-site`,
+`dimmed`, `screen-changed`, `disabled`, `not-pressed`, `nothing-focused`,
+`clear-unsupported`) or, with `warn: false`, when it finished (`cleared`,
+`reset`).
 With agent access, `ui` answers `ui`, `press` and `key`: `text`, and
 `result` or `error`.
 
@@ -95,6 +108,126 @@ sent only when the phone's own estimate would be off by more than a
 second (a pause, a seek, a new rate); the panel moves it on in between.
 The panel reconnects with a jittered backoff from 0.5 s to 10 s; the TV
 closes a socket that has been silent for 45 s.
+
+## The Page tab
+
+The panel's Page tab shows the page on screen: its site, Zoom Out, the zoom
+level (a tap resets it to 100%) and Zoom In, Fit to Width, This Site's
+choices (Request As, Dark Pages, Pointer Mode, Autoplay, Pop-ups,
+JavaScript, Block Ads and Trackers, Answer Cookie Banners, Remove Tracking
+Parameters), Clear Site Data and Reset This Site (owner, 2026-11-07).
+Nothing changes until you pick a choice or press a button; the panel asks
+before Clear Site Data and Reset. There is no pinch zoom: the owner expects
+to pinch by accident while scrolling with two fingers.
+
+The TV reads and writes these through `SiteSettingsModel`, the same model
+This Site's panel binds to, so the phone dims what This Site dims and
+writes what it writes ([`engine.md`](engine.md#this-site)). A change applies
+at once: every tab takes a new agent or Dark Pages, and the page reloads
+for a change that needs a new load (JavaScript and the three switches), as
+This Site does when it closes. Over a private tab the choices are dimmed,
+as in This Site; the phone gets no site name, and no value for a choice it
+cannot change.
+
+## The remote's buttons
+
+Back, Menu, Home and Select sit above the trackpad and the screen list.
+
+- **Back** over a page does what the Siri Remote's does up to the tab's
+  first page: stops Hide an Element, puts an enlarged video back, leaves
+  Scroll or Drag mode, goes back. There it stops. The remote's Back would
+  then close the tab, show the start page and at last let tvOS leave the
+  app; the phone's never leaves the app (owner, 2026-11-07). On the start
+  page it goes back to the page the start page covers, and does nothing on
+  a new tab. On other screens it closes one level: an alert's Cancel, a
+  pushed page (Settings' lists), a panel through its own dismiss (This
+  Site still reloads the page for a change that needs it), else the screen
+  on top. Over the native player it closes the player.
+- **Menu** is Play/Pause: it opens the menu over the page or the start
+  page, and closes the menu again.
+- **Home** loads the home page, or shows the start page, as the menu's
+  Home does; it closes the menu or a panel first.
+- **Select** over a page is the remote's Select (a click at the pointer, or
+  out of Scroll or Drag mode). On other screens it activates the focused
+  control, as VoiceOver does.
+
+Select and Back go through accessibility, not a made-up press. A `UIPress`
+subclass sent to the focused item reached nothing: SwiftUI's focus items
+are not responders (`UIKitFocusableViewResponderItem`), and the press went
+up the hosting view's chain unhandled (simulator, 2026-11-07). VoiceOver's
+escape (`accessibilityPerformEscape`) from the focused control up its
+containers was not taken either, so Back pops a `UINavigationController`,
+presses an alert's cancel action, or calls the dismiss each
+`PanelContainer` registers (`PanelDismissals`).
+
+## The screen list
+
+On a screen without the pointer (the menu, the start page, a panel, the tab
+grid, the search screen, an alert) the Remote tab shows the screen's
+controls instead of the trackpad, and a tap presses one (option A, owner,
+2026-11-07). The TV reads the screen the way agent access does
+(`AgentInspector.capture`) and sends `screen`: an `id` and sections, each
+with the header above it (`SectionHeader` carries the header trait) and
+controls with a label, a value, a kind (`button`, `toggle`, `field`,
+`link`, `adjustable`) and flags for focus, dimmed and selected. Rows read
+top to bottom, each left to right; a header beside a row of taller
+controls (the menu's TABS) leads that row. A tap sends `ctl` with the list's
+`id` and the control's place; a list the TV has replaced since answers
+`screen-changed` and presses nothing. The press is `accessibilityActivate()`
+on the element, as for agent access; focus does not move.
+
+The TV pushes the list; the phone never asks. It reads the screen again
+when focus moves (`UIFocusSystem.didUpdateNotification`), when a remote
+button goes down on the TV (a recognizer on the window notes every press
+and steps aside, since a switch flipped with Select moves no focus), when
+the screen on top changes (checked with the state's half-second tick, an
+identity comparison), and after each phone command, and sends it only when
+it differs. Over a page with nothing on it, and over the native player
+(the phone's Now Playing drives it), there is no list. In the tvOS 27.2
+simulator a read took 1 to 8 ms (the menu's 38 elements about 7 ms; the
+first read of Settings 24 ms).
+
+What a paired phone may see of a screen is decided in `RemoteScreen.listing`
+and tested there:
+
+- only what a press can act on, and headers;
+- never a field's value: a field is listed by its label, or as "Text
+  field";
+- never a private tab's title, address, host or site, on any screen: an
+  element whose label or value contains one is left out (the tab grid and
+  the menu's thumbnails show private tabs while a normal tab is on screen);
+  a title of one or two characters hides only a label that is exactly it;
+- while a private tab is on screen, only the browser's own controls: those
+  with an accessibility identifier, which the app's code sets and a page
+  cannot. Section headers carry the identifier `header` for this. Rows
+  without an identifier (Settings' lists, the start page's favorites, the
+  search screen's suggestions) are not listed then; use a normal tab or the
+  Siri Remote for them.
+
+### The accessibility runtime
+
+SwiftUI makes accessibility elements only while the app's accessibility
+runtime runs (Agent access, below). The app now starts it before the first
+view whenever Settings > Phone Remote is on (or a test secret turns the
+remote on), and, when you turn the remote on later, when the server
+starts; screens made after that list their controls. A screen already on
+screen then (a start page left showing, an open panel) lists nothing until
+it is shown again; UIKit views list either way. Measured on 2026-11-07:
+
+- Start: 113 to 311 ms on the main thread at launch in the simulator; on
+  the Apple TV the diagnostics log said 0 ms (rounded) in four launches.
+- Memory: 48 MB against 44 MB physical footprint at launch in the
+  simulator, the same page, with and without it (`footprint`, two runs
+  each). Not measured on the TV.
+- Reading a screen costs only while a phone is connected (above).
+
+Risk: the start is private API (UIKit's accessibility bundle's principal
+class, then `_accessibilityStartServer`, reached by selector). A tvOS that
+drops or renames it logs "Accessibility runtime not available", and the
+phone's list comes back empty on SwiftUI screens; the trackpad, the
+buttons over a page and the Page tab keep working, and nothing else in the
+app depends on it. App Review would see the selectors; the app is not on
+the App Store.
 
 ## Agent access
 
@@ -124,10 +257,9 @@ content is not in it: WebKit runs in another process.
 
 SwiftUI makes accessibility elements only while the app's accessibility
 runtime runs, which tvOS starts for VoiceOver or a UI test. In agent mode
-the app starts it itself at launch, the way UIKit does when the system
-setting turns on: UIKit's accessibility bundle's principal class, then
-`_accessibilityStartServer`. That is private API, reached by selector and
-only in this mode; it writes no setting. In the tvOS 27.2 simulator with
+(and whenever the phone remote is on, for the screen list) the app starts
+it itself at launch, the way UIKit does when the system setting turns on: UIKit's accessibility bundle's principal class, then
+`_accessibilityStartServer`. That is private API, reached by selector; it writes no setting. In the tvOS 27.2 simulator with
 the system's application accessibility off, the menu listed 0 elements
 without it and 28 with it. A hosting view made before the runtime started
 lists nothing, which is why it starts before the first view.
@@ -192,6 +324,7 @@ on and the app is in front.
 | Floods | 8 connections, 4 WebSockets; 30 requests per address (3 a second refill); 240 messages per socket (120 a second refill); 8 KB headers, 16 KB messages; 10 s to send a request. |
 | A phone that should no longer have access | Forget Paired Phones makes a new secret and closes every socket with 4401; the panel then forgets its copy. |
 | A lost or shared phone | Same as above. The secret on the phone is in that origin's `localStorage`. |
+| A paired phone reading what is on screen | Since round 2 the pairing reads the labels of the controls on screens without the pointer (the screen list) and can press any of them, Settings' too, as the Siri Remote can. It never gets a field's value, a private tab's title, address or site, or, while a private tab is on screen, a control without an identifier (`RemoteScreen.listing`). History and bookmarks show when those panels are open. |
 | Agent requests (`ui`, `press`, `key`) from a paired phone | Refused: they need a launch with `-WBAgentAccess YES` and a test secret, which only a Mac that can launch the app on the TV (a paired Xcode device) can give. The next normal launch ends it. |
 | Someone who learns an agent launch's secret | They can read every label on screen, private tabs included, and press any control, settings too. The secret is made per launch by `wb.mjs`, kept in a mode 0600 file outside the repo, never printed or logged; it travels to the TV as a launch argument over the paired device connection. |
 
