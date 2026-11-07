@@ -61,7 +61,7 @@ launch();
 
 const raw = (port, method, path, headers) => rawRequest(tvHost, port, method, path, headers);
 
-let port = await findPort(tvHost);
+let port = await findPort(tvHost, 20000, token);
 check('the TV serves the panel', !!port, port ? `port ${port}` : 'no answer on 47801-47803');
 if (!port) process.exit(1);
 const origin = `http://${tvHost}:${port}`;
@@ -281,7 +281,7 @@ check('a message under a wrong key closes the socket', phone.closed === 1008, `c
 // Agent access (wb.mjs): the same secret, relaunched with -WBAgentAccess YES.
 launch(['-WBAgentAccess', 'YES']);
 await sleep(1000);
-port = await findPort(tvHost);
+port = await findPort(tvHost, 20000, token);
 const agent = new Phone();
 await agent.open();
 async function ask(message) {
@@ -304,6 +304,11 @@ reply = await ask({ t: 'key', key: 'menu' });
 check('key menu closes the panel', /^screen: BrowserViewController\n/.test(reply.text), reply.text.split('\n')[0]);
 agent.close();
 
+// The simulators share the Mac's loopback and the remote has only three ports: a test app left
+// running holds one of them for every other simulator.
+if (args.sim) {
+  try { execFileSync('xcrun', ['simctl', 'terminate', args.sim, bundle], { stdio: 'ignore' }); } catch {}
+}
 pageServer.close();
 const failed = results.filter((result) => !result.ok);
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`);

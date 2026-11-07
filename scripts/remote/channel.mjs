@@ -36,16 +36,31 @@ export function raw(host, port, method, path, headers) {
   });
 }
 
-/** The first port where the TV serves the panel, trying for `ms`; null when none answers. */
-export async function findPort(host, ms = 20000) {
+/** The first port where the TV serves the panel, trying for `ms`; null when none answers. With a
+ *  `token`, only a port whose WebSocket accepts it: simulators share the Mac's loopback, so
+ *  another simulator's app can hold 47801 while the one under test serves 47802. */
+export async function findPort(host, ms = 20000, token = null) {
   for (let waited = 0; waited <= ms; waited += 500) {
     for (const port of ports) {
       const response = await raw(host, port, 'GET', '/', { Host: `${host}:${port}` });
-      if (response.status === 200 && response.body.includes('nacl.js')) return port;
+      if (response.status === 200 && response.body.includes('nacl.js') && (!token || await accepts(host, port, token))) {
+        return port;
+      }
     }
     await sleep(500);
   }
   return null;
+}
+
+/** Whether the WebSocket on `port` opens with `token`. */
+function accepts(host, port, token) {
+  return new Promise((resolve) => {
+    const ws = new WebSocket(`ws://${host}:${port}/ws`, ['tvremote.v1', `tvremote.token.${token}`]);
+    const done = (ok) => { clearTimeout(timer); ws.onopen = ws.onclose = ws.onerror = null; ws.close(); resolve(ok); };
+    const timer = setTimeout(() => done(false), 3000);
+    ws.onopen = () => done(true);
+    ws.onclose = ws.onerror = () => done(false);
+  });
 }
 
 /** One paired WebSocket: opens, says hello, seals what it sends and opens what it receives. */
