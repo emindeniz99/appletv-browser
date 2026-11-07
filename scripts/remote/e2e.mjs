@@ -119,11 +119,14 @@ class Phone extends Channel {
 
 // A test page from this Mac: four quadrants that name themselves in the title when clicked (with
 // the click's detail), a field whose submitted value goes to the title, and a tall body that
-// reports its scroll position.
+// reports its scroll position. The field fills its quadrant: the page's place on screen depends
+// on Settings > Page Margins, and a smaller field, placed for the Safe Area margins, ended up
+// above the click once pages filled the screen.
 const page = `<!doctype html><html><head><meta charset="utf-8"><title>ready</title>
 <style>body{margin:0;height:400vh} div,form{position:fixed;width:50vw;height:50vh}
 #a{left:0;top:0;background:#335} #b{left:50vw;top:0;background:#353} #c{left:0;top:50vh;background:#533}
-input{font-size:40px;width:80%;margin:10%}</style></head><body>
+input{font-size:40px;position:absolute;left:0;top:0;width:100%;height:100%;margin:0;box-sizing:border-box}
+</style></head><body>
 <div id="a" onclick="document.title='A '+event.detail"></div>
 <div id="b" onclick="document.title='B '+event.detail"></div>
 <form id="c" onsubmit="event.preventDefault();document.title='typed '+document.getElementById('f').value">
