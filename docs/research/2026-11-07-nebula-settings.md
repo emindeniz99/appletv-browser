@@ -223,7 +223,7 @@ its always-on LAN server.
   flaw).
 - Four more colours, and the icon following the theme.
 
-Everywhere else, ours does more: per-site settings, five user agents
+Everywhere else, ours does more: per-site settings, four user agents
 without a data wipe, Fit to Width, Reading, content blocking, cookie
 banners, userscripts and extensions, private tabs, a paired and encrypted
 phone remote, Safe Area margins, and tuned pointer input.
