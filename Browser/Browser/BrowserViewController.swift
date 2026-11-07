@@ -76,6 +76,8 @@ final class BrowserViewController: UIViewController {
     private var lastTouchTimestamp: TimeInterval = 0
     private var lastMoveTime: CFTimeInterval = 0
     private var isTouching = false
+    /// The touch surface's pointer curve: precision zone, soft boost, dead zone at touch-down.
+    private var touchPointer = TouchPointer()
     private var scrollVelocity: CGPoint = .zero
     private var displayLink: CADisplayLink?
     private var hoverNeedsCheck = false
@@ -618,6 +620,7 @@ final class BrowserViewController: UIViewController {
             return
         }
         isTouching = true
+        touchPointer.begin()
         lastTouchPoint = touch.location(in: view)
         lastTouchTimestamp = touch.timestamp
         scrollVelocity = .zero
@@ -643,10 +646,9 @@ final class BrowserViewController: UIViewController {
 
         switch mode {
         case .cursor:
-            let speed = hypot(delta.x, delta.y) / dt
-            let acceleration = 1 + min(1.6, speed / 2600)
-            let factor = settings.cursorSpeed * acceleration
-            moveCursor(by: CGPoint(x: delta.x * factor, y: delta.y * factor))
+            let move = touchPointer.move(
+                dx: Double(delta.x), dy: Double(delta.y), dt: dt, multiplier: settings.cursorSpeed)
+            if move != .zero { moveCursor(by: CGPoint(x: move.dx, y: move.dy)) }
         case .scroll:
             let factor = settings.scrollSpeed * 1.6
             let scrollDelta = CGPoint(x: delta.x * factor, y: delta.y * factor)
