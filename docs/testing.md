@@ -229,7 +229,8 @@ was lost after Home in the menu, the covered surface still held it
 ([`engine.md`](engine.md#focus)).
 
 The transitions: menu to Home; the search screen and back; a new tab;
-Close Tab in the menu; the tab overview and Close All; Settings, a list and
+Close Tab in the menu; the tab overview and Close All; Play/Pause closing
+a tab card (focus stays on a card); Settings, a list and
 back twice; the native player opening and closing; Reader on and off; Find;
 a page's `alert`; the app going to the background and back, on a page and
 on the start page; a tab switch from the menu's thumbnails; Down and Up

@@ -68,3 +68,14 @@ xcrun simctl openurl <sim-udid> "appletvbrowser://open?url=http%3A%2F%2F127.0.0.
 | 19 | `/storage` (writes localStorage and IndexedDB on the first visit, `?reset=1` starts over) | Visit, kill the app (`devicectl ... --terminate-existing`), visit again | Both lines show the first visit's time, and the server log shows it in `/beacon?storage=1&ls=...&idb=...`. |
 
 `/login?user=<name>` signs in with one request, for scripted checks.
+
+The Polish step's pages (serve them with `--port 8300` when 8000 is taken):
+
+| # | Page | Check | Expect |
+| --- | --- | --- | --- |
+| 20 | `/cookie-banner` (a consent pop-up no autoconsent rule knows, with Accept all and Reject all) | Load it with Answer Cookie Banners on; then turn it off for the site under This Site and reload | On: the log shows `/beacon?consent=reject` within a second or two, the pop-up goes, and the diagnostics log reads "Cookie banner on …: HEURISTIC-REJECT rejected". Off: the pop-up stays and nothing is clicked. |
+| 21 | `/tracking-links` (one link with `utm_source`, `utm_medium` and `fbclid`, one through `google.com/url?q=`) | Click each link | The server log shows `GET /find?id=5` and `GET /find?via=google`, without the trackers. The same addresses opened by deep link or typed load clean too. |
+| 22 | `127.0.0.1.nip.io:8300/find` typed without a scheme in the simulator (nip.io resolves to that IP; the server speaks no TLS). The TV's network drops nip.io answers for private addresses | Type it in the address bar | The page loads over http with "… has no secure connection. Opened over HTTP." The diagnostics log reads "HTTPS failed on … opened over http". |
+| 23 | `/video?report=1`, played in the native player for 15 s, closed, then Home | Look at the start page, then choose the Continue Watching tile | The row shows "Video with subtitles", 127.0.0.1's icon, a third of a progress bar and "1 min left"; choosing it opens the page and the native player starts at about 15 s with Start Over offered. |
+| 24 | `/audio?autoplay=1` (an `<audio>` element playing the test tone, reporting every 2 s; without `autoplay=1` a Play button starts it) | Open Control Center (hold the TV button), then press Home | Control Center shows "Audio page" from the Mac's address with the elapsed time; its pause and play reach the page. The `/beacon?audio=playing&hidden=…` lines show whether the audio went on in the background. |
+| 25 | `/video` playing in the page (not the native player) | Leave it 15 minutes past the screen saver delay; then pause it | The screen saver does not start while it plays, and does once it is paused. |

@@ -102,6 +102,9 @@ struct SettingsView: View {
                     Toggle("Open Pop-ups in New Tabs", isOn: $settings.openPopupsInNewTab)
                     Toggle("Restore Tabs on Launch", isOn: $settings.restoreTabs)
                     ChoiceRow(
+                        "Page Margins", selection: $settings.pageMargins,
+                        choices: PageMargins.allCases.map { ($0.localizedName, $0) })
+                    ChoiceRow(
                         "Default Page Zoom", selection: $settings.defaultZoom,
                         choices: zooms.map { (String(localized: "\(Int(($0 * 100).rounded()))%"), $0) })
                 }
@@ -112,6 +115,9 @@ struct SettingsView: View {
                     ChoiceRow(
                         "Arrow Buttons", selection: $settings.arrowButtons,
                         choices: ArrowButtons.allCases.map { ($0.localizedName, $0) })
+                    ChoiceRow(
+                        "Touch Surface", selection: $settings.touchSurface,
+                        choices: TouchSurface.allCases.map { ($0.localizedName, $0) })
                     Toggle("Scroll at Screen Edges", isOn: $settings.edgeScrolling)
                     Toggle("Snap to Links", isOn: $settings.snapToLinks)
                     ChoiceRow(

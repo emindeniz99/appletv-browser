@@ -44,11 +44,15 @@ final class BrowserSettings {
     /// What switches between Cursor, Scroll and Drag mode.
     var modeSwitch: ModeSwitch { didSet { defaults.set(modeSwitch.rawValue, forKey: Keys.modeSwitch) } }
     var arrowButtons: ArrowButtons { didSet { defaults.set(arrowButtons.rawValue, forKey: Keys.arrowButtons) } }
+    /// Whether a swipe on the touch surface moves the pointer, or the surface only clicks.
+    var touchSurface: TouchSurface { didSet { defaults.set(touchSurface.rawValue, forKey: Keys.touchSurface) } }
     var defaultZoom: Double { didSet { defaults.set(defaultZoom, forKey: Keys.defaultZoom) } }
     var showHints: Bool { didSet { defaults.set(showHints, forKey: Keys.showHints) } }
     var darkPages: Bool { didSet { defaults.set(darkPages, forKey: Keys.darkPages) } }
     /// The phone remote's server runs only while this is on and the app is in front (PhoneRemote).
     var phoneRemote: Bool { didSet { defaults.set(phoneRemote, forKey: Keys.phoneRemote) } }
+    /// Whether pages reach the screen's edges or stop at the TV's safe area.
+    var pageMargins: PageMargins { didSet { defaults.set(pageMargins.rawValue, forKey: Keys.pageMargins) } }
     /// Answer Cookie Banners: autoconsent rejects consent pop-ups (`CookieBanners`), from the
     /// next page on. A site can be switched off on its own.
     var answerCookieBanners: Bool {
@@ -78,6 +82,7 @@ final class BrowserSettings {
         static let scrollSpeed = "settings.scrollSpeed"
         static let edgeScrolling = "settings.edgeScrolling"
         static let arrowButtons = "settings.arrowButtons"
+        static let touchSurface = "settings.touchSurface"
         static let snapToLinks = "settings.snapToLinks"
         static let modeSwitch = "settings.modeSwitch"
         static let defaultZoom = "settings.defaultZoom"
@@ -85,6 +90,7 @@ final class BrowserSettings {
         static let darkPages = "settings.darkPages"
         static let phoneRemote = "settings.phoneRemote"
         static let answerCookieBanners = "settings.answerCookieBanners"
+        static let pageMargins = "settings.pageMargins"
         /// The iCloud bookmark sync switch, which is gone; deleted at launch.
         static let removedICloudSync = "settings.iCloudSync"
         static let siteZooms = "settings.siteZoomList"
@@ -107,6 +113,7 @@ final class BrowserSettings {
             Keys.scrollSpeed: 1.6,
             Keys.edgeScrolling: true,
             Keys.arrowButtons: ArrowButtons.movePointer.rawValue,
+            Keys.touchSurface: TouchSurface.movePointer.rawValue,
             Keys.snapToLinks: true,
             Keys.modeSwitch: ModeSwitch.clickAndHold.rawValue,
             Keys.defaultZoom: 1.0,
@@ -114,6 +121,7 @@ final class BrowserSettings {
             Keys.darkPages: false,
             Keys.phoneRemote: false,
             Keys.answerCookieBanners: true,
+            Keys.pageMargins: PageMargins.fullScreen.rawValue,
         ])
         searchEngine = SearchEngine(rawValue: defaults.string(forKey: Keys.searchEngine) ?? "") ?? .default
         userAgentMode = UserAgentMode(rawValue: defaults.string(forKey: Keys.userAgent) ?? "") ?? .desktop
@@ -131,11 +139,13 @@ final class BrowserSettings {
         snapToLinks = defaults.bool(forKey: Keys.snapToLinks)
         modeSwitch = ModeSwitch(rawValue: defaults.string(forKey: Keys.modeSwitch) ?? "") ?? .clickAndHold
         arrowButtons = ArrowButtons(rawValue: defaults.string(forKey: Keys.arrowButtons) ?? "") ?? .movePointer
+        touchSurface = TouchSurface(rawValue: defaults.string(forKey: Keys.touchSurface) ?? "") ?? .movePointer
         defaultZoom = defaults.double(forKey: Keys.defaultZoom)
         showHints = defaults.bool(forKey: Keys.showHints)
         darkPages = defaults.bool(forKey: Keys.darkPages)
         phoneRemote = defaults.bool(forKey: Keys.phoneRemote)
         answerCookieBanners = defaults.bool(forKey: Keys.answerCookieBanners)
+        pageMargins = PageMargins(rawValue: defaults.string(forKey: Keys.pageMargins) ?? "") ?? .fullScreen
         defaults.removeObject(forKey: Keys.removedICloudSync)
         if let data = defaults.data(forKey: Keys.siteZooms),
             let stored = try? JSONDecoder().decode(SiteZooms.self, from: data)
@@ -185,6 +195,38 @@ enum ArrowButtons: String, CaseIterable {
         switch self {
         case .movePointer: String(localized: "Move Pointer", comment: "Arrow Buttons setting")
         case .scrollPage: String(localized: "Scroll Page", comment: "Arrow Buttons setting")
+        }
+    }
+}
+
+/// What a swipe on the Siri Remote's touch surface does in Cursor and Drag mode. Scroll mode
+/// scrolls with it either way.
+enum TouchSurface: String, CaseIterable {
+    /// A swipe moves the pointer.
+    case movePointer
+    /// The surface never moves the pointer: the clickpad still clicks and holds, and the arrows
+    /// move the pointer. For a thumb that brushes the surface while pressing the edges.
+    case clicksOnly
+
+    var localizedName: String {
+        switch self {
+        case .movePointer: String(localized: "Move Pointer", comment: "Touch Surface setting")
+        case .clicksOnly: String(localized: "Clicks Only", comment: "Touch Surface setting")
+        }
+    }
+}
+
+/// Where a page ends: at the screen's edges, or at the TV's safe area.
+enum PageMargins: String, CaseIterable {
+    /// The page fills the whole screen.
+    case fullScreen
+    /// The page stops at the safe area, for a TV that overscans and would cut its edges off.
+    case safeArea
+
+    var localizedName: String {
+        switch self {
+        case .fullScreen: String(localized: "Full Screen", comment: "Page Margins setting")
+        case .safeArea: String(localized: "Safe Area", comment: "Page Margins setting")
         }
     }
 }
