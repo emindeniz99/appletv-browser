@@ -86,7 +86,8 @@ xcrun devicectl device process launch --device <udid> --terminate-existing \
   --payload-url "appletvbrowser://open?url=http%3A%2F%2F<mac-lan-ip>%3A8000%2Fsignin" \
   local.appletvbrowser
 
-# screenshot (comes out at the TV's output resolution)
+# screenshot (on a 3440 x 1440 ultrawide it comes out cropped at the right
+# and bottom while the monitor shows everything; XCUIScreen crops the same)
 xcrun devicectl device capture screenshot --device <udid> --destination tv.png
 
 # the diagnostics log

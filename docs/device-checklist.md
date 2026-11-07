@@ -130,10 +130,10 @@ Record the tvOS build (Settings > General > About) with every result.
 First run on 2026-11-07: Apple TV 4K (2nd generation), tvOS 27.2
 (24K122), on a 3440 x 1440 display. Presses came from the `RemotePresses`
 harness and touch from `scripts/touch/atv.py` ([`testing.md`](testing.md)),
-not a person. The display reports 3440 x 1440; tvOS draws its 16:9 picture
-cropped on it, the system's own TV app as much as WB, so content near the
-right edge (Settings values, the menu row) is cut off on this display
-only.
+not a person. The display is a 3440 x 1440 ultrawide monitor. On it the
+whole picture shows correctly (the owner checked), but screenshots from the
+TV (`devicectl` and `XCUIScreen` alike) come out cropped at the right and
+bottom, so an edge missing from a screenshot is not a layout bug.
 
 | # | Result | What was seen |
 | --- | --- | --- |
