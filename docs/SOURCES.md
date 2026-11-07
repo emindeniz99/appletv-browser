@@ -35,3 +35,33 @@ something from it.
 | [roto31/TV-Safari](https://github.com/roto31/TV-Safari) | MIT | A file manager with a browser shell and no web engine; jailbreak-style helpers | Nothing. |
 | [bilipp/Lume](https://github.com/bilipp/Lume), [l984-451/Rivulet](https://github.com/l984-451/Rivulet) | AGPL-3.0; PolyForm Noncommercial | Video players (IPTV; Plex and Jellyfin), not browsers | Nothing for a browser. |
 | [LizardByte/Sunshine](https://github.com/LizardByte/Sunshine), [moonlight-stream/moonlight-ios](https://github.com/moonlight-stream/moonlight-ios) | GPL-3.0 | Game and desktop streaming | A different product: streaming a desktop browser to the TV. |
+
+## Watching for new commits
+
+New commits in these repositories can carry fixes and features worth taking
+(for example tvbro's `2cfd08e`, a pointer hover fix, which we checked and did
+not need). The table records the newest commit on 2026-11-07 and the commit
+we last read through; anything between the two is unread.
+
+| Repository | Branch | Head on 2026-11-07 | Read through |
+| --- | --- | --- | --- |
+| jleybourne/Webby | main | `994fc15` (2026-10-30) | `994fc15` (our base; nothing newer) |
+| alan-maldonado/appletv-nebula-browser | main | `0185dba` (2026-11-03) | `30809e0` |
+| jvanakker/tvOSBrowser | master | `9b90e0e` (2026-03-08) | not read commit by commit |
+| jacknjill1689/appletv-nebula-browser | main | `2f18d59` (2026-10-30) | not read commit by commit |
+| stormychel/AeroTV | master | `be43dfc` (2026-02-04) | not read commit by commit |
+| eugenezimin/AppleTVBrowser | master | `1e4fb82` (2026-10-21) | not read commit by commit |
+| johncapfull/tvbro | jay | `2cfd08e` (2026-05-16) | `2cfd08e` |
+| truefedex/tv-bro (Android TV Bro) | master | `c9b109e` (2026-11-02) | not read; its D-pad pointer is the model for ours |
+| AdguardTeam/SafariConverterLib | master | `1cfdcaf` (2026-10-15) | not read |
+| uBlockOrigin/uAssets | master | `32e4fa4` (2026-11-07) | lists only, no code |
+
+To see what is new since the commit we read through:
+
+```bash
+gh api repos/<owner>/<repo>/compare/<read-through>...<branch> \
+  --jq '.commits[] | .sha[0:7] + " " + .commit.committer.date[0:10] + " " + (.commit.message | split("\n")[0])'
+```
+
+Read each new commit, note what is worth taking, then move "Read through"
+forward. This is a manual step for now; it can become a scheduled job later.
