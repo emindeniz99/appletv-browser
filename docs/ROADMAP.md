@@ -133,8 +133,9 @@ the TV was off for every step.
     a field id with a quote no longer breaks its label lookup (`a17c94c`).
 - No tab limit (owner, 2026-11-07): New Tab, a page's window and an
   outside link always open a tab, and none closes by itself. The saved
-  session keeps its 48 KB share with no count, about 200 typical tabs; past
-  that it keeps the selected tab and the most recently opened ones. A memory
+  session keeps the newest 500 tabs, like Safari on iPhone, in a 112 KB
+  share (bookmarks went from 128 to 112 KB to make room); past that it keeps
+  the selected tab and the most recently opened ones. A memory
   warning drops background tabs' thumbnails (`99acee3`).
 
 ## Known limits

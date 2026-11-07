@@ -86,20 +86,21 @@ database, and the reloaded page arrived without a cookie.
 ## UserDefaults budget
 
 `DefaultsBudget` in BrowserCore gives history 160 KB (400 entries, none
-over 2 KB) and the saved tabs 48 KB (none over 4 KB), measured as the app
-encodes them. The tabs have no count limit; a typical tab takes about 200
-bytes, so about 200 fit. The app trims history to its share on every save,
+over 2 KB) and the saved tabs 112 KB (500 tabs, none over 4 KB), measured
+as the app encodes them. Open tabs have no limit; the session keeps the
+newest 500, as many as Safari on iPhone keeps open, and a typical tab takes
+about 200 bytes, so 500 fit. The app trims history to its share on every save,
 dropping the oldest visits first. When the tabs outgrow theirs,
 `DefaultsBudget.trimmedSession` keeps the selected tab, then the tabs
 opened most recently, and writes them in tab order. Each saved tab carries
 its place in the opening order (`opened`), since tab order cannot tell: a
 page's window and a reopened tab go next to the current tab. A tab whose
-URL alone runs past 4 KB is not restored, even the selected one. Bookmarks get 128 KB (500
+URL alone runs past 4 KB is not restored, even the selected one. Bookmarks get 112 KB (500
 of them, none over 2 KB): past that a new favourite is refused with a
 toast, and nothing the user saved is dropped, not even from a list an
 older build let grow past the share. Per-site zoom gets 16 KB
 (200 sites), kept most recently set first, so a new site pushes out the
-one zoomed longest ago. That leaves about 150 KB for the settings
+one zoomed longest ago. That leaves 100 KB for the settings
 themselves.
 
 The tab session is saved two seconds after the last page change of any

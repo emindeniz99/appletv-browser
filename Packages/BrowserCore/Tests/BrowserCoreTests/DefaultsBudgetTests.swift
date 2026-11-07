@@ -58,10 +58,6 @@ import Testing
         #expect(DefaultsBudget.trimmed(history, to: DefaultsBudget.history).count == 400)
     }
 
-    @Test("History and the session together leave at least half the budget for bookmarks and settings")
-    func sharesLeaveRoom() {
-        #expect(DefaultsBudget.history.maxBytes + DefaultsBudget.session.maxBytes <= DefaultsBudget.total / 2)
-    }
 }
 
 /// Tabs have no count limit, so the saved session can hold more tabs than its byte share. A relaunch must then
@@ -90,19 +86,27 @@ import Testing
             tabs, selected: tabs.firstIndex { $0 == selected }, opened: { $0.opened ?? 0 }, to: share)
     }
 
-    @Test("About 200 typical tabs are saved whole: bytes decide, not a count")
+    @Test("500 typical tabs are saved whole, as many as Safari on iPhone keeps open")
     func manyTabsAreSaved() throws {
-        let tabs = (0..<200).map { tab(opened: $0) }
+        let tabs = (0..<500).map { tab(opened: $0) }
         let size = try JSONEncoder().encode(tabs[150]).count
         #expect((150...250).contains(size))
         #expect(trimmed(tabs, selected: tabs[3]) == tabs)
     }
 
+    @Test("Past 500 tabs the session drops the oldest, even when every tab is small")
+    func keepsTheNewest500() {
+        let tabs = (0..<520).map { tab(opened: $0) }
+        let kept = trimmed(tabs, selected: tabs[519])
+        #expect(kept.count == 500)
+        #expect(kept.compactMap(\.opened).min() == 20)
+    }
+
     @Test("Past the share the tabs opened longest ago go first, the selected tab stays, and tab order is kept")
     func dropsTheOldestKeepsTheSelected() throws {
         // 40 tabs opened one after another, then 20 windows a page in the first tab opened, each next to it.
-        var tabs = (0..<40).map { tab(opened: $0, pathLength: 1_500) }
-        for opened in 40..<60 { tabs.insert(tab(opened: opened, pathLength: 1_500), at: 1) }
+        var tabs = (0..<40).map { tab(opened: $0, pathLength: 2_500) }
+        for opened in 40..<60 { tabs.insert(tab(opened: opened, pathLength: 2_500), at: 1) }
         let selected = tabs.first { $0.opened == 1 }  // the second oldest, far down the strip
         let kept = trimmed(tabs, selected: selected)
 

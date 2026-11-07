@@ -17,11 +17,12 @@ public enum DefaultsBudget {
 
     /// Visited pages, newest first. 400 typical entries take about 150 KB.
     public static let history = Share(maxItems: 400, maxBytes: 160 * 1024, maxItemBytes: 2 * 1024)
-    /// Saved tabs, in tab order. Tabs have no count limit, so bytes decide: a typical tab takes
-    /// about 200 bytes, so about 200 fit (`trimmedSession`).
-    public static let session = Share(maxItems: .max, maxBytes: 48 * 1024, maxItemBytes: 4 * 1024)
+    /// Saved tabs, in tab order. Open tabs have no limit; the session keeps the newest 500, as
+    /// many as Safari on iPhone keeps open. A typical tab takes about 200 bytes, so 500 fit in
+    /// the 112 KB share; past it the oldest go first (`trimmedSession`).
+    public static let session = Share(maxItems: 500, maxBytes: 112 * 1024, maxItemBytes: 4 * 1024)
     /// Bookmarks, newest first. 500 with typical titles and URLs take about 100 KB.
-    public static let bookmarks = Share(maxItems: 500, maxBytes: 128 * 1024, maxItemBytes: 2 * 1024)
+    public static let bookmarks = Share(maxItems: 500, maxBytes: 112 * 1024, maxItemBytes: 2 * 1024)
     /// Per-site zoom, most recently set first. A host name is at most 253 characters.
     public static let siteZooms = Share(maxItems: 200, maxBytes: 16 * 1024, maxItemBytes: 320)
 
