@@ -46,7 +46,7 @@ we last read through; anything between the two is unread.
 | Repository | Branch | Head on 2026-11-07 | Read through |
 | --- | --- | --- | --- |
 | jleybourne/Webby | main | `994fc15` (2026-10-30) | `994fc15` (our base; nothing newer) |
-| alan-maldonado/appletv-nebula-browser | main | `0185dba` (2026-11-03) | `30809e0` |
+| alan-maldonado/appletv-nebula-browser | main | `0185dba` (2026-11-03) | `0185dba` (full review 2026-11-07; file headers cite `30809e0`, our local fork's commit that already contained it) |
 | jvanakker/tvOSBrowser | master | `9b90e0e` (2026-03-08) | not read commit by commit |
 | jacknjill1689/appletv-nebula-browser | main | `2f18d59` (2026-10-30) | not read commit by commit |
 | stormychel/AeroTV | master | `be43dfc` (2026-02-04) | not read commit by commit |
