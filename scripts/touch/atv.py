@@ -8,6 +8,7 @@ pointer moves and swipe scrubbing go through this. See docs/testing.md for the s
     atv.py click                                  click the touch surface
     atv.py steps "swipe:450:500:540:500:300,wait:0.5,click"
     atv.py steps "key:play_pause,wait:1,key:down,key:select:hold"
+    atv.py steps "click,wait:1,text:hello"        type into the text field the keyboard shows
 
 Environment:
     WB_ATV_IP        the Apple TV's LAN address (required)
@@ -90,6 +91,9 @@ async def run(loop, storage, steps):
                 else:
                     hold = len(args) > 1 and args[1] == "hold"
                     await press(action=InputAction.Hold if hold else InputAction.SingleTap)
+            elif name == "text":
+                # Replaces the text of the focused text field (the system keyboard must show).
+                await atv.keyboard.text_set(step.split(":", 1)[1])
             elif name == "wait":
                 await asyncio.sleep(float(args[0]))
             else:
