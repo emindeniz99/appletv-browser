@@ -55,7 +55,10 @@ default store to the Keychain:
 - At most 256 KB. Past that the cookies that expire soonest are left out;
   a cookie over 8 KB is never copied. Session cookies are never copied.
 - Written 5 seconds after the last page load of a normal tab and when the
-  app goes to the background, and only when the cookies changed.
+  app goes to the background, and only when the cookies changed. Nothing
+  is written until the launch restore has finished (`CookieBackupGate`):
+  a restore cut short would otherwise have its partial set overwrite the
+  whole copy. A backup asked for meanwhile runs once the restore is done.
 - At launch, before the first page loads, every backed-up cookie that
   WebKit's store lacks goes back in. The first page waits at most 3
   seconds for it; a restore that takes longer goes on in the background

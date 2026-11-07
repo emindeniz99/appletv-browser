@@ -71,6 +71,29 @@ public struct BackedUpCookie: Codable, Equatable, Sendable {
     }
 }
 
+/// When a backup may run. Until the launch restore has finished, WebKit's store may hold only
+/// part of the logins: a backup then would overwrite the Keychain copy with that part and lose
+/// the rest for good. A backup asked for meanwhile runs once the restore is done.
+public struct CookieBackupGate: Sendable {
+    public private(set) var isRestoring = true
+    private var backupWaiting = false
+
+    public init() {}
+
+    /// A backup is due. True when it may run now; otherwise it waits for the restore.
+    public mutating func requestBackup() -> Bool {
+        if isRestoring { backupWaiting = true }
+        return !isRestoring
+    }
+
+    /// The launch restore is over. True when a backup asked for meanwhile should run now.
+    public mutating func restoreFinished() -> Bool {
+        isRestoring = false
+        defer { backupWaiting = false }
+        return backupWaiting
+    }
+}
+
 public enum CookieBackup {
     /// The most the backup takes in the Keychain. A few dozen signed-in sites fit easily; past
     /// this the cookies that expire soonest are left out.

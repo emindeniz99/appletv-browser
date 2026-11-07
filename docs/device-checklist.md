@@ -58,7 +58,7 @@ Record the tvOS build (Settings > General > About) with every result.
    fill the TV's storage until tvOS purges (install and run large games or
    download until Settings > General > Manage Storage is nearly full),
    then reopen WB. Still signed in, with a `storage` line in the log saying
-   "Restored N of M backed-up cookies", means WebKit's files went and the
+   "Restored N of M missing cookies (K backed up)", means WebKit's files went and the
    copy brought the login back. Signed in with no such line means the purge
    left WebKit's store alone. Signed out means both failed.
 9. **Clear Cookies & Website Data** signs out of page 8 and the next

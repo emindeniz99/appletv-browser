@@ -95,3 +95,31 @@ import Testing
         #expect(cookie("a", domain: "Example.com").identity == cookie("a").identity)
     }
 }
+
+/// A launch restore cut short by the 3 s limit left WebKit with part of the logins, and the debounced backup
+/// 5 s after the first page then overwrote the Keychain copy with that part: the rest were gone for good.
+@Suite struct CookieBackupGateTests {
+    @Test("No backup runs while the launch restore is still going")
+    func blockedDuringRestore() {
+        var gate = CookieBackupGate()
+        let first = gate.requestBackup()
+        let second = gate.requestBackup()
+        #expect(!first && !second)
+    }
+
+    @Test("A backup asked for during the restore runs once it finishes, and later ones run at once")
+    func runsAfterRestore() {
+        var gate = CookieBackupGate()
+        _ = gate.requestBackup()
+        let runsNow = gate.restoreFinished()
+        let later = gate.requestBackup()
+        #expect(runsNow && later)
+    }
+
+    @Test("A restore with no backup asked for meanwhile starts none")
+    func nothingWaiting() {
+        var gate = CookieBackupGate()
+        let runsNow = gate.restoreFinished()
+        #expect(!runsNow)
+    }
+}

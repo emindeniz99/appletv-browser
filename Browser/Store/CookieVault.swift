@@ -31,6 +31,8 @@ enum CookieVault {
     private static var generation = 0
     /// What the Keychain holds now, so an unchanged set of cookies is not written again.
     private static var lastWritten: [Data]?
+    /// Holds every backup until the launch restore has finished.
+    private static var gate = CookieBackupGate()
 
     // MARK: Restore
 
@@ -45,7 +47,11 @@ enum CookieVault {
     }
 
     private static func restore() async {
+        defer {
+            if gate.restoreFinished() { scheduleBackup() }
+        }
         guard let store = defaultCookieStore() else { return }
+        let startedIn = generation
         let chunks = readChunks()
         lastWritten = chunks
         guard let backup = CookieBackup.cookies(fromChunks: chunks) else {
@@ -55,14 +61,19 @@ enum CookieVault {
         guard !backup.isEmpty else { return }
         let present = Set(await allCookies(in: store).map(BackedUpCookie.identity(of:)))
         let missing = CookieBackup.missing(backup, present: present, now: Date())
+        var restored = 0
         for cookie in missing {
+            // Clear Cookies & Website Data while this runs: put nothing more back.
+            guard generation == startedIn else { break }
             guard let http = cookie.httpCookie else { continue }
             await withCheckedContinuation { continuation in
                 store.setCookie(http) { continuation.resume() }
             }
+            restored += 1
         }
         if !missing.isEmpty {
-            Diagnostics.log(.storage, "Restored \(missing.count) of \(backup.count) backed-up cookies")
+            Diagnostics.log(
+                .storage, "Restored \(restored) of \(missing.count) missing cookies (\(backup.count) backed up)")
         }
     }
 
@@ -78,10 +89,12 @@ enum CookieVault {
         }
     }
 
-    /// Writes the backup now (the app is going to the background).
+    /// Writes the backup now (the app is going to the background). Until the launch restore has
+    /// finished it writes nothing; the backup then runs once the restore is done.
     static func backUpNow() async {
         pendingBackup?.cancel()
         pendingBackup = nil
+        guard gate.requestBackup() else { return }
         guard let store = defaultCookieStore() else { return }
         let startedIn = generation
         let cookies = await allCookies(in: store).compactMap(BackedUpCookie.init)
