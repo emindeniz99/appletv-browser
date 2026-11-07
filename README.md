@@ -67,5 +67,7 @@ and check with `xcrun swift-format lint --recursive Browser Shared TopShelf Pack
 - [`docs/engine.md`](docs/engine.md): how the app loads and drives WebKit.
 - [`docs/privacy.md`](docs/privacy.md): every request the app makes on its
   own, what it keeps, and what a private tab changes.
+- [`docs/storage.md`](docs/storage.md): where data lands on the TV and what
+  a system purge takes.
 - [`docs/webby-guide.md`](docs/webby-guide.md): Webby's original guide to how
   the app works.

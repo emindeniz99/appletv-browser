@@ -107,11 +107,23 @@ Every step ends with a launch on the Apple TV (tvOS 27.2) and its own commit.
   first remote presses twice did not reach the browser in the simulator
   (cause unknown); Turkish translations wait for a later step.
 
-## 6. Storage
-
-- Logins (cookies) in Keychain, settings and favorites in `UserDefaults`
-  within its budget; treat Caches as disposable. Measure what survives a
-  restart on the TV.
+- Step 6, storage (details in [`storage.md`](storage.md)): measured first.
+  In the tvOS 27.2 simulator WebKit keeps cookies in `Library/Cookies` and
+  site storage in `Library/WebKit`, outside Caches; after we deleted
+  `Library/Caches` and `tmp` with the app stopped, the test site was still
+  signed in and its `localStorage`, the settings, history and saved tabs
+  were back, while site icons and WebKit's HTTP cache were gone. So no
+  Keychain copy of the cookies was built. History and saved tabs keep to
+  a share of the `UserDefaults` budget, by bytes as well as count: a
+  395 KB plist came back as 209 KB, an ordinary 172 KB one unchanged
+  (`16f8343`). The iCloud bookmark sync, which could not run without an
+  App ID, is gone with its switch (`960adbc`). Still open: on the TV,
+  whether a real purge ever deletes `Library/Cookies` or `Library/WebKit`
+  (if it does, back the cookies up to the Keychain), and whether a cookie
+  set just before the app is killed reaches the disk. Deferred: bookmarks
+  and per-site zoom have no cap; the saved session is still written only
+  when tabs change and when the app goes to the background, so a tab's
+  newest page is lost if the app is killed first.
 
 ## Later
 
@@ -127,8 +139,8 @@ and its blocked-load callback, the non-persistent data store, Picture in
 Picture (the 27.2 simulator reports it unsupported), the Referer sent through
 the undocumented `AVURLAssetHTTPHeaderFieldsKey`, site-bound AutoFill (UIKit
 reads the context in the simulator; the TV must show the site's saved
-logins), Swift Testing on the TV itself (it passes in the simulator), what
-storage survives. The tvOS 26 path has no
+logins), Swift Testing on the TV itself (it passes in the simulator), whether a
+storage purge reaches `Library/Cookies` and `Library/WebKit`. The tvOS 26 path has no
 device or simulator to run on.
 
 ## Ongoing

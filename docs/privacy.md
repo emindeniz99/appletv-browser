@@ -29,9 +29,9 @@ WebKit ships them; we have not measured what they send on tvOS.
 
 | What | Where | Cleared by |
 | --- | --- | --- |
-| Cookies, cache, local storage, IndexedDB of normal tabs | WebKit's persistent store (`Library/WebKit`, `Caches/<bundle id>/WebKit`) | Clear Cookies & Website Data |
+| Cookies, cache, local storage, IndexedDB of normal tabs | WebKit's persistent store: cookies in `Library/Cookies`, site storage in `Library/WebKit`, the HTTP cache in `Caches/<bundle id>/WebKit` ([`storage.md`](storage.md)) | Clear Cookies & Website Data |
 | Site icons | `Caches/Favicons`, one PNG per site, hashed file names, at most 200 | Clear Cookies & Website Data |
-| History, bookmarks, settings, per-site zoom, saved tabs | `UserDefaults` | Clear History; Reset Everything keeps bookmarks |
+| History, bookmarks, settings, per-site zoom, saved tabs | `UserDefaults`, history and saved tabs kept to a size budget | Clear History; Reset Everything keeps bookmarks |
 | Top Shelf tiles | the app group folder (unused until Top Shelf has an App ID) | removing the favourite |
 
 Clear Cookies & Website Data also resets the ephemeral sessions and deletes

@@ -29,13 +29,14 @@ TV before we depend on it.
 | | KVO and delegates | old | | only inside the engine bridge |
 | Concurrency | Swift 6 strict concurrency, async/await | new | | **pick** |
 | | GCD | old | | bridge only |
-| Settings, favorites, history | `NSUserDefaults` | current | persists; Apple staff once put the budget at ~500 KB | **pick**, keep it small |
-| Cookies and logins | Keychain | current | persists | **pick** |
-| | Cookie copy in `NSUserDefaults` (today) | old | eats the 500 KB budget | replace |
-| Site data cache | WebKit store in Caches (today) | current | tvOS can empty Caches at any time | keep, treat as a cache |
+| Settings, favorites, history | `NSUserDefaults` | current | persists; Apple staff once put the budget at ~500 KB | **pick**, in use; history and saved tabs trimmed to a share since step 6 ([`storage.md`](storage.md)) |
+| Cookies and logins | WebKit's persistent store | current | `Library/Cookies` and `Library/WebKit`, outside Caches; survived a simulated purge in the 27.2 simulator | **pick** (step 6); probe a real purge on the TV |
+| | Keychain backup of the cookies | current | persists | only if the TV shows a purge removes WebKit's store |
+| | Cookie copy in `NSUserDefaults` | old | eats the 500 KB budget | no; this app never had one |
+| Site data cache | WebKit's HTTP cache and Cache API in Caches | current | tvOS can empty Caches at any time | keep, treat as a cache |
 | Bigger local data | SwiftData | new | tvOS 17+, but its file most likely lands in purgeable storage | no |
 | | Core Data | old | | no |
-| Sync | CloudKit / iCloud key-value store | current | tvOS yes; needs an explicit App ID with the iCloud entitlement | only if we register an App ID |
+| Sync | CloudKit / iCloud key-value store | current | tvOS yes; needs an explicit App ID with the iCloud entitlement | **later**; Webby's bookmark sync removed in step 6 |
 | Remote input | UIKit presses and gestures, no `sendEvent:` swizzling | current | the tvOS 26/27 re-entrancy trap lives in swizzled `sendEvent:` | **pick**, remove swizzling where we can |
 | | Game Controller (`GCController`, Siri Remote touch pad) | current | | probe for cursor input |
 | Text entry | Native `UITextField` with `textContentType` | current | Continuity keyboard and iPhone password AutoFill (tvOS 15+); sign-in fields also pass the page's origin through UIKit's private `_autofillContext`, which the 27.2 runtime reads ([`privacy.md`](privacy.md)) | **pick**, in use; probe site matching on the TV |
