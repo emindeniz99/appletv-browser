@@ -16,6 +16,38 @@ TV itself. What to check lives in [`test-pages.md`](test-pages.md) and
 | ffmpeg | renders the test video on the server's first run | `brew install ffmpeg` |
 | `/usr/bin/python3` | the test server (standard library only) | ships with macOS |
 
+## Block lists
+
+The app bundles its ad and tracker block lists, built from their sources
+by `scripts/blocklists/build.sh`:
+
+```bash
+scripts/blocklists/build.sh
+```
+
+1. It builds AdGuard's SafariConverterLib `ConverterTool` at the commit
+   pinned in the script (v4.3.1, `1cfdcaf`), with its dependencies at the
+   revisions in the converter's own `Package.resolved`. The script refuses a
+   checkout at any other commit or with local changes.
+2. It builds `blocklist-builder` (`scripts/blocklists`), which uses the same
+   BrowserCore code as the app to read and group the lists.
+3. The builder fetches the default lists with their `!#include` files,
+   applies uBlock Origin's `!#if` conditions (only `env_safari` is true),
+   converts each list alone for its rule count, converts each group with
+   `--safari-version 26`, and writes `blocklist-<group>.json`, both catalogs
+   and `blocklist-manifest.json` (addresses, fetch time, SHA-256 of each list
+   and group, rule counts) to `Browser/Resources/Blocklists/`.
+
+With `/Volumes/<disk>/tools` mounted, the converter and the downloads live
+there; otherwise under `build/`. `BLOCKLIST_TOOLS` and `BLOCKLIST_WORK`
+move them. A run takes about 30 seconds once the converter is built.
+
+Git ignores the output: three JSON files of 1 to 10 MB each would bloat the
+history at every refresh. The Browser target's "Check Block Lists" build
+phase stops the build with an error naming the script while the manifest is
+missing, and prints a note once it is older than 14 days. The build never
+fetches anything itself.
+
 ## A dedicated simulator
 
 Use a simulator of your own, so tests never disturb one you or another tool

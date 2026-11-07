@@ -11,3 +11,6 @@ build/
 
 # Personal signing values (see Config/Local.xcconfig.example)
 Config/Local.xcconfig
+
+# Block lists built by scripts/blocklists/build.sh (multi-MB, rebuilt from the sources)
+Browser/Resources/Blocklists/

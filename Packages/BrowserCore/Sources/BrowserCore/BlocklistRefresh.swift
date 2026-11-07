@@ -1,0 +1,197 @@
+//
+//  BlocklistRefresh.swift
+//  BrowserCore
+//
+//  When to fetch a list again, what a response means, and which converted JSON each compiled
+//  list comes from. The rule throughout: a failure never takes blocking away. A list keeps its
+//  last good text, a group keeps its last good JSON, and the JSON built into the app is the floor.
+//
+
+import Foundation
+
+/// Turns the filter text of one group (lists joined, conditions and includes applied) into the
+/// JSON WebKit compiles. The engine that does it on the device is the owner's call (2026-11-07):
+/// SafariConverterLib as a package, or a converter of our own. Until then the app has none, and
+/// only the groups built into it can block.
+public protocol ListConverter: Sendable {
+    func convert(_ text: String) async throws -> ConvertedRules
+}
+
+public struct ConvertedRules: Equatable, Sendable {
+    public var json: String
+    public var rules: Int
+
+    public init(json: String, rules: Int) {
+        self.json = json
+        self.rules = rules
+    }
+}
+
+/// The small per-list state kept in UserDefaults (`DefaultsBudget.blocklistState`): enough to
+/// ask the server "anything new?" and to know when to ask. The text itself lives in Caches.
+public struct ListFetchState: Codable, Equatable, Sendable {
+    public var etag: String?
+    public var lastModified: String?
+    public var version: String?
+    /// The last 200 or 304.
+    public var lastSuccess: Date?
+    /// The last request, whatever came of it.
+    public var lastAttempt: Date?
+    /// From the list's `! Expires:` line.
+    public var expires: TimeInterval?
+
+    public init(
+        etag: String? = nil, lastModified: String? = nil, version: String? = nil, lastSuccess: Date? = nil,
+        lastAttempt: Date? = nil, expires: TimeInterval? = nil
+    ) {
+        self.etag = etag
+        self.lastModified = lastModified
+        self.version = version
+        self.lastSuccess = lastSuccess
+        self.lastAttempt = lastAttempt
+        self.expires = expires
+    }
+}
+
+public enum BlocklistRefresh {
+    /// When neither the list nor the catalog says.
+    public static let defaultInterval: TimeInterval = 4 * 86_400
+    /// After a failed fetch, the next try waits this long (or the list's own interval, if shorter).
+    public static let retryAfterFailure: TimeInterval = 3_600
+    /// A list larger than this is refused: EasyList is about 2 MB.
+    public static let maxListBytes = 10 * 1024 * 1024
+    /// A catalog larger than this is refused: both are under 100 KB.
+    public static let maxCatalogBytes = 1024 * 1024
+
+    public enum Decision: Equatable, Sendable {
+        case keep
+        /// Fetch, sending the validators when there is a cached copy to fall back on.
+        case fetch(ifNoneMatch: String?, ifModifiedSince: String?)
+    }
+
+    /// Whether to fetch a list now. `baseline` is when the copy the app has was fetched (the
+    /// bundled one's build date) for a list never fetched on the device. `override` replaces
+    /// every interval (a debug launch argument).
+    public static func decide(
+        _ state: ListFetchState?, baseline: Date?, hasCachedText: Bool, catalogInterval: TimeInterval?,
+        override: TimeInterval? = nil, now: Date
+    ) -> Decision {
+        let interval = override ?? state?.expires ?? catalogInterval ?? defaultInterval
+        let last = state?.lastSuccess ?? baseline
+        if let attempt = state?.lastAttempt, attempt > (last ?? .distantPast),
+            now.timeIntervalSince(attempt) < min(retryAfterFailure, interval)
+        {
+            return .keep
+        }
+        if let last, now.timeIntervalSince(last) < interval { return .keep }
+        guard hasCachedText else { return .fetch(ifNoneMatch: nil, ifModifiedSince: nil) }
+        return .fetch(ifNoneMatch: state?.etag, ifModifiedSince: state?.lastModified)
+    }
+
+    public enum Response: Sendable {
+        case notModified
+        case ok(body: Data, etag: String?, lastModified: String?)
+        /// No answer, an HTTP error, or a body past the size cap.
+        case failed
+    }
+
+    public enum Result: Equatable, Sendable {
+        /// Keep using the cached text (a 304, or the same bytes again).
+        case unchanged
+        /// New text to convert and compile.
+        case changed(String)
+        /// Keep using what there is.
+        case failed
+    }
+
+    /// What a response means, and the state to keep. `cachedDigest` is the SHA-256 of the
+    /// cached text, if any: a 200 with the same bytes is not a change.
+    public static func apply(
+        _ response: Response, to state: ListFetchState?, cachedDigest: String?, maxBytes: Int = maxListBytes,
+        now: Date
+    ) -> (state: ListFetchState, result: Result) {
+        var state = state ?? ListFetchState()
+        state.lastAttempt = now
+        switch response {
+        case .failed:
+            return (state, .failed)
+        case .notModified:
+            guard cachedDigest != nil else { return (state, .failed) }
+            state.lastSuccess = now
+            return (state, .unchanged)
+        case .ok(let body, let etag, let lastModified):
+            guard body.count <= maxBytes, let text = String(data: body, encoding: .utf8), looksLikeFilterList(text)
+            else { return (state, .failed) }
+            state.lastSuccess = now
+            state.etag = etag
+            state.lastModified = lastModified
+            state.version =
+                FilterListText.header("Version", in: text) ?? FilterListText.header("Last modified", in: text)
+            state.expires = FilterListText.expiry(in: text)
+            if RuleListIdentifier.sha256(body) == cachedDigest { return (state, .unchanged) }
+            return (state, .changed(text))
+        }
+    }
+
+    /// A captive portal or an error page answers 200 with HTML; a filter list has rules and
+    /// no markup at the start.
+    public static func looksLikeFilterList(_ text: String) -> Bool {
+        let start = text.prefix(512).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !start.hasPrefix("<"), !start.hasPrefix("{") else { return false }
+        return FilterListText.ruleCount(in: text) > 0
+    }
+}
+
+/// Where a compiled list's JSON comes from.
+public struct GroupSource: Equatable, Sendable {
+    public enum Origin: Equatable, Sendable {
+        /// Converted on this device from refreshed lists.
+        case updated
+        /// Built into the app.
+        case bundled
+    }
+
+    public var group: String
+    public var listIDs: [String]
+    public var sha256: String
+    public var rules: Int
+    public var origin: Origin
+
+    public init(group: String, listIDs: [String], sha256: String, rules: Int, origin: Origin) {
+        self.group = group
+        self.listIDs = listIDs
+        self.sha256 = sha256
+        self.rules = rules
+        self.origin = origin
+    }
+
+    public var identifier: String { RuleListIdentifier.make(group: group, digest: sha256) }
+}
+
+public enum BlocklistPlan {
+    public struct Entry: Equatable, Sendable {
+        public var group: BlocklistGroup
+        /// To try in order: the first that compiles is used. Empty when nothing matches yet.
+        public var candidates: [GroupSource]
+        /// The JSON in use was built from other lists than the ones on now (a list was turned on
+        /// or off), and nothing on the device can convert the new set yet.
+        public var isApproximate: Bool
+    }
+
+    /// For each wanted group, the JSON to compile: one converted on the device from exactly its
+    /// lists, else the bundled one built from exactly its lists, else, with a note, the bundled
+    /// group of the same name (it blocks what it was built with, until a converter makes the
+    /// new set). `updated` holds the last good JSON per group, which a failed refresh never
+    /// replaces; `bundled` comes from the manifest.
+    public static func entries(
+        wanted: [BlocklistGroup], updated: [GroupSource], bundled: [GroupSource]
+    ) -> [Entry] {
+        wanted.map { group in
+            let exact = { (source: GroupSource) in source.group == group.name && source.listIDs == group.listIDs }
+            var candidates = updated.filter(exact) + bundled.filter(exact)
+            let isApproximate = candidates.isEmpty
+            if isApproximate { candidates = bundled.filter { $0.group == group.name } }
+            return Entry(group: group, candidates: candidates, isApproximate: isApproximate && !candidates.isEmpty)
+        }
+    }
+}

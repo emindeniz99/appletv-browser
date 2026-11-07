@@ -18,10 +18,16 @@ Build with the Xcode named in `.xcode-version` (27.2, tvOS 27.2 SDK).
 
 1. Copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` and set your
    team ID. Git ignores that file.
-2. Open `Browser.xcodeproj`, or build it with `xcodebuild` as below. The
+2. Run `scripts/blocklists/build.sh` once, and again whenever you want newer
+   block lists in the app. It fetches the filter lists, converts them and
+   writes `Browser/Resources/Blocklists/` (about 17 MB, ignored by git). The
+   build stops with an error while that folder is missing, and the app then
+   blocks offline from the first launch. See
+   [`docs/testing.md`](docs/testing.md#block-lists).
+3. Open `Browser.xcodeproj`, or build it with `xcodebuild` as below. The
    project uses synchronized folders for `Browser/`, `Shared/` and `TopShelf/`,
    so a file added to one of them is in the build without editing the project.
-3. Pair the Apple TV with Xcode (Window > Devices and Simulators), then build
+4. Pair the Apple TV with Xcode (Window > Devices and Simulators), then build
    and install:
 
 ```bash
