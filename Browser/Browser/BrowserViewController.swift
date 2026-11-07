@@ -428,6 +428,7 @@ final class BrowserViewController: UIViewController {
         // HUD
         hud.update(
             url: tab.url, isPrivate: tab.isPrivate, isLoading: tab.isLoading, blocked: tab.blockedCount,
+            blockingOff: !tab.isStartPage && ContentBlocker.isEnabled && ContentBlocker.isBlockingOff(for: tab.url),
             mode: mode.label)
         surface.accessibilityLabel = hud.accessibilityLabel
         switch mode {
@@ -1202,6 +1203,9 @@ final class BrowserViewController: UIViewController {
             isReaderActive: tab.isReaderActive,
             isStartPage: tab.isStartPage,
             blockedCount: tab.blockedCount,
+            siteBlocking: tab.isStartPage || tab.isPrivate || !ContentBlocker.isEnabled || !ContentBlocker.isSupported
+                || BlockingOffSites.site(of: tab.url) == nil
+                ? nil : !ContentBlocker.isBlockingOff(for: tab.url),
             zoom: tab.zoom,
             mode: mode,
             userAgent: settings.userAgentMode,
@@ -1390,6 +1394,15 @@ final class BrowserViewController: UIViewController {
             if newTab.url == nil { presentSearch() }
         case .controls:
             presentPanel(ControlsGuideView(dismiss: { [weak self] in self?.dismiss(animated: true) }))
+        case .toggleSiteBlocking:
+            guard !tab.isPrivate, let url = tab.url, let site = BlockingOffSites.site(of: url) else { return }
+            let turnOn = ContentBlocker.isBlockingOff(for: url)
+            ContentBlocker.setBlocking(turnOn, for: url)
+            tab.resetBlockedCount()
+            toast.show(
+                turnOn ? String(localized: "Blocking on for \(site)") : String(localized: "Blocking off for \(site)"))
+            tab.reload()
+            syncContent()
         case .nextTab:
             tabManager.selectNext(offset: 1)
         case .previousTab:
@@ -1398,10 +1411,12 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Clear History (Settings, the History panel) and Reset Everything: the visited pages, the
-    /// per-site zoom list (it names visited hosts) and Recently Closed.
+    /// per-site zoom list and the sites with blocking off (both name visited hosts), and Recently
+    /// Closed.
     private func clearHistory() {
         library.clearHistory()
         settings.clearSiteZooms()
+        ContentBlocker.clearOffSites()
         tabManager.clearRecentlyClosed()
     }
 

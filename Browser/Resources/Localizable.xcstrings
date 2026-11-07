@@ -41,12 +41,64 @@
         }
       }
     },
+    "%@ rules" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kural"
+          }
+        }
+      }
+    },
+    "%@ rules in %lld lists, at most %@ each." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ rules in %2$lld lists, at most %3$@ each."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$lld listede %1$@ kural, her birinde en çok %3$@."
+          }
+        }
+      }
+    },
     "%@ — Not Secure" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ — Güvenli Değil"
+          }
+        }
+      }
+    },
+    "%@, compiled in %@ s" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, compiled in %2$@ s"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@ sn’de derlendi"
+          }
+        }
+      }
+    },
+    "%@, ready" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, hazır"
           }
         }
       }
@@ -139,6 +191,26 @@
         }
       }
     },
+    "A first compile of these lists takes about %@ s on this Apple TV." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu listelerin ilk derlemesi bu Apple TV’de yaklaşık %@ sn sürer."
+          }
+        }
+      }
+    },
+    "A list is larger than WebKit’s limit of %@ rules; the rules past it are left out." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir liste WebKit’in %@ kural sınırından büyük; sınırı aşan kurallar dışarıda kalır."
+          }
+        }
+      }
+    },
     "About" : {
       "localizations" : {
         "tr" : {
@@ -155,6 +227,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vurgu Rengi"
+          }
+        }
+      }
+    },
+    "Ad Blocking" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reklam Engelleme"
+          }
+        }
+      }
+    },
+    "Ads" : {
+      "comment" : "Block list kind",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reklamlar"
+          }
+        }
+      }
+    },
+    "Annoyances" : {
+      "comment" : "Block list kind",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rahatsız Ediciler"
           }
         }
       }
@@ -225,6 +329,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Açılır pencere engellendi"
+          }
+        }
+      }
+    },
+    "Blocked loads never leave the Apple TV. To turn blocking off for one site, choose Blocking On in the menu." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engellenen yüklemeler Apple TV’den hiç çıkmaz. Engellemeyi tek bir sitede kapatmak için menüde Engelleme Açık’ı seçin."
+          }
+        }
+      }
+    },
+    "Blocking Off" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engelleme Kapalı"
+          }
+        }
+      }
+    },
+    "Blocking On" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engelleme Açık"
+          }
+        }
+      }
+    },
+    "Blocking off for %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ için engelleme kapalı"
+          }
+        }
+      }
+    },
+    "Blocking off on this site" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sitede engelleme kapalı"
+          }
+        }
+      }
+    },
+    "Blocking on for %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ için engelleme açık"
           }
         }
       }
@@ -430,6 +594,26 @@
         }
       }
     },
+    "Compiled Lists" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Derlenen Listeler"
+          }
+        }
+      }
+    },
+    "Compiling…" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Derleniyor…"
+          }
+        }
+      }
+    },
     "Continue" : {
       "localizations" : {
         "tr" : {
@@ -598,6 +782,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tanılama Günlüğü"
+          }
+        }
+      }
+    },
+    "Did not compile" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Derlenemedi"
           }
         }
       }
@@ -897,12 +1091,33 @@
         }
       }
     },
+    "Lists turned off still block until the Apple TV can convert lists: the compiled lists are the ones built into the app." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple TV listeleri dönüştürebilene kadar kapatılan listeler engellemeye devam eder: derlenen listeler uygulamaya gömülü olanlardır."
+          }
+        }
+      }
+    },
     "Loading" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yükleniyor"
+          }
+        }
+      }
+    },
+    "Malware and Scams" : {
+      "comment" : "Block list kind",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kötü Amaçlı Yazılım ve Dolandırıcılık"
           }
         }
       }
@@ -1061,6 +1276,16 @@
         }
       }
     },
+    "Not in this build" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sürümde yok"
+          }
+        }
+      }
+    },
     "Not secure" : {
       "localizations" : {
         "tr" : {
@@ -1122,6 +1347,16 @@
         }
       }
     },
+    "On" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açık"
+          }
+        }
+      }
+    },
     "On Start Page" : {
       "localizations" : {
         "tr" : {
@@ -1168,6 +1403,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yeni sekmede açıldı"
+          }
+        }
+      }
+    },
+    "Other" : {
+      "comment" : "Block list kind",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diğer"
           }
         }
       }
@@ -1283,6 +1529,7 @@
       }
     },
     "Privacy" : {
+      "comment" : "Block list kind",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -1368,6 +1615,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Son Kullanılanlar"
+          }
+        }
+      }
+    },
+    "Regional" : {
+      "comment" : "Block list kind",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bölgesel"
           }
         }
       }
@@ -1772,6 +2030,27 @@
         }
       }
     },
+    "Social Widgets" : {
+      "comment" : "Block list kind",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sosyal Medya Bileşenleri"
+          }
+        }
+      }
+    },
+    "Some lists that are on are not in this build. They start blocking once the Apple TV can convert lists." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açık listelerin bazıları bu sürümde yok. Apple TV listeleri dönüştürebildiğinde engellemeye başlarlar."
+          }
+        }
+      }
+    },
     "Start Browsing" : {
       "localizations" : {
         "tr" : {
@@ -1933,6 +2212,16 @@
         }
       }
     },
+    "The lists that are on need %lld compiled lists; each one adds to memory use and compile time." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açık listeler için %lld derlenmiş liste gerekiyor; her biri bellek kullanımını ve derleme süresini artırır."
+          }
+        }
+      }
+    },
     "The web engine couldn't start." : {
       "localizations" : {
         "tr" : {
@@ -1963,6 +2252,16 @@
         }
       }
     },
+    "This build has no block lists. Run scripts/blocklists/build.sh and build again." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sürümde engelleme listesi yok. scripts/blocklists/build.sh komutunu çalıştırıp yeniden derleyin."
+          }
+        }
+      }
+    },
     "This page has no address to share" : {
       "localizations" : {
         "tr" : {
@@ -1989,6 +2288,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu tvOS sürümünde, bu tarayıcının kullandığı WebKit motoru yok. Lütfen uygulama güncellemesi olup olmadığına bakın."
+          }
+        }
+      }
+    },
+    "This version of tvOS has no content blocker." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tvOS’un bu sürümünde içerik engelleyici yok."
           }
         }
       }
@@ -2029,16 +2338,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En Üst"
-          }
-        }
-      }
-    },
-    "Trackers on block list" : {
-      "localizations" : {
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Engel listesindeki izleyiciler"
           }
         }
       }
@@ -2090,6 +2389,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Çok Hızlı"
+          }
+        }
+      }
+    },
+    "Waiting to be converted" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dönüştürülmeyi bekliyor"
           }
         }
       }
@@ -2150,6 +2459,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uzaklaştır"
+          }
+        }
+      }
+    },
+    "exceptions for every list" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tüm listeler için istisnalar"
+          }
+        }
+      }
+    },
+    "updated %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ güncellendi"
           }
         }
       }

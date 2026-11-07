@@ -202,7 +202,8 @@ final class StatusHUDView: UIView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    func update(url: URL?, isPrivate: Bool, isLoading: Bool, blocked: Int, mode: String) {
+    /// `blockingOff`: the user turned blocking off for this site, shown as a crossed-out shield.
+    func update(url: URL?, isPrivate: Bool, isLoading: Bool, blocked: Int, blockingOff: Bool, mode: String) {
         privatePill.isHidden = !isPrivate
         privateTint.isHidden = !isPrivate
         let secure = url?.scheme == "https"
@@ -210,8 +211,10 @@ final class StatusHUDView: UIView {
         lockIcon.tintColor = secure ? .white : UIColor(white: 1, alpha: 0.7)
         hostLabel.text = url.map { URLResolver.displayHost($0) } ?? AppInfo.displayName
         if isLoading { spinner.startAnimating() } else { spinner.stopAnimating() }
-        shieldIcon.isHidden = blocked == 0
-        blockedLabel.isHidden = blocked == 0
+        shieldIcon.image = UIImage(systemName: blockingOff ? "shield.slash" : "shield.fill")
+        shieldIcon.tintColor = blockingOff ? UIColor(white: 1, alpha: 0.7) : .systemGreen
+        shieldIcon.isHidden = blocked == 0 && !blockingOff
+        blockedLabel.isHidden = blocked == 0 || blockingOff
         blockedLabel.text = "\(blocked)"
         modeLabel.text = mode
         // One sentence for VoiceOver instead of separate icons and numbers.
@@ -220,7 +223,11 @@ final class StatusHUDView: UIView {
         parts.append(hostLabel.text ?? "")
         if url != nil { parts.append(secure ? String(localized: "Secure") : String(localized: "Not secure")) }
         if isLoading { parts.append(String(localized: "Loading")) }
-        if blocked > 0 { parts.append(String(localized: "\(blocked) trackers blocked")) }
+        if blockingOff {
+            parts.append(String(localized: "Blocking off on this site"))
+        } else if blocked > 0 {
+            parts.append(String(localized: "\(blocked) trackers blocked"))
+        }
         parts.append(String(localized: "\(mode) mode"))
         accessibilityLabel = parts.joined(separator: ", ")
     }

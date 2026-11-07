@@ -15,6 +15,7 @@ enum BrowserAction {
     case reader, playVideo, sendEnter, zoomIn, zoomOut, zoomReset
     case toggleMode, toggleDesktop, newPrivateTab, controls
     case nextTab, previousTab
+    case toggleSiteBlocking
 }
 
 struct MenuState {
@@ -27,6 +28,9 @@ struct MenuState {
     var isReaderActive: Bool
     var isStartPage: Bool
     var blockedCount: Int
+    /// Blocking on this page's site: on, off ("Blocking on This Site"), or nil where the switch
+    /// does not apply (start page, private tab, blocking off or unsupported).
+    var siteBlocking: Bool?
     var zoom: Double
     var mode: InputMode
     var userAgent: UserAgentMode
@@ -68,7 +72,11 @@ struct BrowserMenuView: View {
                 .foregroundStyle(Theme.accent)
             if state.isPrivate { PrivatePill() }
             Spacer()
-            if state.blockedCount > 0 {
+            if state.siteBlocking == false {
+                Label("Blocking off on this site", systemImage: "shield.slash")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            } else if state.blockedCount > 0 {
                 Label("\(state.blockedCount) blocked", systemImage: "shield.fill")
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(.green)
@@ -207,6 +215,12 @@ struct BrowserMenuView: View {
                     onAction(.zoomReset)
                 }),
             AnyView(ChromeButton(title: "Zoom In", systemImage: "plus.magnifyingglass") { onAction(.zoomIn) }),
+            AnyView(
+                ChromeButton(
+                    title: state.siteBlocking == false ? "Blocking Off" : "Blocking On",
+                    systemImage: state.siteBlocking == false ? "shield.slash" : "shield.fill", tint: .green,
+                    isOn: state.siteBlocking == true, isEnabled: state.siteBlocking != nil
+                ) { onAction(.toggleSiteBlocking) }),
             AnyView(
                 ChromeButton(
                     title: "Dark Pages", systemImage: "moon.fill", tint: .indigo,
