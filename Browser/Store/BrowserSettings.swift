@@ -33,7 +33,14 @@ final class BrowserSettings {
             if blockAds { BlocklistLibrary.shared.apply() }
         }
     }
+    /// Whether launch brings back the last session's tabs (On Launch > Last Session) or opens one
+    /// tab on the home page. The key is the old Restore Tabs on Launch switch's.
     var restoreTabs: Bool { didSet { defaults.set(restoreTabs, forKey: Keys.restoreTabs) } }
+    /// Settings > On Launch, kept in `restoreTabs`.
+    var onLaunch: OnLaunch {
+        get { OnLaunch(restoresSession: restoreTabs) }
+        set { restoreTabs = newValue.restoresSession }
+    }
     var openPopupsInNewTab: Bool { didSet { defaults.set(openPopupsInNewTab, forKey: Keys.popups) } }
     var cursorSpeed: Double { didSet { defaults.set(cursorSpeed, forKey: Keys.cursorSpeed) } }
     var scrollSpeed: Double { didSet { defaults.set(scrollSpeed, forKey: Keys.scrollSpeed) } }
@@ -106,7 +113,7 @@ final class BrowserSettings {
             Keys.homePage: "",
             Keys.searchSuggestions: SearchSuggestions.enabledByDefault,
             Keys.blockAds: true,
-            Keys.restoreTabs: true,
+            Keys.restoreTabs: OnLaunch.default.restoresSession,
             Keys.popups: true,
             Keys.cursorSpeed: 1.6,
             // "Normal" in Settings; 1.4 matched no choice, so the row showed no value.
@@ -212,6 +219,15 @@ enum TouchSurface: String, CaseIterable {
         switch self {
         case .movePointer: String(localized: "Move Pointer", comment: "Touch Surface setting")
         case .clicksOnly: String(localized: "Clicks Only", comment: "Touch Surface setting")
+        }
+    }
+}
+
+extension OnLaunch {
+    var localizedName: String {
+        switch self {
+        case .lastSession: String(localized: "Last Session", comment: "On Launch setting")
+        case .homePage: String(localized: "Home Page", comment: "On Launch setting")
         }
     }
 }

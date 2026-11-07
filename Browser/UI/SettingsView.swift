@@ -100,7 +100,9 @@ struct SettingsView: View {
                     Toggle("Answer Cookie Banners", isOn: $settings.answerCookieBanners)
                     Toggle("Dark Pages", isOn: $settings.darkPages)
                     Toggle("Open Pop-ups in New Tabs", isOn: $settings.openPopupsInNewTab)
-                    Toggle("Restore Tabs on Launch", isOn: $settings.restoreTabs)
+                    ChoiceRow(
+                        "On Launch", selection: $settings.onLaunch,
+                        choices: OnLaunch.allCases.map { ($0.localizedName, $0) })
                     ChoiceRow(
                         "Page Margins", selection: $settings.pageMargins,
                         choices: PageMargins.allCases.map { ($0.localizedName, $0) })
