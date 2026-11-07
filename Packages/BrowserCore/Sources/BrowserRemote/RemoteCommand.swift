@@ -6,6 +6,9 @@
 //  must be finite and are clamped, text has a length limit, ids must be UUIDs. A message that is
 //  not one of these is ignored.
 //
+//  The agent commands (`ui`, `press`, `key`) are read only when the server was started with agent
+//  access (`-WBAgentAccess YES` with a test secret, docs/remote.md); otherwise they are unknown.
+//
 
 import Foundation
 
@@ -28,6 +31,8 @@ public enum RemoteCommand: Sendable, Equatable {
     case media(Media)
     /// Keeps the connection open; does nothing.
     case keepAlive
+    /// A test agent's request (`AgentRequest`); only with agent access.
+    case agent(AgentRequest)
 
     public enum Media: Sendable, Equatable {
         case toggle
@@ -41,8 +46,14 @@ public enum RemoteCommand: Sendable, Equatable {
     public static let maxText = 2_048
     public static let maxSkip = 600.0
 
-    public init?(_ message: [String: Any]) {
+    /// The message's command. Agent commands need `agentAccess`; without it they are unknown.
+    public init?(_ message: [String: Any], agentAccess: Bool = false) {
         guard let kind = message["t"] as? String else { return nil }
+        if AgentRequest.kinds.contains(kind) {
+            guard agentAccess, let request = AgentRequest(message) else { return nil }
+            self = .agent(request)
+            return
+        }
         switch kind {
         case "m", "s":
             guard let dx = Self.number(message["dx"]), let dy = Self.number(message["dy"]) else { return nil }
@@ -104,7 +115,7 @@ public enum RemoteCommand: Sendable, Equatable {
 
     private static func clamp(_ value: Double, _ limit: Double) -> Double { max(-limit, min(limit, value)) }
 
-    private static func text(_ value: Any?) -> String? {
+    static func text(_ value: Any?) -> String? {
         guard let text = value as? String, text.count <= maxText else { return nil }
         // Control characters other than tab have no business in a typed line.
         return String(text.unicodeScalars.filter { $0 == "\t" || !CharacterSet.controlCharacters.contains($0) })

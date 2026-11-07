@@ -1,0 +1,279 @@
+//
+//  AgentAccess.swift
+//  BrowserRemote
+//
+//  A test agent's view of the TV over the phone remote's channel (docs/remote.md, Agent access):
+//  `ui` asks for what is on screen as text, `press` activates an element by its accessibility
+//  identifier or label, `key` stands in for a remote button. The server reads these only when the
+//  app was launched with `-WBAgentAccess YES` and a test secret; an ordinary pairing never can.
+//
+//  The app walks its views into an `AgentSnapshot`; the text it sends back, and which element a
+//  press means, are decided here so they can be tested without UIKit.
+//
+
+import Foundation
+
+public enum AgentRequest: Sendable, Equatable {
+    /// What is on screen. `all` adds the elements that cannot be pressed (plain text, images).
+    case ui(all: Bool)
+    /// Activates the element; `index` picks among several that match.
+    case press(AgentTarget, index: Int)
+    case key(AgentKey)
+
+    /// The message kinds (`t`) that are agent requests.
+    public static let kinds: Set<String> = ["ui", "press", "key"]
+
+    public init?(_ message: [String: Any]) {
+        switch message["t"] as? String {
+        case "ui":
+            self = .ui(all: message["all"] as? Bool ?? false)
+        case "press":
+            let index = (message["index"] as? NSNumber).map(\.intValue) ?? 0
+            guard (0..<1_000).contains(index) else { return nil }
+            if let id = RemoteCommand.text(message["id"]), !id.isEmpty {
+                self = .press(.identifier(id), index: index)
+            } else if let label = RemoteCommand.text(message["label"]), !label.isEmpty {
+                self = .press(.label(label), index: index)
+            } else {
+                return nil
+            }
+        case "key":
+            guard let key = (message["key"] as? String).flatMap(AgentKey.init(rawValue:)) else { return nil }
+            self = .key(key)
+        default:
+            return nil
+        }
+    }
+}
+
+public enum AgentTarget: Sendable, Equatable {
+    /// An exact `accessibilityIdentifier`.
+    case identifier(String)
+    /// A label: exact (ignoring case) first, then one that contains it.
+    case label(String)
+}
+
+/// The remote buttons an agent can stand in for. Arrows and Select have no public way in; use
+/// `press`, or pyatv (`scripts/touch/atv.py`) for real presses.
+public enum AgentKey: String, Sendable, CaseIterable {
+    /// What Play/Pause does with nothing on screen over the page: opens the menu.
+    case playPause = "playpause"
+    /// Closes the panel on top (the whole panel, not one level of it).
+    case menu
+}
+
+/// What is on screen, as the app's views and SwiftUI's accessibility elements describe it.
+public struct AgentSnapshot: Sendable, Equatable {
+    public struct Element: Sendable, Equatable {
+        public var identifier: String?
+        public var label: String?
+        public var value: String?
+        public var traits: Set<Trait>
+        /// Screen points, rounded.
+        public var frame: Frame
+        public var isFocused: Bool
+
+        public init(
+            identifier: String? = nil, label: String? = nil, value: String? = nil, traits: Set<Trait> = [],
+            frame: Frame, isFocused: Bool = false
+        ) {
+            self.identifier = identifier
+            self.label = label
+            self.value = value
+            self.traits = traits
+            self.frame = frame
+            self.isFocused = isFocused
+        }
+
+        /// Something a press can act on: a button, link, field or switch, or anything that has
+        /// focus.
+        public var isPressable: Bool {
+            isFocused || !traits.isDisjoint(with: [.button, .link, .searchField, .textField, .adjustable, .toggle])
+        }
+    }
+
+    public enum Trait: String, Sendable, CaseIterable, Comparable {
+        case button, link, toggle
+        case textField = "field"
+        case searchField = "search"
+        case adjustable, header
+        case staticText = "text"
+        case image, selected, disabled
+
+        public static func < (lhs: Trait, rhs: Trait) -> Bool {
+            allCases.firstIndex(of: lhs)! < allCases.firstIndex(of: rhs)!
+        }
+    }
+
+    public struct Frame: Sendable, Equatable {
+        public var x, y, width, height: Int
+
+        public init(x: Double, y: Double, width: Double, height: Double) {
+            self.x = Int(x.rounded())
+            self.y = Int(y.rounded())
+            self.width = Int(width.rounded())
+            self.height = Int(height.rounded())
+        }
+
+        public func intersection(_ other: Frame) -> Int {
+            let width = min(x + self.width, other.x + other.width) - max(x, other.x)
+            let height = min(y + self.height, other.y + other.height) - max(y, other.y)
+            return width > 0 && height > 0 ? width * height : 0
+        }
+
+        /// Intersection over union, 0 to 1.
+        public func overlapRatio(_ other: Frame) -> Double {
+            let shared = intersection(other)
+            let union = width * height + other.width * other.height - shared
+            return union > 0 ? Double(shared) / Double(union) : 0
+        }
+    }
+
+    public struct Page: Sendable, Equatable {
+        public var title: String
+        public var url: String?
+        public var isPrivate: Bool
+        public var isStartPage: Bool
+        /// The pointer's position in screen points, and the input mode, while it shows.
+        public var pointer: (x: Int, y: Int)?
+        public var mode: String?
+
+        public init(
+            title: String, url: String?, isPrivate: Bool, isStartPage: Bool, pointer: (x: Int, y: Int)? = nil,
+            mode: String? = nil
+        ) {
+            self.title = title
+            self.url = url
+            self.isPrivate = isPrivate
+            self.isStartPage = isStartPage
+            self.pointer = pointer
+            self.mode = mode
+        }
+
+        public static func == (lhs: Page, rhs: Page) -> Bool {
+            lhs.title == rhs.title && lhs.url == rhs.url && lhs.isPrivate == rhs.isPrivate
+                && lhs.isStartPage == rhs.isStartPage && lhs.pointer?.x == rhs.pointer?.x
+                && lhs.pointer?.y == rhs.pointer?.y && lhs.mode == rhs.mode
+        }
+    }
+
+    /// The controllers on screen, bottom first (`BrowserViewController`, then what it presented).
+    public var screens: [String]
+    public var page: Page?
+    /// In reading order.
+    public var elements: [Element]
+    /// The focused item, when no element matches it (a view without accessibility, say).
+    public var focusDescription: String?
+
+    public init(screens: [String], page: Page?, elements: [Element], focusDescription: String? = nil) {
+        self.screens = screens
+        self.page = page
+        self.elements = elements
+        self.focusDescription = focusDescription
+    }
+
+    public static let maxElements = 150
+    public static let maxText = 80
+
+    /// The compact text an agent reads: the screen, the page, what has focus, then one line per
+    /// element (`*` marks focus). Without `all`, only elements a press can act on, and headers.
+    public func text(all: Bool = false) -> String {
+        var lines = ["screen: " + screens.joined(separator: " > ")]
+        if let page {
+            var line = "page: " + Self.quote(page.title)
+            if let url = page.url { line += " " + url }
+            if page.isStartPage { line += " (start page)" }
+            if page.isPrivate { line += " (private)" }
+            if let pointer = page.pointer { line += " pointer \(pointer.x),\(pointer.y)" }
+            if let mode = page.mode { line += " mode \(mode)" }
+            lines.append(line)
+        }
+        let shown = elements.filter { all || $0.isPressable || $0.traits.contains(.header) }
+        if let focused = elements.first(where: \.isFocused) {
+            lines.append("focus: " + Self.describe(focused))
+        } else {
+            lines.append("focus: " + (focusDescription ?? "none"))
+        }
+        lines.append("elements (\(shown.count)):")
+        for element in shown.prefix(Self.maxElements) {
+            lines.append((element.isFocused ? "* " : "  ") + Self.describe(element))
+        }
+        if shown.count > Self.maxElements { lines.append("  … \(shown.count - Self.maxElements) more") }
+        return lines.joined(separator: "\n")
+    }
+
+    /// One element: `[identifier] traits "label" = "value" @x,y wxh`.
+    public static func describe(_ element: Element) -> String {
+        var parts: [String] = []
+        if let identifier = element.identifier, !identifier.isEmpty { parts.append("[\(identifier)]") }
+        let traits = element.traits.sorted()
+        parts.append(traits.isEmpty ? "element" : traits.map(\.rawValue).joined(separator: ","))
+        if let label = element.label, !label.isEmpty { parts.append(quote(label)) }
+        if let value = element.value, !value.isEmpty { parts.append("= " + quote(value)) }
+        let frame = element.frame
+        parts.append("@\(frame.x),\(frame.y) \(frame.width)x\(frame.height)")
+        return parts.joined(separator: " ")
+    }
+
+    private static func quote(_ text: String) -> String {
+        let flat = text.replacingOccurrences(of: "\n", with: " ")
+        let short = flat.count > maxText ? String(flat.prefix(maxText - 1)) + "…" : flat
+        return "\"" + short + "\""
+    }
+
+    public enum Match: Sendable, Equatable {
+        /// The element's index in `elements`, and how many matched.
+        case found(Int, of: Int)
+        /// Fewer than `index + 1` matched; `count` did.
+        case notFound(count: Int)
+    }
+
+    /// The element a press means. By identifier: exact. By label: exact ignoring case, else every
+    /// label that contains it. Elements a press can act on come first, so a button wins over its
+    /// own text.
+    public func match(_ target: AgentTarget, index: Int = 0) -> Match {
+        let indices = Array(elements.indices)
+        let candidates: [Int]
+        switch target {
+        case .identifier(let id):
+            candidates = indices.filter { elements[$0].identifier == id }
+        case .label(let label):
+            let exact = indices.filter { elements[$0].label?.caseInsensitiveCompare(label) == .orderedSame }
+            candidates =
+                exact.isEmpty
+                ? indices.filter { elements[$0].label?.range(of: label, options: .caseInsensitive) != nil } : exact
+        }
+        let ordered = candidates.filter { elements[$0].isPressable } + candidates.filter { !elements[$0].isPressable }
+        guard index < ordered.count else { return .notFound(count: ordered.count) }
+        return .found(ordered[index], of: ordered.count)
+    }
+
+    /// The element whose frame matches `frame` best (intersection over union, at least a quarter),
+    /// for telling which element holds focus when focus sits on an item that is not itself an
+    /// accessibility element. A focused button grows, so its frame is never exactly the element's;
+    /// a container around many elements matches none of them.
+    public func bestOverlap(with frame: Frame) -> Int? {
+        let scored = elements.indices.map { ($0, elements[$0].frame.overlapRatio(frame)) }.filter { $0.1 >= 0.25 }
+        // Prefer pressable elements: the focused item is one, while a label inside it overlaps too.
+        let pressable = scored.filter { elements[$0.0].isPressable }
+        return (pressable.isEmpty ? scored : pressable).max { $0.1 < $1.1 }?.0
+    }
+
+    /// A short name for a controller's type: `UIHostingController<ModifiedContent<SettingsView, …>>`
+    /// becomes `SettingsView`.
+    public static func shortTypeName(_ name: String) -> String {
+        var rest = Substring(name)
+        let wrappers = ["UIHostingController<", "ModifiedContent<", "Optional<", "SwiftUI."]
+        var changed = true
+        while changed {
+            changed = false
+            for wrapper in wrappers where rest.hasPrefix(wrapper) {
+                rest = rest.dropFirst(wrapper.count)
+                changed = true
+            }
+        }
+        let end = rest.firstIndex { $0 == "<" || $0 == "," || $0 == ">" } ?? rest.endIndex
+        let base = rest[..<end]
+        return String(base.split(separator: ".").last ?? base)
+    }
+}
