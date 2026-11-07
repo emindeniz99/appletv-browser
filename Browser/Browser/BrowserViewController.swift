@@ -92,6 +92,9 @@ final class BrowserViewController: UIViewController {
     private var consumedPresses = Set<UIPress.PressType>()
     /// Tells the second click of a double click, for `detail` and `dblclick`.
     private var clickCounter = ClickCounter()
+    /// Holds the pointer still from a Select press until its click is sent (`PointerFreeze`).
+    private var pointerFreeze = PointerFreeze()
+    private var isClickInFlight = false
     /// Arrow buttons held down while they move the pointer, when the hold began, and how far
     /// the pointer has gone since (`PointerKeys`).
     private var heldArrows = Set<UIPress.PressType>()
@@ -500,6 +503,7 @@ final class BrowserViewController: UIViewController {
 
     @objc private func handleSelectHold(_ gesture: UILongPressGestureRecognizer) {
         guard gesture.state == .began, !isStartPageVisible else { return }
+        pointerFreeze.release()
         setMode(mode == .cursor ? .scroll : .cursor)
     }
 
@@ -521,6 +525,10 @@ final class BrowserViewController: UIViewController {
             super.pressesBegan(presses, with: event)
             return
         }
+        // A thumb that slides while it presses the clickpad must not move the click off target.
+        if press.type == .select, !isStartPageVisible, mode != .scroll {
+            pointerFreeze.freeze(at: CACurrentMediaTime())
+        }
         if handlePress(press.type) {
             consumedPresses.insert(press.type)
         } else {
@@ -530,12 +538,14 @@ final class BrowserViewController: UIViewController {
 
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         for press in presses { heldArrows.remove(press.type) }
+        if presses.contains(where: { $0.type == .select }) { releaseFreezeUnlessClicking() }
         if let press = presses.first, consumedPresses.remove(press.type) != nil { return }
         super.pressesEnded(presses, with: event)
     }
 
     override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         for press in presses { heldArrows.remove(press.type) }
+        if presses.contains(where: { $0.type == .select }) { releaseFreezeUnlessClicking() }
         if let press = presses.first, consumedPresses.remove(press.type) != nil { return }
         super.pressesCancelled(presses, with: event)
     }
@@ -597,6 +607,15 @@ final class BrowserViewController: UIViewController {
         }
     }
 
+    /// Select came up. Its tap fires around now; if no click has started a moment later (a hold,
+    /// or a press the tap did not take), the pointer is free again. A click releases it itself.
+    private func releaseFreezeUnlessClicking() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            guard let self, !self.isClickInFlight else { return }
+            self.pointerFreeze.release()
+        }
+    }
+
     /// An arrow press moves the pointer one step at once; held, `tick` glides it on. A second
     /// arrow held with the first (a keyboard's diagonal) only turns the glide.
     private func beginArrowMove(_ type: UIPress.PressType) {
@@ -642,8 +661,9 @@ final class BrowserViewController: UIViewController {
         }
         let point = touch.location(in: view)
         let delta = CGPoint(x: point.x - last.x, y: point.y - last.y)
-        // A thumb on the clickpad's edge, pressing an arrow, must not also drag the pointer.
-        if !heldArrows.isEmpty {
+        // A thumb on the clickpad's edge, pressing an arrow, must not also drag the pointer, nor
+        // one pressing Select (until its click is sent).
+        if !heldArrows.isEmpty || pointerFreeze.isFrozen(at: CACurrentMediaTime()) {
             lastTouchPoint = point
             lastTouchTimestamp = touch.timestamp
             return
@@ -785,6 +805,7 @@ final class BrowserViewController: UIViewController {
         // Snap to Links, once the pointer has come to rest after the user moved it.
         let now = link.timestamp
         if mode == .cursor, settings.snapToLinks, !hasLookedForSnap, !isTouching, heldArrows.isEmpty,
+            !pointerFreeze.isFrozen(at: now),
             snapTask == nil, now - lastPointerMove > PointerMagnet.restDelay
         {
             hasLookedForSnap = true
@@ -870,9 +891,12 @@ final class BrowserViewController: UIViewController {
         tab.noteUserClick()
         let point = pagePoint(for: cursor.hotspot, in: webView)
         let detail = clickCounter.register(at: CACurrentMediaTime(), point: cursor.hotspot)
+        isClickInFlight = true
         Task {
             let json = await tab.evaluateIsolated(
                 PageScripts.click(x: Double(point.x), y: Double(point.y), detail: detail))
+            isClickInFlight = false
+            pointerFreeze.release()
             guard tab === currentTab, presentedViewController == nil else { return }
             handleClickResult(json, in: tab)
         }
