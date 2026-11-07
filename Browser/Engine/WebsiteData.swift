@@ -19,13 +19,26 @@
 //
 
 import BrowserCore
+import BrowserStore
 import Foundation
+
+extension Notification.Name {
+    /// Website data was cleared, all of it or one site's: tabs drop the session storage they keep
+    /// for the next relaunch (`TabHistory`).
+    static let websiteDataDidClear = Notification.Name("WBWebsiteDataDidClear")
+}
 
 enum WebsiteData {
 
     /// The store every normal web view uses, the cookie backup reads and Clear Cookies & Website
-    /// Data empties.
+    /// Data empties. It takes Block All Cookies when it is made, before any page loads.
     static let persistentStore: WebKitWebsiteDataStore? = {
+        let store = makePersistentStore()
+        if let store { applyCookiePolicy(to: store) }
+        return store
+    }()
+
+    private static func makePersistentStore() -> WebKitWebsiteDataStore? {
         guard let storeClass = WebKitRuntime.websiteDataStore else { return nil }
         let fileManager = FileManager.default
         guard let (configurationClass, customStore) = WebKitRuntime.websiteDataStoreConfiguration,
@@ -52,7 +65,22 @@ enum WebsiteData {
             return storeClass.defaultDataStore()
         }
         return store
-    }()
+    }
+
+    /// Settings > Block All Cookies, on both stores. WebKit's cookie policy is per store, not per
+    /// site: with it on, no response or script can set a cookie (measured in the simulator,
+    /// docs/privacy.md). Called when the setting changes; each store also takes it when made.
+    static func applyCookiePolicy() {
+        for store in [persistentStore, privateStore].compactMap({ $0 }) { applyCookiePolicy(to: store) }
+    }
+
+    private static func applyCookiePolicy(to store: WebKitWebsiteDataStore) {
+        guard WebKitRuntime.canBlockCookies,
+            let cookies = (store.httpCookieStore as AnyObject) as? WebKitHTTPCookiePolicy
+        else { return }
+        // WKCookiePolicyDisallow is 1, WKCookiePolicyAllow 0.
+        cookies.setCookiePolicy(BrowserSettings.shared.blockAllCookies ? 1 : 0, completionHandler: nil)
+    }
 
     /// Shared by every private web view, so a sign-in carries from one private tab to the next.
     /// It outlives a suspended tab's web view and goes only when the last private tab closes.
@@ -67,6 +95,7 @@ enum WebsiteData {
             return nil
         }
         privateStore = store
+        applyCookiePolicy(to: store)
         return store
     }
 
@@ -87,6 +116,13 @@ enum WebsiteData {
                 continuation.resume()
             }
         }
+        forgetTabSessionStorage()
+    }
+
+    /// The tabs' saved session storage is website data too, whichever site it holds.
+    private static func forgetTabSessionStorage() {
+        BrowserStore.shared.removeTabSessionStorage()
+        NotificationCenter.default.post(name: .websiteDataDidClear, object: nil)
     }
 
     /// This Site > Clear Site Data: removes every kind of data (cookies, caches, local storage,
@@ -100,6 +136,7 @@ enum WebsiteData {
             let records = (store as AnyObject) as? WebKitWebsiteDataRecords
         else { return nil }
         let types = storeClass.allWebsiteDataTypes()
+        if !isPrivate { forgetTabSessionStorage() }
         return await withCheckedContinuation { continuation in
             records.fetchDataRecords(ofTypes: types) { all in
                 let matching = all.filter { record in

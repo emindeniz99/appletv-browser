@@ -52,6 +52,19 @@ import Testing
         #expect(capture.entries.first?.frameHost == "e.com")
     }
 
+    @Test("A stream keeps the frame that loaded it, so the player can send that frame's Referer, as the frame did")
+    func frameOfAStream() throws {
+        var capture = StreamCapture()
+        let frame = try #require(URL(string: "https://media-b.example/embed/abc"))
+        capture.record(
+            message: message("https://s230.media-b.example/hls/master.m3u8", "element"), frameHost: "media-b.example",
+            frameURL: frame, at: start)
+        #expect(capture.preferred?.frameURL == frame)
+        // The main frame's streams carry none: the tab's page is their document.
+        capture.record(message: message("https://e.com/b.mp4", "element"), frameHost: "e.com", at: at(1))
+        #expect(capture.preferred?.frameURL == nil)
+    }
+
     @Test("The same load within a second is one entry; a later one moves to the end")
     func repeats() throws {
         var capture = StreamCapture()

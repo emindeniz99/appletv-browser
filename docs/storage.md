@@ -18,7 +18,7 @@ So the app splits its data by whether losing it is acceptable (owner,
 | Settings | `UserDefaults` |
 | Bookmarks and favourites, up to 1,500 typical ones | `UserDefaults`, 328 KB share |
 | Per-site zoom, 200 sites (This Site > Page Zoom and Fit to Width write here too) | `UserDefaults`, 8 KB share |
-| This Site's other choices (Request As, Dark Pages, Pointer Mode, Autoplay, Pop-ups, JavaScript), 200 sites | `UserDefaults` key `settings.sitePreferences`, 8 KB share |
+| This Site's other choices (Request As, Dark Pages, Pointer Mode, Autoplay, Pop-ups, JavaScript, Strict Security, Referrer), 200 sites | `UserDefaults` key `settings.sitePreferences`, 8 KB share |
 | Fallback tabs: the selected tab and the 20 opened most recently, address and title only | `UserDefaults` key `tabs.fallback`, 8 KB share |
 | Installed userscripts and extensions: name, version, where from, digests, the two switches | `UserDefaults` keys `userscripts.installed` and `extensions.installed`, one 5 KB share for both |
 | Per-site CSS and the elements hidden with the element picker | `UserDefaults` key `addOns.siteRules`, 3 KB share |
@@ -33,7 +33,7 @@ So the app splits its data by whether losing it is acceptable (owner,
 | Full history, no count limit | the store, `Library/Caches/Store/wb.store` |
 | The full tab session, every normal tab | the store |
 | Where the native player stopped in each video, the newest 500, with the page, title and length for Continue Watching | the store |
-| WebKit's HTTP cache, site icons, the diagnostics log | `Library/Caches` |
+| WebKit's HTTP cache, site icons, favourites' large icons, the diagnostics log | `Library/Caches` |
 | The code of installed userscripts (with their `@require` files) and extensions (the downloaded file) | `Library/Caches/AddOns/Userscripts/<id>/` and `Library/Caches/AddOns/Extensions/<id>.bin`, each pinned by SHA-256 in its record (see [Userscripts and extensions](#userscripts-and-extensions)) |
 | What userscripts (`GM_setValue`) and extensions (`storage.local`, `storage.sync`) store, at most 256 KB, 64 KB per value and 500 keys each | the store, `Library/Caches/Store/wb.store` |
 | Local storage and IndexedDB of normal tabs | `Library/Caches/WebKit/WebsiteData` (the only place they survive a relaunch on the TV; see [Site storage on the Apple TV](#site-storage-on-the-apple-tv)) |
@@ -67,6 +67,7 @@ after signing in to a local test site that sets a 30-day cookie and writes
 | WebKit's HTTP cache, Cache API, HTTP/3 hints | `Library/Caches/<bundle id>/WebKit/` (`NetworkCache`, `CacheStorage`, `AlternativeServices`) | yes |
 | WebKit's shader cache | `Library/Caches/com.apple.WebKit.GPU/` | yes |
 | Site icons | `Library/Caches/Favicons/` | yes |
+| Favourites' large icons (from the site's manifest or touch icon), one PNG per distinct icon, at most 256 pixels | `Library/Caches/FavoriteIcons/<16 hex digits of its SHA-256>.png` | yes |
 | Diagnostics log | `Library/Caches/Diagnostics/wb.log` and `wb.1.log`, at most 128 KB each | yes |
 | Media and network scratch files | `tmp/` | yes |
 | Settings, bookmarks, per-site zoom and choices, fallback tabs | `Library/Preferences/<bundle id>.plist` (`UserDefaults`) | no |
@@ -191,6 +192,16 @@ new site pushes out the one zoomed longest ago. The settings themselves take
 about 1 KB. A test checks that the shares and the settings' room add up to
 400 KB at most.
 
+A favourite with its site's large icon keeps three more fields in its
+record (`FavoriteIcon` in BrowserCore, one-letter keys): the icon's file
+name (16 hex digits), the site's colour (`#rrggbb`) and its short name (30
+characters at most), about 60 bytes; a bookmark without one writes
+nothing more. The icon itself is in Caches and may be lost, and the tile
+then shows the favicon until the site is visited again. An icon is added
+only while every bookmark still fits the share (`DefaultsBudget.fits`);
+past it the favourite keeps its favicon and the diagnostics log says so.
+No bookmark is dropped for an icon, and the share's 328 KB is unchanged.
+
 The two block list shares make room the same way: a new site with blocking
 off pushes out the one turned off longest ago, and past 8 KB the block list
 state drops the validators of lists that are off first, then the oldest
@@ -207,7 +218,12 @@ adds them still passes.
 This Site's choices (`SitePreferenceList`) are one record per site with
 one-letter keys, and a field left at Default is not written:
 `{"s":"example.com","d":true}` takes about 30 bytes, a record with every
-field about 80, so 200 sites with a choice or two fit 8 KB. Like per-site
+field about 135 (the reading choices added `f`, `t`, `b` and `h`, about
+30 bytes together, and Strict Security `x` and Referrer `r` about 15
+more; a test checks a full record with a 45-character site stays under
+the 320-byte item limit), so 200 sites with a choice or two fit 8 KB.
+The four Settings > Reading values are plain keys among the settings,
+about 120 bytes. Like per-site
 zoom, a change makes the site the newest, and past the share the site
 changed longest ago goes. The 8 KB came from per-site zoom, whose 16 KB
 was sized for 200 hosts at the largest item: a typical entry
@@ -290,7 +306,9 @@ a small indexed query or one session write.
 - **Saving.** History is saved as each visit is recorded. The session is
   saved on the schedule below; a save updates the rows of tabs that changed,
   removes those of closed tabs, and writes the fallback only when it
-  changed. Every normal tab is saved: the 500-tab limit of the old session
+  changed. Each normal tab's Back and Forward list goes with it
+  ([Tab history](#tab-history)); the fallback keeps addresses and titles
+  only. Every normal tab is saved: the 500-tab limit of the old session
   is gone, since it existed only to fit the defaults budget.
 - **History.** One record per page (`URL.normalizedForComparison`), no count
   limit. The address bar asks the store for the newest 8 matches of title
@@ -324,6 +342,42 @@ a small indexed query or one session write.
 - **CloudKit later.** Every property has a default, nothing is
   `@Attribute(.unique)` and there are no relationships, the shapes SwiftData
   can mirror to CloudKit. Uniqueness is kept by the code that writes.
+
+### Tab history
+
+Each normal tab's row also keeps its Back and Forward list and its session
+storage (`TabHistory` in BrowserCore), so a tab that comes back after a
+relaunch, a dropped engine (past the four live tabs) or a content-process
+crash goes back as it did before; before, it came back with its page alone.
+
+- The list is WebKit's `WKWebView.interactionState`, an `NSData` in WebKit's
+  own format on tvOS 27.2. It is archived with `NSKeyedArchiver` and secure
+  coding and read back allowing only property-list classes, so a damaged or
+  planted file cannot make the app decode another class. It carries the
+  WebKit build that wrote it (WebKit's bundle version and the OS build);
+  another build's list is dropped and the tab loads its page as before.
+- Session storage comes from `-[WKWebView fetchDataOfTypes:completionHandler:]`
+  (tvOS 26 API), read from the live tabs before each scheduled session save
+  and when a tab's engine is dropped, and put back with `restoreData:`
+  before the list, so the page reads it on its first load.
+- Each blob is kept only up to 64 KB; past it the list is not saved (the
+  tab comes back with its page) or the session storage is dropped. A tab
+  with about fifty pages behind it takes some 25 KB, so 500 tabs at the
+  limit would take 32 MB of Caches.
+- When a tab's web view is made, the saved list goes to it instead of a
+  load; when the list's current page is not the tab's page, the page loads
+  on top of it. A load the user starts first wins.
+- Private tabs never write either. Clear History, Reset Everything and
+  Clear History On Exit drop every saved list; a tab whose engine is live
+  then keeps its list in memory, as before, but it is not saved again until
+  its engine is replaced. Clear Cookies & Website Data and Clear Site Data
+  in a normal tab drop every tab's session storage, store and memory.
+
+In the simulator (tvOS 27.2, 2026-11-07), `/session-storage` (visit 1,
+then it moves on to `/find`), then a kill and relaunch: the restored list
+was 1,274 bytes and the session storage 100; the tab showed `/find` with
+Back enabled, and Back loaded `/session-storage`, which reported visit 2
+(`/beacon?ss=2`): its session storage had come back too.
 
 ### The old keys
 
@@ -389,6 +443,18 @@ problems, and what the store and the size warning report. A page is written as s
 page is written as "(private tab)". Past 128 KB the file becomes `wb.1.log`
 and a new one starts, so the log never takes more than 256 KB. Settings >
 About shows its size and has Clear Log.
+
+A crash leaves no line of its own, so the app keeps a crash marker,
+`running.json` in the same folder, while it is in front: written at launch
+and whenever the app comes to the front, removed when it goes to the
+background. A launch that finds one writes `Previous run ended unexpectedly
+while in front (in front since <time>, <build>)` before its own launch line.
+That covers a crash, a watchdog or memory kill in front, and also a stop by
+devicectl, the debugger or `simctl terminate` while the app is in front;
+the crash report (`scripts/device/crashes.sh`) tells them apart. A run that
+crashes in the background (page audio playing there) leaves no marker.
+tvOS gives apps no crash reports of their own: MetricKit's diagnostics are
+unavailable there ([`crash-audit.md`](crash-audit.md#metrickit)).
 
 Read it from the Apple TV with the TV paired to the Mac:
 

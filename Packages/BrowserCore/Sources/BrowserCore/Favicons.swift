@@ -68,7 +68,7 @@ public enum FaviconSource {
     }
 
     /// http(s) only, and never a plain-http icon for an https page.
-    private static func isUsable(_ icon: URL, on page: URL) -> Bool {
+    static func isUsable(_ icon: URL, on page: URL) -> Bool {
         guard let scheme = icon.scheme?.lowercased(), scheme == "http" || scheme == "https", icon.host() != nil
         else { return false }
         return !(scheme == "http" && page.scheme?.lowercased() == "https")

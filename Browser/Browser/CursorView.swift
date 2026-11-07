@@ -123,11 +123,13 @@ final class CursorView: UIView {
 }
 
 /// Floating capsule at the top of the screen: private pill, security, host, blocked count and
-/// input mode. A private tab also tints the capsule purple.
+/// input mode. A private tab also tints the capsule purple; a normal tab takes its site's colour
+/// where that is dark enough for the capsule's white text.
 final class StatusHUDView: UIView {
 
     private let blur = UIVisualEffectView(effect: ChromeGlass.effect())
     private let privateTint = UIView()
+    private let siteTint = UIView()
     private let privatePill = PrivatePillView()
     private let stack = UIStackView()
     private let lockIcon = UIImageView()
@@ -152,6 +154,9 @@ final class StatusHUDView: UIView {
         privateTint.translatesAutoresizingMaskIntoConstraints = false
         privateTint.backgroundColor = UIColor.systemPurple.withAlphaComponent(0.28)
         privateTint.isHidden = true
+        siteTint.translatesAutoresizingMaskIntoConstraints = false
+        siteTint.isHidden = true
+        addSubview(siteTint)
         addSubview(privateTint)
         privatePill.isHidden = true
 
@@ -188,6 +193,10 @@ final class StatusHUDView: UIView {
             blur.trailingAnchor.constraint(equalTo: trailingAnchor),
             blur.topAnchor.constraint(equalTo: topAnchor),
             blur.bottomAnchor.constraint(equalTo: bottomAnchor),
+            siteTint.leadingAnchor.constraint(equalTo: leadingAnchor),
+            siteTint.trailingAnchor.constraint(equalTo: trailingAnchor),
+            siteTint.topAnchor.constraint(equalTo: topAnchor),
+            siteTint.bottomAnchor.constraint(equalTo: bottomAnchor),
             privateTint.leadingAnchor.constraint(equalTo: leadingAnchor),
             privateTint.trailingAnchor.constraint(equalTo: trailingAnchor),
             privateTint.topAnchor.constraint(equalTo: topAnchor),
@@ -203,9 +212,21 @@ final class StatusHUDView: UIView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     /// `blockingOff`: the user turned blocking off for this site, shown as a crossed-out shield.
-    func update(url: URL?, isPrivate: Bool, isLoading: Bool, blocked: Int, blockingOff: Bool, mode: String) {
+    /// `siteColor`: the page's colour (`SiteColor.tint`). The capsule's text is white, so it takes
+    /// only a colour that white reads on; a private tab stays purple.
+    func update(
+        url: URL?, isPrivate: Bool, isLoading: Bool, blocked: Int, blockingOff: Bool, mode: String,
+        siteColor: SiteColor? = nil
+    ) {
         privatePill.isHidden = !isPrivate
         privateTint.isHidden = !isPrivate
+        if !isPrivate, let siteColor, siteColor.foreground == .light {
+            siteTint.backgroundColor = UIColor(
+                red: siteColor.red, green: siteColor.green, blue: siteColor.blue, alpha: Self.siteTintAlpha)
+            siteTint.isHidden = false
+        } else {
+            siteTint.isHidden = true
+        }
         let secure = url?.scheme == "https"
         lockIcon.image = UIImage(systemName: secure ? "lock.fill" : "globe")
         lockIcon.tintColor = secure ? .white : UIColor(white: 1, alpha: 0.7)
@@ -231,6 +252,9 @@ final class StatusHUDView: UIView {
         parts.append(String(localized: "\(mode) mode"))
         accessibilityLabel = parts.joined(separator: ", ")
     }
+
+    /// Strong enough to name the site's colour, light enough that the glass still shows.
+    private static let siteTintAlpha: CGFloat = 0.6
 
     func flash(for duration: TimeInterval = 3.0, keepVisible: Bool = false) {
         hideWorkItem?.cancel()

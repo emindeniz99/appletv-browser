@@ -19,6 +19,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 
         let engine =
             WebKitRuntime.isAvailable ? "WebKit from \(WebKitRuntime.loadedPath ?? "the process")" : "no WebKit"
+        // First, so a crash of the last run is reported before this launch's line.
+        Diagnostics.startRun(build: SettingsView.version)
         Diagnostics.log(.launch, "Launch \(SettingsView.version), tvOS \(UIDevice.current.systemVersion), \(engine)")
 
         ContentBlocker.isEnabled = settings.blockAds

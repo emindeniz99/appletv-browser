@@ -3,9 +3,11 @@
 //  BrowserCore
 //
 //  What the native player sends when it fetches a page's video or subtitles outside WebKit.
-//  Some sites only serve their media with the page's cookies or Referer, so the player
-//  carries them, but only to the page's own site: a video on another site gets neither, as
-//  WebKit's third-party cookie blocking would have it.
+//  Some hosts serve their media only with the right Referer (hotlink protection) or the page's
+//  cookies, so the player sends what a browser would for the same request: a Referer after the
+//  strict-origin-when-cross-origin policy, from the document that loaded the video (a frame's
+//  own address for a video in a frame), and cookies only when the video, its frame and the page
+//  are one site, as WebKit's third-party cookie blocking would have it.
 //
 
 import Foundation
@@ -13,32 +15,92 @@ import PublicSuffixList
 
 public enum MediaRequest {
 
-    /// True when a request for `mediaURL` may carry the page's cookies and Referer: both are
-    /// http(s), on the same site, and the request does not drop from https to plain http.
-    public static func sharesPageContext(mediaURL: URL, pageURL: URL?) -> Bool {
+    /// The Referer a request for `mediaURL` carries, from the document `referrerURL` (strict-origin-when-cross-origin,
+    /// the default policy of WebKit and other browsers).
+    public enum Referrer: Equatable, Sendable {
+        /// None: the document is not http(s), or the request drops from https to plain http.
+        case none
+        /// The document's origin and a slash, for a request to another origin.
+        case origin(String)
+        /// The document's address without fragment or credentials, for a request to its own origin.
+        case full(String)
+
+        public var value: String? {
+            switch self {
+            case .none: return nil
+            case .origin(let value), .full(let value): return value
+            }
+        }
+
+        /// What the diagnostics log says, without the address.
+        public var kind: String {
+            switch self {
+            case .none: return "none"
+            case .origin: return "origin"
+            case .full: return "full address"
+            }
+        }
+    }
+
+    /// The Referer for a request for `mediaURL` made by the document at `referrerURL`: the full
+    /// address for the document's own origin; its origin alone for any other origin, of the same
+    /// site or another, and for an address longer than 4096 characters (as the Referrer Policy
+    /// spec cuts it); nothing from https to http or from a document that is not http(s).
+    public static func referrer(mediaURL: URL, referrerURL: URL?) -> Referrer {
+        guard let referrerURL, let mediaScheme = webScheme(mediaURL), let referrerScheme = webScheme(referrerURL),
+            let origin = originString(of: referrerURL)
+        else { return .none }
+        if referrerScheme == "https" && mediaScheme == "http" { return .none }
+        guard isSameOrigin(mediaURL, referrerURL) else { return .origin(origin + "/") }
+        var components = URLComponents(url: referrerURL, resolvingAgainstBaseURL: false)
+        components?.fragment = nil
+        components?.user = nil
+        components?.password = nil
+        guard let full = components?.url?.absoluteString else { return .origin(origin + "/") }
+        return full.count > 4096 ? .origin(origin + "/") : .full(full)
+    }
+
+    /// Headers for a media request made by the document at `referrerURL` (`referrer(mediaURL:referrerURL:)`).
+    public static func headers(mediaURL: URL, referrerURL: URL?) -> [String: String] {
+        guard let value = referrer(mediaURL: mediaURL, referrerURL: referrerURL).value else { return [:] }
+        return ["Referer": value]
+    }
+
+    /// True when a request for `mediaURL` may carry the tab's cookies: the video, the page and,
+    /// for a video in a frame, that frame (`frameURL`) are http(s) and one site, and the request
+    /// does not drop from https to plain http. A frame from another site gets no cookies, even
+    /// for the page's own site, as with WebKit's third-party cookie blocking.
+    public static func sendsCookies(mediaURL: URL, pageURL: URL?, frameURL: URL? = nil) -> Bool {
         guard let pageURL, let mediaScheme = webScheme(mediaURL), let pageScheme = webScheme(pageURL),
             let mediaHost = mediaURL.host()?.lowercased(), let pageHost = pageURL.host()?.lowercased()
         else { return false }
         if pageScheme == "https" && mediaScheme == "http" { return false }
-        return site(of: mediaHost) == site(of: pageHost)
+        let pageSite = site(of: pageHost)
+        if let frameURL {
+            guard let frameScheme = webScheme(frameURL), let frameHost = frameURL.host()?.lowercased(),
+                site(of: frameHost) == pageSite
+            else { return false }
+            if frameScheme == "https" && mediaScheme == "http" { return false }
+        }
+        return site(of: mediaHost) == pageSite
     }
 
-    /// Headers for a media request, after the strict-origin-when-cross-origin policy: the full
-    /// page URL for the page's own origin, the origin alone for another origin of the same
-    /// site, and nothing for another site or from https to http.
-    public static func headers(mediaURL: URL, pageURL: URL?) -> [String: String] {
-        guard let pageURL, sharesPageContext(mediaURL: mediaURL, pageURL: pageURL) else { return [:] }
-        guard isSameOrigin(mediaURL, pageURL) else {
-            guard let origin = pageURL.webOrigin?.absoluteString else { return [:] }
-            return ["Referer": origin + "/"]
-        }
-        // The page URL without its fragment, which browsers never send.
-        var components = URLComponents(url: pageURL, resolvingAgainstBaseURL: false)
-        components?.fragment = nil
-        components?.user = nil
-        components?.password = nil
-        guard let referer = components?.url?.absoluteString else { return [:] }
-        return ["Referer": referer]
+    /// The address of a frame's document as WebKit reports the frame (`WKFrameInfo`): its
+    /// request's http(s) address, else its security origin (a frame on `about:blank` or
+    /// `srcdoc` has its parent's origin), else nil (an opaque origin, a sandboxed frame).
+    /// `originPort` 0 is the scheme's default port.
+    public static func frameDocumentURL(
+        requestURL: URL?, originScheme: String, originHost: String, originPort: Int
+    ) -> URL? {
+        if let requestURL, webScheme(requestURL) != nil, requestURL.host()?.isEmpty == false { return requestURL }
+        let scheme = originScheme.lowercased()
+        guard scheme == "http" || scheme == "https", !originHost.isEmpty else { return nil }
+        var components = URLComponents()
+        components.scheme = scheme
+        components.host = originHost
+        components.port = originPort > 0 ? originPort : nil
+        components.path = "/"
+        return components.url
     }
 
     /// Same scheme, host and port, with the scheme's default port filled in.
@@ -46,17 +108,28 @@ public enum MediaRequest {
         guard let schemeA = webScheme(a), let schemeB = webScheme(b), schemeA == schemeB,
             let hostA = a.host()?.lowercased(), let hostB = b.host()?.lowercased(), hostA == hostB
         else { return false }
-        let defaultPort = schemeA == "https" ? 443 : 80
-        return (a.port ?? defaultPort) == (b.port ?? defaultPort)
+        return (a.port ?? defaultPort(schemeA)) == (b.port ?? defaultPort(schemeB))
     }
 
-    /// The page's cookies that a request for `mediaURL` would carry: none for another site,
-    /// otherwise those whose domain, path and Secure flag fit the URL and that have not
-    /// expired.
-    public static func cookies(_ cookies: [HTTPCookie], for mediaURL: URL, pageURL: URL?, now: Date = Date())
-        -> [HTTPCookie]
-    {
-        guard sharesPageContext(mediaURL: mediaURL, pageURL: pageURL) else { return [] }
+    /// "scheme://host[:port]" as browsers serialise an origin: the default port left out.
+    static func originString(of url: URL) -> String? {
+        guard let scheme = webScheme(url), let host = url.host(), !host.isEmpty else { return nil }
+        var components = URLComponents()
+        components.scheme = scheme
+        components.host = host.lowercased()
+        if let port = url.port, port != defaultPort(scheme) { components.port = port }
+        return components.url?.absoluteString
+    }
+
+    private static func defaultPort(_ scheme: String) -> Int { scheme == "https" ? 443 : 80 }
+
+    /// The tab's cookies that a request for `mediaURL` would carry: none unless
+    /// `sendsCookies(mediaURL:pageURL:frameURL:)`, otherwise those whose domain, path and Secure
+    /// flag fit the URL and that have not expired.
+    public static func cookies(
+        _ cookies: [HTTPCookie], for mediaURL: URL, pageURL: URL?, frameURL: URL? = nil, now: Date = Date()
+    ) -> [HTTPCookie] {
+        guard sendsCookies(mediaURL: mediaURL, pageURL: pageURL, frameURL: frameURL) else { return [] }
         return cookies.filter { applies($0, to: mediaURL, now: now) }
     }
 

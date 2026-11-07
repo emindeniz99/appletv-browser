@@ -109,10 +109,18 @@ public struct AgentSnapshot: Sendable, Equatable {
         public var x, y, width, height: Int
 
         public init(x: Double, y: Double, width: Double, height: Double) {
-            self.x = Int(x.rounded())
-            self.y = Int(y.rounded())
-            self.width = Int(width.rounded())
-            self.height = Int(height.rounded())
+            self.x = Self.points(x)
+            self.y = Self.points(y)
+            self.width = Self.points(width)
+            self.height = Self.points(height)
+        }
+
+        /// Whole points. UIKit reports CGRect.null as infinities, and `Int(_:)` traps on those and
+        /// on NaN, so they become 0; the rest is held to a billion points, far past any screen, so
+        /// `intersection` cannot overflow.
+        private static func points(_ value: Double) -> Int {
+            guard value.isFinite else { return 0 }
+            return Int(min(max(value.rounded(), -1e9), 1e9))
         }
 
         public func intersection(_ other: Frame) -> Int {

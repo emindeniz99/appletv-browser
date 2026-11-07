@@ -27,14 +27,19 @@ public struct CapturedStream: Equatable, Sendable {
     public var url: URL
     public var kind: Kind
     /// The host of the frame that loaded it, as WebKit reports the frame (never what the page
-    /// says), for the diagnostics log only. Requests follow the stream's own address.
+    /// says), for the diagnostics log.
     public var frameHost: String
+    /// The address of the subframe's document that loaded it, as WebKit reports the frame
+    /// (`MediaRequest.frameDocumentURL`); nil for the main frame. The native player sends it as
+    /// the Referer's source, as the frame's own request did.
+    public var frameURL: URL?
     public var date: Date
 
-    public init(url: URL, kind: Kind, frameHost: String = "", date: Date) {
+    public init(url: URL, kind: Kind, frameHost: String = "", frameURL: URL? = nil, date: Date) {
         self.url = url
         self.kind = kind
         self.frameHost = frameHost
+        self.frameURL = frameURL
         self.date = date
     }
 }
@@ -66,11 +71,12 @@ public struct StreamCapture: Sendable {
     }
 
     /// Records a message from the capture script: `{url, kind}`, where `kind` is "element" for a
-    /// video's or source's `src` and "request" for a fetch or XHR. Returns false for a message
+    /// video's or source's `src` and "request" for a fetch or XHR, with the frame WebKit says
+    /// sent it. Returns false for a message
     /// that is not one, an address that is not http(s), a request that is no stream, and a
     /// repeat within `repeatWindow`.
     @discardableResult
-    public mutating func record(message body: Any, frameHost: String, at date: Date) -> Bool {
+    public mutating func record(message body: Any, frameHost: String, frameURL: URL? = nil, at date: Date) -> Bool {
         guard let message = body as? [String: Any], let string = message["url"] as? String,
             let source = message["kind"] as? String, let url = URL(string: string), isWeb(url)
         else { return false }
@@ -82,7 +88,7 @@ public struct StreamCapture: Sendable {
             kind = requestKind
         default: return false
         }
-        return record(CapturedStream(url: url, kind: kind, frameHost: frameHost, date: date))
+        return record(CapturedStream(url: url, kind: kind, frameHost: frameHost, frameURL: frameURL, date: date))
     }
 
     /// Adds `stream` as the newest entry. A repeat of the same address and kind within

@@ -7,15 +7,18 @@ entry with the commit that fixed it. Planned features live in
 
 ## Open
 
-### Five focus UI tests fail on main (2026-11-07)
+### WebKit stopped the app while updating Now Playing (2026-11-06)
 
-`BrowserUITests/FocusTransitions` fails 5 of 21 on unmodified main
-(`332fe39`, simulator, agent V): `testNativePlayer` ("Focus is wrong on the
-native player: browser.surface … holds it"), `testContextSlotPlaysVideo`,
-`testContextSlotSendsEnter`, `testFitToWidthInThisSite` and
-`testPageDialog`. They passed when they were written. Not traced yet: find
-the commit that broke each (the edge-to-edge change made the phone
-remote's e2e stale the same way), then fix the app or the test.
+Found in the TV's crash reports: at 22:27:36 on 11-06 a WebCore assertion in
+`Style::Resolver::~Resolver` stopped the app. The stack runs from WebKit's
+own Now Playing timer (`MediaSessionManagerCocoa::updateNowPlayingInfo`)
+through `HTMLMediaElement::isNowPlayingEligible` into `Page::~Page`: a page
+was destroyed while its media session was still being listed, so the last
+reference to it went inside that loop. That points at a web view released
+while its page still had media. Not reproduced. Open: close a tab, or let
+a page process end, while its video or audio plays, and read the crash
+reports afterwards; if it repeats, pause the page's media before the web
+view goes.
 
 ### kur.doviz.com's page process ends every minute or two (2026-11-07)
 
@@ -28,6 +31,104 @@ for memory (the live chart and its ads) or crashed, and whether the
 reload loses the user's place.
 
 ## Fixed
+
+### A film site's framed player failed in the native player with a 404 (2026-11-07)
+
+On the film site the video player is a frame from source B, whose file
+sits on `s230.media-b.example`. The page showed the player (1:33:49), but
+Play Video failed: the diagnostics log said `Native player failed:
+NSURLErrorDomain -1100 The requested URL was not found on this server.`
+The same site plays inline on an iPad (its WebKit has Media Source; tvOS
+WebKit has none, so the native player is the only way here).
+
+Cause: the native player took the Referer from the top page and sent it
+only to the page's own site, so a video on another site went with no
+Referer at all. A browser sends the requesting document's origin
+cross-site (strict-origin-when-cross-origin), and the requesting document
+of a frame's video is the frame, not the top page. Hosts with hotlink
+protection answer 404 to anything else.
+
+Evidence: `/hotlink` on the test server reproduces it in the simulator
+(the page on 127.0.0.1 frames a player on localhost whose files answer 404
+unless the Referer has the frame's origin). WebKit's own requests from the
+frame carried `Referer: http://localhost:8270/` and got 200; Play Video
+before the fix sent none, got 404 and logged the same `-1100`.
+
+Fix (branch `fix/media-referer`): `MediaRequest` follows
+strict-origin-when-cross-origin exactly, from the frame's address as
+WebKit reports it (`WKFrameInfo`) for a video or captured stream in a
+subframe; cookies still go only when the video, its frame and the page
+are one site; the player sends the page's user agent. After it, `/hotlink`
+(HLS and `?kind=mp4`) played with the frame's address as Referer and no
+cookie, in the simulator and on the TV (private tab, build `39e0889a7fff`).
+
+The site's other source ("Close", JW Player in a frame on
+embed.example, found by agent AB with Web Inspector) serves its HLS
+master as `master.txt` in text/plain and its segments as `.jpg`. AVPlayer
+refused that even with the right Referer (`AVFoundationErrorDomain
+-11850` on `/hotlink?kind=txt`); the player now reads the first bytes of
+such an address and plays a playlist as HLS (`PlaylistSniff`), which
+played. Whether that is all the film site needs is for the owner's
+retest on the TV.
+
+### Five focus UI tests fail on main (2026-11-07)
+
+`BrowserUITests/FocusTransitions` failed 5 of 21 on unmodified main
+(`332fe39`, simulator, agent V): `testNativePlayer` ("Focus is wrong on the
+native player: browser.surface … holds it"), `testContextSlotPlaysVideo`,
+`testContextSlotSendsEnter`, `testFitToWidthInThisSite` and
+`testPageDialog`. They passed when they were written.
+
+Neither the app nor the tests had regressed. No test server answered on
+`127.0.0.1:8200` during that run, so every page loaded empty (the tree
+dump shows a blank document). These five are the only tests that need a
+page's content; the other sixteen need only a page to exist, so they passed
+and hid the cause. Per test:
+
+- `testNativePlayer`: no video, so a held Play/Pause found nothing to play
+  (the code's "No video on this page" path) and focus stayed on the
+  surface.
+- `testContextSlotPlaysVideo` and `testContextSlotSendsEnter`: no video
+  and no active field, so the menu's context slot stayed empty.
+- `testFitToWidthInThisSite`: no 1000-pixel column, so the zoom stayed at
+  100%.
+- `testPageDialog`: no script, so no alert.
+
+Checked in the simulator (agent W, `WebBrowser-Testbed-W`): with the server
+up, all 21 pass on main `2eda268` and the five pass on `332fe39`. With
+`TEST_RUNNER_WB_SERVER` pointed at a closed port, the same five fail with
+V's five messages, word for word. No bisect was needed: no commit broke
+them.
+
+Fixed in the test (`0eec3b0`): a test that opens a page first asks the
+server for `/` and stops with "No test server answers at …"
+([`testing.md`](testing.md#focus-tests-in-the-simulator)). With it, on
+`fix/focus-tests` merged with main `b4f43a1`: the class passed 21 of 21
+twice in a row, and against a closed port two tests stopped after 5 s with
+that message.
+
+### The search screen threw an exception as it opened (2026-11-07)
+
+Found in the TV's crash reports by `scripts/device/crashes.sh`, not seen by
+the owner: at 19:20:52 the app stopped with an `NSException` raised in
+`-[UISearchController initWithSearchResultsController:]`, called from
+`AddressSearchController.init` when the menu's Search ran `presentSearch()`.
+The accessibility runtime was on, so it was an agent's run (agent access or
+the phone's screen list). The report holds no exception message. In the
+tvOS 27.2 simulator's UIKit (24K150; the TV runs 24K122) the method's only
+raise is for a nil results controller, and `AddressSearchController` always
+passes a new `UIHostingController`. The build's commit is unknown (binary
+`c4915d74`, launched 19:17); `install.sh` now records every build's UUID so
+the next report names its commit. Open: try the menu's Search with agent
+access on in the simulator, several times and right after another panel
+closes.
+
+Explained (coordinator, 2026-11-07): that build was the coordinator's
+typing experiment, not a product build. Its fourth search-screen variant
+("bare") passed a nil results controller to see whether the iPhone
+keyboard's echo came from the results; tvOS refuses nil there, which is
+the raise above. The experiment was never committed, and the shipped code
+always passes a results controller. Closed.
 
 ### A thumb brushing the touch surface moves the pointer (2026-11-07)
 
@@ -82,6 +183,23 @@ FilterEngine (a local change to the vendored copy,
 `Vendor/SafariConverterLib/README.md`); `FilterEngineAlignmentTests` fails
 if an update brings an aligned load back. Three launches before the fix
 crashed three times; after it, the app ran the monkey test.
+
+### Numbers from a page could stop the app (2026-11-07)
+
+Found by the crash audit ([`crash-audit.md`](crash-audit.md)), before
+anyone hit them; each test trapped before its fix.
+
+- A subtitle file's hours were multiplied by 3600 in `Int`: hours past
+  2.5e15 overflowed with the native player open. Fixed in `23a8cec`, which
+  also clamps Continue Watching's minutes left (`Int(saturating:)`), read on
+  every launch.
+- The cookie banner script's duration went through `Int(_:)`, which traps
+  on NaN, infinity and huge values. Fixed in `d6b79c1`.
+- The phone's screen list converted UIKit frames with `Int(_:)`;
+  `CGRect.null` is infinite. Fixed in `89ed0a5`.
+- Now Playing's remote commands were main-actor closures with no documented
+  queue, the shape of the artwork crash below. They now hop to the main
+  queue when called elsewhere, and log it (`1de2f42`).
 
 ### The app quit while page media played (2026-11-07)
 

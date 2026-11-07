@@ -30,6 +30,23 @@ import Testing
         #expect(session.nowPlaying == nil)
     }
 
+    @Test("WebKit's own state wins over a script report that still says playing")
+    func webKitStateConfirms() {
+        var session = PageMediaSession()
+        session.record(report("1", "play", playing: true, time: 30), at: start)
+        // Under the menu or in a background tab the media is suspended without a pause event:
+        // the TV must be allowed to sleep and Now Playing must stop its clock where it was.
+        for state in [MediaPlaybackState.suspended, .paused, .none] {
+            let confirmed = session.confirmed(by: state, at: start + 12)
+            #expect(!confirmed.keepsScreenAwake)
+            #expect(!confirmed.isPlayingAudio)
+            #expect(confirmed.nowPlaying?.report.isPlaying == false)
+            #expect(confirmed.nowPlaying?.position(at: start + 60) == 42)
+        }
+        #expect(session.confirmed(by: .playing, at: start + 12) == session)
+        #expect(session.confirmed(by: nil, at: start + 12) == session)
+    }
+
     @Test("A muted loop neither keeps the screen awake nor shows in Now Playing")
     func mutedLoop() {
         var session = PageMediaSession()

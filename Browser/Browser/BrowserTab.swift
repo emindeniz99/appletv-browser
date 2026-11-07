@@ -42,6 +42,11 @@ protocol BrowserTabDelegate: AnyObject {
     func tab(_ tab: BrowserTab, asksToReach host: String, script: String, answer: OnceReply<Bool?>)
     /// A page of another site than the last one committed in the tab (This Site > Pointer Mode).
     func tabDidOpenSite(_ tab: BrowserTab)
+    /// The page entered or left element full screen, or is on its way.
+    func tabFullscreenDidChange(_ tab: BrowserTab)
+    /// HTTPS-Only: `url` has no https; offer to open it over http once
+    /// (`BrowserTab.openOverHTTPOnce`).
+    func tab(_ tab: BrowserTab, refusesInsecure url: URL)
 }
 
 @Observable
@@ -68,6 +73,10 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// The page's web content process ended twice in a short time; the tab waits for the user
     /// to reload it (`CrashRecovery`).
     private(set) var isPageStopped = false
+    /// The page's own colour for the menu's header and the status capsule (`SiteColor.tint`), nil
+    /// for none, one too light or too dark, and the start page. Set for private tabs too; the
+    /// chrome leaves a private tab purple.
+    private(set) var siteColor: SiteColor?
     var snapshot: UIImage?
 
     /// Page zoom applied with CSS after every load.
@@ -78,6 +87,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     @ObservationIgnored private(set) var webView: BrowserWebView?
     private var pendingURL: URL?
     @ObservationIgnored private var readerSourceURL: URL?
+    /// The reading choices the page on screen runs with (`ReadingScript`).
+    @ObservationIgnored private var pageReading = ReadingOptions.standard
     /// When the browser last clicked into the page. A page may open the native player only
     /// shortly after (see `NativePlayback.acceptsPageRequest`).
     @ObservationIgnored private var lastPageClick: Date?
@@ -94,11 +105,22 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// The media addresses the current page loaded, the native player's fallback for a video
     /// without an address of its own. In memory only, cleared on every new document.
     @ObservationIgnored private(set) var streams = StreamCapture()
+    /// The current page's subframes by their path in the frame tree, as each last reported it
+    /// (`PageScripts.frameRegistry`): where a click into a frame from another origin runs.
+    @ObservationIgnored private var frameTargets: [String: WebKitFrameInfo] = [:]
+    /// How many frame probe lines this page may still write (`-WBFrameProbe`).
+    @ObservationIgnored private var probeBudget = FrameProbe.Budget()
     /// When a crashed page was last reloaded by itself.
     @ObservationIgnored private var lastAutoReload: Date?
     /// HTTPS first: the http address to try when the https load of a host typed without a scheme
     /// cannot connect (`URLResolver.resolve`). Kept until that load commits or the user goes on.
     @ObservationIgnored private var httpFallback: URL?
+    /// The host the user chose to open over http once; WebKit's https upgrade leaves it alone
+    /// until the tab commits a page of another host (`HTTPSFirst`).
+    @ObservationIgnored private var httpAllowedHost: String?
+    /// The http address of the main-frame load WebKit tries over https with an error on failure
+    /// (HTTPS-Only), until it commits or fails.
+    @ObservationIgnored private var httpsOnlyLoad: URL?
     /// What the user typed for the load in progress, to offer a search when its host cannot be
     /// found (`URLResolver.searchOffer`). Kept until a page commits or another load starts.
     @ObservationIgnored private var typedInput: String?
@@ -109,16 +131,33 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Where the page was scrolled when its engine was dropped or it was reloaded, put back once
     /// the same page has loaded again (`ScrollRestore`).
     @ObservationIgnored private var scrollRestore: ScrollRestore?
+    /// Back and Forward as WebKit last had them (`TabHistory`), given to the next web view this
+    /// tab makes: after a relaunch, a dropped engine or a crash. Never for a private tab.
+    @ObservationIgnored private var history: TabHistory?
+    /// The session storage last read from the live web view, saved with `history`.
+    @ObservationIgnored private var sessionStorage: Data?
+    /// Clear History ran while this tab's engine was live: its back list is not saved until the
+    /// engine is replaced (the list itself stays in memory, as before).
+    @ObservationIgnored private var keepsNoHistory = false
+    /// Putting back `history` on a new web view: session storage first, then the list.
+    @ObservationIgnored private var historyRestore: Task<Void, Never>?
 
     @ObservationIgnored private let settings = BrowserSettings.shared
     @ObservationIgnored private let library = LibraryStore.shared
 
-    init(id: UUID = UUID(), opened: Int, url: URL? = nil, title: String = "", isPrivate: Bool = false) {
+    init(
+        id: UUID = UUID(), opened: Int, url: URL? = nil, title: String = "", isPrivate: Bool = false,
+        history: TabHistory? = nil
+    ) {
         self.id = id
         self.opened = opened
         self.isPrivate = isPrivate
         self.zoom = BrowserSettings.shared.defaultZoom
+        self.history = isPrivate ? nil : history
+        self.sessionStorage = isPrivate ? nil : history?.sessionStorage
         super.init()
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(websiteDataDidClear), name: .websiteDataDidClear, object: nil)
         // A new tab's page (a link opened in a new tab, a deep link) loads without its tracking
         // parameters, as `load(_:)` does.
         let url = url.map(TrackingParameterRemoval.cleaned)
@@ -139,12 +178,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         var blockedCount: Int
         var lastError: String?
         var isPageStopped: Bool
+        var siteColor: SiteColor?
     }
 
     var chromeState: ChromeState {
         ChromeState(
             url: url, isStartPage: isStartPage, isLoading: isLoading, progress: progress, blockedCount: blockedCount,
-            lastError: lastError, isPageStopped: isPageStopped)
+            lastError: lastError, isPageStopped: isPageStopped, siteColor: siteColor)
     }
 
     var displayTitle: String {
@@ -164,7 +204,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             let view = BrowserWebView(
                 userAgent: userAgent(for: pendingURL ?? url), mainFrameScript: PageScripts.bootstrap,
                 allFramesScript: PageScripts.videoBridge, messageName: PageScripts.bridgeName,
-                videoMessageName: PageScripts.videoBridgeName, clientScripts: Self.clientScripts, isPrivate: isPrivate)
+                videoMessageName: PageScripts.videoBridgeName, clientScripts: clientScripts, isPrivate: isPrivate)
         else {
             let message =
                 isPrivate
@@ -181,16 +221,83 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         view.delegate = self
         view.fillsScreen = settings.pageMargins == .fullScreen
         webView = view
+        keepsNoHistory = false
+        if !mediaSuspensions.isEmpty { view.setMediaSuspended(true) }
         if let pendingURL {
             self.pendingURL = nil
-            view.load(URLRequest(url: pendingURL))
+            if !restoreHistory(in: view, page: pendingURL) { view.load(URLRequest(url: pendingURL)) }
         }
         return view
     }
 
-    /// Drops the engine; the current page loads again in a new one when the tab is next shown.
+    /// Gives a new web view the tab's saved Back and Forward list, and its session storage before
+    /// that, so WebKit loads `page` with its history. False when there is nothing to give, or
+    /// the list comes from another WebKit build: the caller then loads `page` itself. A list
+    /// whose current page is not `page` is kept below it: `page` loads on top.
+    private func restoreHistory(in view: BrowserWebView, page: URL) -> Bool {
+        guard !isPrivate, let state = history?.interactionState(currentWebKit: WebKitRuntime.version) else {
+            return false
+        }
+        let storage = sessionStorage
+        historyRestore?.cancel()
+        historyRestore = Task { [weak self, weak view] in
+            if let storage, let view, await !view.restoreSessionStorage(storage) {
+                Diagnostics.log(.storage, "A tab's session storage could not be restored")
+            }
+            guard let self, let view, view === self.webView, !Task.isCancelled else { return }
+            self.historyRestore = nil
+            let restored = view.restore(interactionState: state)
+            guard restored,
+                view.url?.normalizedForComparison == page.normalizedForComparison
+            else {
+                Diagnostics.log(.storage, "A tab's saved history did not match its page; loaded the page")
+                view.load(URLRequest(url: page))
+                return
+            }
+        }
+        return true
+    }
+
+    /// What `TabManager` saves for this tab: the live engine's list, read now, else the one kept
+    /// from the last engine. Nil for a private tab, the start page, after Clear History, and when
+    /// this WebKit has no `interactionState`.
+    func historyForSaving() -> TabHistory? {
+        guard !isPrivate, !keepsNoHistory, url != nil else { return nil }
+        if let webView, historyRestore == nil, webView.url != nil {
+            history = TabHistory(
+                interactionState: webView.interactionState, webKit: WebKitRuntime.version,
+                sessionStorage: sessionStorage)
+        }
+        return history
+    }
+
+    /// Reads the live engine's session storage, for the next save.
+    func refreshSessionStorage() async {
+        guard !isPrivate, let webView, historyRestore == nil, webView.url != nil else { return }
+        let storage = await webView.sessionStorage()
+        guard webView === self.webView else { return }
+        sessionStorage = storage
+    }
+
+    /// Clear History: the saved list goes, and the live engine's is not saved again.
+    func forgetHistory() {
+        history = nil
+        keepsNoHistory = webView != nil
+    }
+
+    /// Website data was cleared: session storage is website data.
+    @objc private func websiteDataDidClear() {
+        sessionStorage = nil
+        history?.sessionStorage = nil
+    }
+
+    /// Drops the engine; the current page loads again in a new one when the tab is next shown,
+    /// with its Back and Forward list.
     func rebuildWebView() {
         rememberScroll()
+        _ = historyForSaving()
+        historyRestore?.cancel()
+        historyRestore = nil
         let current = url
         webView?.delegate = nil
         webView?.stopLoading()
@@ -212,17 +319,27 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         return true
     }
 
-    /// The scripts every page gets in WebKit's client world: the stream capture, and the cookie
-    /// banner script when the app has it.
+    /// The scripts every page gets in WebKit's client world: the stream capture, the media state,
+    /// the frame registry, and the cookie banner script when the app has it.
     private static let clientScripts: [BrowserWebView.ClientScript] =
         [
             BrowserWebView.ClientScript(source: PageScripts.streamCapture, messageName: PageScripts.streamBridgeName),
             BrowserWebView.ClientScript(source: PageScripts.mediaState, messageName: PageScripts.mediaBridgeName),
+            BrowserWebView.ClientScript(source: PageScripts.frameRegistry, messageName: PageScripts.frameBridgeName),
         ]
         + (CookieBanners.script.map {
             [BrowserWebView.ClientScript(source: $0, messageName: CookieBanners.messageName)]
         }
             ?? [])
+
+    /// The client scripts this tab's pages get: the shared ones, and the frame probe when testing
+    /// asked for it (`-WBFrameProbe`), never in a private tab unless `-WBTestPrivate` says so.
+    private var clientScripts: [BrowserWebView.ClientScript] {
+        guard TestMode.frameProbe, !isPrivate || TestMode.privateTabs else { return Self.clientScripts }
+        return Self.clientScripts + [
+            BrowserWebView.ClientScript(source: FrameProbe.script, messageName: FrameProbe.messageName)
+        ]
+    }
 
     /// The agent to send to `url`: This Site's choice, else the one chosen in Settings, or a
     /// mobile one on sites whose desktop page cannot play video here
@@ -250,7 +367,25 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     func applySiteSettings() -> Bool {
         if refreshUserAgent() { return true }
         if url != nil { applyDarkPages(settings.isDarkPages(for: url)) }
+        applyReading()
         return false
+    }
+
+    /// Reading changed in Settings or This Site: the page on screen follows at once, without a
+    /// reload. The script undoes what the new choices no longer ask for (`ReadingScript`).
+    func applyReading() {
+        guard let webView, let url, !isReaderActive else { return }
+        var wanted = settings.reading(for: url)
+        webView.minimumFontSize = wanted.engineMinimumFontSize
+        if webView.drawsMinimumFontSize { wanted.minimumFontSize = 0 }
+        guard wanted != pageReading else { return }
+        pageReading = wanted
+        let host = url.host() ?? ""
+        let isPrivate = isPrivate
+        Task {
+            let result = await webView.evaluateIsolated(ReadingScript.source(for: wanted))
+            if !isPrivate { Diagnostics.log(.navigation, "Reading on \(host): \(result ?? "no answer")") }
+        }
     }
 
     // MARK: Navigation
@@ -258,6 +393,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Loads `url` without its tracking parameters (`TrackingParameterRemoval`).
     func load(_ url: URL) {
         let url = TrackingParameterRemoval.cleaned(url)
+        // The user went somewhere else before the saved list was put back.
+        historyRestore?.cancel()
+        historyRestore = nil
         if scrollRestore?.belongs(to: url) != true { scrollRestore = nil }
         httpFallback = nil
         typedInput = nil
@@ -283,6 +421,14 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         typedInput = input
     }
 
+    /// HTTPS-Only's escape: loads `url` over http, and pages of its host while the tab stays
+    /// there.
+    func openOverHTTPOnce(_ url: URL) {
+        httpAllowedHost = url.host()?.lowercased()
+        Diagnostics.log(.navigation, "Opened over http once: \(DiagnosticsLog.page(url, isPrivate: isPrivate))")
+        load(url)
+    }
+
     func goBack() {
         if isReaderActive, let source = readerSourceURL {
             load(source)
@@ -293,9 +439,32 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     func goForward() { webView?.goForward() }
 
-    /// Pauses the page's audio and video, so a tab that leaves the screen goes quiet.
+    /// Pauses the page's audio and video (the native player takes over a video it cannot pause
+    /// itself, and a WebKit that cannot suspend media).
     func pauseMedia() {
         webView?.pauseAllMedia()
+    }
+
+    /// Why the page's media is suspended: its tab is in the background, or the menu or a panel
+    /// covers it. The media plays on when no reason remains.
+    enum MediaSuspension: Hashable {
+        case background, covered
+    }
+
+    @ObservationIgnored private var mediaSuspensions = Set<MediaSuspension>()
+
+    /// Suspends the page's media for `reason`, or takes the reason back. Suspended media stays
+    /// where it is, and the page cannot start it; resumed, what was playing plays on from there.
+    /// Returns false when this WebKit cannot suspend media (or the script pause is being
+    /// tested); the caller then pauses instead, as before.
+    @discardableResult
+    func suspendMedia(_ suspended: Bool, for reason: MediaSuspension) -> Bool {
+        guard WebKitRuntime.canSuspendMedia, !UserDefaults.standard.bool(forKey: "WBScriptMediaPause") else {
+            return false
+        }
+        if suspended { mediaSuspensions.insert(reason) } else { mediaSuspensions.remove(reason) }
+        webView?.setMediaSuspended(!mediaSuspensions.isEmpty)
+        return true
     }
 
     func reload() {
@@ -400,6 +569,49 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         Task { await evaluateIsolated(script) }
     }
 
+    /// Runs a pointer script (`BrowserWebView.evaluatePointer`): where closed shadow roots are
+    /// reachable, else where `fallback` says.
+    func evaluatePointer(_ script: String, fallback: BrowserWebView.PointerFallback) async -> String? {
+        await webView?.evaluatePointer(script, fallback: fallback)
+    }
+
+    /// Runs a pointer script that used the client world, without waiting for its result.
+    func runPointer(_ script: String) {
+        Task { await evaluatePointer(script, fallback: .client) }
+    }
+
+    /// Runs the click at the point under the pointer and, while it lands on a frame from another
+    /// origin, runs it again in that frame (`PageScripts.frameClick`), up to
+    /// `FrameClickTarget.maxDepth` frames deep. Returns the last click script's answer.
+    func click(x: Double, y: Double, detail: Int) async -> String? {
+        var result = await evaluatePointer(PageScripts.click(x: x, y: y, detail: detail), fallback: .client)
+        var depth = 0
+        while let target = FrameClickTarget(clickResult: result), depth < FrameClickTarget.maxDepth {
+            depth += 1
+            guard let answer = await clickInFrame(target, detail: detail) else {
+                Diagnostics.log(.input, "A click on a frame from another origin found no frame at \(target.path)")
+                return nil
+            }
+            result = answer
+        }
+        return result
+    }
+
+    /// Runs `PageScripts.frameClick` in the frame at `target.path`: the frame that last reported
+    /// that path first, then the others, since a frame added or removed beside it shifts the
+    /// indexes; each checks its own path before it clicks. Nil when no frame took it.
+    private func clickInFrame(_ target: FrameClickTarget, detail: Int) async -> String? {
+        guard let webView else { return nil }
+        let script = PageScripts.frameClick(target, detail: detail)
+        var candidates = frameTargets.filter { $0.key != target.path }.map(\.value)
+        if let reported = frameTargets[target.path] { candidates.insert(reported, at: 0) }
+        for frame in candidates.prefix(16) {
+            let answer = await webView.evaluateIsolated(script, in: frame)
+            if answer != nil, !FrameClickTarget.isWrongFrame(answer) { return answer }
+        }
+        return nil
+    }
+
     func captureSnapshot() {
         guard let webView, url != nil else { return }
         Task {
@@ -472,13 +684,33 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     /// Reads the icons the page declares and lets FaviconStore fetch the site's icon if it has
-    /// none yet. Never called for a private web view.
+    /// none yet; on a site with a favourite, also its manifest, for the favourite's large icon
+    /// (`FavoriteIconStore`). Never called for a private web view.
     private func fetchSiteIcon(for url: URL) {
         Task {
             let json = await evaluate(PageScripts.declaredIcons)
             let icons = json.flatMap { try? JSONDecoder().decode([DeclaredIcon].self, from: Data($0.utf8)) } ?? []
             FaviconStore.shared.pageDidLoad(url, declaredIcon: FaviconSource.bestDeclaredIcon(icons, pageURL: url))
+            if FavoriteIconStore.shared.wants(url) { await refreshFavoriteIcon(for: url, declared: icons) }
         }
+    }
+
+    /// The page was just made a favourite: read its large icon now rather than at the next visit.
+    func pageBecameFavorite() {
+        guard !isPrivate, let url, webView != nil, !isReaderActive, FavoriteIconStore.shared.wants(url, force: true)
+        else { return }
+        Task {
+            let json = await evaluate(PageScripts.declaredIcons)
+            let icons = json.flatMap { try? JSONDecoder().decode([DeclaredIcon].self, from: Data($0.utf8)) } ?? []
+            await refreshFavoriteIcon(for: url, declared: icons)
+        }
+    }
+
+    private func refreshFavoriteIcon(for url: URL, declared: [DeclaredIcon]) async {
+        guard !isPrivate else { return }
+        let manifest = await evaluate(PageScripts.manifestLink)
+        await FavoriteIconStore.shared.refresh(
+            page: url, manifest: manifest?.isEmpty == false ? manifest : nil, declared: declared)
     }
 
     // MARK: Video
@@ -520,13 +752,6 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         _ = await webView?.evaluate(PageScripts.restoreVideo(id: video.id, time: time, rate: rate), in: frame)
     }
 
-    /// Sends a Now Playing command to the page's media `item`, in the frame it plays in.
-    func send(_ command: PageMediaCommand, to item: PageMediaSession.Item) {
-        guard let webView, let frame = mediaFrames[item.report.frame] else { return }
-        lastMediaGesture = Date()
-        Task { _ = await webView.evaluateIsolated(command.script(id: item.report.id), in: frame) }
-    }
-
     /// The page's share image address (`og:image`), or nil.
     func shareImageURL() async -> URL? {
         guard let text = await evaluate(PageScripts.shareImage), let url = URL(string: text),
@@ -554,8 +779,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         // goes back to it.
         guard url != nil else {
             resetProgress()
+            if siteColor != nil { siteColor = nil }
             return
         }
+        let color = isReaderActive ? nil : webView.siteColor
+        if color != siteColor { siteColor = color }
         canGoBack = webView.canGoBack || isReaderActive
         canGoForward = webView.canGoForward
         isLoading = webView.isLoading
@@ -655,6 +883,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         zoom = settings.zoom(for: url)
         if abs(zoom - 1.0) > 0.01 { run(PageScripts.setZoom(zoom)) }
         if settings.isDarkPages(for: url) { applyDarkPages(true) }
+        applyReading()
         if settings.fitNarrowPages, !isReaderActive, !settings.hasSiteZoom(for: url) { fitNarrowPage(in: webView) }
         restoreScroll(in: webView)
         if !isPrivate, !webView.isPrivate, !isReaderActive, let url {
@@ -688,7 +917,21 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         let nsError = error as NSError
         // Cancellations happen constantly (redirects, blocked trackers, user stops).
         guard !LoadError.isSilent(domain: nsError.domain, code: nsError.code) else { return }
-        if let plain = httpFallback, URLResolver.fallsBackToHTTP(errorDomain: nsError.domain, code: nsError.code) {
+        let failedSecurely = URLResolver.fallsBackToHTTP(errorDomain: nsError.domain, code: nsError.code)
+        // HTTPS-Only: WebKit tried https for an http address and failed; nothing falls back.
+        if let plain = httpsOnlyLoad ?? (settings.httpsOnly ? httpFallback : nil), failedSecurely {
+            httpsOnlyLoad = nil
+            httpFallback = nil
+            typedInput = nil
+            Diagnostics.log(
+                .navigation,
+                "HTTPS-Only: no https on \(DiagnosticsLog.page(plain, isPrivate: isPrivate)) (\(nsError.code))")
+            delegate?.tab(self, refusesInsecure: plain)
+            return
+        }
+        if let plain = httpFallback, failedSecurely {
+            // WebKit's own upgrade must not try https again for the http address.
+            httpAllowedHost = plain.host()?.lowercased()
             Diagnostics.log(
                 .navigation,
                 "HTTPS failed on \(DiagnosticsLog.page(plain, isPrivate: isPrivate)) (\(nsError.code)); opened over http"
@@ -791,6 +1034,14 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
     }
 
+    func webViewFullscreenDidChange(_ webView: BrowserWebView) {
+        Diagnostics.log(
+            .video,
+            "Page full screen state \(webView.fullscreenState) on \(DiagnosticsLog.page(webView.url, isPrivate: isPrivate))"
+        )
+        delegate?.tabFullscreenDidChange(self)
+    }
+
     // MARK: Userscripts
 
     /// The user ran a script's menu command (This Site): one tab it opens is let through, as
@@ -861,9 +1112,26 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     ) {
         switch name {
         case PageScripts.streamBridgeName:
-            streams.record(message: body, frameHost: frame.securityOrigin.host, at: Date())
+            streams.record(
+                message: body, frameHost: frame.securityOrigin.host,
+                frameURL: frame.isMainFrame ? nil : frame.documentURL, at: Date())
         case CookieBanners.messageName:
             CookieBanners.handle(body, from: frame, in: webView, page: webView.url ?? url)
+        case PageScripts.frameBridgeName:
+            guard !frame.isMainFrame, let body = body as? [String: Any], let path = body["path"] as? String,
+                FrameClickTarget.isPath(path)
+            else { return }
+            frameTargets[path] = frame
+        case FrameProbe.messageName:
+            guard
+                let line = FrameProbe.line(
+                    message: body, frameHost: frame.securityOrigin.host, isMainFrame: frame.isMainFrame)
+            else { return }
+            switch probeBudget.admit() {
+            case .write: Diagnostics.log(.navigation, line)
+            case .notice(let notice): Diagnostics.log(.navigation, notice)
+            case .drop: break
+            }
         case PageScripts.mediaBridgeName:
             guard let report = PageMediaReport(body: body) else { return }
             if report.event == "unload" {
@@ -894,6 +1162,20 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         settings.sitePreferences(for: page).allowsJavaScript
     }
 
+    var sendsGlobalPrivacyControl: Bool { settings.globalPrivacyControl }
+
+    /// HTTPS first for every main-frame navigation (`HTTPSFirst`); remembers an HTTPS-Only load
+    /// so its failure can offer http once.
+    func webView(_ webView: BrowserWebView, httpsPolicyFor url: URL?) -> HTTPSFirst.Policy {
+        let policy = HTTPSFirst.policy(for: url, httpsOnly: settings.httpsOnly, httpAllowedHost: httpAllowedHost)
+        httpsOnlyLoad = policy == .errorOnFailure ? url : nil
+        return policy
+    }
+
+    func webView(_ webView: BrowserWebView, sitePreferencesFor page: URL?) -> SitePreferences {
+        settings.sitePreferences(for: page)
+    }
+
     /// A new document: what the old one loaded no longer belongs to the tab.
     func webViewDidCommitLoad(_ webView: BrowserWebView) {
         let site = BlockingOffSites.site(of: webView.url)
@@ -902,11 +1184,21 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             if site != nil { delegate?.tabDidOpenSite(self) }
         }
         httpFallback = nil
+        httpsOnlyLoad = nil
+        if let allowed = httpAllowedHost, webView.url?.host()?.lowercased() != allowed { httpAllowedHost = nil }
         typedInput = nil
+        // The new document got the reading script at its start (`PageAddOns`), where the WebKit
+        // can give each page its own scripts; otherwise `applyReading` runs it once it has loaded.
+        var injected = settings.reading(for: webView.url)
+        if webView.drawsMinimumFontSize { injected.minimumFontSize = 0 }
+        pageReading =
+            WebKitRuntime.canReplaceUserScripts && WebKitRuntime.clientWorldScripts != nil ? injected : .standard
         media.clear()
         mediaFrames = [:]
         delegate?.tabMediaDidChange(self)
         streams.clear()
+        probeBudget.reset()
+        frameTargets = [:]
     }
 
     /// The video script's full-screen request, honoured only right after the user clicked

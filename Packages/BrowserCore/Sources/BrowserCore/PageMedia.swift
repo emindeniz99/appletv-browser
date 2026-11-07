@@ -89,7 +89,7 @@ public struct PageMediaSession: Equatable, Sendable {
         }
     }
 
-    private var items: [String: Item] = [:]
+    fileprivate var items: [String: Item] = [:]
 
     public init() {}
 
@@ -130,6 +130,34 @@ public struct PageMediaSession: Equatable, Sendable {
         items.values.filter { $0.report.isAudible && $0.started != nil }.max {
             ($0.started ?? .distantPast) < ($1.started ?? .distantPast)
         }
+    }
+}
+
+/// What WebKit itself says the page's media is doing (`WKMediaPlaybackState`), for the whole
+/// web view, every frame included.
+public enum MediaPlaybackState: Int, Equatable, Sendable {
+    case none = 0
+    case playing, paused, suspended
+}
+
+extension PageMediaSession {
+    /// The session as WebKit confirms it. The script's reports come from the page, which can
+    /// leave one saying "playing" (a report lost with its frame, an element WebKit suspended
+    /// without a `pause` event); when WebKit says nothing plays (no media, paused or
+    /// suspended), every element counts as paused, so the screen may sleep and Now Playing
+    /// shows a clock stopped where it was at `now`. Nil (a WebKit that cannot tell) and `playing`
+    /// keep the reports.
+    public func confirmed(by state: MediaPlaybackState?, at now: Date) -> PageMediaSession {
+        guard let state, state != .playing else { return self }
+        var confirmed = self
+        for (key, item) in items where item.report.isPlaying {
+            var paused = item
+            paused.report.time = item.position(at: now)
+            paused.report.isPlaying = false
+            paused.received = now
+            confirmed.items[key] = paused
+        }
+        return confirmed
     }
 }
 

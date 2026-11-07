@@ -164,7 +164,7 @@ public enum CookieBannerMessage: Equatable, Sendable {
         case "autoconsentDone":
             self = .done(
                 cmp: cmp, isCosmetic: message["isCosmetic"] as? Bool ?? false,
-                milliseconds: Int((message["duration"] as? Double ?? 0).rounded()),
+                milliseconds: Int(saturating: (message["duration"] as? Double ?? 0).rounded()),
                 clicks: message["totalClicks"] as? Int ?? 0)
         default:
             self = .other

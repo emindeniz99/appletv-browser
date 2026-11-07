@@ -8,7 +8,8 @@ What it does: tabs and private tabs, a pointer driven by the Siri Remote's
 touch surface or its clickpad's edges, with scroll and drag modes, page videos in the native player with subtitles in the system
 caption style, playback speeds and resume positions, sign-in prompts that work
 with AutoFill, ad and tracker blocking, favourites, history, Find on Page, a
-reader view, dark pages, Top and Bottom, a QR code of the page for a phone,
+reader view, dark pages, larger and bolder text
+without sticky bars (Reading), Top and Bottom, a QR code of the page for a phone,
 and English and Turkish. Logins are backed up
 to the Keychain, and a small diagnostics log stays on the TV.
 
@@ -85,6 +86,14 @@ Log lines for the diagnostics log stay English.
 with `xcrun swift-format format --in-place --recursive Browser Shared TopShelf Packages scripts`
 and check with `xcrun swift-format lint --recursive Browser Shared TopShelf Packages scripts`,
 which prints nothing today.
+
+`/usr/bin/python3 scripts/lint/concurrency-callbacks.py` checks for code that can
+stop the app: closures handed from main-actor code to system APIs that call
+back on their own queues (the Now Playing artwork crash), every
+`MainActor.assumeIsolated`, and `try!`, `as!`, `fatalError`, force unwraps
+and the like outside tests. It prints nothing today; a finding is fixed, or
+listed with its reason in `scripts/lint/concurrency-callbacks.allow`
+([`docs/crash-audit.md`](docs/crash-audit.md)).
 
 ## Diagnostics
 

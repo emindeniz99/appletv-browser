@@ -91,6 +91,33 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.accentColor")
                 }
 
+                Section {
+                    ChoiceRow(
+                        "Minimum Font Size", selection: $settings.minimumFontSize,
+                        choices: ReadingChoices.minimumFontSizes(fallback: nil).compactMap { name, value in
+                            value.map { (name, $0) }
+                        }
+                    )
+                    .accessibilityIdentifier("settings.minimumFontSize")
+                    ChoiceRow(
+                        "Text Size", selection: $settings.textSize,
+                        choices: ReadingChoices.textSizes(fallback: nil).compactMap { name, value in
+                            value.map { (name, $0) }
+                        }
+                    )
+                    .accessibilityIdentifier("settings.textSize")
+                    Toggle("Bolder Text", isOn: $settings.boldText)
+                        .accessibilityIdentifier("settings.boldText")
+                    Toggle("Hide Sticky Bars", isOn: $settings.hideStickyBars)
+                        .accessibilityIdentifier("settings.hideStickyBars")
+                } header: {
+                    Text("Reading")
+                } footer: {
+                    Text(
+                        "Text Size makes a page's text larger and keeps its layout. Bolder Text thickens thin text and darkens faint text. Hide Sticky Bars lets headers scroll away and hides bars along the bottom; dialogs and players stay. This Site can choose differently for one site."
+                    )
+                }
+
                 Section("Browsing") {
                     ChoiceRow(
                         "Request Websites As", selection: $settings.userAgentMode,
@@ -229,16 +256,42 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.clearHistory")
                     Toggle("Clear History On Exit", isOn: $settings.clearHistoryOnExit)
                         .accessibilityIdentifier("settings.clearHistoryOnExit")
+                    Toggle("HTTPS-Only", isOn: $settings.httpsOnly)
+                        .accessibilityIdentifier("settings.httpsOnly")
+                    if WebKitRuntime.canSendGlobalPrivacyControl {
+                        Toggle("Global Privacy Control", isOn: $settings.globalPrivacyControl)
+                            .accessibilityIdentifier("settings.globalPrivacyControl")
+                    }
+                    Toggle("Block All Cookies", isOn: $settings.blockAllCookies)
+                        .disabled(!WebKitRuntime.canBlockCookies)
+                        .accessibilityIdentifier("settings.blockAllCookies")
                     Button("Reset Everything", role: .destructive) { confirmClearAll = true }
                         .accessibilityIdentifier("settings.resetEverything")
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    if let status {
-                        Text(status).foregroundStyle(.green)
-                    } else if settings.clearHistoryOnExit {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if let status {
+                            Text(status).foregroundStyle(.green)
+                        } else {
+                            if settings.clearHistoryOnExit {
+                                Text(
+                                    "History, Continue Watching and Recently Closed are cleared when you leave the app. Cookies and open tabs stay."
+                                )
+                            }
+                            if settings.globalPrivacyControl, WebKitRuntime.canSendGlobalPrivacyControl {
+                                Text(
+                                    "Sites are asked not to sell or share your data. Some laws make them honour it."
+                                )
+                            }
+                            if settings.httpsOnly {
+                                Text(
+                                    "Pages open only over HTTPS. A site without it shows an error, with a choice to open it over HTTP once."
+                                )
+                            }
+                        }
                         Text(
-                            "History, Continue Watching and Recently Closed are cleared when you leave the app. Cookies and open tabs stay."
+                            "Block All Cookies applies to every site and to private tabs, not to one site: no site can set a cookie, so sign-ins and saved choices stop working. Cookies already saved are still sent until you clear them."
                         )
                     }
                 }

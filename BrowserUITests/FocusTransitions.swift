@@ -396,6 +396,7 @@ nonisolated final class FocusTransitions: XCTestCase {
     /// environment variables (`NAME=value`, space-separated; scripts/sanitizers.sh).
     @MainActor
     private func launch(page: String?, arguments: [String] = []) -> XCUIApplication {
+        if page != nil { expectServer() }
         let app = XCUIApplication()
         app.launchArguments = ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"] + arguments
         if let page { app.launchArguments += ["-WBOpenURL", server + page] }
@@ -409,6 +410,28 @@ nonisolated final class FocusTransitions: XCTestCase {
             Thread.sleep(forTimeInterval: 1.5)
         }
         return app
+    }
+
+    /// Stops the test when the test server does not answer. Without it every page loads empty,
+    /// and the tests that need a page's content (a video, an active field, a narrow column, an
+    /// alert) failed as if focus or the menu were wrong (BUGS.md, 2026-11-07).
+    @MainActor
+    private func expectServer() {
+        guard let url = URL(string: server + "/") else {
+            XCTFail("The test server's address is not a URL: \(server)")
+            return
+        }
+        let answered = XCTestExpectation(description: "the test server answers")
+        let request = URLSession.shared.dataTask(with: url) { _, response, _ in
+            if (response as? HTTPURLResponse)?.statusCode == 200 { answered.fulfill() }
+        }
+        request.resume()
+        let result = XCTWaiter().wait(for: [answered], timeout: 5)
+        request.cancel()
+        XCTAssertEqual(
+            result, .completed,
+            "No test server answers at \(server). Start /usr/bin/python3 scripts/test-server.py --port 8200 "
+                + "(docs/testing.md); without it the pages are empty.")
     }
 
     @MainActor

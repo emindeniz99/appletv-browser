@@ -29,4 +29,19 @@ enum TestMode {
         let host = (url.host() ?? "").lowercased()
         return host == "localhost" || host == "::1" || host == "[::1]" || host.hasPrefix("127.")
     }
+
+    /// `-WBFrameProbe YES`: every frame of a normal tab (and, with `-WBTestPrivate`, of a
+    /// private one) reports what it does with media to the diagnostics log (`FrameProbe` in
+    /// BrowserCore), for diagnosing a site whose player will not start.
+    static let frameProbe = UserDefaults.standard.bool(forKey: "WBFrameProbe")
+
+    /// Whether Safari's Develop menu on the Mac may inspect the pages: always in a Debug build,
+    /// and with `-WBInspectable YES` in a Release one.
+    static var inspectable: Bool {
+        #if DEBUG
+            true
+        #else
+            UserDefaults.standard.bool(forKey: "WBInspectable")
+        #endif
+    }
 }

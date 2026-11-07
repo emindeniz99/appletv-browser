@@ -99,6 +99,26 @@
         }
       }
     },
+    "%@ has no secure connection" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ güvenli bağlantı sunmuyor"
+          }
+        }
+      }
+    },
+    "%@ has no secure connection. HTTPS-Only stopped it." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ güvenli bağlantı sunmuyor. Yalnızca HTTPS sayfayı açmadı."
+          }
+        }
+      }
+    },
     "%@ has no secure connection. Opened over HTTP." : {
       "localizations" : {
         "tr" : {
@@ -376,6 +396,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld açık"
+          }
+        }
+      }
+    },
+    "%lld px" : {
+      "comment" : "Minimum Font Size, in CSS pixels",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld px"
           }
         }
       }
@@ -880,6 +911,26 @@
         }
       }
     },
+    "Block All Cookies" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm Çerezleri Engelle"
+          }
+        }
+      }
+    },
+    "Block All Cookies applies to every site and to private tabs, not to one site: no site can set a cookie, so sign-ins and saved choices stop working. Cookies already saved are still sent until you clear them." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm Çerezleri Engelle tek bir siteye değil, her siteye ve gizli sekmelere uygulanır: hiçbir site çerez kaydedemez, bu yüzden oturum açma ve kaydedilen seçimler çalışmaz. Önceden kaydedilmiş çerezler, siz temizleyene kadar gönderilmeye devam eder."
+          }
+        }
+      }
+    },
     "Blocked a pop-up" : {
       "localizations" : {
         "tr" : {
@@ -946,6 +997,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ için engelleme açık"
+          }
+        }
+      }
+    },
+    "Bolder Text" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha Kalın Metin"
           }
         }
       }
@@ -1539,6 +1600,17 @@
         }
       }
     },
+    "Default" : {
+      "comment" : "Referrer: WebKit's own policy",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan"
+          }
+        }
+      }
+    },
     "Default (%@)" : {
       "localizations" : {
         "tr" : {
@@ -1569,6 +1641,17 @@
         }
       }
     },
+    "Default (None)" : {
+      "comment" : "Referrer: send no referrer",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan (Yok)"
+          }
+        }
+      }
+    },
     "Default (Off)" : {
       "localizations" : {
         "tr" : {
@@ -1585,6 +1668,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Varsayılan (Açık)"
+          }
+        }
+      }
+    },
+    "Default (Origin Only)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan (Yalnızca Kaynak)"
           }
         }
       }
@@ -1620,12 +1713,12 @@
         }
       }
     },
-    "Default follows Settings. Fit to Width zooms the page until its content fills the screen and keeps that zoom. Pointer Mode is the mode this site's pages open in." : {
+    "Default follows Settings. Fit to Width zooms the page until its content fills the screen and keeps that zoom. Text Size makes the text larger without zooming the page. Pointer Mode is the mode this site's pages open in." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Varsayılan, Ayarlar'ı izler. Genişliğe Sığdır, içerik ekranı doldurana kadar sayfayı yakınlaştırır ve bu yakınlaştırmayı saklar. İmleç Modu, bu sitenin sayfalarının açıldığı moddur."
+            "value" : "Varsayılan, Ayarlar'ı izler. Genişliğe Sığdır, içerik ekranı doldurana kadar sayfayı yakınlaştırır ve bu yakınlaştırmayı saklar. Metin Boyutu, sayfayı yakınlaştırmadan metni büyütür. İmleç Modu, bu sitenin sayfalarının açıldığı moddur."
           }
         }
       }
@@ -2046,6 +2139,16 @@
         }
       }
     },
+    "Global Privacy Control" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Küresel Gizlilik Denetimi"
+          }
+        }
+      }
+    },
     "Go" : {
       "localizations" : {
         "tr" : {
@@ -2127,6 +2230,26 @@
         }
       }
     },
+    "HTTPS-Only" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca HTTPS"
+          }
+        }
+      }
+    },
+    "HTTPS-Only is on in Settings, so the page did not open. Over HTTP, what you send and see on it can be read and changed on the way." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayarlar'da Yalnızca HTTPS açık olduğu için sayfa açılmadı. HTTP üzerinden gönderdikleriniz ve gördükleriniz yolda okunabilir ve değiştirilebilir."
+          }
+        }
+      }
+    },
     "Help" : {
       "localizations" : {
         "tr" : {
@@ -2163,6 +2286,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gizle"
+          }
+        }
+      }
+    },
+    "Hide Sticky Bars" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yapışkan Çubukları Gizle"
           }
         }
       }
@@ -2619,6 +2752,16 @@
         }
       }
     },
+    "Minimum Font Size" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Küçük Yazı Boyutu"
+          }
+        }
+      }
+    },
     "Missing parts stop with an error that names them; what works may still depend on them. A background page runs hidden while it is needed and stops after five minutes without use." : {
       "localizations" : {
         "tr" : {
@@ -2843,6 +2986,7 @@
       }
     },
     "None" : {
+      "comment" : "Referrer: send no referrer",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -3084,6 +3228,16 @@
         }
       }
     },
+    "Open over HTTP Once" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir Kez HTTP ile Aç"
+          }
+        }
+      }
+    },
     "Open the menu: address bar, tabs, favorites & tools" : {
       "localizations" : {
         "tr" : {
@@ -3130,6 +3284,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Favorilerinizden birini açar."
+          }
+        }
+      }
+    },
+    "Origin Only" : {
+      "comment" : "Referrer choice",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca Kaynak"
           }
         }
       }
@@ -3201,6 +3366,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld kalıba uyan sayfalar"
+          }
+        }
+      }
+    },
+    "Pages open only over HTTPS. A site without it shows an error, with a choice to open it over HTTP once." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfalar yalnızca HTTPS ile açılır. HTTPS sunmayan bir site hata gösterir ve bir kez HTTP ile açma seçeneği sunar."
           }
         }
       }
@@ -3517,12 +3692,32 @@
         }
       }
     },
+    "Reading" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okuma"
+          }
+        }
+      }
+    },
     "Recent" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Son Kullanılanlar"
+          }
+        }
+      }
+    },
+    "Referrer" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yönlendiren"
           }
         }
       }
@@ -4131,6 +4326,16 @@
         }
       }
     },
+    "Sites are asked not to sell or share your data. Some laws make them honour it." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitelerden verilerinizi satmamaları ve paylaşmamaları istenir. Bazı yasalar buna uymalarını zorunlu kılar."
+          }
+        }
+      }
+    },
     "Size" : {
       "localizations" : {
         "tr" : {
@@ -4229,6 +4434,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saklanan Veriler"
+          }
+        }
+      }
+    },
+    "Strict Security" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sıkı Güvenlik"
+          }
+        }
+      }
+    },
+    "Strict Security turns off WebAssembly, WebGL, web audio, gamepads and other features attackers use, so games, maps and some players stop working. Referrer is what the site and the servers its pages load from are told about the page: Origin Only sends just the site's address, None sends nothing." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sıkı Güvenlik; WebAssembly, WebGL, web sesi, oyun kumandaları ve saldırganların kullandığı diğer özellikleri kapatır, bu yüzden oyunlar, haritalar ve bazı oynatıcılar çalışmaz. Yönlendiren, sitenin ve sayfalarının yüklendiği sunucuların sayfa hakkında öğrendiğidir: Yalnızca Kaynak sadece sitenin adresini gönderir, Yok hiçbir şey göndermez."
           }
         }
       }
@@ -4361,6 +4586,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu sitenin adreslerinden utm_, fbclid, gclid ve diğer izleme parametrelerini sayfa yüklenmeden çıkarır. Sitenin bağlantıları çalışmazsa kapatın."
+          }
+        }
+      }
+    },
+    "Text Size" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metin Boyutu"
+          }
+        }
+      }
+    },
+    "Text Size makes a page's text larger and keeps its layout. Bolder Text thickens thin text and darkens faint text. Hide Sticky Bars lets headers scroll away and hides bars along the bottom; dialogs and players stay. This Site can choose differently for one site." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metin Boyutu, sayfanın düzenini koruyarak metnini büyütür. Daha Kalın Metin, ince yazıları kalınlaştırır ve soluk yazıları koyulaştırır. Yapışkan Çubukları Gizle, üst çubukların sayfayla birlikte kaymasını sağlar ve alttaki çubukları gizler; iletişim kutuları ve oynatıcılar kalır. Bu Site, tek bir site için farklı seçim yapabilir."
           }
         }
       }

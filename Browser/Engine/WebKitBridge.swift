@@ -105,6 +105,50 @@ enum WebKitRuntime {
         .init(
             className: "WKWebsiteDataRecord", proto: WebKitWebsiteDataRecord.self, isRequired: false,
             feature: "clearing one site's data"),
+        .init(
+            className: "WKWebViewConfiguration", proto: WebKitConfigurationPreferences.self, isRequired: false,
+            feature: "Minimum Font Size from WebKit (the reading script does it instead) and page full screen"),
+        .init(
+            className: "WKPreferences", proto: WebKitPreferences.self, isRequired: false,
+            feature: "Minimum Font Size from WebKit (the reading script does it instead)"),
+        .init(
+            className: "WKPreferences", proto: WebKitElementFullscreen.self, isRequired: false,
+            feature: "page full screen"),
+        .init(
+            className: "WKWebView", proto: WebKitWebViewFullscreen.self, isRequired: false, feature: "page full screen"),
+        .init(
+            className: "WKWebpagePreferences", proto: WebKitWebpagePreferencesHTTPS.self, isRequired: false,
+            feature: "https first for links and redirects, and HTTPS-Only"),
+        .init(
+            className: "WKWebpagePreferences", proto: WebKitWebpagePreferencesPrivacy.self, isRequired: false,
+            feature: "Global Privacy Control"),
+        .init(
+            className: "WKWebView", proto: WebKitWebViewMediaPlayback.self, isRequired: false,
+            feature: "suspending media under the menu and in background tabs, and WebKit's playback state"),
+        .init(
+            className: "WKContentWorldConfiguration", proto: WebKitContentWorldConfiguration.self, isRequired: false,
+            feature: "the pointer inside closed shadow roots"),
+        .init(
+            className: "WKContentWorld", proto: WebKitContentWorldWithConfiguration.self, isRequired: false,
+            feature: "the pointer inside closed shadow roots"),
+        .init(
+            className: "WKWebView", proto: WebKitWebViewInteractionState.self, isRequired: false,
+            feature: "Back and Forward after a relaunch, a dropped engine or a crash"),
+        .init(
+            className: "WKWebView", proto: WebKitWebViewData.self, isRequired: false,
+            feature: "a tab's session storage after a relaunch or a dropped engine"),
+        .init(
+            className: "WKWebView", proto: WebKitWebViewPageColors.self, isRequired: false,
+            feature: "the site's colour in the menu's header"),
+        .init(
+            className: "WKWebpagePreferences", proto: WebKitWebpageSecurityRestriction.self, isRequired: false,
+            feature: "Strict Security for a site"),
+        .init(
+            className: "WKWebpagePreferences", proto: WebKitWebpageReferrer.self, isRequired: false,
+            feature: "choosing a site's referrer"),
+        .init(
+            className: "WKHTTPCookieStore", proto: WebKitHTTPCookiePolicy.self, isRequired: false,
+            feature: "Block All Cookies"),
     ]
 
     /// The path that loaded WebKit, or nil when the class was already present or nothing loaded.
@@ -248,10 +292,83 @@ enum WebKitRuntime {
     /// Whether a navigation's page preferences can turn the page's JavaScript off (This Site).
     static var canTurnOffJavaScript: Bool { passes("WKWebpagePreferences", WebKitWebpagePreferences.self) }
 
+    /// Whether a web view's preferences can set the smallest font size WebKit draws (Reading >
+    /// Minimum Font Size). It takes turning WebKit's text autosizing off, a private switch.
+    static var canSetMinimumFontSize: Bool {
+        passes("WKWebViewConfiguration", WebKitConfigurationPreferences.self)
+            && passes("WKPreferences", WebKitPreferences.self)
+    }
+
+    /// Whether a navigation can be loaded under WebKit's strictest security restrictions
+    /// (This Site > Strict Security; tvOS 26.4).
+    static var canRestrictSecurity: Bool { passes("WKWebpagePreferences", WebKitWebpageSecurityRestriction.self) }
+
+    /// Whether a navigation's referrer can be replaced (This Site > Referrer; tvOS 27).
+    static var canOverrideReferrer: Bool { passes("WKWebpagePreferences", WebKitWebpageReferrer.self) }
+
+    /// Whether a cookie store can refuse every cookie (Settings > Block All Cookies; tvOS 17).
+    static var canBlockCookies: Bool { hasCookieStore && passes("WKHTTPCookieStore", WebKitHTTPCookiePolicy.self) }
+
+    /// Whether a web view tells its page's theme colour and the colour behind the page.
+    static var hasPageColors: Bool { passes("WKWebView", WebKitWebViewPageColors.self) }
+
     /// Whether a data store can list its records and remove some of them (Clear Site Data).
     static var canClearSiteData: Bool {
         websiteDataStore != nil && passes("WKWebsiteDataStore", WebKitWebsiteDataRecords.self)
             && passes("WKWebsiteDataRecord", WebKitWebsiteDataRecord.self)
+    }
+
+    /// The content world the pointer scripts run in (hover, Snap to Links, click and what acts on
+    /// the clicked field, Drag mode): one made with `allowAccessingClosedShadowRoots` (iOS and
+    /// tvOS 27 API), so `deepElement` reaches elements inside closed shadow roots. Made once and
+    /// shared by every web view, like a named world. Nil on a WebKit without it (tvOS 26): the
+    /// pointer scripts then run where they did before.
+    static let pointerWorld: WebKitContentWorld? = {
+        guard isAvailable, contentWorld?.defaultClientWorld != nil,
+            passes("WKContentWorldConfiguration", WebKitContentWorldConfiguration.self),
+            let configurationClass = NSClassFromString("WKContentWorldConfiguration")
+                as? WebKitContentWorldConfiguration.Type,
+            passes("WKContentWorld", WebKitContentWorldWithConfiguration.self),
+            let worldClass = NSClassFromString("WKContentWorld") as? WebKitContentWorldWithConfiguration.Type
+        else { return nil }
+        let configuration = configurationClass.init()
+        configuration.allowAccessingClosedShadowRoots = true
+        return worldClass.world(configuration: configuration)
+    }()
+
+    /// Whether a web view can suspend and resume all its media, and say what its media is doing.
+    static var canSuspendMedia: Bool { isAvailable && passes("WKWebView", WebKitWebViewMediaPlayback.self) }
+
+    /// Whether a navigation's page preferences can ask WebKit to try https first.
+    static var canPreferHTTPS: Bool {
+        isAvailable && passes("WKWebpagePreferences", WebKitWebpagePreferencesHTTPS.self)
+    }
+
+    /// Whether a navigation's page preferences can send Global Privacy Control (tvOS 27).
+    static var canSendGlobalPrivacyControl: Bool {
+        isAvailable && passes("WKWebpagePreferences", WebKitWebpagePreferencesPrivacy.self)
+    }
+
+    /// Whether a web view can hand out its back and forward list and take one back.
+    static var canKeepTabHistory: Bool { isAvailable && passes("WKWebView", WebKitWebViewInteractionState.self) }
+
+    /// Whether a web view can hand out its session storage and take it back.
+    static var canKeepSessionStorage: Bool { isAvailable && passes("WKWebView", WebKitWebViewData.self) }
+
+    /// The WebKit that runs, for `TabHistory`: its bundle version and the OS build it shipped
+    /// with. WebKit's saved state is its own format, so a state from another build is dropped.
+    static let version: String = {
+        let bundle = NSClassFromString("WKWebView").map { Bundle(for: $0) }
+        let build = bundle?.infoDictionary?["CFBundleVersion"] as? String ?? "unknown"
+        return "\(build) \(ProcessInfo.processInfo.operatingSystemVersionString)"
+    }()
+
+    /// Whether a page can make an element full screen (`requestFullscreen`) in WebKit's own
+    /// full-screen window, and the browser can watch and end it.
+    static var canShowElementFullscreen: Bool {
+        passes("WKWebViewConfiguration", WebKitConfigurationPreferences.self)
+            && passes("WKPreferences", WebKitElementFullscreen.self)
+            && passes("WKWebView", WebKitWebViewFullscreen.self)
     }
 }
 
@@ -273,6 +390,9 @@ enum WebKitRuntime {
     @objc(canGoBack) var canGoBack: Bool { get }
     @objc(canGoForward) var canGoForward: Bool { get }
     @objc(customUserAgent) var customUserAgent: String? { get set }
+    /// The user agent the web view sends: `customUserAgent`, else WebKit's own (WKWebViewPrivate.h).
+    /// Optional, as private API.
+    @objc(_userAgent) optional var userAgentInUse: String { get }
     @objc(scrollView) var scrollView: UIScrollView { get }
 
     @discardableResult @objc(loadRequest:) func load(_ request: URLRequest) -> AnyObject?
@@ -300,6 +420,20 @@ enum WebKitRuntime {
     /// Optional, so a WebKit without it is asked through `respondsToSelector:` first.
     @objc(pauseAllMediaPlaybackWithCompletionHandler:)
     optional func pauseAllMediaPlayback(completionHandler: (() -> Void)?)
+
+    /// Lets Safari's Develop menu inspect the page (iOS 16.4+ in the iOS headers). Optional, for
+    /// a WebKit without it; only testing turns it on (`TestMode.inspectable`).
+    @objc(setInspectable:) optional func setInspectable(_ inspectable: Bool)
+}
+
+/// `WKWebView`'s page colours (WKWebView.h, iOS 15), checked on their own: without them the
+/// menu's header keeps its default look. Both are key-value observable; `themeColor` arrives
+/// about a second after the load finishes, so it is observed rather than read at `didFinish`.
+@objc protocol WebKitWebViewPageColors: NSObjectProtocol {
+    /// The page's `<meta name="theme-color">`, nil without one.
+    @objc(themeColor) var themeColor: UIColor? { get }
+    /// What WebKit draws behind the page, blended from the page's own background.
+    @objc(underPageBackgroundColor) var underPageBackgroundColor: UIColor? { get }
 }
 
 /// `WKWebViewConfiguration` (WKWebViewConfiguration.h).
@@ -312,6 +446,66 @@ enum WebKitRuntime {
     @objc(allowsInlineMediaPlayback) var allowsInlineMediaPlayback: Bool { get set }
     /// `WKAudiovisualMediaTypes`; 0 is `WKAudiovisualMediaTypeNone`.
     @objc(mediaTypesRequiringUserActionForPlayback) var mediaTypesRequiringUserActionForPlayback: UInt { get set }
+}
+
+/// `WKWebViewConfiguration`'s preferences (WKWebViewConfiguration.h), checked on their own. The
+/// web view shares the object with the configuration it was made from, so a change made later
+/// reaches its pages.
+@objc protocol WebKitConfigurationPreferences: NSObjectProtocol {
+    @objc(preferences) var preferences: WebKitPreferences { get }
+}
+
+/// `WKPreferences` (WKPreferences.h), and its private text autosizing switch
+/// (WKPreferencesPrivate.h in WebKit's open source). On tvOS 27.2 autosizing is on by default
+/// and `minimumFontSize` does nothing while it is; with it off, 12-pixel text drew at the minimum
+/// at once, in a page already open too.
+@objc protocol WebKitPreferences: NSObjectProtocol {
+    @objc(minimumFontSize) var minimumFontSize: CGFloat { get set }
+    @objc(_textAutosizingEnabled) var textAutosizingEnabled: Bool { get }
+    @objc(_setTextAutosizingEnabled:) func setTextAutosizingEnabled(_ enabled: Bool)
+}
+
+/// `WKPreferences`' element full screen (WKPreferences.h; the one WebKit entry whose header names
+/// tvOS, 17.0). Off by default: `requestFullscreen` is then undefined in pages.
+@objc protocol WebKitElementFullscreen: NSObjectProtocol {
+    @objc(isElementFullscreenEnabled) func isElementFullscreenEnabled() -> Bool
+    @objc(setElementFullscreenEnabled:) func setElementFullscreenEnabled(_ enabled: Bool)
+}
+
+/// `WKWebView`'s full-screen state (iOS 16) and the call that ends every full screen and Picture
+/// in Picture of the page (iOS 15), checked on their own: without them a page gets no full screen.
+@objc protocol WebKitWebViewFullscreen: NSObjectProtocol {
+    /// `WKFullscreenState`: 0 not in full screen, 1 entering, 2 in full screen, 3 exiting.
+    /// Key-value observable.
+    @objc(fullscreenState) var fullscreenState: Int { get }
+    @objc(closeAllMediaPresentationsWithCompletionHandler:)
+    func closeAllMediaPresentations(completionHandler: (() -> Void)?)
+}
+
+/// `WKWebView`'s media playback controls (WKWebView.h, iOS 15), checked on their own. Suspended,
+/// media is paused and the page cannot start it again until it is resumed; resumed, what was
+/// playing plays on from where it was. `WKMediaPlaybackState`: 0 none, 1 playing, 2 paused,
+/// 3 suspended.
+@objc protocol WebKitWebViewMediaPlayback: NSObjectProtocol {
+    @objc(setAllMediaPlaybackSuspended:completionHandler:)
+    func setAllMediaPlaybackSuspended(_ suspended: Bool, completionHandler: (() -> Void)?)
+    @objc(requestMediaPlaybackStateWithCompletionHandler:)
+    func requestMediaPlaybackState(completionHandler: @escaping (Int) -> Void)
+}
+
+/// `WKWebView.interactionState` (iOS 15): the back and forward list and each page's state, in
+/// WebKit's own format (an `NSData` on tvOS 27.2). Setting it on a new web view shows the current
+/// page with its history.
+@objc protocol WebKitWebViewInteractionState: NSObjectProtocol {
+    @objc(interactionState) var interactionState: Any? { get set }
+}
+
+/// `WKWebView`'s data blobs (iOS 26): `WKWebViewDataType` 1 is session storage, the only type.
+@objc protocol WebKitWebViewData: NSObjectProtocol {
+    @objc(fetchDataOfTypes:completionHandler:)
+    func fetchData(ofTypes types: UInt, completionHandler: @escaping (Data?, (any Error)?) -> Void)
+    @objc(restoreData:completionHandler:)
+    func restoreData(_ data: Data, completionHandler: @escaping ((any Error)?) -> Void)
 }
 
 /// `WKUserContentController` (WKUserContentController.h).
@@ -439,6 +633,21 @@ enum WebKitRuntime {
     @objc(worldWithName:) optional static func world(name: String) -> WebKitContentWorld
 }
 
+/// `WKContentWorldConfiguration` (WKContentWorldConfiguration.h, iOS 27): extra abilities for the
+/// scripts of a world made with it. Missing on tvOS 26.
+@objc protocol WebKitContentWorldConfiguration: NSObjectProtocol {
+    @objc(init) init()
+    /// Scripts in the world read `shadowRoot` of a closed shadow root as if it were open.
+    @objc(allowAccessingClosedShadowRoots) var allowAccessingClosedShadowRoots: Bool { get set }
+}
+
+/// `+[WKContentWorld worldWithConfiguration:]` (WKContentWorld.h, iOS 27): a new world, with no
+/// name, each call.
+@objc protocol WebKitContentWorldWithConfiguration: NSObjectProtocol {
+    @objc(worldWithConfiguration:)
+    static func world(configuration: WebKitContentWorldConfiguration) -> WebKitContentWorld
+}
+
 /// `WKContentRuleListStore` (WKContentRuleListStore.h).
 @objc protocol WebKitContentRuleListStore: NSObjectProtocol {
     @objc(storeWithURL:) static func store(with url: URL) -> WebKitContentRuleListStore
@@ -485,13 +694,29 @@ enum WebKitRuntime {
 /// `WKFrameInfo` (WKFrameInfo.h).
 @objc protocol WebKitFrameInfo: NSObjectProtocol {
     @objc(isMainFrame) var isMainFrame: Bool { get }
+    /// The frame's current request: its document's address.
+    @objc(request) var request: URLRequest? { get }
     @objc(securityOrigin) var securityOrigin: WebKitSecurityOrigin { get }
+}
+
+extension WebKitFrameInfo {
+    /// The address of the frame's document (`MediaRequest.frameDocumentURL`): WebKit's own
+    /// record of the frame, which the page cannot change beyond its own origin.
+    var documentURL: URL? {
+        let origin = securityOrigin
+        return MediaRequest.frameDocumentURL(
+            requestURL: request?.url, originScheme: origin.scheme, originHost: origin.host, originPort: origin.port)
+    }
 }
 
 /// `WKSecurityOrigin` (WKSecurityOrigin.h).
 @objc protocol WebKitSecurityOrigin: NSObjectProtocol {
+    /// "https", "http" and the like; empty for an opaque origin.
+    @objc(protocol) var scheme: String { get }
     /// Empty for an origin without a host.
     @objc(host) var host: String { get }
+    /// 0 for the scheme's default port.
+    @objc(port) var port: Int { get }
 }
 
 /// `_WKContentRuleListAction`, private WebKit API (_WKContentRuleListAction.h in WebKit's
@@ -506,6 +731,43 @@ enum WebKitRuntime {
     /// iOS 14: false keeps the page's own scripts from running; the app's user scripts and
     /// `evaluateJavaScript` still run.
     @objc(allowsContentJavaScript) var allowsContentJavaScript: Bool { get set }
+}
+
+/// `WKWebpagePreferences.preferredHTTPSNavigationPolicy` (WKWebpagePreferences.h, iOS 18.2),
+/// checked on its own. `WKWebpagePreferencesUpgradeToHTTPSPolicy`: 0 keep as requested, 1 https
+/// with automatic fallback to http, 2 with a warning page (not used), 3 an error on failure.
+/// WebKit applies it to main-frame navigations only.
+@objc protocol WebKitWebpagePreferencesHTTPS: NSObjectProtocol {
+    @objc(preferredHTTPSNavigationPolicy) var preferredHTTPSNavigationPolicy: Int { get set }
+}
+
+/// `WKWebpagePreferences.globalPrivacyControlEnabled` (WKWebpagePreferences.h, iOS 27), checked
+/// on its own: with it on, the navigation's requests carry `Sec-GPC: 1` and its pages read
+/// `navigator.globalPrivacyControl` as true, subframes and subresources included.
+@objc protocol WebKitWebpagePreferencesPrivacy: NSObjectProtocol {
+    @objc(globalPrivacyControlEnabled) var globalPrivacyControlEnabled: Bool { get set }
+}
+
+/// `WKWebpagePreferences.securityRestrictionMode` (WKWebpagePreferences.h, iOS 26.4), checked on
+/// its own: a tvOS without it dims Strict Security. `WKSecurityRestrictionMode`: 0 none, 1
+/// maximize compatibility (no JIT), 2 lockdown (WebAssembly, WebGL, gamepads, speech, MathML,
+/// AudioContext and FileReader off, in a separate EnhancedSecurity content process). It applies
+/// to main-frame navigations; subframes and opened windows inherit it.
+@objc protocol WebKitWebpageSecurityRestriction: NSObjectProtocol {
+    @objc(securityRestrictionMode) var securityRestrictionMode: Int { get set }
+}
+
+/// `WKWebpagePreferences.overrideReferrer` (WKWebpagePreferences.h, iOS 27), checked on its own:
+/// a tvOS without it dims This Site > Referrer. The `Referer` for every load in the frame this
+/// navigation loads.
+@objc protocol WebKitWebpageReferrer: NSObjectProtocol {
+    @objc(overrideReferrer) var overrideReferrer: String? { get set }
+}
+
+/// `-[WKHTTPCookieStore setCookiePolicy:completionHandler:]` (WKHTTPCookieStore.h, iOS 17),
+/// checked on its own. `WKCookiePolicy`: 0 allow, 1 disallow. Per store, not per site.
+@objc protocol WebKitHTTPCookiePolicy: NSObjectProtocol {
+    @objc(setCookiePolicy:completionHandler:) func setCookiePolicy(_ policy: Int, completionHandler: (() -> Void)?)
 }
 
 /// `WKScriptMessage` (WKScriptMessage.h).

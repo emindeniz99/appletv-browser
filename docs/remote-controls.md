@@ -44,6 +44,10 @@ File names in the cells are short:
   adds only the Subtitles and speed menus).
 - **In-page full screen**: a `blob:` video the native player cannot open,
   enlarged in the page. Everything is as on a page, except Back.
+  The same column covers a page's own element full screen
+  (`requestFullscreen`, shown in WebKit's window under the browser's):
+  everything is as on a page, and Back ends the full screen
+  ([`engine.md`](engine.md#page-full-screen)).
 
 ## The table
 
@@ -56,7 +60,7 @@ outside a page are worked out from the single press, not watched.
 | **Select press** | Click at the pointer; reloads a stopped page; hides the picked element while picking (BVC:738) | Back to Cursor mode (BVC:738) | Drop (BVC:738) | Activates the focused button | Activates the focused item | Opens the tab | Activates the row; a Settings choice opens its list | System keyboard key or result row | AVKit | As Cursor |
 | **Select double** | Click & Hold (default): two clicks, the second with `detail` 2 and a `dblclick` (BVC:1298). Double Click: Scroll mode (BVC:770) | Click & Hold: Cursor, then a click. Double Click: grabs what is under the pointer (BVC:770) | Click & Hold: drop, then a click. Double Click: drop (BVC:770) | Two activations | Two activations | Two activations | Two activations | Two keys | AVKit | As Cursor |
 | **Select hold** | Click & Hold: grab a draggable thing, else the next of pointer → Clicks Only → Scroll mode, with a toast (BVC:758, `cycleMode`). Double Click: free | Click & Hold: back to the pointer (BVC:758). Double Click: free | Click & Hold: drop (BVC:758). Double Click: free | Free | Continue Watching card: Remove (CW:34); elsewhere free | Card: Close Tab (Lib:70) | Bookmarks: Start Page and remove (Lib:238); History: Delete (Lib:309); Website Settings: Remove (Site:418); others free | System keyboard (unverified) | AVKit | As Cursor |
-| **Back press** | Go back, else close the tab when there are others, else the start page (BVC:890); stops the picker (BVC:878). Acts when the button goes down | Cursor mode (BVC:890) | Drop (BVC:890) | Closes the menu (Menu:88) | Back to the tab's page if it has one, else tvOS leaves the app (BVC:890) | Closes it (Comp:283) | Closes it (Comp:283, Set:40) | Results to keyboard, else closes (Search:82); the prompt closes (Prompt:94) | AVKit: hides the controls, then closes the player | Puts the video back in the page (BVC:890) |
+| **Back press** | Go back, else close the tab when there are others, else the start page (BVC:890); stops the picker (BVC:878). Acts when the button goes down | Cursor mode (BVC:890) | Drop (BVC:890) | Closes the menu (Menu:88) | Back to the tab's page if it has one, else tvOS leaves the app (BVC:890) | Closes it (Comp:283) | Closes it (Comp:283, Set:40) | Results to keyboard, else closes (Search:82); the prompt closes (Prompt:94) | AVKit: hides the controls, then closes the player | Puts the video back in the page; ends a page's element full screen (BVC:890) |
 | **Back double** | Two Backs: each acts at once | Two Backs | Two Backs | Closes the menu, then Back on the page | Two Backs | Closes, then Back underneath | Closes, then Back underneath | Two Backs | AVKit | Two Backs |
 | **Back hold** | System: goes to the Home Screen ([Apple](https://support.apple.com/102337)); the press-down Back runs first | System | System | System | System | System | System | System | System | System |
 | **Play/Pause press** | Menu (BVC:778) | Menu (BVC:778) | Menu; drops the grab (BVC:783) | Closes the menu (Menu:89) | Menu (BVC:778). Continue Watching card: removes it (CW:33); whether the menu also opens is unverified | Closes the focused card (Lib:69) | Free | Free (unverified what the system keyboard does) | AVKit: play or pause | Menu |

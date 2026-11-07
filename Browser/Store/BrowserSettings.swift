@@ -43,6 +43,17 @@ final class BrowserSettings {
     }
     /// Clear History On Exit: history, video positions and Recently Closed go when the app leaves
     /// the screen. Cookies, tabs and per-site settings stay.
+    /// Settings > Privacy > HTTPS-Only: an http page that has no https fails with an error and
+    /// an offer to open it over http once, instead of falling back by itself.
+    var httpsOnly: Bool {
+        didSet { defaults.set(httpsOnly, forKey: Keys.httpsOnly) }
+    }
+    /// Settings > Privacy > Global Privacy Control (on by default): pages get `Sec-GPC: 1` and
+    /// `navigator.globalPrivacyControl`, a request not to sell or share the user's data that
+    /// some laws make binding (docs/privacy.md).
+    var globalPrivacyControl: Bool {
+        didSet { defaults.set(globalPrivacyControl, forKey: Keys.globalPrivacyControl) }
+    }
     var clearHistoryOnExit: Bool {
         didSet { defaults.set(clearHistoryOnExit, forKey: Keys.clearHistoryOnExit) }
     }
@@ -64,6 +75,14 @@ final class BrowserSettings {
     var fitNarrowPages: Bool { didSet { defaults.set(fitNarrowPages, forKey: Keys.fitNarrowPages) } }
     var showHints: Bool { didSet { defaults.set(showHints, forKey: Keys.showHints) } }
     var darkPages: Bool { didSet { defaults.set(darkPages, forKey: Keys.darkPages) } }
+    /// Reading: text drawn smaller than this many CSS pixels grows to it; 0 is Off.
+    var minimumFontSize: Int { didSet { defaults.set(minimumFontSize, forKey: Keys.minimumFontSize) } }
+    /// Reading: the page's text at this percent of its size, its layout's widths kept.
+    var textSize: Int { didSet { defaults.set(textSize, forKey: Keys.textSize) } }
+    /// Reading: light text drawn at regular weight, faint text with more contrast.
+    var boldText: Bool { didSet { defaults.set(boldText, forKey: Keys.boldText) } }
+    /// Reading: bars fixed to the top scroll away with the page, those at the bottom go.
+    var hideStickyBars: Bool { didSet { defaults.set(hideStickyBars, forKey: Keys.hideStickyBars) } }
     /// The phone remote's server runs only while this is on and the app is in front (PhoneRemote).
     var phoneRemote: Bool { didSet { defaults.set(phoneRemote, forKey: Keys.phoneRemote) } }
     /// Whether pages reach the screen's edges or stop at the TV's safe area.
@@ -72,6 +91,14 @@ final class BrowserSettings {
     /// next page on. A site can be switched off on its own.
     var answerCookieBanners: Bool {
         didSet { defaults.set(answerCookieBanners, forKey: Keys.answerCookieBanners) }
+    }
+    /// Block All Cookies: WebKit's cookie policy for every store, normal and private tabs alike
+    /// (it is per store, never per site). Off by default; sign-ins stop working while it is on.
+    var blockAllCookies: Bool {
+        didSet {
+            defaults.set(blockAllCookies, forKey: Keys.blockAllCookies)
+            WebsiteData.applyCookiePolicy()
+        }
     }
     /// True on the first launch after an update when the old global Private Browsing setting was
     /// on. That setting kept no session, so the browser opens its first tab as a private one.
@@ -82,7 +109,7 @@ final class BrowserSettings {
         didSet { defaults.set(try? JSONEncoder().encode(siteZooms), forKey: Keys.siteZooms) }
     }
 
-    /// This Site's other choices (request as, Dark, pointer mode, autoplay, pop-ups, JavaScript),
+    /// This Site's other choices (request as, Dark, reading, pointer mode, autoplay, pop-ups, JavaScript),
     /// kept to their share of the defaults budget (`SitePreferenceList`).
     private(set) var sitePreferences: SitePreferenceList {
         didSet { defaults.set(try? JSONEncoder().encode(sitePreferences), forKey: Keys.sitePreferences) }
@@ -100,6 +127,8 @@ final class BrowserSettings {
         static let restoreTabs = "settings.restoreTabs"
         static let popups = "settings.popups"
         static let clearHistoryOnExit = "settings.clearHistoryOnExit"
+        static let httpsOnly = "settings.httpsOnly"
+        static let globalPrivacyControl = "settings.globalPrivacyControl"
         static let cursorSpeed = "settings.cursorSpeed"
         static let scrollSpeed = "settings.scrollSpeed"
         static let edgeScrolling = "settings.edgeScrolling"
@@ -111,9 +140,14 @@ final class BrowserSettings {
         static let fitNarrowPages = "settings.fitNarrowPages"
         static let showHints = "settings.showHints"
         static let darkPages = "settings.darkPages"
+        static let minimumFontSize = "settings.minimumFontSize"
+        static let textSize = "settings.textSize"
+        static let boldText = "settings.boldText"
+        static let hideStickyBars = "settings.hideStickyBars"
         static let phoneRemote = "settings.phoneRemote"
         static let answerCookieBanners = "settings.answerCookieBanners"
         static let pageMargins = "settings.pageMargins"
+        static let blockAllCookies = "settings.blockAllCookies"
         /// The iCloud bookmark sync switch, which is gone; deleted at launch.
         static let removedICloudSync = "settings.iCloudSync"
         static let siteZooms = "settings.siteZoomList"
@@ -133,6 +167,8 @@ final class BrowserSettings {
             Keys.restoreTabs: OnLaunch.default.restoresSession,
             Keys.popups: true,
             Keys.clearHistoryOnExit: false,
+            Keys.httpsOnly: false,
+            Keys.globalPrivacyControl: true,
             Keys.cursorSpeed: 1.6,
             // "Normal" in Settings; 1.4 matched no choice, so the row showed no value.
             Keys.scrollSpeed: 1.6,
@@ -145,9 +181,14 @@ final class BrowserSettings {
             Keys.fitNarrowPages: false,
             Keys.showHints: true,
             Keys.darkPages: false,
+            Keys.minimumFontSize: ReadingOptions.standard.minimumFontSize,
+            Keys.textSize: ReadingOptions.standard.textSize,
+            Keys.boldText: ReadingOptions.standard.boldText,
+            Keys.hideStickyBars: ReadingOptions.standard.hideStickyBars,
             Keys.phoneRemote: false,
             Keys.answerCookieBanners: true,
             Keys.pageMargins: PageMargins.fullScreen.rawValue,
+            Keys.blockAllCookies: false,
         ])
         searchEngine = SearchEngine(rawValue: defaults.string(forKey: Keys.searchEngine) ?? "") ?? .default
         userAgentMode = UserAgentMode(rawValue: defaults.string(forKey: Keys.userAgent) ?? "") ?? .desktop
@@ -160,6 +201,8 @@ final class BrowserSettings {
         restoreTabs = defaults.bool(forKey: Keys.restoreTabs)
         openPopupsInNewTab = defaults.bool(forKey: Keys.popups)
         clearHistoryOnExit = defaults.bool(forKey: Keys.clearHistoryOnExit)
+        httpsOnly = defaults.bool(forKey: Keys.httpsOnly)
+        globalPrivacyControl = defaults.bool(forKey: Keys.globalPrivacyControl)
         cursorSpeed = defaults.double(forKey: Keys.cursorSpeed)
         scrollSpeed = defaults.double(forKey: Keys.scrollSpeed)
         edgeScrolling = defaults.bool(forKey: Keys.edgeScrolling)
@@ -171,8 +214,13 @@ final class BrowserSettings {
         fitNarrowPages = defaults.bool(forKey: Keys.fitNarrowPages)
         showHints = defaults.bool(forKey: Keys.showHints)
         darkPages = defaults.bool(forKey: Keys.darkPages)
+        minimumFontSize = defaults.integer(forKey: Keys.minimumFontSize)
+        textSize = defaults.integer(forKey: Keys.textSize)
+        boldText = defaults.bool(forKey: Keys.boldText)
+        hideStickyBars = defaults.bool(forKey: Keys.hideStickyBars)
         phoneRemote = defaults.bool(forKey: Keys.phoneRemote)
         answerCookieBanners = defaults.bool(forKey: Keys.answerCookieBanners)
+        blockAllCookies = defaults.bool(forKey: Keys.blockAllCookies)
         pageMargins = PageMargins(rawValue: defaults.string(forKey: Keys.pageMargins) ?? "") ?? .fullScreen
         defaults.removeObject(forKey: Keys.removedICloudSync)
         sitePreferences =
@@ -250,6 +298,17 @@ final class BrowserSettings {
     /// Whether the page at `url` is darkened: This Site's choice, else Dark Pages in Settings.
     func isDarkPages(for url: URL?) -> Bool {
         sitePreferences(for: url).isDark(settings: darkPages)
+    }
+
+    /// Settings' reading choices.
+    var reading: ReadingOptions {
+        ReadingOptions(
+            minimumFontSize: minimumFontSize, textSize: textSize, boldText: boldText, hideStickyBars: hideStickyBars)
+    }
+
+    /// The reading choices for the page at `url`: This Site's, else Settings'.
+    func reading(for url: URL?) -> ReadingOptions {
+        sitePreferences(for: url).reading(settings: reading)
     }
 
     var homePageURL: URL? {

@@ -104,6 +104,18 @@ final class BrowserViewController: UIViewController {
     /// False until the launch has put back the backed-up cookies; no page loads before that,
     /// so the first request of a restored tab already carries its login.
     private var isEngineReady = false
+    /// The menu or panel last presented over the page (`presentPanel`, `presentSearch`): while it
+    /// is on screen the page's media is suspended, and it plays on when it closes.
+    private weak var coveringScreen: UIViewController?
+    /// Whether the covering screen is on screen, as last seen.
+    private var isPageCovered = false
+    /// The tab whose media the covering screen suspended.
+    private weak var coveredTab: BrowserTab?
+    /// The newest Now Playing update, so an older answer from WebKit is dropped.
+    private var mediaUpdate = 0
+    /// True while an element of the page is full screen in WebKit's own window and the browser's
+    /// window sits over it, clear, so the pointer, the remote and the menu keep working.
+    private var isOverPageFullscreen = false
 
     // Touch & motion state
     private var lastTouchPoint: CGPoint?
@@ -371,7 +383,8 @@ final class BrowserViewController: UIViewController {
     private func restoreFocusIfLost() {
         let top = topController
         let home: UIView = top === self ? (startPageHost?.view ?? surface) : top.view
-        let focusSystem = UIFocusSystem.focusSystem(for: view)
+        // The native player, presented full screen, takes the browser's view out of the window.
+        let focusSystem = UIFocusSystem.focusSystem(for: view.window == nil ? top.view : view)
         let holder: FocusGuard.Holder
         if let item = focusSystem?.focusedItem {
             holder = Self.environment(item, isInside: home) ? .onTop : .covered
@@ -466,6 +479,8 @@ final class BrowserViewController: UIViewController {
         guard let tab = currentTab else { return }
         if observedTab !== tab {
             if isPicking { stopElementPicker(in: observedTab) }
+            // A page left full screen goes back into its tab.
+            observedTab?.webView?.exitFullscreen()
             observedTab = tab
             cancelGrab()
             inPageVideoTab?.webView?.reachesScreenEdges = false
@@ -484,6 +499,7 @@ final class BrowserViewController: UIViewController {
             // A new root view can drop the focused button with it; check once SwiftUI is done.
             DispatchQueue.main.async { [weak self] in self?.restoreFocusIfLost() }
             updateMedia()
+            followPageFullscreen()
         }
         syncContent()
     }
@@ -520,7 +536,7 @@ final class BrowserViewController: UIViewController {
         hud.update(
             url: tab.url, isPrivate: tab.isPrivate, isLoading: tab.isLoading, blocked: tab.blockedCount,
             blockingOff: !tab.isStartPage && ContentBlocker.isEnabled && ContentBlocker.isBlockingOff(for: tab.url),
-            mode: mode.label)
+            mode: mode.label, siteColor: tab.isStartPage ? nil : tab.siteColor)
         surface.accessibilityLabel = hud.accessibilityLabel
         switch mode {
         case .cursor:
@@ -667,15 +683,15 @@ final class BrowserViewController: UIViewController {
         guard let tab = currentTab, let webView = tab.webView, !isStartPageVisible else { return }
         let point = pagePoint(for: cursor.hotspot, in: webView)
         Task {
-            let kind = await tab.evaluateIsolated(
-                PageScripts.grabStart(x: Double(point.x), y: Double(point.y), force: force))
+            let kind = await tab.evaluatePointer(
+                PageScripts.grabStart(x: Double(point.x), y: Double(point.y), force: force), fallback: .client)
             guard let kind, !kind.isEmpty else {
                 if tab === currentTab, presentedViewController == nil { otherwise() }
                 return
             }
             guard tab === currentTab, presentedViewController == nil, mode != .drag else {
                 // Too late: let go of it again.
-                tab.runIsolated(PageScripts.dragStep(x: Double(point.x), y: Double(point.y), phase: "up"))
+                tab.runPointer(PageScripts.dragStep(x: Double(point.x), y: Double(point.y), phase: "up"))
                 return
             }
             grabTab = tab
@@ -694,8 +710,8 @@ final class BrowserViewController: UIViewController {
         isDragStepInFlight = true
         let point = pagePoint(for: cursor.hotspot, in: webView)
         Task {
-            let held = await tab.evaluateIsolated(
-                PageScripts.dragStep(x: Double(point.x), y: Double(point.y), phase: "move"))
+            let held = await tab.evaluatePointer(
+                PageScripts.dragStep(x: Double(point.x), y: Double(point.y), phase: "move"), fallback: .client)
             isDragStepInFlight = false
             // The page let go (it navigated, or the element went away).
             if held != "1", mode == .drag, tab === grabTab {
@@ -715,7 +731,7 @@ final class BrowserViewController: UIViewController {
         guard mode == .drag else { return }
         if let tab = grabTab, let webView = tab.webView {
             let point = pagePoint(for: cursor.hotspot, in: webView)
-            tab.runIsolated(PageScripts.dragStep(x: Double(point.x), y: Double(point.y), phase: "up"))
+            tab.runPointer(PageScripts.dragStep(x: Double(point.x), y: Double(point.y), phase: "up"))
         }
         grabTab = nil
         grabURL = nil
@@ -912,6 +928,10 @@ final class BrowserViewController: UIViewController {
         if isPicking {
             stopElementPicker()
             toast.show(String(localized: "Hide an Element stopped"))
+            return true
+        }
+        if let webView = tab.webView, webView.fullscreenState != 0 {
+            webView.exitFullscreen()
             return true
         }
         if inPageVideoTab === tab {
@@ -1151,6 +1171,8 @@ final class BrowserViewController: UIViewController {
             lastFocusCheck = link.timestamp
             restoreFocusIfLost()
         }
+        if isOverPageFullscreen { keepWindowOverPageFullscreen() }
+        followCoveringScreen()
         // A screen over the page gets the arrows' releases, so nothing it covers stays held.
         releaseLostArrows(all: presentedViewController != nil || isStartPageVisible)
         guard presentedViewController == nil, !isStartPageVisible else { return }
@@ -1212,8 +1234,18 @@ final class BrowserViewController: UIViewController {
     /// view at `zoomScale` points per CSS pixel; the page scripts subtract its scroll position.
     private func pagePoint(for screenPoint: CGPoint, in webView: BrowserWebView) -> CGPoint {
         let scrollView = webView.scrollView
-        let content = view.convert(screenPoint, to: scrollView)
+        let content = convert(screenPoint, from: view, to: scrollView)
         return PageGeometry.pagePoint(contentPoint: content, zoomScale: scrollView.zoomScale)
+    }
+
+    /// `point` in `source`'s coordinates, in `target`'s. While the page is full screen the web view
+    /// sits in WebKit's window, not the browser's, so the conversion goes through both windows.
+    private func convert(_ point: CGPoint, from source: UIView, to target: UIView) -> CGPoint {
+        guard let sourceWindow = source.window, let targetWindow = target.window, sourceWindow !== targetWindow
+        else { return source.convert(point, to: target) }
+        let inSource = source.convert(point, to: sourceWindow)
+        let inTarget = sourceWindow.convert(inSource, to: targetWindow)
+        return targetWindow.convert(inTarget, to: target)
     }
 
     /// Asks the page whether the pointer is over something clickable. Never blocks: the answer
@@ -1225,7 +1257,8 @@ final class BrowserViewController: UIViewController {
             Task { _ = await tab.evaluateIsolated(ElementPicker.point(x: Double(point.x), y: Double(point.y))) }
         }
         hoverTask = Task { [weak self] in
-            let result = await tab.evaluate(PageScripts.hoverTest(x: Double(point.x), y: Double(point.y)))
+            let result = await tab.evaluatePointer(
+                PageScripts.hoverTest(x: Double(point.x), y: Double(point.y)), fallback: .page)
             guard let self else { return }
             self.hoverTask = nil
             guard tab === self.currentTab else { return }
@@ -1237,7 +1270,7 @@ final class BrowserViewController: UIViewController {
     private func screenPoint(forPage page: CGPoint, in webView: BrowserWebView) -> CGPoint {
         let scrollView = webView.scrollView
         let scale = scrollView.zoomScale.isFinite && scrollView.zoomScale > 0 ? scrollView.zoomScale : 1
-        return scrollView.convert(CGPoint(x: page.x * scale, y: page.y * scale), to: view)
+        return convert(CGPoint(x: page.x * scale, y: page.y * scale), from: scrollView, to: view)
     }
 
     /// Asks the page for the clickable boxes around the resting pointer and eases it onto the
@@ -1250,9 +1283,10 @@ final class BrowserViewController: UIViewController {
         let point = pagePoint(for: start, in: webView)
         let scale = max(webView.scrollView.zoomScale, 0.01)
         snapTask = Task { [weak self] in
-            let json = await tab.evaluate(
+            let json = await tab.evaluatePointer(
                 PageScripts.clickableBoxes(
-                    x: Double(point.x), y: Double(point.y), radius: Double(PointerMagnet.radius / scale)))
+                    x: Double(point.x), y: Double(point.y), radius: Double(PointerMagnet.radius / scale)),
+                fallback: .page)
             guard let self, !Task.isCancelled else { return }
             self.snapTask = nil
             guard tab === self.currentTab, self.mode == .cursor, self.cursor.hotspot == start, !self.isTouching,
@@ -1292,8 +1326,7 @@ final class BrowserViewController: UIViewController {
                 ? 1 : clickCounter.register(at: CACurrentMediaTime(), point: cursor.hotspot))
         isClickInFlight = true
         Task {
-            let json = await tab.evaluateIsolated(
-                PageScripts.click(x: Double(point.x), y: Double(point.y), detail: detail))
+            let json = await tab.click(x: Double(point.x), y: Double(point.y), detail: detail)
             isClickInFlight = false
             pointerFreeze.release()
             guard tab === currentTab, presentedViewController == nil else { return }
@@ -1361,7 +1394,7 @@ final class BrowserViewController: UIViewController {
             title: title, site: AutoFillSite.site(reportedOrigin: origin), fields: [field],
             primaryTitle: inputType == "search" ? String(localized: "Search") : String(localized: "Go")
         ) { [weak tab] values, submit in
-            tab?.runIsolated(PageFill.focusedValue(values.first ?? "", submit: submit, origin: origin))
+            tab?.runPointer(PageFill.focusedValue(values.first ?? "", submit: submit, origin: origin))
         }
         present(entry, animated: true)
     }
@@ -1394,7 +1427,7 @@ final class BrowserViewController: UIViewController {
         ) { [weak tab] values, submit in
             let user = username == nil ? nil : values.first ?? ""
             let password = values.last ?? ""
-            tab?.runIsolated(
+            tab?.runPointer(
                 PageFill.login(username: user, password: password, submit: submit, origin: origin))
         }
         present(entry, animated: true)
@@ -1407,7 +1440,7 @@ final class BrowserViewController: UIViewController {
             let title = index == selected ? "✓  \(option)" : option
             sheet.addAction(
                 UIAlertAction(title: title, style: .default) { [weak tab] _ in
-                    tab?.runIsolated(PageScripts.selectOption(index))
+                    tab?.runPointer(PageScripts.selectOption(index))
                 })
         }
         sheet.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
@@ -1438,13 +1471,14 @@ final class BrowserViewController: UIViewController {
             tabCount: tabManager.tabs.count,
             isPrivate: tab.isPrivate,
             isDarkPages: settings.isDarkPages(for: tab.url),
+            siteColor: tab.isPrivate ? nil : tab.siteColor,
             recentTabs: recentMenuTabs()
         )
         let menu = BrowserMenuView(
             state: state,
             loadContext: { [weak tab] in
                 guard let tab, !tab.isStartPage else { return nil }
-                let hasField = await tab.evaluate(PageScripts.hasActiveField) == "1"
+                let hasField = await tab.evaluatePointer(PageScripts.hasActiveField, fallback: .page) == "1"
                 let hasVideo = tab.streams.preferred != nil ? true : await tab.pickVideo(at: nil) != nil
                 return MenuContext.pick(hasActiveField: hasField, hasVideo: hasVideo)
             },
@@ -1477,7 +1511,26 @@ final class BrowserViewController: UIViewController {
         host.modalTransitionStyle = .crossDissolve
         host.view.backgroundColor = .clear
         present(host, animated: animated)
+        coveringScreen = host
         return host
+    }
+
+    /// The menu, a panel or the search screen covers the page: its media is suspended while they
+    /// show, and plays on, from where it was, when they close (`BrowserTab.suspendMedia`). A text
+    /// prompt, an alert and the native player do not count: the first two are the page's own,
+    /// the player pauses the page itself. Checked on every frame, so every way a screen closes is
+    /// covered.
+    private func followCoveringScreen() {
+        let covers = coveringScreen?.presentingViewController != nil
+        guard covers != isPageCovered else { return }
+        isPageCovered = covers
+        if covers, let tab = currentTab, !tab.isStartPage {
+            coveredTab = tab.suspendMedia(true, for: .covered) ? tab : nil
+        } else if !covers {
+            coveredTab?.suspendMedia(false, for: .covered)
+            coveredTab = nil
+        }
+        updateMedia()
     }
 
     private func presentSearch() {
@@ -1494,6 +1547,7 @@ final class BrowserViewController: UIViewController {
             dismiss: { [weak self] in self?.dismiss(animated: true) }
         )
         present(search, animated: true)
+        coveringScreen = search
     }
 
     /// Opens a site from outside the browser (a Top Shelf favourite, `appletvbrowser://open`): in
@@ -1581,7 +1635,9 @@ final class BrowserViewController: UIViewController {
         case .toggleBookmark:
             guard let url = tab.url else { return }
             switch library.toggleBookmark(title: tab.displayTitle, url: url) {
-            case .added: toast.show(String(localized: "★ Added to Favorites"))
+            case .added:
+                toast.show(String(localized: "★ Added to Favorites"))
+                tab.pageBecameFavorite()
             case .removed: toast.show(String(localized: "Removed from Favorites"))
             case .full: toast.show(String(localized: "Favorites are full. Remove one to add another."), duration: 3)
             }
@@ -1644,7 +1700,7 @@ final class BrowserViewController: UIViewController {
                     dismiss: { [weak self] in self?.dismiss(animated: true) }))
         case .sendEnter:
             Task {
-                switch await tab.evaluateIsolated(PageScripts.sendEnter) {
+                switch await tab.evaluatePointer(PageScripts.sendEnter, fallback: .client) {
                 case "submitted": toast.show(String(localized: "Submitted"))
                 case "sent": toast.show(String(localized: "Sent Enter"))
                 default: toast.show(String(localized: "Click a text field first"), duration: 2.4)
@@ -1770,6 +1826,7 @@ final class BrowserViewController: UIViewController {
         CookieBanners.clearOffSites()
         TrackingParameterRemoval.clearKeptSites()
         tabManager.clearRecentlyClosed()
+        tabManager.forgetTabHistory()
     }
 
     /// Clear History On Exit, as the app goes to the background or is quit: the visited pages, the
@@ -1779,6 +1836,7 @@ final class BrowserViewController: UIViewController {
         guard settings.clearHistoryOnExit else { return }
         library.clearHistory()
         tabManager.clearRecentlyClosed()
+        tabManager.forgetTabHistory()
         Diagnostics.log(.storage, "Cleared history on exit")
     }
 
@@ -1866,17 +1924,28 @@ final class BrowserViewController: UIViewController {
             Diagnostics.log(.video, "Play Video skipped: the tab changed or something is on screen")
             return
         }
+        // With element full screen the page's own request also made the page full screen; the
+        // player opens over it and ends it on closing. What the player cannot open stays there.
+        let pageGoesFullscreen = trigger == .pageFullScreen && tab.webView?.hasElementFullscreen == true
+        // The document that asked for the video: a subframe's own address as WebKit reports the
+        // frame (never what the page says about itself), nil for the main frame. A browser takes
+        // the Referer of a frame's request from the frame, so a hotlink-protected host behind a
+        // player in a frame answers 404 to the top page's (BUGS.md).
+        let videoFrameURL = frame.flatMap { $0.isMainFrame ? nil : $0.documentURL }
         let url: URL
+        let mediaFrameURL: URL?
         switch StreamCapture.source(for: video, captured: tab.streams.preferred) {
         case .video(let playable):
             url = playable
+            mediaFrameURL = videoFrameURL
         case .stream(let stream):
-            // The stream's own address decides the Referer and cookies below, never what the
-            // page or its frame says about itself.
+            // The stream's own address, and the frame WebKit says loaded it, decide the Referer
+            // and cookies below.
             url = stream.url
+            mediaFrameURL = stream.frameURL
             Diagnostics.log(.video, "Playing the \(stream.kind.rawValue) the page loaded; its video has no address")
         case .inPage:
-            guard let video else { return }
+            guard let video, !pageGoesFullscreen else { return }
             // A blob: source exists only inside the page, so the page's own video is enlarged
             // instead (after Nebula's CSS full-screen fallback). A frame from another origin
             // cannot enlarge itself on the page, so only its button's request is refused there.
@@ -1897,17 +1966,33 @@ final class BrowserViewController: UIViewController {
             // A video that failed to load, or has not chosen a source yet, has nothing to play.
             Diagnostics.log(
                 .video, "No source the player can open (\(video.flatMap { URL(string: $0.src)?.scheme } ?? "empty"))")
+            if pageGoesFullscreen { return }
             toast.show(String(localized: "This video has no source the player can open"), duration: 2.4)
             return
         }
         let pageURL = tab.webView?.url ?? tab.url
         let storedCookies = await tab.storedCookies()
-        // Only the cookies the page's own site would send with this URL; none for other sites.
-        let cookies = MediaRequest.cookies(storedCookies, for: url, pageURL: pageURL)
+        // Only the cookies the page's own site would send with this URL, from a frame of that site.
+        let cookies = MediaRequest.cookies(storedCookies, for: url, pageURL: pageURL, frameURL: mediaFrameURL)
+        let referrer = MediaRequest.referrer(mediaURL: url, referrerURL: mediaFrameURL ?? pageURL)
+        Diagnostics.log(
+            .video,
+            "Native player request: Referer \(referrer.kind)\(mediaFrameURL == nil ? "" : " from its frame"), "
+                + "\(cookies.count) cookies")
+        let userAgent = tab.webView?.userAgentInUse
+        let headers = referrer.value.map { ["Referer": $0] } ?? [:]
+        let mimeType =
+            PlaylistSniff.needsSniff(url)
+            ? await Self.sniffPlaylist(url, headers: headers, cookies: cookies, userAgent: userAgent) : nil
+        // A video's text tracks belong to the video's own frame.
         let subtitles = (video?.subtitleTracks ?? []).map { track in
             NativeVideoPlayer.Subtitles(
                 name: track.localizedDisplayName,
-                request: track.url.map { subtitleRequest(for: $0, pageURL: pageURL, cookies: storedCookies) },
+                request: track.url.map {
+                    subtitleRequest(
+                        for: $0, pageURL: pageURL, frameURL: videoFrameURL, cookies: storedCookies,
+                        userAgent: userAgent)
+                },
                 cues: track.inlineTimeline)
         }
         // A normal tab remembers where each video stopped; a private tab neither reads nor writes it.
@@ -1921,8 +2006,9 @@ final class BrowserViewController: UIViewController {
             url: url, title: tab.isPrivate ? String(localized: "Private Tab") : title,
             startTime: resumeTime ?? video?.startTime ?? 0,
             autoplays: NativePlayback.autoplays(trigger: trigger, pageWasPaused: video?.paused ?? true),
-            headers: MediaRequest.headers(mediaURL: url, pageURL: pageURL), cookies: cookies,
-            userAgent: tab.webView?.customUserAgent, subtitles: subtitles,
+            headers: headers, cookies: cookies,
+            // The agent the page's own requests carry, so the host sees the same browser.
+            userAgent: userAgent, mimeType: mimeType, subtitles: subtitles,
             initialSubtitles: video?.startingSubtitleIndex(
                 captionsAlwaysOn: NativeVideoPlayer.systemCaptionsAlwaysOn,
                 preferredLanguages: NativeVideoPlayer.systemCaptionLanguages),
@@ -1954,6 +2040,7 @@ final class BrowserViewController: UIViewController {
         player.onFinish = { [weak self, weak tab] ending in
             self?.nativePlayer = nil
             self?.updateMedia()
+            if pageGoesFullscreen { tab?.webView?.exitFullscreen() }
             if let resumeKey { Self.rememberPosition(ending, forKey: resumeKey, page: pageURL, title: title) }
             guard let tab, let video else { return }
             let rate = PlaybackSpeed.handbackRate(selected: ending.rate, started: source.rate)
@@ -1986,14 +2073,42 @@ final class BrowserViewController: UIViewController {
         }
     }
 
-    /// A request for a WebVTT file, with the page's Referer and cookies on the same rules as
-    /// the video itself.
-    private func subtitleRequest(for url: URL, pageURL: URL?, cookies: [HTTPCookie]) -> URLRequest {
-        var request = URLRequest(url: url)
-        for (field, value) in MediaRequest.headers(mediaURL: url, pageURL: pageURL) {
+    /// The HLS type for an address whose path names no media type but whose first bytes open a
+    /// playlist (`PlaylistSniff`), read with the same Referer, cookies and agent the player will
+    /// send; nil otherwise, and after 4 s without an answer.
+    private static func sniffPlaylist(
+        _ url: URL, headers: [String: String], cookies: [HTTPCookie], userAgent: String?
+    ) async -> String? {
+        var request = URLRequest(url: url, timeoutInterval: 4)
+        request.setValue("bytes=0-\(PlaylistSniff.prefixLength - 1)", forHTTPHeaderField: "Range")
+        for (field, value) in headers { request.setValue(value, forHTTPHeaderField: field) }
+        for (field, value) in HTTPCookie.requestHeaderFields(with: cookies) {
             request.setValue(value, forHTTPHeaderField: field)
         }
-        let matching = MediaRequest.cookies(cookies, for: url, pageURL: pageURL)
+        if let userAgent { request.setValue(userAgent, forHTTPHeaderField: "User-Agent") }
+        guard let (data, response) = try? await sniffSession.data(for: request),
+            let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status),
+            PlaylistSniff.isHLSPlaylist(data.prefix(PlaylistSniff.prefixLength))
+        else { return nil }
+        Diagnostics.log(.video, "The video's address holds an HLS playlist; playing it as one")
+        return PlaylistSniff.hlsMIMEType
+    }
+
+    /// No cookie jar, cache or credentials: the only cookies sent are those set on the request.
+    private static let sniffSession = URLSession(configuration: .browserEphemeral)
+
+    /// A request for a WebVTT file, with the Referer and cookies on the same rules as the video
+    /// itself: from the video's frame (`frameURL`, nil for the main frame), else the page; and
+    /// the page's user agent.
+    private func subtitleRequest(
+        for url: URL, pageURL: URL?, frameURL: URL?, cookies: [HTTPCookie], userAgent: String?
+    ) -> URLRequest {
+        var request = URLRequest(url: url)
+        if let userAgent { request.setValue(userAgent, forHTTPHeaderField: "User-Agent") }
+        for (field, value) in MediaRequest.headers(mediaURL: url, referrerURL: frameURL ?? pageURL) {
+            request.setValue(value, forHTTPHeaderField: field)
+        }
+        let matching = MediaRequest.cookies(cookies, for: url, pageURL: pageURL, frameURL: frameURL)
         for (field, value) in HTTPCookie.requestHeaderFields(with: matching) {
             request.setValue(value, forHTTPHeaderField: field)
         }
@@ -2209,6 +2324,56 @@ extension BrowserViewController: BrowserTabDelegate {
         updateMedia()
     }
 
+    /// A page's element went full screen, or came back. WebKit shows it in a window of its own,
+    /// over the browser's, and that window would take the remote: the browser's window goes over
+    /// it, clear, so the pointer, Menu and the menu work as on any page. A tab in the background
+    /// gets no full screen.
+    func tabFullscreenDidChange(_ tab: BrowserTab) {
+        guard tab === currentTab else {
+            tab.webView?.exitFullscreen()
+            return
+        }
+        followPageFullscreen()
+    }
+
+    /// While the page is full screen, other windows may become key after the browser's took it
+    /// back: WebKit's own when its animation ends, and a window WebKit adds over it when the
+    /// full-screen element holds a video (simulator, tvOS 27.2). The key window gets the remote's
+    /// presses, so a Menu press there left the app. Take it back.
+    private func keepWindowOverPageFullscreen() {
+        guard let window = view.window ?? topController.view.window, !window.isKeyWindow else { return }
+        window.makeKey()
+        UIFocusSystem.focusSystem(for: window)?.requestFocusUpdate(to: topController)
+    }
+
+    private func followPageFullscreen() {
+        // A screen presented full screen (the native player) takes the browser's view out of the
+        // window; the presented one is still in it.
+        guard let window = view.window ?? topController.view.window else { return }
+        let webView = currentTab?.webView
+        let state = webView?.fullscreenState ?? 0
+        if state != 0, let pageWindow = webView?.pageView.window, pageWindow !== window {
+            guard !isOverPageFullscreen || window.windowLevel <= pageWindow.windowLevel else { return }
+            isOverPageFullscreen = true
+            window.windowLevel = pageWindow.windowLevel + 1
+            view.backgroundColor = .clear
+            // WebKit leaves a snapshot of the page where the web view was; it would hide the
+            // full-screen element underneath.
+            webContainer.isHidden = true
+            window.makeKeyAndVisible()
+            // WebKit's window took focus for its close button; bring it back to the screen on top.
+            UIFocusSystem.focusSystem(for: window)?.requestFocusUpdate(to: topController)
+            hoverNeedsCheck = true
+        } else if state == 0, isOverPageFullscreen {
+            isOverPageFullscreen = false
+            window.windowLevel = .normal
+            view.backgroundColor = .black
+            webContainer.isHidden = false
+            window.makeKeyAndVisible()
+            hoverNeedsCheck = true
+        }
+    }
+
     /// A `.user.js`, `.crx` or `.xpi` address opened in a tab: the install sheet, one at a time. A page that sends
     /// itself to the same script again right after the sheet closed gets nothing.
     func tab(_ tab: BrowserTab, requestsInstallOf url: URL) {
@@ -2253,9 +2418,18 @@ extension BrowserViewController: BrowserTabDelegate {
     /// Tells the system about the shown tab's media: whether the screen may sleep, and what Now
     /// Playing shows (`PageMediaCenter`).
     func updateMedia() {
-        mediaCenter.update(
-            tab: currentTab, isAppActive: UIApplication.shared.applicationState == .active,
-            isNativePlayerShown: nativePlayer != nil)
+        mediaUpdate += 1
+        let update = mediaUpdate
+        let tab = currentTab
+        Task {
+            // WebKit's own state is checked against the page script's reports
+            // (`PageMediaSession.confirmed`); nil on a WebKit that cannot tell.
+            let state = await tab?.webView?.mediaPlaybackState()
+            guard update == mediaUpdate else { return }
+            mediaCenter.update(
+                tab: tab, webKitState: state, isAppActive: UIApplication.shared.applicationState == .active,
+                isNativePlayerShown: nativePlayer != nil)
+        }
     }
 
     /// A typed address whose host could not be found: offer to search for the text instead, with
@@ -2276,6 +2450,29 @@ extension BrowserViewController: BrowserTabDelegate {
         alert.addAction(search)
         alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
         alert.preferredAction = search
+        present(alert, animated: true)
+    }
+
+    /// HTTPS-Only refused an http page that has no https: say so, and offer it over http once.
+    /// A tab in the background, or with something on screen, gets a toast.
+    func tab(_ tab: BrowserTab, refusesInsecure url: URL) {
+        let host = URLResolver.displayHost(url)
+        guard tab === currentTab, !isStartPageVisible, presentedViewController == nil, view.window != nil else {
+            toast.show(String(localized: "\(host) has no secure connection. HTTPS-Only stopped it."), duration: 3)
+            return
+        }
+        let alert = UIAlertController(
+            title: String(localized: "\(host) has no secure connection"),
+            message: String(
+                localized:
+                    "HTTPS-Only is on in Settings, so the page did not open. Over HTTP, what you send and see on it can be read and changed on the way."
+            ),
+            preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        alert.addAction(
+            UIAlertAction(title: String(localized: "Open over HTTP Once"), style: .destructive) { [weak tab] _ in
+                tab?.openOverHTTPOnce(url)
+            })
         present(alert, animated: true)
     }
 

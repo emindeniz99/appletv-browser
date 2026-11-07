@@ -40,8 +40,18 @@ protocol BrowserWebViewDelegate: AnyObject {
     /// Whether the page's own JavaScript may run on `page` (This Site > JavaScript), asked for
     /// each navigation the browser allows.
     func webView(_ webView: BrowserWebView, allowsJavaScriptOn page: URL?) -> Bool
+    /// Whether pages ask sites not to sell or share the user's data (Settings > Privacy > Global
+    /// Privacy Control).
+    var sendsGlobalPrivacyControl: Bool { get }
+    /// The https upgrade for a main-frame navigation to `url` the browser allows (`HTTPSFirst`).
+    func webView(_ webView: BrowserWebView, httpsPolicyFor url: URL?) -> HTTPSFirst.Policy
+    /// This Site's choices for `page` that WebKit applies per navigation: Strict Security and
+    /// the referrer. Asked for each navigation the browser allows.
+    func webView(_ webView: BrowserWebView, sitePreferencesFor page: URL?) -> SitePreferences
     /// The page's web content process ended (often memory on Apple TV); the view shows nothing.
     func webViewContentProcessDidTerminate(_ webView: BrowserWebView)
+    /// The page entered, left or is moving in or out of element full screen (`fullscreenState`).
+    func webViewFullscreenDidChange(_ webView: BrowserWebView)
     /// A frame called `alert`, `confirm` or `prompt`. `answer` must get a reply; one released
     /// unanswered replies `.dismissed` by itself.
     func webView(
@@ -80,6 +90,10 @@ final class BrowserWebView: UIView {
     private let baseUserScripts: [WebKitUserScript]
     /// The scripts beyond the base ones injected for the page now loading (`PageAddOns`).
     private var pageScripts: [PageScript] = []
+    /// The web view's preferences, nil when this WebKit cannot set a minimum font size.
+    private let preferences: WebKitPreferences?
+    /// WebKit's own text autosizing setting, put back while no minimum is set.
+    private let autosizesText: Bool
     /// Message handlers added for add-on scripts, as "world|name" ("|name" in the page world):
     /// WebKit refuses a second handler with the same name in a world.
     private var registeredHandlers: Set<String> = []
@@ -88,6 +102,13 @@ final class BrowserWebView: UIView {
 
     /// Key paths of `WKWebView` whose changes the tab shows.
     private static let observedKeyPaths = ["title", "URL", "loading", "estimatedProgress", "canGoBack", "canGoForward"]
+    /// The page's colours, observed too where this WebKit has them (`WebKitWebViewPageColors`).
+    private static let pageColorKeyPaths = ["themeColor", "underPageBackgroundColor"]
+    /// `WKWebView.fullscreenState`, observed when this WebKit has element full screen.
+    fileprivate static let fullscreenKeyPath = "fullscreenState"
+    /// What this view observes: `observedKeyPaths`, the page colours where WebKit has them, and
+    /// `fullscreenState` where it has element full screen.
+    private let keyPaths: [String]
 
     /// A script that runs at document start in every frame, in WebKit's default client world, and
     /// posts to `window.webkit.messageHandlers[messageName]`, a handler only that world has.
@@ -151,7 +172,19 @@ final class BrowserWebView: UIView {
             }
             clientWorld = world
         }
+        // Reading > Minimum Font Size: the web view keeps this object, so later changes reach it.
+        let preferences =
+            WebKitRuntime.canSetMinimumFontSize
+            ? ((configuration as AnyObject) as? WebKitConfigurationPreferences)?.preferences : nil
         configuration.allowsInlineMediaPlayback = true
+        // A page's `requestFullscreen` shows the element in WebKit's own full-screen window; the
+        // browser keeps its pointer and the remote over it (BrowserViewController).
+        let hasElementFullscreen = WebKitRuntime.canShowElementFullscreen
+        if hasElementFullscreen, let access = (configuration as AnyObject) as? WebKitConfigurationPreferences,
+            let fullscreen = (access.preferences as AnyObject) as? WebKitElementFullscreen
+        {
+            fullscreen.setElementFullscreenEnabled(true)
+        }
         // Clicks are synthesised in the page, so they carry no user gesture; without this a
         // page's own play button could not start its video.
         configuration.mediaTypesRequiringUserActionForPlayback = 0
@@ -170,6 +203,11 @@ final class BrowserWebView: UIView {
         self.clientMessageNames = clientMessageNames
         self.clientWorld = clientWorld
         self.baseUserScripts = baseUserScripts
+        self.preferences = preferences
+        autosizesText = preferences?.textAutosizingEnabled ?? true
+        keyPaths =
+            Self.observedKeyPaths + (WebKitRuntime.hasPageColors ? Self.pageColorKeyPaths : [])
+            + (hasElementFullscreen ? [Self.fullscreenKeyPath] : [])
         super.init(frame: .zero)
 
         backgroundColor = .black
@@ -186,6 +224,7 @@ final class BrowserWebView: UIView {
         addSubview(engineView)
 
         engine.customUserAgent = userAgent
+        if TestMode.inspectable { engine.setInspectable?(true) }
         applyContentBlocker()
         NotificationCenter.default.addObserver(
             self, selector: #selector(applyContentBlocker), name: .contentBlockerDidChange, object: nil)
@@ -198,7 +237,7 @@ final class BrowserWebView: UIView {
         engine.navigationDelegate = coordinator
         engine.uiDelegate = coordinator
         if let object = engine as? NSObject {
-            for keyPath in Self.observedKeyPaths {
+            for keyPath in keyPaths {
                 object.addObserver(coordinator, forKeyPath: keyPath, options: [], context: nil)
             }
         }
@@ -209,7 +248,7 @@ final class BrowserWebView: UIView {
 
     isolated deinit {
         if let object = engine as? NSObject {
-            for keyPath in Self.observedKeyPaths {
+            for keyPath in keyPaths {
                 object.removeObserver(coordinator, forKeyPath: keyPath)
             }
         }
@@ -280,10 +319,65 @@ final class BrowserWebView: UIView {
     var canGoBack: Bool { engine.canGoBack }
     var canGoForward: Bool { engine.canGoForward }
 
+    /// The engine's own view, which WebKit moves into its full-screen window while an element of
+    /// the page is full screen.
+    var pageView: UIView { engineView }
+
+    /// Whether a page in this view can make an element full screen (`requestFullscreen`).
+    var hasElementFullscreen: Bool { keyPaths.contains(Self.fullscreenKeyPath) }
+
+    /// `WKFullscreenState`: 0 not in full screen, 1 entering, 2 in full screen, 3 exiting.
+    var fullscreenState: Int {
+        guard hasElementFullscreen, let fullscreen = (engine as AnyObject) as? WebKitWebViewFullscreen else { return 0 }
+        return fullscreen.fullscreenState
+    }
+
+    /// Ends the page's element full screen (and any Picture in Picture of it): WebKit tells the
+    /// page, which gets its `fullscreenchange`.
+    func exitFullscreen() {
+        guard fullscreenState != 0, let fullscreen = (engine as AnyObject) as? WebKitWebViewFullscreen,
+            (engine as AnyObject).responds(
+                to: #selector(WebKitWebViewFullscreen.closeAllMediaPresentations(completionHandler:)))
+        else { return }
+        fullscreen.closeAllMediaPresentations(completionHandler: nil)
+    }
+
+    /// The page's own colour for the browser's chrome: its theme colour, else the colour WebKit
+    /// draws behind it, when that is neither near-white nor near-black (`SiteColor.tint`). Nil
+    /// on a WebKit that cannot tell.
+    var siteColor: SiteColor? {
+        guard WebKitRuntime.hasPageColors, let colors = (engine as AnyObject) as? WebKitWebViewPageColors else {
+            return nil
+        }
+        return SiteColor.tint(SiteColor(colors.themeColor), SiteColor(colors.underPageBackgroundColor))
+    }
+
     /// The user agent sent with every request; nil uses the system's.
     var customUserAgent: String? {
         get { engine.customUserAgent }
         set { engine.customUserAgent = newValue }
+    }
+
+    /// The user agent the page's requests carry: the custom one, else WebKit's own; nil when
+    /// this WebKit does not say.
+    var userAgentInUse: String? {
+        engine.customUserAgent ?? engine.userAgentInUse
+    }
+
+    /// Whether WebKit itself draws Reading's Minimum Font Size (`minimumFontSize`); without it
+    /// the reading script does.
+    var drawsMinimumFontSize: Bool { preferences != nil }
+
+    /// Reading > Minimum Font Size in CSS pixels (`ReadingOptions.engineMinimumFontSize`), 0
+    /// for Off, for the page on screen (at once) and the next ones. On tvOS 27.2 WebKit ignores the minimum while its text autosizing is on (its
+    /// default there), so autosizing goes off only while a minimum is set: pages without one
+    /// stay exactly as WebKit draws them.
+    var minimumFontSize: Double = 0 {
+        didSet {
+            guard minimumFontSize != oldValue, let preferences else { return }
+            preferences.setTextAutosizingEnabled(minimumFontSize > 0 ? false : autosizesText)
+            preferences.minimumFontSize = CGFloat(minimumFontSize)
+        }
     }
 
     /// The colour shown around and behind the page, e.g. white or, for Dark Pages, black.
@@ -293,6 +387,64 @@ final class BrowserWebView: UIView {
             scrollView.backgroundColor = newValue
             engineView.backgroundColor = newValue
         }
+    }
+
+    // MARK: History
+
+    /// WebKit's back and forward list for this view (`interactionState`), or nil.
+    var interactionState: Any? {
+        guard WebKitRuntime.canKeepTabHistory, let engine = (engine as AnyObject) as? WebKitWebViewInteractionState,
+            (engine as AnyObject).responds(to: #selector(getter: WebKitWebViewInteractionState.interactionState))
+        else { return nil }
+        return engine.interactionState
+    }
+
+    /// Gives a new view a saved back and forward list; WebKit then loads its current page.
+    /// Returns false when this WebKit cannot take one.
+    func restore(interactionState state: Any) -> Bool {
+        guard WebKitRuntime.canKeepTabHistory, let engine = (engine as AnyObject) as? WebKitWebViewInteractionState,
+            (engine as AnyObject).responds(to: #selector(setter: WebKitWebViewInteractionState.interactionState))
+        else { return false }
+        engine.interactionState = state
+        return true
+    }
+
+    /// The view's session storage as WebKit serialises it, or nil (none, an error, or a WebKit
+    /// without the call). A private view never hands it out.
+    func sessionStorage() async -> Data? {
+        guard !isPrivate, WebKitRuntime.canKeepSessionStorage,
+            let data = (engine as AnyObject) as? WebKitWebViewData,
+            (engine as AnyObject).responds(to: #selector(WebKitWebViewData.fetchData(ofTypes:completionHandler:)))
+        else { return nil }
+        return await withCheckedContinuation { continuation in
+            data.fetchData(ofTypes: 1, completionHandler: Self.dataReply(continuation))
+        }
+    }
+
+    /// Puts saved session storage back, before the view loads a page. Returns whether WebKit took it.
+    func restoreSessionStorage(_ blob: Data) async -> Bool {
+        guard !isPrivate, WebKitRuntime.canKeepSessionStorage,
+            let data = (engine as AnyObject) as? WebKitWebViewData,
+            (engine as AnyObject).responds(to: #selector(WebKitWebViewData.restoreData(_:completionHandler:)))
+        else { return false }
+        return await withCheckedContinuation { continuation in
+            data.restoreData(blob, completionHandler: Self.errorReply(continuation))
+        }
+    }
+
+    /// WebKit's completion for `fetchData`, made outside the main actor (docs/crash-audit.md): it
+    /// resumes the continuation wherever WebKit calls it.
+    nonisolated private static func dataReply(
+        _ continuation: CheckedContinuation<Data?, Never>
+    ) -> @Sendable (Data?, (any Error)?) -> Void {
+        { data, _ in continuation.resume(returning: data) }
+    }
+
+    /// WebKit's completion for `restoreData`, made outside the main actor; true without an error.
+    nonisolated private static func errorReply(
+        _ continuation: CheckedContinuation<Bool, Never>
+    ) -> @Sendable ((any Error)?) -> Void {
+        { error in continuation.resume(returning: error == nil) }
     }
 
     // MARK: Navigation
@@ -318,6 +470,45 @@ final class BrowserWebView: UIView {
                 Diagnostics.log(.video, "Paused the page's media from script (media,embeds: \(reached ?? "none"))")
             }
         }
+    }
+
+    /// Whether this view's media is suspended (`setMediaSuspended`).
+    private(set) var isMediaSuspended = false
+
+    /// Suspends every audio and video element of the page, so it stays where it is and the page
+    /// cannot start it, or resumes it, so what was playing plays on from there. Returns false on
+    /// a WebKit without the call (the caller pauses instead). Calls come in pairs: a second
+    /// suspend or resume in a row does nothing.
+    @discardableResult
+    func setMediaSuspended(_ suspended: Bool) -> Bool {
+        guard WebKitRuntime.canSuspendMedia, let media = (engine as AnyObject) as? WebKitWebViewMediaPlayback,
+            (engine as AnyObject).responds(
+                to: #selector(WebKitWebViewMediaPlayback.setAllMediaPlaybackSuspended(_:completionHandler:)))
+        else { return false }
+        guard suspended != isMediaSuspended else { return true }
+        isMediaSuspended = suspended
+        media.setAllMediaPlaybackSuspended(suspended, completionHandler: nil)
+        return true
+    }
+
+    /// What WebKit says the page's media is doing, or nil on a WebKit that cannot tell.
+    func mediaPlaybackState() async -> MediaPlaybackState? {
+        guard WebKitRuntime.canSuspendMedia, let media = (engine as AnyObject) as? WebKitWebViewMediaPlayback,
+            (engine as AnyObject).responds(
+                to: #selector(WebKitWebViewMediaPlayback.requestMediaPlaybackState(completionHandler:)))
+        else { return nil }
+        let raw = await withCheckedContinuation { continuation in
+            media.requestMediaPlaybackState(completionHandler: Self.stateReply(continuation))
+        }
+        return MediaPlaybackState(rawValue: raw)
+    }
+
+    /// WebKit's completion for the playback state, made outside the main actor
+    /// (docs/crash-audit.md).
+    nonisolated private static func stateReply(_ continuation: CheckedContinuation<Int, Never>)
+        -> @Sendable (Int) -> Void
+    {
+        { continuation.resume(returning: $0) }
     }
 
     /// Attaches the compiled block lists and the page's advanced rules, or removes them, to match
@@ -394,6 +585,7 @@ final class BrowserWebView: UIView {
         blockingPage = url
         attachRuleLists()
         applyPageScripts(log: true)
+        minimumFontSize = PageAddOns.reading(for: url).engineMinimumFontSize
     }
 
     // MARK: Page scripts and snapshots
@@ -442,6 +634,34 @@ final class BrowserWebView: UIView {
         guard let evaluateInFrame = engine.evaluateJavaScript(_:in:in:completionHandler:),
             let world = WebKitRuntime.contentWorld?.defaultClientWorld
         else { return await evaluate(script) }
+        return await withCheckedContinuation { continuation in
+            evaluateInFrame(script, nil, world) { result, _ in
+                let text: String? =
+                    switch result {
+                    case let string as String: string
+                    case let number as NSNumber: number.stringValue
+                    default: nil
+                    }
+                continuation.resume(returning: text)
+            }
+        }
+    }
+
+    /// Where a pointer script runs on a WebKit without `WebKitRuntime.pointerWorld`.
+    enum PointerFallback {
+        /// The page's world (the hover test and Snap to Links ran there).
+        case page
+        /// WebKit's default client world (the click and what acts on the clicked field).
+        case client
+    }
+
+    /// Runs a pointer script in the main frame in `WebKitRuntime.pointerWorld`, which reaches
+    /// closed shadow roots and, like the client world, shares only the page's DOM. Without it the
+    /// script runs where `fallback` says, as before.
+    func evaluatePointer(_ script: String, fallback: PointerFallback) async -> String? {
+        guard let world = WebKitRuntime.pointerWorld,
+            let evaluateInFrame = engine.evaluateJavaScript(_:in:in:completionHandler:)
+        else { return fallback == .page ? await evaluate(script) : await evaluateIsolated(script) }
         return await withCheckedContinuation { continuation in
             evaluateInFrame(script, nil, world) { result, _ in
                 let text: String? =
@@ -532,10 +752,14 @@ final class BrowserWebView: UIView {
             forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?,
             context: UnsafeMutableRawPointer?
         ) {
-            // WKWebView posts these on the main thread.
+            // WKWebView posts these on the main thread (its page colours too).
             MainActor.assumeIsolated {
                 guard let owner else { return }
-                owner.delegate?.webViewDidChangeState(owner)
+                if keyPath == BrowserWebView.fullscreenKeyPath {
+                    owner.delegate?.webViewFullscreenDidChange(owner)
+                } else {
+                    owner.delegate?.webViewDidChangeState(owner)
+                }
             }
         }
 
@@ -553,14 +777,53 @@ final class BrowserWebView: UIView {
             decisionHandler: @escaping (Int, AnyObject) -> Void
         ) {
             let allow = decide(action)
+            let isMain = action.targetFrame?.isMainFrame == true
             if allow, WebKitRuntime.canTurnOffJavaScript, let owner, let delegate = owner.delegate,
                 let page = preferences as? WebKitWebpagePreferences
             {
-                let isMain = action.targetFrame?.isMainFrame == true
                 page.allowsContentJavaScript = delegate.webView(
                     owner, allowsJavaScriptOn: isMain ? action.request.url : owner.blockingPage)
             }
+            // HTTPS first for every main-frame navigation: links and redirects as well as typed
+            // addresses. WebKit ignores the policy in subframes.
+            if allow, isMain, WebKitRuntime.canPreferHTTPS, let owner, let delegate = owner.delegate,
+                let https = preferences as? WebKitWebpagePreferencesHTTPS,
+                preferences.responds(
+                    to: #selector(setter: WebKitWebpagePreferencesHTTPS.preferredHTTPSNavigationPolicy))
+            {
+                https.preferredHTTPSNavigationPolicy =
+                    delegate.webView(owner, httpsPolicyFor: action.request.url)
+                    .rawValue
+            }
+            if allow, WebKitRuntime.canSendGlobalPrivacyControl, let delegate = owner?.delegate,
+                let privacy = preferences as? WebKitWebpagePreferencesPrivacy,
+                preferences.responds(
+                    to: #selector(setter: WebKitWebpagePreferencesPrivacy.globalPrivacyControlEnabled))
+            {
+                privacy.globalPrivacyControlEnabled = delegate.sendsGlobalPrivacyControl
+            }
+            if allow { applySitePrivacy(to: preferences, for: action) }
             decisionHandler(allow ? 1 : 0, preferences)
+        }
+
+        /// Strict Security (main frame only: WebKit ignores it for subframes, which inherit the
+        /// page's) and the referrer, from the choices of the page's site. The referrer value is
+        /// the origin of what this navigation loads, so a subframe sends its own origin.
+        private func applySitePrivacy(to preferences: AnyObject, for action: WebKitNavigationAction) {
+            guard let owner, let delegate = owner.delegate else { return }
+            let isMain = action.targetFrame?.isMainFrame == true
+            let site = delegate.webView(owner, sitePreferencesFor: isMain ? action.request.url : owner.blockingPage)
+            if isMain, site.isStrict, WebKitRuntime.canRestrictSecurity,
+                let restriction = preferences as? WebKitWebpageSecurityRestriction
+            {
+                // WKSecurityRestrictionModeLockdown.
+                restriction.securityRestrictionMode = 2
+            }
+            if let referrer = site.referrer, WebKitRuntime.canOverrideReferrer,
+                let page = preferences as? WebKitWebpageReferrer, let value = referrer.header(for: action.request.url)
+            {
+                page.overrideReferrer = value
+            }
         }
 
         private func decide(_ action: WebKitNavigationAction) -> Bool {
@@ -695,5 +958,18 @@ final class BrowserWebView: UIView {
                 owner.delegate?.webView(owner, didReceiveMessage: message.body)
             }
         }
+    }
+}
+
+extension SiteColor {
+    /// The colour as sRGB, or nil for none or one mostly transparent. `getRed` converts from any
+    /// colour space UIKit can (a page may declare a Display P3 colour); a pattern colour fails.
+    init?(_ color: UIColor?) {
+        var red: CGFloat = 0
+        var green: CGFloat = 0
+        var blue: CGFloat = 0
+        var alpha: CGFloat = 0
+        guard let color, color.getRed(&red, green: &green, blue: &blue, alpha: &alpha) else { return nil }
+        self.init(red: Double(red), green: Double(green), blue: Double(blue), alpha: Double(alpha))
     }
 }

@@ -53,9 +53,26 @@ Only a class that passes adopts its protocol.
   default store, whose site storage does not survive a relaunch on the TV),
   `_WKContentRuleListAction` (no blocked counter),
   `WKContentWorld` (click and fill scripts run in the page world, no
-  scripts in frames), `WKSnapshotConfiguration` (no tab thumbnails), the
+  scripts in frames), `WKSnapshotConfiguration` (no tab thumbnails),
+  `WKPreferences` and the configuration's `preferences` (the reading
+  script draws the minimum font size instead), the
   configuration's URL scheme handlers and `WKURLSchemeTaskImpl` (no
-  extensions).
+  extensions), `WKWebView`'s `themeColor` and `underPageBackgroundColor`
+  (the menu's header keeps its default look), `WKWebpagePreferences`'
+  `securityRestrictionMode` (Strict Security dimmed) and `overrideReferrer`
+  (Referrer dimmed), `WKHTTPCookieStore`'s `setCookiePolicy:` (Block
+  All Cookies dimmed), the configuration's `preferences`, `WKPreferences`'
+  element full screen and `WKWebView`'s `fullscreenState` and
+  `closeAllMediaPresentationsWithCompletionHandler:` (no page full
+  screen: full-screen requests go to the native player alone, as before),
+  `WKContentWorldConfiguration` and `+[WKContentWorld
+  worldWithConfiguration:]` (tvOS 27; the pointer stops at closed shadow
+  roots), `WKWebView.interactionState` (tabs come back without Back and
+  Forward) and its `fetchDataOfTypes:` and `restoreData:` (tvOS 26; no
+  session storage after a relaunch), `WKWebpagePreferences`'
+  `preferredHTTPSNavigationPolicy` (tvOS 18.2; links and redirects load as
+  asked, no HTTPS-Only) and `globalPrivacyControlEnabled` (tvOS 27; no
+  Global Privacy Control, and its Settings row is hidden).
 - Optional protocol members (`pauseAllMediaPlaybackWithCompletionHandler:`,
   per-frame `evaluateJavaScript`, `setWebsiteDataStore:`,
   `nonPersistentDataStore`, `defaultClientWorld`, `worldWithName:`) are not
@@ -74,6 +91,9 @@ with the selector spelled out:
 | Protocol | WebKit type | Used for |
 | --- | --- | --- |
 | `WebKitWebView` | `WKWebView` | create, load, history, KVO state, `customUserAgent`, `evaluateJavaScript` (also in one frame), `takeSnapshot`, `scrollView` |
+| `WebKitWebViewPageColors` | `WKWebView`'s `themeColor`, `underPageBackgroundColor` (iOS 15) | the site's colour in the menu's header and the status capsule |
+| `WebKitWebpageSecurityRestriction`, `WebKitWebpageReferrer` | `WKWebpagePreferences`' `securityRestrictionMode` (iOS 26.4), `overrideReferrer` (iOS 27) | This Site's Strict Security and Referrer, per navigation |
+| `WebKitHTTPCookiePolicy` | `-[WKHTTPCookieStore setCookiePolicy:completionHandler:]` (iOS 17) | Settings > Block All Cookies |
 | `WebKitWebViewConfiguration` | `WKWebViewConfiguration` | content controller, data store, inline media, autoplay |
 | `WebKitUserContentController` | `WKUserContentController` | user scripts, script message handler, content rule lists |
 | `WebKitUserScript` | `WKUserScript` | scripts at document start |
@@ -85,6 +105,7 @@ with the selector spelled out:
 | `WebKitContentRuleListCache` | `WKContentRuleListStore` | looking up, listing and removing compiled lists |
 | `WebKitWebsiteDataStoreConfiguration`, `WebKitWebsiteDataStoreWithConfiguration` | `_WKWebsiteDataStoreConfiguration`, `-[WKWebsiteDataStore _initWithConfiguration:]` (private) | the persistent store with site storage in Caches |
 | `WebKitSnapshotConfiguration` | `WKSnapshotConfiguration` | thumbnail width |
+| `WebKitConfigurationPreferences`, `WebKitPreferences` | `WKWebViewConfiguration`'s `preferences`, `WKPreferences` with its private `_setTextAutosizingEnabled:` | Reading > Minimum Font Size |
 | `WebKitNavigationAction`, `WebKitFrameInfo`, `WebKitSecurityOrigin`, `WebKitScriptMessage` | `WKNavigationAction`, `WKFrameInfo`, `WKSecurityOrigin`, `WKScriptMessage` | objects WebKit hands to delegates |
 | `WebKitContentRuleListAction` | `_WKContentRuleListAction` (private) | the blocked-load counter |
 | `WebKitNavigationDelegate`, `WebKitUIDelegate`, `WebKitScriptMessageHandler` | `WKNavigationDelegate`, `WKUIDelegate`, `WKScriptMessageHandler` | delegates we implement |
@@ -127,7 +148,10 @@ shows. It wraps one `WKWebView` and gives `BrowserTab` a small Swift API:
 - `snapshot(maxWidth:) async` wraps `takeSnapshot` for tab thumbnails.
 
 Only the four most recently used tabs keep a web view (`LiveEngines` in
-BrowserCore). A tab past the limit that is still loading keeps its web
+BrowserCore). A tab whose web view is dropped, or which comes back after a
+relaunch or a crash, gets its Back and Forward list and session storage
+back (`WKWebView.interactionState`, `fetchDataOfTypes:` and `restoreData:`,
+each an optional bridge part; [`storage.md`](storage.md#tab-history)). A tab past the limit that is still loading keeps its web
 view for now but stays in the order, and is suspended on the next tab
 switch or when its page finishes loading.
 
@@ -169,8 +193,10 @@ WebKit's default client world through
 the page's DOM but not its JavaScript, so a page cannot replace
 `JSON.stringify` to forge the click's answer or plant the field the fill
 writes into. A WebKit without content worlds runs them in the page world.
-The hover test, Find, zoom, Dark Pages and the video scripts stay in the
-page world.
+On tvOS 27 they, the hover test and Snap to Links run in the pointer world
+instead, which shares the page's DOM the same way and reaches closed shadow
+roots ([What the pointer reaches](#what-the-pointer-reaches)). Find, zoom,
+Dark Pages and the video scripts stay in the page world.
 
 The display link asks the page what is under the pointer at most about 8 times
 a second, and only after the previous answer came back. An answer for a tab
@@ -253,8 +279,32 @@ frame's box, border and padding and divides by the frame's scale. With the
 browser's page zoom (CSS `zoom` on the root) the parent's boxes are zoomed
 while the frame's document keeps its own pixels; on the TV at 200% a frame's
 box was 1864 wide for an `innerWidth` of 900 plus 32 of border and padding.
-A frame from another origin, and a closed shadow root, stop the walk at the
-frame or host. After Nebula's `resolvedElementScriptForPoint`.
+A frame from another origin stops the walk at the frame. After Nebula's
+`resolvedElementScriptForPoint`. A click goes on into a frame from another
+origin (next section); hover, Snap to Links and drag still stop at it.
+
+Closed shadow roots: on tvOS 27 the pointer scripts (the hover test, Snap
+to Links, the click and the fill, select and Send Enter scripts that act on
+what it found, and Drag mode) run in a content world made with
+`WKContentWorldConfiguration.allowAccessingClosedShadowRoots`
+(`WebKitRuntime.pointerWorld`, made once with `+[WKContentWorld
+worldWithConfiguration:]`). There `shadowRoot` answers for a closed root
+too, so the walk goes on inside it. The world shares only the page's DOM,
+like the client world. It also exposes the user agent's own roots inside
+`<input>`, `<textarea>`, `<video>` and the like, which are no target: a
+click on a field there opened no keyboard. So `deepElement` enters only a
+host a page may give a root (a custom element, or an element
+`attachShadow` accepts). Both classes are iOS and tvOS 27 API and the
+floor is tvOS 26, so they are an optional bridge part; without them the
+hover test and Snap to Links run in the page world and the rest in the
+client world, as before, and a closed root stops the walk at its host.
+
+In the simulator (tvOS 27.2, 2026-11-07), on `/shadow`: the pointer turned
+blue over the button inside the closed root, Snap to Links moved onto it,
+and a click reached it (`shadow=closed-click`); the field inside the closed
+root opened the keyboard prompt and the fill reached it
+(`shadow=closed-input`; the typed text was lost to the simulator keyboard,
+so the value was empty).
 
 ### Clicks
 
@@ -275,6 +325,28 @@ frame or host. After Nebula's `resolvedElementScriptForPoint`.
   `BrowserRemoteInputController`), so a thumb that slides while pressing
   cannot move the click off its target. A hold releases it, a press without
   a click 0.35 s after it ends, and anything else after 1.2 s.
+- A click that lands on a frame from another origin goes into it. The
+  page's script cannot enter such a frame, so the click script answers with
+  the frame's path in the frame tree (each frame's index in its parent's
+  `frames`, which every origin can read: `PageFunctions.framePath`) and the
+  point relative to the frame's content box (`framePoint`, border and
+  padding scaled with the page zoom). Every subframe reports its path to a
+  client-world handler when it loads (`PageScripts.frameRegistry`), so the
+  tab holds a `WKFrameInfo` per path, and runs the same click script in that
+  frame (`PageScripts.frameClick`) through
+  `evaluateJavaScript:inFrame:inContentWorld:`. The frame checks its own path
+  first (a frame added beside it shifts the indexes; the tab then tries the
+  other frames) and scales the point by its `innerWidth` over the box's
+  width. Nested frames from yet another origin repeat this, up to four deep
+  (`FrameClickTarget` in BrowserCore). Only the browser's own script runs
+  there, and only at the pointer. A field in such a frame gets focus and the
+  click but no text prompt, since the fill targets the main frame. Before,
+  the click went to the `<iframe>` element and the frame saw nothing: on
+  films.example the JW Player embedded from embed.example never
+  started ([research](research/2026-11-07-film-site-players.md)). In the
+  simulator, `/frames?cross=1` and the nested `?cross=2` reported their
+  buttons' clicks, and at a page zoom of 150% the click landed 3 points from
+  the button's centre.
 - Text fields, sign-in forms, `<select>`, Send Enter, the client world and
   the pop-up rule work as before; a field in a same-origin frame now opens
   the prompt and is filled.
@@ -358,6 +430,22 @@ gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
   active in the page (the field Send Enter would use), else Play Video when
   the page has a video or a captured stream, else nothing; it keeps its size
   when empty and fills in when the page answers (`MenuContext`).
+  The title and site sit on the site's own colour, with white or black
+  text, whichever contrasts more (`SiteColor` in BrowserCore): the page's
+  `<meta name="theme-color">`, else the colour WebKit draws behind the
+  page (`underPageBackgroundColor`, blended from the page's background).
+  A colour near white (relative luminance above 0.8, most pages) or near
+  black (below 0.015) leaves the default look; between the two the better
+  text colour has at least 4.58:1 contrast (a test sweeps the colour
+  cube). A private tab keeps its purple and never gets one. WebKit reports
+  `themeColor` about a second after the load finishes, so both colours are
+  observed with KVO and the header and capsule follow when it arrives
+  (`/theme-color?late=1` sets it two seconds after the load). The status
+  capsule takes the colour at 60% too, only where white text reads on it
+  (`SiteColor.foreground` light). In the simulator `/theme-color` tinted
+  the header red (`#cc0000`, white text), yellow (`#ffcc00`, black text,
+  set late) and the capsule navy (`#123456`). On the Apple TV the header
+  turned red for `#cc0000` too.
 - The address bar, where focus starts.
 - TABS: the four most recent tabs as thumbnails, current first, then by
   last use, then the newest of the rest (`RecentTabs`); New Tab, All Tabs,
@@ -418,7 +506,10 @@ needs it, and every open tab takes a new agent or Dark Pages then.
   private tab, or on a page with no site, it still switches Settings' Dark
   Pages. Pointer Mode: Default (unchanged), Cursor or Scroll, the mode the
   pointer switches to when the tab commits a page of another site
-  (`tabDidOpenSite`); Drag mode is left alone.
+  (`tabDidOpenSite`); Drag mode is left alone. Minimum Font Size, Text
+  Size, Bolder Text and Hide Sticky Bars: Default or a choice of the
+  site's own (see [Reading](#reading)); they change the page on screen
+  when the panel closes, without a reload.
 - **Content.** Hide an Element and Show Hidden Elements Again (dimmed with
   none), Block Ads and Trackers (the same list as the header's switch),
   Answer Cookie Banners, Remove Tracking Parameters, then:
@@ -450,6 +541,35 @@ needs it, and every open tab takes a new agent or Dark Pages then.
     with it off, `/storage` sent no report while a page-world probe read
     the bootstrap's flag. `WKWebpagePreferences` is in the bridge check;
     without it the row is dimmed.
+  - Strict Security: Default (Off) or On. On loads the site's pages with
+    `WKWebpagePreferences.securityRestrictionMode` 2 (lockdown), set for
+    each main-frame navigation in the same delegate method; WebKit ignores
+    it for subframes, which inherit the page's, and runs such pages in a
+    separate `com.apple.WebKit.WebContent.EnhancedSecurity` process. In the
+    simulator `/strict` reported WebAssembly, WebGL, `AudioContext`,
+    `FileReader`, speech synthesis and `getGamepads` all present before and
+    all absent after the reload. tvOS 26.4 API: without it the row is
+    dimmed.
+  - Referrer: Default (WebKit's policy: the full address within the origin,
+    the origin alone across origins), Origin Only or None, through
+    `WKWebpagePreferences.overrideReferrer` for each navigation of the
+    site's pages (a subframe's value is the origin of what it loads). It
+    sets the `Referer` of every load in the frame, the request for the page
+    itself included, so the site's own server sees it too. None is an empty
+    override, and WebKit then sends an empty `Referer` header: no way to
+    leave the header out was found. It changes the header only:
+    `document.referrer` still reads what WebKit's policy gives (on
+    `/referrer-next` it read the previous page's full address, query
+    included, with None set). A link to another site takes that site's
+    choice, not this one's. In the simulator `/referrer?go=1` sent `''`
+    for the page, its image, its `fetch` and the next page with None, and
+    `http://127.0.0.1:8590/` with Origin Only. tvOS 27 API: without it the
+    row is dimmed.
+  - Per-site cookie blocking is left out: WebKit's cookie policy is per
+    store, and a per-site version would need a compiled rule list of
+    `block-cookies` actions per change with its own share of the defaults
+    budget. Settings > Privacy > Block All Cookies covers the store-wide
+    case (see [`privacy.md`](privacy.md#block-all-cookies)).
 - **Data.** Clear Site Data asks first, then removes every data type of
   WebKit's records for the site, its parent domain and its subdomains
   (`fetchDataRecordsOfTypes:` and `removeDataOfTypes:forDataRecords:`;
@@ -469,7 +589,9 @@ What the panel reads, dims and writes lives in `SiteSettingsModel`
 (`Browser/Store`), which the phone remote's Page tab uses too
 ([`remote.md`](remote.md#the-page-tab)): the phone changes a choice
 through the same writes, and the page reloads at once for a change that
-needs it, as the panel does when it closes.
+needs it, as the panel does when it closes. The Page tab lists its rows
+itself (`PhonePage`, `RemoteCommand.SiteSetting` and the panel's
+`app.js`), so Strict Security and Referrer are not on the phone yet.
 
 On the Apple TV (tvOS 27.2, 2026-11-07, with the choices passed as a
 launch argument so nothing was written): JavaScript and Clear Site Data
@@ -486,10 +608,40 @@ click does not start that page's `<audio>` there even without Block (see
 Settings > Browsing > Website Settings lists every site with a choice of
 its own in any list (This Site's record, zoom, blocking, cookie banners,
 tracking parameters, site CSS and hidden elements;
-`WebsiteSettingsIndex`), with what each has, and opens the same sections
+`WebsiteSettingsIndex`; Strict Security and Referrer included), with
+what each has, and opens the same sections
 without the page (Go to, Fit to Width and Hide an Element dimmed). Long
 press a site for Remove. Open tabs take a new agent or Dark Pages when
 Settings closes; the rest applies from the next load.
+
+### Favourite icons
+
+A favourite's tile on the start page and in Bookmarks shows its site's
+large icon, the one the site draws for home screens, instead of a favicon
+on white (`FavoriteIconStore`, `WebAppManifest` in BrowserCore). When a
+normal tab finishes loading a page on the origin of a bookmark, once per
+site and launch, or when the page is made a favourite, a page script reads
+the page's `<link rel="manifest">` and the declared icons (no private API:
+WebKit's `_getApplicationManifestWithCompletionHandler:` would also do it).
+The app fetches the manifest itself, through the site icons' session (no
+cookies), and only from the page's own origin, at most 64 KB; an in-page
+`fetch` would run into the page's `connect-src` policy. The icon is the
+manifest's best square one of at least 192 pixels ("any" before
+"maskable"), else the page's Apple touch icon, else another raster icon of
+at least 120; SVG and monochrome icons are skipped. Within each kind the
+smallest at or above 256 pixels wins, since that is what is kept. It is
+fetched through FaviconStore's path, redrawn at most 256 pixels square and
+stored in `Caches/FavoriteIcons` under its hash. Every bookmark on that
+origin keeps the file name, the manifest's `theme_color` (drawn behind an
+icon with transparent parts) and its short name (else its name), which the
+tile shows instead of the page title; budget and sizes in
+[`storage.md`](storage.md#userdefaults-budget). Nothing changes when the
+site has neither a manifest icon nor a touch icon. A private tab never
+reads or fetches any of it. In the simulator, favouriting `/manifest`
+fetched the manifest and its 512-pixel "any" icon (not the 192 maskable
+one, the 48 one, the SVG or the 180 touch icon) and the start page showed
+the green icon full size, named "WB Test". WebKit fetched the manifest on
+its own as well, with the page's referrer.
 
 ## Website data
 
@@ -887,6 +1039,7 @@ names its world and is never moved to another:
 | --- | --- | --- |
 | Advanced rules: scriptlets | page | none |
 | Advanced rules: CSS, extended CSS; the user's site CSS and hidden elements | WebKit's default client world | none |
+| Reading: Text Size, Bolder Text, Hide Sticky Bars (and Minimum Font Size where WebKit cannot draw it) | WebKit's default client world, main frame | none |
 | Userscript with `@grant none` (or no `@grant`), `@unwrap` | page | none |
 | Userscript with `@grant unsafeWindow`, `@inject-into page`, or only page-safe grants | page | `__wbUS_<launch token>_<id>`, page world |
 | Any other userscript, or `@inject-into content` | `wb-userscript-<id>` | `__wbUS_<launch token>_<id>`, that world only |
@@ -1200,8 +1353,10 @@ the confirmation. Everything was deleted afterwards.
 WebKit's own video full screen fails on tvOS 27.2: `webkitEnterFullscreen()`
 makes WebKit call `-[AVPlayerViewController enterFullScreenAnimated:completionHandler:]`,
 which answers "the feature is not supported", and the page then believes its
-video is full screen. Element full screen is off (`requestFullscreen` is
-undefined). So the browser plays videos in its own AVPlayerViewController
+video is full screen. Element full screen is on ([Page full
+screen](#page-full-screen)), but a page's video plays best in AVKit, with
+the TV's subtitles, speeds and resume. So the browser plays videos in its
+own AVPlayerViewController
 (`Browser/Video/NativeVideoPlayer.swift`, after Nebula's native player):
 
 - `PageScripts.videoBridge` runs in every frame. It replaces
@@ -1209,18 +1364,25 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   source (`currentSrc`, then its `<source>` children), time, duration, play
   state and text tracks, and reports `webkitSupportsFullscreen` as true, so
   players show their full-screen button.
-- The same script defines `Element.prototype.requestFullscreen` (and
-  `webkitRequestFullscreen`), `document.fullscreenEnabled` (true),
-  `fullscreenElement` (always null) and a no-op `exitFullscreen`, after
-  Nebula's `BrowserFakeFullscreenScript`. A request posts the same message
-  for the video it means (`PageFunctions.fullscreenVideo`): the element
+- The same script wraps `Element.prototype.requestFullscreen` (and
+  `webkitRequestFullscreen`): the element goes full screen in WebKit, and
+  the request also posts the same message for the video it means
+  (`PageFunctions.fullscreenVideo`), so the native player opens over the
+  full-screen page and ends its full screen when it closes. The page gets
+  `fullscreenchange` both ways and `fullscreenElement` in between, so a
+  player that waits for them keeps its button right. A WebKit without
+  element full screen gets the old stand-ins instead, after Nebula's
+  `BrowserFakeFullscreenScript`: `document.fullscreenEnabled` (true),
+  `fullscreenElement` (always null), a no-op `exitFullscreen`, and a
+  request that only posts the message. The video it means: the element
   when it is a video, else its only video, else, walking up from what the
   last pointerdown hit, the first ancestor holding exactly one video, else
-  the element's first video, else the page's first. `requestFullscreen`
-  resolves when it found a video and rejects otherwise. The page never
-  enters full screen itself, so no `fullscreenchange` fires. With the
-  browser's double click, a player that goes full screen on `dblclick`
-  opens the native player too. On the TV (`/fullscreen`), player 1's button
+  the element's first video, else the page's first. Without element full
+  screen, `requestFullscreen` resolves when it found a video and rejects
+  otherwise. With the browser's double click, a player that goes full
+  screen on `dblclick` opens the native player too. A request whose video
+  the player cannot open (a `blob:` source, none yet) leaves the page full
+  screen with its own player, with no toast and no in-page enlarging. On the TV (`/fullscreen`), player 1's button
   and a double click on it, and a double click on player 2 whose handler
   asks for the container of both players, each opened the player's own
   video. Each video gets an id in a WeakMap
@@ -1341,14 +1503,45 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   the first (`PageVideo.startingSubtitleIndex`). A track the page shows
   always wins. AVKit's `appliesMediaSelectionCriteriaAutomatically` covers
   only a stream's own text tracks, not the page's WebVTT drawn here.
-- Requests: on the page's own site (registrable domain, approximated in
-  `MediaRequest`) and without an https to http drop, the video and subtitle
-  requests carry a Referer and the tab's cookies for that URL. The Referer
-  follows strict-origin-when-cross-origin: the full page URL for the page's
-  own origin, the page's origin alone for another origin of the same site.
-  It goes through `AVURLAssetHTTPHeaderFieldsKey`, an undocumented
-  AVFoundation key; cookies through `AVURLAssetHTTPCookiesKey`. Another site
-  gets neither, which is stricter than a browser's default.
+- Requests (`MediaRequest`): the video and subtitle requests carry what
+  the browser's own request would have. The Referer follows
+  strict-origin-when-cross-origin, WebKit's default policy: the full
+  address of the document that loaded the video for that document's own
+  origin, its origin and a slash for any other origin (of the same site or
+  another), nothing from https to http. That document is the video's frame
+  when it sits in a subframe: the frame whose full-screen button asked, or
+  the frame WebKit says loaded a captured stream (`WKFrameInfo`'s request,
+  else its security origin; never what the page says about itself);
+  otherwise the tab's page. The tab's cookies for that URL go only when the
+  video, its frame and the page are one site (registrable domain) and
+  without an https to http drop, as with WebKit's third-party cookie
+  blocking. The user agent is the one the page's requests carry: the
+  custom one, else WebKit's own (`-[WKWebView _userAgent]`), not
+  AVFoundation's `AppleCoreMedia`. The Referer goes through
+  `AVURLAssetHTTPHeaderFieldsKey`, an undocumented AVFoundation key, and
+  applies to every request of the asset, a playlist's variants, keys and
+  segments included, so a segment on another origin than the playlist gets
+  the same Referer as the playlist; cookies go through
+  `AVURLAssetHTTPCookiesKey`. Before 2026-11-07 the Referer came from the
+  top page and went only to the page's own site, so a hotlink-protected
+  host behind another site's player frame answered 404 (`BUGS.md`). In the
+  simulator, `/hotlink` (a page whose video sits in a frame on the server's
+  other host and answers 404 to any other Referer) failed with
+  `NSURLErrorDomain -1100` before and played after, with the frame's origin
+  as Referer and no cookie. A video in a same-origin frame that Play Video
+  reaches from the main frame still takes the page as its document: same
+  origin, so only the path differs from a browser's.
+- An address whose path names no media type (`.txt`, `.php`, none) is read
+  first: up to 1 KB (`Range: bytes=0-1023`), with the same Referer, cookies
+  and agent, from an ephemeral session, 4 s at most. When it opens with
+  `#EXTM3U` the player gets `AVURLAssetOverrideMIMETypeKey`
+  `application/vnd.apple.mpegurl` (`PlaylistSniff`). JW Player on
+  the film site's "Close" source loads its master from
+  `…/master.txt?s=<token>` as text/plain, with segments named `.jpg`;
+  AVPlayer refused that with `AVFoundationErrorDomain -11850`. In the
+  simulator, `/hotlink?kind=txt` (the same, on the test server) failed so
+  before and played after: the override reached the variant playlist and
+  the `.jpg` segments too.
 - Only http(s) sources open natively. A `blob:` source (a file the page
   fetched, or a Media Source stream) exists only inside the page, but the
   page usually fetched a playlist or a file to fill it. The stream
@@ -1371,10 +1564,11 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   source, else the first playlist of the newest burst (within 3 s: the
   master, not its variants), else the newest whole file; never a DASH
   manifest. Its Referer and cookies follow `MediaRequest` from the
-  stream's own address and the tab's page, never from the frame. On the
+  stream's own address and the frame WebKit says loaded it. On the
   TV, `/stream` played `/hls/master.m3u8` with the page as Referer, and
   `/stream?frame=1` (the same page in a frame on the Mac's `.local`
-  name) played it with neither Referer nor cookie. Without a captured
+  name) played it without a cookie; since 2026-11-07 its Referer is the
+  frame's address, as the frame's own request had it. Without a captured
   stream, the page's own video is enlarged to fill the screen instead, after Nebula's
   CSS full-screen fallback: fixed position, the viewport's size divided by
   the page zoom, the web view's safe-area insets dropped meanwhile, and
@@ -1393,9 +1587,11 @@ undefined). So the browser plays videos in its own AVPlayerViewController
   keyboard press always reaches the app. So a held Play/Pause over a page
   video that is already playing pauses it, and only the second hold
   plays it.
-- A tab that leaves the screen pauses its media: in the simulator a muted
+- A tab that leaves the screen has its media suspended, and it plays on
+  from where it was when the tab is shown again ([Page media](#page-media)).
+  A WebKit without suspension pauses it instead: in the simulator a muted
   autoplaying video reported `paused=true` at 7.5 s once another tab was
-  selected, and stayed there. This uses WebKit's
+  selected, and stayed there. That uses WebKit's
   `pauseAllMediaPlayback`. Without it, a script in the client world
   (`PageFunctions.pauseEverything`) pauses the media of the page and its
   same-origin frames and sends YouTube embeds (`/embed/` on youtube.com
@@ -1443,6 +1639,43 @@ audio session `.playback` with `.moviePlayback`, `audio` background mode in
 Info.plist). The 27.2 simulator reports
 `AVPictureInPictureController.isPictureInPictureSupported()` as false and the
 transport bar shows no Picture in Picture button, so it has not started yet.
+
+## Page full screen
+
+Element full screen (`WKPreferences.isElementFullscreenEnabled`) is on for
+every web view, so a page's `requestFullscreen` works: a game, a slide
+show, a map or a player's container fills the screen, and the page sees
+`fullscreenElement`, `:fullscreen` and `fullscreenchange` as in any
+browser. Before, the preference was off and the request went to the
+native player alone; the page never saw full screen, so a player that
+waits for `fullscreenchange` could leave its button in the wrong state.
+
+WebKit shows the element in a window of its own over the browser's, with
+an × button, and makes that window key: the remote's presses would reach
+WebKit's window, not the browser, and Menu left the app. So while
+`fullscreenState` is not 0 (observed with KVO), the browser's window goes
+back over WebKit's, one level higher, with its own background clear and
+the web view's container hidden (WebKit leaves a snapshot of the page
+there, which would cover the element). The pointer, clicks, Snap to Links,
+Menu, the menu and the panels then work as on any page; the pointer turns
+screen points into page points through both windows. Back ends the full
+screen first (`closeAllMediaPresentationsWithCompletionHandler:`, which
+fires the page's `fullscreenchange`), so does switching tabs, and a tab in
+the background that asks for full screen is sent out of it at once. Other
+windows can take the key status back after the browser's window took it:
+WebKit's own at the end of its animation, and an empty window at level 9
+when the element holds a video and the native player opens over it
+(simulator, tvOS 27.2); with that one key, Back reached nothing and tvOS
+sent the app to the background. The display link makes the browser's
+window key again whenever it loses it during full screen.
+
+In the simulator (2026-11-07), on `/page-fullscreen`: Full Screen filled
+the screen with the box (`pfs=change&element=box`), WebKit's × showed at
+the top left under the browser's pointer, a click on Click me inside the
+full-screen box reached the page (`pfs=click&full=true`), and Back brought
+the page back (`element=none`). On `/fullscreen`, player 1's Full button
+made `p1` full screen and opened the native player over it; Back closed the
+player and the page left full screen (`fs=change&element=none`).
 
 ## Cookie banners
 
@@ -1511,14 +1744,41 @@ loaded `/tracking-links`, and a click on its first link loaded
 
 ## HTTPS first
 
-A host typed without a scheme opens over https (`URLResolver.resolve`).
-If that load fails because the server refused or dropped the connection,
-did not answer, or its TLS failed (no certificate, an untrusted or expired
-one), the tab loads the same address over http and shows "<host> has no
-secure connection. Opened over HTTP." A host that does not exist fails the
-same way over http, so it does not fall back. `localhost`, IP addresses and
-`.local` names open over http directly. An address typed with its scheme,
-and every link, loads as it is.
+Every main-frame navigation to an http address, a link or a redirect as
+much as a typed address, is tried over https first: the navigation
+delegate sets `WKWebpagePreferences.preferredHTTPSNavigationPolicy`
+(iOS and tvOS 18.2 API, an optional bridge part) to automatic fallback,
+so WebKit loads the https address and, when that fails, the http one
+(`HTTPSFirst` in BrowserCore). WebKit applies it to the main frame only.
+Local hosts (localhost and `*.localhost`, IP addresses, `.local` names and
+names without a dot) load as asked: LAN devices rarely serve https.
+
+A host typed without a scheme still opens over https directly
+(`URLResolver.resolve`), since an explicit https address gets no help from
+WebKit's upgrade. If that load fails because the server refused or dropped
+the connection, did not answer, or its TLS failed (no certificate, an
+untrusted or expired one), the tab loads the same address over http and
+shows "<host> has no secure connection. Opened over HTTP." That http load
+is marked as the tab's allowed http host, so WebKit does not try https a
+second time. A host that does not exist fails the same way over http, so
+it does not fall back. `localhost`, IP addresses and `.local` names typed
+bare open over http directly.
+
+Settings > Privacy > HTTPS-Only (off by default) asks WebKit for an error
+instead of the fallback. A page without https then does not open: an
+alert says "<host> has no secure connection", explains that over HTTP what
+is sent and shown can be read and changed on the way, and offers Open over
+HTTP Once (a tab in the background, or under a screen, gets a toast). The
+choice holds for that host in that tab until the tab commits a page of
+another host. A typed bare host whose https fails gets the same alert
+instead of the fallback.
+
+In the simulator (2026-11-07), with `-WBPageProbe location.href`:
+`http://example.com/` loaded as `https://example.com/`,
+`http://httpforever.com/` (no https) fell back to http, and
+`http://127.0.0.1:8470/find` stayed http. With HTTPS-Only on,
+`http://httpforever.com/` failed with -1200 (a TLS error) and showed the
+alert; Open over HTTP Once loaded it over http.
 
 Only the unit tests cover the fallback itself. On the Apple TV,
 `neverssl.com` typed bare opened without needing it (its https answers),
@@ -1567,21 +1827,61 @@ document. `PageMediaCenter` turns that into:
   the shown tab and the app is in front. A muted loop (a page's moving
   background) does not count. Pausing, the end, another tab or the
   background lets the TV sleep again.
-- Now Playing (`MPNowPlayingInfoCenter`) shows the audible element that
-  started playing last, paused or not, until it ends or its document goes:
-  the tab's title, the site, the page's `og:image` (fetched once per page
-  from an ephemeral session, no cookies) or else its cached icon, the
-  duration (or live), the position and the rate. `MPRemoteCommandCenter`
-  play, pause, toggle, skip ±10 s and seek go to that element through
-  `window.__wbMediaCommand`, which lives in the client world, so only the
-  app can call it. A private tab shows only "Private Tab", with no site
-  and no image.
+- Now Playing is WebKit's (decided 2026-11-07, see below).
 - The audio session is `.playback` and active while something audible
   plays, and is let go when nothing does, so audio can go on in the
   background (`UIBackgroundModes` has `audio`).
 
-On the Apple TV the media reports arrive (the diagnostics log reads "Now
-Playing: the page's audio" for `/audio?autoplay=1`), and the audio went on
+Every update checks the script's reports against WebKit's own state
+(`requestMediaPlaybackStateWithCompletionHandler:`, an optional bridge
+part): when WebKit says nothing plays (no media, paused or suspended),
+every element counts as paused, so a report the page left saying
+"playing" (an element suspended without a `pause` event, a frame that went
+without `unload`) cannot keep the TV awake or the audio session active
+(`PageMediaSession.confirmed`).
+
+**Suspended, not paused.** A tab that goes to the background, and the page
+under the menu, a panel or the search screen, have their media suspended
+(`setAllMediaPlaybackSuspended:completionHandler:`): it stops where it is,
+the page cannot start it again, and it plays on from there when the tab is
+shown or the screen closes. Before, a background tab's media was paused
+and stayed paused, and the menu left the page playing under it. A text
+prompt, an alert and the native player do not suspend (the player pauses
+the page's video itself). Suspensions come in pairs: the tab keeps its
+reasons (background, covered) and resumes when none is left. A WebKit
+without the call, or a launch with `-WBScriptMediaPause YES`, pauses a
+background tab as before and leaves the menu alone. In the simulator
+(2026-11-07), `/audio?autoplay=1`: under the menu for 7 s its reports
+stopped at 5.2 s and went on at 7.9 s after it closed; with a new tab in
+front for 8 s they stopped at 21.9 s and went on at 23.2 s when the tab
+closed.
+
+**Now Playing has one owner: WebKit.** WebKit's GPU process publishes the
+page's media to MediaRemote on its own, as a player under the app
+(`com.apple.WebKit.GPU/local.appletvbrowser` in the simulator's
+`mediaremoted` log): the document's title, or the page's Media Session
+metadata and artwork when it sets them, the duration, position and the
+real playback state, and the remote's commands go straight to the element
+(which is why a held Play/Pause over a playing page video pauses it, see
+Video). Until 2026-11-07 the app published a second player from the page
+script's reports (`MPNowPlayingInfoCenter`, with the site and the page's
+`og:image`, and `MPRemoteCommandCenter` commands through a page script).
+The simulator's log showed both setting a Now Playing item for one sound,
+and the system UI resolving to the app's own player, which it reported as
+"Paused" while the page played: tvOS reads the state from
+`MPNowPlayingInfoCenter.playbackState`, which the app never set. Only
+WebKit knows the element's real state, honours the page's Media Session
+actions and already gets the hardware button, so the app's publisher is
+gone; the system UI then saw "Playing" from WebKit's player alone. For a
+private tab WebKit publishes an empty title (checked in the log with
+`-WBTestPrivate YES`), so no page title leaves the tab; before, the app
+showed "Private Tab". What the TV's Control Center shows is still
+unchecked on the device (it showed no tile for either publisher on
+2026-11-07).
+
+On the Apple TV the media reports arrive (the diagnostics log reads "Page
+media playing" for `/audio?autoplay=1`; before 2026-11-07, "Now
+Playing: the page's audio"), and the audio went on
 after the TV button took the app to the home screen, `document.hidden`
 true, until the app was stopped. tvOS 27.2's Control Center showed no
 Now Playing tile, neither for the page's audio nor for AVKit's own
@@ -1635,6 +1935,125 @@ edge. A focus UI test chooses Fit to Width in This Site. On the Apple TV
 (a centred column about 1,230 points wide at 100%) to 150%, with the
 column across the whole screen and nothing cut off; the zoom was then
 reset to 100%.
+
+## Reading
+
+Settings > Reading has four choices for sites that are hard to read from
+the couch, and This Site's Page section has each again for one site
+(`ReadingOptions` and `SitePreferences.reading(settings:)` in BrowserCore;
+Website Settings lists them):
+
+- **Minimum Font Size**: Off, 14, 16, 18, 20 or 24 CSS pixels. Text drawn
+  smaller grows to it, in every frame.
+- **Text Size**: 100% to 200%. Every text grows by that much and the
+  layout keeps its widths: lines wrap sooner, boxes of fixed height can cut
+  text off. Unlike Page Zoom, the page never gets wider than the screen.
+- **Bolder Text** (off): text lighter than regular weight (300, 200) is
+  drawn at 400, and text whose contrast with the colour behind it is under
+  4.5 to 1 (WCAG AA) is moved towards black, or towards white on a dark
+  background, only as far as that takes. Text over an image keeps its
+  colour.
+- **Hide Sticky Bars** (off): a bar fixed or stuck along the top of the
+  screen scrolls away with the page (`position: absolute`, or `relative`
+  for a sticky one), so the site's menu is still there at the top; one
+  along the bottom is hidden. A bar is at least half the screen wide and at
+  most 30% of its height. Kept as they are: dialogs (`role=dialog`,
+  `aria-modal`, `<dialog>`, or one inside), consent banners (cookie,
+  consent, privacy, GDPR, çerez, KVKK, gizlilik, or a known consent
+  platform, in the bar's id, class or text), anything holding a `<video>`,
+  `<audio>` or a player's frame, a bar with the focused field in it, the
+  full-screen element, and the browser's own `__wb` elements.
+
+What WebKit offers did not work, measured in the tvOS 27.2 simulator on
+`/readability` (a 12-pixel sample 93 points wide):
+
+| Tried | Result |
+| --- | --- |
+| `-[WKWebView _setTextZoomFactor:]` (private; the selector exists), 1.5, also after a reload | no change: 12px, 93 points |
+| `-webkit-text-size-adjust: 150%`, `text-size-adjust: 150%` on `html` | no change |
+| `WKPreferences.minimumFontSize` 20, set on a live view or before the view was made | no change |
+| the same with the private `-[WKPreferences _setTextAutosizingEnabled:NO]` before the view was made (agent U found it) | every sample at 20px, and at 30px when the minimum was raised to 30 on the open page, without a reload |
+
+So Minimum Font Size is WebKit's own: at each main-frame navigation
+(`BrowserWebView.willLoadPage`) and when a choice changes, the web view's
+`WKPreferences` (shared with the configuration it was made from, so a
+change reaches the page at once) gets the minimum, and text autosizing
+goes off only while a minimum is set. Pages without one stay as WebKit
+draws them. Turning autosizing off changed nothing measurable on desktop
+pages (news.ycombinator.com, en.wikipedia.org, bbc.com, theguardian.com,
+example.com: the same average text size and page height either way), nor
+with the iPhone agent (en.wikipedia.org then served its mobile site, the
+same either way). Where Text Size is set too, WebKit gets the minimum
+divided by it (`ReadingOptions.engineMinimumFontSize`): the script scales
+text measured with WebKit's minimum already applied, so 18 px at 150%
+gives WebKit 12 and lands 12-pixel text at 18, not at 27. Both members are in the bridge check; a WebKit without them
+leaves the minimum to the script below. The private switch is the risk: a
+tvOS that drops it turns WebKit's minimum off (logged as a bridge line),
+and the script takes over.
+
+The rest is `ReadingScript` (BrowserCore), one script in WebKit's default
+client world in the main frame: added at document start with each page's
+add-on scripts (`PageAddOns`), and run again with the new choices on the
+page on screen when Settings or This Site closes (`BrowserTab.applyReading`,
+no reload). It never runs for standard choices, and a run with standard
+choices undoes everything. It marks elements with `data-wb-fs`,
+`data-wb-bold`, `data-wb-c` and `data-wb-bar` and styles them from one
+style sheet (`#__wb-reading`); its state lives on the client world's
+`window`, out of the page's reach.
+
+- Text: once the document is parsed it reads every element that draws
+  text of its own (and every field) with its own sheet switched off, so it
+  sees the page's sizes, and gives each a size of `max(size × Text Size,
+  the script's minimum)` in pixels, its line height scaled too when the
+  page set one in pixels. An element whose size comes from its parent in
+  `em` gets the same size either way, so overrides never compound. New
+  elements (a `MutationObserver`, 0.4 s after the last change) are read
+  the same way.
+- Bars: on load, on scroll and after changes (at most every 0.4 s) it
+  looks at what is drawn at 20 points along the top and bottom edges and
+  takes the outermost fixed or sticky ancestor of each. Only what covers
+  an edge now is checked, so a header that turns fixed after a scroll is
+  caught then, and the work does not grow with the page.
+
+In the simulator (2026-11-07), `/readability` with 18 px, 150%, Bolder
+Text and Hide Sticky Bars: 12 → 18px, 14 → 21px, 18 → 27px, rem and em
+text likewise, the page 1,920 pixels wide before and after; thin grey
+`#aaa` at weight 300 became weight 400 in `rgb(102,102,102)`, the bold
+sample stayed 700. Scrolled to 1,500, the fixed header, the sticky
+sub-navigation, the bar added after 3 s and the header that turns fixed
+after a scroll were all off the screen and the footer hidden, while the
+privacy notice and the mini player stayed. This Site > Text Size 200%,
+Minimum Font Size Off and Bolder Text Off then changed the open page
+without a reload (12 → 24px, the thin sample back to 300 and `#aaa`):
+"Reading on 127.0.0.1: text 77, bars 4, 23 ms". With WebKit's minimum: a
+site's own 24 px with Text Size 100% drew every sample under 24 at 24 from
+the first paint, and changing it to 16 px in This Site turned them to 16
+on the open page (18 stayed 18), again without a reload. On real pages (the same
+settings, a probe 8 s after the load): text under 18 pixels went from 507
+to 127 elements on news.ycombinator.com, 321 to 123 on bbc.com/news,
+1,135 to 517 on edition.cnn.com, 808 to 536 on theguardian.com and
+3,715 to 888 on en.wikipedia.org (the rest are elements whose text sits
+in a child that grew), no page got wider than the screen, and the bars at
+the screen's edges went from two to none on bbc, cnn and the Guardian.
+A full run on edition.cnn.com (831 text elements) took 268 ms in the
+simulator.
+
+On the Apple TV (tvOS 27.2, 2026-11-07; private tabs, the four choices
+passed as launch arguments, so nothing was written): no bridge line, so
+`WKPreferences` and the private switch passed the check. `/readability`
+read as in the simulator: 12 → 18px, 14 → 21px, 18 → 27px, the page 1,920
+pixels wide; the thin sample at 400 in `rgb(102,102,102)`; scrolled to
+1,500, the header, the sub-navigation, the late bar and the header that
+turns fixed were off the screen and the footer hidden, while the privacy
+notice and the mini player stayed. On news.ycombinator.com text elements
+under 18 pixels went from 318 to none and 270 grey ones got their
+contrast, and the page stayed 1,920 pixels wide.
+
+Limits: text in frames gets WebKit's minimum but not the script's size,
+weight or colours; an element whose page script changes its class keeps
+the size it was given; the script reads each element once, so text the
+page later restyles is not read again; the Reader view gets the choices
+too.
 
 ## Scroll position
 

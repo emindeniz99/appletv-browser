@@ -76,6 +76,9 @@ def index(handler, query):
             ("/frame-video", "Video in a same-origin frame"),
             ("/blob-video", "Video from a blob: URL"),
             ("/fullscreen", "Custom players whose button and double click call requestFullscreen on a container"),
+            ("/shadow", "A button and a field in an open shadow root and in a closed one"),
+            ("/session-storage", "Counts visits in sessionStorage and moves on to /find (tab history after a relaunch)"),
+            ("/page-fullscreen", "A box without a video that goes full screen, with a button to click inside it"),
             ("/multi-video", "Several videos: a large paused one, a muted looping preview, a smaller one with a control bar"),
             ("/lazy-video?kind=overlay", "A video that gets its source only from its play overlay (?kind=preload: on play)"),
             ("/site-captions", "A player that draws its own captions: its captions button is on, no track shows"),
@@ -83,7 +86,8 @@ def index(handler, query):
             ("/embeds", "A YouTube and a Vimeo embed that report play and pause (pausing cross-origin embeds)"),
             ("/codecs", "What the browser's media stack says it plays (canPlayType, Media Source), sent to the log"),
             ("/stream", "A blob: video filled after loading an HLS master and variant (stream capture; ?frame=1 in another origin's frame)"),
-            ("/signin", "Sign-in form with position: fixed fields (30-day cookie)"),
+            ("/hotlink", "A video in another site's frame whose host wants the frame's origin as Referer (?kind=mp4, ?kind=txt)"),
+            ("/signin","Sign-in form with position: fixed fields (30-day cookie)"),
             ("/signin-race", "Sign-in form whose page starts a slow load to another host"),
             ("/forms", "Forms: what Enter submits"),
             ("/popups", "Pop-ups: a flood without clicks, and one per click"),
@@ -93,6 +97,7 @@ def index(handler, query):
             ("/find", "Find on Page: fixed text"),
             ("/article", "An article long enough for Reader"),
             ("/narrow", "A fixed 1000-pixel centred column (Fit to Width)"),
+            ("/readability", "px, rem and em text, thin grey text, fixed and sticky bars, a cookie dialog and a mini player (Reading)"),
             ("/next?to=/find", "A page that moves on by itself (session saving)"),
             ("/late-title", "A page that sets its title two seconds after it loaded (history titles)"),
             ("/drag", "Drag mode: a range slider, a box moved by mouse handlers, a canvas to draw on"),
@@ -105,6 +110,11 @@ def index(handler, query):
             ("/userscripts", "Userscripts: a sample to install, what it may reach, and its stored count"),
             ("/extension", "Extensions: a sample extension to install, its content script, background page and storage"),
             ("/audio", "An audio-only page that reports its playback every 2 s (background audio, Now Playing)"),
+            ("/theme-color?c=%230a5c36", "A theme-color for the menu's header (?c=, ?late=1 sets it after 2 s, ?bg= the page colour)"),
+            ("/manifest", "A web app manifest with a 512-pixel icon, a short name and a theme colour (favourite icons)"),
+            ("/strict", "What strict security turns off (WebAssembly, WebGL, AudioContext...), sent to the log"),
+            ("/referrer", "A subresource, a script fetch and a link, each logged with the Referer the browser sent"),
+            ("/cookie-probe", "A Set-Cookie and a document.cookie write, read back and sent to the log (Block All Cookies)"),
         ]
     )
     remote = (
@@ -147,10 +157,19 @@ def frames(handler, query):
     # A same-origin frame with a text field and a button, and a web component whose button sits
     # in an open shadow root. Each reports to the server log (/beacon), so a check needs no
     # screenshot. The frame sits away from the page's corner, so its offset matters.
+    # ?cross=1 loads the frame from the server's other name (another origin), ?cross=2 also nests
+    # a frame from the first name inside it: clicks then reach them only through the browser's
+    # frame routing, and the button reports where the click landed and whether it was trusted.
+    cross = query.get("cross", ["0"])[0]
+    port = handler.server.server_port
+    if cross in ("1", "2"):
+        inner = f"//{other_host(handler)}:{port}/frame-inner?nest={1 if cross == '2' else 0}&back={html.escape(handler.headers.get('Host') or '')}"
+    else:
+        inner = "/frame-inner"
     return page(
         "Frames and shadow roots",
-        '<iframe src="/frame-inner" style="margin-left:300px; width:900px; height:300px; border:6px solid #888; '
-        'padding:10px"></iframe>'
+        f'<iframe src="{inner}" style="margin-left:300px; width:900px; height:{560 if cross == "2" else 300}px; '
+        'border:6px solid #888; padding:10px"></iframe>'
         "<p><shadow-button></shadow-button></p>"
         "<script>customElements.define('shadow-button', class extends HTMLElement { constructor() { super();"
         "var root = this.attachShadow({mode: 'open'}); var b = document.createElement('button');"
@@ -158,17 +177,30 @@ def frames(handler, query):
         "b.onclick = function() { fetch('/beacon?shadow=click'); b.textContent = 'Shadow button clicked'; };"
         "root.appendChild(b); } });</script>"
         "<p>Expect: the field in the frame opens the keyboard and its text reaches the log "
-        "(<code>frame=input</code>); both buttons report a click.</p>",
+        "(<code>frame=input</code>); both buttons report a click. With <code>?cross=1</code> the "
+        "frame's button reports <code>frame=click</code> with its origin; its field gets focus but "
+        "no keyboard.</p>",
     )
 
 
 @route("/frame-inner")
 def frame_inner(handler, query):
+    # ?nest=1 adds a frame from the name in ?back (the page's own origin), one level further down.
+    nest = ""
+    back = query.get("back", [""])[0]
+    if query.get("nest", ["0"])[0] == "1" and re.fullmatch(r"[A-Za-z0-9.\-]+(:\d+)?", back):
+        nest = (
+            f'<br><iframe src="//{back}/frame-inner" style="width:700px; height:220px; border:4px solid #4a90e2; '
+            'margin-left:60px"></iframe>'
+        )
     return (
         "<!doctype html><html><head><meta charset=utf-8><style>body{font:28px sans-serif;margin:20px}"
         "input,button{font-size:28px;margin:8px}</style></head><body>"
-        "<input id=f placeholder='Field in a frame'> <button id=b>Button in a frame</button>"
-        "<script>document.getElementById('b').onclick = function() { fetch('/beacon?frame=click'); };"
+        "<input id=f placeholder='Field in a frame'> <button id=b>Button in a frame</button>" + nest +
+        "<script>document.getElementById('b').onclick = function(e) { fetch('/beacon?frame=click&origin=' + "
+        "encodeURIComponent(location.host) + '&trusted=' + e.isTrusted + '&x=' + Math.round(e.clientX) + "
+        "'&y=' + Math.round(e.clientY)); this.textContent = 'Clicked ' + Math.round(e.clientX) + ',' + "
+        "Math.round(e.clientY); };"
         "document.getElementById('f').addEventListener('change', function(e) {"
         "fetch('/beacon?frame=input&v=' + encodeURIComponent(e.target.value)); });</script></body></html>"
     )
@@ -312,9 +344,84 @@ def fullscreen(handler, query):
         "document.getElementById('p1').addEventListener('dblclick', function() { beacon('dblclick&player=1'); full(1, this); });"
         "document.getElementById('p2').addEventListener('dblclick', function() {"
         "beacon('dblclick&player=2'); full(2, document.getElementById('stage')); });"
+        "document.addEventListener('fullscreenchange', function() { var e = document.fullscreenElement;"
+        "beacon('change&element=' + (e ? e.id : 'none')); });"
         "</script>"
         "<p>Expect: each Full button, and a double click on either player, opens the native player with "
-        "that player's video (the log shows <code>/test.mp4?player=N</code> from the player).</p>",
+        "that player's video (the log shows <code>/test.mp4?player=N</code> from the player). With element "
+        "full screen the page goes full screen under the player (<code>fs=change&amp;element=p1</code>) and "
+        "comes back when it closes (<code>element=none</code>).</p>",
+    )
+
+
+@route("/page-fullscreen")
+def page_fullscreen(handler, query):
+    # A box with no video that asks for full screen, with buttons to click while it is full
+    # screen. Every step goes to the server log (/beacon?pfs=...).
+    return page(
+        "Page full screen",
+        '<div id=box style="background:#234; color:#fff; padding:40px; width:700px">'
+        "<p>A box that goes full screen.</p>"
+        '<button id=enter onclick="go()">Full Screen</button> '
+        '<button id=inside onclick="hit()">Click me</button> '
+        '<button id=leave onclick="document.exitFullscreen()">Exit Full Screen</button>'
+        "<p id=count>clicks: 0</p></div>"
+        "<script>var clicks = 0; function beacon(q) { fetch('/beacon?pfs=' + q); }"
+        "function go() { beacon('request'); document.getElementById('box').requestFullscreen().then("
+        "function() { beacon('resolved'); }, function(e) { beacon('rejected&e=' + encodeURIComponent(e)); }); }"
+        "function hit() { clicks++; document.getElementById('count').textContent = 'clicks: ' + clicks;"
+        "beacon('click&n=' + clicks + '&full=' + !!document.fullscreenElement); }"
+        "document.addEventListener('fullscreenchange', function() { var e = document.fullscreenElement;"
+        "beacon('change&element=' + (e ? e.id : 'none')); });"
+        "beacon('enabled-' + document.fullscreenEnabled);</script>"
+        "<p>Expect: Full Screen fills the screen with the box (<code>pfs=change&amp;element=box</code>); "
+        "the pointer clicks Click me there (<code>pfs=click&amp;full=true</code>); Menu, or Exit Full "
+        "Screen, brings the page back (<code>element=none</code>).</p>",
+    )
+
+
+@route("/shadow")
+def shadow(handler, query):
+    # Two web components, one with an open shadow root and one with a closed one, each holding a
+    # button and a text field in the middle of the screen. Clicks and field changes go to the
+    # server log (/beacon?shadow=...), so a check needs no screenshot.
+    def component(name, mode):
+        return (
+            f"customElements.define('{name}', class extends HTMLElement {{ constructor() {{ super();"
+            f"var root = this.attachShadow({{mode: '{mode}'}}); var b = document.createElement('button');"
+            f"b.textContent = 'Button in a {mode} shadow root'; b.style.cssText = 'font-size:32px;margin:20px';"
+            f"b.onclick = function() {{ fetch('/beacon?shadow={mode}-click'); b.textContent = '{mode}: clicked'; }};"
+            f"var f = document.createElement('input'); f.placeholder = 'Field in a {mode} shadow root';"
+            f"f.style.cssText = 'font-size:28px;margin:20px';"
+            f"f.addEventListener('change', function() {{ fetch('/beacon?shadow={mode}-input&v=' + "
+            f"encodeURIComponent(f.value)); }}); root.appendChild(b); root.appendChild(f); }} }});"
+        )
+
+    return page(
+        "Shadow roots",
+        '<div style="margin:120px 0 0 500px"><open-part></open-part><br><closed-part></closed-part></div>'
+        f"<script>{component('open-part', 'open')}{component('closed-part', 'closed')}"
+        "document.addEventListener('click', function(e) { fetch('/beacon?shadow=document-click&target=' + "
+        "e.target.tagName.toLowerCase()); });</script>"
+        "<p>Expect: each button reports <code>shadow=open-click</code> or <code>closed-click</code>; a "
+        "field opens the keyboard and its text arrives as <code>closed-input</code>. On a WebKit without "
+        "closed-root access, the closed component's clicks land on its host (<code>target=closed-part</code>).</p>",
+    )
+
+
+@route("/session-storage")
+def session_storage(handler, query):
+    # Counts its visits in sessionStorage, reports the count (/beacon?ss=N) and moves on to /find
+    # a second later, so the tab has a page to go back to. After a relaunch, Back to this page
+    # reports the next count only when the tab's session storage came back with its history.
+    return page(
+        "Session storage",
+        "<p id=n></p><script>var n = (parseInt(sessionStorage.getItem('n'), 10) || 0) + 1;"
+        "sessionStorage.setItem('n', String(n)); document.getElementById('n').textContent = 'visit ' + n;"
+        "fetch('/beacon?ss=' + n); if (!location.search) { setTimeout(function() {"
+        "location.href = '/find?from=session-storage'; }, 1000); }</script>"
+        "<p>Expect: <code>ss=1</code>, then /find. After a relaunch, Back returns here with "
+        "<code>ss=2</code>.</p>",
     )
 
 
@@ -507,6 +614,36 @@ def stream(handler, query):
         "x.send(); });</script>"
         "<p>Expect: Play Video plays /hls/master.m3u8 in the native player (the first playlist of the "
         "burst), with this page as Referer.</p>",
+    )
+
+
+@route("/hotlink")
+def hotlink(handler, query):
+    # Like a film site whose player is another site's frame (the film site with source B's
+    # player): the page on this host frames /hotlink-frame on the server's other host, and the
+    # frame's video comes from /hotlink/, which answers 404 unless the Referer has the frame's
+    # origin, as a hotlink-protected host does. ?kind=mp4 plays a file instead of HLS; ?kind=txt
+    # serves the HLS playlists as text/plain .txt files and the segments as .jpg images, as the
+    # site's other player (JW Player) gets them.
+    kind = query.get("kind", [""])[0]
+    kind = kind if kind in ("mp4", "txt") else "hls"
+    src = f"//{other_host(handler)}:{handler.server.server_port}/hotlink-frame?kind={kind}"
+    return page(
+        "Hotlinked video in another site's frame",
+        f'<iframe src="{src}" width=1100 height=660 style="border:6px solid #888" allowfullscreen></iframe>'
+        "<p>Expect: Play Video plays the frame's video. The server log shows the /hotlink/ requests "
+        "with the frame's address as Referer and no cookie; without it they answer 404.</p>",
+    )
+
+
+@route("/hotlink-frame")
+def hotlink_frame(handler, query):
+    kind = query.get("kind", [""])[0]
+    name = {"mp4": "test.mp4", "txt": "master.txt?s=token"}.get(kind, "master.m3u8")
+    return (
+        "<!doctype html><body style='margin:0; background:#000'>"
+        f'<video controls playsinline width=1080 src="/hotlink/{name}">'
+        '<track kind=subtitles label="English" srclang=en src="/hotlink/test.vtt"></video></body>'
     )
 
 
@@ -881,6 +1018,77 @@ def find(handler, query):
     )
 
 
+@route("/readability")
+def readability(handler, query):
+    # Text in px, rem and em, thin and light grey text, a box of fixed size, and the bars Hide
+    # Sticky Bars must tell apart: a fixed header, a sticky sub-navigation, a fixed footer, a
+    # header that turns fixed only after a scroll, a bar added 3 s after the load, a cookie dialog
+    # a privacy notice and a mini player (never hidden). Every 2 s the page sends what changed to the server log as
+    # /beacon?reading=<json>: each sample's font size, weight, colour and text width, the bars'
+    # state (h hidden, x off the screen, v shown) and the layout's width.
+    samples = [
+        ("px12", "font-size:12px", "Twelve pixel text"),
+        ("px14", "font-size:14px", "Fourteen pixel text"),
+        ("px18", "font-size:18px", "Eighteen pixel text"),
+        ("rem", "font-size:0.875rem", "Text sized in rem (0.875rem)"),
+        ("em", "font-size:1.2em", "Text sized in em, inside a 10px parent"),
+        ("thin", "font-weight:300;color:#aaa", "Thin light grey text, weight 300"),
+        ("hair", "font-weight:200;color:#bbb;font-size:20px", "Hairline grey text, weight 200"),
+        ("bold", "font-weight:700", "Bold text stays bold"),
+    ]
+    rows = "".join(
+        ('<div style="font-size:10px">' if sample == "em" else "")
+        + f'<p style="{style}"><span id="s-{sample}">{text}</span></p>'
+        + ("</div>" if sample == "em" else "")
+        for sample, style, text in samples
+    )
+    filler = "".join(f"<p>Row {i}: filler text so the page scrolls past its bars.</p>" for i in range(1, 60))
+    ids = json.dumps([sample for sample, _, _ in samples])
+    # ?css=<rules> adds a style sheet, for measuring what a CSS property does to the samples;
+    # ?scroll=<y> scrolls there 5 s after the load, past the point where #later turns fixed.
+    extra = query.get("css", [""])[0].replace("<", "")
+    scroll = int(query.get("scroll", ["0"])[0] or 0)
+    return page(
+        "Reading",
+        f"<style>{extra}</style>"
+        '<header id="hdr" style="position:fixed;top:0;left:0;right:0;height:80px;background:#246;color:#fff;'
+        'z-index:10;font-size:30px;padding:20px">A fixed site header</header>'
+        '<nav id="sub" style="position:sticky;top:0;background:#ddd;padding:10px;z-index:9">A sticky sub-navigation</nav>'
+        f'<main style="margin-top:100px">{rows}'
+        '<div id="box" style="width:600px;height:60px;overflow:hidden;font-size:14px;border:1px solid #888">'
+        "A box of fixed size whose text grows with Text Size</div>"
+        '<div id="later" style="height:80px;background:#fec;padding:10px">A header that turns fixed after a scroll</div>'
+        f"{filler}</main>"
+        '<footer id="ftr" style="position:fixed;bottom:0;left:0;right:0;height:60px;background:#333;color:#fff;'
+        'padding:10px;z-index:10">A fixed footer bar</footer>'
+        '<div id="cookie" role="dialog" aria-label="Cookies" style="position:fixed;bottom:80px;left:10%;right:10%;'
+        'background:#fff;border:3px solid #246;padding:16px;z-index:20">We use cookies. '
+        '<button onclick="this.parentNode.remove()">Accept all</button><button onclick="this.parentNode.remove()">'
+        "Reject all</button></div>"
+        '<div id="privacy" class="privacy-notice" style="position:fixed;bottom:60px;left:0;right:0;height:50px;'
+        'background:#ffd;padding:10px;z-index:19">We value your privacy. <button>OK</button></div>'
+        '<div id="mini" style="position:fixed;right:20px;top:200px;width:320px;z-index:15">'
+        '<video playsinline muted width=320 src="/test.mp4?player=mini"></video></div>'
+        "<script>"
+        f"if({scroll})setTimeout(function(){{scrollTo(0,{scroll})}},5000);"
+        "setTimeout(function(){var b=document.createElement('div');b.id='late';"
+        "b.style.cssText='position:fixed;top:0;left:0;right:0;height:50px;background:#a22;color:#fff;z-index:11';"
+        "b.textContent='A bar added 3 s after the load';document.body.appendChild(b)},3000);"
+        "addEventListener('scroll',function(){var l=document.getElementById('later');"
+        "if(scrollY>600&&l.style.position!=='fixed'){l.style.cssText+=';position:fixed;top:0;left:0;right:0;z-index:12'}});"
+        "function state(id){var e=document.getElementById(id);if(!e)return'-';var s=getComputedStyle(e),r=e.getBoundingClientRect();"
+        "if(s.display==='none'||s.visibility==='hidden'||r.height===0)return'h';"
+        "return r.bottom<=0||r.top>=innerHeight?'x':'v'}"
+        "var last='';setInterval(function(){var o={q:location.search,w:innerWidth,sw:document.documentElement.scrollWidth,y:Math.round(scrollY)};"
+        f"{ids}.forEach(function(id){{var e=document.getElementById('s-'+id),"
+        "s=getComputedStyle(e);o[id]=[s.fontSize,s.fontWeight,s.color,Math.round(e.getBoundingClientRect().width)]});"
+        "o.box=getComputedStyle(document.getElementById('box')).fontSize;"
+        "['hdr','sub','ftr','cookie','privacy','mini','late','later'].forEach(function(id){o[id]=state(id)});"
+        "var j=JSON.stringify(o);if(j!==last){last=j;fetch('/beacon?reading='+encodeURIComponent(j))}},2000);"
+        "</script>",
+    )
+
+
 @route("/narrow")
 def narrow(handler, query):
     # Like hurriyet.com.tr: a full-width bar, then a fixed 1000-pixel column centred on the page.
@@ -1198,15 +1406,144 @@ def extension_page(handler, query):
     )
 
 
+def png(size, rgb, inset_rgb=(255, 255, 255)):
+    """A square PNG of `size` pixels in `rgb` with a lighter square in the middle, so a scaled or
+    cropped icon is easy to tell on screen. Standard library only."""
+    import struct
+    import zlib
+
+    lo, hi = size // 3, size - size // 3
+    rows = b""
+    for y in range(size):
+        row = bytearray(b"\x00")
+        for x in range(size):
+            row += bytes(inset_rgb if lo <= x < hi and lo <= y < hi else rgb)
+        rows += bytes(row)
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    header = struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+
+
+# The /manifest page's icons: name -> (size, colour). The 512 one is what the favourite should show.
+ICONS = {
+    "any-512.png": (512, (10, 92, 54)),
+    "maskable-192.png": (192, (200, 30, 30)),
+    "small-48.png": (48, (30, 30, 200)),
+    "touch-180.png": (180, (230, 140, 0)),
+}
+
+MANIFEST = {
+    "name": "WB Manifest Test Application",
+    "short_name": "WB Test",
+    "start_url": "/manifest",
+    "display": "standalone",
+    "theme_color": "#0a5c36",
+    "background_color": "#ffffff",
+    "icons": [
+        {"src": "/icons/small-48.png", "sizes": "48x48", "type": "image/png"},
+        {"src": "/icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+        {"src": "/icons/any.svg", "sizes": "any", "type": "image/svg+xml"},
+        {"src": "/icons/any-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    ],
+}
+
+
+@route("/theme-color")
+def theme_color(handler, query):
+    # <meta name="theme-color"> for the menu's header. ?c= the colour (default a dark green),
+    # ?late=1 adds it two seconds after the load, ?bg= the page's own background instead.
+    color = html.escape(query.get("c", ["#0a5c36"])[0])
+    background = html.escape(query.get("bg", ["#ffffff"])[0])
+    late = query.get("late", [""])[0] == "1"
+    meta = "" if late else f'<meta name="theme-color" content="{color}">'
+    script = (
+        "<script>setTimeout(function() { var m = document.createElement('meta'); m.name = 'theme-color';"
+        f" m.content = '{color}'; document.head.appendChild(m); fetch('/beacon?theme=late'); }}, 2000);</script>"
+        if late
+        else ""
+    )
+    return page("Theme colour", "").replace(
+        "<style>", meta + "<style>body { background: " + background + " !important; }"
+    ).replace("</h1>", f"</h1><p>theme-color {color}, background {background}</p>{script}")
+
+
+@route("/manifest")
+def manifest_page(handler, query):
+    # A page with a web app manifest and an apple-touch-icon. The favourite made from it should
+    # show the manifest's 512-pixel green icon ("any"), named "WB Test", on dark green.
+    head = '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/touch-180.png">'
+    return page("Manifest test page", "<p>Add this page to Favorites, then open the start page.</p>").replace(
+        "<style>", head + "<style>"
+    )
+
+
+@route("/strict")
+def strict(handler, query):
+    # Reports what a page can reach; Strict Security (lockdown) should make most of them false.
+    return page(
+        "Strict security probe",
+        "<p id=out></p><script>"
+        "var c = document.createElement('canvas'), r = {"
+        " wasm: typeof WebAssembly !== 'undefined',"
+        " webgl: !!(c.getContext && (c.getContext('webgl') || c.getContext('experimental-webgl'))),"
+        " audio: typeof AudioContext !== 'undefined' || typeof webkitAudioContext !== 'undefined',"
+        " filereader: typeof FileReader !== 'undefined',"
+        " speech: typeof speechSynthesis !== 'undefined',"
+        " gamepad: typeof navigator.getGamepads === 'function' };"
+        "document.getElementById('out').textContent = JSON.stringify(r);"
+        "fetch('/beacon?strict=' + encodeURIComponent(JSON.stringify(r)));</script>",
+    )
+
+
+@route("/referrer")
+def referrer(handler, query):
+    # Each request below is logged with the Referer the browser sent. Default sends the full
+    # address (with its query); Origin Only the origin; None an empty one. ?go=1 follows the
+    # link by script after 1.5 s, so the next page's request shows what a navigation sends.
+    go = "setTimeout(function() { document.getElementById('next').click(); }, 1500);" if query.get("go") else ""
+    return page(
+        "Referrer probe",
+        '<img src="/beacon?ref=img" width=1 height=1>'
+        "<script>fetch('/beacon?ref=fetch&doc=' + encodeURIComponent(document.referrer));" + go + "</script>"
+        '<p><a id=next href="/referrer-next">Next page</a> (its request is logged too)</p>',
+    )
+
+
+@route("/referrer-next")
+def referrer_next(handler, query):
+    return page(
+        "Referrer next",
+        "<p>Look at the referer of this page's request in the server log.</p>"
+        "<script>fetch('/beacon?ref=next&doc=' + encodeURIComponent(document.referrer));</script>",
+    )
+
+
+@route("/cookie-probe")
+def cookie_probe(handler, query):
+    # The response sets wbprobe=1; the page writes wbjs=1 and reports what document.cookie holds.
+    # With Block All Cookies both stay out, and the next request carries no Cookie header.
+    return page(
+        "Cookie probe",
+        "<p id=out></p><script>document.cookie = 'wbjs=1; path=/';"
+        "document.getElementById('out').textContent = 'document.cookie: ' + document.cookie;"
+        "fetch('/beacon?cookies=' + encodeURIComponent(document.cookie || 'none'));</script>",
+    )
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def log_request(self, code="-", size="-"):
         cookie = self.headers.get("Cookie")
         referer = self.headers.get("Referer")
+        # Global Privacy Control, only when the browser sends it.
+        gpc = f" gpc={self.headers.get('Sec-GPC')}" if self.headers.get("Sec-GPC") else ""
         print(
             f"{self.command} {self.path} -> {code} cookie={cookie!r} referer={referer!r} "
-            f"ua={(self.headers.get('User-Agent') or '')[:60]!r}",
+            f"ua={(self.headers.get('User-Agent') or '')[:60]!r}{gpc}",
             flush=True,
         )
 
@@ -1240,6 +1577,33 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, b"not a video " * 4096, "video/mp4")
         if url.path.startswith("/hls/"):
             return self.send_hls(os.path.basename(url.path))
+        if url.path.startswith("/hotlink/"):
+            # Hotlink protection: only a Referer from this host and port (the frame's origin, as
+            # a browser sends it) gets the media.
+            referer = urlparse(self.headers.get("Referer") or "")
+            if referer.netloc != (self.headers.get("Host") or ""):
+                return self.send(404, "Hotlinking is not allowed.", "text/plain")
+            name = os.path.basename(url.path)
+            if name == "test.mp4":
+                return self.send_video()
+            if name == "test.vtt":
+                return self.send(200, VTT, "text/vtt; charset=utf-8")
+            if name.endswith(".txt"):
+                # A playlist disguised as text: the same lines, every .m3u8 and .ts renamed.
+                path = os.path.join(HLS, name[:-4] + ".m3u8")
+                if not os.path.isfile(path):
+                    return self.send(404, "No such playlist.", "text/plain")
+                with open(path) as f:
+                    text = f.read().replace(".m3u8", ".txt").replace(".ts", ".jpg")
+                return self.send(200, text, "text/plain; charset=utf-8")
+            if name.endswith(".jpg"):
+                # A segment disguised as an image.
+                path = os.path.join(HLS, name[:-4] + ".ts")
+                if not re.fullmatch(r"seg\d+\.jpg", name) or not os.path.isfile(path):
+                    return self.send(404, "No such segment.", "text/plain")
+                with open(path, "rb") as f:
+                    return self.send(200, f.read(), "image/jpeg")
+            return self.send_hls(name)
         if url.path == "/test.vtt":
             return self.send(200, VTT, "text/vtt; charset=utf-8")
         if url.path in ("/userscripts/sample.user.js", "/userscripts/sample.meta.js"):
@@ -1277,9 +1641,19 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/userscripts/bump":
             SAMPLE["version"] += 1
             return self.send(200, page("New version", f"<p>WB Sample is now 1.0.{SAMPLE['version']}.</p>"))
+        if url.path == "/manifest.webmanifest":
+            return self.send(200, json.dumps(MANIFEST), "application/manifest+json")
+        if url.path.startswith("/icons/") and os.path.basename(url.path) in ICONS:
+            size, rgb = ICONS[os.path.basename(url.path)]
+            return self.send(200, png(size, rgb), "image/png")
+        if url.path == "/icons/any.svg":
+            svg = "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='64' fill='purple'/></svg>"
+            return self.send(200, svg, "image/svg+xml")
         handler = PAGES.get(url.path)
         if handler is None:
             return self.send(404, page("Not found", ""))
+        if url.path == "/cookie-probe":
+            return self.send(200, handler(self, parse_qs(url.query)), headers=[("Set-Cookie", "wbprobe=1; Path=/")])
         self.send(200, handler(self, parse_qs(url.query)))
 
     def do_POST(self):

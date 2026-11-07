@@ -232,8 +232,8 @@ struct BookmarksView: View {
                     LazyVGrid(columns: columns, spacing: 50) {
                         ForEach(library.bookmarks) { bookmark in
                             SiteTile(
-                                title: bookmark.title, url: bookmark.url,
-                                badge: bookmark.isFavorite ? "star.fill" : nil
+                                title: bookmark.tileTitle, url: bookmark.url,
+                                badge: bookmark.isFavorite ? "star.fill" : nil, icon: bookmark.icon
                             ) { onOpen(bookmark.url) }
                             .contextMenu {
                                 Button {

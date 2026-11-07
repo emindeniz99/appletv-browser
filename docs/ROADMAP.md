@@ -441,6 +441,74 @@ the TV was off for every step.
   Data enabled (both passed the bridge check), Request As iPhone and
   JavaScript off reached the test server, Clear Site Data took the test
   site's cookie, and Autoplay > Block paused `/audio?autoplay=1`.
+- Reading (2026-11-07; details in [`engine.md`](engine.md#reading)):
+  Settings > Reading and This Site's Page section have Minimum Font Size,
+  Text Size (100 to 200%, layout widths kept), Bolder Text and Hide Sticky
+  Bars, also listed by Website Settings. WebKit draws the minimum itself
+  once its text autosizing is off (a private switch, in the bridge check);
+  a client-world script does the rest. WebKit's text zoom and
+  `text-size-adjust` were measured and do nothing on tvOS 27.2. Checked in
+  the simulator on `/readability` and five news and reference sites, and
+  on the Apple TV on `/readability` and news.ycombinator.com.
+- WebKit UI (2026-11-07, branch `feat/webkit-ui`; rows 6, 12 to 15 of
+  [`research/2026-11-07-webkit-capabilities.md`](research/2026-11-07-webkit-capabilities.md)):
+  - The menu's header wears the site's colour (`35ef957`): its
+    `theme-color`, else the colour behind the page, observed with KVO,
+    with white or black text by WCAG contrast and the default look for
+    near-white and near-black; the status capsule takes it where white
+    reads on it; private tabs stay purple
+    ([`engine.md`](engine.md#the-menu)).
+  - Favourite tiles show the site's large icon from its web app manifest
+    or touch icon, on its colour, named by its short name (`0c80ee4`):
+    the manifest from the page's own origin only, no cookies, the icon in
+    Caches under its hash, about 60 bytes in the bookmark and only while
+    the share has room ([`engine.md`](engine.md#favourite-icons),
+    [`storage.md`](storage.md#userdefaults-budget)).
+  - This Site > Strict Security (lockdown mode per navigation) and
+    Referrer (Default, Origin Only, None), and Settings > Privacy > Block
+    All Cookies, store-wide since WebKit's policy is per store
+    (`8e319bb`; [`privacy.md`](privacy.md#block-all-cookies)). Per-site
+    cookie blocking was left out. Not yet on the phone's Page tab, which
+    lists its rows itself.
+  - Checked in the simulator on the new test pages (`/theme-color`,
+    `/manifest`, `/strict`, `/referrer`, `/cookie-probe`,
+    [`test-pages.md`](test-pages.md) rows 30 to 34). On the Apple TV
+    (tvOS 27.2, `9457a86`): every new bridge part passed the check (no
+    `WebKit bridge` line at launch); `/theme-color?c=%23cc0000` tinted the
+    header red with white text; favouriting `/manifest` fetched the
+    manifest and the 512-pixel icon with the app's agent and no cookie, and
+    stored the same PNG as the simulator. The test favourite and tabs were
+    removed afterwards. Unchecked on the TV: the start page tile itself,
+    Strict Security and Referrer (the launch-argument record was in the
+    wrong shape, so no choice applied), and Block All Cookies (not turned
+    on, since WebKit keeps the policy across builds).
+
+- WebKit engine round (2026-11-07, branch `feat/webkit-engine`, from the
+  measured table in
+  [`research/2026-11-07-webkit-capabilities.md`](research/2026-11-07-webkit-capabilities.md)):
+  - Page full screen: element full screen on, with the browser's window
+    kept over WebKit's full-screen window so the pointer, Back and the
+    menu work there; a video player's full-screen button makes its
+    container full screen under the native player, so `fullscreenchange`
+    fires both ways ([`engine.md`](engine.md#page-full-screen)).
+  - Tab history across a relaunch, a dropped engine and a crash: each
+    normal tab's `interactionState` (secure-coded, per WebKit build, 64 KB
+    at most) and session storage in the store
+    ([`storage.md`](storage.md#tab-history)).
+  - The pointer inside closed shadow roots: hover, Snap to Links, clicks,
+    fields and Drag mode run in a world with
+    `allowAccessingClosedShadowRoots` on tvOS 27, unchanged on 26
+    ([`engine.md`](engine.md#what-the-pointer-reaches)).
+  - HTTPS first for every navigation (WebKit's automatic fallback), and
+    Settings > Privacy > HTTPS-Only with an Open over HTTP Once alert
+    ([`engine.md`](engine.md#https-first)).
+  - Media suspended, not paused, in background tabs and under the menu
+    and panels, resuming where it was; WebKit's playback state checks the
+    page script's reports; Now Playing left to WebKit alone, after the
+    simulator showed two publishers for one sound
+    ([`engine.md`](engine.md#page-media)).
+  - Global Privacy Control, on by default, in Settings > Privacy (tvOS 27)
+    ([`privacy.md`](privacy.md)).
 
 ## Known limits
 
@@ -458,9 +526,6 @@ These are choices or platform limits, not planned work:
   approximates the Public Suffix List.
 - Two videos on one page whose sources differ only in the query (or the
   host within one site) share a resume position.
-- A page's full-screen request never makes the page itself full screen:
-  `fullscreenElement` stays null and no `fullscreenchange` fires, so a
-  player that waits for that event may leave its button in the wrong state.
 - The play overlay is found by its id, class, label or title; an overlay
   without the word play, watch or resume is clicked only when the pointer
   is on it.
@@ -608,6 +673,31 @@ Apple TV and pushed before the next starts. Open bugs in
      run's end to the diagnostics log. Check whether MetricKit's crash
      diagnostics exist on tvOS.
    - Each crash found becomes a test before its fix (AGENTS.md rule 4).
+   *Audit, lint and crash reports done (branch `fix/crash-audit`,
+   2026-11-07):* [`crash-audit.md`](crash-audit.md) lists every framework
+   callback and trapping construct with its verdict. Fixed: the Now
+   Playing commands' queue, and three numbers from pages or UIKit that
+   trapped `Int` (subtitle hours, the cookie banner duration, element
+   frames). `scripts/lint/concurrency-callbacks.py` flags the class and
+   prints nothing today. `scripts/device/crashes.sh` reads the TV's
+   reports, and `install.sh` shows the ones since the previous install.
+   The crash marker logs a run that ended in front. MetricKit's
+   diagnostics are unavailable on tvOS. Two crashes from the TV's reports
+   stay open in BUGS.md (the search screen's exception, a WebKit Now
+   Playing assertion). Thread Sanitizer and the monkey test are agent S's.
+3d. **Queued (owner, 2026-11-07, after the running agents finish).**
+   - From Nebula ([`research/2026-11-07-nebula-settings.md`](research/2026-11-07-nebula-settings.md)):
+     Set Current Page as Home Page; Clear Cache that keeps sign-ins; an
+     "about this setting" line under the focused Settings row; four more
+     accent colours; Text Size below 100%. (Covering every tab in the app
+     switcher: no, owner; private pages only, as now.)
+   - The reading settings on the phone's Page tab.
+   - install.sh refuses to restart the app while the owner is using the TV
+     (last input within ten minutes), unless forced.
+   - Extension extras: `runtime.connect` ports, declarativeNetRequest (to
+     `WKContentRuleList`), popup and options pages.
+   - The 30-script userscript compatibility table measured on the Apple TV
+     ([`userscript-compat.md`](userscript-compat.md) has the simulator run).
 4. **Siri.** App Intents so Siri opens the app with a search or an
    address ("search for … in Web Browser", "open youtube.com in Web
    Browser"). App Intents need no App ID; check first how far tvOS 27.2's

@@ -140,7 +140,9 @@ Remotes and Devices > Remote App and Devices). Then, with its UDID from
 WB_ATV_UDID=<udid> scripts/device/install.sh
 ```
 
-It builds Release from the checkout it sits in, stamps the build with its
+It prints the app's crash reports from the TV since the previous install
+(see [After every device run: crashes](#after-every-device-run-crashes)), then
+builds Release from the checkout it sits in, stamps the build with its
 commit (`-dirty` when the checkout has uncommitted changes, new files
 included), branch and UTC time, stops every running copy, installs,
 launches and fails unless exactly one copy runs. Settings shows the stamp
@@ -234,6 +236,108 @@ Deep links, the server log and
 the diagnostics log cover every check that needs no remote press. The rest
 need the Siri Remote; [`device-checklist.md`](device-checklist.md) marks
 which.
+
+## After every device run: crashes
+
+Read the TV's crash reports of the app after every run on it, under the
+same lock:
+
+```bash
+devlock run appletv "<who>: crash reports" 300 -- env WB_ATV_UDID=<udid> scripts/device/crashes.sh
+```
+
+It copies the TV's crash log folder (about 30 s), keeps the app's
+`Browser-*.ips` in `~/Library/Caches/appletv-browser/crashes` (shared by
+every checkout; `WB_CRASH_DIR` moves it) and prints the ones it has not
+printed before: when, the build, the exception and termination, and the
+crashing thread's frames with image and symbol. `--all` prints every report
+the TV still has, `--since-install` those since the last `install.sh`, and
+`crashes.sh <file.ips>` reads files you already have. It prints nothing
+when there is nothing new. Example, one of the Now Playing crashes:
+
+```text
+Browser-2026-11-07-214411.ips  2026-11-07 21:44:11.00 +0300  Apple TVOS 27.2 (24K122)
+  build unknown (no install record or DerivedData build with this UUID); app 1.0.0 (1), binary 3d75d749-fba1-34fc-be42-70315320fe3b, Foreground
+  EXC_BREAKPOINT (SIGTRAP) 0x0000000000000001, 0x00000002498b1510
+  terminated: Trace/BPT trap: 5 by exc handler
+  crashed thread 8 (*/accessQueue):
+     0 libdispatch.dylib            _dispatch_assert_queue_fail + 120
+     ...
+     5 Browser                      closure #1 in static PageMediaCenter.artwork(_:) + 72
+     7 MediaPlayer                  -[MPMediaItemArtwork jpegDataWithSize:] + 20
+```
+
+Release builds keep their symbols in the report. A frame of the app without
+one is symbolicated with `atos` against the dSYM in DerivedData whose UUID
+matches the crashed binary. The build line comes from the record
+`install.sh` now keeps of every build it installs (binary UUID and
+`build-info.json`), else from a build in DerivedData with that UUID; the
+2026-11-07 crashes predate the record, so they say `unknown`.
+
+`install.sh` runs `crashes.sh --since-install` before it installs and prints
+any crash since the previous install as a warning, so whoever installs next
+sees it even if the last tester did not look. A crash found this way goes to
+[`BUGS.md`](BUGS.md), and becomes a test before its fix.
+
+## Diagnosing a site
+
+For a site whose player or page does not work. Three tools, all for the
+simulator or a build of your own; none is on in a normal launch.
+
+**The frame probe.** `-WBFrameProbe YES` adds a script to every frame of a
+normal tab (and of a private one with `-WBTestPrivate YES`), in WebKit's
+client world, so the page cannot see or change it. It writes to the
+diagnostics log, one `Frame main|sub <host>:` line per report, at most 150
+per frame and 400 per page:
+
+- `frame`: whether it is the top frame, the referrer's origin, whether
+  `MediaSource`, `ManagedMediaSource` and `WebKitMediaSource` exist, and
+  what `canPlayType` says about HLS;
+- `dom`: videos, audios and frames, and the player libraries its markup
+  shows (JW Player, video.js, Plyr …), at DOMContentLoaded, load, and 3 s
+  and 10 s later;
+- `iframe`: a frame added or pointed elsewhere, with the origin it loads;
+- `video` / `audio`: each media event (loadstart, error, playing …) with the
+  source's origin and extension, `readyState`, `networkState` and the error;
+- `request`, `script`, `api`: media requests (playlists, segments, files,
+  subtitles, keys), script files and fetch or XHR origins, from resource
+  timing;
+- `error`, `rejection`, `loaderror`: uncaught errors, unhandled rejections
+  and elements that failed to load (a blocked script shows here);
+- `click`: pointerdown, mousedown and click on a player element or anywhere
+  in a subframe, with `isTrusted`, the target and whether the page cancelled
+  it.
+
+Addresses are cut to scheme and host ([`privacy.md`](privacy.md)). Read the
+log from the simulator's data container
+(`xcrun simctl get_app_container <udid> local.appletvbrowser data`, then
+`Library/Caches/Diagnostics/wb.log`), or off the TV with devicectl.
+
+**Web Inspector.** Debug builds make every page inspectable
+(`isInspectable`), and a Release build does with `-WBInspectable YES`.
+Safari's Develop menu on the Mac then lists the simulator's pages.
+Without Safari, `scripts/inspect/web-inspector.py` talks to the same
+inspector from the command line:
+
+```bash
+/usr/bin/python3 -I scripts/inspect/web-inspector.py <sim-udid> <part-of-the-page-address> frames
+/usr/bin/python3 -I scripts/inspect/web-inspector.py <sim-udid> film-page eval probe.js --frame embed.example
+/usr/bin/python3 -I scripts/inspect/web-inspector.py <sim-udid> film-page net 20
+```
+
+`eval` evaluates a file's JavaScript (an expression; WebKit's inspector
+does not await a promise) in the page or, with `--frame`, in the first frame
+whose address contains the text, another origin's included. `net` prints
+every request with its Referer, Origin, Cookie and Range, every response
+with its type and every failure, for the given seconds. Its output holds
+full addresses with their tokens: keep it out of the repository. Whether
+Safari lists an Apple TV's pages was not checked.
+
+**A page probe.** `-WBPageProbe` (above) evaluates one expression in the
+main frame after each load; the log keeps 400 characters of its value.
+
+What went wrong on films.example, found with these:
+[`research/2026-11-07-film-site-players.md`](research/2026-11-07-film-site-players.md).
 
 ## Reading the screen as text
 
@@ -397,7 +501,11 @@ launch (XCUITest on tvOS cannot open a URL in the app).
 `TEST_RUNNER_WB_SERVER` changes the server's address and
 `TEST_RUNNER_WB_LAUNCH_ARGS` adds launch arguments. On a wrong focus the
 test prints the accessibility tree between `WB-TREE-BEGIN` and
-`WB-TREE-END`.
+`WB-TREE-END`. A test that opens a page first asks the server for `/`, and
+stops with "No test server answers at …" when nothing answers. Without the
+server every page loads empty, and five tests (the native player, both
+context slot checks, Fit to Width and the page's alert) used to fail as if
+focus or the menu were wrong.
 
 Never run them on the Apple TV: a UI test puts it in Automation Mode and
 the physical remote stops working.

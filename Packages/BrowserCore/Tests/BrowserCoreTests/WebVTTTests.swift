@@ -93,6 +93,16 @@ import Testing
     func innerTags() {
         #expect(WebVTT.plainText("<c.yellow>Never</c> <00:00:01.500>gonna") == "Never gonna")
     }
+
+    @Test("An hour count too large for whole seconds is read as a time, not a crash")
+    func hugeHours() throws {
+        // A subtitle file is whatever the page serves. Hours past 2.5e15 times 3600 overflowed
+        // Int, and the trap took the app down with the native player open (crash-audit.md).
+        let cues = try #require(
+            WebVTT.parse("WEBVTT\n\n3000000000000000:00:00.000 --> 3000000000000001:00:00.000\nLate\n"))
+        #expect(cues.map(\.text) == ["Late"])
+        #expect(cues.first?.start == 3_000_000_000_000_000.0 * 3_600)
+    }
 }
 
 @Suite struct SubtitleTimelineTests {

@@ -75,7 +75,9 @@ final class TabManager {
         if settings.restoreTabs, let session = store.session() ?? fallbackSession(), !session.tabs.isEmpty {
             // A session saved before tabs had `opened` takes tab order for it.
             tabs = session.tabs.enumerated().map { index, saved in
-                BrowserTab(id: saved.id, opened: saved.opened ?? index, url: saved.url, title: saved.title)
+                BrowserTab(
+                    id: saved.id, opened: saved.opened ?? index, url: saved.url, title: saved.title,
+                    history: saved.history)
             }
             nextOpened = (tabs.map(\.opened).max() ?? -1) + 1
             for tab in tabs { tab.delegate = tabDelegate }
@@ -106,6 +108,9 @@ final class TabManager {
         pendingSave = Task {
             try? await Task.sleep(for: .seconds(max(0, due.timeIntervalSinceNow)))
             guard !Task.isCancelled else { return }
+            // Session storage is read asynchronously; the live tabs' copies go with this save.
+            for tab in tabs where tab.webView != nil && !tab.isPrivate { await tab.refreshSessionStorage() }
+            guard !Task.isCancelled else { return }
             saveSession()
         }
     }
@@ -119,7 +124,8 @@ final class TabManager {
         let saved = PrivateTabs.savedSession(tabs: tabs.map { ($0.id, $0.isPrivate) }, selected: selectedID)
         let session = SavedSession(
             tabs: tabs.filter { saved.ids.contains($0.id) }.map {
-                SavedSession.Tab(id: $0.id, url: $0.url, title: $0.title, opened: $0.opened)
+                SavedSession.Tab(
+                    id: $0.id, url: $0.url, title: $0.title, opened: $0.opened, history: $0.historyForSaving())
             },
             selected: saved.selected)
         store.saveSession(session)
@@ -163,9 +169,12 @@ final class TabManager {
 
     func select(_ tab: BrowserTab) {
         if let previous = selectedTab, previous !== tab {
-            // A tab in the background keeps its page, but not its sound or moving picture.
-            previous.pauseMedia()
+            // A tab in the background keeps its page, but not its sound or moving picture: its
+            // media is suspended, and plays on from there when the tab is shown again. A WebKit
+            // that cannot suspend pauses it instead.
+            if !previous.suspendMedia(true, for: .background) { previous.pauseMedia() }
         }
+        tab.suspendMedia(false, for: .background)
         selectedTab?.captureSnapshot()
         selectedID = tab.id
         touch(tab)
@@ -224,6 +233,12 @@ final class TabManager {
     /// Clear History: the list names pages the user had open.
     func clearRecentlyClosed() {
         recentlyClosed.removeAll()
+    }
+
+    /// Clear History: the tabs' saved Back and Forward lists go too, from the store at once.
+    func forgetTabHistory() {
+        for tab in tabs { tab.forgetHistory() }
+        saveSession()
     }
 
     /// After the last private tab closes, its cookies and storage go with it.
