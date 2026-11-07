@@ -431,8 +431,16 @@ The build lands in `build/DerivedData/sanitizers/<sanitizer>`
 checks (overflow, misaligned loads, exclusivity) are compiled out of
 Release; the first run found one of those at launch (BUGS.md, the block
 lists' rule files). Thread, Address and Undefined Behavior Sanitizer all
-build and run for the tvOS simulator (Xcode 27.2); a sanitizer build
-cannot go on the Apple TV.
+build for the tvOS simulator (Xcode 27.2); Thread and Address Sanitizer
+runs are recorded in ROADMAP step 3c. A sanitizer build cannot go on the
+Apple TV.
+
+Before `FocusTransitions`, the script installs the app afresh: the monkey
+leaves per-site choices behind (Dark Pages on for the test server's host),
+and the focus tests expect the defaults. Under Address Sanitizer the
+package run skips `deepRecursion`, which builds a 30,000-level trie on
+`LargeStack`'s 64 MB thread: Address Sanitizer's larger frames overflow
+it, which no normal build does.
 
 Every run also turns on, through the app's launch environment:
 
