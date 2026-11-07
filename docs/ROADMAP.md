@@ -614,6 +614,19 @@ Apple TV and pushed before the next starts. Open bugs in
    diagnostics are unavailable on tvOS. Two crashes from the TV's reports
    stay open in BUGS.md (the search screen's exception, a WebKit Now
    Playing assertion). Thread Sanitizer and the monkey test are agent S's.
+3d. **Queued (owner, 2026-11-07, after the running agents finish).**
+   - From Nebula ([`research/2026-11-07-nebula-settings.md`](research/2026-11-07-nebula-settings.md)):
+     Set Current Page as Home Page; Clear Cache that keeps sign-ins; an
+     "about this setting" line under the focused Settings row; four more
+     accent colours; Text Size below 100%. (Covering every tab in the app
+     switcher: no, owner; private pages only, as now.)
+   - The reading settings on the phone's Page tab.
+   - install.sh refuses to restart the app while the owner is using the TV
+     (last input within ten minutes), unless forced.
+   - Extension extras: `runtime.connect` ports, declarativeNetRequest (to
+     `WKContentRuleList`), popup and options pages.
+   - The 30-script userscript compatibility table measured on the Apple TV
+     ([`userscript-compat.md`](userscript-compat.md) has the simulator run).
 4. **Siri.** App Intents so Siri opens the app with a search or an
    address ("search for … in Web Browser", "open youtube.com in Web
    Browser"). App Intents need no App ID; check first how far tvOS 27.2's
