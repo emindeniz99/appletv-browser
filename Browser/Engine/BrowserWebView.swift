@@ -29,6 +29,8 @@ protocol BrowserWebViewDelegate: AnyObject {
     func webView(_ webView: BrowserWebView, didReceiveVideoMessage body: Any, from frame: WebKitFrameInfo)
     /// The content blocker stopped a load for this page.
     func webViewDidBlockLoad(_ webView: BrowserWebView)
+    /// The page's web content process ended (often memory on Apple TV); the view shows nothing.
+    func webViewContentProcessDidTerminate(_ webView: BrowserWebView)
 }
 
 final class BrowserWebView: UIView {
@@ -368,11 +370,10 @@ final class BrowserWebView: UIView {
             owner.delegate?.webViewDidBlockLoad(owner)
         }
 
-        /// The page's process died (often memory on Apple TV); reload rather than leave it blank.
+        /// The page's process died (often memory on Apple TV). The tab decides what follows.
         func webViewWebContentProcessDidTerminate(_ webView: WebKitWebView) {
-            let page = DiagnosticsLog.page(webView.url, isPrivate: owner?.isPrivate ?? true)
-            Diagnostics.log(.engine, "Web content process ended on \(page); reloading")
-            webView.reload()
+            guard let owner else { return }
+            owner.delegate?.webViewContentProcessDidTerminate(owner)
         }
 
         func webView(

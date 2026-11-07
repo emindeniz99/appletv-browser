@@ -12,6 +12,8 @@ protocol BrowserTabDelegate: AnyObject {
     /// The page asked for a window without a click from the user, and got none.
     func tabDidBlockPopup(_ tab: BrowserTab)
     func tabDidUpdate(_ tab: BrowserTab)
+    /// Whether `tab` is the one on screen.
+    func tabIsShown(_ tab: BrowserTab) -> Bool
     /// The page's full-screen button asked to play `video`, which sits in `frame`.
     func tab(_ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo)
 }
@@ -32,6 +34,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     private(set) var blockedCount = 0
     private(set) var isReaderActive = false
     private(set) var lastError: String?
+    /// The page's web content process ended twice in a short time; the tab waits for the user
+    /// to reload it (`CrashRecovery`).
+    private(set) var isPageStopped = false
     var snapshot: UIImage?
 
     /// Page zoom applied with CSS after every load.
@@ -50,6 +55,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// The click whose window the page already used. More windows from the same burst are
     /// dropped quietly, so their toasts do not hide what became of the first one.
     @ObservationIgnored private var usedPopupActivation: Date?
+    /// When a crashed page was last reloaded by itself.
+    @ObservationIgnored private var lastAutoReload: Date?
 
     @ObservationIgnored private let settings = BrowserSettings.shared
     @ObservationIgnored private let library = LibraryStore.shared
@@ -75,12 +82,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         var progress: Double
         var blockedCount: Int
         var lastError: String?
+        var isPageStopped: Bool
     }
 
     var chromeState: ChromeState {
         ChromeState(
             url: url, isStartPage: isStartPage, isLoading: isLoading, progress: progress, blockedCount: blockedCount,
-            lastError: lastError)
+            lastError: lastError, isPageStopped: isPageStopped)
     }
 
     var displayTitle: String {
@@ -163,6 +171,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     func load(_ url: URL) {
         lastError = nil
+        isPageStopped = false
         isReaderActive = false
         self.url = url
         if let webView {
@@ -194,6 +203,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     func reload() {
+        isPageStopped = false
         if isReaderActive, let source = readerSourceURL {
             load(source)
             return
@@ -407,6 +417,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     func webViewDidStartLoad(_ webView: BrowserWebView) {
         lastError = nil
+        isPageStopped = false
         syncFromEngine()
     }
 
@@ -443,6 +454,34 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     func webViewDidChangeState(_ webView: BrowserWebView) {
         syncFromEngine()
+    }
+
+    /// The page's process ended. The tab on screen reloads once; a second crash soon after
+    /// leaves it stopped until the user reloads. A background tab drops its web view and loads
+    /// the page again when it is next shown.
+    func webViewContentProcessDidTerminate(_ webView: BrowserWebView) {
+        let action = CrashRecovery.action(
+            isVisible: delegate?.tabIsShown(self) ?? false, lastAutoReload: lastAutoReload, now: Date())
+        let page = DiagnosticsLog.page(webView.url ?? url, isPrivate: isPrivate)
+        switch action {
+        case .reload:
+            Diagnostics.log(.engine, "Web content process ended on \(page); reloading")
+            lastAutoReload = Date()
+            webView.reload()
+        case .showStopped:
+            Diagnostics.log(.engine, "Web content process ended again on \(page); stopped until the user reloads")
+            webView.stopLoading()
+            resetProgress()
+            isPageStopped = true
+            delegate?.tabDidUpdate(self)
+        case .suspend:
+            Diagnostics.log(.engine, "Web content process ended on \(page) in a background tab; suspended")
+            // Not from inside WebKit's callback: the web view goes away with it.
+            DispatchQueue.main.async { [weak self, weak webView] in
+                guard let self, let webView, webView === self.webView else { return }
+                self.rebuildWebView()
+            }
+        }
     }
 
     /// A page's window, honoured only right after the browser clicked into the page, and only

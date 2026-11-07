@@ -47,6 +47,8 @@ final class BrowserViewController: UIViewController {
     private let hud = StatusHUDView()
     private let toast = ToastView()
     private let progressBar = UIProgressView(progressViewStyle: .default)
+    /// Over a page whose web content process ended twice in a short time.
+    private let stoppedNotice = UILabel()
     private var startPageHost: UIHostingController<StartPageView>?
 
     private(set) var mode: InputMode = .cursor
@@ -142,6 +144,18 @@ final class BrowserViewController: UIViewController {
         toast.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(toast)
 
+        stoppedNotice.translatesAutoresizingMaskIntoConstraints = false
+        stoppedNotice.text = String(localized: "This page stopped working. Click to reload it.")
+        stoppedNotice.font = .systemFont(ofSize: 34, weight: .semibold)
+        stoppedNotice.textColor = .white
+        stoppedNotice.textAlignment = .center
+        stoppedNotice.numberOfLines = 0
+        stoppedNotice.backgroundColor = UIColor(white: 0.1, alpha: 0.92)
+        stoppedNotice.layer.cornerRadius = 26
+        stoppedNotice.clipsToBounds = true
+        stoppedNotice.isHidden = true
+        view.addSubview(stoppedNotice)
+
         cursor.center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
         view.addSubview(cursor)
 
@@ -155,6 +169,10 @@ final class BrowserViewController: UIViewController {
             hud.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, multiplier: 0.7),
             toast.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             toast.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -110),
+            stoppedNotice.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            stoppedNotice.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            stoppedNotice.widthAnchor.constraint(equalToConstant: 1000),
+            stoppedNotice.heightAnchor.constraint(equalToConstant: 160),
         ])
 
         selectTap.require(toFail: selectHold)
@@ -321,6 +339,7 @@ final class BrowserViewController: UIViewController {
             hud.flash(keepVisible: tab.isLoading)
         }
         if isStartPageVisible { hud.alpha = 0 }
+        stoppedNotice.isHidden = !tab.isPageStopped || isStartPageVisible
 
         if let error = tab.lastError, error != lastShownError {
             lastShownError = error
@@ -398,6 +417,10 @@ final class BrowserViewController: UIViewController {
         guard !isStartPageVisible else { return }
         if mode == .scroll {
             setMode(.cursor)
+            return
+        }
+        if let tab = currentTab, tab.isPageStopped {
+            tab.reload()
             return
         }
         performClick()
@@ -1127,6 +1150,8 @@ extension BrowserViewController: BrowserTabDelegate {
         guard tab === currentTab else { return }
         toast.show(String(localized: "Blocked a pop-up"))
     }
+
+    func tabIsShown(_ tab: BrowserTab) -> Bool { tab === currentTab }
 
     func tabDidUpdate(_ tab: BrowserTab) {
         // A tab's newest page reaches the saved session soon, not only when tabs change.

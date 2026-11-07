@@ -1788,6 +1788,16 @@
         }
       }
     },
+    "This page stopped working. Click to reload it." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sayfa çalışmayı durdurdu. Yeniden yüklemek için tıklayın."
+          }
+        }
+      }
+    },
     "This version of tvOS doesn't include the WebKit engine this browser relies on. Please check for an app update." : {
       "localizations" : {
         "tr" : {

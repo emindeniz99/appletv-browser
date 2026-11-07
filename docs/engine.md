@@ -60,7 +60,13 @@ shows. It wraps one `WKWebView` and gives `BrowserTab` a small Swift API:
   (tel:, mailto:, app links) are cancelled. A new-window navigation leaves
   the tab's address and user agent alone; WebKit then asks for a web view,
   and that request opens a new tab.
-- A crashed web content process reloads the page.
+- A web content process that ends (often memory on Apple TV) is logged to
+  Diagnostics. The tab on screen reloads its page once; a second crash
+  within 30 s leaves it stopped, with "This page stopped working. Click to
+  reload it." over it, until the user clicks. A background tab drops its
+  web view and loads the page again when it is next shown
+  (`CrashRecovery` in BrowserCore). Before this, every crash reloaded, so a
+  page that crashed while loading reloaded forever.
 - `customUserAgent` per view, chosen per page (see YouTube under Video).
   Switching the user agent reloads the page.
 - `evaluate(_:) async -> String?` wraps `evaluateJavaScript`. Strings come back
