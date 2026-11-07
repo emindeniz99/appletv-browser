@@ -22,6 +22,20 @@ public struct PinnedFile: Codable, Equatable, Hashable, Sendable {
     }
 }
 
+/// A `@resource` fetched at install, pinned like a `@require`, with the name the script asks
+/// for it by and the type its server gave.
+public struct PinnedResource: Codable, Equatable, Hashable, Sendable {
+    public var name: String
+    public var file: PinnedFile
+    public var mimeType: String
+
+    public init(name: String, file: PinnedFile, mimeType: String) {
+        self.name = name
+        self.file = file
+        self.mimeType = mimeType
+    }
+}
+
 public struct InstalledUserscript: Codable, Equatable, Identifiable, Sendable {
     /// A UUID for a script the user installed; `builtin.<name>` for one that ships with the app.
     public var id: String
@@ -34,6 +48,8 @@ public struct InstalledUserscript: Codable, Equatable, Identifiable, Sendable {
     public var sha256: String
     public var bytes: Int
     public var requires: [PinnedFile]
+    /// Its `@resource` files; nil in records written before they were fetched.
+    public var pinnedResources: [PinnedResource]?
     public var isEnabled: Bool
     /// Off by default: a private tab runs no userscript unless this is on.
     public var runsInPrivateTabs: Bool
@@ -41,7 +57,8 @@ public struct InstalledUserscript: Codable, Equatable, Identifiable, Sendable {
 
     public init(
         id: String, name: String, namespace: String, version: String, sourceURL: String?, sha256: String, bytes: Int,
-        requires: [PinnedFile], isEnabled: Bool, runsInPrivateTabs: Bool = false, isBuiltIn: Bool = false
+        requires: [PinnedFile], resources: [PinnedResource] = [], isEnabled: Bool, runsInPrivateTabs: Bool = false,
+        isBuiltIn: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -51,6 +68,7 @@ public struct InstalledUserscript: Codable, Equatable, Identifiable, Sendable {
         self.sha256 = sha256
         self.bytes = bytes
         self.requires = requires
+        self.pinnedResources = resources.isEmpty ? nil : resources
         self.isEnabled = isEnabled
         self.runsInPrivateTabs = runsInPrivateTabs
         self.isBuiltIn = isBuiltIn
@@ -62,8 +80,12 @@ public struct InstalledUserscript: Codable, Equatable, Identifiable, Sendable {
         name == metadata.name && namespace == metadata.namespace
     }
 
-    /// The whole size: the script and its `@require` files.
-    public var totalBytes: Int { bytes + requires.reduce(0) { $0 + $1.bytes } }
+    public var resources: [PinnedResource] { pinnedResources ?? [] }
+
+    /// The whole size: the script, its `@require` files and its `@resource` files.
+    public var totalBytes: Int {
+        bytes + requires.reduce(0) { $0 + $1.bytes } + resources.reduce(0) { $0 + $1.file.bytes }
+    }
 
     /// Whether the script runs in a tab.
     public func runs(isPrivateTab: Bool) -> Bool {

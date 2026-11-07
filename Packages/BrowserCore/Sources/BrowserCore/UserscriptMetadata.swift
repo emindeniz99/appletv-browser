@@ -19,6 +19,19 @@ public struct UserscriptMetadata: Equatable, Sendable, Codable {
         case documentEnd = "document-end"
         /// After DOMContentLoaded, when the page is idle; Greasemonkey's and Tampermonkey's default.
         case documentIdle = "document-idle"
+        /// As soon as `document.body` exists (Violentmonkey and Tampermonkey).
+        case documentBody = "document-body"
+    }
+
+    /// Which world the script asks for (`@inject-into`, Violentmonkey's key).
+    public enum InjectInto: String, Equatable, Sendable, Codable {
+        /// The browser chooses: the page's world unless a grant must stay out of the page's reach
+        /// (`UserscriptRuntime.world(for:)`).
+        case auto
+        /// The page's own world, whatever it grants.
+        case page
+        /// A world of its own, apart from the page's scripts, even with `@grant none`.
+        case content
     }
 
     public var name: String
@@ -46,6 +59,10 @@ public struct UserscriptMetadata: Equatable, Sendable, Codable {
     /// `@connect` hosts that `GM_xmlhttpRequest` may reach.
     public var connects: [String] = []
     public var noframes = false
+    /// `@inject-into`; `auto` when missing or not one of the three.
+    public var injectInto: InjectInto = .auto
+    /// `@unwrap`: the code runs as written, at the top level of the page's world, without the GM API.
+    public var unwrap = false
     public var updateURL: String?
     public var downloadURL: String?
     public var homepageURL: String?
@@ -95,6 +112,8 @@ public struct UserscriptMetadata: Equatable, Sendable, Codable {
             case "require": if !value.isEmpty { metadata.requires.append(value) }
             case "connect": if !value.isEmpty { metadata.connects.append(value.lowercased()) }
             case "noframes": metadata.noframes = true
+            case "unwrap": metadata.unwrap = true
+            case "inject-into": metadata.injectInto = InjectInto(rawValue: value.lowercased()) ?? .auto
             case "updateURL": metadata.updateURL = value.isEmpty ? nil : value
             case "downloadURL", "installURL": metadata.downloadURL = value.isEmpty ? nil : value
             case "homepageURL", "homepage", "website": metadata.homepageURL = value.isEmpty ? nil : value
@@ -106,7 +125,8 @@ public struct UserscriptMetadata: Equatable, Sendable, Codable {
             case "run-at":
                 switch value {
                 case "document-start": metadata.runAt = .documentStart
-                case "document-end", "document-body": metadata.runAt = .documentEnd
+                case "document-end": metadata.runAt = .documentEnd
+                case "document-body": metadata.runAt = .documentBody
                 case "document-idle", "": metadata.runAt = .documentIdle
                 default: metadata.unsupportedRunAt = value
                 }
@@ -150,18 +170,33 @@ public struct UserscriptMetadata: Equatable, Sendable, Codable {
     /// The script reaches the page's own JavaScript through `unsafeWindow`.
     public var grantsUnsafeWindow: Bool { grants.contains("unsafeWindow") }
 
+    /// Whether the script asked for `window.onurlchange` (Tampermonkey's `urlchange` event).
+    public var grantsURLChange: Bool { grants.contains("window.onurlchange") }
+
     /// The `GM_*` and `GM.*` functions granted, by their underscore name (`GM.getValue` counts
     /// as `GM_getValue`, `GM.xmlHttpRequest` as `GM_xmlhttpRequest`), sorted.
     public var grantedFunctions: [String] {
-        let names = grants.compactMap { grant -> String? in
-            if grant.hasPrefix("GM_") { return grant }
-            if grant.hasPrefix("GM.") {
-                let member = String(grant.dropFirst(3))
-                return member == "xmlHttpRequest" ? "GM_xmlhttpRequest" : "GM_" + member
-            }
+        Array(Set(grants.compactMap(Self.functionName))).sorted()
+    }
+
+    /// The underscore name of a `GM_*` or `GM.*` grant, nil for other grants. The promise forms
+    /// whose case differs map to the underscore spelling (`GM.getResourceUrl` is
+    /// `GM_getResourceURL`), and `GM_cookie.list`-style grants to `GM_cookie`.
+    public static func functionName(_ grant: String) -> String? {
+        let member: String
+        if grant.hasPrefix("GM_") {
+            member = String(grant.dropFirst(3))
+        } else if grant.hasPrefix("GM.") {
+            member = String(grant.dropFirst(3))
+        } else {
             return nil
         }
-        return Array(Set(names)).sorted()
+        if member.hasPrefix("cookie") { return "GM_cookie" }
+        switch member {
+        case "xmlHttpRequest", "xmlhttpRequest": return "GM_xmlhttpRequest"
+        case "getResourceUrl", "getResourceURL": return "GM_getResourceURL"
+        default: return "GM_" + member
+        }
     }
 
     /// The granted functions this browser does not provide; they throw a clear error when called.

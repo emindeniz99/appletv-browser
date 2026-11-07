@@ -5,20 +5,32 @@
 //  Turns an installed userscript into the one `WKUserScript` source that runs it: a frame
 //  check, the GM API it was granted, and its `@require` files and code inside a function.
 //
-//  Where it runs (docs/engine.md, Userscripts):
+//  Adapted in part from BrownBear (MIT, github.com/DudeAint/brownbear at 052389f,
+//  BrownBear/Resources/JS/brownbear-runtime.js): the binary request bodies, the constructed
+//  style sheet when a strict style-src refuses GM_addStyle, `window.onurlchange`, resources as
+//  blob: URLs, the batch value calls and clean references taken before the page's scripts run.
+//  Rewritten for this runtime, which gets everything in its source at injection instead of
+//  asking the app at run time.
 //
-//  - `@grant none` (or no `@grant`): the page's own world, like a script the page loaded. No
-//    message handler: it gets `GM_info` and `GM_addStyle`, nothing that reaches the app.
-//  - `@grant unsafeWindow`: the page's world too, since `unsafeWindow` means the page's own
-//    objects and a separate WKContentWorld cannot reach them. Its GM functions post to a handler
-//    whose name is random for each script and each launch, and the app answers only that
-//    script's storage and its `@connect` hosts; a page that found the name could reach no more.
-//  - Any other grant: its own named WKContentWorld (`wb-userscript-<id>`), which shares the DOM
-//    but not the page's JavaScript, and whose handler exists only in that world. Never WebKit's
-//    default client world, where the browser's own click, fill and sign-in scripts live.
+//  Where it runs (docs/engine.md, Userscripts), from `@inject-into`:
+//
+//  - `content`: its own named WKContentWorld (`wb-userscript-<id>`), which shares the DOM but not
+//    the page's JavaScript, whatever it grants. Never WebKit's default client world, where the
+//    browser's own click, fill and sign-in scripts live.
+//  - `page`: the page's world, whatever it grants.
+//  - `auto` (the default): the page's world for `@grant none`, `unsafeWindow`, or grants that only
+//    touch the script's own values, the DOM and the browser's UI (`pageSafeFunctions`); its own
+//    world when it asks for one that reaches past the page (requests, cookies, new tabs).
+//  - `@unwrap`: the page's world, the code as written at the top level, no GM API.
+//
+//  In the page's world the page could reach what the script keeps, so the runtime takes its own
+//  references to the built-ins it calls before the page's scripts run, posts through the handler
+//  object it found then, and takes answers only through a hook that cannot be replaced and that
+//  checks a secret the page never sees. The hook's name says nothing about the handler's.
 //
 //  GM storage is synchronous in the API, so the script starts with a copy of its values taken
-//  when the page began loading; writes go to that copy at once and to the app's store by message.
+//  when the page began loading; writes go to that copy at once and to the app's store by message,
+//  and the app passes them on to the same script in other tabs (`remote`).
 //
 
 import Foundation
@@ -59,66 +71,102 @@ public struct UserscriptInjection: Equatable, Sendable {
     /// The message handler the script posts to, in its world; nil when it was granted nothing
     /// that reaches the app.
     public var handlerName: String?
-    /// The function the app calls in the script's world to answer a request.
-    public var replyName: String
+    /// The function the app calls in the script's world to answer it (`UserscriptRuntime.deliver`).
+    public var hookName: String
+}
+
+/// The names and the secret one script gets for this launch. The handler's and the hook's names
+/// are unrelated, so a page that finds the hook learns nothing it could post with.
+public struct UserscriptChannel: Equatable, Sendable {
+    public var handlerName: String
+    public var hookName: String
+    public var secret: String
+
+    public init(handlerName: String, hookName: String, secret: String) {
+        self.handlerName = handlerName
+        self.hookName = hookName
+        self.secret = secret
+    }
+}
+
+/// A `@resource` file as the script receives it.
+public struct UserscriptResource: Equatable, Sendable {
+    public var mimeType: String
+    public var data: Data
+
+    public init(mimeType: String, data: Data) {
+        self.mimeType = mimeType
+        self.data = data
+    }
 }
 
 public enum UserscriptRuntime {
-    /// The GM functions the browser provides. `GM_registerMenuCommand` does nothing (there is no
-    /// menu for it), and `GM_getResourceURL`/`GM_getResourceText` give an empty string, since
-    /// `@resource` files are not fetched.
-    public static let supportedFunctions: Set<String> = [
-        "GM_info", "GM_getValue", "GM_setValue", "GM_deleteValue", "GM_listValues", "GM_addStyle",
-        "GM_addElement", "GM_xmlhttpRequest", "GM_log", "GM_registerMenuCommand", "GM_unregisterMenuCommand",
-        "GM_getResourceURL", "GM_getResourceText", "GM_addValueChangeListener", "GM_removeValueChangeListener",
+    /// The GM functions the browser provides. `GM_setClipboard` does nothing (tvOS has no
+    /// pasteboard) and `GM_download` refuses (nowhere to keep a file); docs/engine.md says what each
+    /// of the others does here.
+    public static let supportedFunctions: Set<String> = pageSafeFunctions.union([
+        "GM_xmlhttpRequest", "GM_openInTab", "GM_cookie",
+    ])
+
+    /// Functions that touch only the script's own values, the DOM and the browser's UI: a page that
+    /// reached them gains nothing it could not do itself, so `@inject-into auto` keeps a script that
+    /// asks for nothing else in the page's world.
+    public static let pageSafeFunctions: Set<String> = [
+        "GM_info", "GM_getValue", "GM_setValue", "GM_deleteValue", "GM_listValues", "GM_getValues", "GM_setValues",
+        "GM_deleteValues", "GM_addValueChangeListener", "GM_removeValueChangeListener", "GM_addStyle",
+        "GM_addElement", "GM_log", "GM_registerMenuCommand", "GM_unregisterMenuCommand", "GM_getResourceText",
+        "GM_getResourceURL", "GM_notification", "GM_setClipboard", "GM_download", "GM_getTab", "GM_saveTab",
+        "GM_getTabs",
     ]
 
-    /// The functions whose calls reach the app.
-    static let bridged: Set<String> = ["GM_setValue", "GM_deleteValue", "GM_xmlhttpRequest"]
+    /// Functions that work without the app: no handler is needed for a script that has only these.
+    static let local: Set<String> = [
+        "GM_info", "GM_getValue", "GM_listValues", "GM_getValues", "GM_addStyle", "GM_log", "GM_getResourceText",
+        "GM_getResourceURL", "GM_setClipboard", "GM_addValueChangeListener", "GM_removeValueChangeListener",
+    ]
 
     /// Which world `metadata` gets (see the file comment).
     public static func runsInPageWorld(_ metadata: UserscriptMetadata) -> Bool {
-        metadata.grantsNone || metadata.grantsUnsafeWindow
+        if metadata.unwrap { return true }
+        switch metadata.injectInto {
+        case .page: return true
+        case .content: return false
+        case .auto:
+            return metadata.grantsNone || metadata.grantsUnsafeWindow
+                || Set(metadata.grantedFunctions).isSubset(of: pageSafeFunctions)
+        }
     }
 
     /// Whether the script's GM functions post to the app.
     public static func needsBridge(_ metadata: UserscriptMetadata) -> Bool {
-        !Set(metadata.grantedFunctions).isDisjoint(with: bridged)
+        !metadata.unwrap && !metadata.grantsNone && !Set(metadata.grantedFunctions).subtracting(local).isEmpty
     }
 
     /// The name of the script's content world when it gets one.
     public static func worldName(id: String) -> String { "wb-userscript-" + id }
 
-    /// The injection for one script. `id` names its world; `token` (random per launch) makes the
-    /// handler and reply names unguessable; `values` are its stored values (key to JSON text);
-    /// `code` is its `@require` files in order, then its own source.
+    /// The injection for one script. `id` names its world; `channel` gives the names and the
+    /// secret for this launch; `values` are its stored values (key to JSON text); `code` is its
+    /// `@require` files in order, then its own source; `resources` its `@resource` files by name.
     public static func injection(
-        metadata: UserscriptMetadata, matcher: ScriptMatcher, id: String, token: String, code: [String],
-        values: [String: String], metadataBlock: String
+        metadata: UserscriptMetadata, matcher: ScriptMatcher, id: String, channel: UserscriptChannel, code: [String],
+        values: [String: String], resources: [String: UserscriptResource] = [:], metadataBlock: String
     ) -> UserscriptInjection? {
         guard metadata.unsupportedRunAt == nil else { return nil }
         let inPage = runsInPageWorld(metadata)
-        let bridge = !metadata.grantsNone && needsBridge(metadata)
-        let handler = bridge ? "__wbUS_" + token : nil
-        let reply = "__wbUSReply_" + token
+        let handler = needsBridge(metadata) ? channel.handlerName : nil
         let world: UserscriptInjection.World = inPage ? .page : .isolated(name: worldName(id: id))
-        let source = wrap(
-            metadata: metadata, matcher: matcher, code: code, values: values, handler: handler, reply: reply,
-            injectInto: inPage ? "page" : "content", metadataBlock: metadataBlock)
+        let source =
+            metadata.unwrap
+            ? unwrapped(matcher: matcher, code: code)
+            : wrap(
+                metadata: metadata, matcher: matcher, code: code, values: values, resources: resources,
+                handler: handler, channel: channel, injectInto: inPage ? "page" : "content",
+                metadataBlock: metadataBlock)
+        let start = metadata.runAt == .documentStart || metadata.runAt == .documentBody
         return UserscriptInjection(
-            world: world, injectionTime: metadata.runAt == .documentStart ? 0 : 1,
-            mainFrameOnly: metadata.noframes, source: source, handlerName: handler, replyName: reply)
-    }
-
-    /// The promise-returning `GM.*` members for the granted functions.
-    static func promisedMembers(_ granted: Set<String>) -> String {
-        let members = [
-            ("GM_getValue", "getValue"), ("GM_setValue", "setValue"), ("GM_deleteValue", "deleteValue"),
-            ("GM_listValues", "listValues"), ("GM_addStyle", "addStyle"), ("GM_addElement", "addElement"),
-            ("GM_getResourceURL", "getResourceUrl"), ("GM_registerMenuCommand", "registerMenuCommand"),
-        ]
-        return members.filter { granted.contains($0.0) }.map { "GM.\($0.1) = promised(api.\($0.0));" }
-            .joined(separator: "\n")
+            world: world, injectionTime: start ? 0 : 1, mainFrameOnly: metadata.noframes, source: source,
+            handlerName: handler, hookName: channel.hookName)
     }
 
     static func json(_ object: Any) -> String {
@@ -130,229 +178,628 @@ public enum UserscriptRuntime {
             of: "\u{2029}", with: "\\u2029")
     }
 
-    /// `GM_info` as a JSON object.
-    static func info(_ metadata: UserscriptMetadata, injectInto: String, metadataBlock: String) -> String {
-        json([
+    /// `GM_info` as a JSON-ready object.
+    static func info(_ metadata: UserscriptMetadata, injectInto: String, metadataBlock: String) -> [String: Any] {
+        [
             "script": [
                 "name": metadata.name, "namespace": metadata.namespace, "version": metadata.version,
                 "description": metadata.description, "author": metadata.author, "matches": metadata.matches,
                 "includes": metadata.includes, "excludes": metadata.excludes, "grant": metadata.grants,
                 "run-at": metadata.runAt.rawValue, "noframes": metadata.noframes,
+                "inject-into": metadata.injectInto.rawValue, "unwrap": metadata.unwrap,
                 "resources": metadata.resources.keys.sorted().map {
                     ["name": $0, "url": metadata.resources[$0] ?? ""]
                 },
             ] as [String: Any],
             "scriptMetaStr": metadataBlock,
             "scriptHandler": "WB Userscripts",
-            "version": "1.0",
+            "version": "2.0",
             "injectInto": injectInto,
-        ])
+            "platform": ["os": "tvos"],
+        ]
+    }
+
+    /// `@unwrap`: the code as written, after a check that ends it in a frame it does not match.
+    static func unwrapped(matcher: ScriptMatcher, code: [String]) -> String {
+        "if (!(\(matcher.javaScriptTest))(location.href)) { throw new Error('This userscript is not for this frame'); }\n"
+            + code.joined(separator: "\n;\n")
+    }
+
+    /// The resources as the runtime reads them: text when the file is UTF-8, else base64.
+    static func resourceTable(_ resources: [String: UserscriptResource]) -> [String: Any] {
+        var table: [String: Any] = [:]
+        for (name, resource) in resources {
+            if let text = String(data: resource.data, encoding: .utf8) {
+                table[name] = ["mime": resource.mimeType, "text": text]
+            } else {
+                table[name] = ["mime": resource.mimeType, "base64": resource.data.base64EncodedString()]
+            }
+        }
+        return table
     }
 
     static func wrap(
         metadata: UserscriptMetadata, matcher: ScriptMatcher, code: [String], values: [String: String],
-        handler: String?, reply: String, injectInto: String, metadataBlock: String
+        resources: [String: UserscriptResource], handler: String?, channel: UserscriptChannel, injectInto: String,
+        metadataBlock: String
     ) -> String {
         let granted = Set(metadata.grantsNone ? [] : metadata.grantedFunctions)
         // Every granted name, supported or not, becomes a parameter of the script's function;
         // `GM_info` always does.
         let names = (granted.union(["GM_info"])).sorted()
-        let unsupported = names.filter { !supportedFunctions.contains($0) }
-        let parameters = ["GM", "unsafeWindow"] + names
-        let arguments = ["GM", "window"] + names.map { "api." + $0 }
-        let body = code.joined(separator: "\n;\n")
-        let start: String =
-            switch metadata.runAt {
-            case .documentStart, .documentEnd: "run();"
-            case .documentIdle: "setTimeout(run, 0);"
-            }
+        let config: [String: Any] = [
+            "handler": handler ?? NSNull(), "hook": channel.hookName, "secret": channel.secret,
+            "values": values, "info": info(metadata, injectInto: injectInto, metadataBlock: metadataBlock),
+            "resources": resourceTable(resources), "names": names, "granted": granted.sorted(),
+            "unsupported": names.filter { !supportedFunctions.contains($0) }, "runAt": metadata.runAt.rawValue,
+            "urlchange": metadata.grantsURLChange && !metadata.grantsNone,
+            "unsafeWindow": metadata.grantsUnsafeWindow,
+            "budget": [
+                "value": ScriptStorageBudget.maxValueBytes, "total": ScriptStorageBudget.maxTotalBytes,
+                "keys": ScriptStorageBudget.maxKeys,
+            ],
+        ]
+        let parameters = (["GM", "unsafeWindow", "cloneInto", "exportFunction"] + names).joined(separator: ", ")
         return """
             (function () {
-            var matches = \(matcher.javaScriptTest);
-            if (!matches(location.href)) { return; }
-            var budget = { value: \(ScriptStorageBudget.maxValueBytes), total: \(ScriptStorageBudget.maxTotalBytes), keys: \(ScriptStorageBudget.maxKeys) };
-            var handler = \(handler.map(JavaScript.stringLiteral) ?? "null");
-            var post = function (message) {
-              try {
-                var handlers = window.webkit && window.webkit.messageHandlers;
-                if (handler && handlers && handlers[handler]) { handlers[handler].postMessage(message); return true; }
-              } catch (e) {}
-              return false;
-            };
-            var initial = \(json(values));
-            var values = Object.create(null);
-            Object.keys(initial).forEach(function (k) { values[k] = initial[k]; });
-            var info = \(info(metadata, injectInto: injectInto, metadataBlock: metadataBlock));
-            var api = { GM_info: info };
-            var listeners = Object.create(null), nextListener = 1;
-            var notify = function (key, oldText, newText) {
-              Object.keys(listeners).forEach(function (id) {
-                var l = listeners[id];
-                if (l.key !== key) { return; }
-                try { l.fn(key, oldText === undefined ? undefined : JSON.parse(oldText), newText === undefined ? undefined : JSON.parse(newText), false); } catch (e) { console.error(e); }
-              });
-            };
-            var size = function (except) {
-              var total = 0, count = 0;
-              Object.keys(values).forEach(function (k) { if (k !== except) { total += k.length + values[k].length; count += 1; } });
-              return { total: total, count: count };
-            };
-            api.GM_getValue = function (key, fallback) {
-              key = String(key);
-              if (!Object.prototype.hasOwnProperty.call(values, key)) { return fallback; }
-              try { return JSON.parse(values[key]); } catch (e) { return fallback; }
-            };
-            api.GM_setValue = function (key, value) {
-              key = String(key);
-              if (value === undefined) { api.GM_deleteValue(key); return; }
-              var text = JSON.stringify(value);
-              if (text === undefined) { return; }
-              var used = size(key);
-              if (text.length > budget.value || used.total + key.length + text.length > budget.total || used.count + 1 > budget.keys) {
-                console.warn('GM_setValue: ' + key + ' is over this browser\\'s storage limit and was not kept');
-                return;
-              }
-              var old = values[key];
-              values[key] = text;
-              post({ op: 'set', key: key, value: text });
-              notify(key, old, text);
-            };
-            api.GM_deleteValue = function (key) {
-              key = String(key);
-              if (!Object.prototype.hasOwnProperty.call(values, key)) { return; }
-              var old = values[key];
-              delete values[key];
-              post({ op: 'delete', key: key });
-              notify(key, old, undefined);
-            };
-            api.GM_listValues = function () { return Object.keys(values); };
-            api.GM_addValueChangeListener = function (key, fn) {
-              var id = nextListener++;
-              listeners[id] = { key: String(key), fn: fn };
-              return id;
-            };
-            api.GM_removeValueChangeListener = function (id) { delete listeners[id]; };
-            var whenRoot = function (fn) {
-              if (document.documentElement) { fn(document.head || document.documentElement); return; }
-              var observer = new MutationObserver(function () {
-                if (document.documentElement) { observer.disconnect(); fn(document.head || document.documentElement); }
-              });
-              observer.observe(document, { childList: true });
-            };
-            api.GM_addStyle = function (css) {
-              var style = document.createElement('style');
-              style.textContent = String(css);
-              whenRoot(function (root) { root.appendChild(style); });
-              return style;
-            };
-            api.GM_addElement = function (parent, tag, attributes) {
-              if (typeof parent === 'string') { attributes = tag; tag = parent; parent = null; }
-              var element = document.createElement(String(tag));
-              Object.keys(attributes || {}).forEach(function (name) {
-                if (name === 'textContent') { element.textContent = attributes[name]; } else { element.setAttribute(name, attributes[name]); }
-              });
-              if (parent) { parent.appendChild(element); } else { whenRoot(function (root) { root.appendChild(element); }); }
-              return element;
-            };
-            api.GM_log = function () { console.log.apply(console, arguments); };
-            api.GM_registerMenuCommand = function () { return 0; };
-            api.GM_unregisterMenuCommand = function () {};
-            api.GM_getResourceURL = function () { return ''; };
-            api.GM_getResourceText = function () { return ''; };
-            var requests = Object.create(null), nextRequest = 1;
-            var decode = function (base64) {
-              var binary = atob(base64 || ''), bytes = new Uint8Array(binary.length);
-              for (var i = 0; i < binary.length; i++) { bytes[i] = binary.charCodeAt(i); }
-              return bytes.buffer;
-            };
-            api.GM_xmlhttpRequest = function (details) {
-              details = details || {};
-              var id = nextRequest++, request = { details: details, done: false };
-              var url;
-              try { url = String(new URL(details.url, location.href)); } catch (e) { url = String(details.url); }
-              var data = details.data;
-              if (data != null && typeof data !== 'string') {
-                if (typeof URLSearchParams !== 'undefined' && data instanceof URLSearchParams) { data = String(data); }
-                else { data = JSON.stringify(data); }
-              }
-              var headers = {};
-              Object.keys(details.headers || {}).forEach(function (k) { headers[k] = String(details.headers[k]); });
-              requests[id] = request;
-              var sent = post({ op: 'xhr', id: id, method: String(details.method || 'GET'), url: url, headers: headers,
-                data: data == null ? null : data, timeout: Number(details.timeout) || 0, page: location.href,
-                responseType: String(details.responseType || '') });
-              if (!sent) { setTimeout(function () { window[\(JavaScript.stringLiteral(reply))](id, { error: 'GM_xmlhttpRequest is not available here' }); }, 0); }
-              return {
-                abort: function () {
-                  if (request.done) { return; }
-                  request.done = true;
-                  delete requests[id];
-                  post({ op: 'abort', id: id });
-                  if (details.onabort) { try { details.onabort({ readyState: 4, status: 0, finalUrl: url }); } catch (e) { console.error(e); } }
-                }
-              };
-            };
-            Object.defineProperty(window, \(JavaScript.stringLiteral(reply)), { configurable: true, enumerable: false, value: function (id, answer) {
-              var request = requests[id];
-              if (!request || request.done) { return; }
-              request.done = true;
-              delete requests[id];
-              var d = request.details, type = String(d.responseType || '').toLowerCase();
-              var call = function (name, value) { if (typeof d[name] === 'function') { try { d[name](value); } catch (e) { console.error(e); } } };
-              if (answer.error) {
-                var failure = { readyState: 4, status: 0, statusText: '', responseText: '', response: null, error: answer.error, finalUrl: d.url };
-                call(answer.timedOut ? 'ontimeout' : 'onerror', failure);
-                call('onloadend', failure);
-                return;
-              }
-              var text = answer.text != null ? answer.text : '';
-              var response = text;
-              if (type === 'json') { try { response = JSON.parse(text); } catch (e) { response = null; } }
-              else if (type === 'arraybuffer') { response = decode(answer.base64); }
-              else if (type === 'blob') { response = new Blob([decode(answer.base64)], { type: answer.mimeType || '' }); }
-              else if (type === 'document') { try { response = new DOMParser().parseFromString(text, answer.mimeType === 'text/xml' ? 'text/xml' : 'text/html'); } catch (e) { response = null; } }
-              var result = { readyState: 4, status: answer.status, statusText: answer.statusText || '', responseHeaders: answer.headers || '',
-                responseText: text, response: response, finalUrl: answer.finalUrl || d.url, context: d.context };
-              call('onreadystatechange', result);
-              call('onload', result);
-              call('onloadend', result);
-            } });
-            \(unsupported.map { name in
-                "api.\(name) = function () { throw new Error(\(JavaScript.stringLiteral(name + " is not supported by this browser"))); };"
-            }.joined(separator: "\n"))
-            var promised = function (fn) { return function () { var args = arguments; return new Promise(function (resolve) { resolve(fn.apply(null, args)); }); }; };
-            var GM = { info: info };
-            \(promisedMembers(granted))
-            if (\(granted.contains("GM_xmlhttpRequest"))) {
-              GM.xmlHttpRequest = function (details) {
-                details = details || {};
-                var handle;
-                var promise = new Promise(function (resolve, reject) {
-                  var copy = {};
-                  Object.keys(details).forEach(function (k) { copy[k] = details[k]; });
-                  copy.onload = function (r) { if (details.onload) { details.onload(r); } resolve(r); };
-                  copy.onerror = function (r) { if (details.onerror) { details.onerror(r); } reject(r); };
-                  copy.ontimeout = function (r) { if (details.ontimeout) { details.ontimeout(r); } reject(r); };
-                  copy.onabort = function (r) { if (details.onabort) { details.onabort(r); } reject(r); };
-                  handle = api.GM_xmlhttpRequest(copy);
-                });
-                promise.abort = function () { handle.abort(); };
-                return promise;
-              };
-            }
-            var run = function () {
-              try {
-                (function (\(parameters.joined(separator: ", "))) {
-            \(body)
+            if (!(\(matcher.javaScriptTest))(location.href)) { return; }
+            var __wbStart = (function (C) {
+            \(core)
+            })(\(json(config)));
+            __wbStart(function (\(parameters)) {
+            \(code.joined(separator: "\n;\n"))
 
-                }).call(window, \(arguments.joined(separator: ", ")));
-              } catch (e) {
-                console.error('Userscript ' + info.script.name + ' failed:', e);
-                post({ op: 'error', message: String(e && e.stack ? e + ' @ ' + String(e.stack).split('\\n')[0] : e).slice(0, 300) });
-              }
-            };
-            \(start)
+            });
             })();
             """
     }
+
+    /// The GM API. `C` is the script's configuration; the function returns `start(body)`, which
+    /// calls the script's function with its granted names when its `@run-at` comes. The script
+    /// sees none of these variables: its function is written outside this one.
+    static let core = #"""
+        'use strict';
+        var W = window, doc = W.document;
+        var keysOf = Object.keys, create = Object.create, define = Object.defineProperty;
+        var hasOwnFn = Object.prototype.hasOwnProperty, apply = Reflect.apply;
+        var stringify = JSON.stringify, parse = JSON.parse, PromiseC = Promise;
+        var setT = W.setTimeout, setI = W.setInterval, consoleRef = W.console;
+        var URLC = W.URL, BlobC = W.Blob, FormDataC = W.FormData, ResponseC = W.Response;
+        var SearchParamsC = W.URLSearchParams, ArrayBufferC = W.ArrayBuffer, Uint8ArrayC = W.Uint8Array;
+        var atobF = W.atob, btoaF = W.btoa, CustomEventC = W.CustomEvent, DOMParserC = W.DOMParser;
+        var MutationObserverC = W.MutationObserver, CSSStyleSheetC = W.CSSStyleSheet;
+        var has = function (o, k) { return apply(hasOwnFn, o, [k]); };
+        var later = function (f, ms) { apply(setT, W, [f, ms || 0]); };
+        var warn = function (m) { try { consoleRef.warn(m); } catch (e) {} };
+
+        var target = null, postFn = null;
+        try {
+          var hs = W.webkit && W.webkit.messageHandlers;
+          if (C.handler && hs && hs[C.handler]) { target = hs[C.handler]; postFn = target.postMessage; }
+        } catch (e) {}
+        var post = function (m) {
+          if (!target) { return false; }
+          try { apply(postFn, target, [m]); return true; } catch (e) { return false; }
+        };
+        var report = function (e) {
+          try { consoleRef.error('Userscript ' + C.info.script.name + ' failed:', e); } catch (x) {}
+          var text = String(e && e.stack ? e + ' @ ' + String(e.stack).split('\n')[0] : e);
+          post({ op: 'error', message: text.slice(0, 300) });
+        };
+        var safe = function (fn, a, b) { if (typeof fn === 'function') { try { fn(a, b); } catch (e) { report(e); } } };
+
+        // Stored values.
+        var values = create(null);
+        var initial = C.values || {}, initialKeys = keysOf(initial);
+        for (var i = 0; i < initialKeys.length; i++) { values[initialKeys[i]] = initial[initialKeys[i]]; }
+        var decode = function (t) {
+          if (t === undefined || t === null) { return undefined; }
+          try { return parse(t); } catch (e) { return undefined; }
+        };
+        var listeners = create(null), nextListener = 1;
+        var notify = function (key, oldText, newText, remote) {
+          var ids = keysOf(listeners);
+          for (var i = 0; i < ids.length; i++) {
+            var l = listeners[ids[i]];
+            if (l && l.key === key) {
+              try { l.fn(key, decode(oldText), decode(newText), remote); } catch (e) { report(e); }
+            }
+          }
+        };
+        var size = function (except) {
+          var total = 0, count = 0, ks = keysOf(values);
+          for (var i = 0; i < ks.length; i++) {
+            if (ks[i] !== except) { total += ks[i].length + values[ks[i]].length; count += 1; }
+          }
+          return { total: total, count: count };
+        };
+        var api = create(null);
+        api.GM_info = C.info;
+        api.GM_getValue = function (key, fallback) {
+          key = String(key);
+          if (!has(values, key)) { return fallback; }
+          var value = decode(values[key]);
+          return value === undefined ? fallback : value;
+        };
+        api.GM_setValue = function (key, value) {
+          key = String(key);
+          if (value === undefined) { api.GM_deleteValue(key); return; }
+          var text = stringify(value);
+          if (text === undefined) { return; }
+          var used = size(key);
+          if (text.length > C.budget.value || used.total + key.length + text.length > C.budget.total
+              || used.count + 1 > C.budget.keys) {
+            warn('GM_setValue: ' + key + ' is over this browser\'s storage limit and was not kept');
+            return;
+          }
+          var old = values[key];
+          values[key] = text;
+          post({ op: 'set', key: key, value: text });
+          notify(key, old, text, false);
+        };
+        api.GM_deleteValue = function (key) {
+          key = String(key);
+          if (!has(values, key)) { return; }
+          var old = values[key];
+          delete values[key];
+          post({ op: 'delete', key: key });
+          notify(key, old, undefined, false);
+        };
+        api.GM_listValues = function () { return keysOf(values); };
+        api.GM_getValues = function (wanted) {
+          var out = {}, ks, i;
+          if (wanted && typeof wanted.length === 'number') {
+            for (i = 0; i < wanted.length; i++) { out[wanted[i]] = api.GM_getValue(wanted[i]); }
+          } else if (wanted && typeof wanted === 'object') {
+            ks = keysOf(wanted);
+            for (i = 0; i < ks.length; i++) { out[ks[i]] = api.GM_getValue(ks[i], wanted[ks[i]]); }
+          } else {
+            ks = keysOf(values);
+            for (i = 0; i < ks.length; i++) { out[ks[i]] = api.GM_getValue(ks[i]); }
+          }
+          return out;
+        };
+        api.GM_setValues = function (object) {
+          var ks = keysOf(object || {});
+          for (var i = 0; i < ks.length; i++) { api.GM_setValue(ks[i], object[ks[i]]); }
+        };
+        api.GM_deleteValues = function (keys) {
+          for (var i = 0; keys && i < keys.length; i++) { api.GM_deleteValue(keys[i]); }
+        };
+        api.GM_addValueChangeListener = function (key, fn) {
+          var id = nextListener++;
+          listeners[id] = { key: String(key), fn: fn };
+          return id;
+        };
+        api.GM_removeValueChangeListener = function (id) { delete listeners[id]; };
+
+        // Styles and elements.
+        var whenRoot = function (fn) {
+          if (doc.documentElement) { fn(doc.head || doc.documentElement); return; }
+          var observer = new MutationObserverC(function () {
+            if (doc.documentElement) { observer.disconnect(); fn(doc.head || doc.documentElement); }
+          });
+          observer.observe(doc, { childList: true });
+        };
+        // A page whose style-src refuses inline styles leaves the element without rules; a
+        // constructed style sheet is not subject to it.
+        var adoptIfRefused = function (element, css) {
+          try { if (element.sheet && element.sheet.cssRules && element.sheet.cssRules.length) { return; } } catch (e) {}
+          if (!css || !String(css).trim()) { return; }
+          try {
+            if (typeof CSSStyleSheetC === 'function' && 'adoptedStyleSheets' in doc) {
+              var sheet = new CSSStyleSheetC();
+              sheet.replaceSync(String(css));
+              doc.adoptedStyleSheets = doc.adoptedStyleSheets.concat([sheet]);
+            }
+          } catch (e) {}
+        };
+        api.GM_addStyle = function (css) {
+          var style = doc.createElement('style');
+          style.textContent = String(css);
+          whenRoot(function (root) { root.appendChild(style); adoptIfRefused(style, css); });
+          return style;
+        };
+        api.GM_addElement = function (parent, tag, attributes) {
+          if (typeof parent === 'string') { attributes = tag; tag = parent; parent = null; }
+          var name = String(tag), element = doc.createElement(name), text = null;
+          var ks = keysOf(attributes || {});
+          for (var i = 0; i < ks.length; i++) {
+            if (ks[i] === 'textContent') { text = attributes[ks[i]]; continue; }
+            try { element.setAttribute(ks[i], attributes[ks[i]]); } catch (e) {}
+          }
+          var lower = name.toLowerCase();
+          // An inline script goes to the app, which runs it in the page's world past the page's
+          // script-src; the element stays empty, so it never runs twice.
+          if (lower === 'script' && text != null && !element.hasAttribute('src')
+              && post({ op: 'pageScript', code: String(text) })) {
+            text = null;
+          }
+          if (text != null) { element.textContent = String(text); }
+          var placed = function (root) {
+            (parent || root).appendChild(element);
+            if (lower === 'style' && text != null) { adoptIfRefused(element, text); }
+          };
+          if (parent) { placed(parent); } else { whenRoot(placed); }
+          return element;
+        };
+        api.GM_log = function () { try { apply(consoleRef.log, consoleRef, arguments); } catch (e) {} };
+
+        // Menu commands: listed under This Site in the browser's menu.
+        var commands = create(null), nextCommand = 1;
+        api.GM_registerMenuCommand = function (title, fn, options) {
+          var id = options && typeof options === 'object' && options.id != null ? String(options.id) : String(nextCommand++);
+          commands[id] = fn;
+          post({ op: 'menu', id: id, title: String(title) });
+          return id;
+        };
+        api.GM_unregisterMenuCommand = function (id) {
+          id = String(id);
+          delete commands[id];
+          post({ op: 'unmenu', id: id });
+        };
+
+        // Resources, fetched and pinned at install.
+        var resources = C.resources || {}, resourceURLs = create(null);
+        var bytesOf = function (base64) {
+          var binary = atobF(base64 || ''), bytes = new Uint8ArrayC(binary.length);
+          for (var i = 0; i < binary.length; i++) { bytes[i] = binary.charCodeAt(i); }
+          return bytes;
+        };
+        var base64Of = function (bytes) {
+          var parts = [];
+          for (var i = 0; i < bytes.length; i += 0x8000) {
+            parts.push(apply(String.fromCharCode, null, bytes.subarray(i, i + 0x8000)));
+          }
+          return btoaF(parts.join(''));
+        };
+        var textBase64 = function (text) { return btoaF(unescape(encodeURIComponent(text))); };
+        api.GM_getResourceText = function (name) {
+          var r = has(resources, name) ? resources[name] : null;
+          if (!r) { return null; }
+          return r.text != null ? r.text : atobF(r.base64);
+        };
+        api.GM_getResourceURL = function (name, asBlob) {
+          var r = has(resources, name) ? resources[name] : null;
+          if (!r) { return null; }
+          if (asBlob === false) { return 'data:' + r.mime + ';base64,' + (r.base64 != null ? r.base64 : textBase64(r.text)); }
+          if (!resourceURLs[name]) {
+            var part = r.text != null ? r.text : bytesOf(r.base64);
+            resourceURLs[name] = URLC.createObjectURL(new BlobC([part], { type: r.mime }));
+          }
+          return resourceURLs[name];
+        };
+
+        // Calls the app answers through the hook.
+        var calls = create(null), nextCall = 1;
+        var call = function (message, done) {
+          var id = nextCall++;
+          calls[id] = done;
+          message.id = id;
+          if (!post(message)) { delete calls[id]; later(function () { done(null); }); }
+        };
+        var resolve = function (url) {
+          try { return String(new URLC(String(url), location.href)); } catch (e) { return String(url); }
+        };
+
+        // Tabs.
+        api.GM_openInTab = function (url, options) {
+          var active = true, insert = true;
+          if (typeof options === 'boolean') { active = !options; }
+          else if (options && typeof options === 'object') {
+            if (options.active === false || options.loadInBackground === true) { active = false; }
+            if (options.insert === false) { insert = false; }
+          }
+          var id = nextCall++;
+          var handle = { closed: false, onclose: null };
+          handle.close = function () {
+            if (handle.closed) { return; }
+            handle.closed = true;
+            post({ op: 'closeTab', id: id });
+            safe(handle.onclose);
+          };
+          if (!post({ op: 'openTab', id: id, url: resolve(url), active: active, insert: insert })) { handle.closed = true; }
+          return handle;
+        };
+        api.GM_getTab = function (fn) {
+          call({ op: 'getTab' }, function (answer) {
+            var value = answer && typeof answer.value === 'string' ? decode(answer.value) : null;
+            safe(fn, value && typeof value === 'object' ? value : {});
+          });
+        };
+        api.GM_saveTab = function (object, fn) {
+          var text;
+          try { text = stringify(object == null ? {} : object); } catch (e) { text = '{}'; }
+          post({ op: 'saveTab', value: text });
+          if (fn) { later(function () { safe(fn); }); }
+        };
+        api.GM_getTabs = function (fn) {
+          call({ op: 'getTabs' }, function (answer) {
+            var out = {}, tabs = (answer && answer.tabs) || {}, ks = keysOf(tabs);
+            for (var i = 0; i < ks.length; i++) { out[ks[i]] = decode(tabs[ks[i]]) || {}; }
+            safe(fn, out);
+          });
+        };
+
+        // The browser's UI.
+        api.GM_notification = function (details, title, image, onclick) {
+          var d = details && typeof details === 'object' ? details : { text: details, title: title, image: image, onclick: onclick };
+          post({ op: 'notify', title: d.title == null ? '' : String(d.title), text: d.text == null ? '' : String(d.text) });
+          return { remove: function () { return PromiseC.resolve(); } };
+        };
+        // tvOS has no pasteboard, so there is nothing to copy to.
+        api.GM_setClipboard = function () {};
+        // Nowhere on the TV keeps a downloaded file: refused, through the script's own onerror.
+        api.GM_download = function (details, name) {
+          var d = details && typeof details === 'object' ? details : { url: details, name: name };
+          post({ op: 'download', url: String(d.url || '') });
+          later(function () { safe(d.onerror, { error: 'not_supported', details: 'Apple TV cannot keep downloaded files' }); });
+          return { abort: function () {} };
+        };
+
+        // Cookies: read only, the page's own.
+        var cookieList = function (details, fn) {
+          details = details || {};
+          call({ op: 'cookie', url: details.url ? resolve(details.url) : location.href,
+                 name: details.name == null ? null : String(details.name) }, function (answer) {
+            if (!answer || answer.error) { safe(fn, undefined, answer ? answer.error : 'not available'); }
+            else { safe(fn, answer.cookies, undefined); }
+          });
+        };
+        var refuseCookie = function (details, fn) { later(function () { safe(fn, 'This browser only lists cookies'); }); };
+        api.GM_cookie = function (action, details, fn) {
+          if (action === 'list') { cookieList(details, fn); } else { refuseCookie(details, fn); }
+        };
+        api.GM_cookie.list = cookieList;
+        api.GM_cookie.set = refuseCookie;
+        api.GM_cookie['delete'] = refuseCookie;
+
+        // GM_xmlhttpRequest: through the app, answered once with everything; the ready states
+        // and one progress event follow each other as the answer arrives.
+        var requests = create(null);
+        var encodeBody = function (data, done) {
+          if (data == null) { done(null); return; }
+          if (typeof data === 'string') { done({ text: data }); return; }
+          if (SearchParamsC && data instanceof SearchParamsC) {
+            done({ text: String(data), type: 'application/x-www-form-urlencoded;charset=UTF-8' });
+            return;
+          }
+          if (ArrayBufferC && (data instanceof ArrayBufferC || ArrayBufferC.isView(data))) {
+            var bytes = data instanceof ArrayBufferC ? new Uint8ArrayC(data)
+              : new Uint8ArrayC(data.buffer, data.byteOffset, data.byteLength);
+            done({ base64: base64Of(bytes) });
+            return;
+          }
+          if ((BlobC && data instanceof BlobC) || (FormDataC && data instanceof FormDataC)) {
+            // A Response encodes a form as multipart with its boundary, and keeps a blob's type.
+            var response = new ResponseC(data), type = response.headers.get('content-type') || '';
+            response.arrayBuffer().then(function (buffer) { done({ base64: base64Of(new Uint8ArrayC(buffer)), type: type }); },
+              function () { done(null); });
+            return;
+          }
+          var text;
+          try { text = stringify(data); } catch (e) { text = String(data); }
+          done({ text: text });
+        };
+        var hasHeader = function (headers, name) {
+          var ks = keysOf(headers);
+          for (var i = 0; i < ks.length; i++) { if (ks[i].toLowerCase() === name) { return true; } }
+          return false;
+        };
+        var state = function (request, fields) {
+          var base = request.state, ks = keysOf(fields);
+          for (var i = 0; i < ks.length; i++) { base[ks[i]] = fields[ks[i]]; }
+          base.context = request.details.context;
+          return base;
+        };
+        var fire = function (request, name) { safe(request.details[name], request.state); };
+        // loadstart and the first ready state, once, before anything else the request reports.
+        var begin = function (request) {
+          if (request.started) { return; }
+          request.started = true;
+          fire(request, 'onloadstart');
+          fire(request, 'onreadystatechange');
+        };
+        var answerRequest = function (id, answer) {
+          var request = requests[id];
+          if (!request || request.done) { return; }
+          begin(request);
+          request.done = true;
+          delete requests[id];
+          var d = request.details;
+          if (answer.error) {
+            state(request, { readyState: 4, status: 0, error: answer.error });
+            fire(request, answer.timedOut ? 'ontimeout' : 'onerror');
+            fire(request, 'onloadend');
+            return;
+          }
+          var type = String(d.responseType || '').toLowerCase();
+          var mime = d.overrideMimeType ? String(d.overrideMimeType) : (answer.mimeType || '');
+          var length = answer.length || 0;
+          state(request, { readyState: 2, status: answer.status, statusText: answer.statusText || '',
+            responseHeaders: answer.headers || '', finalUrl: answer.finalUrl || request.state.finalUrl,
+            loaded: length, total: length, lengthComputable: true });
+          fire(request, 'onreadystatechange');
+          var text = answer.text != null ? answer.text : '';
+          var response = text, xml = null;
+          var isXML = /[\/+]xml(;|$)/i.test(mime);
+          try {
+            if (type === 'json') { response = text ? parse(text) : null; }
+            else if (type === 'arraybuffer') { response = bytesOf(answer.base64).buffer; }
+            else if (type === 'blob') { response = new BlobC([bytesOf(answer.base64)], { type: mime }); }
+            else if (type === 'document') { response = new DOMParserC().parseFromString(text, isXML ? 'text/xml' : 'text/html'); xml = response; }
+            else if (isXML && DOMParserC) { xml = new DOMParserC().parseFromString(text, 'text/xml'); }
+          } catch (e) { response = null; }
+          state(request, { readyState: 3, responseText: text, response: response, responseXML: xml });
+          fire(request, 'onprogress');
+          fire(request, 'onreadystatechange');
+          state(request, { readyState: 4 });
+          fire(request, 'onreadystatechange');
+          fire(request, 'onload');
+          fire(request, 'onloadend');
+        };
+        api.GM_xmlhttpRequest = function (details) {
+          details = details || {};
+          var id = nextCall++, url = resolve(details.url);
+          var request = { details: details, done: false, state: { readyState: 1, status: 0, statusText: '',
+            responseHeaders: '', responseText: '', response: null, responseXML: null, finalUrl: url,
+            loaded: 0, total: 0, lengthComputable: false } };
+          requests[id] = request;
+          var headers = {}, given = details.headers || {}, ks = keysOf(given);
+          for (var i = 0; i < ks.length; i++) { headers[ks[i]] = String(given[ks[i]]); }
+          if (details.user != null && !hasHeader(headers, 'authorization')) {
+            headers.Authorization = 'Basic ' + textBase64(String(details.user) + ':' + String(details.password == null ? '' : details.password));
+          }
+          later(function () { if (!request.done) { begin(request); } });
+          encodeBody(details.data, function (body) {
+            if (request.done) { return; }
+            if (body && body.type && !hasHeader(headers, 'content-type')) { headers['Content-Type'] = body.type; }
+            var message = { op: 'xhr', id: id, method: String(details.method || 'GET'), url: url, headers: headers,
+              timeout: Number(details.timeout) || 0, page: location.href, responseType: String(details.responseType || ''),
+              anonymous: !!details.anonymous, overrideMimeType: details.overrideMimeType ? String(details.overrideMimeType) : '' };
+            if (body && body.base64 != null) { message.dataBase64 = body.base64; }
+            else if (body) { message.data = body.text; }
+            if (!post(message)) { later(function () { answerRequest(id, { error: 'GM_xmlhttpRequest is not available here' }); }); }
+          });
+          return {
+            abort: function () {
+              if (request.done) { return; }
+              request.done = true;
+              delete requests[id];
+              post({ op: 'abort', id: id });
+              state(request, { readyState: 4, status: 0 });
+              fire(request, 'onabort');
+              fire(request, 'onloadend');
+            }
+          };
+        };
+
+        // A function that has no counterpart here: undefined, and one line in the log.
+        var warned = create(null);
+        for (var u = 0; u < C.unsupported.length; u++) {
+          (function (name) {
+            api[name] = function () {
+              if (!warned[name]) { warned[name] = true; post({ op: 'unsupported', name: name }); warn(name + ' is not supported by this browser'); }
+              return undefined;
+            };
+          })(C.unsupported[u]);
+        }
+
+        // The app's answers. The hook cannot be replaced, and takes nothing without the secret.
+        var deliver = function (key, kind, id, payload) {
+          if (key !== C.secret) { return; }
+          if (kind === 'xhr') { answerRequest(id, payload || {}); }
+          else if (kind === 'call') { var done = calls[id]; if (done) { delete calls[id]; done(payload); } }
+          else if (kind === 'menu') { var command = commands[String(id)]; if (typeof command === 'function') { try { command(); } catch (e) { report(e); } } }
+          else if (kind === 'value' && payload) {
+            var changed = String(payload.key), old = values[changed];
+            if (payload.value == null) { delete values[changed]; } else { values[changed] = String(payload.value); }
+            if (old !== values[changed]) { notify(changed, old, values[changed], true); }
+          }
+        };
+        try { define(W, C.hook, { value: deliver, enumerable: false, configurable: false, writable: false }); } catch (e) {}
+
+        // window.onurlchange (Tampermonkey): a `urlchange` event and the handler, when the address
+        // changes without a load. The Navigation API tells at once where WebKit has it; the check
+        // every second covers history calls it does not see.
+        if (C.urlchange) {
+          if (!('onurlchange' in W)) { W.onurlchange = null; }
+          var lastHref = location.href;
+          var check = function () {
+            var href = location.href;
+            if (href === lastHref) { return; }
+            lastHref = href;
+            try {
+              var event = new CustomEventC('urlchange', { detail: { url: href } });
+              define(event, 'url', { value: href });
+              W.dispatchEvent(event);
+            } catch (e) {}
+            if (typeof W.onurlchange === 'function') { try { W.onurlchange({ url: href }); } catch (e) { report(e); } }
+          };
+          try { W.addEventListener('popstate', check, true); W.addEventListener('hashchange', check, true); } catch (e) {}
+          try { if (W.navigation && W.navigation.addEventListener) { W.navigation.addEventListener('currententrychange', function () { later(check); }); } } catch (e) {}
+          if (typeof setI === 'function') { apply(setI, W, [check, 1000]); }
+        }
+
+        // The promise forms.
+        var GM = { info: C.info };
+        var promised = function (fn) {
+          return function () { var args = arguments; return new PromiseC(function (resolve) { resolve(apply(fn, null, args)); }); };
+        };
+        var grantedSet = create(null);
+        for (var g = 0; g < C.granted.length; g++) { grantedSet[C.granted[g]] = true; }
+        var members = [['GM_getValue', 'getValue'], ['GM_setValue', 'setValue'], ['GM_deleteValue', 'deleteValue'],
+          ['GM_listValues', 'listValues'], ['GM_getValues', 'getValues'], ['GM_setValues', 'setValues'],
+          ['GM_deleteValues', 'deleteValues'], ['GM_addStyle', 'addStyle'], ['GM_addElement', 'addElement'],
+          ['GM_getResourceURL', 'getResourceUrl'], ['GM_getResourceText', 'getResourceText'],
+          ['GM_registerMenuCommand', 'registerMenuCommand'], ['GM_unregisterMenuCommand', 'unregisterMenuCommand'],
+          ['GM_notification', 'notification'], ['GM_openInTab', 'openInTab'], ['GM_setClipboard', 'setClipboard'],
+          ['GM_log', 'log'], ['GM_addValueChangeListener', 'addValueChangeListener'],
+          ['GM_removeValueChangeListener', 'removeValueChangeListener'], ['GM_saveTab', 'saveTab']];
+        for (var m = 0; m < members.length; m++) {
+          if (grantedSet[members[m][0]]) { GM[members[m][1]] = promised(api[members[m][0]]); }
+        }
+        if (grantedSet.GM_getResourceURL) { GM.getResourceURL = GM.getResourceUrl; }
+        if (grantedSet.GM_getTab) { GM.getTab = function () { return new PromiseC(function (done) { api.GM_getTab(done); }); }; }
+        if (grantedSet.GM_getTabs) { GM.getTabs = function () { return new PromiseC(function (done) { api.GM_getTabs(done); }); }; }
+        if (grantedSet.GM_download) {
+          GM.download = function (details, name) {
+            return new PromiseC(function (done, fail) {
+              var d = details && typeof details === 'object' ? details : { url: details, name: name };
+              api.GM_download({ url: d.url, onerror: function (e) { safe(d.onerror, e); fail(e); } });
+            });
+          };
+        }
+        if (grantedSet.GM_cookie) {
+          var cookiePromise = function (fn) {
+            return function (details) {
+              return new PromiseC(function (done, fail) {
+                fn(details, function (a, b) { if (b || typeof a === 'string') { fail(b || a); } else { done(a); } });
+              });
+            };
+          };
+          GM.cookie = { list: cookiePromise(cookieList), set: cookiePromise(refuseCookie), 'delete': cookiePromise(refuseCookie) };
+        }
+        if (grantedSet.GM_xmlhttpRequest) {
+          GM.xmlHttpRequest = function (details) {
+            details = details || {};
+            var handle;
+            var promise = new PromiseC(function (done, fail) {
+              var copy = {}, ks = keysOf(details);
+              for (var i = 0; i < ks.length; i++) { copy[ks[i]] = details[ks[i]]; }
+              copy.onload = function (r) { safe(details.onload, r); done(r); };
+              copy.onerror = function (r) { safe(details.onerror, r); fail(r); };
+              copy.ontimeout = function (r) { safe(details.ontimeout, r); fail(r); };
+              copy.onabort = function (r) { safe(details.onabort, r); fail(r); };
+              handle = api.GM_xmlhttpRequest(copy);
+            });
+            promise.abort = function () { handle.abort(); };
+            return promise;
+          };
+        }
+
+        // Firefox's helpers, which scripts written for Firefox call: here every world shares one
+        // kind of object, so there is nothing to clone or export across.
+        var cloneInto = function (object) { return object; };
+        var exportFunction = function (fn, scope, options) {
+          if (scope && options && options.defineAs) { scope[options.defineAs] = fn; }
+          return fn;
+        };
+        // Tampermonkey's `this.unsafeWindow`: bundles that test `this.unsafeWindow` find it.
+        if (C.unsafeWindow && !('unsafeWindow' in W)) {
+          try { define(W, 'unsafeWindow', { value: W, enumerable: false, configurable: true, writable: true }); } catch (e) {}
+        }
+
+        return function (body) {
+          var args = [GM, W, cloneInto, exportFunction];
+          for (var n = 0; n < C.names.length; n++) { args.push(api[C.names[n]]); }
+          var run = function () { try { apply(body, W, args); } catch (e) { report(e); } };
+          if (C.runAt === 'document-idle') { later(run); }
+          else if (C.runAt === 'document-body') {
+            if (doc.body) { run(); return; }
+            var observer = new MutationObserverC(function () { if (doc.body) { observer.disconnect(); run(); } });
+            observer.observe(doc.documentElement || doc, { childList: true, subtree: true });
+          } else { run(); }
+        };
+        """#
 }
