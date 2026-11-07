@@ -147,6 +147,30 @@ struct SiteSettingsForm: View {
             ChoiceRow("Dark Pages", selection: preference(\.dark, reloads: false), choices: darkChoices)
                 .disabled(isPrivate)
                 .accessibilityIdentifier("site.dark")
+            ChoiceRow(
+                "Minimum Font Size", selection: preference(\.minimumFontSize, reloads: false),
+                choices: ReadingChoices.minimumFontSizes(fallback: inheritedReading.minimumFontSize)
+            )
+            .disabled(isPrivate)
+            .accessibilityIdentifier("site.minimumFontSize")
+            ChoiceRow(
+                "Text Size", selection: preference(\.textSize, reloads: false),
+                choices: ReadingChoices.textSizes(fallback: inheritedReading.textSize)
+            )
+            .disabled(isPrivate)
+            .accessibilityIdentifier("site.textSize")
+            ChoiceRow(
+                "Bolder Text", selection: preference(\.boldText, reloads: false),
+                choices: onOffChoices(fallback: inheritedReading.boldText)
+            )
+            .disabled(isPrivate)
+            .accessibilityIdentifier("site.boldText")
+            ChoiceRow(
+                "Hide Sticky Bars", selection: preference(\.hideStickyBars, reloads: false),
+                choices: onOffChoices(fallback: inheritedReading.hideStickyBars)
+            )
+            .disabled(isPrivate)
+            .accessibilityIdentifier("site.hideStickyBars")
             ChoiceRow("Pointer Mode", selection: preference(\.pointer, reloads: false), choices: pointerChoices)
                 .disabled(isPrivate)
                 .accessibilityIdentifier("site.pointer")
@@ -154,7 +178,7 @@ struct SiteSettingsForm: View {
             Text("Page")
         } footer: {
             Text(
-                "Default follows Settings. Fit to Width zooms the page until its content fills the screen and keeps that zoom. Pointer Mode is the mode this site's pages open in."
+                "Default follows Settings. Fit to Width zooms the page until its content fills the screen and keeps that zoom. Text Size makes the text larger without zooming the page. Pointer Mode is the mode this site's pages open in."
             )
         }
     }
@@ -201,12 +225,19 @@ struct SiteSettingsForm: View {
     }
 
     private var darkChoices: [(String, Bool?)] {
-        let fallback = inherited.isDark(settings: settings.darkPages)
-        return [
+        onOffChoices(fallback: inherited.isDark(settings: settings.darkPages))
+    }
+
+    /// Default (naming what it gives), On and Off.
+    private func onOffChoices(fallback: Bool) -> [(String, Bool?)] {
+        [
             (fallback ? String(localized: "Default (On)") : String(localized: "Default (Off)"), nil),
             (String(localized: "On"), true), (String(localized: "Off"), false),
         ]
     }
+
+    /// The reading choices this site's Default gives: Settings', or a parent site's own.
+    private var inheritedReading: ReadingOptions { inherited.reading(settings: settings.reading) }
 
     private var pointerChoices: [(String, SitePointerMode?)] {
         let name =
@@ -438,6 +469,10 @@ struct WebsiteSettingsView: View {
         case .zoom: String(localized: "Page Zoom")
         case .requestAs: String(localized: "Request As")
         case .dark: String(localized: "Dark Pages")
+        case .minimumFontSize: String(localized: "Minimum Font Size")
+        case .textSize: String(localized: "Text Size")
+        case .boldText: String(localized: "Bolder Text")
+        case .hideStickyBars: String(localized: "Hide Sticky Bars")
         case .pointer: String(localized: "Pointer Mode")
         case .autoplay: String(localized: "Autoplay")
         case .popups: String(localized: "Pop-ups")
@@ -447,5 +482,35 @@ struct WebsiteSettingsView: View {
         case .parametersKept: String(localized: "Tracking Parameters")
         case .siteRules: String(localized: "Hidden Elements and CSS")
         }
+    }
+}
+
+/// The reading rows' choices, shared by Settings (no Default) and This Site.
+enum ReadingChoices {
+    /// Off and the sizes, after Default naming `fallback` when there is one.
+    static func minimumFontSizes(fallback: Int?) -> [(String, Int?)] {
+        let values = [0] + ReadingOptions.minimumFontSizes
+        return defaultChoice(fallback.map(minimumName)) + values.map { (minimumName($0), Optional($0)) }
+    }
+
+    /// The percentages, after Default naming `fallback` when there is one.
+    static func textSizes(fallback: Int?) -> [(String, Int?)] {
+        var values = ReadingOptions.textSizes
+        // A value no longer offered (or set elsewhere) still shows as itself.
+        if let fallback, !values.contains(fallback) { values.append(fallback) }
+        return defaultChoice(fallback.map(percent)) + values.sorted().map { (percent($0), Optional($0)) }
+    }
+
+    private static func defaultChoice(_ name: String?) -> [(String, Int?)] {
+        name.map { [(String(localized: "Default (\($0))"), nil)] } ?? []
+    }
+
+    private static func minimumName(_ size: Int) -> String {
+        size == 0
+            ? String(localized: "Off") : String(localized: "\(size) px", comment: "Minimum Font Size, in CSS pixels")
+    }
+
+    private static func percent(_ value: Int) -> String {
+        String(localized: "\(value)%")
     }
 }

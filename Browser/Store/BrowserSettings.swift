@@ -64,6 +64,14 @@ final class BrowserSettings {
     var fitNarrowPages: Bool { didSet { defaults.set(fitNarrowPages, forKey: Keys.fitNarrowPages) } }
     var showHints: Bool { didSet { defaults.set(showHints, forKey: Keys.showHints) } }
     var darkPages: Bool { didSet { defaults.set(darkPages, forKey: Keys.darkPages) } }
+    /// Reading: text drawn smaller than this many CSS pixels grows to it; 0 is Off.
+    var minimumFontSize: Int { didSet { defaults.set(minimumFontSize, forKey: Keys.minimumFontSize) } }
+    /// Reading: the page's text at this percent of its size, its layout's widths kept.
+    var textSize: Int { didSet { defaults.set(textSize, forKey: Keys.textSize) } }
+    /// Reading: light text drawn at regular weight, faint text with more contrast.
+    var boldText: Bool { didSet { defaults.set(boldText, forKey: Keys.boldText) } }
+    /// Reading: bars fixed to the top scroll away with the page, those at the bottom go.
+    var hideStickyBars: Bool { didSet { defaults.set(hideStickyBars, forKey: Keys.hideStickyBars) } }
     /// The phone remote's server runs only while this is on and the app is in front (PhoneRemote).
     var phoneRemote: Bool { didSet { defaults.set(phoneRemote, forKey: Keys.phoneRemote) } }
     /// Whether pages reach the screen's edges or stop at the TV's safe area.
@@ -82,7 +90,7 @@ final class BrowserSettings {
         didSet { defaults.set(try? JSONEncoder().encode(siteZooms), forKey: Keys.siteZooms) }
     }
 
-    /// This Site's other choices (request as, Dark, pointer mode, autoplay, pop-ups, JavaScript),
+    /// This Site's other choices (request as, Dark, reading, pointer mode, autoplay, pop-ups, JavaScript),
     /// kept to their share of the defaults budget (`SitePreferenceList`).
     private(set) var sitePreferences: SitePreferenceList {
         didSet { defaults.set(try? JSONEncoder().encode(sitePreferences), forKey: Keys.sitePreferences) }
@@ -111,6 +119,10 @@ final class BrowserSettings {
         static let fitNarrowPages = "settings.fitNarrowPages"
         static let showHints = "settings.showHints"
         static let darkPages = "settings.darkPages"
+        static let minimumFontSize = "settings.minimumFontSize"
+        static let textSize = "settings.textSize"
+        static let boldText = "settings.boldText"
+        static let hideStickyBars = "settings.hideStickyBars"
         static let phoneRemote = "settings.phoneRemote"
         static let answerCookieBanners = "settings.answerCookieBanners"
         static let pageMargins = "settings.pageMargins"
@@ -145,6 +157,10 @@ final class BrowserSettings {
             Keys.fitNarrowPages: false,
             Keys.showHints: true,
             Keys.darkPages: false,
+            Keys.minimumFontSize: ReadingOptions.standard.minimumFontSize,
+            Keys.textSize: ReadingOptions.standard.textSize,
+            Keys.boldText: ReadingOptions.standard.boldText,
+            Keys.hideStickyBars: ReadingOptions.standard.hideStickyBars,
             Keys.phoneRemote: false,
             Keys.answerCookieBanners: true,
             Keys.pageMargins: PageMargins.fullScreen.rawValue,
@@ -171,6 +187,10 @@ final class BrowserSettings {
         fitNarrowPages = defaults.bool(forKey: Keys.fitNarrowPages)
         showHints = defaults.bool(forKey: Keys.showHints)
         darkPages = defaults.bool(forKey: Keys.darkPages)
+        minimumFontSize = defaults.integer(forKey: Keys.minimumFontSize)
+        textSize = defaults.integer(forKey: Keys.textSize)
+        boldText = defaults.bool(forKey: Keys.boldText)
+        hideStickyBars = defaults.bool(forKey: Keys.hideStickyBars)
         phoneRemote = defaults.bool(forKey: Keys.phoneRemote)
         answerCookieBanners = defaults.bool(forKey: Keys.answerCookieBanners)
         pageMargins = PageMargins(rawValue: defaults.string(forKey: Keys.pageMargins) ?? "") ?? .fullScreen
@@ -250,6 +270,17 @@ final class BrowserSettings {
     /// Whether the page at `url` is darkened: This Site's choice, else Dark Pages in Settings.
     func isDarkPages(for url: URL?) -> Bool {
         sitePreferences(for: url).isDark(settings: darkPages)
+    }
+
+    /// Settings' reading choices.
+    var reading: ReadingOptions {
+        ReadingOptions(
+            minimumFontSize: minimumFontSize, textSize: textSize, boldText: boldText, hideStickyBars: hideStickyBars)
+    }
+
+    /// The reading choices for the page at `url`: This Site's, else Settings'.
+    func reading(for url: URL?) -> ReadingOptions {
+        sitePreferences(for: url).reading(settings: reading)
     }
 
     var homePageURL: URL? {
