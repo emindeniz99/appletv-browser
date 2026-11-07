@@ -525,6 +525,30 @@ Apple TV and pushed before the next starts. Open bugs in
    options pages; background pages stop after five idle minutes; CRX
    signatures are not checked; Dark Reader runs with its default settings.
    Running in full screen (entering and leaving it) was not built.
+3a. **In progress (agents, 2026-11-07).** Userscripts round 2 (the gaps
+   above plus a 30-script Greasy Fork compatibility table on the TV);
+   per-site settings in This Site (zoom, Request As, Dark, pointer mode,
+   autoplay, pop-ups, JavaScript, clear site data) and a Website Settings
+   list; a table of every remote input per screen
+   ([`remote-controls.md`](remote-controls.md)), hold Back for search and a
+   quick switch between Move Pointer and Clicks Only.
+3b. **Phone remote, round 2** (owner, 2026-11-07).
+   - A "Page" tab on the phone: zoom out, in and reset, and the per-site
+     settings of This Site (Request As, Dark, autoplay, …). Nothing changes
+     unless a button is pressed. No pinch zoom: the owner expects to pinch
+     by accident while scrolling with two fingers.
+   - Everything the Siri Remote can do, the phone can: Back, the menu
+     (Play/Pause), Home and Select as buttons. The phone's Back never
+     leaves the app; on the first page it does nothing.
+   - On screens without the pointer (the menu, the start page, panels,
+     the tab grid) the phone lists the screen's controls as its own
+     buttons, read the way agent access reads them, and a tap presses one
+     (option A, chosen 2026-11-07). It needs the accessibility runtime
+     started while a phone is connected, a private call agent access
+     already makes; a tvOS update could break it, and the list then comes
+     back empty. Rejected: the app moving focus itself when the phone
+     swipes (option B); SwiftUI ignored focus requests from outside the
+     focused section, so every screen would need its own focus code.
 4. **Siri.** App Intents so Siri opens the app with a search or an
    address ("search for … in Web Browser", "open youtube.com in Web
    Browser"). App Intents need no App ID; check first how far tvOS 27.2's
