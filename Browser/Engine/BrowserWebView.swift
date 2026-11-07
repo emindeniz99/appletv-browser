@@ -30,8 +30,11 @@ protocol BrowserWebViewDelegate: AnyObject {
     /// The compiled list `list` stopped the load of `url` for this page. A load two lists block
     /// is reported once per list.
     func webViewDidBlockLoad(_ webView: BrowserWebView, url: URL, list: String)
-    /// The stream capture script (`PageScripts.streamCapture`) in a frame reported a media address.
-    func webView(_ webView: BrowserWebView, didCaptureStream body: Any, from frame: WebKitFrameInfo)
+    /// A script in WebKit's client world (`ClientScript`) posted `body` to its handler `name`,
+    /// from the main frame or a subframe. Only that world has these handlers, so the page's own
+    /// scripts cannot post to them.
+    func webView(
+        _ webView: BrowserWebView, didReceiveClientMessage body: Any, named name: String, from frame: WebKitFrameInfo)
     /// The main frame committed a navigation: a new document replaced the old one.
     func webViewDidCommitLoad(_ webView: BrowserWebView)
     /// The page's web content process ended (often memory on Apple TV); the view shows nothing.
@@ -58,10 +61,10 @@ final class BrowserWebView: UIView {
     private let userContentController: WebKitUserContentController
     private let messageName: String
     private let videoMessageName: String
-    /// The stream capture's handler and the world it listens in, nil when this WebKit cannot
-    /// run a script in the client world.
-    private let streamMessageName: String
-    private let streamWorld: WebKitContentWorld?
+    /// The client-world scripts' handlers and the world they listen in, nil when this WebKit
+    /// cannot run a script in the client world.
+    private let clientMessageNames: [String]
+    private let clientWorld: WebKitContentWorld?
     private let coordinator = Coordinator()
     /// The content rule lists attached to this view.
     private var attachedRuleLists: [WebKitContentRuleList] = []
@@ -78,16 +81,22 @@ final class BrowserWebView: UIView {
     /// Key paths of `WKWebView` whose changes the tab shows.
     private static let observedKeyPaths = ["title", "URL", "loading", "estimatedProgress", "canGoBack", "canGoForward"]
 
+    /// A script that runs at document start in every frame, in WebKit's default client world, and
+    /// posts to `window.webkit.messageHandlers[messageName]`, a handler only that world has.
+    struct ClientScript {
+        var source: String
+        var messageName: String
+    }
+
     /// `mainFrameScript` runs at document start in every main frame and `allFramesScript` in
     /// every frame; the main frame posts to `window.webkit.messageHandlers[messageName]` and any
-    /// frame to `[videoMessageName]`. `streamScript` runs in every frame in the default client
-    /// world and posts to `[streamMessageName]`, a handler only that world has; without content
-    /// worlds it does not run. Returns nil when WebKit cannot be loaded,
+    /// frame to `[videoMessageName]`. `clientScripts` run in every frame in the default client
+    /// world; without content worlds they do not run. Returns nil when WebKit cannot be loaded,
     /// and, for a private view, when it cannot get a non-persistent data store: a private page
     /// never falls back to the persistent one.
     init?(
         userAgent: String?, mainFrameScript: String, allFramesScript: String, messageName: String,
-        videoMessageName: String, streamScript: String, streamMessageName: String, isPrivate: Bool
+        videoMessageName: String, clientScripts: [ClientScript], isPrivate: Bool
     ) {
         guard let configurationClass = WebKitRuntime.configuration, let webViewClass = WebKitRuntime.webView,
             let userScriptClass = WebKitRuntime.userScript
@@ -111,16 +120,23 @@ final class BrowserWebView: UIView {
         for script in baseUserScripts { userContentController.addUserScript(script) }
         userContentController.add(coordinator, name: messageName)
         userContentController.add(coordinator, name: videoMessageName)
-        var streamWorld: WebKitContentWorld?
+        var clientWorld: WebKitContentWorld?
+        var clientMessageNames: [String] = []
         if let (world, scriptClass) = WebKitRuntime.clientWorldScripts,
-            let worlds = (userContentController as AnyObject) as? WebKitUserContentWorlds,
-            let script = scriptClass.init(source: streamScript, injectionTime: 0, forMainFrameOnly: false, in: world)
-                as? WebKitUserScript
+            let worlds = (userContentController as AnyObject) as? WebKitUserContentWorlds
         {
-            userContentController.addUserScript(script)
-            baseUserScripts.append(script)
-            worlds.add(coordinator, contentWorld: world, name: streamMessageName)
-            streamWorld = world
+            for client in clientScripts {
+                guard
+                    let script = scriptClass.init(
+                        source: client.source, injectionTime: 0, forMainFrameOnly: false, in: world)
+                        as? WebKitUserScript
+                else { continue }
+                userContentController.addUserScript(script)
+                baseUserScripts.append(script)
+                worlds.add(coordinator, contentWorld: world, name: client.messageName)
+                clientMessageNames.append(client.messageName)
+            }
+            clientWorld = world
         }
         configuration.allowsInlineMediaPlayback = true
         // Clicks are synthesised in the page, so they carry no user gesture; without this a
@@ -138,8 +154,8 @@ final class BrowserWebView: UIView {
             WebKitRuntime.canAttachRuleLists ? (userContentController as AnyObject) as? WebKitUserContentRuleLists : nil
         self.messageName = messageName
         self.videoMessageName = videoMessageName
-        self.streamMessageName = streamMessageName
-        self.streamWorld = streamWorld
+        self.clientMessageNames = clientMessageNames
+        self.clientWorld = clientWorld
         self.baseUserScripts = baseUserScripts
         super.init(frame: .zero)
 
@@ -184,8 +200,10 @@ final class BrowserWebView: UIView {
         // The controller keeps its handler alive; remove it so the coordinator can go.
         userContentController.removeScriptMessageHandler(forName: messageName)
         userContentController.removeScriptMessageHandler(forName: videoMessageName)
-        if let streamWorld, let worlds = (userContentController as AnyObject) as? WebKitUserContentWorlds {
-            worlds.removeScriptMessageHandler(forName: streamMessageName, contentWorld: streamWorld)
+        if let clientWorld, let worlds = (userContentController as AnyObject) as? WebKitUserContentWorlds {
+            for name in clientMessageNames {
+                worlds.removeScriptMessageHandler(forName: name, contentWorld: clientWorld)
+            }
         }
         engine.stopLoading()
     }
@@ -372,6 +390,26 @@ final class BrowserWebView: UIView {
         }
     }
 
+    /// Runs `script` in `frame` (nil for the main frame) in WebKit's default client world, as
+    /// `evaluateIsolated(_:)` does: the world the client scripts live in. A frame that has gone
+    /// away, or a WebKit without content worlds, gives nil.
+    func evaluateIsolated(_ script: String, in frame: WebKitFrameInfo?) async -> String? {
+        guard let evaluateInFrame = engine.evaluateJavaScript(_:in:in:completionHandler:),
+            let world = WebKitRuntime.contentWorld?.defaultClientWorld
+        else { return nil }
+        return await withCheckedContinuation { continuation in
+            evaluateInFrame(script, frame, world) { result, _ in
+                let text: String? =
+                    switch result {
+                    case let string as String: string
+                    case let number as NSNumber: number.stringValue
+                    default: nil
+                    }
+                continuation.resume(returning: text)
+            }
+        }
+    }
+
     /// Every cookie in this view's data store: the persistent one for a normal tab, the
     /// in-memory one for a private tab.
     func cookies() async -> [HTTPCookie] {
@@ -525,14 +563,15 @@ final class BrowserWebView: UIView {
         }
 
         /// Only the main frame runs the start script, so its messages from subframes are
-        /// dropped. The video script runs in every frame, since players often sit in one; so
-        /// does the stream capture, whose handler exists only in the client world.
+        /// dropped. The video script runs in every frame, since players often sit in one; so do
+        /// the client scripts, whose handlers exist only in the client world.
         func userContentController(
             _ userContentController: WebKitUserContentController, didReceive message: WebKitScriptMessage
         ) {
             guard let owner else { return }
-            if message.name == owner.streamMessageName {
-                owner.delegate?.webView(owner, didCaptureStream: message.body, from: message.frameInfo)
+            if owner.clientMessageNames.contains(message.name) {
+                owner.delegate?.webView(
+                    owner, didReceiveClientMessage: message.body, named: message.name, from: message.frameInfo)
             } else if message.name == owner.videoMessageName {
                 owner.delegate?.webView(owner, didReceiveVideoMessage: message.body, from: message.frameInfo)
             } else if message.frameInfo.isMainFrame {

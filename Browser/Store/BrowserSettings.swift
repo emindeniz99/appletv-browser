@@ -47,6 +47,11 @@ final class BrowserSettings {
     var defaultZoom: Double { didSet { defaults.set(defaultZoom, forKey: Keys.defaultZoom) } }
     var showHints: Bool { didSet { defaults.set(showHints, forKey: Keys.showHints) } }
     var darkPages: Bool { didSet { defaults.set(darkPages, forKey: Keys.darkPages) } }
+    /// Answer Cookie Banners: autoconsent rejects consent pop-ups (`CookieBanners`), from the
+    /// next page on. A site can be switched off on its own.
+    var answerCookieBanners: Bool {
+        didSet { defaults.set(answerCookieBanners, forKey: Keys.answerCookieBanners) }
+    }
     /// True on the first launch after an update when the old global Private Browsing setting was
     /// on. That setting kept no session, so the browser opens its first tab as a private one.
     let openedWithLegacyPrivateBrowsing: Bool
@@ -76,6 +81,7 @@ final class BrowserSettings {
         static let defaultZoom = "settings.defaultZoom"
         static let showHints = "settings.showHints"
         static let darkPages = "settings.darkPages"
+        static let answerCookieBanners = "settings.answerCookieBanners"
         /// The iCloud bookmark sync switch, which is gone; deleted at launch.
         static let removedICloudSync = "settings.iCloudSync"
         static let siteZooms = "settings.siteZoomList"
@@ -103,6 +109,7 @@ final class BrowserSettings {
             Keys.defaultZoom: 1.0,
             Keys.showHints: true,
             Keys.darkPages: false,
+            Keys.answerCookieBanners: true,
         ])
         searchEngine = SearchEngine(rawValue: defaults.string(forKey: Keys.searchEngine) ?? "") ?? .default
         userAgentMode = UserAgentMode(rawValue: defaults.string(forKey: Keys.userAgent) ?? "") ?? .desktop
@@ -123,6 +130,7 @@ final class BrowserSettings {
         defaultZoom = defaults.double(forKey: Keys.defaultZoom)
         showHints = defaults.bool(forKey: Keys.showHints)
         darkPages = defaults.bool(forKey: Keys.darkPages)
+        answerCookieBanners = defaults.bool(forKey: Keys.answerCookieBanners)
         defaults.removeObject(forKey: Keys.removedICloudSync)
         if let data = defaults.data(forKey: Keys.siteZooms),
             let stored = try? JSONDecoder().decode(SiteZooms.self, from: data)

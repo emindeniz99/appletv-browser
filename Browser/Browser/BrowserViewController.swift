@@ -1430,6 +1430,14 @@ final class BrowserViewController: UIViewController {
                 turnOn ? String(localized: "Blocking on for \(site)") : String(localized: "Blocking off for \(site)"))
             tab.reload()
             syncContent()
+        case .siteSettings:
+            guard let url = tab.url, let site = BlockingOffSites.site(of: url) else { return }
+            presentPanel(
+                SiteSettingsView(
+                    site: site, url: url,
+                    dismiss: { [weak self, weak tab] changed in
+                        self?.dismiss(animated: true) { if changed { tab?.reload() } }
+                    }))
         case .nextTab:
             tabManager.selectNext(offset: 1)
         case .previousTab:
@@ -1444,6 +1452,7 @@ final class BrowserViewController: UIViewController {
         library.clearHistory()
         settings.clearSiteZooms()
         ContentBlocker.clearOffSites()
+        CookieBanners.clearOffSites()
         tabManager.clearRecentlyClosed()
     }
 

@@ -21,6 +21,7 @@ file notes its source path and commit in a header comment.
 | [ameshkov/swift-psl](https://github.com/ameshkov/swift-psl) | MIT; its data is the Public Suffix List, MPL-2.0 | SwiftPM dependency, exactly 1.1.193 (`c370fb7`, list of 2026-11-06): the converter's, and BrowserCore's registrable domains (`MediaRequest.site(of:)`). |
 | [AdguardTeam/Scriptlets](https://github.com/AdguardTeam/Scriptlets) | GPL-3.0 | `scriptlets.corelibs.json` from the npm package `@adguard/scriptlets` 2.5.1, unchanged, in [`Browser/Resources/AdGuard`](../Browser/Resources/AdGuard/README.md): the scriptlets the lists' advanced rules call, injected per page. `google-ima3-dai` is left out. |
 | [AdguardTeam/ExtendedCss](https://github.com/AdguardTeam/ExtendedCss) | GPL-3.0 | `extended-css.min.js` from the npm package `@adguard/extended-css` 2.3.0, unchanged, same folder: the lists' extended CSS selectors. |
+| [duckduckgo/autoconsent](https://github.com/duckduckgo/autoconsent) | MPL-2.0 | `dist/autoconsent.playwright.js` and `rules/compact-rules.json` from the npm package `@duckduckgo/autoconsent` 17.2.0, unchanged, in [`Browser/Resources/Autoconsent`](../Browser/Resources/Autoconsent/README.md): Answer Cookie Banners. `CookieBannerRules` (BrowserCore) is a Swift port of its `filterCompactRules`. |
 
 ## Filter lists
 
@@ -79,6 +80,7 @@ we last read through; anything between the two is unread.
 | ameshkov/swift-psl | master | `c370fb7` (v1.1.193, a release a day) | `c370fb7`, the code; the data files rebuilt from the Public Suffix List and compared (audit above). A newer release only changes the data: move the exact pin in both `Package.swift` files. |
 | AdguardTeam/Scriptlets | npm `@adguard/scriptlets` | 2.5.1 (2026-08-25) | 2.5.1, every scriptlet for network calls and `eval` (audit above). To move: the steps in [`Browser/Resources/AdGuard/README.md`](../Browser/Resources/AdGuard/README.md). |
 | AdguardTeam/ExtendedCss | npm `@adguard/extended-css` | 2.3.0 (2026-10-15) | 2.3.0, the bundle for network calls and `eval` (audit above) |
+| duckduckgo/autoconsent | npm `@duckduckgo/autoconsent` | 18.1.0 (2026-11-07; a release most days) | 17.2.0 (2026-10-31), the bundle and the 93 snippets for network calls and `eval`. To move: the steps in [`Browser/Resources/Autoconsent/README.md`](../Browser/Resources/Autoconsent/README.md). |
 | uBlockOrigin/uAssets | master | `32e4fa4` (2026-11-07) | lists only, no code |
 
 To see what is new since the commit we read through:

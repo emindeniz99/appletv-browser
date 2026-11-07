@@ -98,6 +98,7 @@ def index(handler, query):
             ("/late-button", "A button that appears under the resting pointer 3 s after the load (hover refresh)"),
             ("/frames", "A field and a button in a same-origin frame, and a button in a shadow root"),
             ("/storage", "localStorage and IndexedDB: written on the first visit, read back on later ones"),
+            ("/cookie-banner", "A cookie consent pop-up with Accept all and Reject all (Answer Cookie Banners)"),
         ]
     )
     remote = (
@@ -750,6 +751,26 @@ def trackers(handler, query):
         '<script src="https://www.googletagmanager.com/gtag/js?id=G-TEST" onload="mark(\'gtm\', true)" onerror="mark(\'gtm\', false)"></script>'
         '<script src="https://www.google-analytics.com/analytics.js" onload="mark(\'ga\', true)" onerror="mark(\'ga\', false)"></script>'
         "<p>Expect with Block Ads &amp; Trackers on: both blocked, and the status capsule counts 2.</p>",
+    )
+
+
+@route("/cookie-banner")
+def cookie_banner(handler, query):
+    # A consent pop-up no autoconsent rule knows, so only its heuristic finds it. Each button
+    # reports to the log (/beacon?consent=...); Answer Cookie Banners should press Reject all.
+    return page(
+        "Cookie banner",
+        "<p id=choice>No choice yet.</p>"
+        '<div id=banner role=dialog aria-label="Cookie consent" style="position:fixed;left:0;right:0;bottom:0;'
+        'padding:40px;background:#222;color:#fff;font-size:28px;z-index:10">'
+        "<p>We use cookies and similar technologies to personalise content and ads and to analyse our traffic. "
+        "You can accept all cookies or reject the ones that are not necessary.</p>"
+        "<button id=accept>Accept all</button> <button id=reject>Reject all</button></div>"
+        "<script>function choose(c) { fetch('/beacon?consent=' + c);"
+        "document.getElementById('choice').textContent = 'Chose: ' + c;"
+        "document.getElementById('banner').style.display = 'none'; }"
+        "document.getElementById('accept').onclick = function() { choose('accept'); };"
+        "document.getElementById('reject').onclick = function() { choose('reject'); };</script>",
     )
 
 

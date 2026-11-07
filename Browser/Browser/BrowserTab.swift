@@ -123,8 +123,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             let view = BrowserWebView(
                 userAgent: userAgent(for: pendingURL ?? url), mainFrameScript: PageScripts.bootstrap,
                 allFramesScript: PageScripts.videoBridge, messageName: PageScripts.bridgeName,
-                videoMessageName: PageScripts.videoBridgeName, streamScript: PageScripts.streamCapture,
-                streamMessageName: PageScripts.streamBridgeName, isPrivate: isPrivate)
+                videoMessageName: PageScripts.videoBridgeName, clientScripts: Self.clientScripts, isPrivate: isPrivate)
         else {
             let message =
                 isPrivate
@@ -167,6 +166,15 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         rebuildWebView()
         return true
     }
+
+    /// The scripts every page gets in WebKit's client world: the stream capture, and the cookie
+    /// banner script when the app has it.
+    private static let clientScripts: [BrowserWebView.ClientScript] =
+        [BrowserWebView.ClientScript(source: PageScripts.streamCapture, messageName: PageScripts.streamBridgeName)]
+        + (CookieBanners.script.map {
+            [BrowserWebView.ClientScript(source: $0, messageName: CookieBanners.messageName)]
+        }
+            ?? [])
 
     /// The agent to send to `url`: the one chosen in Settings, or a mobile one on sites whose
     /// desktop page cannot play video here (`UserAgentMode.effective(for:)`).
@@ -568,9 +576,19 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
     }
 
-    /// A media address the page loaded, kept in memory for this page only (`StreamCapture`).
-    func webView(_ webView: BrowserWebView, didCaptureStream body: Any, from frame: WebKitFrameInfo) {
-        streams.record(message: body, frameHost: frame.securityOrigin.host, at: Date())
+    /// A client-world script's message: a media address the page loaded, kept in memory for this
+    /// page only (`StreamCapture`), or the cookie banner script's (`CookieBanners`).
+    func webView(
+        _ webView: BrowserWebView, didReceiveClientMessage body: Any, named name: String, from frame: WebKitFrameInfo
+    ) {
+        switch name {
+        case PageScripts.streamBridgeName:
+            streams.record(message: body, frameHost: frame.securityOrigin.host, at: Date())
+        case CookieBanners.messageName:
+            CookieBanners.handle(body, from: frame, in: webView, page: webView.url ?? url)
+        default:
+            break
+        }
     }
 
     /// A new document: what the old one loaded no longer belongs to the tab.

@@ -20,7 +20,7 @@ public enum DefaultsBudget {
 
     /// Bookmarks, newest first. A typical one (a 35-character title, an 80-character URL) takes
     /// about 225 bytes, so 1,500 fit.
-    public static let bookmarks = Share(maxItems: 1_500, maxBytes: 336 * 1024, maxItemBytes: 2 * 1024)
+    public static let bookmarks = Share(maxItems: 1_500, maxBytes: 328 * 1024, maxItemBytes: 2 * 1024)
     /// The tabs kept in case tvOS empties Caches (`FallbackSession`): the selected tab and the
     /// 20 opened most recently, address and title only. A typical tab takes about 130 bytes.
     public static let fallbackSession = Share(maxItems: 21, maxBytes: 16 * 1024, maxItemBytes: 4 * 1024)
@@ -34,9 +34,16 @@ public enum DefaultsBudget {
     /// fetched on the device its ETag, version and last success (`ListFetchState`, about
     /// 200 bytes). The lists themselves live in Caches.
     public static let blocklistState = Share(maxItems: 120, maxBytes: 8 * 1024, maxItemBytes: 512)
+    /// Sites with "Answer Cookie Banners" off (`CookieBannerOffSites`), most recent first.
+    public static let cookieBannerOffSites = Share(maxItems: 100, maxBytes: 4 * 1024, maxItemBytes: 256)
+    /// Sites whose addresses keep their tracking parameters (`TrackingParameterSites`).
+    public static let trackingParameterSites = Share(maxItems: 100, maxBytes: 4 * 1024, maxItemBytes: 256)
 
     /// Every share; with `settingsRoom` they add up to at most `total`.
-    public static let shares = [bookmarks, fallbackSession, siteZooms, blockingOffSites, blocklistState]
+    public static let shares = [
+        bookmarks, fallbackSession, siteZooms, blockingOffSites, blocklistState, cookieBannerOffSites,
+        trackingParameterSites,
+    ]
 
     public struct Share: Sendable {
         /// Most items written.
