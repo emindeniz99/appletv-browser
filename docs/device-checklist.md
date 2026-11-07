@@ -140,9 +140,11 @@ only.
 | 1 | Pass | Pages render; the launch line reads "WebKit from the process". |
 | 2 | Pass after a fix | WebKit's default rule list store failed every compile (`WKErrorDomain` 6); the list now compiles in a Caches store (2d08101). Both trackers blocked; the capsule counted 26 on BBC. |
 | 3 | Pass, in part | A private tab sent no cookie, signed in as its own user, and normal tabs kept theirs. Not run: a second private tab, and closing all of them. |
-| 5 | Pass, in part | Touch swipes move the pointer, the hover ring lights on a button, and a touch click lands on it. Latency was not measured. |
 | 4 | Pass, in part | Four heavy tabs open, then 24 tabs: two memory warnings, background tabs suspended, no crash. No crash-reload seen. |
+| 5 | Pass, in part | Touch swipes move the pointer, the hover ring lights on a button, and a touch click lands on it. Latency was not measured. |
 | 6 | Pass | Signed in, killed, relaunched: still signed in. |
+| 7 | Pass | Signed in by `/login`, killed 2 s later, relaunched: still signed in. |
+| 9 | Pass | Clear Cookies & Website Data: the next request and the one after a relaunch carried no cookie, so the Keychain copy went too. |
 | 10 | Pass | Killed 3 s after `/next` moved on: the tab came back on `/find`. |
 | 11 | Pass, in part | Page 1 opens in the native player with the subtitle track. After closing it, the page shows the subtitle line of the new time but the video frame of the old one (seen once). Not run: pages 2, 5, 6, 7. |
 | 12 | Pass | The player's requests carry the page's Referer, cookie and agent (not AVFoundation's), so the header key works on the device. |
@@ -150,16 +152,19 @@ only.
 | 14 | Pass, in part | The player offers "Start picture-in-picture" (`AVStartOrSwapPictureInPicture` in the tree). Not run: starting it and the handback. |
 | 15 | Open | Subtitles show; their size from the couch needs a person. |
 | 16 | Pass after a fix | Page 3, five rounds in a row: hold Play/Pause, the video fills the screen and plays, Back, the page shows the video (paused). Two causes, fixed in dbf0372 and 28b9b4d: a `webkitendfullscreen` the page script fired stopped WebKit drawing the video (blank, then black; the simulator too, after the first round), and Back left the video playing, so tvOS sent the next Play/Pause to it instead of the browser. Page 4 not run. |
-| 21 | Pass | A and C submit (C through its button); B, D and E do not. |
+| 17 | Pass | The YouTube watch page loads and plays inline; holding Play/Pause opens it in the native player. |
+| 18 | Blocked | The prompt names the site and its fields carry the username and password types, but tvOS offers no saved login. Matching a site needs Associated Domains, which needs an explicit App ID; the wildcard profile has none. |
+| 19 | Pass, in part | The iPhone shows the Apple TV keyboard notification for the prompt. Not confirmed: text typed there arriving; dictation. |
 | 20 | Pass, in part | Apple's accessibility audit found 0 issues on the menu and on the native player. Not run: Settings, VoiceOver itself. |
+| 21 | Pass | A and C submit (C through its button); B, D and E do not. |
 | 22 | Pass | Search Engine and Accent Color push their lists (with the colour dots); picking one comes back. |
 | 23 | Pass, in part | The glass menu reads over a video page. Toasts not checked over a bright page. |
 | 24 | Pass | Launched with `-AppleLanguages (tr)`: the menu and Settings are Turkish. |
 | 25 | Pass | The app switcher card is black over a private tab and shows the page over a normal one. |
 | 26 | Pass, in part | Nothing opened by itself; one click asking for 40 windows opened one tab. A dialog shows natively, titled with the host, and OK returns `true`; a tab in the background got no dialog. Not run: prompt, the 24-tab limit by click. |
 
-Still open: 7, 8, 9, 17, and two that need the owner's account and phone:
-18 (AutoFill) and 19 (iPhone keyboard and dictation).
+Still open: 8 (a real purge needs the TV's storage filled), and the parts
+marked "in part" above. 18 waits for an explicit App ID.
 
 ## Not on this TV
 
