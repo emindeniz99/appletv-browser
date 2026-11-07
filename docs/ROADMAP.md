@@ -522,18 +522,22 @@ Apple TV and pushed before the next starts. Open bugs in
    ([`remote-controls.md`](remote-controls.md)), hold Back for search and a
    quick switch between Move Pointer and Clicks Only.
 3b. **Phone remote, round 2** (owner, 2026-11-07).
-   - Pinch on the trackpad zooms the page, the same zoom as Zoom In/Out,
-     kept per site.
+   - A "Page" tab on the phone: zoom out, in and reset, and the per-site
+     settings of This Site (Request As, Dark, autoplay, …). Nothing changes
+     unless a button is pressed. No pinch zoom: the owner expects to pinch
+     by accident while scrolling with two fingers.
    - Everything the Siri Remote can do, the phone can: Back, the menu
-     (Play/Pause), Home and Select as buttons.
+     (Play/Pause), Home and Select as buttons. The phone's Back never
+     leaves the app; on the first page it does nothing.
    - On screens without the pointer (the menu, the start page, panels,
-     the tab grid) the trackpad changes on its own: a swipe moves focus, a
-     tap selects. tvOS has no public way to send arrow or Select presses
-     from inside the app (agent access found this), so choose between:
-     (A) the phone lists the screen's controls as its own buttons, read
-     the way agent access reads them, and a tap presses one; (B) the app
-     moves focus itself in its own screens when the phone swipes. Decide
-     when the step starts; A is the likelier one.
+     the tab grid) the phone lists the screen's controls as its own
+     buttons, read the way agent access reads them, and a tap presses one
+     (option A, chosen 2026-11-07). It needs the accessibility runtime
+     started while a phone is connected, a private call agent access
+     already makes; a tvOS update could break it, and the list then comes
+     back empty. Rejected: the app moving focus itself when the phone
+     swipes (option B); SwiftUI ignored focus requests from outside the
+     focused section, so every screen would need its own focus code.
 4. **Siri.** App Intents so Siri opens the app with a search or an
    address ("search for … in Web Browser", "open youtube.com in Web
    Browser"). App Intents need no App ID; check first how far tvOS 27.2's
