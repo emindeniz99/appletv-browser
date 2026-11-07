@@ -55,7 +55,7 @@ if (args.sim) {
   execFileSync('xcrun', ['simctl', 'launch', args.sim, bundle, '-WBPhoneRemoteSecret', b64url(secret)], { stdio: 'inherit' });
 } else if (args.device) {
   execFileSync('xcrun', ['devicectl', 'device', 'process', 'launch', '--terminate-existing', '--device', args.device,
-    bundle, '-WBPhoneRemoteSecret', b64url(secret)], { stdio: 'inherit' });
+    bundle, '--', '-WBPhoneRemoteSecret', b64url(secret)], { stdio: 'inherit' });
 } else {
   console.error('Pass --sim <udid> or --device <udid> --host <tv-ip>.');
   process.exit(2);
@@ -174,7 +174,12 @@ input{font-size:40px;width:80%;margin:10%}</style></head><body>
 <div id="b" onclick="document.title='B '+event.detail"></div>
 <form id="c" onsubmit="event.preventDefault();document.title='typed '+document.getElementById('f').value">
 <input id="f" name="f" type="text"></form>
-<script>addEventListener('scroll',function(){document.title='scrolled '+Math.round(scrollY)})</script>
+<script>addEventListener('scroll',function(){document.title='scrolled '+Math.round(scrollY)});
+// The browser's page zoom (Settings > Default Page Zoom) scales viewport units too; divide it out
+// so the quadrants stay quadrants. The zoom arrives after load, so check again and again.
+setInterval(function(){var z=parseFloat(document.documentElement.style.zoom)||1;
+['a','b','c'].forEach(function(id){var e=document.getElementById(id);e.style.width=(50/z)+'vw';e.style.height=(50/z)+'vh';
+e.style.left=(id==='b'?50/z:0)+'vw';e.style.top=(id==='c'?50/z:0)+'vh';});document.body.style.height=(400/z)+'vh';},200);</script>
 </body></html>`;
 // Now Playing needs a video: a 30-second test clip from ffmpeg, served with range support so
 // WebKit can play it.
@@ -242,16 +247,17 @@ phone.send({ t: 'd' });
 state = await phone.until((s) => s.page?.title === 'B 2');
 check('a double tap is a double click in B (detail 2)', !!state, phone.state?.page?.title);
 
-// Replays: the recorded click again, byte for byte, must do nothing.
+// Replays: the recorded double click again, byte for byte, must do nothing. A fresh single click
+// in A first, so an accepted replay would turn "A 1" into "A 2".
 const replayed = phone.recorded.at(-1);
-await sleep(300);
-phone.send({ t: 'k' });
-// Move into A first, so a replayed click would show up as "A …".
 await moveBy(-1100, 0);
-await sleep(300);
+await sleep(500);
+phone.send({ t: 'c' });
+await phone.until((s) => s.page?.title === 'A 1');
+await sleep(400);
 phone.sendRaw(replayed);
 await sleep(1000);
-check('a replayed message is refused', phone.state?.page?.title === 'B 2', phone.state?.page?.title);
+check('a replayed message is refused', phone.state?.page?.title === 'A 1', phone.state?.page?.title);
 
 // Scroll with two fingers.
 phone.send({ t: 's', dx: 0, dy: 300 });
