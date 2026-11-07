@@ -234,4 +234,19 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         store.clearHistory()
         #expect(store.playbackPositionCount() == 0)
     }
+
+    @Test("Script values stay with their owner, replace in place, and a value past the budget is refused")
+    func scriptValues() {
+        let store = BrowserStore.inMemory()
+        #expect(store.setScriptValue("1", forKey: "count", owner: "userscript:a"))
+        #expect(store.setScriptValue("2", forKey: "count", owner: "userscript:a"))
+        #expect(store.setScriptValue("\"x\"", forKey: "count", owner: "extension:b"))
+        #expect(store.scriptValues(owner: "userscript:a") == ["count": "2"])
+        #expect(!store.setScriptValue(String(repeating: "x", count: 70_000), forKey: "big", owner: "userscript:a"))
+        #expect(store.scriptValues(owner: "userscript:a").count == 1)
+        store.removeScriptValue(forKey: "count", owner: "userscript:a")
+        #expect(store.scriptValues(owner: "userscript:a").isEmpty)
+        store.removeScriptValues(owner: "extension:b")
+        #expect(store.scriptValues(owner: "extension:b").isEmpty)
+    }
 }

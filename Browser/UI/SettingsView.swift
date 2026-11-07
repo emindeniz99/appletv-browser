@@ -98,6 +98,15 @@ struct SettingsView: View {
                         }
                     }
                     Toggle("Answer Cookie Banners", isOn: $settings.answerCookieBanners)
+                    NavigationLink {
+                        UserscriptsView(library: UserscriptLibrary.shared)
+                    } label: {
+                        HStack {
+                            Text("Userscripts")
+                            Spacer()
+                            Text(userscriptsValue).foregroundStyle(.secondary)
+                        }
+                    }
                     Toggle("Dark Pages", isOn: $settings.darkPages)
                     Toggle("Open Pop-ups in New Tabs", isOn: $settings.openPopupsInNewTab)
                     Toggle("Restore Tabs on Launch", isOn: $settings.restoreTabs)
@@ -185,6 +194,11 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .task { logBytes = await Diagnostics.size() }
         }
+    }
+
+    private var userscriptsValue: String {
+        let on = UserscriptLibrary.shared.scripts.filter(\.isEnabled).count
+        return on == 0 ? String(localized: "Off") : String(localized: "\(on) On")
     }
 
     private var adBlockingValue: String {

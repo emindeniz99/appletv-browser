@@ -190,6 +190,15 @@ enum WebKitRuntime {
         return (world, script)
     }
 
+    /// The content world named `name`, with what a script in it needs (as `clientWorldScripts`).
+    /// Nil when this WebKit cannot make named worlds: a script that needs one then does not run,
+    /// rather than falling back to the page's world or the browser's own client world.
+    static func namedWorldScripts(_ name: String) -> (world: WebKitContentWorld, script: WebKitUserScriptInWorld.Type)?
+    {
+        guard let make = contentWorld?.world(name:), let (_, scriptClass) = clientWorldScripts else { return nil }
+        return (make(name), scriptClass)
+    }
+
     static var snapshotConfiguration: WebKitSnapshotConfiguration.Type? {
         webKitClass("WKSnapshotConfiguration", adopting: WebKitSnapshotConfiguration.self)
             as? WebKitSnapshotConfiguration.Type
@@ -363,6 +372,9 @@ enum WebKitRuntime {
     @objc(pageWorld) static var pageWorld: WebKitContentWorld { get }
     /// Optional: without it the click and fill scripts run in the page world.
     @objc(defaultClientWorld) optional static var defaultClientWorld: WebKitContentWorld { get }
+    /// A world of its own for each name, shared by every web view (iOS 14). Optional: without it
+    /// userscripts that need their own world and extensions' content scripts do not run.
+    @objc(worldWithName:) optional static func world(name: String) -> WebKitContentWorld
 }
 
 /// `WKContentRuleListStore` (WKContentRuleListStore.h).

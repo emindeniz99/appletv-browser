@@ -75,8 +75,13 @@ final class BrowserWebView: UIView {
     private let ruleLists: WebKitUserContentRuleLists?
     /// The user scripts every page gets, put back whenever the page's advanced rules change.
     private let baseUserScripts: [WebKitUserScript]
-    /// The advanced block-list rules injected for the page now loading (`AdvancedBlocker`).
-    private var advancedScripts = AdvancedBlocker.Scripts.none
+    /// The scripts beyond the base ones injected for the page now loading (`PageAddOns`).
+    private var pageScripts: [PageScript] = []
+    /// Message handlers added for add-on scripts, as "world|name" ("|name" in the page world):
+    /// WebKit refuses a second handler with the same name in a world.
+    private var registeredHandlers: Set<String> = []
+    /// The handlers added in named worlds, to remove when the view goes.
+    private var namedHandlers: [(world: String, name: String)] = []
 
     /// Key paths of `WKWebView` whose changes the tab shows.
     private static let observedKeyPaths = ["title", "URL", "loading", "estimatedProgress", "canGoBack", "canGoForward"]
@@ -176,6 +181,8 @@ final class BrowserWebView: UIView {
         applyContentBlocker()
         NotificationCenter.default.addObserver(
             self, selector: #selector(applyContentBlocker), name: .contentBlockerDidChange, object: nil)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(applyContentBlocker), name: .addOnsDidChange, object: nil)
         coordinator.owner = self
         engine.navigationDelegate = coordinator
         engine.uiDelegate = coordinator
@@ -203,6 +210,15 @@ final class BrowserWebView: UIView {
         if let clientWorld, let worlds = (userContentController as AnyObject) as? WebKitUserContentWorlds {
             for name in clientMessageNames {
                 worlds.removeScriptMessageHandler(forName: name, contentWorld: clientWorld)
+            }
+        }
+        for name in registeredHandlers where name.hasPrefix("|") {
+            userContentController.removeScriptMessageHandler(forName: String(name.dropFirst()))
+        }
+        if let worlds = (userContentController as AnyObject) as? WebKitUserContentWorlds {
+            for (worldName, name) in namedHandlers {
+                guard let (world, _) = WebKitRuntime.namedWorldScripts(worldName) else { continue }
+                worlds.removeScriptMessageHandler(forName: name, contentWorld: world)
             }
         }
         engine.stopLoading()
@@ -282,7 +298,7 @@ final class BrowserWebView: UIView {
     /// ones come off, so a refreshed list never leaves a gap.
     @objc private func applyContentBlocker() {
         attachRuleLists()
-        applyAdvancedRules(log: false)
+        applyPageScripts(log: false)
     }
 
     private func attachRuleLists() {
@@ -293,34 +309,56 @@ final class BrowserWebView: UIView {
         attachedRuleLists = wanted
     }
 
-    /// Gives the page loading now its advanced rules (scriptlets in the page world, CSS in the
-    /// client world, at document start), or none while blocking is off for it. WebKit has no way
-    /// to remove one user script, so all go and the base ones come back first. Private tabs get
-    /// the rules too: blocking keeps nothing.
-    private func applyAdvancedRules(log: Bool) {
+    /// Gives the page loading now its scripts beyond the base ones (`PageAddOns`): the block
+    /// lists' advanced rules (none while blocking is off for it), the user's site CSS, userscripts
+    /// and extensions' content scripts. WebKit has no way to remove one user script, so all go
+    /// and the base ones come back first. Private tabs get the advanced rules (blocking keeps
+    /// nothing) but userscripts and extensions only where the user turned them on.
+    private func applyPageScripts(log: Bool) {
         guard WebKitRuntime.canReplaceUserScripts,
             let removal = (userContentController as AnyObject) as? WebKitUserScriptRemoval
         else { return }
-        let wanted =
-            if let page = blockingPage, ContentBlocker.isEnabled, !ContentBlocker.isBlockingOff(for: page) {
-                AdvancedBlocker.scripts(for: page, log: log && !isPrivate)
-            } else {
-                AdvancedBlocker.Scripts.none
-            }
-        guard wanted != advancedScripts else { return }
+        let wanted = blockingPage.map { PageAddOns.scripts(for: $0, isPrivate: isPrivate, log: log) } ?? []
+        guard wanted != pageScripts else { return }
         removal.removeAllUserScripts()
         for script in baseUserScripts { userContentController.addUserScript(script) }
-        if let source = wanted.page, let userScriptClass = WebKitRuntime.userScript {
+        for script in wanted { add(script) }
+        pageScripts = wanted
+    }
+
+    /// Adds one add-on script in its world, with its message handler. A script whose world this
+    /// WebKit cannot make is left out, never moved to another world.
+    private func add(_ script: PageScript) {
+        switch script.world {
+        case .page:
+            guard let userScriptClass = WebKitRuntime.userScript else { return }
             userContentController.addUserScript(
-                userScriptClass.init(source: source, injectionTime: 0, forMainFrameOnly: true))
+                userScriptClass.init(
+                    source: script.source, injectionTime: script.injectionTime, forMainFrameOnly: script.mainFrameOnly))
+            if let name = script.handlerName, registeredHandlers.insert("|" + name).inserted {
+                userContentController.add(coordinator, name: name)
+            }
+        case .client, .named:
+            let pair: (world: WebKitContentWorld, script: WebKitUserScriptInWorld.Type)?
+            if case .named(let worldName) = script.world {
+                pair = WebKitRuntime.namedWorldScripts(worldName)
+            } else {
+                pair = WebKitRuntime.clientWorldScripts
+            }
+            guard let (world, scriptClass) = pair,
+                let userScript = scriptClass.init(
+                    source: script.source, injectionTime: script.injectionTime, forMainFrameOnly: script.mainFrameOnly,
+                    in: world) as? WebKitUserScript
+            else { return }
+            userContentController.addUserScript(userScript)
+            if let name = script.handlerName, case .named(let worldName) = script.world,
+                let worlds = (userContentController as AnyObject) as? WebKitUserContentWorlds,
+                registeredHandlers.insert(worldName + "|" + name).inserted
+            {
+                worlds.add(coordinator, contentWorld: world, name: name)
+                namedHandlers.append((worldName, name))
+            }
         }
-        if let source = wanted.client, let (world, scriptClass) = WebKitRuntime.clientWorldScripts,
-            let script = scriptClass.init(source: source, injectionTime: 0, forMainFrameOnly: true, in: world)
-                as? WebKitUserScript
-        {
-            userContentController.addUserScript(script)
-        }
-        advancedScripts = wanted
     }
 
     /// The main frame is about to load `url`: blocking follows its site from the first request.
@@ -328,7 +366,7 @@ final class BrowserWebView: UIView {
         guard let url, url.scheme == "http" || url.scheme == "https" else { return }
         blockingPage = url
         attachRuleLists()
-        applyAdvancedRules(log: true)
+        applyPageScripts(log: true)
     }
 
     // MARK: Page scripts and snapshots
@@ -396,6 +434,27 @@ final class BrowserWebView: UIView {
     func evaluateIsolated(_ script: String, in frame: WebKitFrameInfo?) async -> String? {
         guard let evaluateInFrame = engine.evaluateJavaScript(_:in:in:completionHandler:),
             let world = WebKitRuntime.contentWorld?.defaultClientWorld
+        else { return nil }
+        return await withCheckedContinuation { continuation in
+            evaluateInFrame(script, frame, world) { result, _ in
+                let text: String? =
+                    switch result {
+                    case let string as String: string
+                    case let number as NSNumber: number.stringValue
+                    default: nil
+                    }
+                continuation.resume(returning: text)
+            }
+        }
+    }
+
+    /// Runs `script` in `frame` (nil for the main frame) in the content world named `worldNamed`,
+    /// or the page's world for nil: where an add-on script lives, to answer its requests. A frame
+    /// that has gone away, or a WebKit without the world, gives nil.
+    func evaluate(_ script: String, in frame: WebKitFrameInfo?, worldNamed: String?) async -> String? {
+        guard let worldNamed else { return await evaluate(script, in: frame) }
+        guard let evaluateInFrame = engine.evaluateJavaScript(_:in:in:completionHandler:),
+            let (world, _) = WebKitRuntime.namedWorldScripts(worldNamed)
         else { return nil }
         return await withCheckedContinuation { continuation in
             evaluateInFrame(script, frame, world) { result, _ in
@@ -569,6 +628,12 @@ final class BrowserWebView: UIView {
             _ userContentController: WebKitUserContentController, didReceive message: WebKitScriptMessage
         ) {
             guard let owner else { return }
+            // Add-on scripts' handlers: each one belongs to one userscript, and the host checks
+            // what it may do. Their names never collide with the browser's own.
+            if message.name.hasPrefix(UserscriptHost.handlerPrefix) {
+                UserscriptHost.handle(message.body, handler: message.name, from: message.frameInfo, in: owner)
+                return
+            }
             if owner.clientMessageNames.contains(message.name) {
                 owner.delegate?.webView(
                     owner, didReceiveClientMessage: message.body, named: message.name, from: message.frameInfo)

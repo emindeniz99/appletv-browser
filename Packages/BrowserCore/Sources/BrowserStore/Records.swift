@@ -73,3 +73,20 @@ import SwiftData
         self.updated = updated
     }
 }
+
+/// One value a userscript (`GM_setValue`) or an extension (`storage.local`) stored. `owner` is
+/// `userscript:<id>` or `extension:<id>`, `value` the JSON text. Within `ScriptStorageBudget` per
+/// owner; fine to lose, like everything in this store.
+@Model final class ScriptValueRecord {
+    var owner = ""
+    var key = ""
+    var value = ""
+
+    #Index<ScriptValueRecord>([\.owner], [\.owner, \.key])
+
+    init(owner: String, key: String, value: String) {
+        self.owner = owner
+        self.key = key
+        self.value = value
+    }
+}

@@ -56,6 +56,10 @@ final class RemoteSurfaceView: UIView {
 }
 
 final class BrowserViewController: UIViewController {
+    /// The userscript install sheet is on screen (`tab(_:requestsInstallOf:)`).
+    private var isShowingInstallSheet = false
+    /// The last install sheet's address and when it closed.
+    private var lastInstallRequest: (url: URL, closed: Date)?
 
     let tabManager = TabManager()
     private let settings = BrowserSettings.shared
@@ -1865,6 +1869,36 @@ extension BrowserViewController: BrowserTabDelegate {
     func tabMediaDidChange(_ tab: BrowserTab) {
         guard tab === currentTab else { return }
         updateMedia()
+    }
+
+    /// A `.user.js` address opened in a tab: the install sheet, one at a time. A page that sends
+    /// itself to the same script again right after the sheet closed gets nothing.
+    func tab(_ tab: BrowserTab, requestsInstallOf url: URL) {
+        guard tab === currentTab, !isShowingInstallSheet,
+            !(lastInstallRequest?.url == url
+                && Date().timeIntervalSince(lastInstallRequest?.closed ?? .distantPast) < 10)
+        else { return }
+        isShowingInstallSheet = true
+        let close: (InstalledUserscript?) -> Void = { [weak self] installed in
+            self?.closeInstallSheet(url, installed: installed)
+        }
+        let present = { [weak self] () -> Void in
+            self?.presentPanel(
+                PanelContainer(title: "Install Userscript", dismiss: { close(nil) }) {
+                    UserscriptInstallView(url: url, done: close)
+                })
+        }
+        if presentedViewController != nil { dismiss(animated: false, completion: present) } else { present() }
+    }
+
+    private func closeInstallSheet(_ url: URL, installed: InstalledUserscript?) {
+        lastInstallRequest = (url, Date())
+        dismiss(animated: true) { [weak self] in
+            self?.isShowingInstallSheet = false
+            if let installed {
+                self?.toast.show(String(localized: "Installed \(installed.name). It runs from the next page load."))
+            }
+        }
     }
 
     /// Tells the system about the shown tab's media: whether the screen may sleep, and what Now

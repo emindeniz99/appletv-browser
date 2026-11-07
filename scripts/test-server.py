@@ -101,6 +101,7 @@ def index(handler, query):
             ("/storage", "localStorage and IndexedDB: written on the first visit, read back on later ones"),
             ("/cookie-banner", "A cookie consent pop-up with Accept all and Reject all (Answer Cookie Banners)"),
             ("/tracking-links", "Links with tracking parameters, and one through Google's /url redirect"),
+            ("/userscripts", "Userscripts: a sample to install, what it may reach, and its stored count"),
         ]
     )
     remote = (
@@ -637,6 +638,22 @@ def popups(handler, query):
     # new tab walks the tab strip up to its cap.
     n = int(query.get("n", ["0"])[0] or 0)
     nxt = f"/popups?n={n + 1}"
+    if query.get("hijack", [""])[0] == "1":
+        # The click-hijacking kind of pop-up AdGuard's pop-up blocker is for: a listener on the
+        # document opens a window on any click, here on the text in the middle. The browser's
+        # own gate lets it through (it follows a click); the blocker stops it.
+        return page(
+            "Pop-ups: click hijack",
+            '<div id=article style="position:fixed; left:50%; top:50%; transform:translate(-50%, -50%); '
+            'font-size:36px; padding:20px; border:2px dashed #999">Some article text. Click it.</div>'
+            "<script>document.addEventListener('click', function () {"
+            f"var w = window.open('/popups?n={n + 1}&hijacked=1');"
+            "fetch('/beacon?popups-hijack-returned=' + (w === null ? 'null' : typeof w)); });</script>"
+            "<p>Expect with Settings > Userscripts > AdGuard Popup Blocker on: a click on the text "
+            "opens no tab, the blocker shows its notice, and the log reads "
+            "<code>popups-hijack-returned=object</code>. With it off: one new tab "
+            "(<code>/popups?…&amp;hijacked=1</code>) and <code>popups-hijack-returned=null</code>.</p>",
+        )
     return page(
         f"Pop-ups {n}",
         "<p>On load this page asks for 5 windows, then one every 3 seconds, all without a click.</p>"
@@ -644,6 +661,7 @@ def popups(handler, query):
         '<button id=flood style="position:fixed; left:50%; top:50%; transform:translate(-50%, -50%); '
         'font-size:36px; padding:20px">Flood: 40 windows on one click</button>'
         f'<p><a href="{nxt}" target=_blank>A target=_blank link</a></p>'
+        '<p><a href="/popups?hijack=1">A page that hijacks clicks (AdGuard Popup Blocker)</a></p>'
         "<script>"
         f"for (var i = 0; i < 5; i++) {{ window.open('{nxt}&load=' + i); }}"
         f"setInterval(function() {{ window.open('{nxt}&timer=1'); }}, 3000);"
@@ -652,7 +670,8 @@ def popups(handler, query):
         "</script>"
         "<p>Expect: no tab opens by itself (a \"Blocked a pop-up\" toast instead). Each click on "
         "the button opens exactly one tab, however many tabs are open, and no tab closes by "
-        "itself.</p>",
+        "itself. The same with AdGuard Popup Blocker on: it leaves windows asked for without a "
+        "click to the browser.</p>",
     )
 
 
@@ -851,6 +870,100 @@ def article(handler, query):
     return page("An article for Reader", "<article>" + paragraph * 6 + "</article>")
 
 
+# The sample userscript's version; /userscripts/bump raises it, for Check for Updates.
+SAMPLE = {"version": 1}
+
+
+def sample_userscript(host):
+    """A userscript with its own world, storage, a @require, GM_xmlhttpRequest and an update address."""
+    return f"""// ==UserScript==
+// @name         WB Sample
+// @name:tr      WB Örnek
+// @namespace    wb-test
+// @version      1.0.{SAMPLE["version"]}
+// @description  Counts its runs, styles a box and reports what it can reach
+// @match        http://*/userscripts*
+// @exclude      *://*/userscripts?skip=1*
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_addStyle
+// @grant        GM_xmlhttpRequest
+// @connect      self
+// @require      /userscripts/lib.js
+// @run-at       document-end
+// @updateURL    http://{host}/userscripts/sample.meta.js
+// @downloadURL  http://{host}/userscripts/sample.user.js
+// ==/UserScript==
+(function () {{
+  var where = window.top === window ? 'top' : 'frame';
+  var report = function (q) {{ fetch('/beacon?us=' + where + '-' + q); }};
+  var runs = GM_getValue('runs', 0) + 1;
+  GM_setValue('runs', runs);
+  GM_addStyle('#us-box {{ background: #c8f7c5 !important; border-color: #2a2 !important; }}');
+  report('runs-' + runs);
+  report('world-' + (typeof window.pageSecret === 'undefined' ? 'isolated' : 'page'));
+  var handlers = window.webkit && window.webkit.messageHandlers;
+  report('bridge-' + (handlers && handlers.__wbBridge ? 'visible' : 'hidden'));
+  report('lib-' + (typeof wbSampleLib === 'function' ? wbSampleLib() : 'missing'));
+  GM_xmlhttpRequest({{ url: '/userscripts/data.json', onload: function (r) {{ report('xhr-' + r.status + '-' + JSON.parse(r.responseText).ok); }},
+    onerror: function () {{ report('xhr-error'); }} }});
+  GM_xmlhttpRequest({{ url: 'https://example.com/', onload: function () {{ report('xhr-other-loaded'); }},
+    onerror: function (r) {{ report('xhr-other-refused'); }} }});
+  var box = document.getElementById('us-box');
+  if (box) {{ box.textContent = 'WB Sample ' + GM_info.script.version + ' ran ' + runs + ' times'; }}
+}})();
+"""
+
+
+PAGE_USERSCRIPT = """// ==UserScript==
+// @name         WB Page World Sample
+// @namespace    wb-test
+// @version      1.0
+// @match        http://*/userscripts*
+// @grant        none
+// @noframes
+// @run-at       document-start
+// ==/UserScript==
+window.wbPageScript = 'ran';
+// Whether the browser's own start script ran before this one (it must: the order of wrapping).
+var wbBootstrapFirst = typeof window.__wbInstalled;
+document.addEventListener('DOMContentLoaded', function () {
+  fetch('/beacon?us=page-world-' + typeof window.pageSecret + '-gm-' + typeof GM_setValue + '-bootstrap-' + wbBootstrapFirst);
+  var box = document.getElementById('page-box');
+  if (box) {
+    box.textContent = 'Page-world script ran before the page: ' + window.pageSawScript;
+    box.style.borderColor = '#2a2';
+  }
+});
+"""
+
+
+@route("/userscripts")
+def userscripts(handler, query):
+    frame = query.get("frame", [""])[0] == "1"
+    body = (
+        "<p id=us-box style='border:4px solid #c00; padding:16px'>No userscript ran here.</p>"
+        "<p id=page-box style='border:4px solid #c00; padding:16px'>No page-world script ran here.</p>"
+        "<script>window.pageSecret = 'page'; window.pageSawScript = String(window.wbPageScript);</script>"
+    )
+    if frame:
+        return page("Userscripts frame", body)
+    return page(
+        "Userscripts",
+        body
+        + '<p><a href="/userscripts/sample.user.js">Install WB Sample (own world, storage, @require, '
+        "GM_xmlhttpRequest)</a></p>"
+        '<p><a href="/userscripts/page.user.js">Install WB Page World Sample (@grant none)</a></p>'
+        '<p><a href="/userscripts/bump">Publish a new version of WB Sample</a></p>'
+        '<iframe src="/userscripts?frame=1" style="width:90%; height:300px"></iframe>'
+        "<p>Expect after installing both and reloading: the boxes turn green; the server log shows "
+        "<code>us=top-world-isolated</code>, <code>us=top-bridge-hidden</code>, <code>us=top-lib-ok</code>, "
+        "<code>us=top-xhr-200-true</code>, <code>us=top-xhr-other-refused</code>, the same with "
+        "<code>frame-</code>, and <code>us=page-world-string-gm-undefined</code> once (top only). "
+        "<code>runs-N</code> goes up by one per load and frame.</p>",
+    )
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -895,6 +1008,20 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_hls(os.path.basename(url.path))
         if url.path == "/test.vtt":
             return self.send(200, VTT, "text/vtt; charset=utf-8")
+        if url.path in ("/userscripts/sample.user.js", "/userscripts/sample.meta.js"):
+            text = sample_userscript(self.headers.get("Host", "127.0.0.1"))
+            if url.path.endswith(".meta.js"):
+                text = text.split("// ==/UserScript==")[0] + "// ==/UserScript==\n"
+            return self.send(200, text, "text/javascript; charset=utf-8")
+        if url.path == "/userscripts/page.user.js":
+            return self.send(200, PAGE_USERSCRIPT, "text/javascript; charset=utf-8")
+        if url.path == "/userscripts/lib.js":
+            return self.send(200, "function wbSampleLib() { return 'ok'; }\n", "text/javascript; charset=utf-8")
+        if url.path == "/userscripts/data.json":
+            return self.send(200, '{"ok": true}', "application/json")
+        if url.path == "/userscripts/bump":
+            SAMPLE["version"] += 1
+            return self.send(200, page("New version", f"<p>WB Sample is now 1.0.{SAMPLE['version']}.</p>"))
         handler = PAGES.get(url.path)
         if handler is None:
             return self.send(404, page("Not found", ""))
