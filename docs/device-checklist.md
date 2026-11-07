@@ -193,6 +193,24 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     aç", "Web Browser ile ara", "Web Browser ile gizli sekme aç". Try once
     with the app closed and once with it open. Note what Siri answers when
     nothing opens. See [`engine.md`](engine.md#siri).
+35. **Page full screen.** Pages 2f (`/page-fullscreen`) and 2a
+    (`/fullscreen`), then a real player's full-screen button (YouTube's
+    mobile watch page). The element fills the screen, the browser's
+    pointer shows over it and clicks inside it, Back ends it
+    (`pfs=change&element=none`), and the remote never leaves the app.
+    See [`engine.md`](engine.md#page-full-screen).
+36. **Tab history after a relaunch.** Page 2g (`/session-storage`) in a
+    normal tab, kill and relaunch: Back works and the page reports
+    `ss=2`. See [`storage.md`](storage.md#tab-history).
+37. **HTTPS first and HTTPS-Only.** In a private tab, `http://example.com/`
+    loads as https and `http://httpforever.com/` falls back to http
+    (`-WBPageProbe location.href`); with Settings > Privacy > HTTPS-Only
+    on, httpforever shows the alert and Open over HTTP Once loads it.
+38. **Media suspension and Now Playing.** `/audio?autoplay=1`: the menu
+    stops it and closing the menu plays it on from there; another tab
+    does the same. With the audio playing, check what Control Center and
+    the iPhone remote show (WebKit's player alone, the page's title).
+    See [`engine.md`](engine.md#page-media).
 
 ## Results
 
