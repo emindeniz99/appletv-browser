@@ -6,7 +6,8 @@ code. A roadmap step under Next; design chosen by the owner on 2026-11-07.
 
 Code: `Packages/BrowserCore/Sources/BrowserRemote` (server, protocol,
 encryption, the panel's files in `Panel/`) and `Browser/Remote/PhoneRemote.swift`
-(turning commands into the browser's own pointer, click and scroll calls).
+(turning commands into the browser's own pointer, click and scroll calls);
+`Browser/Remote/AgentInspector.swift` for agent access (below).
 
 ## When the server runs
 
@@ -70,6 +71,9 @@ Phone to TV (`t`):
 | `fav` | `id` | opens a favorite in the tab on screen |
 | `media` | `op`: `toggle`, `skip` with `by`, `seek` with `to` | the native player, or else the page's main video |
 | `k` | | keepalive, every 15 s |
+| `ui` | `all` | agent access only: what is on screen, as text (below) |
+| `press` | `id` or `label`, `index` | agent access only: activates that element |
+| `key` | `key`: `playpause`, `menu` | agent access only: opens the menu, or closes the panel on top |
 
 The iPhone's own Apple TV keyboard does not go through this server; it is
 tvOS's remote text session (see `testing.md`, Typing from the iPhone
@@ -78,6 +82,8 @@ keyboard).
 TV to phone: `state` (the page on screen, the normal tabs, favorites, an
 open prompt, Now Playing), and `notice` with a code when a command could
 not run (`no-prompt`, `tab-gone`, `favorite-gone`, `no-media`, `busy`).
+With agent access, `ui` answers `ui`, `press` and `key`: `text`, and
+`result` or `error`.
 
 The server adds up the moves and scrolls that arrive between two hops to
 the main thread, keeping their order with the other commands. The panel
@@ -89,6 +95,55 @@ sent only when the phone's own estimate would be off by more than a
 second (a pause, a seek, a new rate); the panel moves it on in between.
 The panel reconnects with a jittered backoff from 0.5 s to 10 s; the TV
 closes a socket that has been silent for 45 s.
+
+## Agent access
+
+Test agents on the Apple TV used to read the screen from screenshots and
+move focus by counting arrow presses, which was slow and once flipped the
+owner's settings with a press too many. Agent access lets a script read the
+screen as text and press a control by its accessibility identifier, over
+this channel. `scripts/remote/wb.mjs` is the client
+([`testing.md`](testing.md#reading-the-screen-as-text)).
+
+It is on only for a launch with both `-WBPhoneRemoteSecret <secret>` (a
+test secret for that launch, never stored) and `-WBAgentAccess YES`.
+Without the flag the server treats `ui`, `press` and `key` as unknown
+commands and logs "agent command without agent access"; the Keychain
+pairing, which every phone that scanned the code uses, never has it. The
+"Phone remote connected" toast is skipped in this mode, because the client
+connects for every command.
+
+What `ui` sends: the controllers on screen, the page (title, address,
+private or not, the pointer and the input mode), the element with focus,
+then one line per element: identifier, traits, label, value and frame in
+screen points, `*` on the focused one. Without `all`, only what a press
+can act on and headers. The app walks the topmost presented controller's
+view (what lies under a full-screen panel cannot take focus) through each
+object's accessibility elements, sorted top to bottom. The page's own
+content is not in it: WebKit runs in another process.
+
+SwiftUI makes accessibility elements only while the app's accessibility
+runtime runs, which tvOS starts for VoiceOver or a UI test. In agent mode
+the app starts it itself at launch, the way UIKit does when the system
+setting turns on: UIKit's accessibility bundle's principal class, then
+`_accessibilityStartServer`. That is private API, reached by selector and
+only in this mode; it writes no setting. In the tvOS 27.2 simulator with
+the system's application accessibility off, the menu listed 0 elements
+without it and 28 with it. A hosting view made before the runtime started
+lists nothing, which is why it starts before the first view.
+
+`press` finds the element (an identifier exactly; a label exactly, ignoring
+case, then as part of a label; buttons before plain text; `index` picks
+among several) and calls `accessibilityActivate()` on it, as VoiceOver
+does. A disabled element is refused. Focus does not move: the focus engine
+ignores a request for an item outside the focused environment, and
+`UIFocusSystem.requestFocusUpdate(to:)` on a menu button did nothing
+(simulator, 2026-11-07). Move focus with pyatv's arrows when a check needs
+it. The answer comes 1.5 s later, after the screen has settled: at 0.8 s
+focus had not yet reached Settings' first row. `key playpause` does what Play/Pause does with nothing
+over the page (opens the menu); `key menu` closes the topmost panel, all of
+it, not one level. Arrows and Select have no public way in; `press` or
+pyatv covers them.
 
 ## Crypto choice
 
@@ -137,6 +192,8 @@ on and the app is in front.
 | Floods | 8 connections, 4 WebSockets; 30 requests per address (3 a second refill); 240 messages per socket (120 a second refill); 8 KB headers, 16 KB messages; 10 s to send a request. |
 | A phone that should no longer have access | Forget Paired Phones makes a new secret and closes every socket with 4401; the panel then forgets its copy. |
 | A lost or shared phone | Same as above. The secret on the phone is in that origin's `localStorage`. |
+| Agent requests (`ui`, `press`, `key`) from a paired phone | Refused: they need a launch with `-WBAgentAccess YES` and a test secret, which only a Mac that can launch the app on the TV (a paired Xcode device) can give. The next normal launch ends it. |
+| Someone who learns an agent launch's secret | They can read every label on screen, private tabs included, and press any control, settings too. The secret is made per launch by `wb.mjs`, kept in a mode 0600 file outside the repo, never printed or logged; it travels to the TV as a launch argument over the paired device connection. |
 
 What the phone learns is in [`privacy.md`](privacy.md#phone-remote): never
 a private tab, never what a field holds.

@@ -43,6 +43,9 @@ public final class RemoteServer: @unchecked Sendable {
     private let deliver: @Sendable (@escaping @Sendable () -> Void) -> Void
     private let onCommand: @Sendable (RemoteCommand, Int) -> Void
     private let onEvent: @Sendable (Event) -> Void
+    /// Whether a test agent's requests (`AgentRequest`) are read; off unless the app was launched
+    /// for agent testing.
+    private let agentAccess: Bool
 
     // Queue only.
     private var pairing: RemotePairing
@@ -90,8 +93,9 @@ public final class RemoteServer: @unchecked Sendable {
     ///   - deliver: runs a block on the main thread (tests can run it elsewhere).
     ///   - onCommand: a phone's command and the id of its connection, on `deliver`'s thread.
     ///   - onEvent: what happened, on the server's queue.
+    ///   - agentAccess: read agent requests (`ui`, `press`, `key`); refused as unknown otherwise.
     public init(
-        pairing: RemotePairing, ports: [UInt16] = RemoteServer.defaultPorts,
+        pairing: RemotePairing, ports: [UInt16] = RemoteServer.defaultPorts, agentAccess: Bool = false,
         files: [PanelFile: [UInt8]] = RemoteServer.panelFiles(),
         allowedHosts: @escaping @Sendable (UInt16) -> Set<String> = RemoteServer.deviceHosts,
         deliver: @escaping @Sendable (@escaping @Sendable () -> Void) -> Void = {
@@ -107,6 +111,7 @@ public final class RemoteServer: @unchecked Sendable {
         self.deliver = deliver
         self.onCommand = onCommand
         self.onEvent = onEvent
+        self.agentAccess = agentAccess
     }
 
     /// The panel's files from this package's bundle.
@@ -397,7 +402,11 @@ public final class RemoteServer: @unchecked Sendable {
                 onEvent(.refused("message refused: \(failure)"))
             case .success(let object):
                 client.lastMessage = time
-                guard let command = RemoteCommand(object) else { return onEvent(.refused("unknown command")) }
+                guard let command = RemoteCommand(object, agentAccess: agentAccess) else {
+                    let isAgent = (object["t"] as? String).map(AgentRequest.kinds.contains) ?? false
+                    return onEvent(
+                        .refused(isAgent && !agentAccess ? "agent command without agent access" : "unknown command"))
+                }
                 if command != .keepAlive { enqueue(command, from: client.id) }
             }
         }

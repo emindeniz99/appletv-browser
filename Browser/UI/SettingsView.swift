@@ -59,14 +59,18 @@ struct SettingsView: View {
                 Section {
                     ChoiceRow(
                         "Search Engine", selection: $settings.searchEngine,
-                        choices: SearchEngine.allCases.map { ($0.name, $0) })
+                        choices: SearchEngine.allCases.map { ($0.name, $0) }
+                    )
+                    .accessibilityIdentifier("settings.searchEngine")
                     Toggle("Search Suggestions", isOn: $settings.searchSuggestions)
+                        .accessibilityIdentifier("settings.searchSuggestions")
                         .disabled(!settings.searchEngine.offersSuggestions)
                     TextField("Home Page (blank = Start Page)", text: $settings.homePage)
                         .textContentType(.URL)
                         .keyboardType(.URL)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
+                        .accessibilityIdentifier("settings.homePage")
                 } header: {
                     Text("Search")
                 } footer: {
@@ -82,13 +86,17 @@ struct SettingsView: View {
                 Section("Appearance") {
                     ChoiceRow(
                         "Accent Color", selection: $settings.accentTheme,
-                        choices: AccentTheme.allCases.map { ($0.localizedName, $0) }, color: { $0.color })
+                        choices: AccentTheme.allCases.map { ($0.localizedName, $0) }, color: { $0.color }
+                    )
+                    .accessibilityIdentifier("settings.accentColor")
                 }
 
                 Section("Browsing") {
                     ChoiceRow(
                         "Request Websites As", selection: $settings.userAgentMode,
-                        choices: UserAgentMode.allCases.map { ($0.localizedName, $0) })
+                        choices: UserAgentMode.allCases.map { ($0.localizedName, $0) }
+                    )
+                    .accessibilityIdentifier("settings.userAgent")
                     NavigationLink {
                         AdBlockingView(settings: settings, library: BlocklistLibrary.shared)
                     } label: {
@@ -98,7 +106,9 @@ struct SettingsView: View {
                             Text(adBlockingValue).foregroundStyle(.secondary)
                         }
                     }
+                    .accessibilityIdentifier("settings.adBlocking")
                     Toggle("Answer Cookie Banners", isOn: $settings.answerCookieBanners)
+                        .accessibilityIdentifier("settings.answerCookieBanners")
                     NavigationLink {
                         UserscriptsView(library: UserscriptLibrary.shared)
                     } label: {
@@ -108,6 +118,7 @@ struct SettingsView: View {
                             Text(userscriptsValue).foregroundStyle(.secondary)
                         }
                     }
+                    .accessibilityIdentifier("settings.userscripts")
                     NavigationLink {
                         ExtensionsView(library: ExtensionLibrary.shared)
                     } label: {
@@ -117,45 +128,69 @@ struct SettingsView: View {
                             Text(extensionsValue).foregroundStyle(.secondary)
                         }
                     }
+                    .accessibilityIdentifier("settings.extensions")
                     Toggle("Dark Pages", isOn: $settings.darkPages)
+                        .accessibilityIdentifier("settings.darkPages")
                     Toggle("Open Pop-ups in New Tabs", isOn: $settings.openPopupsInNewTab)
+                        .accessibilityIdentifier("settings.openPopupsInNewTab")
                     ChoiceRow(
                         "On Launch", selection: $settings.onLaunch,
-                        choices: OnLaunch.allCases.map { ($0.localizedName, $0) })
+                        choices: OnLaunch.allCases.map { ($0.localizedName, $0) }
+                    )
+                    .accessibilityIdentifier("settings.onLaunch")
                     ChoiceRow(
                         "Page Margins", selection: $settings.pageMargins,
-                        choices: PageMargins.allCases.map { ($0.localizedName, $0) })
+                        choices: PageMargins.allCases.map { ($0.localizedName, $0) }
+                    )
+                    .accessibilityIdentifier("settings.pageMargins")
                     ChoiceRow(
                         "Default Page Zoom", selection: $settings.defaultZoom,
-                        choices: zooms.map { (String(localized: "\(Int(($0 * 100).rounded()))%"), $0) })
+                        choices: zooms.map { (String(localized: "\(Int(($0 * 100).rounded()))%"), $0) }
+                    )
+                    .accessibilityIdentifier("settings.defaultZoom")
                     Toggle("Fit Narrow Pages to Width", isOn: $settings.fitNarrowPages)
+                        .accessibilityIdentifier("settings.fitNarrowPages")
                 }
 
                 Section("Siri Remote") {
                     ChoiceRow("Cursor Speed", selection: $settings.cursorSpeed, choices: speeds)
+                        .accessibilityIdentifier("settings.cursorSpeed")
                     ChoiceRow("Scroll Speed", selection: $settings.scrollSpeed, choices: speeds)
+                        .accessibilityIdentifier("settings.scrollSpeed")
                     ChoiceRow(
                         "Arrow Buttons", selection: $settings.arrowButtons,
-                        choices: ArrowButtons.allCases.map { ($0.localizedName, $0) })
+                        choices: ArrowButtons.allCases.map { ($0.localizedName, $0) }
+                    )
+                    .accessibilityIdentifier("settings.arrowButtons")
                     ChoiceRow(
                         "Touch Surface", selection: $settings.touchSurface,
-                        choices: TouchSurface.allCases.map { ($0.localizedName, $0) })
+                        choices: TouchSurface.allCases.map { ($0.localizedName, $0) }
+                    )
+                    .accessibilityIdentifier("settings.touchSurface")
                     Toggle("Scroll at Screen Edges", isOn: $settings.edgeScrolling)
+                        .accessibilityIdentifier("settings.edgeScrolling")
                     Toggle("Snap to Links", isOn: $settings.snapToLinks)
+                        .accessibilityIdentifier("settings.snapToLinks")
                     ChoiceRow(
                         "Switch Modes With", selection: $settings.modeSwitch,
-                        choices: ModeSwitch.allCases.map { ($0.localizedName, $0) })
+                        choices: ModeSwitch.allCases.map { ($0.localizedName, $0) }
+                    )
+                    .accessibilityIdentifier("settings.modeSwitch")
                     Button("Remote Controls Guide", action: onShowControls)
+                        .accessibilityIdentifier("settings.controlsGuide")
                 }
 
                 Section {
                     Toggle(
                         "Phone Remote",
-                        isOn: Binding(get: { settings.phoneRemote }, set: { PhoneRemote.shared.setOn($0) }))
+                        isOn: Binding(get: { settings.phoneRemote }, set: { PhoneRemote.shared.setOn($0) })
+                    )
+                    .accessibilityIdentifier("settings.phoneRemote")
                     Button("Forget Paired Phones") {
                         PhoneRemote.shared.forgetPairedPhones()
                         phoneStatus = String(localized: "Paired phones forgotten. Scan the new code to pair again.")
                     }
+                    .accessibilityIdentifier("settings.forgetPairedPhones")
                 } header: {
                     Text("Phone Remote")
                 } footer: {
@@ -176,12 +211,16 @@ struct SettingsView: View {
                             status = String(localized: "Website data cleared.")
                         }
                     }
+                    .accessibilityIdentifier("settings.clearWebsiteData")
                     Button("Clear History") {
                         onClearHistory()
                         status = String(localized: "History cleared.")
                     }
+                    .accessibilityIdentifier("settings.clearHistory")
                     Toggle("Clear History On Exit", isOn: $settings.clearHistoryOnExit)
+                        .accessibilityIdentifier("settings.clearHistoryOnExit")
                     Button("Reset Everything", role: .destructive) { confirmClearAll = true }
+                        .accessibilityIdentifier("settings.resetEverything")
                 } header: {
                     Text("Privacy")
                 } footer: {
@@ -209,6 +248,7 @@ struct SettingsView: View {
                             logBytes = await Diagnostics.size()
                         }
                     }
+                    .accessibilityIdentifier("settings.clearLog")
                 } header: {
                     Text("About")
                 } footer: {
