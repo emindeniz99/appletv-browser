@@ -138,11 +138,22 @@ Updates shows the sheet for the new one.
 | Where the native player stopped in each video of normal tabs, the newest 500, with the page's address and title and the video's length (the start page's Continue Watching row) | the store in `Caches/Store` | Clear History, Reset Everything and Clear History On Exit; watching a video to the end |
 | What the page's audio and video are doing (play state, time, rate, per element) | memory, per tab | the next page in that tab, closing the tab. Never written to disk or the log |
 | The stream addresses the page loaded (`.m3u8`, `.mpd`, `.mp4`, `.m4v`, `.mov` from `fetch` and `XMLHttpRequest`, and the `src` of `<video>` elements), with the kind, the host of the frame that loaded them (as WebKit reports it) and the time, the newest 50 per tab | memory, per tab | the next page in that tab (a committed navigation), closing the tab, quitting the app. Never written to disk or the log, private tabs included |
+| Each subframe's place in the page's frame tree (its index in each parent, `1.0`) with WebKit's handle for that frame, so a click can go into a frame from another origin | memory, per tab | the next page in that tab, closing the tab. Never written to disk or the log |
 | Installed userscripts and extensions, and the switches for the built-in ones | records in `UserDefaults`, code in `Library/Caches/AddOns` ([`storage.md`](storage.md#userscripts-and-extensions)) | deleting the script or extension in Settings; tvOS may empty Caches (the script or extension then asks to be installed again) |
 | What userscripts and extensions stored | the store in `Caches/Store`, 256 KB each at most | deleting the script or extension; tvOS may empty Caches |
 | Per-site CSS and hidden elements (site and selector) | `UserDefaults`, at most 3 KB | deleting the rule in Settings > Userscripts |
 | Recently Closed (normal tabs only) | memory, for this session | Clear History, Reset Everything, Clear History On Exit, quitting the app |
 | Top Shelf tiles | the app group folder (unused until Top Shelf has an App ID) | removing the favourite |
+
+The frame probe (`-WBFrameProbe YES`, a developer launch argument; nothing
+in the app turns it on) adds lines to the same log for every frame of a
+page: the frame's host, the origin (scheme and host) of the frames, media,
+scripts and requests it loads, error messages and the clicks its player
+receives. Addresses leave the page as scheme and host, and the app cuts any
+address left in a message (an error's text) to the same before writing it,
+so the paths and query strings where players keep their tokens never reach
+the log. At most 400 lines per page. A private tab gets no probe unless
+`-WBTestPrivate` is given too ([`testing.md`](testing.md#diagnosing-a-site)).
 
 Settings > Privacy > Clear History On Exit (off by default) clears the
 history, the video positions behind Continue Watching and Recently Closed

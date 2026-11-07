@@ -1292,8 +1292,7 @@ final class BrowserViewController: UIViewController {
                 ? 1 : clickCounter.register(at: CACurrentMediaTime(), point: cursor.hotspot))
         isClickInFlight = true
         Task {
-            let json = await tab.evaluateIsolated(
-                PageScripts.click(x: Double(point.x), y: Double(point.y), detail: detail))
+            let json = await tab.click(x: Double(point.x), y: Double(point.y), detail: detail)
             isClickInFlight = false
             pointerFreeze.release()
             guard tab === currentTab, presentedViewController == nil else { return }

@@ -63,6 +63,59 @@ extension PageFunctions {
         }
         """
 
+    /// `function(window) -> string`: where `window` sits in the frame tree, as the index of each
+    /// frame in its parent's `frames` from the top down, joined with dots: '' for the top frame,
+    /// '2' for its third frame, '2.0' for that frame's first. A frame and the frame holding it
+    /// compute the same path even across origins (`parent.length`, `parent[i]` and window
+    /// identity are open to other origins), so it names a frame from another origin to the
+    /// browser, which then finds that frame's `WKFrameInfo` (`FrameClickTarget`). An index the
+    /// walk cannot find is -1.
+    public static let framePath = """
+        function(w) {
+          var parts = [];
+          for (var depth = 0; depth < 16 && w && w !== w.top; depth++) {
+            var p = w.parent, i = -1;
+            try { for (var k = 0; k < p.length; k++) { if (p[k] === w) { i = k; break; } } } catch (err) {}
+            parts.unshift(i);
+            w = p;
+          }
+          return parts.join('.');
+        }
+        """
+
+    /// `function(framePath, frame, x, y) -> {path, x, y, w, h} | null`: a click at viewport point
+    /// (x, y) of the document holding frame element `frame`, whose document `deepElement` could not
+    /// enter (another origin), as a target for that frame: its path (`framePath`), the point
+    /// relative to the frame's content box and that box's size, both in the holder's viewport
+    /// units. The frame scales them by its own `innerWidth` over `w` (the browser's page zoom
+    /// makes the holder's boxes larger than the frame's own pixels; `deepElement` divides the
+    /// same way). Border and padding scale by the frame element's box width over its
+    /// `offsetWidth`. Null when the point is on the border or padding, or the frame has no
+    /// window or index, so the click stays on the frame element as before.
+    public static let framePoint = """
+        function(framePath, el, x, y) {
+          var win = el.contentWindow, view = el.ownerDocument && el.ownerDocument.defaultView;
+          if (!win || !view) { return null; }
+          var index = -1;
+          try { for (var k = 0; k < view.length; k++) { if (view[k] === win) { index = k; break; } } } catch (err) {}
+          if (index < 0) { return null; }
+          var r = el.getBoundingClientRect(), bl = 0, bt = 0, bw = 0, bh = 0;
+          try {
+            var st = view.getComputedStyle(el);
+            bl = (parseFloat(st.borderLeftWidth) || 0) + (parseFloat(st.paddingLeft) || 0);
+            bt = (parseFloat(st.borderTopWidth) || 0) + (parseFloat(st.paddingTop) || 0);
+            bw = bl + (parseFloat(st.borderRightWidth) || 0) + (parseFloat(st.paddingRight) || 0);
+            bh = bt + (parseFloat(st.borderBottomWidth) || 0) + (parseFloat(st.paddingBottom) || 0);
+          } catch (err) {}
+          var z = el.offsetWidth > 0 && r.width > 0 ? r.width / el.offsetWidth : 1;
+          if (!(z > 0.05 && z < 20)) { z = 1; }
+          var left = r.left + bl * z, top = r.top + bt * z, w = r.width - bw * z, h = r.height - bh * z;
+          if (!(w > 0 && h > 0) || x < left || y < top || x >= left + w || y >= top + h) { return null; }
+          var base = framePath(view);
+          return {path: (base ? base + '.' : '') + index, x: x - left, y: y - top, w: w, h: h};
+        }
+        """
+
     /// `function(deepElement, document, x, y, r, selector) -> [{l, t, r, b}]`: the boxes, in the
     /// main viewport's coordinates, of the clickable elements (`selector`) seen around viewport
     /// point (x, y): at the point itself and at 8 directions at `r / 2` and `r`. Sampling with

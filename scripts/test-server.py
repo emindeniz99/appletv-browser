@@ -154,10 +154,19 @@ def frames(handler, query):
     # A same-origin frame with a text field and a button, and a web component whose button sits
     # in an open shadow root. Each reports to the server log (/beacon), so a check needs no
     # screenshot. The frame sits away from the page's corner, so its offset matters.
+    # ?cross=1 loads the frame from the server's other name (another origin), ?cross=2 also nests
+    # a frame from the first name inside it: clicks then reach them only through the browser's
+    # frame routing, and the button reports where the click landed and whether it was trusted.
+    cross = query.get("cross", ["0"])[0]
+    port = handler.server.server_port
+    if cross in ("1", "2"):
+        inner = f"//{other_host(handler)}:{port}/frame-inner?nest={1 if cross == '2' else 0}&back={html.escape(handler.headers.get('Host') or '')}"
+    else:
+        inner = "/frame-inner"
     return page(
         "Frames and shadow roots",
-        '<iframe src="/frame-inner" style="margin-left:300px; width:900px; height:300px; border:6px solid #888; '
-        'padding:10px"></iframe>'
+        f'<iframe src="{inner}" style="margin-left:300px; width:900px; height:{560 if cross == "2" else 300}px; '
+        'border:6px solid #888; padding:10px"></iframe>'
         "<p><shadow-button></shadow-button></p>"
         "<script>customElements.define('shadow-button', class extends HTMLElement { constructor() { super();"
         "var root = this.attachShadow({mode: 'open'}); var b = document.createElement('button');"
@@ -165,17 +174,30 @@ def frames(handler, query):
         "b.onclick = function() { fetch('/beacon?shadow=click'); b.textContent = 'Shadow button clicked'; };"
         "root.appendChild(b); } });</script>"
         "<p>Expect: the field in the frame opens the keyboard and its text reaches the log "
-        "(<code>frame=input</code>); both buttons report a click.</p>",
+        "(<code>frame=input</code>); both buttons report a click. With <code>?cross=1</code> the "
+        "frame's button reports <code>frame=click</code> with its origin; its field gets focus but "
+        "no keyboard.</p>",
     )
 
 
 @route("/frame-inner")
 def frame_inner(handler, query):
+    # ?nest=1 adds a frame from the name in ?back (the page's own origin), one level further down.
+    nest = ""
+    back = query.get("back", [""])[0]
+    if query.get("nest", ["0"])[0] == "1" and re.fullmatch(r"[A-Za-z0-9.\-]+(:\d+)?", back):
+        nest = (
+            f'<br><iframe src="//{back}/frame-inner" style="width:700px; height:220px; border:4px solid #4a90e2; '
+            'margin-left:60px"></iframe>'
+        )
     return (
         "<!doctype html><html><head><meta charset=utf-8><style>body{font:28px sans-serif;margin:20px}"
         "input,button{font-size:28px;margin:8px}</style></head><body>"
-        "<input id=f placeholder='Field in a frame'> <button id=b>Button in a frame</button>"
-        "<script>document.getElementById('b').onclick = function() { fetch('/beacon?frame=click'); };"
+        "<input id=f placeholder='Field in a frame'> <button id=b>Button in a frame</button>" + nest +
+        "<script>document.getElementById('b').onclick = function(e) { fetch('/beacon?frame=click&origin=' + "
+        "encodeURIComponent(location.host) + '&trusted=' + e.isTrusted + '&x=' + Math.round(e.clientX) + "
+        "'&y=' + Math.round(e.clientY)); this.textContent = 'Clicked ' + Math.round(e.clientX) + ',' + "
+        "Math.round(e.clientY); };"
         "document.getElementById('f').addEventListener('change', function(e) {"
         "fetch('/beacon?frame=input&v=' + encodeURIComponent(e.target.value)); });</script></body></html>"
     )

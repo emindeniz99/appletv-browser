@@ -204,6 +204,7 @@ final class BrowserWebView: UIView {
         addSubview(engineView)
 
         engine.customUserAgent = userAgent
+        if TestMode.inspectable { engine.setInspectable?(true) }
         applyContentBlocker()
         NotificationCenter.default.addObserver(
             self, selector: #selector(applyContentBlocker), name: .contentBlockerDidChange, object: nil)

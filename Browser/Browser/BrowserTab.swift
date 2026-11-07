@@ -100,6 +100,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// The media addresses the current page loaded, the native player's fallback for a video
     /// without an address of its own. In memory only, cleared on every new document.
     @ObservationIgnored private(set) var streams = StreamCapture()
+    /// The current page's subframes by their path in the frame tree, as each last reported it
+    /// (`PageScripts.frameRegistry`): where a click into a frame from another origin runs.
+    @ObservationIgnored private var frameTargets: [String: WebKitFrameInfo] = [:]
+    /// How many frame probe lines this page may still write (`-WBFrameProbe`).
+    @ObservationIgnored private var probeBudget = FrameProbe.Budget()
     /// When a crashed page was last reloaded by itself.
     @ObservationIgnored private var lastAutoReload: Date?
     /// HTTPS first: the http address to try when the https load of a host typed without a scheme
@@ -171,7 +176,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             let view = BrowserWebView(
                 userAgent: userAgent(for: pendingURL ?? url), mainFrameScript: PageScripts.bootstrap,
                 allFramesScript: PageScripts.videoBridge, messageName: PageScripts.bridgeName,
-                videoMessageName: PageScripts.videoBridgeName, clientScripts: Self.clientScripts, isPrivate: isPrivate)
+                videoMessageName: PageScripts.videoBridgeName, clientScripts: clientScripts, isPrivate: isPrivate)
         else {
             let message =
                 isPrivate
@@ -219,17 +224,27 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         return true
     }
 
-    /// The scripts every page gets in WebKit's client world: the stream capture, and the cookie
-    /// banner script when the app has it.
+    /// The scripts every page gets in WebKit's client world: the stream capture, the media state,
+    /// the frame registry, and the cookie banner script when the app has it.
     private static let clientScripts: [BrowserWebView.ClientScript] =
         [
             BrowserWebView.ClientScript(source: PageScripts.streamCapture, messageName: PageScripts.streamBridgeName),
             BrowserWebView.ClientScript(source: PageScripts.mediaState, messageName: PageScripts.mediaBridgeName),
+            BrowserWebView.ClientScript(source: PageScripts.frameRegistry, messageName: PageScripts.frameBridgeName),
         ]
         + (CookieBanners.script.map {
             [BrowserWebView.ClientScript(source: $0, messageName: CookieBanners.messageName)]
         }
             ?? [])
+
+    /// The client scripts this tab's pages get: the shared ones, and the frame probe when testing
+    /// asked for it (`-WBFrameProbe`), never in a private tab unless `-WBTestPrivate` says so.
+    private var clientScripts: [BrowserWebView.ClientScript] {
+        guard TestMode.frameProbe, !isPrivate || TestMode.privateTabs else { return Self.clientScripts }
+        return Self.clientScripts + [
+            BrowserWebView.ClientScript(source: FrameProbe.script, messageName: FrameProbe.messageName)
+        ]
+    }
 
     /// The agent to send to `url`: This Site's choice, else the one chosen in Settings, or a
     /// mobile one on sites whose desktop page cannot play video here
@@ -423,6 +438,38 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Runs `script` in the client world without waiting for its result.
     func runIsolated(_ script: String) {
         Task { await evaluateIsolated(script) }
+    }
+
+    /// Runs the click at the point under the pointer and, while it lands on a frame from another
+    /// origin, runs it again in that frame (`PageScripts.frameClick`), up to
+    /// `FrameClickTarget.maxDepth` frames deep. Returns the last click script's answer.
+    func click(x: Double, y: Double, detail: Int) async -> String? {
+        var result = await evaluateIsolated(PageScripts.click(x: x, y: y, detail: detail))
+        var depth = 0
+        while let target = FrameClickTarget(clickResult: result), depth < FrameClickTarget.maxDepth {
+            depth += 1
+            guard let answer = await clickInFrame(target, detail: detail) else {
+                Diagnostics.log(.input, "A click on a frame from another origin found no frame at \(target.path)")
+                return nil
+            }
+            result = answer
+        }
+        return result
+    }
+
+    /// Runs `PageScripts.frameClick` in the frame at `target.path`: the frame that last reported
+    /// that path first, then the others, since a frame added or removed beside it shifts the
+    /// indexes; each checks its own path before it clicks. Nil when no frame took it.
+    private func clickInFrame(_ target: FrameClickTarget, detail: Int) async -> String? {
+        guard let webView else { return nil }
+        let script = PageScripts.frameClick(target, detail: detail)
+        var candidates = frameTargets.filter { $0.key != target.path }.map(\.value)
+        if let reported = frameTargets[target.path] { candidates.insert(reported, at: 0) }
+        for frame in candidates.prefix(16) {
+            let answer = await webView.evaluateIsolated(script, in: frame)
+            if answer != nil, !FrameClickTarget.isWrongFrame(answer) { return answer }
+        }
+        return nil
     }
 
     func captureSnapshot() {
@@ -915,6 +962,21 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                 frameURL: frame.isMainFrame ? nil : frame.documentURL, at: Date())
         case CookieBanners.messageName:
             CookieBanners.handle(body, from: frame, in: webView, page: webView.url ?? url)
+        case PageScripts.frameBridgeName:
+            guard !frame.isMainFrame, let body = body as? [String: Any], let path = body["path"] as? String,
+                FrameClickTarget.isPath(path)
+            else { return }
+            frameTargets[path] = frame
+        case FrameProbe.messageName:
+            guard
+                let line = FrameProbe.line(
+                    message: body, frameHost: frame.securityOrigin.host, isMainFrame: frame.isMainFrame)
+            else { return }
+            switch probeBudget.admit() {
+            case .write: Diagnostics.log(.navigation, line)
+            case .notice(let notice): Diagnostics.log(.navigation, notice)
+            case .drop: break
+            }
         case PageScripts.mediaBridgeName:
             guard let report = PageMediaReport(body: body) else { return }
             if report.event == "unload" {
@@ -968,6 +1030,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         mediaFrames = [:]
         delegate?.tabMediaDidChange(self)
         streams.clear()
+        probeBudget.reset()
+        frameTargets = [:]
     }
 
     /// The video script's full-screen request, honoured only right after the user clicked
