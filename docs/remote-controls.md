@@ -17,17 +17,18 @@ File names in the cells are short:
 | Comp | `Browser/UI/Components.swift` (`PanelContainer`) |
 | Set | `Browser/UI/SettingsView.swift` |
 | Search | `Browser/UI/AddressSearchView.swift` |
+| Site | `Browser/UI/SiteSettingsView.swift` |
 | Prompt | `Browser/UI/PageEntryViewController.swift` |
 | Phone | `Browser/Remote/PhoneRemote.swift` |
 
 ## Contexts
 
 - **Page**: a web page with nothing over it, in Cursor, Scroll or Drag mode.
-  `BrowserViewController` takes the presses (`pressesBegan`, BVC:835) and
+  `BrowserViewController` takes the presses (`pressesBegan`, BVC:837) and
   three press recognizers: Select tap, Select hold (0.55 s, BVC:167) or
   Select double (Settings > Switch Modes With), Play/Pause tap and
   Play/Pause hold (0.6 s, BVC:187). Hide an Element's picker takes Back and
-  Up/Down first (BVC:874).
+  Up/Down first (BVC:876).
 - **Menu**: the Play/Pause menu (`BrowserMenuView`).
 - **Start page**: SwiftUI over the page; the browser's Play/Pause
   recognizers still see its presses, the Select ones are off.
@@ -50,21 +51,21 @@ outside a page are worked out from the single press, not watched.
 
 | Input | Page: Cursor | Page: Scroll | Page: Drag | Menu | Start page | Tabs grid | Panels | Search | Native player | In-page full screen |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **Select press** | Click at the pointer; reloads a stopped page; hides the picked element while picking (BVC:736) | Back to Cursor mode (BVC:736) | Drop (BVC:736) | Activates the focused button | Activates the focused item | Opens the tab | Activates the row; a Settings choice opens its list | System keyboard key or result row | AVKit | As Cursor |
-| **Select double** | Click & Hold (default): two clicks, the second with `detail` 2 and a `dblclick` (BVC:1296). Double Click: Scroll mode (BVC:768) | Click & Hold: Cursor, then a click. Double Click: grabs what is under the pointer (BVC:768) | Click & Hold: drop, then a click. Double Click: drop (BVC:768) | Two activations | Two activations | Two activations | Two activations | Two keys | AVKit | As Cursor |
-| **Select hold** | Click & Hold: grab a draggable thing, else Scroll mode (BVC:756). Double Click: free | Click & Hold: Cursor mode (BVC:756). Double Click: free | Click & Hold: drop (BVC:756). Double Click: free | Free | Continue Watching card: Remove (CW:34); elsewhere free | Card: Close Tab (Lib:70) | Bookmarks: Start Page and remove (Lib:238); History: Delete (Lib:309); others free | System keyboard (unverified) | AVKit | As Cursor |
-| **Back press** | Go back, else close the tab when there are others, else the start page (BVC:888); stops the picker (BVC:876). Acts when the button goes down | Cursor mode (BVC:888) | Drop (BVC:888) | Closes the menu (Menu:88) | Back to the tab's page if it has one, else tvOS leaves the app (BVC:888) | Closes it (Comp:283) | Closes it (Comp:283, Set:40) | Results to keyboard, else closes (Search:82); the prompt closes (Prompt:94) | AVKit: hides the controls, then closes the player | Puts the video back in the page (BVC:888) |
+| **Select press** | Click at the pointer; reloads a stopped page; hides the picked element while picking (BVC:738) | Back to Cursor mode (BVC:738) | Drop (BVC:738) | Activates the focused button | Activates the focused item | Opens the tab | Activates the row; a Settings choice opens its list | System keyboard key or result row | AVKit | As Cursor |
+| **Select double** | Click & Hold (default): two clicks, the second with `detail` 2 and a `dblclick` (BVC:1298). Double Click: Scroll mode (BVC:770) | Click & Hold: Cursor, then a click. Double Click: grabs what is under the pointer (BVC:770) | Click & Hold: drop, then a click. Double Click: drop (BVC:770) | Two activations | Two activations | Two activations | Two activations | Two keys | AVKit | As Cursor |
+| **Select hold** | Click & Hold: grab a draggable thing, else Scroll mode (BVC:758). Double Click: free | Click & Hold: Cursor mode (BVC:758). Double Click: free | Click & Hold: drop (BVC:758). Double Click: free | Free | Continue Watching card: Remove (CW:34); elsewhere free | Card: Close Tab (Lib:70) | Bookmarks: Start Page and remove (Lib:238); History: Delete (Lib:309); Website Settings: Remove (Site:418); others free | System keyboard (unverified) | AVKit | As Cursor |
+| **Back press** | Go back, else close the tab when there are others, else the start page (BVC:890); stops the picker (BVC:878). Acts when the button goes down | Cursor mode (BVC:890) | Drop (BVC:890) | Closes the menu (Menu:88) | Back to the tab's page if it has one, else tvOS leaves the app (BVC:890) | Closes it (Comp:283) | Closes it (Comp:283, Set:40) | Results to keyboard, else closes (Search:82); the prompt closes (Prompt:94) | AVKit: hides the controls, then closes the player | Puts the video back in the page (BVC:890) |
 | **Back double** | Two Backs: each acts at once | Two Backs | Two Backs | Closes the menu, then Back on the page | Two Backs | Closes, then Back underneath | Closes, then Back underneath | Two Backs | AVKit | Two Backs |
 | **Back hold** | System: goes to the Home Screen ([Apple](https://support.apple.com/102337)); the press-down Back runs first | System | System | System | System | System | System | System | System | System |
-| **Play/Pause press** | Menu, 0.25 s after the press comes up (BVC:789) | Menu (BVC:789) | Menu; drops the grab (BVC:781) | Closes the menu (Menu:89) | Menu at once (BVC:789). Continue Watching card: removes it (CW:33); whether the menu also opens is unverified | Closes the focused card (Lib:69) | Free | Free (unverified what the system keyboard does) | AVKit: play or pause | Menu |
-| **Play/Pause double** | Touch Surface: Move Pointer or Clicks Only, with a toast (BVC:789, BVC:817) | Same | Same | Closes the menu, then opens it again | Menu, then closes it | Closes two cards | Free | Free | AVKit | Same as Cursor |
-| **Play/Pause hold** | Plays the video under the pointer in the native player (BVC:823) | Plays the page's main video (BVC:823) | Drops, then as Cursor (BVC:823) | Unverified (SwiftUI's command) | Free (BVC:823 skips the start page) | Unverified | Free | Free | AVKit | As Cursor |
-| **Arrow press** | Move Pointer (default): 18-point step (BVC:920). Scroll Page: jumps the page | Jumps the page: 0.6 screen up or down, half a screen sideways (BVC:920) | Moves the grab one step | Moves focus | Moves focus | Moves focus | Moves focus; Left and Right step a Settings choice (Set:261) | Moves on the keyboard | AVKit: Left and Right skip back or ahead | As Cursor |
-| **Arrow hold** | Glides from 0.25 s, faster, and scrolls at the edges (BVC:958, BVC:1177) | One jump; the hold adds nothing | Glides the grab | Focus repeats (system) | Focus repeats | Focus repeats | Focus repeats | Focus repeats | AVKit: rewind or fast-forward | As Cursor |
-| **Touch swipe** | Move Pointer: moves it (BVC:1025). Clicks Only: nothing | Scrolls, with inertia (BVC:1025) | Move Pointer: drags. Clicks Only: nothing | Moves focus (system) | Moves focus | Up on a card closes it (Lib:86); else focus | Moves focus | Moves on the keyboard | AVKit: scrub | As Cursor |
+| **Play/Pause press** | Menu, 0.25 s after the press comes up (BVC:791) | Menu (BVC:791) | Menu; drops the grab (BVC:783) | Closes the menu (Menu:89) | Menu at once (BVC:791). Continue Watching card: removes it (CW:33); whether the menu also opens is unverified | Closes the focused card (Lib:69) | Free | Free (unverified what the system keyboard does) | AVKit: play or pause | Menu |
+| **Play/Pause double** | Touch Surface: Move Pointer or Clicks Only, with a toast (BVC:791, BVC:819) | Same | Same | Closes the menu, then opens it again | Menu, then closes it | Closes two cards | Free | Free | AVKit | Same as Cursor |
+| **Play/Pause hold** | Plays the video under the pointer in the native player (BVC:825) | Plays the page's main video (BVC:825) | Drops, then as Cursor (BVC:825) | Unverified (SwiftUI's command) | Free (BVC:825 skips the start page) | Unverified | Free | Free | AVKit | As Cursor |
+| **Arrow press** | Move Pointer (default): 18-point step (BVC:922). Scroll Page: jumps the page | Jumps the page: 0.6 screen up or down, half a screen sideways (BVC:922) | Moves the grab one step | Moves focus | Moves focus | Moves focus | Moves focus; Left and Right step a choice in Settings (Set:271) and This Site (Site:91) | Moves on the keyboard | AVKit: Left and Right skip back or ahead | As Cursor |
+| **Arrow hold** | Glides from 0.25 s, faster, and scrolls at the edges (BVC:960, BVC:1179) | One jump; the hold adds nothing | Glides the grab | Focus repeats (system) | Focus repeats | Focus repeats | Focus repeats | Focus repeats | AVKit: rewind or fast-forward | As Cursor |
+| **Touch swipe** | Move Pointer: moves it (BVC:1027). Clicks Only: nothing | Scrolls, with inertia (BVC:1027) | Move Pointer: drags. Clicks Only: nothing | Moves focus (system) | Moves focus | Up on a card closes it (Lib:86); else focus | Moves focus | Moves on the keyboard | AVKit: scrub | As Cursor |
 | **Touch click** | The clickpad's press is Select: see Select press | | | | | | | | | |
 | **Touch tap, no click** | Nothing: 8 touch points of travel before a move | Nothing | Nothing | System | System | System | System | System | AVKit | Nothing |
-| **Touch rest** | At a screen edge, with Move Pointer, keeps the page scrolling (BVC:1177) | Nothing | As Cursor | System | System | System | System | System | AVKit | As Cursor |
+| **Touch rest** | At a screen edge, with Move Pointer, keeps the page scrolling (BVC:1179) | Nothing | As Cursor | System | System | System | System | System | AVKit | As Cursor |
 | **Siri / mic button** | System: hold for Siri | System | System | System | System | System | System | System: hold to dictate into the field | System: Siri | System |
 | **TV button** | System: TV app or Home; hold for Control Center; double for the App Switcher ([Apple](https://support.apple.com/102337)) | System | System | System | System | System | System | System | System | System |
 | **Volume, Mute, Power** | System | System | System | System | System | System | System | System | System | System |
@@ -91,7 +92,7 @@ row 16); then neither the menu nor the double press happens.
 - **Keyboard** (Bluetooth): ⌘L search, ⌘T new tab, ⌘W close tab, ⌘R
   reload, ⌘[ and ⌘] back and forward, ⌘F Find on Page (KB:25), only with
   nothing over the page. Arrows act like the clickpad's; Page Up and Page
-  Down jump the page (BVC:920). The `tvRemoteOneTwoThree` and
+  Down jump the page (BVC:922). The `tvRemoteOneTwoThree` and
   `tvRemoteFourColors` buttons of other remotes are free.
 - **Phone remote**: pointer moves, scrolls, clicks and double clicks, an
   address to open, text to type, tabs, favourites, and play, pause, skip and
@@ -150,7 +151,7 @@ opening Settings. Two places were weighed:
   Play/Pause on a page waits `DoublePress.window` (0.25 s) after the button
   comes up before the menu opens. On the start page there is no pointer, so
   the menu opens at once there. A held Play/Pause still plays the video: a
-  hold resets the double press (BVC:823), and `FocusTransitions`'
+  hold resets the double press (BVC:825), and `FocusTransitions`'
   `testNativePlayer` still passes.
 
 The window counts from the first press coming up to the second going
