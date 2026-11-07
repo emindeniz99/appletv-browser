@@ -41,15 +41,17 @@ import Testing
         ] }
         """.utf8)
 
-    @Test("Without catalogs the nine defaults are there, on, at the owner's addresses")
+    @Test("Without catalogs the eleven defaults are there, on, at the owner's addresses")
     func defaultsAlone() {
         let lists = BlocklistCatalog.lists(uBlock: nil, adGuard: Data("not json".utf8))
-        #expect(lists.count == 9)
+        #expect(lists.count == 11)
         #expect(lists.allSatisfy { $0.isDefault })
         let easyList = lists.first { $0.id == "easylist" }
         #expect(easyList?.url.absoluteString == "https://easylist.to/easylist/easylist.txt")
         #expect(lists.first { $0.id == "plowe-0" }?.url.query?.contains("hostformat=adblockplus") == true)
         #expect(lists.filter(\.isExceptionList).map(\.id) == ["ublock-unbreak"])
+        // The DNS filter's hosts go in a group of their own, pruned against the others.
+        #expect(lists.filter { $0.group == HostPruning.group }.map(\.id) == ["adguard-15"])
     }
 
     @Test("Each list appears once: AdGuard's Safari build beats uBlock's copy, the defaults beat both")

@@ -12,22 +12,27 @@ import Testing
             isExceptionList: exceptions)
     }
 
-    @Test("The default lists make the owner's three groups, each carrying uBlock's Unbreak exceptions")
+    @Test("The default lists make the owner's four groups, each carrying uBlock's Unbreak exceptions")
     func defaultGroups() {
         let counts: [String: Int] = [
             "ublock-filters": 3_000, "ublock-quick-fixes": 200, "ublock-unbreak": 1_400, "easylist": 60_000,
             "adguard-13": 3_800, "easyprivacy": 56_000, "ublock-privacy": 1_000, "plowe-0": 3_600,
-            "ublock-badware": 4_800,
+            "ublock-badware": 4_800, "adguard-11": 5_000, "adguard-15": 116_000,
         ]
         let groups = BlocklistGrouping.groups(
             for: BlocklistCatalog.defaults.map { ($0, counts[$0.id] ?? 0) })
-        #expect(groups.map(\.name) == ["ads", "privacy", "badware"])
+        #expect(groups.map(\.name) == ["ads", "privacy", "badware", "hosts"])
         #expect(
-            groups[0].listIDs == ["ublock-filters", "ublock-quick-fixes", "easylist", "adguard-13", "ublock-unbreak"])
+            groups[0].listIDs == [
+                "ublock-filters", "ublock-quick-fixes", "easylist", "adguard-13", "adguard-11", "ublock-unbreak",
+            ])
         #expect(groups[1].listIDs == ["easyprivacy", "ublock-privacy", "plowe-0", "ublock-unbreak"])
         #expect(groups[2].listIDs == ["ublock-badware", "ublock-unbreak"])
+        // The DNS filter, pruned to fit, after the groups it is pruned against.
+        #expect(groups[3].listIDs == ["adguard-15", "ublock-unbreak"])
+        #expect(!groups[3].isOverLimit)
         #expect(groups.allSatisfy { $0.listIDs.last == "ublock-unbreak" })
-        #expect(groups[0].estimatedRules == 3_000 + 200 + 60_000 + 3_800 + 1_400)
+        #expect(groups[0].estimatedRules == 3_000 + 200 + 60_000 + 3_800 + 5_000 + 1_400)
     }
 
     @Test("A group that would pass the limit goes on in a second list, and the exceptions come along to both")
