@@ -181,9 +181,8 @@ final class LibraryStore {
         saveWorkItem?.cancel()
         saveWorkItem = nil
         let encoder = JSONEncoder()
-        // New bookmarks stop at their share; this only trims a list an older build let grow.
-        let keptBookmarks = DefaultsBudget.trimmed(bookmarks, to: DefaultsBudget.bookmarks)
-        if keptBookmarks.count != bookmarks.count { bookmarks = keptBookmarks }
+        // Bookmarks are written whole: a new one is refused at the budget (`toggleBookmark`),
+        // and none the user saved is ever dropped, even from a list an older build let grow.
         if let data = try? encoder.encode(bookmarks) { defaults.set(data, forKey: Keys.bookmarks) }
         // History keeps to its share of the defaults budget: the oldest visits go first.
         let trimmed = DefaultsBudget.trimmed(history, to: DefaultsBudget.history)

@@ -91,7 +91,8 @@ as the app encodes them. The app trims history to its share on every save,
 dropping the oldest visits first, and saves only the tabs that fit. A tab
 whose URL alone runs past 4 KB is not restored. Bookmarks get 128 KB (500
 of them, none over 2 KB): past that a new favourite is refused with a
-toast, and nothing the user saved is dropped. Per-site zoom gets 16 KB
+toast, and nothing the user saved is dropped, not even from a list an
+older build let grow past the share. Per-site zoom gets 16 KB
 (200 sites), kept most recently set first, so a new site pushes out the
 one zoomed longest ago. That leaves about 150 KB for the settings
 themselves.
