@@ -7,6 +7,15 @@ entry with the commit that fixed it. Planned features live in
 
 ## Open
 
+### The phone remote's field prompt and typing fail in the e2e test (2026-11-07)
+
+`scripts/remote/e2e.mjs` fails two checks on main as well as on agent J's
+branch (simulator, 24 of 26 on an unmodified main build): "clicking a
+field announces a prompt" and "text typed on the phone fills the field".
+So typing into a page's text field from the phone remote's panel may be
+broken. Not traced yet: find the commit that broke it (the checks passed
+when the phone remote was merged), then fix it.
+
 ### kur.doviz.com's page process ends every minute or two (2026-11-07)
 
 The diagnostics log shows `Web content process ended on
