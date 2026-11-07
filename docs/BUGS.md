@@ -7,6 +7,35 @@ entry with the commit that fixed it. Planned features live in
 
 ## Open
 
+### The search screen threw an exception as it opened (2026-11-07)
+
+Found in the TV's crash reports by `scripts/device/crashes.sh`, not seen by
+the owner: at 19:20:52 the app stopped with an `NSException` raised in
+`-[UISearchController initWithSearchResultsController:]`, called from
+`AddressSearchController.init` when the menu's Search ran `presentSearch()`.
+The accessibility runtime was on, so it was an agent's run (agent access or
+the phone's screen list). The report holds no exception message. In the
+tvOS 27.2 simulator's UIKit (24K150; the TV runs 24K122) the method's only
+raise is for a nil results controller, and `AddressSearchController` always
+passes a new `UIHostingController`. The build's commit is unknown (binary
+`c4915d74`, launched 19:17); `install.sh` now records every build's UUID so
+the next report names its commit. Open: try the menu's Search with agent
+access on in the simulator, several times and right after another panel
+closes.
+
+### WebKit stopped the app while updating Now Playing (2026-11-06)
+
+Found in the TV's crash reports: at 22:27:36 on 11-06 a WebCore assertion in
+`Style::Resolver::~Resolver` stopped the app. The stack runs from WebKit's
+own Now Playing timer (`MediaSessionManagerCocoa::updateNowPlayingInfo`)
+through `HTMLMediaElement::isNowPlayingEligible` into `Page::~Page`: a page
+was destroyed while its media session was still being listed, so the last
+reference to it went inside that loop. That points at a web view released
+while its page still had media. Not reproduced. Open: close a tab, or let
+a page process end, while its video or audio plays, and read the crash
+reports afterwards; if it repeats, pause the page's media before the web
+view goes.
+
 ### kur.doviz.com's page process ends every minute or two (2026-11-07)
 
 The diagnostics log shows `Web content process ended on
@@ -53,6 +82,23 @@ away from where the arrows put it.
      during the hold or after.
 
 ## Fixed
+
+### Numbers from a page could stop the app (2026-11-07)
+
+Found by the crash audit ([`crash-audit.md`](crash-audit.md)), before
+anyone hit them; each test trapped before its fix.
+
+- A subtitle file's hours were multiplied by 3600 in `Int`: hours past
+  2.5e15 overflowed with the native player open. Fixed in `23a8cec`, which
+  also clamps Continue Watching's minutes left (`Int(saturating:)`), read on
+  every launch.
+- The cookie banner script's duration went through `Int(_:)`, which traps
+  on NaN, infinity and huge values. Fixed in `d6b79c1`.
+- The phone's screen list converted UIKit frames with `Int(_:)`;
+  `CGRect.null` is infinite. Fixed in `89ed0a5`.
+- Now Playing's remote commands were main-actor closures with no documented
+  queue, the shape of the artwork crash below. They now hop to the main
+  queue when called elsewhere, and log it (`1de2f42`).
 
 ### The app quit while page media played (2026-11-07)
 

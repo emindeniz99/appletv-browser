@@ -593,6 +593,18 @@ Apple TV and pushed before the next starts. Open bugs in
      run's end to the diagnostics log. Check whether MetricKit's crash
      diagnostics exist on tvOS.
    - Each crash found becomes a test before its fix (AGENTS.md rule 4).
+   *Audit, lint and crash reports done (branch `fix/crash-audit`,
+   2026-11-07):* [`crash-audit.md`](crash-audit.md) lists every framework
+   callback and trapping construct with its verdict. Fixed: the Now
+   Playing commands' queue, and three numbers from pages or UIKit that
+   trapped `Int` (subtitle hours, the cookie banner duration, element
+   frames). `scripts/lint/concurrency-callbacks.py` flags the class and
+   prints nothing today. `scripts/device/crashes.sh` reads the TV's
+   reports, and `install.sh` shows the ones since the previous install.
+   The crash marker logs a run that ended in front. MetricKit's
+   diagnostics are unavailable on tvOS. Two crashes from the TV's reports
+   stay open in BUGS.md (the search screen's exception, a WebKit Now
+   Playing assertion). Thread Sanitizer and the monkey test are agent S's.
 4. **Siri.** App Intents so Siri opens the app with a search or an
    address ("search for … in Web Browser", "open youtube.com in Web
    Browser"). App Intents need no App ID; check first how far tvOS 27.2's
