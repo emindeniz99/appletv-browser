@@ -101,5 +101,43 @@ the diagnostics log cover every check that needs no remote press. The rest
 need the Siri Remote; [`device-checklist.md`](device-checklist.md) marks
 which.
 
-Xcode's device-interaction tools (its MCP server) only drive simulators;
-they do not offer a physical Apple TV.
+## Remote presses on the Apple TV
+
+The `BrowserUITests` target has one test, `RemotePresses`, that presses
+Siri Remote buttons through Apple's `XCUIRemote`. It brings the running app
+to the front without relaunching it, so a page opened by deep link stays
+put. The presses come from `TEST_RUNNER_WB_KEYS` (xcodebuild hands variables
+with that prefix to the test without it):
+
+```bash
+# once, and after any app change: build the app and the test runner
+xcodebuild build-for-testing -project Browser.xcodeproj -scheme Browser \
+  -destination 'id=<udid>' -allowProvisioningUpdates
+
+# each time: press (about 12 s per run)
+TEST_RUNNER_WB_KEYS="wait:3,hold:play:1.2,wait:2" xcodebuild test-without-building \
+  -project Browser.xcodeproj -scheme Browser -destination 'id=<udid>' \
+  -only-testing:BrowserUITests/RemotePresses/testPressSequence
+```
+
+Steps are `up`, `down`, `left`, `right`, `select`, `menu`, `play`, `home`,
+`hold:<button>:<seconds>` and `wait:<seconds>`, separated by commas. In the
+app, Play/Pause opens the menu, holding it plays the page's video, and Menu
+goes back (or closes a tab with no history). The scheme runs tests against
+the Release build. The first run after installing a new build relaunches
+the app once.
+
+`XCUIRemote` has buttons only: no touch-surface swipes, so the pointer
+stays where it is. Checks that need a click on a particular element use the
+test pages' query switches instead (`/forms?focus=A`,
+`/dialogs?delay=2&auto=1`), or a person with the remote.
+
+Other routes, checked on 2026-11-07:
+
+- Xcode's device-interaction tools (its MCP server) only drive simulators;
+  they do not offer a physical Apple TV.
+- pyatv (open source, Companion protocol) can swipe on the touch surface,
+  but nothing confirmed it on tvOS 26 or 27, and it brings about a dozen
+  Python dependencies. Not used.
+- Appium's tvOS driver wraps `XCUIRemote` and says gestures do not work on
+  tvOS, so it adds nothing here.

@@ -12,28 +12,29 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		23E14BC8309EEDFF00B66CDA /* BrowserUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BrowserUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		2F4859C039F545B7AB0514B3 /* App.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>"; };
-		6E4D251D8ED5A9F1E05F3C33 /* Browser.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Browser.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		6E4D251D8ED5A9F1E05F3C33 /* Browser.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Browser.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C5F77DDC244D53DC7E66FEF8 /* BrowserCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = BrowserCore; path = Packages/BrowserCore; sourceTree = SOURCE_ROOT; };
-		F62AAD27254127EDD334C813 /* TopShelf.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = TopShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		F62AAD27254127EDD334C813 /* TopShelf.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TopShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		C52CEC7383A85A0B3B37C955 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+		C52CEC7383A85A0B3B37C955 /* Exceptions for "TopShelf" folder in "TopShelf" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
 			);
 			target = 754532A920FD4305CC635ECE /* TopShelf */;
 		};
-		E34A5B160A304BA986463F24 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+		E34A5B160A304BA986463F24 /* Exceptions for "Browser" folder in "Browser" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Resources/Info.plist,
 			);
 			target = 6C16FCF3A6043D27CFDFF9AA /* Browser */;
 		};
-		F1C3A9E27B4D4E0F9A6B2C11 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+		F1C3A9E27B4D4E0F9A6B2C11 /* Exceptions for "Browser" folder in "TopShelf" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Resources/Localizable.xcstrings,
@@ -46,33 +47,26 @@
 		082F8EB2DC303FBECAB5B091 /* Browser */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				E34A5B160A304BA986463F24 /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
-				F1C3A9E27B4D4E0F9A6B2C11 /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
-			);
-			explicitFileTypes = {
-			};
-			explicitFolders = (
+				E34A5B160A304BA986463F24 /* Exceptions for "Browser" folder in "Browser" target */,
+				F1C3A9E27B4D4E0F9A6B2C11 /* Exceptions for "Browser" folder in "TopShelf" target */,
 			);
 			path = Browser;
 			sourceTree = "<group>";
 		};
+		23E14BC9309EEDFF00B66CDA /* BrowserUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = BrowserUITests;
+			sourceTree = "<group>";
+		};
 		ACE3C6BE5B518925BF61134E /* Shared */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			explicitFileTypes = {
-			};
-			explicitFolders = (
-			);
 			path = Shared;
 			sourceTree = "<group>";
 		};
 		E01649ED71295DB8E7B9B144 /* TopShelf */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				C52CEC7383A85A0B3B37C955 /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
-			);
-			explicitFileTypes = {
-			};
-			explicitFolders = (
+				C52CEC7383A85A0B3B37C955 /* Exceptions for "TopShelf" folder in "TopShelf" target */,
 			);
 			path = TopShelf;
 			sourceTree = "<group>";
@@ -85,6 +79,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				BB0ED3AB4C613944A9AEE7A8 /* BrowserCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		23E14BC5309EEDFF00B66CDA /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -112,6 +113,7 @@
 			children = (
 				6E4D251D8ED5A9F1E05F3C33 /* Browser.app */,
 				F62AAD27254127EDD334C813 /* TopShelf.appex */,
+				23E14BC8309EEDFF00B66CDA /* BrowserUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -124,6 +126,7 @@
 				E44FE9E9138B04A52A3766CA /* Packages */,
 				ACE3C6BE5B518925BF61134E /* Shared */,
 				E01649ED71295DB8E7B9B144 /* TopShelf */,
+				23E14BC9309EEDFF00B66CDA /* BrowserUITests */,
 				989CB76F0E5AFC0D7377F6D7 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -139,6 +142,28 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		23E14BC7309EEDFF00B66CDA /* BrowserUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 23E14BCE309EEE0000B66CDA /* Build configuration list for PBXNativeTarget "BrowserUITests" */;
+			buildPhases = (
+				23E14BC4309EEDFF00B66CDA /* Sources */,
+				23E14BC5309EEDFF00B66CDA /* Frameworks */,
+				23E14BC6309EEDFF00B66CDA /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				23E14BC9309EEDFF00B66CDA /* BrowserUITests */,
+			);
+			name = BrowserUITests;
+			packageProductDependencies = (
+			);
+			productName = BrowserUITests;
+			productReference = 23E14BC8309EEDFF00B66CDA /* BrowserUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		6C16FCF3A6043D27CFDFF9AA /* Browser */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 3A4B8115612A107B77F63EF8 /* Build configuration list for PBXNativeTarget "Browser" */;
@@ -194,8 +219,12 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
+				LastSwiftUpdateCheck = 2720;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
+					23E14BC7309EEDFF00B66CDA = {
+						CreatedOnToolsVersion = 27.2;
+					};
 					6C16FCF3A6043D27CFDFF9AA = {
 						DevelopmentTeam = "";
 						ProvisioningStyle = Automatic;
@@ -226,12 +255,20 @@
 			targets = (
 				6C16FCF3A6043D27CFDFF9AA /* Browser */,
 				754532A920FD4305CC635ECE /* TopShelf */,
+				23E14BC7309EEDFF00B66CDA /* BrowserUITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		1EF03E606CD6F531CE8FF731 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		23E14BC6309EEDFF00B66CDA /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -262,6 +299,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		23E14BC4309EEDFF00B66CDA /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
@@ -282,6 +326,65 @@
 				PRODUCT_NAME = Browser;
 				SDKROOT = appletvos;
 				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Release;
+		};
+		23E14BCC309EEDFF00B66CDA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 2F4859C039F545B7AB0514B3 /* App.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = Browser;
+				TVOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		23E14BCD309EEDFF00B66CDA /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 2F4859C039F545B7AB0514B3 /* App.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TEST_TARGET_NAME = Browser;
+				TVOS_DEPLOYMENT_TARGET = 26.0;
 			};
 			name = Release;
 		};
@@ -479,6 +582,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		23E14BCE309EEE0000B66CDA /* Build configuration list for PBXNativeTarget "BrowserUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				23E14BCC309EEDFF00B66CDA /* Debug */,
+				23E14BCD309EEDFF00B66CDA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		3A4B8115612A107B77F63EF8 /* Build configuration list for PBXNativeTarget "Browser" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

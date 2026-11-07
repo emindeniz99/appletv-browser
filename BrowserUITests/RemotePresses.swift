@@ -1,0 +1,60 @@
+//
+//  RemotePresses.swift
+//  BrowserUITests
+//
+//  Presses Siri Remote buttons on a simulator or a paired Apple TV, so a check that needs
+//  the remote can run from the Mac. The sequence comes from the WB_KEYS environment variable,
+//  which xcodebuild passes on as TEST_RUNNER_WB_KEYS (see docs/testing.md):
+//
+//      up down left right select menu play home    one press each
+//      hold:select:1.5                             press and hold for 1.5 s
+//      wait:2                                      pause 2 s
+//
+//  The app is brought to the front as it is, never relaunched, so the page and tabs a check
+//  set up stay in place. XCUIRemote has no touch-surface gestures, so the pointer cannot be
+//  moved this way; deep links and the pages' own query switches cover that.
+//
+
+import XCTest
+
+// The app's default MainActor isolation comes in through App.xcconfig; XCTestCase's
+// initialisers are nonisolated, so the class opts out and only the test runs on the main actor.
+nonisolated final class RemotePresses: XCTestCase {
+
+    @MainActor
+    func testPressSequence() throws {
+        let keys = ProcessInfo.processInfo.environment["WB_KEYS"] ?? ""
+        let steps = keys.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        try XCTSkipIf(steps.isEmpty, "Set TEST_RUNNER_WB_KEYS to the presses to send")
+
+        XCUIApplication(bundleIdentifier: "local.appletvbrowser").activate()
+        let remote = XCUIRemote.shared
+        for step in steps {
+            let parts = step.split(separator: ":").map(String.init)
+            switch parts.first {
+            case "wait":
+                Thread.sleep(forTimeInterval: Double(parts.dropFirst().first ?? "1") ?? 1)
+            case "hold":
+                let button = try Self.button(parts.count > 1 ? parts[1] : "")
+                remote.press(button, forDuration: Double(parts.count > 2 ? parts[2] : "1") ?? 1)
+            default:
+                remote.press(try Self.button(step))
+            }
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+    }
+
+    private static func button(_ name: String) throws -> XCUIRemote.Button {
+        switch name {
+        case "up": .up
+        case "down": .down
+        case "left": .left
+        case "right": .right
+        case "select": .select
+        case "menu": .menu
+        case "play": .playPause
+        case "home": .home
+        default: throw XCTSkip("Unknown remote step: \(name)")
+        }
+    }
+}
