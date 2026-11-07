@@ -23,11 +23,9 @@ enum WebsiteData {
     /// persistent store.
     static func currentPrivateStore() -> WebKitWebsiteDataStore? {
         if let privateStore { return privateStore }
-        guard let storeClass = WebKitRuntime.websiteDataStore,
-            (storeClass as AnyObject).responds(to: NSSelectorFromString("nonPersistentDataStore"))
-        else { return nil }
-        let store = storeClass.nonPersistentDataStore()
-        guard !store.isPersistent else { return nil }
+        guard let store = WebKitRuntime.websiteDataStore?.nonPersistentDataStore?(), !store.isPersistent else {
+            return nil
+        }
         privateStore = store
         return store
     }

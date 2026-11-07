@@ -24,6 +24,40 @@ A missing class gives `nil`, never a crash. Calls then go through the protocol,
 so the compiler emits each message send from the declared signature. The app
 has no hand-written `objc_msgSend`.
 
+### Checking the bridge
+
+Nothing checks the protocols' selectors at build time, so a tvOS update that
+renamed or dropped one would crash at its first call. At engine load,
+`WebKitRuntime.requirements` pairs every WebKit class the app calls (or gets
+handed, like `WKNavigationAction`) with its protocol, and `BridgeCheck` in
+BrowserCore reads each protocol's required selectors from the Objective-C
+runtime (`protocol_copyMethodDescriptionList`: methods, property getters and
+setters, initializers and class methods) and asks the class for each one
+(`class_respondsToSelector`, on the metaclass for class methods). The
+protocols are the list, so a selector added to one is checked from then on.
+Only a class that passes adopts its protocol.
+
+- A required part (`WKWebView`, its configuration, the user content
+  controller, user scripts, and the navigation action, frame, security
+  origin and script message WebKit hands to delegates) that fails makes
+  the engine unavailable: no web view is made and the app shows "Web
+  Engine Unavailable".
+- An optional part turns off its feature: `WKWebsiteDataStore` (private
+  tabs fail closed, clearing website data and the cookie backup do
+  nothing), `WKHTTPCookieStore` (no cookie backup, no cookies for the
+  native player), the controller's rule list methods, `WKContentRuleListStore`
+  and `WKContentRuleList` (no ad blocking; the setting says it is not
+  supported), `_WKContentRuleListAction` (no blocked counter),
+  `WKContentWorld` (click and fill scripts run in the page world, no
+  scripts in frames), `WKSnapshotConfiguration` (no tab thumbnails).
+- Optional protocol members (`pauseAllMediaPlaybackWithCompletionHandler:`,
+  per-frame `evaluateJavaScript`, `setWebsiteDataStore:`,
+  `nonPersistentDataStore`, `defaultClientWorld`) are not part of the
+  check; each call site asks for them and does without.
+
+Each failure writes one `engine` line to the diagnostics log naming the
+class, the protocol, the missing selectors and what was turned off.
+
 ## The protocols
 
 Each one restates the members we call, copied from the iOS 27.2 SDK headers,
@@ -372,7 +406,7 @@ with the test page and the expected result for each.
 - The tvOS 26 floor: no tvOS 26 device or simulator exists here.
 
 Everything here uses private API, and a tvOS update can remove or change any of
-it. If WebKit or `WKWebView` disappears, the app shows "Web Engine Unavailable".
-If a single method we call disappears, that call crashes: only the optional
-pieces (non-persistent store, rule list store, data store setter) are checked
-with `responds(to:)` first.
+it. If WebKit, a required class or a method the app calls on it disappears,
+the app shows "Web Engine Unavailable" and logs what was missing (see
+[Checking the bridge](#checking-the-bridge)); a missing optional piece turns
+off only its feature.

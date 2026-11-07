@@ -56,6 +56,8 @@ final class BrowserWebView: UIView {
     private let coordinator = Coordinator()
     /// The content rule list attached to this view, if any.
     private var attachedRuleList: WebKitContentRuleList?
+    /// The controller's content rule list methods, nil when this WebKit lacks them.
+    private let ruleLists: WebKitUserContentRuleLists?
 
     /// Key paths of `WKWebView` whose changes the tab shows.
     private static let observedKeyPaths = ["title", "URL", "loading", "estimatedProgress", "canGoBack", "canGoForward"]
@@ -75,12 +77,9 @@ final class BrowserWebView: UIView {
         let configuration = configurationClass.init()
         if isPrivate {
             // The store must be on the configuration before the web view exists.
-            guard
-                (configuration as AnyObject).responds(
-                    to: #selector(setter: WebKitWebViewConfiguration.websiteDataStore)),
-                let store = WebsiteData.currentPrivateStore()
+            guard let setStore = configuration.setWebsiteDataStore, let store = WebsiteData.currentPrivateStore()
             else { return nil }
-            configuration.websiteDataStore = store
+            setStore(store)
             guard !configuration.websiteDataStore.isPersistent else { return nil }
         }
         let userContentController = configuration.userContentController
@@ -103,6 +102,8 @@ final class BrowserWebView: UIView {
         self.engine = engine
         self.engineView = engineView
         self.userContentController = userContentController
+        ruleLists =
+            WebKitRuntime.canAttachRuleLists ? (userContentController as AnyObject) as? WebKitUserContentRuleLists : nil
         self.messageName = messageName
         self.videoMessageName = videoMessageName
         super.init(frame: .zero)
@@ -217,10 +218,11 @@ final class BrowserWebView: UIView {
 
     /// Attaches or removes the block list to match the setting. Applies to loads from now on.
     @objc private func applyContentBlocker() {
+        guard let ruleLists else { return }
         let wanted = ContentBlocker.activeRuleList
         guard wanted !== attachedRuleList else { return }
-        if let attachedRuleList { userContentController.remove(attachedRuleList) }
-        if let wanted { userContentController.add(wanted) }
+        if let attachedRuleList { ruleLists.remove(attachedRuleList) }
+        if let wanted { ruleLists.add(wanted) }
         attachedRuleList = wanted
     }
 
@@ -246,13 +248,11 @@ final class BrowserWebView: UIView {
     /// has gone away, or a WebKit without per-frame evaluation, gives nil.
     func evaluate(_ script: String, in frame: WebKitFrameInfo?) async -> String? {
         guard let frame, !frame.isMainFrame else { return await evaluate(script) }
-        guard
-            (engine as AnyObject).responds(
-                to: #selector(WebKitWebView.evaluateJavaScript(_:in:in:completionHandler:))),
+        guard let evaluateInFrame = engine.evaluateJavaScript(_:in:in:completionHandler:),
             let world = WebKitRuntime.contentWorld?.pageWorld
         else { return nil }
         return await withCheckedContinuation { continuation in
-            engine.evaluateJavaScript(script, in: frame, in: world) { result, _ in
+            evaluateInFrame(script, frame, world) { result, _ in
                 let text: String? =
                     switch result {
                     case let string as String: string
@@ -269,15 +269,11 @@ final class BrowserWebView: UIView {
     /// script calls (`JSON.stringify`, say) or plant what it keeps on `window`. A WebKit without
     /// content worlds runs it in the page world instead.
     func evaluateIsolated(_ script: String) async -> String? {
-        guard
-            (engine as AnyObject).responds(
-                to: #selector(WebKitWebView.evaluateJavaScript(_:in:in:completionHandler:))),
-            let worldClass = WebKitRuntime.contentWorld,
-            (worldClass as AnyObject).responds(to: NSSelectorFromString("defaultClientWorld"))
+        guard let evaluateInFrame = engine.evaluateJavaScript(_:in:in:completionHandler:),
+            let world = WebKitRuntime.contentWorld?.defaultClientWorld
         else { return await evaluate(script) }
-        let world = worldClass.defaultClientWorld
         return await withCheckedContinuation { continuation in
-            engine.evaluateJavaScript(script, in: nil, in: world) { result, _ in
+            evaluateInFrame(script, nil, world) { result, _ in
                 let text: String? =
                     switch result {
                     case let string as String: string
@@ -292,6 +288,7 @@ final class BrowserWebView: UIView {
     /// Every cookie in this view's data store: the persistent one for a normal tab, the
     /// in-memory one for a private tab.
     func cookies() async -> [HTTPCookie] {
+        guard WebKitRuntime.hasCookieStore else { return [] }
         let store = engine.configuration.websiteDataStore.httpCookieStore
         return await withCheckedContinuation { continuation in
             store.getAllCookies { continuation.resume(returning: $0) }
@@ -371,7 +368,7 @@ final class BrowserWebView: UIView {
             _ webView: WebKitWebView, contentRuleListWithIdentifier identifier: String,
             performedAction action: WebKitContentRuleListAction, forURL url: URL
         ) {
-            guard let owner, action.blockedLoad else { return }
+            guard WebKitRuntime.canReadRuleListActions, let owner, action.blockedLoad else { return }
             owner.delegate?.webViewDidBlockLoad(owner)
         }
 

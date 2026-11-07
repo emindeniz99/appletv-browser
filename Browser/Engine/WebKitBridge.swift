@@ -7,12 +7,15 @@
 //  (iPhoneOS27.2.sdk, WebKit.framework/Headers). Each requirement carries its Objective-C
 //  selector, so the compiler emits every message send from the declared signature.
 //
-//  `WebKitRuntime` loads the framework and finds each class by name. It adds our protocol to
-//  the class at run time, so a checked `as?` cast to the protocol's metatype succeeds only for a
-//  class that exists. Nothing here declares conformance to Apple's own WebKit protocols: WebKit
+//  `WebKitRuntime` loads the framework, finds each class by name and checks that it answers
+//  every required selector of its protocol (`BridgeCheck` in BrowserCore), so a tvOS update that
+//  drops one turns the engine or one feature off instead of crashing at the first call. It adds
+//  our protocol to each class that passes, so a checked `as?` cast to the protocol's metatype
+//  succeeds only for a class that exists and answers it. Nothing here declares conformance to Apple's own WebKit protocols: WebKit
 //  calls its delegates through `respondsToSelector:`, and the selectors below match its own.
 //
 
+import BrowserCore
 import Foundation
 import UIKit
 
@@ -27,11 +30,76 @@ enum WebKitRuntime {
         "/System/Library/PrivateFrameworks/WebKit.framework/WebKit",
     ]
 
+    /// Every WebKit class the browser calls, with the protocol below that lists what it calls on
+    /// it. This table and the protocols are the one list of selectors the app relies on: at
+    /// engine load `BridgeCheck` (BrowserCore) asks each class for every required selector of its
+    /// protocol. A required part that fails makes the engine unavailable; an optional one turns
+    /// off only its feature. Optional protocol members are checked where they are called.
+    static let requirements: [BridgeRequirement] = [
+        .init(className: "WKWebView", proto: WebKitWebView.self, isRequired: true, feature: "pages"),
+        .init(
+            className: "WKWebViewConfiguration", proto: WebKitWebViewConfiguration.self, isRequired: true,
+            feature: "pages"),
+        .init(
+            className: "WKUserContentController", proto: WebKitUserContentController.self, isRequired: true,
+            feature: "pages"),
+        .init(className: "WKUserScript", proto: WebKitUserScript.self, isRequired: true, feature: "pages"),
+        .init(className: "WKNavigationAction", proto: WebKitNavigationAction.self, isRequired: true, feature: "pages"),
+        .init(className: "WKFrameInfo", proto: WebKitFrameInfo.self, isRequired: true, feature: "pages"),
+        .init(className: "WKSecurityOrigin", proto: WebKitSecurityOrigin.self, isRequired: true, feature: "pages"),
+        .init(className: "WKScriptMessage", proto: WebKitScriptMessage.self, isRequired: true, feature: "pages"),
+        .init(
+            className: "WKWebsiteDataStore", proto: WebKitWebsiteDataStore.self, isRequired: false,
+            feature: "private tabs, clearing website data and the cookie backup"),
+        .init(
+            className: "WKHTTPCookieStore", proto: WebKitHTTPCookieStore.self, isRequired: false,
+            feature: "the cookie backup and the video player's cookies"),
+        .init(
+            className: "WKUserContentController", proto: WebKitUserContentRuleLists.self, isRequired: false,
+            feature: "ad and tracker blocking"),
+        .init(
+            className: "WKContentRuleListStore", proto: WebKitContentRuleListStore.self, isRequired: false,
+            feature: "ad and tracker blocking"),
+        .init(
+            className: "WKContentRuleList", proto: WebKitContentRuleList.self, isRequired: false,
+            feature: "ad and tracker blocking"),
+        .init(
+            className: "_WKContentRuleListAction", proto: WebKitContentRuleListAction.self, isRequired: false,
+            feature: "the blocked counter"),
+        .init(
+            className: "WKContentWorld", proto: WebKitContentWorld.self, isRequired: false,
+            feature: "isolated page scripts and scripts in frames"),
+        .init(
+            className: "WKSnapshotConfiguration", proto: WebKitSnapshotConfiguration.self, isRequired: false,
+            feature: "tab thumbnails"),
+    ]
+
     /// The path that loaded WebKit, or nil when the class was already present or nothing loaded.
     private(set) static var loadedPath: String?
 
-    /// True once `WKWebView` can be found by name.
-    static let isAvailable: Bool = {
+    /// What the check found, or nil when WebKit did not load. Each failure goes to the
+    /// diagnostics log once; every class that passes adopts its protocol, so a checked `as?`
+    /// cast to the protocol succeeds for it and only for it.
+    static let report: BridgeReport? = {
+        guard loadFramework() else { return nil }
+        let report = BridgeCheck.check(requirements) { NSClassFromString($0) }
+        for line in report.logLines { Diagnostics.log(.engine, line) }
+        for requirement in requirements where report.passes(className: requirement.className, proto: requirement.proto)
+        {
+            if let cls = NSClassFromString(requirement.className) { class_addProtocol(cls, requirement.proto) }
+        }
+        return report
+    }()
+
+    /// True when WebKit loaded and every required class answers every selector the app calls.
+    static var isAvailable: Bool { report?.isUsable ?? false }
+
+    /// Why the engine is unavailable, for the diagnostics log.
+    static var unavailableReason: String {
+        report == nil ? "WKWebView not found" : "a required WebKit class or method is missing (see the bridge lines)"
+    }
+
+    private static func loadFramework() -> Bool {
         if NSClassFromString("WKWebView") != nil { return true }
         for path in frameworkPaths where dlopen(path, RTLD_NOW | RTLD_GLOBAL) != nil {
             if NSClassFromString("WKWebView") != nil {
@@ -40,14 +108,16 @@ enum WebKitRuntime {
             }
         }
         return false
-    }()
+    }
 
-    /// Finds a WebKit class and records that it conforms to `proto`, so a cast to the
-    /// protocol's metatype succeeds.
+    /// Whether `className` passed the check for `proto`.
+    private static func passes(_ className: String, _ proto: Protocol) -> Bool {
+        isAvailable && report?.passes(className: className, proto: proto) == true
+    }
+
+    /// A WebKit class that passed the check for `proto`.
     private static func webKitClass(_ name: String, adopting proto: Protocol) -> AnyClass? {
-        guard isAvailable, let cls = NSClassFromString(name) else { return nil }
-        class_addProtocol(cls, proto)
-        return cls
+        passes(name, proto) ? NSClassFromString(name) : nil
     }
 
     static var webView: WebKitWebView.Type? {
@@ -68,7 +138,8 @@ enum WebKitRuntime {
     }
 
     static var contentRuleListStore: WebKitContentRuleListStore.Type? {
-        webKitClass("WKContentRuleListStore", adopting: WebKitContentRuleListStore.self)
+        guard canAttachRuleLists, passes("WKContentRuleList", WebKitContentRuleList.self) else { return nil }
+        return webKitClass("WKContentRuleListStore", adopting: WebKitContentRuleListStore.self)
             as? WebKitContentRuleListStore.Type
     }
 
@@ -80,6 +151,17 @@ enum WebKitRuntime {
         webKitClass("WKSnapshotConfiguration", adopting: WebKitSnapshotConfiguration.self)
             as? WebKitSnapshotConfiguration.Type
     }
+
+    /// Whether a web view's content controller can take the block list.
+    static var canAttachRuleLists: Bool { passes("WKUserContentController", WebKitUserContentRuleLists.self) }
+
+    /// Whether the cookie store of a data store answers what the app calls on it.
+    static var hasCookieStore: Bool {
+        websiteDataStore != nil && passes("WKHTTPCookieStore", WebKitHTTPCookieStore.self)
+    }
+
+    /// Whether the content blocker's callback object can be read (the blocked counter).
+    static var canReadRuleListActions: Bool { passes("_WKContentRuleListAction", WebKitContentRuleListAction.self) }
 }
 
 // MARK: - Classes we call
@@ -113,8 +195,9 @@ enum WebKitRuntime {
     func evaluateJavaScript(_ script: String, completionHandler: ((Any?, (any Error)?) -> Void)?)
 
     /// Runs `script` in one frame, a cross-origin subframe included. Nil `frame` is the main frame.
+    /// Optional: a WebKit without it runs such scripts in the main frame's page world, or not at all.
     @objc(evaluateJavaScript:inFrame:inContentWorld:completionHandler:)
-    func evaluateJavaScript(
+    optional func evaluateJavaScript(
         _ script: String, in frame: WebKitFrameInfo?, in contentWorld: WebKitContentWorld,
         completionHandler: ((Any?, (any Error)?) -> Void)?)
 
@@ -132,7 +215,9 @@ enum WebKitRuntime {
 @objc protocol WebKitWebViewConfiguration: NSObjectProtocol {
     @objc(init) init()
     @objc(userContentController) var userContentController: WebKitUserContentController { get set }
-    @objc(websiteDataStore) var websiteDataStore: WebKitWebsiteDataStore { get set }
+    @objc(websiteDataStore) var websiteDataStore: WebKitWebsiteDataStore { get }
+    /// Optional: only a private tab sets it, and without it there are no private tabs.
+    @objc(setWebsiteDataStore:) optional func setWebsiteDataStore(_ store: WebKitWebsiteDataStore)
     @objc(allowsInlineMediaPlayback) var allowsInlineMediaPlayback: Bool { get set }
     /// `WKAudiovisualMediaTypes`; 0 is `WKAudiovisualMediaTypeNone`.
     @objc(mediaTypesRequiringUserActionForPlayback) var mediaTypesRequiringUserActionForPlayback: UInt { get set }
@@ -143,6 +228,11 @@ enum WebKitRuntime {
     @objc(addUserScript:) func addUserScript(_ userScript: WebKitUserScript)
     @objc(addScriptMessageHandler:name:) func add(_ handler: WebKitScriptMessageHandler, name: String)
     @objc(removeScriptMessageHandlerForName:) func removeScriptMessageHandler(forName name: String)
+}
+
+/// The content rule list part of `WKUserContentController` (WKUserContentController.h), checked
+/// on its own: without it only ad blocking goes.
+@objc protocol WebKitUserContentRuleLists: NSObjectProtocol {
     @objc(addContentRuleList:) func add(_ contentRuleList: WebKitContentRuleList)
     @objc(removeContentRuleList:) func remove(_ contentRuleList: WebKitContentRuleList)
 }
@@ -157,7 +247,8 @@ enum WebKitRuntime {
 /// `WKWebsiteDataStore` (WKWebsiteDataStore.h).
 @objc protocol WebKitWebsiteDataStore: NSObjectProtocol {
     @objc(defaultDataStore) static func defaultDataStore() -> WebKitWebsiteDataStore
-    @objc(nonPersistentDataStore) static func nonPersistentDataStore() -> WebKitWebsiteDataStore
+    /// Optional: without it there are no private tabs (they fail closed).
+    @objc(nonPersistentDataStore) optional static func nonPersistentDataStore() -> WebKitWebsiteDataStore
     @objc(allWebsiteDataTypes) static func allWebsiteDataTypes() -> Set<String>
     @objc(isPersistent) var isPersistent: Bool { get }
     @objc(httpCookieStore) var httpCookieStore: WebKitHTTPCookieStore { get }
@@ -175,7 +266,8 @@ enum WebKitRuntime {
 /// The default client world shares the page's DOM but not its JavaScript globals.
 @objc protocol WebKitContentWorld: NSObjectProtocol {
     @objc(pageWorld) static var pageWorld: WebKitContentWorld { get }
-    @objc(defaultClientWorld) static var defaultClientWorld: WebKitContentWorld { get }
+    /// Optional: without it the click and fill scripts run in the page world.
+    @objc(defaultClientWorld) optional static var defaultClientWorld: WebKitContentWorld { get }
 }
 
 /// `WKContentRuleListStore` (WKContentRuleListStore.h).

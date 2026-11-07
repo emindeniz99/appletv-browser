@@ -1199,7 +1199,7 @@ final class BrowserViewController: UIViewController {
     }
 
     private func presentEngineUnavailableAlert() {
-        Diagnostics.log(.engine, "Web engine unavailable: WKWebView not found")
+        Diagnostics.log(.engine, "Web engine unavailable: \(WebKitRuntime.unavailableReason)")
         let alert = UIAlertController(
             title: String(localized: "Web Engine Unavailable"),
             message: String(

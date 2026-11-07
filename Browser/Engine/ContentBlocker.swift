@@ -20,7 +20,7 @@ extension Notification.Name {
 
 enum ContentBlocker {
 
-    /// True when this WebKit has a content rule list store.
+    /// True when this WebKit has a content rule list store, and web views can take a list.
     static var isSupported: Bool { WebKitRuntime.contentRuleListStore != nil }
 
     /// Whether web views should attach the list (the user's setting).
