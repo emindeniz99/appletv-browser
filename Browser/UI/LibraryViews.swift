@@ -33,6 +33,7 @@ struct TabSwitcherView: View {
                 } label: {
                     Label("New Tab", systemImage: "plus")
                 }
+                .accessibilityIdentifier("tabs.newTab")
                 Button {
                     onNewPrivateTab()
                 } label: {
@@ -42,12 +43,14 @@ struct TabSwitcherView: View {
                         Image(systemName: "eye.slash.fill").foregroundStyle(.purple)
                     }
                 }
+                .accessibilityIdentifier("tabs.newPrivateTab")
                 if !tabManager.recentlyClosed.isEmpty {
                     Button {
                         onReopen()
                     } label: {
                         Label("Reopen Closed Tab", systemImage: "arrow.uturn.backward")
                     }
+                    .accessibilityIdentifier("tabs.reopen")
                 }
                 Button {
                     tabManager.closeAll()
@@ -55,6 +58,7 @@ struct TabSwitcherView: View {
                 } label: {
                     DestructiveLabel("Close All", systemImage: "xmark")
                 }
+                .accessibilityIdentifier("tabs.closeAll")
             }
         } content: {
             ScrollView {
