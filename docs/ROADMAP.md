@@ -409,7 +409,8 @@ Apple TV and pushed before the next starts.
 4. **Small items.** Restore a tab's scroll position after it wakes;
    Play/Pause or swipe up closes a tab card; On Launch (last session or
    home page); Clear History On Exit; offer a search when a typed address
-   fails; "Go to" the site's root; Left/Right changes a setting in place.
+   fails; "Go to" the site's root; Left/Right changes a setting in place; "Fit to Width", a zoom that makes a narrow fixed-width page (such
+   as hurriyet.com.tr) fill the screen's width, per site or automatic.
 5. **Reading.** Reader view on Mozilla's Readability.js; dark pages on the
    Dark Reader engine instead of an invert; Read Aloud with the system
    voices (AVSpeechSynthesizer, English and Turkish); a text size that
