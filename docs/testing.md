@@ -369,6 +369,21 @@ the field ends with it. A text field gives the keyboard no input while the
 screen saver is up (`No text field is being edited`): press `key:menu`
 once to wake it.
 
+`keys:` sends what pyatv can send, which is not everything the iPhone's
+keyboard sends. To check the real phone, run `listen:` and type on the
+iPhone: it joins the TV's text session without typing or stopping it and
+prints, with the time, every update the TV sends to keyboards, marking one
+that goes back to an older text. A healthy field sends no text back while
+you type (Apple's Search app sends none); one text update per key, or two,
+is the bug.
+
+```bash
+~/.venvs/wb-pyatv/bin/python -I scripts/touch/atv.py steps "listen:300"
+```
+
+Before you compare runs, check which commit is on the TV: a branch name is
+not enough, because the branch may have moved since the install.
+
 In the simulator, `scripts/typing/field-writes.sh` types into the search
 screen under lldb and fails when anything sets the field's text meanwhile,
 with each write's old and new value and the function that made it. It
