@@ -7,6 +7,16 @@ entry with the commit that fixed it. Planned features live in
 
 ## Open
 
+### Five focus UI tests fail on main (2026-11-07)
+
+`BrowserUITests/FocusTransitions` fails 5 of 21 on unmodified main
+(`332fe39`, simulator, agent V): `testNativePlayer` ("Focus is wrong on the
+native player: browser.surface … holds it"), `testContextSlotPlaysVideo`,
+`testContextSlotSendsEnter`, `testFitToWidthInThisSite` and
+`testPageDialog`. They passed when they were written. Not traced yet: find
+the commit that broke each (the edge-to-edge change made the phone
+remote's e2e stale the same way), then fix the app or the test.
+
 ### kur.doviz.com's page process ends every minute or two (2026-11-07)
 
 The diagnostics log shows `Web content process ended on
@@ -16,6 +26,8 @@ reloaded it each time. That was G's build at `03da5f5`. Not traced yet:
 check whether it repeats on main, then whether WebKit's process was killed
 for memory (the live chart and its ads) or crashed, and whether the
 reload loses the user's place.
+
+## Fixed
 
 ### A thumb brushing the touch surface moves the pointer (2026-11-07)
 
@@ -52,7 +64,8 @@ away from where the arrows put it.
   6. Say which steps failed; for a drift, say whether it came at the press,
      during the hold or after.
 
-## Fixed
+The owner tried it on the TV on 2026-11-07 (main with `7a8b67e`, the stuck
+arrow fix): taps step evenly and the pointer stops. Closed.
 
 ### The app quit while page media played (2026-11-07)
 

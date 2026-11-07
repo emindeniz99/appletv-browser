@@ -1720,6 +1720,14 @@ is installed.
 | New Private Tab | "Open a private tab in Web Browser", "New private tab in Web Browser" | "Web Browser ile gizli sekme aç", "Web Browser ile yeni gizli sekme" |
 | Go to Start Page | "Go to the start page in Web Browser", "Go home in Web Browser" | "Web Browser ile başlangıç sayfasına git", "Web Browser ile ana sayfaya git" |
 
+**On the Apple TV (owner, 2026-11-07, tvOS 27.2):** saying "Open YouTube
+in Web Browser" to the Siri Remote did not open anything: Siri on Apple TV
+does not run third-party App Shortcuts, as the open developer forum threads
+reported. A single press of the Siri button while the app is in front opens
+the app's own search screen, which the owner likes; that is the in-app
+search intent (`ShowInAppSearchResultsIntent`). The shortcuts stay: they
+cost nothing and start working if a tvOS update lets Siri run them.
+
 App Intents accept only an entity in the first sentence, so a favourite's
 name can be said there and a search or an address cannot: for those Siri
 asks a second question ("What do you want to search for?", "Which
