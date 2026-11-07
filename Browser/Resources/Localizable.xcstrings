@@ -1,6 +1,39 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@" : {},
+    "%@\n%@\n\nIt will stay hidden on %@ and its subdomains, also after a reload. Settings > Userscripts lists it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@\n%2$@\n\nIt will stay hidden on %3$@ and its subdomains, also after a reload. Settings > Userscripts lists it."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@\n%2$@\n\n%3$@ ve alt alan adlarında, sayfa yenilense de gizli kalır. Ayarlar > Kullanıcı Betikleri'nde listelenir."
+          }
+        }
+      }
+    },
+    "%@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
     "%@ Suggestions" : {
       "localizations" : {
         "tr" : {
@@ -11,12 +44,79 @@
         }
       }
     },
+    "%@ answered %lld." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ answered %2$lld."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$lld yanıtını verdi."
+          }
+        }
+      }
+    },
+    "%@ does not match the checksum the script names." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, betiğin belirttiği sağlama toplamıyla uyuşmuyor."
+          }
+        }
+      }
+    },
     "%@ has been reset." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ sıfırlandı."
+          }
+        }
+      }
+    },
+    "%@ has no secure connection. Opened over HTTP." : {},
+    "%@ is damaged." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bozuk."
+          }
+        }
+      }
+    },
+    "%@ is larger than 5 MB." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 5 MB'tan büyük."
+          }
+        }
+      }
+    },
+    "%@ is not a text file." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bir metin dosyası değil."
+          }
+        }
+      }
+    },
+    "%@ is not an https address." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bir https adresi değil."
           }
         }
       }
@@ -77,6 +177,16 @@
         }
       }
     },
+    "%@ — not supported, stops with an error" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ — desteklenmiyor, hatayla durur"
+          }
+        }
+      }
+    },
     "%@, compiled in %@ s" : {
       "localizations" : {
         "en" : {
@@ -99,6 +209,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@, hazır"
+          }
+        }
+      }
+    },
+    "%lld On" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Açık"
           }
         }
       }
@@ -154,6 +274,7 @@
         }
       }
     },
+    "%lld min left" : {},
     "%lld of %lld" : {
       "comment" : "Find on Page: current match of all matches",
       "localizations" : {
@@ -181,6 +302,22 @@
         }
       }
     },
+    "%lld scripts, %lld style sheets, %@%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld scripts, %2$lld style sheets, %3$@%4$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld betik, %2$lld stil sayfası, %3$@%4$@"
+          }
+        }
+      }
+    },
     "%lld trackers blocked" : {
       "localizations" : {
         "tr" : {
@@ -201,12 +338,52 @@
         }
       }
     },
+    ", among the page's scripts" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", sayfanın betikleri arasında"
+          }
+        }
+      }
+    },
+    "@require" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@require"
+          }
+        }
+      }
+    },
+    "@require %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@require %@"
+          }
+        }
+      }
+    },
     "A first compile of these lists takes about %@ s on this Apple TV." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu listelerin ilk derlemesi bu Apple TV’de yaklaşık %@ sn sürer."
+          }
+        }
+      }
+    },
+    "A hidden page" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizli bir sayfa"
           }
         }
       }
@@ -221,12 +398,42 @@
         }
       }
     },
+    "A script runs only after you install it here or from its address. Opening a .user.js address, typed or sent from the phone remote, shows what it does first." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir betik ancak burada ya da adresinden kurduktan sonra çalışır. Yazılan ya da telefon kumandasından gönderilen bir .user.js adresi açıldığında önce ne yaptığı gösterilir."
+          }
+        }
+      }
+    },
+    "A service worker, run as a hidden page" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizli bir sayfada çalışan bir service worker"
+          }
+        }
+      }
+    },
     "About" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hakkında"
+          }
+        }
+      }
+    },
+    "About %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Hakkında"
           }
         }
       }
@@ -247,6 +454,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reklam Engelleme"
+          }
+        }
+      }
+    },
+    "AdGuard's fixes for sites that get around ad blocking (Twitch, Yandex, Facebook and others). Its code has no licence that lets the app ship it, so it comes from AdGuard's server." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AdGuard'ın reklam engellemeyi atlatan siteler (Twitch, Yandex, Facebook ve diğerleri) için düzeltmeleri. Kodunun uygulamayla dağıtılmasına izin veren bir lisansı yok, bu yüzden AdGuard'ın sunucusundan gelir."
+          }
+        }
+      }
+    },
+    "AdGuard's pop-up blocker: stops pages from opening windows and new tabs you did not ask for." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AdGuard'ın açılır pencere engelleyicisi: sayfaların sizin istemediğiniz pencereler ve yeni sekmeler açmasını durdurur."
+          }
+        }
+      }
+    },
+    "Add" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ekle"
+          }
+        }
+      }
+    },
+    "Add CSS for a Site" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir Siteye CSS Ekle"
+          }
+        }
+      }
+    },
+    "Address of a .crx, .xpi or .zip file" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir .crx, .xpi ya da .zip dosyasının adresi"
+          }
+        }
+      }
+    },
+    "Address of a .user.js file" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir .user.js dosyasının adresi"
           }
         }
       }
@@ -279,6 +546,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rahatsız Ediciler"
+          }
+        }
+      }
+    },
+    "Answer Cookie Banners" : {},
+    "Answer Cookie Banners is off in Settings." : {},
+    "Any website" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Her web sitesi"
           }
         }
       }
@@ -339,6 +618,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Geri / Menü"
+          }
+        }
+      }
+    },
+    "Background" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arka Plan"
+          }
+        }
+      }
+    },
+    "Before the page's own scripts" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfanın kendi betiklerinden önce"
           }
         }
       }
@@ -463,6 +762,46 @@
         }
       }
     },
+    "Built In" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yerleşik"
+          }
+        }
+      }
+    },
+    "CSS, e.g. .banner { display: none }" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CSS, örn. .banner { display: none }"
+          }
+        }
+      }
+    },
+    "Can Send Requests To" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İstek Gönderebileceği Yerler"
+          }
+        }
+      }
+    },
+    "Can read and send requests to every website" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Her web sitesini okuyabilir ve her siteye istek gönderebilir"
+          }
+        }
+      }
+    },
     "Can't Play This Video" : {
       "localizations" : {
         "tr" : {
@@ -489,6 +828,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Altyazılar (işitme engelliler için)"
+          }
+        }
+      }
+    },
+    "Check for Updates" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güncellemeleri Denetle"
           }
         }
       }
@@ -594,6 +943,16 @@
         }
       }
     },
+    "Close" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kapat"
+          }
+        }
+      }
+    },
     "Close All" : {
       "localizations" : {
         "tr" : {
@@ -654,6 +1013,7 @@
         }
       }
     },
+    "Continue Watching" : {},
     "Controls" : {
       "localizations" : {
         "tr" : {
@@ -686,6 +1046,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ dönüştürülüyor (%2$lld/%3$lld)…"
+          }
+        }
+      }
+    },
+    "Couldn't Read the Extension" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklenti Okunamadı"
+          }
+        }
+      }
+    },
+    "Couldn't Read the Userscript" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kullanıcı Betiği Okunamadı"
           }
         }
       }
@@ -811,6 +1191,46 @@
         }
       }
     },
+    "Delete Extension" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklentiyi Sil"
+          }
+        }
+      }
+    },
+    "Delete Script" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betiği Sil"
+          }
+        }
+      }
+    },
+    "Deleting it also deletes what it stored." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silmek, sakladığı verileri de siler."
+          }
+        }
+      }
+    },
+    "Deleting it also deletes what it stored. Updates are only fetched when you install it again." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silmek, sakladığı verileri de siler. Güncellemeler yalnızca yeniden kurduğunuzda indirilir."
+          }
+        }
+      }
+    },
     "Desktop" : {
       "comment" : "Kind of website requested, as in “Requesting Desktop sites”",
       "localizations" : {
@@ -848,6 +1268,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Derlenemedi"
+          }
+        }
+      }
+    },
+    "Does nothing on a TV" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV'de bir şey yapmaz"
           }
         }
       }
@@ -945,6 +1375,36 @@
         }
       }
     },
+    "Every website" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Her web sitesi"
+          }
+        }
+      }
+    },
+    "Except %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hariç"
+          }
+        }
+      }
+    },
+    "Extensions" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklentiler"
+          }
+        }
+      }
+    },
     "Fast" : {
       "comment" : "Pointer or scroll speed",
       "localizations" : {
@@ -996,6 +1456,16 @@
         }
       }
     },
+    "File" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dosya"
+          }
+        }
+      }
+    },
     "Find" : {
       "localizations" : {
         "tr" : {
@@ -1012,6 +1482,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sayfada Bul"
+          }
+        }
+      }
+    },
+    "For extensions that are mostly content scripts. The browser provides storage, messages, translations and a little of tabs; it shows no toolbar button or options page." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çoğunlukla içerik betiklerinden oluşan eklentiler için. Tarayıcı depolama, mesajlaşma, çeviriler ve sekmelerin bir kısmını sağlar; araç çubuğu düğmesi ya da seçenekler sayfası göstermez."
           }
         }
       }
@@ -1036,12 +1516,32 @@
         }
       }
     },
+    "Frames" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çerçeveler"
+          }
+        }
+      }
+    },
     "Frequently Visited" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sık Ziyaret Edilenler"
+          }
+        }
+      }
+    },
+    "From" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaynak"
           }
         }
       }
@@ -1116,6 +1616,76 @@
         }
       }
     },
+    "Hidden on %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ üzerinde gizlendi"
+          }
+        }
+      }
+    },
+    "Hide" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizle"
+          }
+        }
+      }
+    },
+    "Hide This Element?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Öğe Gizlensin mi?"
+          }
+        }
+      }
+    },
+    "Hide an Element" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir Öğeyi Gizle"
+          }
+        }
+      }
+    },
+    "Hide an Element in a site's menu adds a rule here. Each applies to its site and its subdomains, in normal and private tabs." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir sitenin menüsündeki Bir Öğeyi Gizle buraya bir kural ekler. Her kural kendi sitesinde ve alt alan adlarında, normal ve gizli sekmelerde geçerlidir."
+          }
+        }
+      }
+    },
+    "Hide an Element stopped" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir Öğeyi Gizle durduruldu"
+          }
+        }
+      }
+    },
+    "Hides a part of this site's pages for good: an ad the block lists miss, a banner, a box." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sitenin sayfalarının bir parçasını kalıcı olarak gizler: engelleme listelerinin kaçırdığı bir reklam, bir afiş, bir kutu."
+          }
+        }
+      }
+    },
     "History" : {
       "localizations" : {
         "tr" : {
@@ -1162,6 +1732,226 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ana Sayfa (boş = Başlangıç Sayfası)"
+          }
+        }
+      }
+    },
+    "ID" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kimlik"
+          }
+        }
+      }
+    },
+    "Ignored, not a valid pattern: %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geçerli bir kalıp değil, yok sayıldı: %@"
+          }
+        }
+      }
+    },
+    "In Private Tabs" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizli Sekmelerde"
+          }
+        }
+      }
+    },
+    "In private tabs it can read what it stored, but nothing it stores there is kept." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizli sekmelerde sakladıklarını okuyabilir, ama orada sakladığı hiçbir şey korunmaz."
+          }
+        }
+      }
+    },
+    "Install" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kur"
+          }
+        }
+      }
+    },
+    "Install Again" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeniden Kur"
+          }
+        }
+      }
+    },
+    "Install Again from Its Address" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresinden Yeniden Kur"
+          }
+        }
+      }
+    },
+    "Install Extension" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklenti Kur"
+          }
+        }
+      }
+    },
+    "Install Update" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güncellemeyi Kur"
+          }
+        }
+      }
+    },
+    "Install Userscript" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kullanıcı Betiği Kur"
+          }
+        }
+      }
+    },
+    "Install from %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ adresinden kur"
+          }
+        }
+      }
+    },
+    "Installed" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurulu"
+          }
+        }
+      }
+    },
+    "Installed %@. It runs from the next page load." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kuruldu. Bir sonraki sayfa yüklemesinden itibaren çalışır."
+          }
+        }
+      }
+    },
+    "It asks for the page's own JavaScript (unsafeWindow), so it runs among the page's scripts, and the page could reach the values it stores." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfanın kendi JavaScript'ini (unsafeWindow) istiyor, bu yüzden sayfanın betikleri arasında çalışır ve sayfa onun sakladığı değerlere erişebilir."
+          }
+        }
+      }
+    },
+    "It contains a file outside its folder (%@)." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klasörünün dışında bir dosya içeriyor (%@)."
+          }
+        }
+      }
+    },
+    "It could not be unpacked." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açılamadı."
+          }
+        }
+      }
+    },
+    "It is too large to unpack." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açılamayacak kadar büyük."
+          }
+        }
+      }
+    },
+    "Its @resource files are not fetched; the script gets empty ones." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "@resource dosyaları indirilmez; betik boş dosyalar alır."
+          }
+        }
+      }
+    },
+    "Its file is missing or changed on disk, so it does not run. Install it again from its address." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dosyası eksik ya da diskte değişmiş, bu yüzden çalışmıyor. Adresinden yeniden kurun."
+          }
+        }
+      }
+    },
+    "Its files are missing or changed on disk, so it does not run. Install it again from its address." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dosyaları eksik ya da diskte değişmiş, bu yüzden çalışmıyor. Adresinden yeniden kurun."
+          }
+        }
+      }
+    },
+    "Its manifest.json could not be read." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "manifest.json dosyası okunamadı."
+          }
+        }
+      }
+    },
+    "Its own space, apart from the page's scripts" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfanın betiklerinden ayrı, kendi alanında"
           }
         }
       }
@@ -1218,12 +2008,32 @@
         }
       }
     },
+    "Manifest version %lld is not supported." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manifest sürümü %lld desteklenmiyor."
+          }
+        }
+      }
+    },
     "Measuring…" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ölçülüyor…"
+          }
+        }
+      }
+    },
+    "Missing parts stop with an error that names them; what works may still depend on them. A background page runs hidden while it is needed and stops after five minutes without use." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eksik parçalar adlarını veren bir hatayla durur; çalışan kısımlar yine de onlara bağlı olabilir. Arka plan sayfası gerektiği sürece gizlice çalışır ve beş dakika kullanılmazsa durur."
           }
         }
       }
@@ -1235,6 +2045,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mobil"
+          }
+        }
+      }
+    },
+    "More Scripts" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diğer Betikler"
           }
         }
       }
@@ -1280,6 +2100,16 @@
         }
       }
     },
+    "Namespace" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ad Alanı"
+          }
+        }
+      }
+    },
     "Nebula" : {
       "comment" : "Accent color name",
       "localizations" : {
@@ -1287,6 +2117,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bulutsu"
+          }
+        }
+      }
+    },
+    "Needs Reinstalling" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeniden Kurulmalı"
           }
         }
       }
@@ -1321,12 +2161,52 @@
         }
       }
     },
+    "No Update" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güncelleme Yok"
+          }
+        }
+      }
+    },
     "No matches" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eşleşme yok"
+          }
+        }
+      }
+    },
+    "No other website" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başka hiçbir web sitesi"
+          }
+        }
+      }
+    },
+    "No page" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiçbir sayfa"
+          }
+        }
+      }
+    },
+    "No page: it has no content scripts" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiçbir sayfa: içerik betiği yok"
           }
         }
       }
@@ -1341,12 +2221,32 @@
         }
       }
     },
+    "No special permissions" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Özel izin yok"
+          }
+        }
+      }
+    },
     "No video on this page" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu sayfada video yok"
+          }
+        }
+      }
+    },
+    "None" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yok"
           }
         }
       }
@@ -1392,12 +2292,52 @@
         }
       }
     },
+    "Not supported" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desteklenmiyor"
+          }
+        }
+      }
+    },
     "Not supported on this tvOS" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu tvOS sürümünde desteklenmiyor"
+          }
+        }
+      }
+    },
+    "Not the file we reviewed (version %@): AdGuard has changed it since." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İncelediğimiz dosya değil (%@ sürümü): AdGuard o zamandan beri değiştirmiş."
+          }
+        }
+      }
+    },
+    "Nothing in it has run. Its signature is not checked: install only what you trust." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İçindeki hiçbir şey çalışmadı. İmzası denetlenmez: yalnızca güvendiğiniz şeyleri kurun."
+          }
+        }
+      }
+    },
+    "Nothing in it has run. Updates are only fetched when you choose Check for Updates." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İçindeki hiçbir şey çalışmadı. Güncellemeler yalnızca Güncellemeleri Denetle'yi seçtiğinizde indirilir."
           }
         }
       }
@@ -1433,6 +2373,26 @@
         }
       }
     },
+    "Off until you turn them on" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siz açana kadar kapalı"
+          }
+        }
+      }
+    },
+    "Off until you turn them on. They come with the app and update with it. The pop-up blocker works beside the browser's own: a page still gets a window only right after you click." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siz açana kadar kapalıdır. Uygulamayla gelir ve onunla güncellenir. Açılır pencere engelleyicisi tarayıcının kendi engelleyicisinin yanında çalışır: bir sayfa yine yalnızca siz tıkladıktan hemen sonra pencere açabilir."
+          }
+        }
+      }
+    },
     "Older" : {
       "localizations" : {
         "tr" : {
@@ -1459,6 +2419,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Başlangıç Sayfasında"
+          }
+        }
+      }
+    },
+    "Once the page is ready" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfa hazır olduğunda"
           }
         }
       }
@@ -1524,12 +2494,32 @@
         }
       }
     },
+    "Page and its frames" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfa ve çerçeveleri"
+          }
+        }
+      }
+    },
     "Pages in this tab leave no history, cookies or saved tabs." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu sekmedeki sayfalar geçmiş, çerez veya kayıtlı sekme bırakmaz."
+          }
+        }
+      }
+    },
+    "Pages matching %lld patterns" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld kalıba uyan sayfalar"
           }
         }
       }
@@ -1574,6 +2564,16 @@
         }
       }
     },
+    "Permissions" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzinler"
+          }
+        }
+      }
+    },
     "Phone Remote" : {
       "localizations" : {
         "tr" : {
@@ -1585,6 +2585,7 @@
       }
     },
     "Phone Remote is coming soon" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -1640,6 +2641,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sayfanın içinde oynatılıyor. Dönmek için Geri'ye basın."
+          }
+        }
+      }
+    },
+    "Point at an element first" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önce bir öğeyi gösterin"
+          }
+        }
+      }
+    },
+    "Point at what to hide. Up and Down: larger or smaller. Click to hide it, Menu to stop." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizlenecek şeyi gösterin. Yukarı ve Aşağı: daha büyük ya da küçük. Gizlemek için tıklayın, durdurmak için Menü."
           }
         }
       }
@@ -1725,6 +2746,16 @@
         }
       }
     },
+    "Private Tabs" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizli Sekmeler"
+          }
+        }
+      }
+    },
     "Private tabs aren't available on this version of tvOS." : {
       "localizations" : {
         "tr" : {
@@ -1806,6 +2837,7 @@
         }
       }
     },
+    "Rejects cookie pop-ups on this site, or hides them when they offer no way to reject." : {},
     "Reload" : {
       "localizations" : {
         "tr" : {
@@ -1826,6 +2858,7 @@
         }
       }
     },
+    "Remove Tracking Parameters" : {},
     "Remove from Start Page" : {
       "localizations" : {
         "tr" : {
@@ -1856,6 +2889,16 @@
         }
       }
     },
+    "Replaces version %@. Its settings and stored data stay." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sürümünün yerini alır. Ayarları ve sakladığı veriler kalır."
+          }
+        }
+      }
+    },
     "Request Websites As" : {
       "localizations" : {
         "tr" : {
@@ -1872,6 +2915,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ siteleri isteniyor"
+          }
+        }
+      }
+    },
+    "Requests go without your cookies." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İstekler çerezleriniz olmadan gider."
           }
         }
       }
@@ -1923,6 +2976,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gül"
+          }
+        }
+      }
+    },
+    "Runs In" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çalıştığı Yer"
+          }
+        }
+      }
+    },
+    "Runs On" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çalıştığı Sayfalar"
+          }
+        }
+      }
+    },
+    "SHA-256" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SHA-256"
           }
         }
       }
@@ -2105,6 +3188,16 @@
         }
       }
     },
+    "Show Hidden Elements Again (%lld)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizli Öğeleri Yeniden Göster (%lld)"
+          }
+        }
+      }
+    },
     "Show Older Pages" : {
       "localizations" : {
         "tr" : {
@@ -2161,6 +3254,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Siri Remote Kontrolleri"
+          }
+        }
+      }
+    },
+    "Site Styles and Hidden Elements" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Site Stilleri ve Gizli Öğeler"
+          }
+        }
+      }
+    },
+    "Site, e.g. example.com" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Site, örn. example.com"
+          }
+        }
+      }
+    },
+    "Size" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boyut"
           }
         }
       }
@@ -2243,6 +3366,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Durdur"
+          }
+        }
+      }
+    },
+    "Stored Data" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saklanan Veriler"
           }
         }
       }
@@ -2368,12 +3501,33 @@
         }
       }
     },
+    "Takes utm_, fbclid, gclid and other tracking parameters out of this site's addresses before they load. Turn it off if the site's links stop working." : {},
+    "That element can't be hidden with a rule" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu öğe bir kuralla gizlenemez"
+          }
+        }
+      }
+    },
     "The Apple TV serves a page to phones on your network while the app is open. Nothing is installed on the phone." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uygulama açıkken Apple TV, ağınızdaki telefonlara bir sayfa sunar. Telefona hiçbir şey yüklenmez."
+          }
+        }
+      }
+    },
+    "The extension couldn't be saved." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklenti kaydedilemedi."
           }
         }
       }
@@ -2388,6 +3542,26 @@
         }
       }
     },
+    "The page's own scripts" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfanın kendi betikleri"
+          }
+        }
+      }
+    },
+    "The page's own site" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfanın kendi sitesi"
+          }
+        }
+      }
+    },
     "The remote could not start. Try again later." : {
       "localizations" : {
         "tr" : {
@@ -2398,12 +3572,72 @@
         }
       }
     },
+    "The same file we reviewed (version %@)." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İncelediğimiz dosyanın aynısı (%@ sürümü)."
+          }
+        }
+      }
+    },
+    "The script couldn't be saved." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Betik kaydedilemedi."
+          }
+        }
+      }
+    },
     "The web engine couldn't start." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Web motoru başlatılamadı."
+          }
+        }
+      }
+    },
+    "There's no room for another extension. Delete a script or an extension first." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başka bir eklentiye yer yok. Önce bir betiği ya da eklentiyi silin."
+          }
+        }
+      }
+    },
+    "There's no room for another script. Delete one first." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başka bir betiğe yer yok. Önce birini silin."
+          }
+        }
+      }
+    },
+    "There's no room for more site rules. Delete one first." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha fazla site kuralına yer yok. Önce birini silin."
+          }
+        }
+      }
+    },
+    "There's no room for more site rules. Delete one in Settings > Userscripts." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha fazla site kuralına yer yok. Ayarlar > Kullanıcı Betikleri'nden birini silin."
           }
         }
       }
@@ -2448,6 +3682,36 @@
         }
       }
     },
+    "This file has no manifest.json, so it is not an extension." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu dosyada manifest.json yok, yani bir eklenti değil."
+          }
+        }
+      }
+    },
+    "This file has no userscript header." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu dosyada kullanıcı betiği başlığı yok."
+          }
+        }
+      }
+    },
+    "This file is not a .crx, .xpi or .zip extension." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu dosya bir .crx, .xpi ya da .zip eklentisi değil."
+          }
+        }
+      }
+    },
     "This page has no address to share" : {
       "localizations" : {
         "tr" : {
@@ -2464,6 +3728,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu sayfa çalışmayı durdurdu. Yeniden yüklemek için tıklayın."
+          }
+        }
+      }
+    },
+    "This script names no address to update from." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu betik güncelleneceği bir adres belirtmiyor."
+          }
+        }
+      }
+    },
+    "This userscript has no name." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu kullanıcı betiğinin adı yok."
+          }
+        }
+      }
+    },
+    "This version of tvOS cannot run extensions." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tvOS'in bu sürümü eklenti çalıştıramaz."
           }
         }
       }
@@ -2528,6 +3822,16 @@
         }
       }
     },
+    "Top page only" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca üst sayfa"
+          }
+        }
+      }
+    },
     "Turn Off" : {
       "localizations" : {
         "tr" : {
@@ -2558,6 +3862,26 @@
         }
       }
     },
+    "Type a site such as example.com." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "example.com gibi bir site yazın."
+          }
+        }
+      }
+    },
+    "Type the CSS to add." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklenecek CSS'i yazın."
+          }
+        }
+      }
+    },
     "Unavailable" : {
       "localizations" : {
         "tr" : {
@@ -2574,6 +3898,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bilinmeyen site"
+          }
+        }
+      }
+    },
+    "Unpacked" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açılmış Hali"
           }
         }
       }
@@ -2598,12 +3932,32 @@
         }
       }
     },
+    "Userscripts" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kullanıcı Betikleri"
+          }
+        }
+      }
+    },
     "Version" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sürüm"
+          }
+        }
+      }
+    },
+    "Version %@ is the newest." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En yeni sürüm %@."
           }
         }
       }
@@ -2649,12 +4003,42 @@
         }
       }
     },
+    "When" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne Zaman"
+          }
+        }
+      }
+    },
+    "When the page has been read" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfa okunduğunda"
+          }
+        }
+      }
+    },
     "While the app is open, phones that scanned the code in the menu's Phone Remote can move the pointer, type, and open tabs and favorites. Private tabs are never shown on the phone." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uygulama açıkken, menüdeki Telefon Kumandası’ndaki kodu okutan telefonlar imleci hareket ettirebilir, yazı yazabilir, sekmeleri ve favorileri açabilir. Gizli sekmeler telefonda hiçbir zaman gösterilmez."
+          }
+        }
+      }
+    },
+    "Works" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çalışır"
           }
         }
       }
@@ -2699,12 +4083,42 @@
         }
       }
     },
+    "chrome.%@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "chrome.%@"
+          }
+        }
+      }
+    },
     "exceptions for every list" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "tüm listeler için istisnalar"
+          }
+        }
+      }
+    },
+    "page and frames" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sayfa ve çerçeveler"
+          }
+        }
+      }
+    },
+    "top page only" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "yalnızca üst sayfa"
           }
         }
       }
