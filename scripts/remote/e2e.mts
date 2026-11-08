@@ -688,7 +688,6 @@ if (sim && !quick) {
   // `-WBProfilePIN none`: a run that stopped halfway may have left the test profile with its PIN.
   const appArgs = ['-WBAgentAccess', 'YES', '-WBProfile', testProfile, '-WBProfilePIN', 'none', '-WBProfileLockSeconds', '2'];
   launch(appArgs);
-  await sleep(1000);
   port = await findPort(tvHost, 20000, token);
   check('the TV serves the panel in a test profile', !!port);
   if (!port) finish(true);
@@ -699,15 +698,39 @@ if (sim && !quick) {
     p.send(message);
     return (await answer) || { t: 'ui', text: '', error: 'no answer' };
   };
+  /** As `act` above, on this phone. */
+  const actOn = async (message: Record<string, unknown>, ready?: (text: string) => boolean, ms = 8000): Promise<Message> => {
+    const answer = await askOn({ ...message, settle: 0 });
+    if (!ready || answer.error) return answer;
+    let text: string = answer.text;
+    for (const start = Date.now(); !ready(text) && Date.now() - start < ms;) {
+      await sleep(100);
+      text = (await askOn({ t: 'ui' })).text;
+    }
+    return { ...answer, text };
+  };
+  const topScreen = (text: string) => text.split('\n')[0];
+  /** Menu until the page is on screen again, each press after the last one's screen went. */
+  async function backToPage() {
+    for (let i = 0; i < 4; i++) {
+      const top = topScreen((await askOn({ t: 'ui' })).text);
+      if (top === 'screen: BrowserViewController') return;
+      await actOn({ t: 'key', key: 'menu' }, (text) => topScreen(text) !== top, 3000);
+    }
+  }
   const listed = () => (p.state?.screen?.sections || []).flatMap((section) => section.controls);
   const axe = (...keys: string[]) => execFileSync('axe', ['key', ...keys, '--udid', sim], { stdio: 'ignore' });
   // Edit Profile for `id`, from the picker over the page: the menu's avatar, focus on the card
   // (axe arrows), a long press, Edit Profile. Settings > Profiles would be the other way in, but
   // its row closed Settings in the simulator on 2026-11-08 instead of opening Edit Profile.
   async function openEdit(id: string): Promise<boolean> {
-    await askOn({ t: 'key', key: 'playpause' });
-    await askOn({ t: 'press', id: 'menu.profiles' });
-    await sleep(1500);
+    // Play/Pause right after a screen went can be dropped (as in FocusTransitions): again if the
+    // menu did not come.
+    for (let i = 0; i < 3; i++) {
+      if ((await actOn({ t: 'key', key: 'playpause' }, (text) => text.includes('[menu.profiles]'), 3000)).text
+        .includes('[menu.profiles]')) break;
+    }
+    await actOn({ t: 'press', id: 'menu.profiles' }, (text) => text.includes('focus: [profiles.card.'));
     for (let i = 0; i < 8 && !(await askOn({ t: 'ui' })).text.includes(`focus: [profiles.card.${id}]`); i++) {
       axe('79');
       await sleep(300);
@@ -724,13 +747,15 @@ if (sim && !quick) {
   const notices = () => p.messages.filter((m) => m.t === 'notice').length;
   // A profile's first launch (and every Guest session) opens on the Siri Remote guide; close it.
   async function closeGuide() {
-    for (let i = 0; i < 10; i++) {
+    for (const start = Date.now(); Date.now() - start < 5000;) {
       const seen = await askOn({ t: 'ui' });
       if (seen.text.includes('Start Browsing')) {
-        await askOn({ t: 'press', label: 'Start Browsing' });
+        // Until the browser is on top again with focus in it, not only until the guide's text went.
+        await actOn({ t: 'press', label: 'Start Browsing' },
+          (text) => topScreen(text) === 'screen: BrowserViewController' && /^focus: (?!none)/m.test(text));
         return;
       }
-      await sleep(500);
+      await sleep(250);
     }
   }
   const typePIN = (pin: string) => { for (const digit of pin) p.send({ t: 'pin', digit: Number(digit) }); };
@@ -791,10 +816,8 @@ if (sim && !quick) {
   check('another session stays locked while this one is unlocked', !!otherState && otherState.tabs.length === 0
     && !!(await lockedNotice), JSON.stringify(otherState).slice(0, 200));
   other.close();
-  await askOn({ t: 'key', key: 'menu' });
-  await sleep(800);
-  await askOn({ t: 'key', key: 'menu' });
-  await sleep(800);
+  // Edit Profile, then the picker.
+  await backToPage();
 
   // Switching from the phone: the phone stays connected and gets the new profile.
   p.send({ t: 'profile', id: 'default' });
@@ -840,9 +863,11 @@ if (sim && !quick) {
   p.send({ t: 'open', text: pageURL + '?locked', newTab: false });
   s = await p.until((x) => x.page?.url.endsWith('?locked'), 15000);
   execFileSync('xcrun', ['simctl', 'launch', sim, 'com.apple.TVSettings'], { stdio: 'ignore' });
-  await sleep(4000);
+  // Away from the moment the app stopped its server (the phone's socket closes), then the lock's
+  // 2 s and a margin: a fixed 4 s before.
+  for (const start = Date.now(); p.closed === null && Date.now() - start < 10000;) await sleep(100);
+  await sleep(2500);
   execFileSync('xcrun', ['simctl', 'launch', sim, bundle], { stdio: 'ignore' });
-  await sleep(1500);
   p.close();
   // Back in front the server starts again, maybe on another of its three ports (the old listener
   // can still hold the first for a moment).
@@ -876,16 +901,16 @@ if (sim && !quick) {
   // Delete the test profile again, from the default one: Edit Profile > Delete Profile > Delete.
   p.send({ t: 'profile', id: 'default' });
   await p.until((x) => x.profile?.id === 'default', 15000);
-  await sleep(1500);
+  await actOn({ t: 'ui' }, (text) => topScreen(text) === 'screen: BrowserViewController', 5000);
   const deleting = await openEdit(testProfile);
   let pressed: Message = { t: 'ui', text: '' };
   let alert = false;
   if (deleting) {
-    pressed = await askOn({ t: 'press', id: 'profiles.edit.delete.destructive' });
-    await sleep(1000);
+    pressed = await actOn({ t: 'press', id: 'profiles.edit.delete.destructive' },
+      (text) => topScreen(text).includes('AlertController'));
     // The alert's Delete: a SwiftUI alert button's own identifier never reaches UIKit's alert,
     // so the TV marks it destructive by the action's style (AgentSnapshot.alertDestructive).
-    alert = listed().some((c) => c.l === 'Delete' && c.x === true);
+    alert = !!(await p.until(() => listed().some((c) => c.l === 'Delete' && c.x === true), 5000));
     // `accessibilityActivate` does not run a UIKit alert action (agent press: "could not
     // activate"), so the remote's own keys press it: focus starts on Cancel, Delete is right of it.
     // The simulator dropped the first Select on the alert now and then (2026-11-08); press again
@@ -894,18 +919,14 @@ if (sim && !quick) {
     for (let i = 0; i < 4; i++) {
       await sleep(800);
       axe('40');
-      await sleep(1500);
-      pressed = await askOn({ t: 'ui' });
-      if (!pressed.text.split('\n')[0].includes('AlertController')) break;
+      pressed = await actOn({ t: 'ui' }, (text) => !topScreen(text).includes('AlertController'), 1500);
+      if (!topScreen(pressed.text).includes('AlertController')) break;
     }
   }
   s = await p.until((x) => !(x.profiles || []).some((entry) => entry.id === testProfile), 15000);
   check('the test profile is deleted again, from an alert whose Delete the phone sees as destructive', !!s && alert,
     `edit ${deleting}, alert x ${alert}, ${pressed.text.split('\n')[0]}, ${JSON.stringify(p.state?.profiles?.map((entry) => entry.id))}`);
-  for (let i = 0; i < 3 && !(await askOn({ t: 'ui' })).text.startsWith('screen: BrowserViewController\n'); i++) {
-    await askOn({ t: 'key', key: 'menu' });
-    await sleep(800);
-  }
+  await backToPage();
   p.close();
 } else if (!quick) {
   console.log('SKIP  profiles from the phone: simulator only (the checks add and delete a profile)');
