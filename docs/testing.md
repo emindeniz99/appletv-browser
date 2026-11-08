@@ -566,7 +566,7 @@ and writes the connection file; in a simulator, `wb -- launch` does both:
 
 ```bash
 WB_ATV_UDID=<udid> WB_ATV_IP=<tv-ip> scripts/device/install.sh --agent
-mise run wb -- launch --sim <sim-udid>   # simulator
+WB_AGENT_REMOTE=<your-file> mise run wb -- launch --sim <sim-udid>   # simulator: needs a file of its own (the default is the TV's)
 mise run wb -- launch --device <udid> --host <tv-ip>   # relaunch, no install
 mise run wb -- launch --device <udid> --host <tv-ip> -- -WBTestPrivate YES   # with launch arguments
 

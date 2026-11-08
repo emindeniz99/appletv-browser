@@ -16,7 +16,8 @@
 //
 // The connection file (host, port, secret) is WB_AGENT_REMOTE, by default
 // ~/.config/wb-browser/agent-remote.json, mode 0600. It is never printed and never belongs in a
-// repository. Give each agent its own WB_AGENT_REMOTE when several work at once.
+// repository. Give each agent its own WB_AGENT_REMOTE when several work at once; `launch --sim`
+// refuses to run without one, so the default stays the Apple TV's.
 // Runs on the Bun in mise.toml (`bun scripts/remote/wb.mts …` works too). Exit status 1 when the
 // TV refused or could not do what was asked.
 
@@ -78,6 +79,12 @@ async function launch() {
   const device = typeof deviceFlag === 'string' ? deviceFlag : undefined;
   const host = typeof hostFlag === 'string' ? hostFlag : undefined;
   if (!(sim || (device && host))) usage();
+  // The default file is the Apple TV's. A simulator launch that wrote it pointed every later
+  // `wb` call at that simulator (2026-11-08), so a simulator needs a file of its own.
+  if (sim && !process.env.WB_AGENT_REMOTE) {
+    fail('Set WB_AGENT_REMOTE to a file of your own for a simulator launch; the default '
+      + `(${configPath}) is the Apple TV's.`);
+  }
   const secret = b64url(randomBytes(32));
   const appArgs = ['-WBPhoneRemoteSecret', secret, '-WBAgentAccess', 'YES', ...extraAppArgs];
   let port: number | null;
