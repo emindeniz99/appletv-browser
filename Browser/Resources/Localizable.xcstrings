@@ -1127,6 +1127,16 @@
         }
       }
     },
+    "Cache cleared. Sites keep your sign-ins." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önbellek temizlendi. Siteler oturumlarınızı korur."
+          }
+        }
+      }
+    },
     "Can Send Requests To" : {
       "localizations" : {
         "tr" : {
@@ -1193,6 +1203,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Temizle"
+          }
+        }
+      }
+    },
+    "Clear Cache" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önbelleği Temizle"
+          }
+        }
+      }
+    },
+    "Clear Cache?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önbellek temizlensin mi?"
           }
         }
       }
@@ -3967,6 +3997,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu sitenin özel sekmelerinizde tuttuğu çerezleri ve verileri siler."
+          }
+        }
+      }
+    },
+    "Removes the copies of pages and files sites saved to load faster, then reloads the page. Cookies and what sites stored stay, so you stay signed in." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitelerin daha hızlı açılmak için sakladığı sayfa ve dosya kopyalarını siler, sonra sayfayı yeniden yükler. Çerezler ve sitelerin sakladıkları kalır; oturumlarınız açık kalır."
           }
         }
       }

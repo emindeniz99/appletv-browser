@@ -1704,7 +1704,14 @@ final class BrowserViewController: UIViewController {
                         self?.dismiss(animated: true)
                     },
                     currentPage: isStartPageVisible ? nil : tab.url,
-                    currentPageIsPrivate: tab.isPrivate
+                    currentPageIsPrivate: tab.isPrivate,
+                    onClearCache: { [weak self] in
+                        // A private tab's store has no disk cache to lose; its page stays as it is.
+                        guard let self, let tab = self.currentTab, !tab.isPrivate, !self.isStartPageVisible else {
+                            return
+                        }
+                        tab.reload()
+                    }
                 ))
         case .reader:
             Task {

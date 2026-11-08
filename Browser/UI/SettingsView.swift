@@ -17,11 +17,14 @@ struct SettingsView: View {
     /// The page Settings was opened over; nil over the start page.
     var currentPage: URL?
     var currentPageIsPrivate = false
+    /// After Clear Cache: the page on screen reloads.
+    var onClearCache: () -> Void = {}
 
     @State private var status: String?
     @State private var phoneStatus: String?
     @State private var homeStatus: String?
     @State private var confirmClearAll = false
+    @State private var confirmClearCache = false
     @State private var choiceStepper = ChoiceStepper()
     /// Bytes in the diagnostics log; nil until measured.
     @State private var logBytes: Int?
@@ -54,6 +57,20 @@ struct SettingsView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Clears cookies, caches, website data and history. Bookmarks are kept.")
+        }
+        .alert("Clear Cache?", isPresented: $confirmClearCache) {
+            Button("Clear") {
+                Task {
+                    await DataCleaner.clearCache()
+                    onClearCache()
+                    status = String(localized: "Cache cleared. Sites keep your sign-ins.")
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(
+                "Removes the copies of pages and files sites saved to load faster, then reloads the page. Cookies and what sites stored stay, so you stay signed in."
+            )
         }
     }
 
@@ -264,6 +281,8 @@ struct SettingsView: View {
                         }
                     }
                     .accessibilityIdentifier("settings.clearWebsiteData")
+                    Button("Clear Cache") { confirmClearCache = true }
+                        .accessibilityIdentifier("settings.clearCache")
                     Button("Clear History") {
                         onClearHistory()
                         status = String(localized: "History cleared.")
@@ -588,6 +607,13 @@ enum DataCleaner {
         HTTPCookieStorage.shared.removeCookies(since: .distantPast)
         URLCache.shared.removeAllCachedResponses()
         removeLegacyFiles()
+    }
+
+    /// Clear Cache: WebKit's caches and the app's own URL cache. No cookie, site storage or
+    /// Keychain copy goes, so sites stay signed in.
+    static func clearCache() async {
+        await WebsiteData.clearCaches()
+        URLCache.shared.removeAllCachedResponses()
     }
 
     private static func removeLegacyFiles() {

@@ -700,7 +700,17 @@ Private tabs use one shared `nonPersistentDataStore`
 Clear Cookies & Website Data removes every data type from the persistent store
 through `WKWebsiteDataStore`, empties the site icon cache and resets the app's
 own sessions. It leaves the private store alone. The app keeps no copy of
-cookies in `UserDefaults`. [`privacy.md`](privacy.md) lists every request the
+cookies in `UserDefaults`.
+
+Clear Cache (Settings > Privacy, after Nebula's) asks first, then removes
+only WebKit's caches from the persistent store (`WebsiteCaches`: the disk
+and memory caches, the offline application cache and the Cache API's
+storage) and the app's own `URLCache`, and reloads the page on screen in a
+normal tab. Cookies, local storage, IndexedDB, session storage, service
+workers and the Keychain copy of the cookies stay, so sites stay signed
+in. Nebula's version removes every type except cookies, which signs out of
+sites that keep their session in local storage.
+[`privacy.md`](privacy.md) lists every request the
 app makes outside WebKit and what a private tab changes.
 
 ## Content blocking

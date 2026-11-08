@@ -150,6 +150,7 @@ default store to the Keychain:
   nothing.
 - Private tabs use another store, which the copy never reads.
 - Clear Cookies & Website Data and Reset Everything delete the copy.
+  Clear Cache leaves it, and WebKit's cookies, alone.
 - Deleting the app deletes the copy too, at the next install's first
   launch. Keychain items can outlive the app: in the simulator a reinstall
   found the item of the deleted copy and logged `First launch after install;
