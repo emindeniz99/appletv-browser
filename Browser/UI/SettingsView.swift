@@ -527,7 +527,9 @@ private struct ColorDot: View {
     let color: Color
 
     var body: some View {
-        Circle().fill(color).frame(width: 28, height: 28).accessibilityHidden(true)
+        // The ring keeps Classic's white dot visible on a focused (white) row.
+        Circle().fill(color).overlay(Circle().strokeBorder(.gray.opacity(0.6), lineWidth: 2))
+            .frame(width: 28, height: 28).accessibilityHidden(true)
     }
 }
 

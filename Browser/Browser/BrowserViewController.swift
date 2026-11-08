@@ -290,6 +290,7 @@ final class BrowserViewController: UIViewController {
             { [settings] in settings.accentTheme },
             onChange: { [weak self] theme in
                 self?.progressBar.progressTintColor = theme.uiColor
+                self?.cursor.grabIconColor = theme.labelIsDark ? .black : .white
                 self?.cursor.accentColor = theme.uiColor
             })
         observe(

@@ -1197,6 +1197,17 @@
         }
       }
     },
+    "Classic" : {
+      "comment" : "Accent color name: white",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klasik"
+          }
+        }
+      }
+    },
     "Clear" : {
       "localizations" : {
         "tr" : {
@@ -1612,6 +1623,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ üzerinde hesap oluştur"
+          }
+        }
+      }
+    },
+    "Crimson" : {
+      "comment" : "Accent color name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kızıl"
           }
         }
       }
@@ -2333,6 +2355,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Git, sitenin ana sayfasını açar. Genişliğe Sığdır, sayfanın içeriği ekranın genişliğini dolduruncaya kadar yakınlaştırır ve bu yakınlığı bu site için saklar."
+          }
+        }
+      }
+    },
+    "Gold" : {
+      "comment" : "Accent color name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altın"
           }
         }
       }
@@ -4549,6 +4582,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Boyut"
+          }
+        }
+      }
+    },
+    "Sky" : {
+      "comment" : "Accent color name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gökyüzü"
           }
         }
       }
