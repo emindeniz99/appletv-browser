@@ -413,7 +413,17 @@ final class BrowserViewController: UIViewController {
                 .input,
                 "Focus was \(holder == .none ? "on nothing" : "on a covered view"); handed back to \(type(of: top))")
         }
-        focusSystem?.requestFocusUpdate(to: top)
+        Self.requestFocus(into: top)
+    }
+
+    /// Asks the focus system to move focus into `controller`; nothing while its view is outside
+    /// every window. UIKit aborts the app for a focus request whose environment has no window
+    /// (`_screenBasedFocusUnsupported`), and a screen being presented or dismissed is briefly in
+    /// that state: the TV crashed so when page full screen changed (2026-11-08, BUGS.md). Every
+    /// `requestFocusUpdate(to:)` in the app goes through here.
+    static func requestFocus(into controller: UIViewController) {
+        guard let window = controller.view.window else { return }
+        UIFocusSystem.focusSystem(for: window)?.requestFocusUpdate(to: controller)
     }
 
     /// Whether `environment` is `container` or lies inside it, following the focus environment
@@ -2358,7 +2368,7 @@ extension BrowserViewController: BrowserTabDelegate {
     private func keepWindowOverPageFullscreen() {
         guard let window = view.window ?? topController.view.window, !window.isKeyWindow else { return }
         window.makeKey()
-        UIFocusSystem.focusSystem(for: window)?.requestFocusUpdate(to: topController)
+        Self.requestFocus(into: topController)
     }
 
     private func followPageFullscreen() {
@@ -2377,7 +2387,7 @@ extension BrowserViewController: BrowserTabDelegate {
             webContainer.isHidden = true
             window.makeKeyAndVisible()
             // WebKit's window took focus for its close button; bring it back to the screen on top.
-            UIFocusSystem.focusSystem(for: window)?.requestFocusUpdate(to: topController)
+            Self.requestFocus(into: topController)
             hoverNeedsCheck = true
         } else if state == 0, isOverPageFullscreen {
             isOverPageFullscreen = false

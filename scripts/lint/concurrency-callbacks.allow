@@ -79,3 +79,8 @@ Packages/BrowserCore/Sources/BrowserCore/SitePreferences.swift | force-unwrap | 
 Packages/BrowserCore/Sources/BrowserRemote/RemotePairing.swift | force-unwrap | secret: (0..<secretLength).map { _ in UInt8.random(in: .min ... .max, using: &generator) })!
 # NWEndpoint.Port(rawValue:) for a non-zero port (the zero case takes the other branch).
 Packages/BrowserCore/Sources/BrowserRemote/RemoteServer.swift | force-unwrap | ? NWListener(using: parameters) : NWListener(using: parameters, on: .init(rawValue: wanted)!)
+
+# --- Focus requests: UIKit aborts for an environment outside every window ---
+
+# The one call, after checking the controller's view is in a window (BUGS.md, 2026-11-08).
+Browser/Browser/BrowserViewController.swift | focus-request | UIFocusSystem.focusSystem(for: window)?.requestFocusUpdate(to: controller)

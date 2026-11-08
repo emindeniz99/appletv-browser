@@ -73,6 +73,8 @@ TRAP_RULES = [
     ("nonisolated-unsafe", r"nonisolated\(unsafe\)", "the compiler no longer checks its isolation"),
     ("preconcurrency-import", r"@preconcurrency\s+import", "hides the module's isolation from the compiler"),
     ("force-unwrap", r"(?:[\w)\]])!(?=[.,)\]\s;]|$)", "traps on nil"),
+    ("focus-request", r"\.requestFocusUpdate\(to:",
+     "UIKit aborts when the environment is in no window; use BrowserViewController.requestFocus(into:)"),
 ]
 
 FUNC_RE = re.compile(r"^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|private|fileprivate|internal|static|final|override|"
