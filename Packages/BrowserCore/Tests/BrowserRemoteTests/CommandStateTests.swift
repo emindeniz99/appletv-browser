@@ -71,6 +71,19 @@ import Testing
         #expect(RemoteCommand(["t": "ctl", "id": 7, "i": 3]) == .control(screen: 7, index: 3))
     }
 
+    @Test("The phone's held Back asks for Tab History as `history`; a name the TV does not know does nothing")
+    func parsesTabHistoryButton() {
+        #expect(RemoteCommand(["t": "btn", "b": "history"]) == .button(.tabHistory))
+        #expect(RemoteCommand(["t": "btn", "b": "tabHistory"]) == nil, "the wire name, not the Swift case's")
+        #expect(RemoteCommand(["t": "btn", "b": "History"]) == nil)
+        #expect(RemoteCommand(["t": "btn", "b": "power"]) == nil)
+    }
+
+    @Test("The button names are protocol the phone sends (docs/remote.md): renaming one breaks paired phones")
+    func buttonWireNames() {
+        #expect(RemoteCommand.Button.allCases.map(\.rawValue) == ["back", "menu", "home", "select", "history"])
+    }
+
     @Test(
         "A site choice outside its own values (a number is held to the TV's list in PhonePage), a switch set to Default, or a bad index is refused"
     )

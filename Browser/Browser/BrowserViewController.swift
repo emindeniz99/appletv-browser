@@ -2090,8 +2090,8 @@ final class BrowserViewController: UIViewController {
         case .siteRequestAs, .sitePopups, .siteAutoplay, .siteJavaScript, .siteFullScreen:
             stepSiteSwitch(action, in: tab)
         case .tabHistory:
-            // The menu's Tab History, a held Select on its Back or Forward, and the entry point for
-            // the phone's held Back (a `RemoteCommand` for it is left to the phone work).
+            // The menu's Tab History, a held Select on its Back or Forward, and the phone's held
+            // Back (`RemoteCommand.Button.tabHistory`, `PhoneRemote.press`).
             presentPanel(
                 TabHistoryView(
                     tree: tab.navigationTree, isPrivate: tab.isPrivate,

@@ -585,6 +585,10 @@ final class PhoneRemote {
             }
         case .home:
             whenFree(browser, client) { $0.run(.home) }
+        case .tabHistory:
+            // The menu offers Tab History only for a tab with a page; a new tab has no history.
+            guard browser.currentTab?.url != nil else { return notice("no-page", to: client) }
+            whenFree(browser, client) { $0.run(.tabHistory) }
         case .select:
             if canTakePointer(browser) {
                 browser.handleSelectTap()
