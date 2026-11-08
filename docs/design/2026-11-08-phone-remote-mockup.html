@@ -1,0 +1,1190 @@
+<!doctype html>
+<!--
+  Phone remote: clickable design mockup (2026-11-08). Not the product: fake state only, nothing
+  connects anywhere. Three layout directions for the React rewrite of the phone panel
+  (docs/remote.md, docs/ROADMAP.md "the panel rewrite in React and TypeScript"); see
+  docs/design/README.md. React 19.3.1 and htm 3.1.1 load as ES modules from jsDelivr, so the file
+  needs no build step. Open it on the iPhone in Safari, or add it to the Home Screen.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="referrer" content="no-referrer">
+<title>Phone Remote Mockup</title>
+<style>
+/* ---- Tokens ------------------------------------------------------------------------------- */
+:root {
+  color-scheme: light dark;
+  --bg: #e8edf6;
+  --blob1: rgba(90, 140, 255, 0.45);
+  --blob2: rgba(255, 140, 190, 0.35);
+  --blob3: rgba(80, 220, 200, 0.30);
+  --text: #0b0b10;
+  --text2: rgba(40, 40, 52, 0.72);
+  --text3: rgba(40, 40, 52, 0.48);
+  --glass: rgba(255, 255, 255, 0.52);
+  --glass-strong: rgba(255, 255, 255, 0.78);
+  --glass-press: rgba(255, 255, 255, 0.85);
+  --glass-line: rgba(255, 255, 255, 0.75);
+  --hi: rgba(255, 255, 255, 0.9);
+  --edge: rgba(15, 20, 40, 0.08);
+  --shadow: 0 10px 30px rgba(20, 30, 70, 0.12), 0 1px 3px rgba(20, 30, 70, 0.08);
+  --pad: rgba(255, 255, 255, 0.34);
+  --pad-dot: rgba(20, 30, 70, 0.10);
+  --accent: #007aff;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(0, 122, 255, 0.14);
+  --ok: #28a745;
+  --warn: #b25f00;
+  --warn-bg: rgba(255, 196, 0, 0.30);
+  --warn-line: rgba(200, 140, 0, 0.45);
+  --danger: #d70015;
+  --field: rgba(255, 255, 255, 0.7);
+  --mock: #6b4fd8;
+  --blur: blur(22px) saturate(180%);
+  --radius: 22px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #07080d;
+    --blob1: rgba(60, 90, 220, 0.42);
+    --blob2: rgba(170, 60, 140, 0.30);
+    --blob3: rgba(20, 150, 140, 0.26);
+    --text: #f4f5fa;
+    --text2: rgba(235, 235, 245, 0.70);
+    --text3: rgba(235, 235, 245, 0.42);
+    --glass: rgba(40, 42, 54, 0.46);
+    --glass-strong: rgba(48, 50, 64, 0.80);
+    --glass-press: rgba(80, 84, 104, 0.70);
+    --glass-line: rgba(255, 255, 255, 0.14);
+    --hi: rgba(255, 255, 255, 0.16);
+    --edge: rgba(255, 255, 255, 0.08);
+    --shadow: 0 12px 34px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.4);
+    --pad: rgba(30, 32, 44, 0.42);
+    --pad-dot: rgba(255, 255, 255, 0.07);
+    --accent: #0a84ff;
+    --accent-soft: rgba(10, 132, 255, 0.22);
+    --ok: #30d158;
+    --warn: #ffd60a;
+    --warn-bg: rgba(255, 196, 0, 0.16);
+    --warn-line: rgba(255, 214, 10, 0.35);
+    --danger: #ff453a;
+    --field: rgba(0, 0, 0, 0.30);
+    --mock: #a48bff;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #07080d;
+  --blob1: rgba(60, 90, 220, 0.42);
+  --blob2: rgba(170, 60, 140, 0.30);
+  --blob3: rgba(20, 150, 140, 0.26);
+  --text: #f4f5fa;
+  --text2: rgba(235, 235, 245, 0.70);
+  --text3: rgba(235, 235, 245, 0.42);
+  --glass: rgba(40, 42, 54, 0.46);
+  --glass-strong: rgba(48, 50, 64, 0.80);
+  --glass-press: rgba(80, 84, 104, 0.70);
+  --glass-line: rgba(255, 255, 255, 0.14);
+  --hi: rgba(255, 255, 255, 0.16);
+  --edge: rgba(255, 255, 255, 0.08);
+  --shadow: 0 12px 34px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --pad: rgba(30, 32, 44, 0.42);
+  --pad-dot: rgba(255, 255, 255, 0.07);
+  --accent: #0a84ff;
+  --accent-soft: rgba(10, 132, 255, 0.22);
+  --ok: #30d158;
+  --warn: #ffd60a;
+  --warn-bg: rgba(255, 196, 0, 0.16);
+  --warn-line: rgba(255, 214, 10, 0.35);
+  --danger: #ff453a;
+  --field: rgba(0, 0, 0, 0.30);
+  --mock: #a48bff;
+}
+/* Solid fallback: the system's Reduce Transparency, or the mock's "Solid" switch. */
+@media (prefers-reduced-transparency: reduce) {
+  :root:not([data-solid="off"]) { --glass: var(--glass-strong); --pad: var(--glass-strong); --blur: none; }
+  :root:not([data-solid="off"]) .backdrop { display: none; }
+}
+:root[data-solid="on"] { --glass: var(--glass-strong); --pad: var(--glass-strong); --blur: none; }
+:root[data-solid="on"] .backdrop { display: none; }
+
+/* ---- Base --------------------------------------------------------------------------------- */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+/* -apple-system-body follows the iPhone's text size (Dynamic Type); everything else is in rem/em. */
+html { font: -apple-system-body; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+@supports not (font: -apple-system-body) { html { font-size: 17px; } }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overscroll-behavior: none; }
+body { overflow: hidden; line-height: 1.3; -webkit-text-size-adjust: 100%; }
+.backdrop { position: fixed; inset: -20%; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(40% 35% at 15% 20%, var(--blob1), transparent 70%),
+    radial-gradient(40% 35% at 90% 35%, var(--blob2), transparent 70%),
+    radial-gradient(45% 40% at 40% 90%, var(--blob3), transparent 70%); }
+button, input, select { font: inherit; color: inherit; }
+button { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.muted { color: var(--text2); }
+.faint { color: var(--text3); }
+.small { font-size: 0.8125rem; }
+.tiny { font-size: 0.75rem; }
+.ellipsis { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+svg.icon { width: 1.25em; height: 1.25em; flex: none; display: block; }
+
+/* The app column: the full visible height, the safe areas inside it, never wider than a phone. */
+.app { position: relative; z-index: 1; height: 100vh; height: 100dvh; max-width: 480px; margin: 0 auto;
+  display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+.screen { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; overscroll-behavior: contain;
+  padding: 8px 16px calc(10px + env(safe-area-inset-bottom)); }
+.screen > :not(.screenlist):not(.pad) { flex-shrink: 0; }
+.scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+
+/* ---- Glass -------------------------------------------------------------------------------- */
+.glass { background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+  border: 0.5px solid var(--glass-line); box-shadow: inset 0 1px 0 var(--hi), var(--shadow); }
+.card { border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.row.between { justify-content: space-between; }
+.grow { flex: 1; min-width: 0; }
+
+/* Buttons press visibly: :active on iOS needs a touchstart listener, which the script adds. */
+.btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; min-width: 44px; padding: 10px 16px; border-radius: 999px; border: 0.5px solid var(--glass-line);
+  background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+  box-shadow: inset 0 1px 0 var(--hi), 0 4px 14px rgba(0, 0, 0, 0.08);
+  transition: transform 120ms ease, background-color 120ms ease, box-shadow 120ms ease; cursor: pointer; }
+.btn:active, .btn.pressed { transform: scale(0.94); background: var(--glass-press); }
+.btn.primary { background: var(--accent); color: var(--accent-text); border-color: transparent;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 6px 18px rgba(0, 100, 255, 0.3); }
+.btn.primary:active, .btn.primary.pressed { background: var(--accent); filter: brightness(1.1); }
+.btn.danger { color: var(--danger); }
+.btn.plain { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.btn.plain:active, .btn.plain.pressed { background: var(--accent-soft); }
+.btn.wide { width: 100%; }
+.btn.square { border-radius: 16px; }
+.btn:disabled { opacity: 0.4; pointer-events: none; }
+.btn .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn.wrap { border-radius: 18px; }
+.btn.wrap .label { white-space: normal; text-align: center; }
+.btn.stack { flex-direction: column; gap: 2px; border-radius: 18px; padding: 8px 6px; }
+.btn.stack .label { font-size: 0.75rem; }
+.btn.round { border-radius: 50%; width: 64px; height: 64px; padding: 0; }
+.btns { display: flex; gap: 8px; }
+.btns > .btn { flex: 1 1 0; min-width: 0; }
+
+/* Hold progress ring and hint dot. */
+.hold-ring { position: absolute; inset: -4px; pointer-events: none; opacity: 0; }
+.holding .hold-ring { opacity: 1; }
+.hold-ring circle { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; }
+.holding .hold-ring circle { animation: ring var(--hold, 550ms) linear forwards; }
+@keyframes ring { to { stroke-dashoffset: 0; } }
+.hold-dot { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--text3); }
+.fired { animation: pop 260ms ease; }
+@keyframes pop { 40% { transform: scale(1.08); } }
+
+/* ---- Mock bar (not part of the design) ----------------------------------------------------- */
+.mockbar { position: relative; z-index: 5; margin: 6px 10px 0; padding: 6px; border-radius: 18px;
+  border: 1.5px dashed var(--mock); background: color-mix(in srgb, var(--bg) 70%, transparent); }
+.mockbar .seg { display: flex; gap: 4px; }
+.mockbar .seg button { flex: 1; min-height: 40px; border: 0; border-radius: 12px; background: transparent; color: var(--text2);
+  font-size: 0.8125rem; font-weight: 600; padding: 4px 6px; }
+.mockbar .seg button[aria-pressed="true"] { background: var(--mock); color: #fff; }
+.mockbar .seg .tool { flex: 0 0 auto; min-width: 44px; color: var(--mock); }
+.mockbar .why { margin: 4px 6px 0; font-size: 0.75rem; color: var(--text2); }
+.mockbar .why b { color: var(--mock); }
+.mock-pill { position: fixed; z-index: 30; top: 42%; left: env(safe-area-inset-left); writing-mode: vertical-rl;
+  min-height: 64px; width: 26px; padding: 6px 0; border-radius: 0 12px 12px 0; border: 1.5px dashed var(--mock); border-left: 0;
+  background: color-mix(in srgb, var(--bg) 80%, transparent); color: var(--mock); font-size: 0.75rem; font-weight: 700; }
+.mock-box { border: 1.5px dashed var(--mock); border-radius: 16px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.mock-box > .tag { color: var(--mock); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.mock-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.mock-list button { min-height: 44px; text-align: left; padding: 8px 10px; border-radius: 12px; border: 0.5px solid var(--edge);
+  background: var(--glass-strong); font-size: 0.8125rem; }
+.mock-list button[aria-pressed="true"] { outline: 2px solid var(--mock); }
+.mock-toggles { display: flex; flex-wrap: wrap; gap: 6px; }
+.mock-toggles button { min-height: 40px; padding: 6px 12px; border-radius: 999px; border: 0.5px solid var(--edge); background: var(--glass-strong); font-size: 0.8125rem; }
+.mock-toggles button[aria-pressed="true"] { background: var(--mock); color: #fff; }
+
+/* ---- Header, banners ---------------------------------------------------------------------- */
+.status { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 4px 4px 14px; border-radius: 999px; }
+.status .who { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; background: none; border: 0; padding: 4px 0; min-height: 44px; justify-content: center; }
+.status .who strong { font-size: 0.9375rem; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); flex: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
+.dot.off { background: var(--warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 25%, transparent); animation: blink 1.2s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: 0.35; } }
+.banner { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; border-radius: 16px; width: 100%; text-align: left;
+  background: var(--warn-bg); border: 0.5px solid var(--warn-line); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.banner .icon { color: var(--warn); }
+.banner.ok { background: color-mix(in srgb, var(--ok) 14%, transparent); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.banner.ok .icon { color: var(--ok); }
+.homechip { margin: -6px 0; }
+.homechip .btn { min-height: 40px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: 999px; font-size: 0.8125rem; }
+
+/* ---- Trackpad ----------------------------------------------------------------------------- */
+.pad { position: relative; flex: 1 0 auto; min-height: 160px; border-radius: 28px; overflow: hidden; touch-action: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: crosshair;
+  background-color: var(--pad); background-image: radial-gradient(var(--pad-dot) 1px, transparent 1.4px); background-size: 18px 18px;
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+  border: 0.5px solid var(--glass-line); box-shadow: inset 0 1px 0 var(--hi), inset 0 0 0 1px var(--edge), var(--shadow); }
+.pad .hint { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  padding: 24px 56px 24px 24px; text-align: center; color: var(--text3); font-size: 0.875rem; transition: opacity 400ms; pointer-events: none; }
+.pad.used .hint { opacity: 0; }
+.pad .echo { position: absolute; top: 10px; left: 12px; padding: 5px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
+  background: var(--glass-strong); color: var(--text2); opacity: 0; transition: opacity 200ms; pointer-events: none; }
+.pad .echo.show { opacity: 1; }
+.pad .layer { position: absolute; inset: 0; pointer-events: none; }
+.trail { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--accent);
+  opacity: 0.55; animation: trail 520ms ease-out forwards; }
+@keyframes trail { to { transform: scale(0.2); opacity: 0; } }
+.finger { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 35%, transparent), transparent 70%);
+  border: 1.5px solid color-mix(in srgb, var(--accent) 60%, transparent); pointer-events: none; opacity: 0; transition: opacity 150ms; }
+.finger.on { opacity: 1; }
+.ripple { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%;
+  border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent);
+  animation: ripple 480ms ease-out forwards; }
+.ripple.double { border-width: 3px; animation-duration: 620ms; }
+@keyframes ripple { from { transform: scale(0.15); opacity: 1; } to { transform: scale(1); opacity: 0; } }
+.rail { position: absolute; top: 10px; right: 10px; bottom: 10px; width: 40px; border-radius: 20px; touch-action: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 10px 0;
+  background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text3); }
+.rail.on { background: var(--accent-soft); color: var(--accent); }
+.pad.scrolling { box-shadow: inset 0 0 0 2px var(--accent), var(--shadow); }
+.pad.offline::after { content: attr(data-offline); position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--bg) 55%, transparent); color: var(--text2); font-weight: 600; }
+
+/* ---- Lists -------------------------------------------------------------------------------- */
+.list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.item { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 6px 6px 12px; border-radius: 18px; width: 100%; text-align: left; }
+.item.active { box-shadow: inset 0 0 0 2px var(--accent), var(--shadow); }
+.item .main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: none; border: 0; text-align: left; padding: 6px 0; min-height: 44px; justify-content: center; }
+.tile { width: 36px; height: 36px; border-radius: 10px; flex: none; display: grid; place-items: center; font-weight: 700; color: #fff; font-size: 0.9375rem; }
+.section-h { margin: 10px 4px 2px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text2); }
+.screenlist .ctl { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; border-radius: 16px; width: 100%; }
+.screenlist .ctl.focused { box-shadow: inset 0 0 0 2px var(--accent), var(--shadow); }
+.screenlist .rowctl { display: flex; gap: 6px; }
+.screenlist .rowctl > .btn { flex: 1 1 0; justify-content: center; padding: 10px 4px; font-size: 0.9375rem; }
+.favs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.fav { display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; padding: 4px 0; min-height: 44px; border-radius: 14px; }
+.fav .tile { width: 52px; height: 52px; border-radius: 14px; font-size: 1.25rem; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), var(--shadow); }
+.fav span { font-size: 0.75rem; max-width: 100%; }
+.fav:active .tile { transform: scale(0.92); }
+
+/* ---- Fields ------------------------------------------------------------------------------- */
+.field { width: 100%; min-height: 48px; padding: 12px 14px; border-radius: 14px; border: 0.5px solid var(--edge); background: var(--field);
+  font-size: max(16px, 1rem); }
+.code-field { font: 600 1.5rem/1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.18em; text-transform: uppercase; text-align: center; }
+select.pick { min-height: 40px; max-width: 58%; padding: 6px 10px; border-radius: 12px; border: 0.5px solid var(--edge); background: var(--field); font-size: max(16px, 0.9375rem); }
+.setting { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; }
+.setting.off { opacity: 0.45; }
+input[type=range] { width: 100%; accent-color: var(--accent); min-height: 32px; }
+
+/* ---- Media -------------------------------------------------------------------------------- */
+.mini { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 22px; min-height: 60px; }
+.mini .title { flex: 1; min-width: 0; display: flex; flex-direction: column; background: none; border: 0; text-align: left; padding: 4px 0; min-height: 44px; justify-content: center; }
+.progress { height: 3px; border-radius: 2px; background: var(--edge); overflow: hidden; margin-top: 4px; }
+.progress > i { display: block; height: 100%; background: var(--accent); }
+.big-play { width: 84px; height: 84px; }
+.big-play svg.icon { width: 2em; height: 2em; }
+.live { color: var(--danger); font-weight: 700; font-size: 0.75rem; letter-spacing: 0.06em; }
+
+/* ---- Sheets, toast ------------------------------------------------------------------------ */
+.scrim { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, 0.28); display: flex; align-items: flex-end; justify-content: center;
+  animation: fade 180ms ease; }
+@keyframes fade { from { opacity: 0; } }
+.sheet { width: 100%; max-width: 480px; max-height: calc(100dvh - env(safe-area-inset-top) - 24px); display: flex; flex-direction: column;
+  border-radius: 30px 30px 0 0; padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); animation: up 260ms cubic-bezier(.2,.9,.3,1);
+  background: var(--glass-strong); }
+@keyframes up { from { transform: translateY(40%); opacity: 0; } }
+.sheet:focus { outline: none; }
+.sheet .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--text3); margin: 2px auto 6px; }
+.sheet header { display: flex; align-items: center; gap: 8px; min-height: 48px; }
+.sheet header h2 { flex: 1; margin: 0; font-size: 1.0625rem; }
+.sheet .body { display: flex; flex-direction: column; gap: 12px; padding-bottom: 4px; }
+.toast { position: fixed; z-index: 50; left: 50%; top: calc(env(safe-area-inset-top) + 64px); transform: translateX(-50%);
+  max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 999px; font-size: 0.875rem; font-weight: 600; pointer-events: none;
+  animation: toast 1.9s ease forwards; }
+.toast.warn { color: var(--warn); }
+@keyframes toast { 0% { opacity: 0; transform: translate(-50%, -8px); } 10%, 80% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
+
+/* ---- Pairing ------------------------------------------------------------------------------ */
+.hero { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 8px 4px; }
+.hero h1 { margin: 0; font-size: 1.5rem; }
+.hero p { margin: 0; }
+.tv-art { width: 168px; height: 108px; border-radius: 14px; position: relative; display: grid; place-items: center;
+  background: linear-gradient(160deg, #1c1f2b, #0d0f16); box-shadow: 0 0 0 4px #2a2d38, var(--shadow); color: #fff; }
+.tv-art::after { content: ""; position: absolute; bottom: -16px; left: 50%; width: 56px; height: 6px; margin-left: -28px; border-radius: 3px; background: #2a2d38; }
+.qr { width: 52px; height: 52px; border-radius: 6px; background:
+  conic-gradient(from 90deg at 30% 30%, #fff 25%, transparent 0) 0 0/12px 12px, #000; box-shadow: 0 0 0 4px #fff; }
+.match { font: 700 4.5rem/1 -apple-system, system-ui, sans-serif; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+.countdown { width: 56px; height: 56px; }
+.countdown circle { fill: none; stroke-width: 4; }
+.steps { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.err { color: var(--danger); font-size: 0.875rem; }
+
+/* ---- Direction A: Remote ------------------------------------------------------------------ */
+.dir-a .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; justify-items: center; padding: 4px 0; }
+.dir-a .keys .lbl { font-size: 0.6875rem; color: var(--text2); text-align: center; margin-top: 4px; }
+.dir-a .keys .k { display: flex; flex-direction: column; align-items: center; }
+.dir-a .tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+
+/* ---- Direction B: Browser ----------------------------------------------------------------- */
+.dir-b .glance { flex-direction: row; align-items: center; gap: 12px; padding: 10px 12px; }
+.dir-b .tabstrip { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 2px 4px; margin: 0 -2px; scroll-snap-type: x proximity; }
+.dir-b .tabstrip::-webkit-scrollbar { display: none; }
+.dir-b .tabchip { flex: none; max-width: 46%; min-height: 44px; padding: 6px 12px; border-radius: 14px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; text-align: left; scroll-snap-align: start; }
+.dir-b .tabchip.active { box-shadow: inset 0 0 0 2px var(--accent); }
+.dir-b .addr { display: flex; align-items: center; gap: 6px; padding: 4px; border-radius: 999px; min-height: 56px; }
+.dir-b .addr .url { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: none; border-radius: 999px; font-weight: 600; }
+.dir-b .keys4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+
+/* ---- Direction C: Modes ------------------------------------------------------------------- */
+.dir-c .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; padding: 6px; border-radius: 28px; }
+.dir-c .tabbar button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; padding: 6px 2px;
+  border: 0; border-radius: 22px; background: none; color: var(--text2); font-size: 0.6875rem; font-weight: 600; }
+.dir-c .tabbar button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
+.dir-c .tabbar .badge { position: absolute; top: 6px; right: calc(50% - 18px); width: 9px; height: 9px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 0 2px var(--glass-strong); }
+.dir-c .scrollpad { position: relative; flex: 1; min-height: 200px; border-radius: 28px; touch-action: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--text3); overflow: hidden;
+  background-color: var(--pad); background-image: repeating-linear-gradient(0deg, var(--pad-dot) 0 1px, transparent 1px 22px);
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border: 0.5px solid var(--glass-line); box-shadow: inset 0 1px 0 var(--hi), var(--shadow); }
+
+/* Short screens (iPhone SE class, Safari's bars showing): the same parts, tighter. */
+@media (max-height: 700px) {
+  .screen { gap: 8px; padding-top: 4px; }
+  .status { min-height: 44px; }
+  .banner { min-height: 40px; padding: 6px 10px; }
+  .pad { min-height: 130px; }
+  .mini { min-height: 52px; }
+  .dir-a .keys .btn.round { width: 54px; height: 54px; }
+  .dir-a .tools .btn.stack { flex-direction: row; min-height: 44px; }
+  .dir-b .tabstrip, .dir-b .glance { display: none; }
+  .card { padding: 10px 12px; gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  .trail { display: none; }
+  .ripple { animation: none !important; opacity: 0.6; }
+}
+@media (max-width: 360px) { .dir-a .keys .btn.round { width: 56px; height: 56px; } }
+</style>
+</head>
+<body>
+<div class="backdrop" aria-hidden="true"></div>
+<div id="root"></div>
+<noscript><p style="padding:24px">This mockup needs JavaScript (React from cdn.jsdelivr.net).</p></noscript>
+<script type="module">
+import React, { useState, useEffect, useRef, useCallback } from 'https://cdn.jsdelivr.net/npm/react@19.3.1/+esm';
+import { createRoot } from 'https://cdn.jsdelivr.net/npm/react-dom@19.3.1/client/+esm';
+import htm from 'https://cdn.jsdelivr.net/npm/htm@3.1.1/+esm';
+
+const html = htm.bind(React.createElement);
+// iOS Safari applies :active only when the page listens for touches.
+document.addEventListener('touchstart', () => {}, { passive: true });
+
+// ---- Strings: English keys, Turkish where cheap (the app ships Turkish) ---------------------
+const TR = {
+  'Back': 'Geri', 'Menu': 'Menü', 'Home': 'Ana Sayfa', 'Select': 'Seç', 'Type': 'Yaz', 'Tabs': 'Sekmeler', 'Page': 'Sayfa',
+  'Favorites': 'Favoriler', 'Pointer': 'İmleç', 'Scroll': 'Kaydır', 'Media': 'Medya', 'More': 'Daha Fazla',
+  'Connected to the TV': 'TV’ye bağlı', 'Connecting to the TV…': 'TV’ye bağlanıyor…', 'Not connected to the TV, retrying…': 'TV’ye bağlı değil, yeniden deneniyor…',
+  'Not protected against others on this network.': 'Bu ağdaki başkalarına karşı korumalı değil.',
+  'Protected connection': 'Korumalı bağlantı', 'Home network': 'Ev ağı',
+  'Drag to move · tap to click · two fingers to scroll': 'Taşımak için sürükleyin · tıklamak için dokunun · kaydırmak için iki parmak',
+  'Click': 'Tıkla', 'Double click': 'Çift tıkla', 'Speed': 'Hız', 'Reconnecting…': 'Yeniden bağlanıyor…',
+  'On the TV now. Tap one to press it.': 'Şu an TV’de. Basmak için birine dokunun.',
+  'The TV asks for': 'TV şunu istiyor:', 'Fill': 'Doldur', 'Fill and Go': 'Doldur ve Git', 'Address or search': 'Adres veya arama',
+  'Open': 'Aç', 'Open in New Tab': 'Yeni Sekmede Aç', 'New Tab': 'Yeni Sekme', 'No favorites yet': 'Henüz favori yok',
+  'In the page': 'Sayfada', 'TV player': 'TV oynatıcısı', 'LIVE': 'CANLI', 'Nothing is playing on the TV': 'TV’de oynatılan bir şey yok',
+  'Zoom Out': 'Uzaklaştır', 'Zoom In': 'Yakınlaştır', 'Fit to Width': 'Genişliğe Sığdır', 'Set as Home Page': 'Ana Sayfa Yap',
+  'Clear Site Data': 'Site Verilerini Temizle', 'Reset This Site': 'Bu Siteyi Sıfırla', 'Cancel': 'Vazgeç',
+  'Block Ads and Trackers': 'Reklamları ve İzleyicileri Engelle', 'Dark Pages': 'Koyu Sayfalar', 'Request As': 'Şöyle İste',
+  'Pointer Mode': 'İmleç Modu', 'Pop-ups': 'Açılır Pencereler', 'Autoplay': 'Otomatik Oynatma', 'Minimum Font Size': 'En Küçük Yazı Boyutu',
+  'Text Size': 'Metin Boyutu', 'Bolder Text': 'Daha Kalın Metin', 'Hide Sticky Bars': 'Yapışkan Çubukları Gizle',
+  'Answer Cookie Banners': 'Çerez Uyarılarını Yanıtla', 'Remove Tracking Parameters': 'İzleme Parametrelerini Kaldır', 'JavaScript': 'JavaScript',
+  'Reading': 'Okuma', 'Privacy & Security': 'Gizlilik ve Güvenlik', 'This Site': 'Bu Site',
+  'Not paired': 'Eşleşmedi', "On the TV, open the menu, choose Phone Remote, and scan the code with your phone's camera.":
+    'TV’de menüyü açın, Telefon Kumandası’nı seçin ve kodu telefonunuzun kamerasıyla okutun.',
+  'Or type the code shown under it on the TV': 'Ya da TV’de onun altında gösterilen kodu yazın', 'Pair': 'Eşleştir',
+  'Check that the TV shows this number, then choose Allow on the TV.': 'TV’nin bu sayıyı gösterdiğini kontrol edin, sonra TV’de İzin Ver’i seçin.',
+  'The TV did not allow this phone.': 'TV bu telefona izin vermedi.', 'This code was already used. Scan the code on the TV again.': 'Bu kod zaten kullanıldı. TV’deki kodu yeniden okutun.',
+  'This code is no longer valid. Scan the code on the TV again.': 'Bu kod artık geçerli değil. TV’deki kodu yeniden okutun.',
+  'The TV forgot this phone. Scan the code on the TV again.': 'TV bu telefonu unuttu. TV’deki kodu yeniden okutun.',
+  'The TV has as many phones as it can pair. Remove one in its Settings > Phone Remote, then scan the code again.':
+    'TV eşleştirebileceği kadar telefonla eşleşmiş. TV’de Ayarlar > Telefon Kumandası’ndan birini kaldırın, sonra kodu yeniden okutun.',
+  "This browser can't open a protected connection to the TV.": 'Bu tarayıcı TV’ye korumalı bir bağlantı açamıyor.',
+  "Open the TV's own page (not protected) and type the code shown on the TV": 'TV’nin kendi sayfasını açın (korumasız) ve TV’de gösterilen kodu yazın',
+  'That code is not right or no longer valid. Check the code on the TV.': 'Bu kod doğru değil ya da artık geçerli değil. TV’deki kodu kontrol edin.',
+  'Name this phone': 'Bu telefona bir ad verin', 'Save': 'Kaydet', 'Not now': 'Şimdi değil',
+  'Add to Home Screen': 'Ana Ekrana Ekle', 'Share → Add to Home Screen': 'Paylaş → Ana Ekrana Ekle', 'or open it in a new tab': 'ya da yeni sekmede açın',
+  'Tab History': 'Sekme Geçmişi', 'History': 'Geçmiş', 'Hold for Tab History': 'Sekme Geçmişi için basılı tutun', 'Hold for the menu': 'Menü için basılı tutun',
+  'Waiting for the TV': 'TV bekleniyor', 'Private tab': 'Gizli sekme', 'Close': 'Kapat', 'Done': 'Bitti', 'This phone': 'Bu telefon',
+  'Connection': 'Bağlantı', 'Pointer speed': 'İmleç hızı', 'Search or enter address': 'Ara veya adres gir',
+  'Swipe up or down anywhere to scroll the page on the TV': 'TV’deki sayfayı kaydırmak için herhangi bir yerde yukarı veya aşağı kaydırın',
+  'Page Up': 'Sayfa Yukarı', 'Page Down': 'Sayfa Aşağı', 'Back 10 seconds': '10 saniye geri', 'Forward 10 seconds': '10 saniye ileri',
+  'Play or pause': 'Oynat veya duraklat', 'Scan again': 'Yeniden okut',
+};
+let LANG = 'en';
+const t = (s) => (LANG === 'tr' && TR[s]) || s;
+
+// ---- Fake data (example hosts and generic titles only) ----------------------------------------
+const TILE = ['#ff6b5a', '#ff9f0a', '#30b85a', '#14a5c8', '#5e6bff', '#b35cff', '#ff4f8b', '#6c7a89'];
+const tabsData = [
+  { id: 1, title: 'Evening documentary, part 2', host: 'video.example', playing: true },
+  { id: 2, title: 'Morning headlines', host: 'news.example' },
+  { id: 3, title: 'Lemon pasta in 20 minutes', host: 'recipes.example' },
+  { id: 4, title: 'Live radio', host: 'radio.example' },
+  { id: 5, title: 'Weekend forecast', host: 'weather.example' },
+];
+const favoritesData = [
+  { id: 'f1', title: 'News', host: 'news.example' }, { id: 'f2', title: 'Video', host: 'video.example' },
+  { id: 'f3', title: 'Radio', host: 'radio.example' }, { id: 'f4', title: 'Weather', host: 'weather.example' },
+  { id: 'f5', title: 'Recipes', host: 'recipes.example' }, { id: 'f6', title: 'Docs', host: 'docs.example' },
+  { id: 'f7', title: 'Maps', host: 'maps.example' }, { id: 'f8', title: 'Search', host: 'search.example' },
+];
+const historyData = {
+  back: [{ title: 'Search results for "documentary"', host: 'video.example' }, { title: 'Video home', host: 'video.example' }],
+  current: { title: 'Evening documentary, part 2', host: 'video.example' },
+  forward: [{ title: 'Evening documentary, part 3', host: 'video.example' }],
+};
+// The TV's menu as the screen list would carry it: sections, controls, focus (docs/remote.md, The screen list).
+const tvMenu = [
+  { header: null, controls: [{ label: 'Search or enter address', kind: 'field', focused: true }] },
+  { header: null, row: true, controls: [{ label: 'Back' }, { label: 'Forward' }, { label: 'Reload' }, { label: 'Home' }] },
+  { header: 'Tabs', controls: [{ label: 'Evening documentary, part 2', selected: true }, { label: 'Morning headlines' }, { label: 'All Tabs', value: '5' }] },
+  { header: 'Page', row: true, controls: [{ label: 'Zoom Out' }, { label: '100%' }, { label: 'Zoom In' }] },
+  { header: null, controls: [{ label: 'This Site', value: 'video.example' }, { label: 'Bookmarks' }, { label: 'History' }, { label: 'Settings' }, { label: 'Phone Remote' }] },
+];
+const siteChoices = [
+  { group: null, rows: [
+    { key: 'blocking', label: 'Block Ads and Trackers', options: ['Default (On)', 'On', 'Off'] },
+    { key: 'dark', label: 'Dark Pages', options: ['Default (Off)', 'On', 'Off'] },
+    { key: 'requestAs', label: 'Request As', options: ['Default (Apple TV)', 'Apple TV', 'iPhone', 'iPad', 'Desktop'] } ] },
+  { group: 'Page', rows: [
+    { key: 'pointer', label: 'Pointer Mode', options: ['Default (Cursor)', 'Cursor', 'Scroll', 'After a Click'] },
+    { key: 'popups', label: 'Pop-ups', options: ['Default (Block)', 'Allow', 'Block'] },
+    { key: 'autoplay', label: 'Autoplay', options: ['Default (Allow)', 'Allow', 'Block'] } ] },
+  { group: 'Reading', rows: [
+    { key: 'minFont', label: 'Minimum Font Size', options: ['Default (Off)', '14', '16', '18', '20', '24'] },
+    { key: 'textSize', label: 'Text Size', options: ['Default (100%)', '90%', '100%', '115%', '130%', '150%'] },
+    { key: 'bold', label: 'Bolder Text', options: ['Default (Off)', 'On', 'Off'] },
+    { key: 'sticky', label: 'Hide Sticky Bars', options: ['Default (Off)', 'On', 'Off'] } ] },
+  { group: 'Privacy & Security', rows: [
+    { key: 'cookies', label: 'Answer Cookie Banners', options: ['Default (On)', 'On', 'Off'] },
+    { key: 'tracking', label: 'Remove Tracking Parameters', options: ['Default (On)', 'On', 'Off'] },
+    { key: 'js', label: 'JavaScript', options: ['Default (On)', 'On', 'Off'], dimmed: false } ] },
+];
+const MEDIA = {
+  page: { title: 'Evening documentary, part 2', native: false, playing: true, time: 754, duration: 3130 },
+  player: { title: 'Evening documentary, part 2', native: true, playing: true, time: 754, duration: 3130 },
+  live: { title: 'Live radio', native: false, playing: true, time: 0, duration: null },
+};
+const fmt = (s) => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+const tileColor = (host) => TILE[[...host].reduce((a, c) => a + c.charCodeAt(0), 0) % TILE.length];
+const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---- Icons (drawn here; SF Symbols cannot load in a page) -------------------------------------
+const P = {
+  back: 'M15 5l-7 7 7 7', fwd: 'M9 5l7 7-7 7', home: 'M4 11l8-7 8 7v8.5a.5.5 0 0 1-.5.5H15v-6H9v6H4.5a.5.5 0 0 1-.5-.5z',
+  menu: 'M5 7h14M5 12h14M5 17h14', keyboard: 'M3 6.5h18v11H3zM7 10h.01M10.5 10h.01M14 10h.01M17.5 10h.01M7.5 14h9',
+  tabs: 'M8 8h11v11H8zM5 16V5h11', aa: 'M3 18l4-11 4 11M4.6 14h4.8M14 18l3-8 3 8M15.1 15.4h3.8', plus: 'M12 5v14M5 12h14',
+  x: 'M6 6l12 12M18 6L6 18', clock: 'M12 7.5V12l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
+  shield: 'M12 3l7 3v5c0 5-3.4 8.4-7 10-3.6-1.6-7-5-7-10V6zM9 12l2 2 4-4', warn: 'M12 4l9.5 16h-19zM12 10v4M12 17.2h.01',
+  info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01', cursor: 'M6 3l13 7-6 1.6L10.5 18z',
+  scroll: 'M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4', share: 'M12 3v12M8 7l4-4 4 4M6 11v9h12v-9', more: 'M6 12h.01M12 12h.01M18 12h.01',
+  tv: 'M3 5h18v12H3zM8 21h8', chev: 'M9 6l6 6-6 6', chevDown: 'M6 9l6 6 6-6', lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4', phone: 'M8 3h8v18H8zM11 18h2', select: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10z',
+  media: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM10 8.5v7l6-3.5z', star: 'M12 4l2.4 5 5.4.8-3.9 3.8.9 5.4L12 16.5 7.2 19l.9-5.4L4.2 9.8 9.6 9z',
+  up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', reload: 'M20 12a8 8 0 1 1-2.3-5.6M20 4v4.5h-4.5', check: 'M5 12.5l4.5 4.5L19 7.5',
+  fit: 'M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4', qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2',
+};
+const FILLED = { play: 'M8 5.5v13l11-6.5z', pause: 'M7 5h3.6v14H7zM13.4 5H17v14h-3.6z' };
+function Icon({ name, label }) {
+  if (name === 'back10' || name === 'fwd10') {
+    const d = name === 'back10' ? 'M5 12a7 7 0 1 0 2.4-5.3M7 3v4h4' : 'M19 12a7 7 0 1 1-2.4-5.3M17 3v4h-4';
+    return html`<svg className="icon" viewBox="0 0 24 24" aria-hidden=${!label} aria-label=${label} role=${label ? 'img' : undefined}>
+      <path d=${d} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+      <text x="12" y="15.2" textAnchor="middle" fontSize="7.5" fontWeight="700" fill="currentColor">10</text></svg>`;
+  }
+  const filled = FILLED[name];
+  return html`<svg className="icon" viewBox="0 0 24 24" aria-hidden=${!label} aria-label=${label} role=${label ? 'img' : undefined}>
+    ${filled ? html`<path d=${filled} fill="currentColor"/>`
+      : html`<path d=${P[name]} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>`}</svg>`;
+}
+
+// ---- Primitives ------------------------------------------------------------------------------
+function Btn({ className = '', children, ...rest }) {
+  return html`<button type="button" className=${'btn ' + className} onContextMenu=${(e) => e.preventDefault()} ...${rest}>${children}</button>`;
+}
+// A tap does one thing, a hold another. The ring fills while held; Enter or a VoiceOver double tap is a tap,
+// and every hold action is also reachable from a plain button elsewhere (Tab History in Tabs, Menu).
+function HoldButton({ className = '', onTap, onHold, holdMs = 550, children, holdHint, style, ...rest }) {
+  const [holding, setHolding] = useState(false);
+  const [fired, setFired] = useState(false);
+  const timer = useRef(0), held = useRef(false), down = useRef(false);
+  const start = (e) => {
+    if (e.button > 0) return;
+    down.current = true; held.current = false; setHolding(true);
+    timer.current = setTimeout(() => { held.current = true; setHolding(false); setFired(true); setTimeout(() => setFired(false), 300);
+      navigator.vibrate?.(12); onHold(); }, holdMs);
+  };
+  const end = (cancel) => {
+    clearTimeout(timer.current); setHolding(false);
+    if (down.current && !held.current && !cancel) onTap();
+    down.current = false;
+  };
+  return html`<button type="button" className=${'btn ' + className + (holding ? ' holding pressed' : '') + (fired ? ' fired' : '')}
+    style=${{ '--hold': holdMs + 'ms', ...style }} aria-description=${holdHint}
+    onPointerDown=${start} onPointerUp=${() => end(false)} onPointerLeave=${() => down.current && end(true)} onPointerCancel=${() => end(true)}
+    onContextMenu=${(e) => e.preventDefault()}
+    onClick=${(e) => { if (e.detail === 0) onTap(); }} ...${rest}>
+    ${children}
+    <span className="hold-dot" aria-hidden="true"></span>
+    <svg className="hold-ring" viewBox="0 0 100 100" aria-hidden="true" preserveAspectRatio="none">
+      <circle cx="50" cy="50" r="46" pathLength="100" transform="rotate(-90 50 50)"/></svg>
+  </button>`;
+}
+function Sheet({ title, onClose, children, mock }) {
+  const ref = useRef();
+  useEffect(() => {
+    const prev = document.activeElement; ref.current?.focus();
+    const key = (e) => { if (e.key === 'Escape') onClose(); };
+    addEventListener('keydown', key);
+    return () => { removeEventListener('keydown', key); prev?.focus?.(); };
+  }, []);
+  return html`<div className="scrim" onClick=${(e) => e.target === e.currentTarget && onClose()}>
+    <div className=${'sheet glass' + (mock ? ' mock-sheet' : '')} role="dialog" aria-modal="true" aria-label=${title} tabIndex="-1" ref=${ref}>
+      <div className="grab" aria-hidden="true"></div>
+      <header><h2>${title}</h2><${Btn} className="plain" onClick=${onClose} aria-label=${t('Close')}><${Icon} name="x"/><//></header>
+      <div className="body scroll">${children}</div>
+    </div></div>`;
+}
+
+// ---- Trackpad ----------------------------------------------------------------------------------
+// One finger moves, a tap (<200 ms, <10 px) clicks, a second tap within 300 ms double-clicks, two fingers
+// scroll, and the rail on the right edge scrolls with one finger (for one-handed use). Fake: it only echoes.
+function Pad({ speed = 2.5, offline, rail = true, onCommand, label }) {
+  const el = useRef(), layer = useRef(), finger = useRef(), echo = useRef();
+  const pts = useRef(new Map()), g = useRef({}), lastTap = useRef(0), echoTimer = useRef(0);
+  const [used, setUsed] = useState(false), [scrolling, setScrolling] = useState(false), [railOn, setRailOn] = useState(false);
+  const say = (text) => { const n = echo.current; if (!n) return; n.textContent = text; n.classList.add('show');
+    clearTimeout(echoTimer.current); echoTimer.current = setTimeout(() => n.classList.remove('show'), 900); };
+  const spawn = (cls, x, y) => { const s = document.createElement('span'); s.className = cls; s.style.left = x + 'px'; s.style.top = y + 'px';
+    layer.current.appendChild(s); const kill = () => s.remove(); s.addEventListener('animationend', kill); setTimeout(kill, 1000); };
+  const local = (e) => { const r = el.current.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const down = (e) => {
+    if (offline) return;
+    el.current.setPointerCapture?.(e.pointerId);
+    const [x, y] = local(e); pts.current.set(e.pointerId, { x, y }); setUsed(true);
+    if (pts.current.size === 1) { g.current = { t0: performance.now(), moved: 0, sx: 0, sy: 0, two: false };
+      finger.current.style.left = x + 'px'; finger.current.style.top = y + 'px'; finger.current.classList.add('on'); }
+    if (pts.current.size === 2) { g.current.two = true; setScrolling(true); finger.current.classList.remove('on'); }
+  };
+  const move = (e) => {
+    const p = pts.current.get(e.pointerId); if (!p) return;
+    const [x, y] = local(e), dx = x - p.x, dy = y - p.y; pts.current.set(e.pointerId, { x, y });
+    if (g.current.two) { g.current.sy += dy / 2; say((g.current.sy < 0 ? 'Scroll ↓ ' : 'Scroll ↑ ') + Math.abs(Math.round(g.current.sy))); return; }
+    g.current.moved += Math.abs(dx) + Math.abs(dy);
+    g.current.sx += dx * speed; g.current.sy += dy * speed;
+    finger.current.style.left = x + 'px'; finger.current.style.top = y + 'px';
+    if (g.current.moved > 10 && !reduceMotion()) spawn('trail', x, y);
+    if (g.current.moved > 10) say('Move ' + Math.round(g.current.sx) + ', ' + Math.round(g.current.sy));
+  };
+  const up = (e, cancel) => {
+    const p = pts.current.get(e.pointerId); if (!p) return; pts.current.delete(e.pointerId);
+    if (pts.current.size) return;
+    finger.current.classList.remove('on');
+    if (g.current.two) { setScrolling(false); return; }
+    if (cancel) return;
+    const now = performance.now();
+    if (now - g.current.t0 < 200 && g.current.moved < 10) {
+      const dbl = now - lastTap.current < 300; lastTap.current = dbl ? 0 : now;
+      spawn('ripple' + (dbl ? ' double' : ''), p.x, p.y); navigator.vibrate?.(8);
+      say(dbl ? t('Double click') : t('Click')); onCommand?.(dbl ? 'd' : 'c');
+    }
+  };
+  const railY = useRef(null), railSum = useRef(0);
+  const railDown = (e) => { e.stopPropagation(); if (offline) return; e.currentTarget.setPointerCapture?.(e.pointerId); railY.current = e.clientY; railSum.current = 0; setRailOn(true); setUsed(true); };
+  const railMove = (e) => { if (railY.current == null) return; e.stopPropagation(); railSum.current += railY.current - e.clientY; railY.current = e.clientY;
+    say((railSum.current > 0 ? 'Scroll ↓ ' : 'Scroll ↑ ') + Math.abs(Math.round(railSum.current * 2))); };
+  const railUp = (e) => { e.stopPropagation(); railY.current = null; setRailOn(false); };
+  const onKey = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); say(t('Click')); const r = el.current.getBoundingClientRect(); spawn('ripple', r.width / 2, r.height / 2); } };
+  return html`<div ref=${el} className=${'pad' + (used ? ' used' : '') + (scrolling ? ' scrolling' : '') + (offline ? ' offline' : '')}
+      data-offline=${t('Reconnecting…')} role="application" tabIndex="0" aria-label=${label || 'Trackpad'}
+      aria-roledescription="trackpad" aria-describedby="padhint" onKeyDown=${onKey}
+      onPointerDown=${down} onPointerMove=${move} onPointerUp=${(e) => up(e, false)} onPointerCancel=${(e) => up(e, true)}
+      onContextMenu=${(e) => e.preventDefault()}>
+    <div className="hint" id="padhint"><${Icon} name="cursor"/><span>${t('Drag to move · tap to click · two fingers to scroll')}</span></div>
+    <div className="layer" ref=${layer}></div>
+    <div className="finger" ref=${finger}></div>
+    <div className="echo" ref=${echo} aria-live="polite"></div>
+    ${rail && html`<div className=${'rail' + (railOn ? ' on' : '')} aria-label="Scroll strip" role="slider" aria-valuenow="0" aria-orientation="vertical"
+        onPointerDown=${railDown} onPointerMove=${railMove} onPointerUp=${railUp} onPointerCancel=${railUp}>
+      <${Icon} name="up"/><${Icon} name="scroll"/><${Icon} name="down"/></div>`}
+  </div>`;
+}
+
+// ---- Shared panels -------------------------------------------------------------------------------
+function StatusHeader({ s, set, right }) {
+  const text = s.conn === 'open' ? t('Connected to the TV') : s.conn === 'connecting' ? t('Connecting to the TV…') : t('Not connected to the TV, retrying…');
+  const tab = s.tabs.find((x) => x.id === s.active);
+  return html`<div className="status glass">
+    <span className=${'dot' + (s.conn === 'open' ? '' : ' off')} aria-hidden="true"></span>
+    <button className="who" onClick=${() => set({ sheet: 'connection' })} aria-label=${text + '. ' + t('Connection')}>
+      <strong className="ellipsis">${s.privateTab ? t('Private tab') : tab ? tab.title : 'Apple TV'}</strong>
+      <span className="small muted ellipsis">${text}</span>
+    </button>
+    ${right}
+  </div>`;
+}
+// The fix for docs/BUGS.md "Not protected banner sits under the status bar": the page is laid out with
+// viewport-fit=cover and the app column pads itself with env(safe-area-inset-top), so this sits below it.
+function ProtectBanner({ s, set }) {
+  if (s.network === 'shared') return null;
+  return html`<button className="banner" onClick=${() => set({ sheet: 'connection' })}>
+    <${Icon} name="warn"/><span className="grow small">${t('Not protected against others on this network.')}</span><${Icon} name="chev"/></button>`;
+}
+function NameCard({ s, set, toast }) {
+  const [name, setName] = useState(s.phoneName);
+  if (!s.askName) return null;
+  return html`<form className="card glass" onSubmit=${(e) => { e.preventDefault(); set({ askName: false, phoneName: name.trim() || s.phoneName }); toast('Saved: ' + (name.trim() || s.phoneName)); }}>
+    <div className="row between"><label htmlFor="phonename"><b>${t('Name this phone')}</b> <span className="tiny faint">${name.length}/40</span></label>
+      <${Btn} className="plain" style=${{ margin: '-10px -8px -10px 0' }} onClick=${() => set({ askName: false })}>${t('Not now')}<//></div>
+    <div className="row"><input id="phonename" className="field grow" value=${name} maxLength="40" onInput=${(e) => setName(e.target.value)}
+      aria-describedby="namehelp" autoComplete="off"/><button type="submit" className="btn primary">${t('Save')}</button></div>
+    <span id="namehelp" className="sr">The TV lists phones by this name in Settings > Phone Remote.</span>
+  </form>`;
+}
+function HomeChip({ s, set }) {
+  if (s.standalone || s.homeDismissed || s.askName) return null; // one prompt above the panel at a time
+  return html`<div className="row homechip">
+    <${Btn} className="plain grow" style=${{ justifyContent: 'flex-start', color: 'var(--accent)' }} onClick=${() => set({ sheet: 'home' })}><${Icon} name="share"/><span className="label small" style=${{ fontWeight: 600 }}>${t('Add to Home Screen')}</span><//>
+    <${Btn} className="plain" onClick=${() => set({ homeDismissed: true })} aria-label=${t('Not now')}><${Icon} name="x"/><//></div>`;
+}
+function Keys4({ send, set, round }) {
+  // Back, Menu, Home, Select: the remote's buttons (docs/remote.md, The remote's buttons). Back held opens Tab History.
+  const cls = round ? 'round' : 'stack';
+  const lbl = (x) => round ? null : html`<span className="label">${x}</span>`;
+  const wrap = (node, x) => round ? html`<div className="k">${node}<span className="lbl" aria-hidden="true">${x}</span></div>` : node;
+  return html`${wrap(html`<${HoldButton} className=${cls} aria-label=${t('Back')} holdHint=${t('Hold for Tab History')}
+      onTap=${() => send('Back')} onHold=${() => set({ sheet: 'history' })}><${Icon} name="back"/>${lbl(t('Back'))}<//>`, t('Back'))}
+    ${wrap(html`<${Btn} className=${cls} aria-label=${t('Menu')} onClick=${() => send('Menu')}><${Icon} name="menu"/>${lbl(t('Menu'))}<//>`, t('Menu'))}
+    ${wrap(html`<${Btn} className=${cls} aria-label=${t('Home')} onClick=${() => send('Home')}><${Icon} name="home"/>${lbl(t('Home'))}<//>`, t('Home'))}
+    ${wrap(html`<${Btn} className=${cls} aria-label=${t('Select')} onClick=${() => send('Select')}><${Icon} name="select"/>${lbl(t('Select'))}<//>`, t('Select'))}`;
+}
+function ScreenList({ send, compact }) {
+  return html`<div className="screenlist scroll" style=${{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+    <p className="small muted" style=${{ margin: '0 4px' }}>${t('On the TV now. Tap one to press it.')} <span className="faint">(Menu)</span></p>
+    ${tvMenu.map((sec, i) => html`<div key=${i}>
+      ${sec.header && html`<h3 className="section-h">${t(sec.header)}</h3>`}
+      <div className=${sec.row ? 'rowctl' : 'list'}>
+        ${sec.controls.map((c, j) => html`<${Btn} key=${j} className=${'ctl square' + (c.focused ? ' focused' : '')} onClick=${() => send('Press: ' + c.label)}
+            aria-current=${c.focused ? 'true' : undefined}>
+          <span className="label">${c.kind === 'field' ? html`<span className="faint">${t(c.label)}</span>` : t(c.label)}</span>
+          ${c.value && html`<span className="small muted ellipsis">${c.value}</span>`}
+          ${c.selected && html`<${Icon} name="check"/>`}<//>`)}
+      </div></div>`)}
+  </div>`;
+}
+function useMediaClock(s, set) {
+  useEffect(() => {
+    if (!s.media || !s.media.playing || s.media.duration == null) return;
+    const id = setInterval(() => set((o) => o.media ? { media: { ...o.media, time: Math.min(o.media.time + 1, o.media.duration) } } : {}), 1000);
+    return () => clearInterval(id);
+  }, [s.media?.playing, s.media?.duration]);
+}
+function PlayPause({ s, set, send, big }) {
+  // Tap plays or pauses; holding opens the TV's menu while the media plays on (the Siri Remote's Play/Pause hold).
+  const m = s.media;
+  return html`<${HoldButton} className=${'round primary' + (big ? ' big-play' : '')} holdMs=${600}
+    aria-label=${t('Play or pause')} holdHint=${t('Hold for the menu')}
+    onTap=${() => { set({ media: { ...m, playing: !m.playing } }); send(m.playing ? 'Pause' : 'Play'); }}
+    onHold=${() => send('Menu (media keeps playing)')}
+    style=${big ? null : { width: '48px', height: '48px' }}><${Icon} name=${m.playing ? 'pause' : 'play'}/><//>`;
+}
+function MediaCard({ s, set, send, big }) {
+  const m = s.media;
+  if (!m) return html`<div className="card glass" style=${{ alignItems: 'center', textAlign: 'center' }}>
+    <${Icon} name="media"/><span className="muted">${t('Nothing is playing on the TV')}</span></div>`;
+  const live = m.duration == null;
+  return html`<div className="card glass" style=${big ? { gap: '16px', padding: '20px 16px' } : null}>
+    <div className="row between"><b className="ellipsis" style=${big ? { fontSize: '1.25rem' } : null}>${m.title}</b>
+      <span className="small muted" style=${{ flex: 'none' }}>${m.native ? t('TV player') : t('In the page')}</span></div>
+    ${live ? html`<span className="live">● ${t('LIVE')}</span>` : html`<div>
+      <input type="range" min="0" max=${m.duration} step="1" value=${m.time} aria-label="Position" aria-valuetext=${fmt(m.time)}
+        onInput=${(e) => set({ media: { ...m, time: +e.target.value } })} onChange=${(e) => send('Seek ' + fmt(+e.target.value))}/>
+      <div className="row between small muted"><span style=${{ fontVariantNumeric: 'tabular-nums' }}>${fmt(m.time)}</span><span>-${fmt(m.duration - m.time)}</span></div></div>`}
+    <div className="row" style=${{ justifyContent: 'center', gap: big ? '28px' : '18px' }}>
+      <${Btn} className="round" style=${big ? null : { width: '48px', height: '48px' }} disabled=${live} aria-label=${t('Back 10 seconds')}
+        onClick=${() => { set({ media: { ...m, time: Math.max(0, m.time - 10) } }); send('Skip −10 s'); }}><${Icon} name="back10"/><//>
+      <${PlayPause} s=${s} set=${set} send=${send} big=${big}/>
+      <${Btn} className="round" style=${big ? null : { width: '48px', height: '48px' }} disabled=${live} aria-label=${t('Forward 10 seconds')}
+        onClick=${() => { set({ media: { ...m, time: Math.min(m.duration, m.time + 10) } }); send('Skip +10 s'); }}><${Icon} name="fwd10"/><//>
+    </div>
+    ${big && html`<p className="tiny muted" style=${{ margin: 0, textAlign: 'center' }}>Hold play/pause to open the TV's menu while it keeps playing.</p>`}
+  </div>`;
+}
+function MiniPlayer({ s, set, send }) {
+  const m = s.media; if (!m) return null;
+  const pct = m.duration ? (m.time / m.duration) * 100 : 100;
+  return html`<div className="mini glass">
+    <button className="title" onClick=${() => set({ sheet: 'media' })} aria-label=${m.title + ', ' + t('Media')}>
+      <b className="ellipsis small">${m.title}</b>
+      <span className="tiny muted">${m.duration == null ? html`<span className="live">${t('LIVE')}</span>` : fmt(m.time) + ' / ' + fmt(m.duration)} · ${m.native ? t('TV player') : t('In the page')}</span>
+      <div className="progress" aria-hidden="true"><i style=${{ width: pct + '%' }}></i></div>
+    </button>
+    <${PlayPause} s=${s} set=${set} send=${send}/>
+  </div>`;
+}
+function TypePanel({ s, set, send, toast, autoFocus }) {
+  const [text, setText] = useState(''), [addr, setAddr] = useState('');
+  const p = s.prompt;
+  return html`<div style=${{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+    ${p && html`<form className="card glass" style=${{ boxShadow: 'inset 0 0 0 2px var(--accent), var(--shadow)' }}
+        onSubmit=${(e) => { e.preventDefault(); send('Type and Go'); set({ prompt: null }); toast('Filled and sent'); }}>
+      <div className="row"><${Icon} name="tv"/><span className="grow">${t('The TV asks for')} <b>${p.title}</b></span></div>
+      <input className="field" type=${p.secure ? 'password' : 'text'} value=${text} onInput=${(e) => setText(e.target.value)}
+        autoComplete=${p.secure ? 'current-password' : 'off'} autoCapitalize="off" autoCorrect="off" spellCheck="false" autoFocus=${autoFocus} aria-label=${p.title}/>
+      <div className="small muted row"><span>On the TV:</span><code className="ellipsis grow" style=${{ padding: '4px 8px', borderRadius: '8px', background: 'var(--field)' }}>${p.secure ? '•'.repeat(text.length) : text || ' '}</code></div>
+      <div className="btns"><${Btn} onClick=${() => { send('Fill'); toast('Filled'); }}>${t('Fill')}<//><button type="submit" className="btn primary">${t('Fill and Go')}</button></div>
+    </form>`}
+    <form className="card glass" onSubmit=${(e) => { e.preventDefault(); send('Open ' + (addr || '…')); setAddr(''); }}>
+      <input className="field" type="url" inputMode="url" placeholder=${t('Address or search')} value=${addr} onInput=${(e) => setAddr(e.target.value)}
+        autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck="false" aria-label=${t('Address or search')} autoFocus=${autoFocus && !p}/>
+      <div className="btns"><button type="submit" className="btn primary">${t('Open')}</button><${Btn} onClick=${() => send('Open in new tab')}>${t('Open in New Tab')}<//></div>
+    </form>
+    <h3 className="section-h">${t('Favorites')}</h3>
+    <${Favorites} send=${send}/>
+  </div>`;
+}
+function Favorites({ send }) {
+  return html`<div className="favs">${favoritesData.map((f) => html`<button key=${f.id} className="fav" onClick=${() => send('Open favorite ' + f.title)}>
+    <span className="tile" style=${{ background: tileColor(f.host) }}>${f.title[0]}</span><span className="ellipsis">${f.title}</span></button>`)}</div>`;
+}
+function TabsPanel({ s, set, send }) {
+  const [seg, setSeg] = useState('tabs');
+  return html`<div style=${{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+    <div className="btns" role="tablist">
+      ${['tabs', 'history', 'favorites'].map((k) => html`<${Btn} key=${k} role="tab" aria-selected=${seg === k} className=${seg === k ? 'primary' : ''}
+        onClick=${() => setSeg(k)}>${k === 'tabs' ? t('Tabs') + ' · ' + s.tabs.length : k === 'history' ? t('History') : t('Favorites')}<//>`)}
+    </div>
+    ${seg === 'tabs' && html`<ul className="list">
+      ${s.tabs.map((tab) => html`<li key=${tab.id} className=${'item glass' + (tab.id === s.active ? ' active' : '')}>
+        <span className="tile" style=${{ background: tileColor(tab.host) }}>${tab.title[0]}</span>
+        <button className="main" onClick=${() => { set({ active: tab.id }); send('Tab: ' + tab.title); }} aria-current=${tab.id === s.active ? 'page' : undefined}>
+          <span className="ellipsis">${tab.title}</span><span className="small muted ellipsis">${tab.host}${tab.playing ? ' · ▶︎' : ''}</span></button>
+        <${Btn} className="plain" aria-label=${t('Close') + ' ' + tab.title}
+          onClick=${() => { set((o) => ({ tabs: o.tabs.filter((x) => x.id !== tab.id) })); send('Close tab'); }}><${Icon} name="x"/><//>
+      </li>`)}</ul>
+      <${Btn} className="wide" onClick=${() => { set((o) => ({ tabs: [...o.tabs, { id: Date.now(), title: t('New Tab'), host: 'start page' }] })); send('New tab'); }}>
+        <${Icon} name="plus"/>${t('New Tab')}<//>`}
+    ${seg === 'history' && html`<${HistoryList} send=${send}/>`}
+    ${seg === 'favorites' && html`<${Favorites} send=${send}/>`}
+  </div>`;
+}
+function HistoryList({ send, onPick }) {
+  const row = (h, i, kind) => html`<li key=${kind + i}><${Btn} className="item glass" style=${{ justifyContent: 'flex-start' }}
+      onClick=${() => { send((kind === 'f' ? 'Forward to ' : 'Back to ') + h.title); onPick?.(); }}>
+    <${Icon} name=${kind === 'f' ? 'fwd' : 'back'}/><span className="main"><span className="ellipsis">${h.title}</span><span className="small muted">${h.host}</span></span><//></li>`;
+  return html`<ul className="list">
+    ${historyData.forward.slice().reverse().map((h, i) => row(h, i, 'f'))}
+    <li className="item glass active"><${Icon} name="check"/><span className="main"><b className="ellipsis">${historyData.current.title}</b><span className="small muted">Now on the TV</span></span></li>
+    ${historyData.back.map((h, i) => row(h, i, 'b'))}
+  </ul>`;
+}
+function PagePanel({ s, set, send, confirm }) {
+  const [vals, setVals] = useState({});
+  const tab = s.tabs.find((x) => x.id === s.active);
+  const zoom = s.zoom;
+  return html`<div style=${{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+    <div className="card glass">
+      <div className="row"><span className="tile" style=${{ background: s.privateTab ? '#555' : tileColor(tab?.host || 'x') }}>${s.privateTab ? '◐' : (tab?.host || '?')[0].toUpperCase()}</span>
+        <b className="grow ellipsis">${s.privateTab ? t('Private tab') : tab?.host}</b></div>
+      <div className="btns">
+        <${Btn} aria-label=${t('Zoom Out')} onClick=${() => { set({ zoom: Math.max(50, zoom - 10) }); send('Zoom out'); }}><b>−</b><//>
+        <${Btn} aria-label=${'Zoom ' + zoom + '%, reset'} onClick=${() => { set({ zoom: 100 }); send('Zoom reset'); }}>${zoom}%<//>
+        <${Btn} aria-label=${t('Zoom In')} onClick=${() => { set({ zoom: Math.min(300, zoom + 10) }); send('Zoom in'); }}><b>+</b><//>
+      </div>
+      <div className="btns"><${Btn} className="wrap" onClick=${() => send('Fit to width')}><${Icon} name="fit"/><span className="label">${t('Fit to Width')}</span><//>
+        <${Btn} className="wrap" disabled=${s.privateTab} onClick=${() => send('Set as home page')}><${Icon} name="home"/><span className="label">${t('Set as Home Page')}</span><//></div>
+    </div>
+    ${s.privateTab && html`<p className="small muted" style=${{ margin: '0 4px' }}>In a private tab, changes here last until the private tabs are closed.</p>`}
+    ${siteChoices.map((g, i) => html`<div key=${i} className="card glass" style=${{ gap: '2px' }}>
+      ${g.group && html`<h3 className="section-h" style=${{ margin: '2px 0 4px' }}>${t(g.group)}</h3>`}
+      ${g.rows.map((r) => html`<label key=${r.key} className="setting"><span className="grow">${t(r.label)}</span>
+        <select className="pick" value=${vals[r.key] || r.options[0]} onChange=${(e) => { setVals({ ...vals, [r.key]: e.target.value }); send(r.label + ': ' + e.target.value); }}>
+          ${r.options.map((o) => html`<option key=${o}>${o}</option>`)}</select></label>`)}
+    </div>`)}
+    <div className="card glass">
+      <${Btn} onClick=${() => confirm("Clear this site's cookies, caches and stored data? You'll be signed out of it.", t('Clear Site Data'), () => send('Clear site data'))}>${t('Clear Site Data')}<//>
+      <${Btn} className="danger" onClick=${() => confirm('Every setting for this site goes back to Default, and its hidden elements show again. Reset?', t('Reset This Site'), () => send('Reset site'))}>${t('Reset This Site')}<//>
+    </div>
+  </div>`;
+}
+function ConnectionBody({ s, set }) {
+  const home = s.network === 'home';
+  return html`
+    <div className=${'banner' + (home ? '' : ' ok')}><${Icon} name=${home ? 'warn' : 'shield'}/>
+      <span className="grow small"><b>${home ? t('Home network') : t('Protected connection')}</b><br/>
+      ${home ? "The TV's own page over your Wi-Fi. Others on this network cannot read it, but someone who can change traffic on it could."
+        : "Pinned to this TV's certificate. Safe on a hotel, office or dorm network."}</span></div>
+    <div className="card glass small">
+      <b>Which network?</b>
+      <span className="muted">The TV decides: Settings > Phone Remote > This Network. <b>Home</b> needs no internet and is faster; <b>Shared or public</b> protects you on networks you don't own.</span>
+    </div>
+    <div className="card glass">
+      <div className="row between"><span className="muted small">${t('This phone')}</span><b className="ellipsis">${s.phoneName}</b></div>
+      <div className="row between"><span className="muted small">Status</span><span className="small">${s.conn === 'open' ? t('Connected to the TV') : t('Not connected to the TV, retrying…')}</span></div>
+      <${Btn} onClick=${() => set({ sheet: null, askName: true })}>Rename this phone<//>
+      <span className="tiny muted">To unpair, remove this phone on the TV: Settings > Phone Remote.</span>
+    </div>`;
+}
+function HomeScreenBody({ s }) {
+  return html`
+    <div className="card glass" style=${{ alignItems: 'center', textAlign: 'center' }}>
+      <div className="tile" style=${{ width: '64px', height: '64px', borderRadius: '16px', background: 'linear-gradient(160deg,#2a7bff,#7a4dff)', fontSize: '1.6rem' }}>⌘</div>
+      <b>Open the remote like an app</b>
+      <span className="small muted">The Home Screen copy keeps its own pairing; it pairs itself once when you first open it. No code needed.</span>
+    </div>
+    <ol className="steps">
+      <li>Tap <b>Share</b> <span style=${{ display: 'inline-block', verticalAlign: '-3px' }}><${Icon} name="share"/></span> below.</li>
+      <li>Choose <b>Add to Home Screen</b>. Leave <b>Open as Web App</b> on.</li>
+      <li>Open it from the Home Screen.</li>
+    </ol>
+    <${Btn} className="primary wide"><${Icon} name="share"/>Share<//>
+    ${s.network === 'shared' ? html`<a className="small" style=${{ textAlign: 'center', color: 'var(--accent)' }} href="#">${t('or open it in a new tab')}</a>`
+      : html`<span className="tiny muted" style=${{ textAlign: 'center' }}>On the TV's own page there is no share sheet; the button opens a new tab instead.</span>`}`;
+}
+
+// ---- Pairing (shared by the three directions: the steps are the same, only the frame differs) ------
+const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+function CodeForm({ s, set, compact }) {
+  const [raw, setRaw] = useState(s.typed || ''), [bad, setBad] = useState(false);
+  const onInput = (e) => {
+    const up = e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '');
+    const kept = [...up].filter((c) => ALPHABET.includes(c)).join('').slice(0, 7);
+    setBad([...up].some((c) => !ALPHABET.includes(c)));
+    setRaw(kept);
+  };
+  const shown = raw.length > 3 ? raw.slice(0, 3) + '-' + raw.slice(3) : raw;
+  const needsTV = s.network === 'shared' && s.unknownTV;
+  return html`<form className="card glass" onSubmit=${(e) => { e.preventDefault(); if (raw.length === 7) { set({ pairing: 'connecting', error: null });
+      setTimeout(() => set({ pairing: raw === 'WRNGCDE' ? 'unpaired' : 'pending', error: raw === 'WRNGCDE' ? 'codeWrong' : null, typed: '' }), 900); } }}>
+    <label htmlFor="code" className="small"><b>${t('Or type the code shown under it on the TV')}</b></label>
+    ${needsTV ? html`<span className="small muted">To type a code instead, open this page once from the TV's QR code, or use the TV's own page.</span>` : html`
+      <input id="code" className="field code-field" value=${shown} onInput=${onInput} placeholder="K7Q-4MZ8" inputMode="text"
+        autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck="false" aria-describedby="codehelp"/>
+      <span id="codehelp" className=${'tiny ' + (bad ? 'err' : 'muted')}>${bad ? 'Codes never use 0, 1, I, L or O.' : 'Seven letters and digits. The TV asks you to allow this phone.'}</span>
+      <button type="submit" className="btn primary" disabled=${raw.length !== 7}>${t('Pair')}</button>`}
+  </form>`;
+}
+const ERRORS = {
+  denied: 'The TV did not allow this phone.',
+  used: 'This code was already used. Scan the code on the TV again.',
+  expired: 'This code is no longer valid. Scan the code on the TV again.',
+  forgotten: 'The TV forgot this phone. Scan the code on the TV again.',
+  full: 'The TV has as many phones as it can pair. Remove one in its Settings > Phone Remote, then scan the code again.',
+  noSecure: "This browser can't open a protected connection to the TV.",
+  codeWrong: 'That code is not right or no longer valid. Check the code on the TV.',
+};
+function Pairing({ s, set }) {
+  if (s.pairing === 'connecting') return html`<div className="screen" style=${{ justifyContent: 'center' }}><div className="hero">
+    <div className="tv-art"><${Icon} name="tv"/></div><h1 style=${{ fontSize: '1.25rem', marginTop: '16px' }}>${t('Connecting to the TV…')}</h1></div></div>`;
+  if (s.pairing === 'pending') return html`<${Pending} s=${s} set=${set}/>`;
+  const e = s.error;
+  return html`<div className="screen scroll">
+    <div className="hero" style=${{ paddingTop: '12px' }}>
+      <div className="tv-art"><span className="qr" aria-hidden="true"></span></div>
+      <h1 style=${{ marginTop: '14px' }}>${t('Not paired')}</h1>
+      ${e && html`<div className="banner" role="alert" style=${{ background: 'color-mix(in srgb, var(--danger) 12%, transparent)', borderColor: 'color-mix(in srgb, var(--danger) 35%, transparent)' }}>
+        <span style=${{ color: 'var(--danger)' }}><${Icon} name="warn"/></span><span className="grow small">${t(ERRORS[e])}</span></div>`}
+      ${e === 'noSecure' ? html`<a className="btn wide" href="#" onClick=${(ev) => { ev.preventDefault(); set({ network: 'home', error: null }); }}>
+          <span className="label" style=${{ whiteSpace: 'normal' }}>${t("Open the TV's own page (not protected) and type the code shown on the TV")}</span></a>`
+        : e !== 'full' && html`<p className="muted">${t("On the TV, open the menu, choose Phone Remote, and scan the code with your phone's camera.")}</p>`}
+    </div>
+    ${e !== 'full' && e !== 'noSecure' && html`<${CodeForm} s=${s} set=${set}/>`}
+    <div className="row small muted" style=${{ justifyContent: 'center', gap: '6px' }}>
+      <${Icon} name=${s.network === 'home' ? 'warn' : 'shield'}/>${s.network === 'home' ? "TV's own page · " + t('Home network') : t('Protected connection')}</div>
+    <div className="mock-box"><span className="tag">Mock</span>
+      <div className="btns"><${Btn} onClick=${() => set({ pairing: 'paired', error: null, askName: true, conn: 'open' })}><${Icon} name="qr"/>Scan the QR code<//></div>
+      <span className="tiny muted">Type any 7 valid characters to see the Allow step; WRNGCDE shows the wrong-code message.</span></div>
+  </div>`;
+}
+function Pending({ s, set }) {
+  const [left, setLeft] = useState(60);
+  useEffect(() => { const id = setInterval(() => setLeft((x) => { if (x <= 1) { clearInterval(id); set({ pairing: 'unpaired', error: 'denied' }); } return x - 1; }), 1000);
+    return () => clearInterval(id); }, []);
+  const c = 2 * Math.PI * 24;
+  return html`<div className="screen scroll" style=${{ justifyContent: 'center' }}>
+    <div className="hero">
+      <span className="small muted">${t('Waiting for the TV')}</span>
+      <div className="match" aria-label=${'Number 47'}>47</div>
+      <p style=${{ maxWidth: '22em' }}>${t('Check that the TV shows this number, then choose Allow on the TV.')}</p>
+      <div className="tv-art" aria-hidden="true" style=${{ marginTop: '8px', flexDirection: 'column', fontSize: '0.75rem', gap: '2px' }}>
+        <b>Allow a new phone?</b><span>${s.phoneName} · 47</span><span style=${{ opacity: 0.7 }}>Deny · Allow</span></div>
+      <svg className="countdown" viewBox="0 0 56 56" role="img" aria-label=${left + ' seconds left'} style=${{ marginTop: '20px' }}>
+        <circle cx="28" cy="28" r="24" stroke="var(--edge)"/>
+        <circle cx="28" cy="28" r="24" stroke="var(--accent)" strokeDasharray=${c} strokeDashoffset=${c * (1 - left / 60)} transform="rotate(-90 28 28)" strokeLinecap="round"/>
+        <text x="28" y="33" textAnchor="middle" fontSize="14" fontWeight="600" fill="currentColor">${left}</text></svg>
+    </div>
+    <div className="mock-box"><span className="tag">Mock: answer on the TV</span>
+      <div className="btns"><${Btn} onClick=${() => set({ pairing: 'unpaired', error: 'denied' })}>Deny<//>
+        <${Btn} className="primary" onClick=${() => set({ pairing: 'paired', askName: true, conn: 'open' })}>Allow<//></div></div>
+  </div>`;
+}
+function TransferPage() {
+  return html`<div className="screen" style=${{ justifyContent: 'center' }}><div className="hero">
+    <div className="tile" style=${{ width: '72px', height: '72px', borderRadius: '18px', background: 'linear-gradient(160deg,#2a7bff,#7a4dff)', fontSize: '1.8rem' }}>⌘</div>
+    <h1 style=${{ fontSize: '1.375rem' }}>${t('Share → Add to Home Screen')}</h1>
+    <p className="small muted" style=${{ maxWidth: '22em' }}>This tab only carries the one-time pass for the Home Screen copy. It pairs nothing here.</p></div></div>`;
+}
+
+// ---- Direction A: Remote --------------------------------------------------------------------------
+function DirA({ s, set, send, toast }) {
+  const list = s.tvScreen !== 'page';
+  return html`<div className="screen dir-a">
+    <${StatusHeader} s=${s} set=${set} right=${html`<${Btn} className="plain" aria-label=${t('More')} onClick=${() => set({ sheet: 'moreA' })}><${Icon} name="more"/><//>`}/>
+    <${ProtectBanner} s=${s} set=${set}/>
+    <${NameCard} s=${s} set=${set} toast=${toast}/>
+    <${HomeChip} s=${s} set=${set}/>
+    ${list ? html`<${ScreenList} send=${send}/>` : html`<${Pad} speed=${s.speed} offline=${s.conn !== 'open'} onCommand=${() => {}}/>`}
+    <${MiniPlayer} s=${s} set=${set} send=${send}/>
+    <div className="keys"><${Keys4} send=${send} set=${set} round/></div>
+    <div className="tools">
+      <${Btn} className="stack" onClick=${() => set({ sheet: 'type' })}><span style=${{ position: 'relative' }}><${Icon} name="keyboard"/>${s.prompt && html`<span className="hold-dot" style=${{ background: 'var(--danger)', top: '-3px', right: '-6px' }}></span>`}</span><span className="label">${t('Type')}</span><//>
+      <${Btn} className="stack" onClick=${() => set({ sheet: 'tabs' })}><${Icon} name="tabs"/><span className="label">${t('Tabs')} · ${s.tabs.length}</span><//>
+      <${Btn} className="stack" onClick=${() => set({ sheet: 'page' })}><${Icon} name="aa"/><span className="label">${t('Page')}</span><//>
+    </div>
+  </div>`;
+}
+// ---- Direction B: Browser ---------------------------------------------------------------------------
+function DirB({ s, set, send, toast }) {
+  const tab = s.tabs.find((x) => x.id === s.active);
+  const list = s.tvScreen !== 'page';
+  return html`<div className="screen dir-b">
+    <div className="row" style=${{ gap: '8px' }}>
+      <span className=${'dot' + (s.conn === 'open' ? '' : ' off')} aria-hidden="true" style=${{ marginLeft: '6px' }}></span>
+      <button className="grow small muted ellipsis" style=${{ background: 'none', border: 0, textAlign: 'left', minHeight: '36px', padding: 0 }} onClick=${() => set({ sheet: 'connection' })}>
+        ${s.conn === 'open' ? t('Connected to the TV') : t('Not connected to the TV, retrying…')}${s.network === 'home' ? '' : ' · ' + t('Protected connection')}</button>
+    </div>
+    <${ProtectBanner} s=${s} set=${set}/>
+    <${NameCard} s=${s} set=${set} toast=${toast}/>
+    <${HomeChip} s=${s} set=${set}/>
+    <div className="card glass glance">
+      <span className="tile" style=${{ width: '44px', height: '44px', background: s.privateTab ? '#555' : tileColor(tab?.host || 'x') }}>${s.privateTab ? '◐' : (tab?.title || '?')[0]}</span>
+      <div className="grow" style=${{ minWidth: 0 }}>
+        <b className="ellipsis" style=${{ display: 'block' }}>${s.privateTab ? t('Private tab') : tab?.title}</b>
+        <span className="small muted ellipsis" style=${{ display: 'block' }}>${s.privateTab ? '' : tab?.host} · ${s.zoom}%</span>
+      </div>
+      <${Btn} aria-label="Reload" onClick=${() => send('Reload')}><${Icon} name="reload"/><//>
+    </div>
+    ${s.media && html`<${MiniPlayer} s=${s} set=${set} send=${send}/>`}
+    ${list ? html`<${ScreenList} send=${send}/>` : html`<${Pad} speed=${s.speed} offline=${s.conn !== 'open'}/>`}
+    <div className="keys4"><${Keys4} send=${send} set=${set}/></div>
+    <div className="tabstrip" role="list" aria-label=${t('Tabs')}>
+      ${s.tabs.map((x) => html`<button key=${x.id} role="listitem" className=${'tabchip glass' + (x.id === s.active ? ' active' : '')}
+          onClick=${() => { set({ active: x.id }); send('Tab: ' + x.title); }} aria-current=${x.id === s.active ? 'page' : undefined}>
+        <span className="small ellipsis" style=${{ maxWidth: '100%', fontWeight: 600 }}>${x.title}</span><span className="tiny muted ellipsis" style=${{ maxWidth: '100%' }}>${x.host}</span></button>`)}
+      <${Btn} aria-label=${t('New Tab')} onClick=${() => send('New tab')}><${Icon} name="plus"/><//>
+    </div>
+    <div className="addr glass">
+      <${Btn} className="plain" aria-label=${t('Page')} onClick=${() => set({ sheet: 'page' })}><${Icon} name="aa"/><//>
+      <button className="url" onClick=${() => set({ sheet: 'type' })} aria-label=${t('Search or enter address')}>
+        ${s.prompt ? html`<span style=${{ color: 'var(--accent)' }}>${t('The TV asks for')} ${s.prompt.title}</span>`
+          : html`<${Icon} name=${s.privateTab ? 'lock' : 'search'}/><span className="ellipsis">${s.privateTab ? t('Private tab') : tab?.host || t('Search or enter address')}</span>`}</button>
+      <${Btn} className="plain" aria-label=${t('Tabs')} onClick=${() => set({ sheet: 'tabs' })}><${Icon} name="tabs"/><//>
+    </div>
+  </div>`;
+}
+// ---- Direction C: Modes -----------------------------------------------------------------------------
+const MODES = [['pointer', 'Pointer', 'cursor'], ['scroll', 'Scroll', 'scroll'], ['type', 'Type', 'keyboard'], ['tabs', 'Tabs', 'tabs'], ['media', 'Media', 'media']];
+function ScrollPad({ send, s, set }) {
+  const y = useRef(null), sum = useRef(0), [txt, setTxt] = useState('');
+  return html`<div style=${{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: '10px' }}>
+    <div className="scrollpad" role="application" aria-label="Scroll surface" tabIndex="0"
+      onPointerDown=${(e) => { e.currentTarget.setPointerCapture?.(e.pointerId); y.current = e.clientY; sum.current = 0; }}
+      onPointerMove=${(e) => { if (y.current == null) return; sum.current += y.current - e.clientY; y.current = e.clientY; setTxt((sum.current > 0 ? '↓ ' : '↑ ') + Math.abs(Math.round(sum.current * 2))); }}
+      onPointerUp=${() => { y.current = null; setTimeout(() => setTxt(''), 700); }} onPointerCancel=${() => { y.current = null; }}
+      onKeyDown=${(e) => { if (e.key === 'ArrowDown') setTxt('↓ 60'); if (e.key === 'ArrowUp') setTxt('↑ 60'); }}>
+      <${Icon} name="scroll"/>
+      <span className="small" style=${{ maxWidth: '16em', textAlign: 'center' }}>${txt ? html`<b style=${{ fontSize: '1.5rem', color: 'var(--accent)' }}>${txt}</b>` : t('Swipe up or down anywhere to scroll the page on the TV')}</span>
+    </div>
+    <div className="btns"><${Btn} onClick=${() => send('Page up')}><${Icon} name="up"/>${t('Page Up')}<//><${Btn} onClick=${() => send('Page down')}><${Icon} name="down"/>${t('Page Down')}<//></div>
+    <div className="btns">
+      <${Btn} aria-label=${t('Zoom Out')} onClick=${() => { set({ zoom: Math.max(50, s.zoom - 10) }); send('Zoom out'); }}><b>−</b><//>
+      <${Btn} onClick=${() => { set({ zoom: 100 }); send('Zoom reset'); }}>${s.zoom}%<//>
+      <${Btn} aria-label=${t('Zoom In')} onClick=${() => { set({ zoom: Math.min(300, s.zoom + 10) }); send('Zoom in'); }}><b>+</b><//>
+      <${Btn} aria-label=${t('Fit to Width')} onClick=${() => send('Fit to width')}><${Icon} name="fit"/><//>
+    </div>
+  </div>`;
+}
+function DirC({ s, set, send, toast }) {
+  const mode = s.mode, list = s.tvScreen !== 'page';
+  const body = {
+    pointer: html`${list ? html`<${ScreenList} send=${send}/>` : html`<${Pad} speed=${s.speed} offline=${s.conn !== 'open'} rail=${false}/>`}
+      <div className="keys4" style=${{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: '8px' }}><${Keys4} send=${send} set=${set}/></div>
+      <label className="row small muted" style=${{ padding: '0 6px' }}><span>${t('Speed')}</span>
+        <input type="range" min="1" max="5" step="0.5" value=${s.speed} onInput=${(e) => set({ speed: +e.target.value })}/></label>`,
+    scroll: html`<${ScrollPad} s=${s} set=${set} send=${send}/>`,
+    type: html`<div className="scroll" style=${{ flex: 1, minHeight: 0 }}><${TypePanel} s=${s} set=${set} send=${send} toast=${toast}/></div>`,
+    tabs: html`<div className="scroll" style=${{ flex: 1, minHeight: 0 }}><${TabsPanel} s=${s} set=${set} send=${send}/></div>`,
+    media: html`<div className="scroll" style=${{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}><${MediaCard} s=${s} set=${set} send=${send} big/></div>`,
+  }[mode];
+  return html`<div className="screen dir-c">
+    <${StatusHeader} s=${s} set=${set} right=${html`<${Btn} className="plain" aria-label=${t('Page')} onClick=${() => set({ sheet: 'page' })}><${Icon} name="aa"/><//>`}/>
+    <${ProtectBanner} s=${s} set=${set}/>
+    <${NameCard} s=${s} set=${set} toast=${toast}/>
+    <${HomeChip} s=${s} set=${set}/>
+    ${body}
+    <div className="tabbar glass" role="tablist" aria-label="Mode">
+      ${MODES.map(([k, label, icon]) => html`<button key=${k} role="tab" aria-selected=${mode === k} onClick=${() => set({ mode: k })}>
+        <${Icon} name=${icon}/><span>${t(label)}</span>
+        ${((k === 'type' && s.prompt) || (k === 'media' && s.media?.playing)) && mode !== k && html`<span className="badge" aria-label="new"></span>`}</button>`)}
+    </div>
+  </div>`;
+}
+
+// ---- Mock chrome ------------------------------------------------------------------------------------
+const DIRS = {
+  a: ['A · Remote', 'Siri Remote feel: an edge-to-edge trackpad, the four keys under the thumb, the rest one tap away.'],
+  b: ['B · Browser', 'Safari feel: what the TV shows, its tabs and the address bar around a smaller trackpad.'],
+  c: ['C · Modes', 'One job per screen: pick Pointer, Scroll, Type, Tabs or Media at the bottom.'],
+};
+const PAIRED = { pairing: 'paired', error: null, sheet: null, conn: 'open', transfer: false };
+const PRESETS = [
+  ['Not paired', { pairing: 'unpaired', error: null, sheet: null, transfer: false }],
+  ['Waiting for Allow', { pairing: 'pending', error: null, sheet: null, transfer: false }],
+  ['TV denied', { pairing: 'unpaired', error: 'denied', sheet: null, transfer: false }],
+  ['Code already used', { pairing: 'unpaired', error: 'used', sheet: null, transfer: false }],
+  ['Code expired', { pairing: 'unpaired', error: 'expired', sheet: null, transfer: false }],
+  ['TV forgot phone', { pairing: 'unpaired', error: 'forgotten', sheet: null, transfer: false }],
+  ['TV full (8 phones)', { pairing: 'unpaired', error: 'full', sheet: null, transfer: false }],
+  ['No protected conn.', { pairing: 'unpaired', error: 'noSecure', network: 'shared', sheet: null, transfer: false }],
+  ['Remote: pointer', { ...PAIRED, tvScreen: 'page', mode: 'pointer' }],
+  ['Remote: TV menu list', { ...PAIRED, tvScreen: 'menu', mode: 'pointer' }],
+  ['Name this phone', { ...PAIRED, askName: true }],
+  ['TV asks for text', { ...PAIRED, prompt: { title: 'Search', secure: false }, sheet: 'type', mode: 'type' }],
+  ['TV asks for password', { ...PAIRED, prompt: { title: 'Password', secure: true }, sheet: 'type', mode: 'type' }],
+  ['Tabs & favorites', { ...PAIRED, sheet: 'tabs', mode: 'tabs' }],
+  ['Tab History (hold Back)', { ...PAIRED, sheet: 'history' }],
+  ['Playing in the page', { ...PAIRED, media: MEDIA.page, sheet: 'media', mode: 'media' }],
+  ['Playing in TV player', { ...PAIRED, media: MEDIA.player, sheet: 'media', mode: 'media' }],
+  ['Live radio', { ...PAIRED, media: MEDIA.live, sheet: 'media', mode: 'media' }],
+  ['Page settings', { ...PAIRED, sheet: 'page' }],
+  ['Private tab', { ...PAIRED, privateTab: true, sheet: 'page' }],
+  ['Add to Home Screen', { ...PAIRED, homeDismissed: false, standalone: false, sheet: 'home' }],
+  ['Transfer page (tab)', { transfer: true, sheet: null }],
+  ['Offline, retrying', { ...PAIRED, conn: 'offline' }],
+  ['Connection info', { ...PAIRED, sheet: 'connection' }],
+];
+function MockBar({ s, set }) {
+  return html`<div className="mockbar" aria-label="Mockup controls (not part of the design)">
+    <div className="seg">
+      ${Object.entries(DIRS).map(([k, [name]]) => html`<button key=${k} aria-pressed=${s.dir === k} onClick=${() => set({ dir: k })}>${name}</button>`)}
+      <button className="tool" aria-label="Screens and settings" onClick=${() => set({ sheet: 'screens' })}>☰</button>
+      <button className="tool" aria-label="Hide mock bar" onClick=${() => set({ mockHidden: true })}>⤒</button>
+    </div>
+    <p className="why"><b>${DIRS[s.dir][0].split(' · ')[1]}:</b> ${DIRS[s.dir][1]}</p>
+  </div>`;
+}
+function ScreensBody({ s, set }) {
+  const tog = (label, on, patch) => html`<button aria-pressed=${on} onClick=${() => set(patch)}>${label}</button>`;
+  const theme = s.theme, solid = s.solid;
+  return html`
+    <div className="mock-box"><span className="tag">Jump to a screen</span>
+      <div className="mock-list">${PRESETS.map(([name, patch]) => html`<button key=${name} onClick=${() => set({ ...patch, sheet: patch.sheet ?? null })}>${name}</button>`)}</div></div>
+    <div className="mock-box"><span className="tag">State</span>
+      <div className="mock-toggles">
+        ${tog('Home network', s.network === 'home', { network: 'home' })}${tog('Shared network', s.network === 'shared', { network: 'shared' })}
+        ${tog('Home Screen copy', s.standalone, { standalone: !s.standalone })}
+        ${tog('Media playing', !!s.media, { media: s.media ? null : MEDIA.page })}
+        ${tog('TV asks for text', !!s.prompt, { prompt: s.prompt ? null : { title: 'Search', secure: false } })}
+        ${tog('TV shows menu', s.tvScreen === 'menu', { tvScreen: s.tvScreen === 'menu' ? 'page' : 'menu' })}
+        ${tog('Private tab', s.privateTab, { privateTab: !s.privateTab })}
+      </div></div>
+    <div className="mock-box"><span className="tag">Look</span>
+      <div className="mock-toggles">
+        ${tog('Auto', theme === 'auto', { theme: 'auto' })}${tog('Light', theme === 'light', { theme: 'light' })}${tog('Dark', theme === 'dark', { theme: 'dark' })}
+        ${tog('Glass', solid === 'off', { solid: 'off' })}${tog('Solid', solid === 'on', { solid: 'on' })}${tog('System', solid === 'auto', { solid: 'auto' })}
+        ${tog('English', s.lang === 'en', { lang: 'en' })}${tog('Türkçe', s.lang === 'tr', { lang: 'tr' })}
+      </div>
+      <span className="tiny muted">Solid = the system's Reduce Transparency. Text follows the iPhone's text size.</span></div>`;
+}
+
+// ---- App -------------------------------------------------------------------------------------------
+const INITIAL = {
+  dir: new URLSearchParams(location.search).get('dir') || 'a', mockHidden: false,
+  pairing: 'unpaired', error: null, typed: '', network: 'home', unknownTV: false, conn: 'open', transfer: false,
+  askName: false, phoneName: 'iPhone · Safari', standalone: navigator.standalone === true, homeDismissed: false,
+  tabs: tabsData, active: 1, privateTab: false, tvScreen: 'page', prompt: null, media: null, zoom: 100, speed: 2.5,
+  mode: 'pointer', sheet: null, theme: 'auto', solid: 'auto', lang: 'en',
+};
+function App() {
+  const q = new URLSearchParams(location.search);
+  const [s, setS] = useState(() => {
+    const p = q.get('screen'); const preset = p && PRESETS.find(([n]) => n.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '') === p);
+    return { ...INITIAL, ...(preset ? preset[1] : {}), theme: q.get('theme') || 'auto', lang: q.get('lang') || 'en', mockHidden: q.has('nomock') };
+  });
+  const set = useCallback((patch) => setS((o) => ({ ...o, ...(typeof patch === 'function' ? patch(o) : patch) })), []);
+  const [toasts, setToasts] = useState([]);
+  const toast = useCallback((text, warn) => { const id = Math.random(); setToasts([{ id, text, warn }]); setTimeout(() => setToasts((x) => x.filter((y) => y.id !== id)), 1900); }, []);
+  const send = useCallback((what) => { toast('→ TV: ' + what); }, [toast]);
+  LANG = s.lang;
+  useMediaClock(s, set);
+  useEffect(() => {
+    const r = document.documentElement; r.lang = s.lang;
+    if (s.theme === 'auto') r.removeAttribute('data-theme'); else r.dataset.theme = s.theme;
+    if (s.solid === 'auto') r.removeAttribute('data-solid'); else r.dataset.solid = s.solid;
+  }, [s.theme, s.solid, s.lang]);
+  const confirmState = useState(null); const [ask, setAsk] = confirmState;
+  const confirm = (text, action, run) => setAsk({ text, action, run });
+
+  const Dir = { a: DirA, b: DirB, c: DirC }[s.dir];
+  const sheetTitle = { type: t('Type'), tabs: t('Tabs'), page: t('This Site'), history: t('Tab History'), media: t('Media'), connection: t('Connection'),
+    home: t('Add to Home Screen'), moreA: t('More'), screens: 'Mockup: screens and settings' }[s.sheet];
+  const close = () => set({ sheet: null });
+  const sheetBody = {
+    type: html`<${TypePanel} s=${s} set=${set} send=${send} toast=${toast} autoFocus/>`,
+    tabs: html`<${TabsPanel} s=${s} set=${set} send=${send}/>`,
+    page: html`<${PagePanel} s=${s} set=${set} send=${send} confirm=${confirm}/>`,
+    history: html`<p className="small muted" style=${{ margin: 0 }}>Opened by holding Back. Also in Tabs.</p><${HistoryList} send=${send} onPick=${close}/>`,
+    media: html`<${MediaCard} s=${s} set=${set} send=${send} big/>`,
+    connection: html`<${ConnectionBody} s=${s} set=${set}/>`,
+    home: html`<${HomeScreenBody} s=${s}/>`,
+    screens: html`<${ScreensBody} s=${s} set=${set}/>`,
+    moreA: html`<div className="list">
+      ${[['type', 'keyboard', 'Type'], ['tabs', 'tabs', 'Tabs'], ['history', 'clock', 'Tab History'], ['page', 'aa', 'This Site'], ['connection', 'phone', 'This phone']].map(([k, ic, l]) =>
+        html`<${Btn} key=${k} className="item glass" style=${{ justifyContent: 'flex-start' }} onClick=${() => set({ sheet: k })}><${Icon} name=${ic}/><span className="main">${t(l)}</span><${Icon} name="chev"/><//>`)}
+      ${!s.standalone && html`<${Btn} className="item glass" style=${{ justifyContent: 'flex-start' }} onClick=${() => set({ sheet: 'home' })}><${Icon} name="share"/><span className="main">${t('Add to Home Screen')}</span><${Icon} name="chev"/><//>`}
+      <label className="card glass"><span className="row between"><span>${t('Pointer speed')}</span><span className="muted small">${s.speed}×</span></span>
+        <input type="range" min="1" max="5" step="0.5" value=${s.speed} onInput=${(e) => set({ speed: +e.target.value })}/></label></div>`,
+  }[s.sheet];
+
+  let main;
+  if (s.transfer) main = html`<${TransferPage}/>`;
+  else if (s.pairing !== 'paired') main = html`<${Pairing} s=${s} set=${set}/>`;
+  else main = html`<${Dir} s=${s} set=${set} send=${send} toast=${toast}/>`;
+
+  return html`<div className="app">
+    ${s.mockHidden ? html`<button className="mock-pill" onClick=${() => set({ mockHidden: false })} aria-label="Show mock bar">Mock</button>`
+      : html`<${MockBar} s=${s} set=${set}/>`}
+    ${main}
+    ${s.sheet && !(s.dir === 'c' && ['type', 'tabs', 'media'].includes(s.sheet)) && html`<${Sheet} key=${s.sheet} title=${sheetTitle} onClose=${close} mock=${s.sheet === 'screens'}>${sheetBody}<//>`}
+    ${ask && html`<div className="scrim" style=${{ alignItems: 'center', padding: '16px' }} onClick=${(e) => e.target === e.currentTarget && setAsk(null)}>
+      <div className="card glass" role="alertdialog" aria-modal="true" aria-label=${ask.action} style=${{ maxWidth: '340px', background: 'var(--glass-strong)' }}>
+        <b>${ask.action}</b><span className="small">${ask.text}</span>
+        <div className="btns"><${Btn} onClick=${() => setAsk(null)}>${t('Cancel')}<//><${Btn} className="danger" autoFocus onClick=${() => { ask.run(); setAsk(null); }}>${ask.action}<//></div>
+      </div></div>`}
+    ${toasts.map((x) => html`<div key=${x.id} className=${'toast glass' + (x.warn ? ' warn' : '')} role="status">${x.text}</div>`)}
+  </div>`;
+}
+createRoot(document.getElementById('root')).render(html`<${App}/>`);
+</script>
+</body>
+</html>
