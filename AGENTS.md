@@ -80,6 +80,12 @@ runtime dependencies; the only packages are type declarations for
   every TV step runs inside `devlock run appletv "<reason>" <ttl> -- <cmd>`
   (it waits for the device); a bare `devlock acquire` whose result is not
   checked once let a test run while the owner was using the TV.
+- **When the owner holds the TV** (lock reason "owner is using the TV"),
+  never release or force their lock yourself: run
+  `DEVLOCK_TOKEN=<yours> mise run owner-hold -- claim "<reason>"`. It hands
+  you the lock only once the owner has done nothing for 3 minutes, and
+  otherwise says how long ago they were active. See
+  [`testing.md`](docs/testing.md#sharing-the-tv-with-the-owner).
 - **Don't restart the app while someone is using it.** A branch build stays
   on the TV only while you test it. If the build you found was left there to
   be tried, put it back (or merge it first) instead of installing main.

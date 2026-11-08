@@ -35,6 +35,8 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run test-server` | the test server, on `/usr/bin/python3` |
 | `mise run wb -- …`, `e2e -- …`, `e2e-secure -- …`, `monkey -- …`, `vectors` | the TypeScript scripts below, on the pinned Bun |
 | `mise run atv -- …` | the pyatv helper, through uv |
+| `mise run owner-hold -- start\|stop\|claim …` | the owner's hold on the TV, and taking it over once they left ([Sharing the TV with the owner](#sharing-the-tv-with-the-owner)) |
+| `mise run test:scripts` | unit tests of the scripts' pure logic (the owner-hold rule), on the pinned Python |
 | `mise run inspect -- …` | the Web Inspector client |
 | `mise run gate -- <branch> [--install]` | merges a branch into main only after lint, a Release device build and the package tests pass ([Merging a branch](#merging-a-branch)) |
 
@@ -69,7 +71,9 @@ and writes exact versions. Keep `trustedDependencies` empty.
 **Python.** `scripts/touch/atv.py` declares pyatv in a PEP 723 header with
 `exclude-newer = "7 days"`, and `scripts/touch/atv.py.lock` holds its 31
 packages with hashes; `mise run atv` runs it with `--locked`, so a stale
-lock fails. `UV_PYTHON_DOWNLOADS=never` (in `mise.toml`) keeps uv on the
+lock fails. `scripts/device/owner-hold.py` declares the same header, and
+its lock is a link to `atv.py.lock`, so both run the same audited packages.
+`UV_PYTHON_DOWNLOADS=never` (in `mise.toml`) keeps uv on the
 Python mise installed. The other scripts use the standard library only:
 
 - `scripts/lint/concurrency-callbacks.py` and
@@ -343,6 +347,73 @@ Deep links, the server log and
 the diagnostics log cover every check that needs no remote press. The rest
 need the Siri Remote; [`device-checklist.md`](device-checklist.md) marks
 which.
+
+## Sharing the TV with the owner
+
+When the owner says they are using the TV, the coordinator runs
+`mise run owner-hold -- start` (with `WB_ATV_IP` and `WB_ATV_CREDS` set, as
+for `atv.py`). It takes the `appletv` lock with the token `owner-hold` and
+the reason "owner is using the TV", and starts a background watcher that
+renews it (ttl 600 s, every 60 s) and records the TV's state every 10 s in
+`~/Library/Caches/appletv-browser/owner-hold.json` (log: `owner-hold.log`
+next to it). `mise run owner-hold -- stop` stops the watcher and releases
+the lock. When the owner holds nothing, nothing watches the TV and agents
+take the lock as before.
+
+An agent that wants the TV while the owner holds it asks:
+
+```bash
+DEVLOCK_TOKEN=<your-token> mise run owner-hold -- claim "<who>: <what>" 1800
+```
+
+If the owner has done nothing for 3 minutes, it stops the watcher, releases
+the owner's lock, takes the lock under your token and exits 0. Run your TV
+steps directly then (`devlock run appletv` would wait for your own slot)
+and `devlock release appletv` when done. Otherwise it exits 1 with
+`owner active N s ago`. It also refuses while the watcher has had no
+reading for over 60 s. Without an owner hold, `claim` is a plain
+`devlock acquire`. There is no queue: ask again later.
+
+The rule (`scripts/device/owner_rule.py`, tested by `mise run test:scripts`):
+
+- **Awake** means the owner may be there, whatever is on screen.
+- **The screen saver** starting means no input for at least 2 minutes (the
+  shortest Start After setting tvOS offers), so a claim succeeds once it has
+  run for 1 more minute.
+- **A paused video** left on screen counts as away (the owner's decision,
+  2026-11-08): tvOS starts the screen saver over it as over any still
+  screen. A playing video keeps the TV awake, so it stays the owner's.
+- **Asleep** straight from awake counts as activity at that moment; asleep
+  after the screen saver keeps the screen saver's time.
+
+What the signals did on the owner's TV (tvOS 27.2, 2026-11-08):
+
+- The attention state (Companion's `FetchAttentionState`, through pyatv) is
+  `Screensaver` while the aerial runs and `Awake` otherwise; tvOS also
+  pushes each change (`TVSystemStatus` 2 and 3). Connecting and asking did
+  not wake the TV from the screen saver, and a connection asking every 15 s
+  did not hold it off: launching the app woke the TV at 14:50:53 and the
+  screen saver started at 14:52:58. Whether a new connection restarts the
+  TV's inactivity timer was not settled: the one run that suggested it (3.5
+  minutes from a press to the screen saver) may have been the owner, who
+  was using the TV at times that afternoon.
+- With a video playing, the watcher read `Awake` for the whole 3.5-minute
+  check and `claim` answered `owner active 0 s ago`.
+- The TV keeps one Companion connection per pairing: a second one from this
+  Mac (an `atv.py` run) closed the first. The watcher runs only during an
+  owner hold, when no agent uses `atv.py`.
+- pyatv's playing state, front app and title need the MRP-over-AirPlay
+  pairing, which this setup does not have: with only Companion paired,
+  `metadata.app` is not supported and `playing()` says `Idle` with no title.
+- `devicectl device capture screenshot` works during the screen saver (it
+  captures the aerial) and takes about 1 s. Screenshots of a page with no
+  press between them still differed, and the aerial changes between any
+  two, so comparing screenshots was dropped. A screenshot also shows
+  whatever the owner is watching; the watcher takes none.
+- The diagnostics log's `input` category records only unusual input (a lost
+  arrow release, focus handed back), not ordinary presses, so it cannot
+  tell when the owner last pressed a button.
+- Installing a build wakes the TV from the screen saver (the launch does).
 
 ## After every device run: crashes
 
