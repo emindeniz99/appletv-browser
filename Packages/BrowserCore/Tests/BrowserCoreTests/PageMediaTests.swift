@@ -35,16 +35,37 @@ import Testing
         var session = PageMediaSession()
         session.record(report("1", "play", playing: true, time: 30), at: start)
         // Under the menu or in a background tab the media is suspended without a pause event:
-        // the TV must be allowed to sleep and Now Playing must stop its clock where it was.
+        // the TV must be allowed to sleep at once and the audio session let go.
         for state in [MediaPlaybackState.suspended, .none] {
-            let confirmed = session.confirmed(by: state, at: start + 12)
-            #expect(!confirmed.keepsScreenAwake)
-            #expect(!confirmed.isPlayingAudio)
-            #expect(confirmed.nowPlaying?.report.isPlaying == false)
-            #expect(confirmed.nowPlaying?.position(at: start + 60) == 42)
+            let verdict = session.verdict(webKit: state, at: start + 12)
+            #expect(verdict == PageMediaVerdict(keepsScreenAwake: false, playsAudio: false))
         }
-        #expect(session.confirmed(by: .playing, at: start + 12) == session)
-        #expect(session.confirmed(by: nil, at: start + 12) == session)
+        #expect(session.verdict(webKit: .playing, at: start + 12).keepsScreenAwake)
+        #expect(session.verdict(webKit: nil, at: start + 12).keepsScreenAwake)
+    }
+
+    @Test("A page report that flaps between pause and playing never releases the screen while WebKit plays")
+    func flappingReportWhileWebKitPlays() {
+        // The owner's TV went to the screen saver during a page video (2026-11-08): the log read
+        // "Page media stopped after pause (WebKit: playing)", then "playing after volumechange",
+        // over and over, and each "stopped" let the idle timer run. WebKit's "playing" is the
+        // element's real state; the page's own player sends the extra pauses.
+        var session = PageMediaSession()
+        session.record(report("1", "playing", playing: true), at: start)
+        for second in stride(from: 10.0, through: 600, by: 10) {
+            session.record(report("1", "pause", playing: false, time: second), at: start + second)
+            for later in [0.0, 1, 4, 9] {
+                let verdict = session.verdict(webKit: .playing, at: start + second + later)
+                #expect(verdict.keepsScreenAwake, "released \(later) s after a flapped pause")
+                #expect(verdict.playsAudio)
+                // WebKit says nothing when it stops, so the app must ask it again.
+                #expect(verdict.recheckAfter != nil)
+            }
+            session.record(report("1", "playing", playing: true, time: second), at: start + second + 9.5)
+        }
+        // A report that stays "paused" for good: still awake while WebKit plays.
+        session.record(report("1", "pause", playing: false, time: 700), at: start + 700)
+        #expect(session.verdict(webKit: .playing, at: start + 3_600).keepsScreenAwake)
     }
 
     @Test("WebKit's paused does not stop a video the page says plays, so a film keeps the TV awake")
@@ -54,11 +75,43 @@ import Testing
         var session = PageMediaSession()
         session.record(report("1", "play", playing: true), at: start)
         session.record(report("1", "playing", playing: true), at: start + 1)
-        let confirmed = session.confirmed(by: .paused, at: start + 5)
-        #expect(confirmed.keepsScreenAwake)
-        #expect(confirmed.isPlayingAudio)
-        session.record(report("1", "pause", playing: false, time: 4), at: start + 5)
-        #expect(!session.confirmed(by: .paused, at: start + 6).keepsScreenAwake)
+        let verdict = session.verdict(webKit: .paused, at: start + 5)
+        #expect(verdict == PageMediaVerdict(keepsScreenAwake: true, playsAudio: true))
+    }
+
+    @Test("A real pause lets the TV sleep once WebKit stops too and the reports stay quiet for a few seconds")
+    func realPauseSettles() throws {
+        var session = PageMediaSession()
+        session.record(report("1", "playing", playing: true), at: start)
+        session.record(report("1", "pause", playing: false, time: 30), at: start + 30)
+        // Within the grace a flap back to playing would not have reached the screen saver.
+        let early = session.verdict(webKit: .paused, at: start + 31)
+        #expect(early.keepsScreenAwake)
+        let recheck = try #require(early.recheckAfter)
+        #expect(abs(recheck - (PageMediaSession.settleTime - 1)) < 0.001)
+        // When the grace is over, it sleeps, and nothing more needs asking.
+        let settled = session.verdict(webKit: .paused, at: start + 30 + PageMediaSession.settleTime + 0.1)
+        #expect(settled == PageMediaVerdict(keepsScreenAwake: false, playsAudio: false))
+        // A WebKit that cannot tell: the same, the reports decide after the grace.
+        #expect(!session.verdict(webKit: nil, at: start + 40).keepsScreenAwake)
+        // And a page that never played keeps nothing awake.
+        #expect(!PageMediaSession().verdict(webKit: .paused, at: start).keepsScreenAwake)
+    }
+
+    @Test("WebKit's playing for a page whose only playing media is a muted loop does not keep the TV awake")
+    func mutedLoopWhileWebKitPlays() {
+        // WebKit's state covers the whole web view, so a moving background makes it say
+        // "playing". Paused by the user, the film must not keep the screen on all night because
+        // of the loop next to it.
+        var session = PageMediaSession()
+        session.record(report("hero", "playing", playing: true, muted: true, loop: true), at: start)
+        session.record(report("film", "playing", playing: true), at: start + 1)
+        #expect(session.verdict(webKit: .playing, at: start + 2).keepsScreenAwake)
+        session.record(report("film", "pause", playing: false, time: 60), at: start + 61)
+        #expect(session.verdict(webKit: .playing, at: start + 62).keepsScreenAwake)
+        let later = session.verdict(webKit: .playing, at: start + 61 + PageMediaSession.settleTime + 1)
+        #expect(!later.keepsScreenAwake)
+        #expect(!later.playsAudio)
     }
 
     @Test("The last report is kept for the log, and goes with the document")

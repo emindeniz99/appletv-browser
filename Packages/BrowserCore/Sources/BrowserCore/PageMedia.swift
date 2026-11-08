@@ -7,8 +7,10 @@
 //  element's play, pause, end, seek, rate and volume events, from every frame; this keeps the
 //  latest report per element and answers the questions the app asks:
 //
-//  - `keepsScreenAwake`: something plays that a person is watching or listening to. A muted
-//    loop (a page's moving background, a GIF-like preview) does not count.
+//  - `keepsScreenAwake`: the reports say something plays that a person is watching or listening
+//    to. A muted loop (a page's moving background, a GIF-like preview) does not count.
+//  - `verdict(webKit:at:)`: what the app does about it, the reports weighed against WebKit's own
+//    state: whether the screen stays awake and the audio session stays active.
 //  - `nowPlaying`: the media Now Playing shows: the one that started playing last, among those
 //    that make sound; still there while paused, gone once it ends or its frame unloads.
 //
@@ -68,6 +70,9 @@ public struct PageMediaReport: Equatable, Sendable {
 
     /// Makes sound a person chose to hear: not muted.
     public var isAudible: Bool { !isMuted }
+
+    /// A muted loop: a page's moving background or a GIF-like preview, which nobody watches.
+    public var isBackgroundLoop: Bool { isMuted && loops }
 }
 
 /// The page's media, element by element, for one tab.
@@ -92,12 +97,24 @@ public struct PageMediaSession: Equatable, Sendable {
     fileprivate var items: [String: Item] = [:]
     /// The report taken in last, so the diagnostics log can say which event changed the state.
     public private(set) var latest: PageMediaReport?
+    /// When the reports last went from "something plays" to "nothing plays", for the screen and
+    /// for sound; nil while something plays or nothing ever did in this document.
+    fileprivate var watchedEnded: Date?
+    fileprivate var audibleEnded: Date?
 
     public init() {}
 
     /// Takes in a report. "ended" and "emptied" end the element's turn; "unload" forgets the
     /// frame's document.
     public mutating func record(_ report: PageMediaReport, at now: Date) {
+        let wasWatched = keepsScreenAwake
+        let wasAudible = isPlayingAudio
+        take(report, at: now)
+        if keepsScreenAwake { watchedEnded = nil } else if wasWatched { watchedEnded = now }
+        if isPlayingAudio { audibleEnded = nil } else if wasAudible { audibleEnded = now }
+    }
+
+    private mutating func take(_ report: PageMediaReport, at now: Date) {
         latest = report
         if report.event == "unload" {
             items = items.filter { $0.value.report.frame != report.frame }
@@ -117,14 +134,16 @@ public struct PageMediaSession: Equatable, Sendable {
     public mutating func clear() {
         items = [:]
         latest = nil
+        watchedEnded = nil
+        audibleEnded = nil
     }
 
-    /// Something plays that someone is watching or listening to.
+    /// The reports say something plays that someone is watching or listening to.
     public var keepsScreenAwake: Bool {
-        items.values.contains { $0.report.isPlaying && !($0.report.isMuted && $0.report.loops) }
+        items.values.contains { $0.report.isPlaying && !$0.report.isBackgroundLoop }
     }
 
-    /// Something audible plays: the audio session should be active.
+    /// The reports say something audible plays.
     public var isPlayingAudio: Bool {
         items.values.contains { $0.report.isPlaying && $0.report.isAudible }
     }
@@ -144,30 +163,76 @@ public enum MediaPlaybackState: Int, Equatable, Sendable {
     case playing, paused, suspended
 }
 
+/// What the app does about the page's media at one moment (`PageMediaSession.verdict`).
+public struct PageMediaVerdict: Equatable, Sendable {
+    /// The screen saver waits (`isIdleTimerDisabled`).
+    public var keepsScreenAwake: Bool
+    /// The audio session stays active, so the sound can go on in the background.
+    public var playsAudio: Bool
+    /// Seconds after which to ask again: the verdict leans on a grace period that runs out, or on
+    /// WebKit's state where the reports disagree, and WebKit sends nothing when its state changes.
+    /// Nil when it holds until the next report.
+    public var recheckAfter: TimeInterval?
+
+    public init(keepsScreenAwake: Bool, playsAudio: Bool, recheckAfter: TimeInterval? = nil) {
+        self.keepsScreenAwake = keepsScreenAwake
+        self.playsAudio = playsAudio
+        self.recheckAfter = recheckAfter
+    }
+}
+
 extension PageMediaSession {
-    /// The session as WebKit confirms it. The script's reports come from the page, which can
-    /// leave one saying "playing" (a report lost with its frame, an element WebKit suspended
-    /// without a `pause` event); when WebKit says the page has no media or its media is
-    /// suspended, every element counts as paused, so the screen may sleep and Now Playing
-    /// shows a clock stopped where it was at `now`.
+    /// How long the reports must say nothing plays, with WebKit not saying "playing", before the
+    /// screen may sleep and the audio session goes. A page's player can send "pause" and
+    /// "playing" again within a second while its video goes on (2026-11-08, the owner's TV went
+    /// to the screen saver during a page video while the log flapped between the two).
+    public static let settleTime: TimeInterval = 5
+
+    /// The page's reports weighed against WebKit's own state (`WKMediaPlaybackState`, nil when
+    /// this WebKit cannot tell). The reports come from the page, which gets them wrong both
+    /// ways; WebKit gets "paused" wrong:
     ///
-    /// WebKit's `paused` is not trusted: for an HLS video that started loading on Play (source B
-    /// on the film site, simulator, 2026-11-08) it answered "paused" from the first frames on,
-    /// for every request over the next 12 s, while the video played and its time advanced; the
-    /// session then said "stopped" for the whole film and the TV could sleep under it. A real
-    /// pause sends the page a `pause` event, which the reports carry. Nil (a WebKit that cannot
-    /// tell), `playing` and `paused` keep the reports.
-    public func confirmed(by state: MediaPlaybackState?, at now: Date) -> PageMediaSession {
-        guard let state, state == .suspended || state == MediaPlaybackState.none else { return self }
-        var confirmed = self
-        for (key, item) in items where item.report.isPlaying {
-            var paused = item
-            paused.report.time = item.position(at: now)
-            paused.report.isPlaying = false
-            paused.received = now
-            confirmed.items[key] = paused
+    /// - WebKit `none` or `suspended`: nothing plays, whatever a report left behind (a report
+    ///   lost with its frame, an element WebKit suspended without a `pause` event). The screen
+    ///   may sleep at once.
+    /// - WebKit `playing`: something plays, even when the reports say it stopped. A page's
+    ///   player sent `pause` and `playing` back and forth while its video played on the owner's
+    ///   TV (2026-11-08) and the screen saver came on. One exception: when what the reports say
+    ///   plays is only muted loops, WebKit's "playing" is that loop, and a muted loop never kept
+    ///   the TV awake, so the reports decide as below.
+    /// - WebKit `paused` (or unknown): the reports decide, with `settleTime` of grace after they
+    ///   last said something played. WebKit's "paused" is not trusted alone: for an HLS video
+    ///   that started loading on Play (source B on the film site, simulator, 2026-11-08) it
+    ///   answered "paused" for 12 s while the video played; a real pause reaches the reports as a
+    ///   `pause` event.
+    public func verdict(webKit state: MediaPlaybackState?, at now: Date) -> PageMediaVerdict {
+        if state == MediaPlaybackState.none || state == .suspended {
+            return PageMediaVerdict(keepsScreenAwake: false, playsAudio: false)
         }
-        return confirmed
+        func grace(_ ended: Date?) -> TimeInterval? {
+            guard let ended else { return nil }
+            let left = Self.settleTime - now.timeIntervalSince(ended)
+            return left > 0 ? left : nil
+        }
+        let watchedGrace = grace(watchedEnded)
+        let audibleGrace = grace(audibleEnded)
+        let playing = items.values.filter(\.report.isPlaying)
+        let awake: Bool
+        let audio: Bool
+        if state == .playing, playing.isEmpty {
+            // WebKit hears something the reports say stopped, or never reported.
+            awake = true
+            audio = true
+        } else {
+            awake = keepsScreenAwake || watchedGrace != nil
+            audio = isPlayingAudio || audibleGrace != nil
+        }
+        // Whatever the reports alone would not give needs a second look: a grace period runs
+        // out, or WebKit stops without telling anyone.
+        var waits: [TimeInterval] = []
+        if awake && !keepsScreenAwake { waits.append(watchedGrace ?? Self.settleTime) }
+        if audio && !isPlayingAudio { waits.append(audibleGrace ?? Self.settleTime) }
+        return PageMediaVerdict(keepsScreenAwake: awake, playsAudio: audio, recheckAfter: waits.min())
     }
 }
 

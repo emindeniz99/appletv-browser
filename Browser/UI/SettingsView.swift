@@ -226,6 +226,12 @@ struct SettingsView: View {
                         about: "A page narrower than the screen is zoomed until it fills it."
                     )
                     .accessibilityIdentifier("settings.fitNarrowPages")
+                    ChoiceRow(
+                        "When You Switch Tabs", selection: $settings.tabSwitchMedia,
+                        choices: TabSwitchMedia.allCases.map { ($0.localizedName, $0) },
+                        about: "Keep Playing lets a tab's music or radio go on while you browse in another tab."
+                    )
+                    .accessibilityIdentifier("settings.tabSwitchMedia")
                     NavigationLink {
                         WebsiteSettingsView()
                     } label: {
@@ -246,7 +252,8 @@ struct SettingsView: View {
                     ChoiceRow(
                         "Arrow Buttons", selection: $settings.arrowButtons,
                         choices: ArrowButtons.allCases.map { ($0.localizedName, $0) },
-                        about: "What the remote's arrows do on a page: step the pointer, or jump the page."
+                        about:
+                            "With Touch Surface set to Clicks Only: step the pointer, or jump the page. With Move Pointer the arrows scroll."
                     )
                     .accessibilityIdentifier("settings.arrowButtons")
                     ChoiceRow(

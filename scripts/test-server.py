@@ -102,6 +102,7 @@ def index(handler, query):
             ("/stuck-overlay", "A pop-up hidden by a block list left its backdrop and locked scrolling (Clear Overlays; ?kind=fixed, passthrough, pseudo, dialog, shadow)"),
             ("/readability", "px, rem and em text, thin grey text, fixed and sticky bars, a cookie dialog and a mini player (Reading)"),
             ("/next?to=/find", "A page that moves on by itself (session saving)"),
+            ("/branch?step=a", "Moves on to step b, and to step c once you come back to it (Tab History's branches)"),
             ("/late-title", "A page that sets its title two seconds after it loaded (history titles)"),
             ("/drag", "Drag mode: a range slider, a box moved by mouse handlers, a canvas to draw on"),
             ("/dblclick", "Clicks with detail, double clicks, and a link set on mousemove"),
@@ -873,6 +874,24 @@ def dialogs(handler, query):
         "before the 5 s are up shows no alert, and the call returns at once (undefined, false or "
         "null).</p>",
     )
+
+
+@route("/branch")
+def branch(handler, query):
+    # Tab History's branch, without typing: step a moves on to step b the first time it shows in
+    # this tab, and to step c each time after (Back to it included, from the back-forward cache or
+    # not), so the tab goes a, b, back to a, c, and b is left on a branch.
+    step = query.get("step", ["a"])[0]
+    if step not in ("a", "b", "c"):
+        step = "a"
+    script = ""
+    if step == "a":
+        script = (
+            "<script>window.addEventListener('pageshow', function() {"
+            "var next = sessionStorage.getItem('branch') ? 'c' : 'b'; sessionStorage.setItem('branch', '1');"
+            "setTimeout(function() { location.href = '/branch?step=' + next; }, 1000); });</script>"
+        )
+    return page(f"Branch step {step}", f"<p>Step {step}.</p>{script}")
 
 
 @route("/next")

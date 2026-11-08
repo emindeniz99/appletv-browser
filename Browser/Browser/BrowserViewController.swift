@@ -113,6 +113,9 @@ final class BrowserViewController: UIViewController {
     private weak var coveredTab: BrowserTab?
     /// The newest Now Playing update, so an older answer from WebKit is dropped.
     private var mediaUpdate = 0
+    /// The menu was opened by holding Play/Pause over playing media: nothing over the page
+    /// suspends its media until every screen is closed again.
+    private var menuKeepsMediaPlaying = false
     /// True while an element of the page is full screen in WebKit's own window and the browser's
     /// window sits over it, clear, so the pointer, the remote and the menu keep working.
     private var isOverPageFullscreen = false
@@ -181,6 +184,8 @@ final class BrowserViewController: UIViewController {
     private var scrollLookupStarted: CFTimeInterval?
     private var isScrollLookupStale = false
     private var pendingAnchoredScroll = CGPoint.zero
+    /// An arrow's jump waiting for the lookup of what scrolls under the anchor.
+    private var pendingJump: (share: CGPoint, page: CGSize)?
     private var pendingAnchoredAnimated = false
     private var scrollStepStarted: CFTimeInterval?
     /// The small ring Scroll Mode shows at its anchor, so the user sees what will scroll.
@@ -880,11 +885,19 @@ final class BrowserViewController: UIViewController {
         }
     }
 
-    /// Holding Play/Pause plays the video under the pointer, or the page's main video.
+    /// Holding Play/Pause plays the video under the pointer, or the page's main video. While page
+    /// media plays it opens the menu instead, and the media plays on under it (owner, 2026-11-08):
+    /// tvOS gives a Play/Pause tap to the playing media, so the hold is the way to the menu then.
+    /// The menu's context slot still offers Play Video.
     @objc private func handlePlayPauseHold(_ gesture: UILongPressGestureRecognizer) {
-        guard gesture.state == .began, presentedViewController == nil, !isStartPageVisible,
-            let tab = currentTab, let webView = tab.webView
-        else { return }
+        guard gesture.state == .began, presentedViewController == nil else { return }
+        if let playing = mediaTab, playing.playsAudio || playing.media.keepsScreenAwake {
+            cancelGrab()
+            menuKeepsMediaPlaying = true
+            presentMenu()
+            return
+        }
+        guard !isStartPageVisible, let tab = currentTab, let webView = tab.webView else { return }
         cancelGrab()
         let point = mode == .cursor ? pagePoint(for: cursor.hotspot, in: webView) : nil
         playPageVideo(in: tab, at: point)
@@ -960,9 +973,13 @@ final class BrowserViewController: UIViewController {
             return false
         case .upArrow, .downArrow, .leftArrow, .rightArrow, .pageUp, .pageDown:
             guard !isStartPageVisible, let scrollView = tab.webView?.scrollView else { return false }
-            // Arrow buttons move the pointer while it shows (TV Bro style). Page Up and Page
-            // Down, and every arrow in Scroll mode, still jump the page.
-            if mode != .scroll, settings.arrowButtons == .movePointer, type != .pageUp, type != .pageDown {
+            // Arrow buttons move the pointer only where nothing else can (Clicks Only) and the
+            // grab in Drag mode; with the thumb moving the pointer they scroll what is under it
+            // (`ArrowPress`, owner 2026-11-08). Page Up and Page Down always jump.
+            let arrow = ArrowPress.action(
+                isScrollMode: mode == .scroll, isDragging: mode == .drag,
+                arrowsMovePointer: settings.arrowButtons == .movePointer, touchMovesPointer: touchMovesPointer)
+            if arrow == .movePointer, type != .pageUp, type != .pageDown {
                 beginArrowMove(press)
                 return true
             }
@@ -1250,7 +1267,10 @@ final class BrowserViewController: UIViewController {
             guard let self else { return }
             self.scrollLookupStarted = nil
             self.scrollLookup = (tab, url, point, holder)
+            let jump = self.pendingJump
+            self.pendingJump = nil
             guard tab === self.currentTab else { return }
+            if let jump { self.jumpScroll(share: jump.share, page: jump.page) }
             if case .page = holder {
                 self.flushAnchoredScrollToPage()
             } else {
@@ -1313,6 +1333,13 @@ final class BrowserViewController: UIViewController {
         let pageDelta = CGPoint(x: share.x * page.width, y: share.y * page.height)
         guard let tab = currentTab, tab.webView != nil else { return }
         if needsScrollLookup(for: tab) { lookUpScrollAnchor() }
+        // The page has not said yet what scrolls under the anchor (the first arrow over a new
+        // spot): the jump waits for its answer, at most a second, instead of going to the page.
+        if let started = scrollLookupStarted, CACurrentMediaTime() - started < 1 {
+            let waiting = pendingJump?.share ?? .zero
+            pendingJump = (CGPoint(x: waiting.x + share.x, y: waiting.y + share.y), page)
+            return
+        }
         guard scrollLookupStarted == nil, let lookup = scrollLookup, lookup.tab === tab else {
             scrollPageView(by: pageDelta, animated: true)
             return
@@ -1676,7 +1703,25 @@ final class BrowserViewController: UIViewController {
     private func presentMenu() {
         guard let tab = currentTab else { return }
         tab.captureSnapshot()
-        let state = MenuState(
+        let model = MenuModel(
+            state: menuState(for: tab), initialFocus: menuFocusMemory.focus(tab: tab.id, page: tab.url, at: Date()))
+        let menu = BrowserMenuView(
+            model: model,
+            loadContext: { [weak tab] in
+                guard let tab, !tab.isStartPage else { return nil }
+                let hasField = await tab.evaluatePointer(PageScripts.hasActiveField, fallback: .page) == "1"
+                let hasVideo = tab.streams.preferred != nil ? true : await tab.pickVideo(at: nil) != nil
+                return MenuContext.pick(hasActiveField: hasField, hasVideo: hasVideo)
+            },
+            onAction: { [weak self] action in self?.menuPressed(action) },
+            onDismiss: { [weak self] in self?.dismiss(animated: true) })
+        menuModel = model
+        menuController = presentPanel(menu, animated: true)
+    }
+
+    /// What the menu shows for `tab`, read again after each press that keeps the menu open.
+    private func menuState(for tab: BrowserTab) -> MenuState {
+        MenuState(
             title: tab.displayTitle,
             url: tab.url,
             canGoBack: tab.canGoBack,
@@ -1696,21 +1741,47 @@ final class BrowserViewController: UIViewController {
             isPrivate: tab.isPrivate,
             isDarkPages: settings.isDarkPages(for: tab.url, isPrivate: tab.isPrivate),
             siteColor: tab.isPrivate ? nil : tab.siteColor,
-            recentTabs: recentMenuTabs()
+            recentTabs: recentMenuTabs(),
+            site: siteSwitchState(for: tab)
         )
-        let menu = BrowserMenuView(
-            state: state,
-            loadContext: { [weak tab] in
-                guard let tab, !tab.isStartPage else { return nil }
-                let hasField = await tab.evaluatePointer(PageScripts.hasActiveField, fallback: .page) == "1"
-                let hasVideo = tab.streams.preferred != nil ? true : await tab.pickVideo(at: nil) != nil
-                return MenuContext.pick(hasActiveField: hasField, hasVideo: hasVideo)
-            },
-            onAction: { [weak self] action in
-                self?.dismiss(animated: true) { self?.run(action) }
-            },
-            onDismiss: { [weak self] in self?.dismiss(animated: true) })
-        menuController = presentPanel(menu, animated: true)
+    }
+
+    /// A menu button was pressed. An adjustment runs with the menu kept open, which then shows its
+    /// result with focus where it was; anything else closes the menu first (`MenuBehavior`).
+    private func menuPressed(_ action: BrowserAction) {
+        guard let tab = currentTab else { return }
+        menuFocusMemory.press(action, tab: tab.id, page: tab.url, at: Date())
+        if action.menuBehavior.keepsMenuOpen, menuController != nil {
+            run(action)
+            refreshMenu()
+        } else {
+            dismiss(animated: true) { [weak self] in self?.run(action) }
+        }
+    }
+
+    /// The open menu shows the current tab as it is now.
+    func refreshMenu() {
+        guard let model = menuModel, menuController?.presentingViewController != nil, let tab = currentTab else {
+            return
+        }
+        model.state = menuState(for: tab)
+    }
+
+    /// The menu's model while it is on screen.
+    private weak var menuModel: MenuModel?
+    /// Where the menu puts focus when it opens again (owner, 2026-11-08).
+    private var menuFocusMemory = MenuFocusMemory()
+    /// A change made from the open menu that needs the page reloaded: done when the menu closes,
+    /// as This Site does, so the page does not reload under the menu.
+    private var reloadAfterMenu: (tab: BrowserTab, url: URL?)?
+
+    /// Reloads the page now, or when the menu closes if it is open.
+    private func reloadForSiteChange(_ tab: BrowserTab) {
+        if menuController?.presentingViewController != nil {
+            reloadAfterMenu = (tab, tab.url)
+        } else {
+            applySiteSettings(to: tab, reload: true)
+        }
     }
 
     /// The menu while it is on screen (the phone's Menu button closes it, as Play/Pause does).
@@ -1748,7 +1819,14 @@ final class BrowserViewController: UIViewController {
         let covers = coveringScreen?.presentingViewController != nil
         guard covers != isPageCovered else { return }
         isPageCovered = covers
-        if covers, let tab = currentTab, !tab.isStartPage {
+        if !covers {
+            menuKeepsMediaPlaying = false
+            if let pending = reloadAfterMenu {
+                reloadAfterMenu = nil
+                if pending.tab.url == pending.url { applySiteSettings(to: pending.tab, reload: true) }
+            }
+        }
+        if covers, let tab = currentTab, !tab.isStartPage, !menuKeepsMediaPlaying {
             coveredTab = tab.suspendMedia(true, for: .covered) ? tab : nil
         } else if !covers {
             coveredTab?.suspendMedia(false, for: .covered)
@@ -1914,6 +1992,7 @@ final class BrowserViewController: UIViewController {
         case .reader:
             Task {
                 if await !tab.toggleReader() { toast.show(String(localized: "Reader isn't available for this page")) }
+                refreshMenu()
             }
         case .playVideo:
             playPageVideo(in: tab, at: nil)
@@ -1973,8 +2052,8 @@ final class BrowserViewController: UIViewController {
                 case (false, true): String(localized: "Blocking off for \(site) in private tabs")
                 }
             toast.show(message)
-            tab.reload()
-            syncContent()
+            tab.resetBlockedCount()
+            reloadForSiteChange(tab)
         case .siteSettings:
             guard let url = tab.url, let site = BlockingOffSites.site(of: url) else { return }
             let page = SitePageActions(
@@ -2008,7 +2087,58 @@ final class BrowserViewController: UIViewController {
             if let target = tabManager.tabs.first(where: { $0.id == id }) { tabManager.select(target) }
         case .phoneRemote:
             PhoneRemote.shared.present(from: self)
+        case .siteRequestAs, .sitePopups, .siteAutoplay, .siteJavaScript:
+            stepSiteSwitch(action, in: tab)
+        case .tabHistory:
+            // The menu's Tab History, a held Select on its Back or Forward, and the entry point for
+            // the phone's held Back (a `RemoteCommand` for it is left to the phone work).
+            presentPanel(
+                TabHistoryView(
+                    tree: tab.navigationTree, isPrivate: tab.isPrivate,
+                    onChoose: { [weak self, weak tab] id in
+                        self?.dismiss(animated: true) { tab?.openFromHistory(id) }
+                    },
+                    dismiss: { [weak self] in self?.dismiss(animated: true) }))
         }
+    }
+
+    /// THIS SITE in the menu: steps one of the site's choices, through This Site's model, so a
+    /// private tab's change stays in private tabs, in memory (`SiteSettingsModel`). A change that
+    /// only shows after a reload (the agent, JavaScript) reloads the page when the menu closes.
+    private func stepSiteSwitch(_ action: BrowserAction, in tab: BrowserTab) {
+        guard var model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate) else { return }
+        let reloads: Bool
+        switch action {
+        case .siteRequestAs:
+            let fallback = model.inherited.userAgent(settings: settings.userAgentMode, for: tab.url)
+            reloads = model.set(
+                \.requestAs, to: SiteSwitches.next(requestAs: model.preferences.requestAs, fallback: fallback))
+        case .sitePopups:
+            model.set(\.popups, to: SiteSwitches.next(popups: model.preferences.popups))
+            reloads = false
+        case .siteAutoplay:
+            model.set(\.autoplay, to: SiteSwitches.toggled(autoplay: model.preferences.autoplay))
+            reloads = false
+        case .siteJavaScript:
+            guard model.canTurnOffJavaScript else { return }
+            reloads = model.set(\.javaScript, to: SiteSwitches.toggled(javaScript: model.preferences.javaScript))
+        default:
+            return
+        }
+        if reloads { reloadForSiteChange(tab) }
+    }
+
+    /// THIS SITE's switches as they stand for `tab`'s site; nil without a site.
+    private func siteSwitchState(for tab: BrowserTab) -> SiteSwitchState? {
+        guard !tab.isStartPage, let model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate) else {
+            return nil
+        }
+        let resolved = settings.sitePreferences(for: tab.url, isPrivate: tab.isPrivate)
+        return SiteSwitchState(
+            requestAs: resolved.userAgent(settings: settings.userAgentMode, for: tab.url),
+            requestAsIsOwn: model.preferences.requestAs != nil, popups: resolved.popups,
+            allowsAutoplay: resolved.allowsAutoplay, allowsJavaScript: resolved.allowsJavaScript,
+            canTurnOffJavaScript: model.canTurnOffJavaScript)
     }
 
     /// Dark in the menu: remembered for the page's site (This Site > Dark Pages; in a private tab
@@ -2271,7 +2401,19 @@ final class BrowserViewController: UIViewController {
             tab.pauseMedia()
         }
 
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .moviePlayback)
+        // Now Playing trial (BUGS.md): `-WBNativeSessionActive YES` activates the session here, not
+        // mixable, instead of leaving it to AVPlayer; the log says what the session is either way.
+        if UserDefaults.standard.bool(forKey: "WBNativeSessionActive") {
+            do { try session.setActive(true) } catch {
+                Diagnostics.log(.video, "Native player: audio session activation failed: \(error)")
+            }
+        }
+        Diagnostics.log(
+            .video,
+            "Native player audio session: \(session.category.rawValue), \(session.mode.rawValue), options \(session.categoryOptions.rawValue)\(session.isOtherAudioPlaying ? ", other audio playing" : "")"
+        )
         let player = NativeVideoPlayer(source: source)
         player.restoreUserInterface = { [weak self] controller, completion in
             guard let self, self.presentedViewController == nil else {
@@ -2609,8 +2751,18 @@ extension BrowserViewController: BrowserTabDelegate {
     }
 
     func tabMediaDidChange(_ tab: BrowserTab) {
-        guard tab === currentTab else { return }
+        guard tab === currentTab || tab.playsBehind else { return }
         updateMedia()
+    }
+
+    /// The tab whose media the screen saver, the audio session and Now Playing follow: the shown
+    /// tab when it has media, else the tab playing behind it (`BackgroundMedia.owner`). The phone
+    /// remote's media buttons should act on it too (they use the shown tab today).
+    var mediaTab: BrowserTab? {
+        let behind = tabManager.tabsPlayingBehind
+        let owner = BackgroundMedia.owner(
+            shown: currentTab?.id, shownHasMedia: currentTab?.media.nowPlaying != nil, behind: behind.map(\.id))
+        return behind.first { $0.id == owner } ?? currentTab
     }
 
     /// A page's element went full screen, or came back. WebKit shows it in a window of its own,
@@ -2709,15 +2861,23 @@ extension BrowserViewController: BrowserTabDelegate {
     func updateMedia() {
         mediaUpdate += 1
         let update = mediaUpdate
-        let tab = currentTab
+        // Sound in the shown tab stops the sound playing behind it.
+        if let shown = currentTab, shown.playsAudio { tabManager.silencePlayingBehind(shownPlaysAudio: true) }
+        let tab = mediaTab
         Task {
-            // WebKit's own state is checked against the page script's reports
-            // (`PageMediaSession.confirmed`); nil on a WebKit that cannot tell.
+            // WebKit's own state is weighed against the page script's reports
+            // (`PageMediaSession.verdict`); nil on a WebKit that cannot tell.
             let state = await tab?.webView?.mediaPlaybackState()
             guard update == mediaUpdate else { return }
-            mediaCenter.update(
+            let recheck = mediaCenter.update(
                 tab: tab, webKitState: state, isAppActive: UIApplication.shared.applicationState == .active,
                 isNativePlayerShown: nativePlayer != nil)
+            // WebKit tells nobody when its state changes, and a grace period runs out silently:
+            // ask again then, unless something newer asked first.
+            guard let recheck else { return }
+            try? await Task.sleep(for: .seconds(recheck))
+            guard update == mediaUpdate else { return }
+            updateMedia()
         }
     }
 

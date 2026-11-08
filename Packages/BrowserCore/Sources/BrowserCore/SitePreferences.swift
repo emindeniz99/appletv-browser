@@ -78,12 +78,14 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
     public var strict: Bool?
     /// What the site's pages send as their referrer; nil is WebKit's own policy.
     public var referrer: SiteReferrer?
+    /// What the site's media does when another tab is shown; nil follows Settings.
+    public var tabSwitch: TabSwitchMedia?
 
     public init(
         site: String, requestAs: UserAgentMode? = nil, dark: Bool? = nil, pointer: SitePointerMode? = nil,
         autoplay: Bool? = nil, popups: SitePopups? = nil, javaScript: Bool? = nil, minimumFontSize: Int? = nil,
         textSize: Int? = nil, boldText: Bool? = nil, hideStickyBars: Bool? = nil, strict: Bool? = nil,
-        referrer: SiteReferrer? = nil
+        referrer: SiteReferrer? = nil, tabSwitch: TabSwitchMedia? = nil
     ) {
         self.site = site.lowercased()
         self.requestAs = requestAs
@@ -98,6 +100,7 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
         self.hideStickyBars = hideStickyBars
         self.strict = strict
         self.referrer = referrer
+        self.tabSwitch = tabSwitch
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -114,6 +117,7 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
         case hideStickyBars = "h"
         case strict = "x"
         case referrer = "r"
+        case tabSwitch = "m"
     }
 
     /// The same record with the values that are the default anyway dropped: autoplay allowed and
@@ -132,6 +136,7 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
         return copy.requestAs == nil && copy.dark == nil && copy.pointer == nil && copy.autoplay == nil
             && copy.popups == nil && copy.javaScript == nil && copy.minimumFontSize == nil && copy.textSize == nil
             && copy.boldText == nil && copy.hideStickyBars == nil && copy.strict == nil && copy.referrer == nil
+            && copy.tabSwitch == nil
     }
 
     /// Whether this record covers `site` (a host as `SiteList.site(of:)` gives it): the same site
@@ -162,6 +167,9 @@ public struct SitePreferences: Codable, Equatable, Hashable, Sendable {
 
     /// Whether the site's pages load under Strict Security.
     public var isStrict: Bool { strict ?? false }
+
+    /// What the site's media does when another tab is shown.
+    public func tabSwitch(settings: TabSwitchMedia) -> TabSwitchMedia { tabSwitch ?? settings }
 }
 
 /// Every site's choices, most recently changed first, kept to their share of the defaults budget:
@@ -206,6 +214,7 @@ public struct SitePreferenceList: Codable, Equatable, Sendable {
             result.hideStickyBars = result.hideStickyBars ?? entry.hideStickyBars
             result.strict = result.strict ?? entry.strict
             result.referrer = result.referrer ?? entry.referrer
+            result.tabSwitch = result.tabSwitch ?? entry.tabSwitch
         }
         return result
     }
@@ -234,7 +243,7 @@ public enum WebsiteSettingsIndex {
     /// What a site has set, for the list's subtitle.
     public enum Kind: String, CaseIterable, Comparable, Sendable {
         case zoom, requestAs, dark, minimumFontSize, textSize, boldText, hideStickyBars, pointer, autoplay, popups
-        case javaScript, strict, referrer, blockingOff, bannersOff, parametersKept
+        case javaScript, strict, referrer, tabSwitch, blockingOff, bannersOff, parametersKept
         case siteRules
 
         public static func < (lhs: Kind, rhs: Kind) -> Bool {
@@ -278,6 +287,7 @@ public enum WebsiteSettingsIndex {
             if entry.hideStickyBars != nil { set.insert(.hideStickyBars) }
             if entry.strict != nil { set.insert(.strict) }
             if entry.referrer != nil { set.insert(.referrer) }
+            if entry.tabSwitch != nil { set.insert(.tabSwitch) }
             kinds[entry.site, default: []].formUnion(set)
         }
         add(zooms, .zoom)

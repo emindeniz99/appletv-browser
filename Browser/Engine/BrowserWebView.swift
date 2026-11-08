@@ -514,6 +514,31 @@ final class BrowserWebView: UIView {
         return true
     }
 
+    /// WebKit's back and forward list as Tab History reads it, oldest first, with the current
+    /// entry's place; nil on a WebKit that cannot tell.
+    func backForwardEntries() -> (entries: [NavigationTree.Entry], current: Int)? {
+        guard WebKitRuntime.canReadBackForward, let view = (engine as AnyObject) as? WebKitWebViewBackForward,
+            let list = view.backForwardList as? WebKitBackForwardList,
+            let current = list.currentItem as? WebKitBackForwardListItem
+        else { return nil }
+        func entry(_ item: AnyObject) -> NavigationTree.Entry? {
+            (item as? WebKitBackForwardListItem).map { NavigationTree.Entry(url: $0.url, title: $0.title ?? "") }
+        }
+        let back = list.backList.compactMap(entry)
+        let forward = list.forwardList.compactMap(entry)
+        return (back + [NavigationTree.Entry(url: current.url, title: current.title ?? "")] + forward, back.count)
+    }
+
+    /// Goes to the entry `offset` steps from the current one (negative is back), as Back and
+    /// Forward do. False when WebKit has no such entry.
+    func goToBackForward(offset: Int) -> Bool {
+        guard WebKitRuntime.canReadBackForward, let view = (engine as AnyObject) as? WebKitWebViewBackForward,
+            let list = view.backForwardList as? WebKitBackForwardList, let item = list.item(at: offset)
+        else { return false }
+        view.go(to: item)
+        return true
+    }
+
     /// What WebKit says the page's media is doing, or nil on a WebKit that cannot tell.
     func mediaPlaybackState() async -> MediaPlaybackState? {
         guard WebKitRuntime.canSuspendMedia, let media = (engine as AnyObject) as? WebKitWebViewMediaPlayback,

@@ -126,10 +126,14 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertTrue(
             app.staticTexts["Reflow narrow fits"].waitForExistence(timeout: 3),
             "at 200% the page did not take its narrow layout, or something overflows sideways")
+        // Zoom Out keeps the menu open on itself (`MenuBehavior`); closed, the page shows the
+        // reflow, and the menu reopens on Zoom Out.
         choose(app, "menu.zoomOut")
+        XCTAssertTrue(waitForLabel(app.buttons["menu.zoomReset"], "175%"), "Zoom Out did not reach 175%")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after the menu")
         Thread.sleep(forTimeInterval: 1.5)
-        openMenu(app)
-        XCTAssertEqual(app.buttons["menu.zoomReset"].label, "175%")
+        openMenu(app, focus: "menu.zoomOut")
         XCTAssertTrue(
             app.staticTexts["Reflow medium fits"].waitForExistence(timeout: 3),
             "Zoom Out did not reflow the page on screen to its two-column layout")
@@ -147,10 +151,14 @@ nonisolated final class FocusTransitions: XCTestCase {
         let app = launch(page: "/scrollers")
         openMenu(app)
         choose(app, "menu.toggleMode")
+        // Scroll Mode keeps the menu open on itself; Menu closes it.
+        expectFocus(app, on: "menu.toggleMode", "Scroll Mode after pressing it")
+        XCUIRemote.shared.press(.menu)
         expectFocus(app, on: Self.surface, "the page in Scroll Mode")
         XCUIRemote.shared.press(.down)
         Thread.sleep(forTimeInterval: 1.5)
-        openMenu(app)
+        // The menu reopens on Scroll Mode, the adjustment pressed last on this page.
+        openMenu(app, focus: "menu.toggleMode")
         let moved = scrollPositions(app)
         XCTAssertTrue(moved.panel > 0 && moved.page == 0, "Down did not scroll the panel alone: \(moved)")
         XCUIRemote.shared.press(.menu)
@@ -162,10 +170,30 @@ nonisolated final class FocusTransitions: XCTestCase {
             Thread.sleep(forTimeInterval: 0.8)
         }
         Thread.sleep(forTimeInterval: 1)
-        openMenu(app)
+        openMenu(app, focus: "menu.toggleMode")
         let chained = scrollPositions(app)
         XCTAssertTrue(
             chained.panel == 976 && chained.page > 0, "the panel's end did not hand on to the page: \(chained)")
+    }
+
+    /// With the thumb moving the pointer, the clickpad's arrows scroll what is under the pointer
+    /// instead of moving it too (owner, 2026-11-08); with Clicks Only they still move the pointer,
+    /// the only way left to move it, and nothing scrolls.
+    @MainActor
+    func testArrowsScrollWhenTheTouchSurfaceMovesThePointer() {
+        let app = launch(page: "/scrollers", arguments: ["-settings.touchSurface", "movePointer"])
+        XCUIRemote.shared.press(.down)
+        Thread.sleep(forTimeInterval: 1.5)
+        openMenu(app)
+        let moved = scrollPositions(app)
+        XCTAssertTrue(moved.panel > 0 && moved.page == 0, "Down did not scroll the panel under the pointer: \(moved)")
+
+        let clicksOnly = launch(page: "/scrollers", arguments: ["-settings.touchSurface", "clicksOnly"])
+        XCUIRemote.shared.press(.down)
+        Thread.sleep(forTimeInterval: 1.5)
+        openMenu(clicksOnly)
+        let still = scrollPositions(clicksOnly)
+        XCTAssertTrue(still.panel == 0 && still.page == 0, "Down scrolled with Clicks Only: \(still)")
     }
 
     /// The panel's and the page's scroll positions from `/scrollers`' title in the menu's header
@@ -201,10 +229,10 @@ nonisolated final class FocusTransitions: XCTestCase {
         openMenu(app)
         XCTAssertEqual(darkButton.value as? String, "On", "the menu does not show the site's Dark Pages")
         // The menu's Dark goes back to what the site would get anyway, which forgets the choice.
+        // The menu stays open on it (`MenuBehavior.adjusts`).
         choose(app, "menu.toggleDarkPages")
-        expectFocus(app, on: Self.surface, "the page after Dark")
-        openMenu(app)
-        XCTAssertEqual(darkButton.value as? String, "Off")
+        expectFocus(app, on: "menu.toggleDarkPages", "Dark after pressing it")
+        XCTAssertTrue(waitForValue(darkButton, "Off"), "the menu's Dark did not go back to Off")
         choose(app, "menu.siteSettings")
         expectQuickRow(app)
         let reset = NSPredicate(format: "hasFocus == true AND label == 'Reset This Site'")
@@ -386,11 +414,14 @@ nonisolated final class FocusTransitions: XCTestCase {
     func testReaderOnAndOff() {
         let app = launch(page: "/article")
         openMenu(app)
+        // Reader keeps the menu open on itself; Select again turns it off.
         choose(app, "menu.reader")
-        expectFocus(app, on: Self.surface, "the page in Reader")
-        openMenu(app)
-        choose(app, "menu.reader")
-        expectFocus(app, on: Self.surface, "the page after Reader")
+        XCTAssertTrue(waitForValue(app.buttons["menu.reader"], "On"), "Reader did not turn on")
+        expectFocus(app, on: "menu.reader", "Reader after pressing it")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(waitForValue(app.buttons["menu.reader"], "Off"), "Reader did not turn off")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after the menu")
     }
 
     @MainActor
@@ -466,6 +497,10 @@ nonisolated final class FocusTransitions: XCTestCase {
     func testMenuRowsUpAndDown() {
         let app = launch(page: "/find")
         openMenu(app)
+        let library: Set<String> = [
+            "menu.toggleBookmark", "menu.bookmarks", "menu.history", "menu.tabHistory", "menu.newPrivateTab",
+            "menu.showQRCode", "menu.phoneRemote", "menu.settings", "menu.controls",
+        ]
         let rows: [(String, Set<String>)] = [
             (
                 "TABS",
@@ -481,22 +516,26 @@ nonisolated final class FocusTransitions: XCTestCase {
             (
                 "PAGE",
                 [
-                    "menu.find", "menu.reader", "menu.toggleDarkPages", "menu.toggleMobile",
-                    "menu.toggleSiteBlocking", "menu.zoomOut", "menu.zoomReset", "menu.zoomIn",
+                    "menu.find", "menu.reader", "menu.toggleMobile", "menu.zoomOut", "menu.zoomReset", "menu.zoomIn",
                 ]
             ),
+            // LIBRARY wraps onto two rows; Down reaches each.
+            ("LIBRARY, first row", library),
+            ("LIBRARY, second row", library),
             (
-                "LIBRARY",
+                "THIS SITE",
                 [
-                    "menu.toggleBookmark", "menu.bookmarks", "menu.history", "menu.newPrivateTab", "menu.showQRCode",
-                    "menu.phoneRemote", "menu.settings", "menu.controls",
+                    "menu.toggleSiteBlocking", "menu.toggleDarkPages", "menu.siteRequestAs", "menu.sitePopups",
+                    "menu.siteAutoplay", "menu.siteJavaScript", "menu.siteMore",
                 ]
             ),
         ]
+        var trail: [String] = []
         for (name, members) in rows {
             XCUIRemote.shared.press(.down)
-            expectFocus(app, onAnyOf: members, "the \(name) row after Down")
+            trail.append(expectFocus(app, onAnyOf: members, "the \(name) row after Down"))
         }
+        XCTAssertNotEqual(trail[3], trail[4], "Down did not move from LIBRARY's first row to its second")
         for (name, members) in rows.reversed().dropFirst() {
             XCUIRemote.shared.press(.up)
             expectFocus(app, onAnyOf: members, "the \(name) row after Up")
@@ -508,6 +547,42 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, onAnyOf: ["menu.blocking", "menu.context"], "the header after Up")
         XCUIRemote.shared.press(.down)
         expectFocus(app, on: "menu.address", "the address bar after Down from the header")
+    }
+
+    /// Zoom In pressed three times: the menu stays open, focus stays on Zoom In, and the zoom
+    /// shows each step (owner, 2026-11-08). Reopened, the menu starts on Zoom In again.
+    @MainActor
+    func testZoomInKeepsMenuOpenAndFocus() {
+        let app = launch(page: "/find")
+        openMenu(app)
+        let zoom = app.buttons["menu.zoomReset"]
+        XCTAssertEqual(zoom.label, "100%")
+        choose(app, "menu.zoomIn")
+        for expected in ["110%", "120%", "125%"] {
+            XCTAssertTrue(waitForLabel(zoom, expected), "the zoom did not reach \(expected): \(zoom.label)")
+            expectFocus(app, on: "menu.zoomIn", "Zoom In at \(expected)")
+            if expected != "125%" { XCUIRemote.shared.press(.select) }
+        }
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after the menu")
+        openMenu(app, focus: "menu.zoomIn")
+        // Back to 100% for the other tests: the zoom is kept for the test server's host.
+        choose(app, "menu.zoomReset")
+        XCTAssertTrue(waitForLabel(zoom, "100%"))
+        expectFocus(app, on: "menu.zoomReset", "the zoom after resetting it")
+    }
+
+    /// Home goes somewhere: the menu closes, and when it opens again it starts at the address bar,
+    /// not on Home and not on the switch pressed before it.
+    @MainActor
+    func testHomeClosesMenuAndIsNotRemembered() {
+        let app = launch(page: "/find")
+        openMenu(app)
+        choose(app, "menu.toggleMode")
+        expectFocus(app, on: "menu.toggleMode", "Scroll Mode after pressing it")
+        choose(app, "menu.home")
+        expectFocus(app, on: "start.search", "the start page after Home")
+        openMenu(app)
     }
 
     /// Phone Remote's This Network (owner, 2026-11-08): Home is the default and its code opens the
@@ -675,9 +750,11 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertNotEqual(label.label, "Or type \(ShortCode.display(short))", "the short code did not change")
     }
 
-    /// Every menu row has at most eight buttons and every button lies inside the screen. A ninth
-    /// button in the PAGE row once pushed the row past both edges, and only the owner's TV showed it.
-    /// A web page has Pause Blocking enabled; the start page has none, where it is dimmed, not gone.
+    /// Every menu row has at most eight buttons, and every button lies inside the screen once the
+    /// menu has scrolled to its row. A ninth button in the PAGE row once pushed the row past both
+    /// edges, and only the owner's TV showed it. The menu scrolls since 2026-11-08, so each row is
+    /// checked after focus has moved to it. THIS SITE's buttons are dimmed on the start page, not
+    /// gone.
     @MainActor
     func testMenuRowsFitTheScreen() {
         for page in ["/find", nil] as [String?] {
@@ -690,44 +767,47 @@ nonisolated final class FocusTransitions: XCTestCase {
             for button in app.buttons.allElementsBoundByIndex {
                 let id = button.identifier
                 guard id.hasPrefix("menu."), !header.contains(id) else { continue }
-                let frame = button.frame
-                XCTAssertTrue(
-                    screen.contains(frame), "\(id) on \(name) is cut off: \(frame) is not inside \(screen)")
-                rows[Int(frame.midY / 40), default: []].append(id)
+                rows[Int(button.frame.midY / 40), default: []].append(id)
             }
-            XCTAssertEqual(rows.count, 4, "\(name): expected the TABS, GO, PAGE and LIBRARY rows, got \(rows)")
-            for (_, ids) in rows {
+            XCTAssertEqual(
+                rows.count, 6, "\(name): expected TABS, GO, PAGE, two LIBRARY rows and THIS SITE, got \(rows)")
+            for (_, ids) in rows.sorted(by: { $0.key < $1.key }) {
                 XCTAssertLessThanOrEqual(ids.count, 8, "\(name): a menu row has more than eight buttons: \(ids)")
+                // Down until focus is in this row: the menu scrolls it into view.
+                let members = Set(ids)
+                let inRow = NSPredicate(format: "hasFocus == true AND identifier IN %@", members)
+                XCTAssertTrue(pressDown(app, until: inRow, presses: 8), "\(name): focus did not reach \(ids)")
+                Thread.sleep(forTimeInterval: 0.6)
+                for id in ids {
+                    let frame = app.buttons[id].frame
+                    XCTAssertTrue(
+                        screen.contains(frame), "\(id) on \(name) is cut off: \(frame) is not inside \(screen)")
+                }
             }
-            XCTAssertTrue(
-                app.buttons["menu.toggleSiteBlocking"].exists,
-                "Pause Blocking left the PAGE row on \(name); buttons are dimmed, never removed")
-            if page == nil {
-                XCTAssertFalse(
-                    app.buttons["menu.toggleSiteBlocking"].isEnabled, "Pause Blocking is not dimmed on \(name)")
+            for id in ["menu.toggleSiteBlocking", "menu.siteRequestAs", "menu.siteJavaScript", "menu.siteMore"] {
+                XCTAssertTrue(
+                    app.buttons[id].exists, "\(id) left the menu on \(name); buttons are dimmed, never removed")
+                if page == nil { XCTAssertFalse(app.buttons[id].isEnabled, "\(id) is not dimmed on \(name)") }
             }
         }
     }
 
-    /// Pause Blocking in the PAGE row turns blocking off for the site in one press, the page
-    /// reloads with focus back on it, and the button then offers Resume Blocking. The test puts
-    /// it back, since a normal tab's choice is kept for the test server's host.
+    /// Block Ads in THIS SITE turns blocking off for the site in one press, with the menu kept
+    /// open on it; the page reloads when the menu closes. The test puts it back, since a normal
+    /// tab's choice is kept for the test server's host.
     @MainActor
     func testPauseBlockingFromMenu() {
         let app = launch(page: "/find")
         openMenu(app)
         let blocking = app.buttons["menu.toggleSiteBlocking"]
-        XCTAssertEqual(blocking.label, "Pause Blocking")
+        XCTAssertEqual(blocking.value as? String, "On")
         choose(app, "menu.toggleSiteBlocking")
-        expectFocus(app, on: Self.surface, "the page after Pause Blocking")
-        Thread.sleep(forTimeInterval: 1.5)
-        openMenu(app)
-        XCTAssertEqual(blocking.label, "Resume Blocking", "the site's blocking did not turn off")
-        choose(app, "menu.toggleSiteBlocking")
-        expectFocus(app, on: Self.surface, "the page after Resume Blocking")
-        Thread.sleep(forTimeInterval: 1.5)
-        openMenu(app)
-        XCTAssertEqual(blocking.label, "Pause Blocking")
+        expectFocus(app, on: "menu.toggleSiteBlocking", "Block Ads after pressing it")
+        XCTAssertTrue(waitForValue(blocking, "Off"), "the site's blocking did not turn off")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(waitForValue(blocking, "On"), "the site's blocking did not turn on again")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after the menu")
     }
 
     /// In a private tab the same button works, for private tabs only: the choice lives in memory,
@@ -737,15 +817,40 @@ nonisolated final class FocusTransitions: XCTestCase {
         let privateApp = launch(page: "/find", arguments: ["-WBTestPrivate", "YES"])
         openMenu(privateApp)
         choose(privateApp, "menu.toggleSiteBlocking")
-        expectFocus(privateApp, on: Self.surface, "the private page after Pause Blocking")
-        Thread.sleep(forTimeInterval: 1.5)
-        openMenu(privateApp)
-        XCTAssertEqual(privateApp.buttons["menu.toggleSiteBlocking"].label, "Resume Blocking")
+        XCTAssertTrue(waitForValue(privateApp.buttons["menu.toggleSiteBlocking"], "Off"))
+        XCUIRemote.shared.press(.menu)
+        expectFocus(privateApp, on: Self.surface, "the private page after the menu")
         let app = launch(page: "/find")
         openMenu(app)
         XCTAssertEqual(
-            app.buttons["menu.toggleSiteBlocking"].label, "Pause Blocking",
+            app.buttons["menu.toggleSiteBlocking"].value as? String, "On",
             "a private tab's choice reached a normal tab or outlived the app")
+    }
+
+    /// THIS SITE's switches work in a private tab, for private tabs only (memory): JavaScript and
+    /// Pop-ups change there, and after a relaunch a normal tab on the same site has neither.
+    @MainActor
+    func testThisSiteSwitchesStayPrivate() {
+        let privateApp = launch(page: "/find", arguments: ["-WBTestPrivate", "YES"])
+        openMenu(privateApp)
+        let javaScript = privateApp.buttons["menu.siteJavaScript"]
+        let popups = privateApp.buttons["menu.sitePopups"]
+        XCTAssertEqual(javaScript.value as? String, "On")
+        choose(privateApp, "menu.siteJavaScript")
+        XCTAssertTrue(waitForValue(javaScript, "Off"), "JavaScript did not turn off in the private tab")
+        expectFocus(privateApp, on: "menu.siteJavaScript", "JavaScript after pressing it")
+        choose(privateApp, "menu.sitePopups")
+        XCTAssertTrue(waitForValue(popups, "Block"), "Pop-ups did not step to Block in the private tab")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(privateApp, on: Self.surface, "the private page after the menu")
+        let app = launch(page: "/find")
+        openMenu(app)
+        XCTAssertEqual(
+            app.buttons["menu.siteJavaScript"].value as? String, "On",
+            "a private tab's JavaScript choice reached a normal tab or outlived the app")
+        XCTAssertEqual(
+            app.buttons["menu.sitePopups"].value as? String, "Default (After a Click)",
+            "a private tab's Pop-ups choice reached a normal tab or outlived the app")
     }
 
     /// Any of This Site's choices works in a private tab the same way; the menu's Dark is the
@@ -757,15 +862,76 @@ nonisolated final class FocusTransitions: XCTestCase {
         openMenu(privateApp)
         XCTAssertEqual(privateApp.buttons["menu.toggleDarkPages"].value as? String, "Off")
         choose(privateApp, "menu.toggleDarkPages")
-        expectFocus(privateApp, on: Self.surface, "the private page after Dark")
-        openMenu(privateApp)
-        XCTAssertEqual(
-            privateApp.buttons["menu.toggleDarkPages"].value as? String, "On", "Dark did not apply in the private tab")
+        XCTAssertTrue(
+            waitForValue(privateApp.buttons["menu.toggleDarkPages"], "On"), "Dark did not apply in the private tab")
         let app = launch(page: "/article")
         openMenu(app)
         XCTAssertEqual(
             app.buttons["menu.toggleDarkPages"].value as? String, "Off",
             "a private tab's Dark Pages reached a normal tab or outlived the app")
+    }
+
+    /// Tab History keeps what WebKit's list drops (owner, 2026-11-08): `/branch?step=a` moves on
+    /// to step b, Back returns to a, which moves on to step c, so b is left on a branch. The panel
+    /// shows it with its time, and choosing it opens step b again.
+    @MainActor
+    func testTabHistoryShowsBranchAndOpensIt() {
+        let app = launch(page: "/branch?step=a")
+        XCTAssertTrue(waitForAddress(app, containing: "step=b"), "the page did not move on to step b")
+        openMenu(app)
+        choose(app, "menu.back")
+        expectFocus(app, on: Self.surface, "the page after Back")
+        XCTAssertTrue(waitForAddress(app, containing: "step=c"), "step a did not move on to step c")
+        openMenu(app)
+        choose(app, "menu.tabHistory")
+        // XCUITest reports the list's cell as focused, not the button in it: found by label.
+        let current = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Branch step c'")
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(current).firstMatch.waitForExistence(timeout: 5),
+            "Tab History did not open on the current page")
+        let branch = app.buttons.matching(
+            NSPredicate(format: "identifier == 'tabHistory.page' AND label CONTAINS 'step=b'")
+        ).firstMatch
+        XCTAssertTrue(branch.waitForExistence(timeout: 3), "step b is not in Tab History")
+        XCTAssertEqual(branch.value as? String, "Other Branch", "step b is not shown as a branch")
+        let onBranch = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Branch step b'")
+        XCTAssertTrue(pressDown(app, until: onBranch, presses: 8), "focus did not reach step b")
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, on: Self.surface, "the page after choosing step b")
+        XCTAssertTrue(waitForAddress(app, containing: "step=b"), "choosing step b did not open it")
+    }
+
+    /// Holding Select on the menu's Back opens Tab History, as a held Back button does in a
+    /// desktop browser (the remote's own Back cannot be held: tvOS takes it).
+    @MainActor
+    func testHoldBackInMenuOpensTabHistory() {
+        let app = launch(page: "/branch?step=a")
+        XCTAssertTrue(waitForAddress(app, containing: "step=b"), "the page did not move on to step b")
+        openMenu(app)
+        let back = app.buttons["menu.back"]
+        moveFocus(app, to: back)
+        XCUIRemote.shared.press(.select, forDuration: 1.2)
+        let current = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Branch step b'")
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(current).firstMatch.waitForExistence(timeout: 5),
+            "holding Select on Back did not open Tab History on the current page")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after Tab History")
+        XCTAssertTrue(waitForAddress(app, containing: "step=b"), "holding Back also went back")
+    }
+
+    /// While page media plays, a Play/Pause tap goes to the media on the TV, so holding it is the
+    /// way to the menu (owner, 2026-11-08): the hold opens the menu, not the native player. The
+    /// audio plays on under the menu; the test server's log shows its `audio=playing` reports.
+    @MainActor
+    func testHoldPlayPauseOpensMenuWhileMediaPlays() {
+        let app = launch(page: "/audio?autoplay=1")
+        Thread.sleep(forTimeInterval: 2)
+        XCUIRemote.shared.press(.playPause, forDuration: 1.2)
+        expectFocus(app, on: "menu.address", "the menu after holding Play/Pause over playing audio")
+        Thread.sleep(forTimeInterval: 5)
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after the menu")
     }
 
     @MainActor
@@ -852,15 +1018,49 @@ nonisolated final class FocusTransitions: XCTestCase {
                 + "(docs/testing.md); without it the pages are empty.")
     }
 
+    /// Opens the menu and checks where focus starts: the address bar, or the button the menu
+    /// remembers (`focus`).
     @MainActor
-    private func openMenu(_ app: XCUIApplication) {
+    private func openMenu(_ app: XCUIApplication, focus: String = "menu.address") {
         XCUIRemote.shared.press(.playPause)
         // A press right after a screen change was dropped now and then (2026-11-07, simulator):
         // press once more, but only when the menu is not on screen at all.
         if !app.descendants(matching: .any)["menu.address"].waitForExistence(timeout: 3) {
             XCUIRemote.shared.press(.playPause)
         }
-        expectFocus(app, on: "menu.address", "the menu")
+        expectFocus(app, on: focus, "the menu")
+    }
+
+    /// Waits up to 8 s for the page's address to contain `text`, opening the menu to read it and
+    /// closing it again.
+    @MainActor
+    private func waitForAddress(_ app: XCUIApplication, containing text: String) -> Bool {
+        let deadline = Date().addingTimeInterval(8)
+        repeat {
+            Thread.sleep(forTimeInterval: 1.5)
+            openMenu(app)
+            let address = app.buttons["menu.address"].label
+            XCUIRemote.shared.press(.menu)
+            expectFocus(app, on: Self.surface, "the page after reading its address")
+            if address.contains(text) { return true }
+        } while Date() < deadline
+        return false
+    }
+
+    /// Waits up to 5 s for `element`'s label to read `label`.
+    @MainActor
+    private func waitForLabel(_ element: XCUIElement, _ label: String) -> Bool {
+        let match = NSPredicate(format: "label == %@", label)
+        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: match, object: element)], timeout: 5)
+            == .completed
+    }
+
+    /// Waits up to 5 s for `element`'s value to read `value`.
+    @MainActor
+    private func waitForValue(_ element: XCUIElement, _ value: String) -> Bool {
+        let match = NSPredicate(format: "value == %@", value)
+        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: match, object: element)], timeout: 5)
+            == .completed
     }
 
     /// A second tab, on the start page.
@@ -968,10 +1168,11 @@ nonisolated final class FocusTransitions: XCTestCase {
     }
 
     @MainActor
+    @discardableResult
     private func expectFocus(
         _ app: XCUIApplication, onAnyOf identifiers: Set<String>, _ what: String, timeout: TimeInterval = 5,
         file: StaticString = #filePath, line: UInt = #line
-    ) {
+    ) -> String {
         waitForFocus(app, what, timeout: timeout, file: file, line: line) { identifiers.contains($0) }
     }
 

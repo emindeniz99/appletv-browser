@@ -145,13 +145,18 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     @ObservationIgnored private var keepsNoHistory = false
     /// Putting back `history` on a new web view: session storage first, then the list.
     @ObservationIgnored private var historyRestore: Task<Void, Never>?
+    /// Tab History: the pages this tab opened as a tree (`NavigationTree`). A private tab's lives
+    /// in memory only and goes with the tab.
+    @ObservationIgnored private(set) var navigationTree = NavigationTree()
+    /// What the tree last followed, so it reads WebKit's list only when something changed.
+    @ObservationIgnored private var treeKey = ""
 
     @ObservationIgnored private let settings = BrowserSettings.shared
     @ObservationIgnored private let library = LibraryStore.shared
 
     init(
         id: UUID = UUID(), opened: Int, url: URL? = nil, title: String = "", isPrivate: Bool = false,
-        history: TabHistory? = nil
+        history: TabHistory? = nil, tree: Data? = nil
     ) {
         self.id = id
         self.opened = opened
@@ -159,6 +164,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         self.zoom = BrowserSettings.shared.defaultZoom
         self.history = isPrivate ? nil : history
         self.sessionStorage = isPrivate ? nil : history?.sessionStorage
+        if !isPrivate, let tree, let saved = NavigationTree(data: tree) { navigationTree = saved }
         super.init()
         NotificationCenter.default.addObserver(
             self, selector: #selector(websiteDataDidClear), name: .websiteDataDidClear, object: nil)
@@ -283,10 +289,42 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         sessionStorage = storage
     }
 
-    /// Clear History: the saved list goes, and the live engine's is not saved again.
+    /// Clear History: the saved list goes, and the live engine's is not saved again. Tab History
+    /// starts again from what WebKit's list still holds in memory.
     func forgetHistory() {
         history = nil
         keepsNoHistory = webView != nil
+        navigationTree = NavigationTree()
+        treeKey = ""
+    }
+
+    /// What `TabManager` saves of Tab History: nothing for a private tab or after Clear History.
+    func treeForSaving() -> Data? {
+        guard !keepsNoHistory else { return nil }
+        return navigationTree.stored(isPrivate: isPrivate)
+    }
+
+    /// Follows WebKit's back and forward list into Tab History's tree, when the page, its title
+    /// or Back and Forward changed.
+    private func syncTree(_ webView: BrowserWebView) {
+        let key =
+            "\(webView.url?.absoluteString ?? "")|\(webView.title ?? "")|\(webView.canGoBack)|\(webView.canGoForward)"
+        guard key != treeKey, historyRestore == nil, let list = webView.backForwardEntries() else { return }
+        treeKey = key
+        navigationTree.sync(list: list.entries, current: list.current, at: Date())
+    }
+
+    /// Tab History: goes to the page `id` stands for. On WebKit's list it steps there as Back and
+    /// Forward do; on another branch it loads the page again.
+    func openFromHistory(_ id: Int) {
+        guard let choice = navigationTree.choose(id) else { return }
+        switch choice {
+        case .backForward(let offset):
+            if offset == 0 { return }
+            if webView?.goToBackForward(offset: offset) != true, let url = navigationTree.node(id)?.url { load(url) }
+        case .load(let url):
+            load(url)
+        }
     }
 
     /// Website data was cleared: session storage is website data.
@@ -314,11 +352,12 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     /// Releases the engine to free memory (tab stays restorable). The thumbnail taken when the
-    /// tab was last left stays. Returns false while a page loads, when the engine stays for now.
+    /// tab was last left stays. Returns false while a page loads or the tab plays behind the shown
+    /// one, when the engine stays for now.
     @discardableResult
     func suspend() -> Bool {
         guard let webView else { return true }
-        guard !webView.isLoading else { return false }
+        guard !webView.isLoading, !playsBehind else { return false }
         rebuildWebView()
         return true
     }
@@ -460,6 +499,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     @ObservationIgnored private var mediaSuspensions = Set<MediaSuspension>()
+
+    /// The tab's sound goes on while another tab is shown (`TabManager.playingBehind`); its engine
+    /// is then kept, never dropped as a surplus one.
+    @ObservationIgnored var playsBehind = false
+
+    /// The page plays sound, by its reports (with their few seconds of grace).
+    var playsAudio: Bool { media.verdict(webKit: nil, at: Date()).playsAudio }
 
     /// Suspends the page's media for `reason`, or takes the reason back. Suspended media stays
     /// where it is, and the page cannot start it; resumed, what was playing plays on from there.
@@ -841,6 +887,14 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         _ = await webView?.evaluate(PageScripts.restoreVideo(id: video.id, time: time, rate: rate), in: frame)
     }
 
+    /// Sends a Now Playing command to the element `item` stands for, in its frame
+    /// (`AppNowPlaying`). Counts as the user's media gesture, so Autoplay > Block lets it play.
+    func send(_ command: PageMediaCommand, to item: PageMediaSession.Item) {
+        guard let webView, let frame = mediaFrames[item.report.frame] else { return }
+        lastMediaGesture = Date()
+        Task { _ = await webView.evaluateIsolated(command.script(id: item.report.id), in: frame) }
+    }
+
     /// The page's share image address (`og:image`), or nil.
     func shareImageURL() async -> URL? {
         guard let text = await evaluate(PageScripts.shareImage), let url = URL(string: text),
@@ -875,6 +929,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         if color != siteColor { siteColor = color }
         canGoBack = webView.canGoBack || isReaderActive
         canGoForward = webView.canGoForward
+        if !isReaderActive { syncTree(webView) }
         isLoading = webView.isLoading
         progress = webView.isLoading ? max(0.08, webView.estimatedProgress) : 0
         if !isReaderActive, let current = webView.url, let scheme = current.scheme?.lowercased(),

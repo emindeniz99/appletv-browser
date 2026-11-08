@@ -304,7 +304,19 @@ struct SiteSettingsForm: View {
             )
             .disabled(!model.canChoose)
             .accessibilityIdentifier("site.autoplay")
+            ChoiceRow(
+                "When You Switch Tabs", selection: preference(\.tabSwitch), choices: tabSwitchChoices,
+                about: "Keep Playing lets this site's music or radio go on while you browse in another tab."
+            )
+            .disabled(!model.canChoose)
+            .accessibilityIdentifier("site.tabSwitch")
         }
+    }
+
+    private var tabSwitchChoices: [(String, TabSwitchMedia?)] {
+        let fallback = inherited.tabSwitch(settings: settings.tabSwitchMedia)
+        return [(String(localized: "Default (\(fallback.localizedName))"), nil)]
+            + TabSwitchMedia.allCases.map { ($0.localizedName, Optional($0)) }
     }
 
     private var pointerChoices: [(String, SitePointerMode?)] {
@@ -635,6 +647,7 @@ struct WebsiteSettingsView: View {
         case .javaScript: String(localized: "JavaScript")
         case .strict: String(localized: "Strict Security")
         case .referrer: String(localized: "Referrer")
+        case .tabSwitch: String(localized: "When You Switch Tabs")
         case .blockingOff: String(localized: "Blocking Off")
         case .bannersOff: String(localized: "Cookie Banners")
         case .parametersKept: String(localized: "Tracking Parameters")

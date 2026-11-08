@@ -230,9 +230,13 @@ remote input against every screen, with the free slots.
   with no dead zone. On the Apple TV, a pyatv swipe of 100 units in 1 s moved
   the pointer 118 points (the old curve gives about 360), and 250 units in
   0.3 s moved it about 1,000 points.
-- **Arrow buttons** (`PointerKeys`, after TV Bro). The clickpad's edges and a
-  keyboard's arrows move the pointer while Settings > Arrow Buttons is Move
-  Pointer (the default): 18 points at once, and held past 0.25 s a glide from
+- **Arrow buttons** (`PointerKeys`, after TV Bro; `ArrowPress`). With
+  Touch Surface > Move Pointer (the default) the thumb already moves the
+  pointer, so the clickpad's edges and a keyboard's arrows scroll instead
+  (owner, 2026-11-08): each press jumps what scrolls under the pointer, a
+  panel first, then the page, the same jump as Scroll mode's (`jumpScroll`).
+  With Clicks Only they are the only way to move the pointer and move it
+  while Settings > Arrow Buttons is Move Pointer (the default): 18 points at once, and held past 0.25 s a glide from
   320 points per second, gaining 1,500 per second, up to 1,500. A held arrow
   crosses a 1920-point screen in about 1.9 s; Cursor Speed scales it. Every
   new press starts over from a step. A keyboard's two arrows together glide
@@ -471,10 +475,35 @@ Three things now hold focus where it can be seen:
 ### The menu
 
 Play/Pause opens the menu over the page, on the system's glass tinted dark,
-so the page stays visible. Layout (owner, 2026-11-07): no row scrolls
-sideways, no row has more than eight stops, every button has a text label,
-switches are drawn in the accent colour while on, and buttons keep their
-places: a button that does not apply is dimmed, never removed.
+so the page stays visible. Layout (owner, 2026-11-07, 2026-11-08): no
+row scrolls sideways, no row has more than eight stops, every button has
+a text label, switches are drawn in the accent colour while on, and
+buttons keep their places: a button that does not apply is dimmed, never
+removed. A section with more than eight buttons wraps onto as few rows as
+hold them, as even as they can be (`MenuRows`: nine are five and four).
+The menu scrolls up and down with focus instead (this replaced "the menu
+never scrolls", 2026-11-08); the rows never scroll sideways.
+
+Each button has a behaviour of its own (owner, 2026-11-08), set in one
+table in BrowserCore (`BrowserAction.menuBehavior`, tested):
+
+- Adjustments keep the menu open with focus on the button, so it can be
+  pressed again, and show their result at once: Zoom Out, the zoom level,
+  Zoom In, Dark, Reader, Mobile, Scroll Mode, the site's blocking and the
+  THIS SITE switches. A change that needs the page reloaded (the site's
+  blocking) reloads it when the menu closes, as This Site does.
+- Everything that goes somewhere closes the menu: Back, Forward, Home,
+  the tabs, Bookmarks, History, Tab History, Settings, Help and the rest.
+- When the menu opens it puts focus on the last button pressed if that
+  button is an adjustment, it was pressed in the same tab on the same page
+  (the fragment aside), and at most five minutes ago
+  (`MenuFocusMemory`); otherwise on the address bar. Pressing a button
+  that goes somewhere forgets it, so after Home or Bookmarks the menu
+  opens at the address bar.
+
+A switch is one button whose tint changes (`ChromeButton`): with two
+buttons swapped on Select, focus left the one pressed, as it once did in
+This Site's quick row.
 
 Holding Select on a page with nothing to drag steps on through three, with
 a toast: the pointer moving with the thumb (Touch Surface: Move Pointer),
@@ -519,20 +548,66 @@ gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
   up), so they say nothing about a thumb; it needs the owner's remote.
 - GO: Back, Forward, Reload (Stop while loading), Home, Top, Bottom, Scroll
   Mode, Clear Overlays ([Clear Overlays](#clear-overlays)).
-- PAGE: Find, Reader, Dark (remembered for the page's site, see
-  [This Site](#this-site)), Mobile (iPad or iPhone agent on, Desktop off),
-  Pause Blocking or Resume Blocking (the header's blocking switch in one
-  press; dimmed where it does not apply: blocking off in Settings or a page
-  without a site; see [Blocking on This Site](#blocking-on-this-site)), Zoom
-  Out, the zoom level (resets to 100%), Zoom In.
+- PAGE: Find, Reader, Mobile (iPad or iPhone agent on, Desktop off, for
+  every site: Settings' Request Websites As), Zoom Out, the zoom level
+  (resets to 100%), Zoom In.
+- LIBRARY, on two rows: Favorite, Bookmarks, History, Tab History
+  ([Tab History](#tab-history)), Private Tab; QR Code, Phone Remote,
+  Settings, Help (the remote's controls).
+- THIS SITE, at the bottom: the site's switches used most, in This Site's
+  own model (`SiteSettingsModel`), so in a private tab they change private
+  tabs only, in memory: Block Ads (the site's blocking, on while lit), Dark,
+  Request As (shows the agent the site gets; each press steps to the next
+  of Apple TV, iPhone, iPad, Desktop and Default, skipping the one Default
+  already gives, `SiteSwitches`), Pop-ups (Default, No Pop-ups, All
+  Pop-ups), Autoplay, JavaScript (dimmed where WebKit cannot turn it off)
+  and More…, which opens This Site. All are dimmed on a page without a
+  site. A change that needs a reload (blocking, the agent, JavaScript)
+  reloads the page when the menu closes. The zoom buttons stay in PAGE, so
+  they are not repeated here.
+  Dark and Pause Blocking left the PAGE row for this section (2026-11-08):
+  both were already the site's choice, and the same switch twice on one
+  screen, once called Pause Blocking and once Block Ads, would read as two
+  different things. Mobile stays in PAGE: it is Settings' agent for every
+  site, while Request As is this site's own; the two answer different
+  questions.
   A UI test (`testMenuRowsFitTheScreen`) holds every row to eight buttons
-  inside the screen.
-- LIBRARY: Favorite, Bookmarks, History, Private Tab, QR Code, Phone Remote,
-  Settings, Help (the remote's controls). Phone Remote says it is coming
-  until the roadmap's Phone remote step wires `BrowserAction.phoneRemote`.
+  inside the screen once the menu has scrolled to it.
 
 Every row and the header are focus sections, so Up and Down move between
 them from any button.
+
+### Tab History
+
+Owner's request, 2026-11-08: going A → B, Back to A, then C loses B from
+WebKit's back and forward list; the tab should keep it. Each tab now keeps
+its history as a tree (`NavigationTree` in BrowserCore, tested), and WebKit
+stays the authority for Back and Forward:
+
+- On every change of the page, its title or Back and Forward, the tab
+  reads WebKit's list (`backForwardList`, `backList`, `forwardList`, an
+  optional bridge part) and the tree lines itself up with the list it saw
+  before. Shared entries keep their nodes; new entries become nodes under
+  the page they were opened from, or that page's existing child with the
+  same address, opened again. A page that rewrites its own address
+  (`replaceState`, `location.replace`) keeps its node; entries WebKit drops
+  from the front past its limit stay in the tree. Only http and https pages
+  count.
+- Each node keeps its address, title, when it was first opened and the
+  last ten times it was opened again (Back, Forward, a choice in Tab
+  History).
+- Tab History (LIBRARY, or Select held on the menu's Back or Forward, or
+  `BrowserAction.tabHistory` for the phone's held Back later) lists the
+  pages Back and Forward reach, oldest first, the current one marked, then
+  each branch under "Opened from …", indented by depth, each row with its
+  time: "14:32" today, "Yesterday 21:05", the weekday this week, else the
+  date. Choosing a page on WebKit's list goes there with
+  `goToBackForwardListItem:`, as Back and Forward would; choosing one on a
+  branch loads its address, and the entry that comes in is that node again,
+  with a revisit, not a copy under the current page.
+- At most 200 nodes per tab and 64 KB stored: past either, the leaves off
+  WebKit's list visited longest ago go. Storage and private tabs:
+  [`storage.md`](storage.md#tab-history).
 
 ### Settings
 
@@ -2231,20 +2306,37 @@ document. `PageMediaCenter` turns that into:
   which WebKit activates as the element starts, and the app's activation
   right after it must not compete with it (BUGS.md, source A at 00:00).
 
-Every update checks the script's reports against WebKit's own state
+Every update weighs the script's reports against WebKit's own state
 (`requestMediaPlaybackStateWithCompletionHandler:`, an optional bridge
-part): when WebKit says the page has no media or its media is suspended,
-every element counts as paused, so a report the page left saying
-"playing" (an element suspended without a `pause` event, a frame that went
-without `unload`) cannot keep the TV awake or the audio session active
-(`PageMediaSession.confirmed`). WebKit's "paused" does not count: for the
-film site's source B it answered "paused" for 12 s while the video played
-(simulator, 2026-11-08), and the TV could have slept through the film. A
-real pause reaches the reports as a `pause` event.
+part; `PageMediaSession.verdict`):
+
+- WebKit says the page has no media, or its media is suspended: nothing
+  plays, whatever a report the page left behind says (an element
+  suspended without a `pause` event, a frame that went without
+  `unload`). The screen may sleep at once.
+- WebKit says "playing": the screen stays awake and the audio session
+  active, even when the reports say everything stopped. On the owner's TV
+  (2026-11-08) a page's player sent `pause` and `playing` back and forth
+  while its video played, and the screen saver came on. The one exception
+  is a page whose playing media, by the reports, is only muted loops:
+  WebKit's state covers the whole web view, so its "playing" is then that
+  loop, and the reports decide as below.
+- WebKit says "paused", or cannot tell: the reports decide, and the
+  screen may sleep only after they have said nothing plays for 5 s
+  (`PageMediaSession.settleTime`). WebKit's "paused" alone does not
+  count: for the film site's source B it answered "paused" for 12 s while
+  the video played (simulator, 2026-11-08). A real pause reaches the
+  reports as a `pause` event.
+
+WebKit says nothing when its own state changes, so while the verdict
+leans on WebKit or on the 5 s of grace, the app asks again after the
+grace (or every 5 s while WebKit and the reports disagree).
 
 The log line for a change names the report that caused it: `Page media
 stopped after pause (WebKit: playing)`, with `, muted` when the element is
-muted. Interruptions of the app's audio session are logged too.
+muted; `Screen saver held off …` and `Screen saver allowed …` say when the
+idle timer changes. Interruptions of the app's audio session are logged
+too.
 
 **Suspended, not paused.** A tab that goes to the background, and the page
 under the menu, a panel or the search screen, have their media suspended
@@ -2261,6 +2353,30 @@ background tab as before and leaves the menu alone. In the simulator
 stopped at 5.2 s and went on at 7.9 s after it closed; with a new tab in
 front for 8 s they stopped at 21.9 s and went on at 23.2 s when the tab
 closed.
+
+**Keep Playing** (owner, 2026-11-08). Settings > Browsing > When You
+Switch Tabs: Pause the Media (the default, as above) or Keep Playing; This
+Site > Page has the same row per site (in a private tab for private tabs
+only, in memory, like every This Site choice). With Keep Playing, a tab that
+plays sound when another tab is shown is not suspended and goes on behind
+it (`BackgroundMedia` in BrowserCore, `TabManager.playingBehind`); its
+engine is never dropped as one past the four live ones, and a page process
+that ends still reloads as before. A tab with nothing audible playing is
+suspended as before, so a hidden page cannot start a sound unseen. Rules:
+
+- Sound in the shown tab stops the sound behind it (that tab's media is
+  suspended, as if Keep Playing were off); a muted or silent tab on either
+  side stops nothing.
+- The screen saver, the audio session and Now Playing follow the shown
+  tab when it has media, else the tab playing behind it that was left
+  last (`BrowserViewController.mediaTab`). WebKit's own Now Playing
+  picks the playing element across all web views itself, so the remote's
+  Play/Pause reaches the tab that plays. The phone's media buttons and its
+  Now Playing read act on the same tab (`PhoneRemote` uses `mediaTab`).
+
+In the simulator (2026-11-08) `/audio?autoplay=1` in one tab kept sending
+`audio=playing` reports with `hidden=true` after `/find` opened in a new
+tab; with Pause the Media its reports stopped when `/find` opened.
 
 **Now Playing has one owner: WebKit.** WebKit's GPU process publishes the
 page's media to MediaRemote on its own, as a player under the app

@@ -91,6 +91,10 @@ final class BrowserSettings {
     }
     /// Whether pages reach the screen's edges or stop at the TV's safe area.
     var pageMargins: PageMargins { didSet { defaults.set(pageMargins.rawValue, forKey: Keys.pageMargins) } }
+    /// What a tab's media does when another tab is shown (`TabSwitchMedia`); a site may choose its own.
+    var tabSwitchMedia: TabSwitchMedia {
+        didSet { defaults.set(tabSwitchMedia.rawValue, forKey: Keys.tabSwitchMedia) }
+    }
     /// Answer Cookie Banners: autoconsent rejects consent pop-ups (`CookieBanners`), from the
     /// next page on. A site can be switched off on its own.
     var answerCookieBanners: Bool {
@@ -152,6 +156,7 @@ final class BrowserSettings {
         static let phoneRemoteNetwork = "settings.phoneRemoteNetwork"
         static let answerCookieBanners = "settings.answerCookieBanners"
         static let pageMargins = "settings.pageMargins"
+        static let tabSwitchMedia = "settings.tabSwitchMedia"
         static let blockAllCookies = "settings.blockAllCookies"
         /// The iCloud bookmark sync switch, which is gone; deleted at launch.
         static let removedICloudSync = "settings.iCloudSync"
@@ -193,6 +198,7 @@ final class BrowserSettings {
             Keys.phoneRemote: false,
             Keys.answerCookieBanners: true,
             Keys.pageMargins: PageMargins.fullScreen.rawValue,
+            Keys.tabSwitchMedia: TabSwitchMedia.pause.rawValue,
             Keys.blockAllCookies: false,
         ])
         searchEngine = SearchEngine(rawValue: defaults.string(forKey: Keys.searchEngine) ?? "") ?? .default
@@ -231,6 +237,7 @@ final class BrowserSettings {
         answerCookieBanners = defaults.bool(forKey: Keys.answerCookieBanners)
         blockAllCookies = defaults.bool(forKey: Keys.blockAllCookies)
         pageMargins = PageMargins(rawValue: defaults.string(forKey: Keys.pageMargins) ?? "") ?? .fullScreen
+        tabSwitchMedia = TabSwitchMedia(rawValue: defaults.string(forKey: Keys.tabSwitchMedia) ?? "") ?? .pause
         defaults.removeObject(forKey: Keys.removedICloudSync)
         sitePreferences =
             defaults.data(forKey: Keys.sitePreferences).flatMap {
@@ -288,6 +295,11 @@ final class BrowserSettings {
     /// What This Site chose for the page at `url`, its parent sites' choices included.
     func sitePreferences(for url: URL?, isPrivate: Bool) -> SitePreferences {
         PrivateSession.choices.resolved(for: url, saved: sitePreferences, isPrivate: isPrivate)
+    }
+
+    /// What the page's media does when another tab is shown: the site's choice, else Settings'.
+    func tabSwitchMedia(for url: URL?, isPrivate: Bool) -> TabSwitchMedia {
+        sitePreferences(for: url, isPrivate: isPrivate).tabSwitch(settings: tabSwitchMedia)
     }
 
     /// What Default means for `site`'s own record: Settings, or a parent site's own choice.
@@ -376,6 +388,15 @@ enum TouchSurface: String, CaseIterable {
         switch self {
         case .movePointer: String(localized: "Move Pointer", comment: "Touch Surface setting")
         case .clicksOnly: String(localized: "Clicks Only", comment: "Touch Surface setting")
+        }
+    }
+}
+
+extension TabSwitchMedia {
+    var localizedName: String {
+        switch self {
+        case .pause: String(localized: "Pause the Media", comment: "When You Switch Tabs setting")
+        case .keepPlaying: String(localized: "Keep Playing", comment: "When You Switch Tabs setting")
         }
     }
 }

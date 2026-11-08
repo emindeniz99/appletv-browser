@@ -51,6 +51,8 @@ import SwiftData
     var historyWebKit = ""
     /// The tab's session storage as WebKit serialised it, or nil.
     var sessionStorage: Data?
+    /// Tab History's tree (`NavigationTree`), encoded; nil when not kept.
+    var historyTree: Data?
 
     init(id: UUID) {
         self.id = id

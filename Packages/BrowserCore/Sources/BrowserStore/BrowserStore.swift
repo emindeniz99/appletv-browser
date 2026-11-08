@@ -324,7 +324,8 @@ import SwiftData
                     opened: record.opened,
                     history: record.historyState.map {
                         TabHistory(state: $0, webKit: record.historyWebKit, sessionStorage: record.sessionStorage)
-                    })
+                    },
+                    tree: record.historyTree)
             },
             selected: records.first(where: \.isSelected)?.id)
     }
@@ -349,6 +350,7 @@ import SwiftData
             if record.historyState != history?.state { record.historyState = history?.state }
             if record.historyWebKit != history?.webKit ?? "" { record.historyWebKit = history?.webKit ?? "" }
             if record.sessionStorage != history?.sessionStorage { record.sessionStorage = history?.sessionStorage }
+            if record.historyTree != tab.tree { record.historyTree = tab.tree }
         }
         for record in byID.values { context.delete(record) }
         saveOrReport("the tab session")

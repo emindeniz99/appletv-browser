@@ -639,7 +639,8 @@ final class PhoneRemote {
             }
             return
         }
-        guard pageMedia != nil, let tab = browser.currentTab else { return notice("no-media", to: client) }
+        // The tab whose media plays: the shown one, or one playing behind it (Keep Playing).
+        guard pageMedia != nil, let tab = browser.mediaTab else { return notice("no-media", to: client) }
         Task {
             let json = await tab.evaluateIsolated(PhoneRemoteScripts.media(media))
             self.pageMedia = PhoneRemoteScripts.decode(json, title: tab.displayTitle)
@@ -664,11 +665,12 @@ final class PhoneRemote {
         return pageMedia
     }
 
-    /// Asks the page on screen for its main video, at most one question at a time.
+    /// Asks the page whose media plays (`BrowserViewController.mediaTab`: the page on screen, or a
+    /// tab playing behind it) for its main video, at most one question at a time.
     private func readPageMedia(_ browser: BrowserViewController) {
         guard !isReadingPageMedia else { return }
-        guard browser.nativePlayer == nil, !browser.isStartPageVisible, let tab = browser.currentTab,
-            tab.webView != nil
+        guard browser.nativePlayer == nil, let tab = browser.mediaTab, tab.webView != nil,
+            !(tab === browser.currentTab && browser.isStartPageVisible)
         else {
             pageMedia = nil
             return
@@ -677,7 +679,7 @@ final class PhoneRemote {
         Task {
             let json = await tab.evaluateIsolated(PhoneRemoteScripts.mediaState)
             self.isReadingPageMedia = false
-            guard tab === self.browser?.currentTab else { return }
+            guard tab === self.browser?.mediaTab else { return }
             self.pageMedia = PhoneRemoteScripts.decode(json, title: tab.displayTitle)
         }
     }

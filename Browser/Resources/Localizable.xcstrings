@@ -761,6 +761,16 @@
         }
       }
     },
+    "All Pop-ups" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm Açılır Pencereler"
+          }
+        }
+      }
+    },
     "All Tabs" : {
       "localizations" : {
         "tr" : {
@@ -960,6 +970,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Geri / Menü"
+          }
+        }
+      }
+    },
+    "Back and Forward" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geri ve İleri"
           }
         }
       }
@@ -1776,6 +1796,16 @@
         }
       }
     },
+    "Current Page" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geçerli Sayfa"
+          }
+        }
+      }
+    },
     "Cursor" : {
       "comment" : "Input mode",
       "localizations" : {
@@ -2362,6 +2392,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sayfada Bul"
+          }
+        }
+      }
+    },
+    "First %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İlk %@"
           }
         }
       }
@@ -3044,6 +3084,37 @@
         }
       }
     },
+    "Keep Playing" : {
+      "comment" : "When You Switch Tabs setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çalmaya Devam Et"
+          }
+        }
+      }
+    },
+    "Keep Playing lets a tab's music or radio go on while you browse in another tab." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çalmaya Devam Et, bir sekmedeki müzik ya da radyo siz başka bir sekmede gezinirken sürsün diye."
+          }
+        }
+      }
+    },
+    "Keep Playing lets this site's music or radio go on while you browse in another tab." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çalmaya Devam Et, bu sitenin müziği ya da radyosu siz başka bir sekmede gezinirken sürsün diye."
+          }
+        }
+      }
+    },
     "Last Session" : {
       "comment" : "On Launch setting",
       "localizations" : {
@@ -3205,6 +3276,16 @@
         }
       }
     },
+    "More…" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diğer…"
+          }
+        }
+      }
+    },
     "Move Pointer" : {
       "comment" : "Arrow Buttons setting\nTouch Surface setting",
       "localizations" : {
@@ -3303,6 +3384,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sonraki Eşleşme"
+          }
+        }
+      }
+    },
+    "No Pop-ups" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açılır Pencere Yok"
           }
         }
       }
@@ -3690,6 +3781,16 @@
         }
       }
     },
+    "Opened from %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sayfasından açıldı"
+          }
+        }
+      }
+    },
     "Opened in New Tab" : {
       "localizations" : {
         "tr" : {
@@ -3758,6 +3859,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diğer"
+          }
+        }
+      }
+    },
+    "Other Branch" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diğer Dal"
+          }
+        }
+      }
+    },
+    "Other Pages" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diğer Sayfalar"
           }
         }
       }
@@ -3832,6 +3953,16 @@
         }
       }
     },
+    "Pages this tab opens will appear here." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sekmenin açtığı sayfalar burada görünür."
+          }
+        }
+      }
+    },
     "Pages you visit will appear here." : {
       "localizations" : {
         "tr" : {
@@ -3884,11 +4015,23 @@
       }
     },
     "Pause Blocking" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Engellemeyi Duraklat"
+          }
+        }
+      }
+    },
+    "Pause the Media" : {
+      "comment" : "When You Switch Tabs setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medyayı Duraklat"
           }
         }
       }
@@ -4482,6 +4625,7 @@
       }
     },
     "Resume Blocking" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -5183,6 +5327,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mod Geçişi"
+          }
+        }
+      }
+    },
+    "Tab History" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sekme Geçmişi"
           }
         }
       }
@@ -5991,6 +6145,7 @@
       }
     },
     "What the remote's arrows do on a page: step the pointer, or jump the page." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -6016,6 +6171,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ne Zaman"
+          }
+        }
+      }
+    },
+    "When You Switch Tabs" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sekme Değiştirince"
           }
         }
       }
@@ -6080,6 +6245,16 @@
         }
       }
     },
+    "With Touch Surface set to Clicks Only: step the pointer, or jump the page. With Move Pointer the arrows scroll." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokunma Yüzeyi Yalnızca Tıklama iken: imleci adım adım taşı ya da sayfayı atlat. İmleci Taşı iken yön tuşları kaydırır."
+          }
+        }
+      }
+    },
     "Works" : {
       "localizations" : {
         "tr" : {
@@ -6096,6 +6271,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dün"
+          }
+        }
+      }
+    },
+    "Yesterday %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dün %@"
           }
         }
       }

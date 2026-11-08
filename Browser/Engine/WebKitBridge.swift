@@ -152,6 +152,15 @@ enum WebKitRuntime {
         .init(
             className: "WKWebView", proto: WebKitWebViewViewScale.self, isRequired: false,
             feature: "page zoom that reflows the page (CSS zoom on the root instead)"),
+        .init(
+            className: "WKWebView", proto: WebKitWebViewBackForward.self, isRequired: false,
+            feature: "Tab History"),
+        .init(
+            className: "WKBackForwardList", proto: WebKitBackForwardList.self, isRequired: false,
+            feature: "Tab History"),
+        .init(
+            className: "WKBackForwardListItem", proto: WebKitBackForwardListItem.self, isRequired: false,
+            feature: "Tab History"),
     ]
 
     /// The path that loaded WebKit, or nil when the class was already present or nothing loaded.
@@ -345,6 +354,12 @@ enum WebKitRuntime {
 
     /// Whether a web view can suspend and resume all its media, and say what its media is doing.
     static var canSuspendMedia: Bool { isAvailable && passes("WKWebView", WebKitWebViewMediaPlayback.self) }
+    /// WebKit's back and forward list can be read and walked (Tab History).
+    static var canReadBackForward: Bool {
+        isAvailable && passes("WKWebView", WebKitWebViewBackForward.self)
+            && passes("WKBackForwardList", WebKitBackForwardList.self)
+            && passes("WKBackForwardListItem", WebKitBackForwardListItem.self)
+    }
 
     /// Whether a navigation's page preferences can ask WebKit to try https first.
     static var canPreferHTTPS: Bool {
@@ -510,6 +525,27 @@ enum WebKitRuntime {
     func setAllMediaPlaybackSuspended(_ suspended: Bool, completionHandler: (() -> Void)?)
     @objc(requestMediaPlaybackStateWithCompletionHandler:)
     func requestMediaPlaybackState(completionHandler: @escaping (Int) -> Void)
+}
+
+/// `WKWebView`'s back and forward list (WKWebView.h, iOS 8), for Tab History.
+@objc protocol WebKitWebViewBackForward: NSObjectProtocol {
+    @objc(backForwardList) var backForwardList: AnyObject { get }
+    @discardableResult @objc(goToBackForwardListItem:) func go(to item: AnyObject) -> AnyObject?
+}
+
+/// `WKBackForwardList`.
+@objc protocol WebKitBackForwardList: NSObjectProtocol {
+    @objc(currentItem) var currentItem: AnyObject? { get }
+    @objc(backList) var backList: [AnyObject] { get }
+    @objc(forwardList) var forwardList: [AnyObject] { get }
+    /// The item `index` steps from the current one (negative is back), or nil.
+    @objc(itemAtIndex:) func item(at index: Int) -> AnyObject?
+}
+
+/// `WKBackForwardListItem`.
+@objc protocol WebKitBackForwardListItem: NSObjectProtocol {
+    @objc(URL) var url: URL { get }
+    @objc(title) var title: String? { get }
 }
 
 /// `WKWebView.interactionState` (iOS 15): the back and forward list and each page's state, in

@@ -217,6 +217,18 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         #expect(store.session()?.tabs[1].history == nil)
     }
 
+    @Test("A tab's history tree comes back with it, and a save can drop it (Clear History)")
+    func treeComesBack() {
+        let store = BrowserStore.inMemory()
+        var saved = session(2, selected: 0)
+        saved.tabs[0].tree = Data("tree".utf8)
+        store.saveSession(saved)
+        #expect(store.session()?.tabs[0].tree == Data("tree".utf8))
+        saved.tabs[0].tree = nil
+        store.saveSession(saved)
+        #expect(store.session()?.tabs[0].tree == nil)
+    }
+
     @Test("Clearing website data takes the tabs' session storage and leaves their history")
     func sessionStorageGoesWithWebsiteData() {
         let store = BrowserStore.inMemory()
