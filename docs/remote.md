@@ -70,7 +70,13 @@ QUIC, with the TV's own certificate.
    key kept v1's name, so a v1 pairing is read and tried) and removes
    the fragment from the address bar, so a shared or bookmarked address
    does not carry it. Opened without a fragment, it uses the pairing it
-   used last.
+   used last. Safari's history still keeps the address as it arrived,
+   fragment included (iOS 27.2 simulator, 2026-11-08,
+   [`design/open-on-tv.md`](design/open-on-tv.md)); the code there is
+   used up or replaced within minutes. Safari may delete this storage after
+   seven days of Safari use without a tap on the page, which was never
+   seen here ([`BUGS.md`](BUGS.md), Possible: Safari may drop a phone's
+   pairing).
 4. From a secret both sides derive, with SHA-512 (`nacl.hash` in the
    TV's copy of the loader, `crypto.subtle` in the public one, CryptoKit
    on the TV):
@@ -120,7 +126,9 @@ can be told apart (owner, 2026-11-08). Each row shows:
 Right after pairing, the panel asks once, at its top, "Name
 this phone", prefilled with "iPhone · Safari" and the like; Save sends it
 (`{"t":"name","name"}`, only from a paired phone), Not now keeps the
-prefilled name. On the TV, pressing a row offers Rename and Remove. Rename
+prefilled name. On the TV, pressing a row offers Rename and Remove, and
+Ask Again while the phone's shared links open without asking ([Shared
+links](#shared-links)). Rename
 asks for a name (empty keeps the old one). Names are at most 40
 characters, the system and browser at most 24 each (letters, digits,
 spaces, dots and dashes only, so a record stays small), and the whole list
@@ -622,6 +630,7 @@ Phone to TV (`t`), over either transport:
 | `c` | | a click under the pointer (`detail` 1) |
 | `d` | | the second click of a double click (`detail` 2) |
 | `open` | `text`, `newTab` | an address or a search, in the tab on screen or a new one |
+| `open` | `share: true`, `text`, `newTab` (default true) | a link from Open on TV: only an `http` or `https` address; answered with a notice ([Shared links](#shared-links)) |
 | `type` | `text`, `submit` | fills the TV's open text prompt; `submit` presses its Go button |
 | `tab` | `op`: `select`, `close` with `id`; `new` | tab list actions, normal tabs only |
 | `fav` | `id` | opens a favorite in the tab on screen |
@@ -646,8 +655,9 @@ open prompt, Now Playing, `site` for This Site, `screen` for the screen
 list), and `notice` with a code when a command could not run (`no-prompt`,
 `tab-gone`, `favorite-gone`, `no-media`, `busy`, `no-page`, `no-site`,
 `dimmed`, `screen-changed`, `disabled`, `not-pressed`, `nothing-focused`,
-`clear-unsupported`) or, with `warn: false`, when it finished (`cleared`,
-`reset`, `home-set`).
+`clear-unsupported`, and for a shared link `share-rejected`,
+`share-timeout`, `share-invalid`) or, with `warn: false`, when it finished
+(`cleared`, `reset`, `home-set`, and `opened` for a shared link).
 With agent access, `ui` answers `ui`, `press` and `key`: `text`, and
 `result` or `error`.
 
@@ -661,6 +671,43 @@ sent only when the phone's own estimate would be off by more than a
 second (a pause, a seek, a new rate); the panel moves it on in between.
 The loader reconnects with a jittered backoff from 0.5 s to 10 s; the TV
 closes a socket or session that has been silent for 45 s.
+
+## Shared links
+
+Open on TV ([`design/open-on-tv.md`](design/open-on-tv.md)): an iOS
+Shortcut hands the remote's page a link, and the page sends it as `open`
+with `share: true`. The TV's part is built; the loader's and the panel's
+are not yet.
+
+- The TV opens only an `http` or `https` address with a host, at most
+  2,048 characters, with no spaces (`SharedLink`); anything else gets
+  `share-invalid` from the server and never reaches the app.
+- `newTab` (the default) opens a new tab after the tab on screen, of the
+  same kind: over a private tab, a private one. Otherwise the tab on
+  screen. The native player answers `busy`, as for the Type screen's Open.
+- Every shared link gets one notice: `opened`, `share-rejected`,
+  `share-timeout`, `share-invalid` or `busy`.
+- A link that opens without a question shows the toast "Opened a link from
+  <phone name>".
+- **Ask Before Opening Shared Links** (Settings > Phone Remote, off by
+  default): each link waits for "Open a link from <phone>?" on the TV
+  (`SharePromptView`), with the site from the TV's own reading of the
+  address. Accept Once (focus at the start), Accept for a Day (that
+  phone's links open without asking for 24 hours, `PairedPhone.sharesUntil`),
+  Reject, and Reject and Remove Phone, which removes it as Settings' Remove
+  does. Menu rejects; no answer in 30 s is `share-timeout`. Only the Siri
+  Remote answers (`tvOnly.` identifiers); while it is open, phone commands
+  other than the keepalive and shared links get `busy`.
+- One question at a time; up to three more links wait, TV-wide
+  (`ShareQueue`), and another gets `busy`. A link that waits 60 s in line
+  gets `share-timeout`. The same link from the same phone joins the one
+  waiting. Links wait behind "Allow a new phone?". A link that would open
+  without a question gets `busy` while the TV asks one: opening it would
+  close the question.
+- Turning the setting off ends every phone's day; Ask Again ends one.
+  Removing a phone drops its waiting links.
+- The diagnostics log says what happened to each link, never the link,
+  the site, the phone's name or its address.
 
 ## This Site on the phone
 

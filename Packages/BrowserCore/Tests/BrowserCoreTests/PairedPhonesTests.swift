@@ -71,4 +71,35 @@ import Testing
         #expect(data.count < 100, "\(data.count) bytes")
         #expect(PairedPhoneList.decoded(nil).phones.isEmpty && PairedPhoneList.decoded(Data("x".utf8)).phones.isEmpty)
     }
+
+    @Test("Accept for a Day trusts that phone's shared links for 24 hours, and only that phone's")
+    func trustForADay() {
+        var list = PairedPhoneList([phone("a"), phone("b")])
+        #expect(!list.trustsShares("a", at: start), "a phone asks until someone accepts for a day")
+        let trusted = list.trustShares("a", from: start)
+        #expect(trusted)
+        #expect(list.trustsShares("a", at: start.addingTimeInterval(24 * 3600 - 1)))
+        #expect(!list.trustsShares("a", at: start.addingTimeInterval(24 * 3600)), "a day, not longer")
+        #expect(!list.trustsShares("b", at: start), "another phone still asks")
+        #expect(list.phones[0].sharesWithoutAsking(at: start) == start.addingTimeInterval(24 * 3600))
+        #expect(list.phones[0].sharesWithoutAsking(at: start.addingTimeInterval(24 * 3600)) == nil)
+        let unknown = list.trustShares("nobody", from: start)
+        #expect(!unknown)
+        // It survives the round trip through UserDefaults' data, as whole seconds under "u".
+        let text = String(decoding: list.encoded(), as: UTF8.self)
+        #expect(text.contains("\"u\":\(Int(start.timeIntervalSince1970) + 24 * 3600)"))
+        #expect(PairedPhoneList.decoded(list.encoded()).trustsShares("a", at: start))
+    }
+
+    @Test("Ask Again ends the day for one phone, or for every phone when the setting is turned off")
+    func askAgain() {
+        var list = PairedPhoneList([phone("a"), phone("b")])
+        list.trustShares("a", from: start)
+        list.trustShares("b", from: start)
+        list.askAgain("a")
+        #expect(!list.trustsShares("a", at: start) && list.trustsShares("b", at: start))
+        list.askAgain()
+        #expect(!list.trustsShares("b", at: start))
+        #expect(!String(decoding: list.encoded(), as: UTF8.self).contains("\"u\""), "nothing kept once it asks")
+    }
 }

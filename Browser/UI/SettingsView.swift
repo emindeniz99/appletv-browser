@@ -102,6 +102,10 @@ struct SettingsView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { renamingPhone = phone }
             }
             .accessibilityIdentifier("settings.pairedPhone.rename")
+            if phone.sharesWithoutAsking(at: Date()) != nil {
+                Button("Ask Again") { PhoneRemote.shared.askAgain(phone.id) }
+                    .accessibilityIdentifier("settings.pairedPhone.askAgain")
+            }
             Button("Remove", role: .destructive) {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { removingPhone = phone }
             }
@@ -331,6 +335,14 @@ struct SettingsView: View {
                     )
                     .disabled(!PhoneRemote.offersSharedNetwork)
                     .accessibilityIdentifier("settings.phoneRemoteNetwork")
+                    SettingToggle(
+                        "Ask Before Opening Shared Links",
+                        isOn: Binding(
+                            get: { settings.askBeforeSharedLinks },
+                            set: { PhoneRemote.shared.setAskBeforeSharedLinks($0) }),
+                        about: "A link a phone shares with Open on TV waits until you accept it here."
+                    )
+                    .accessibilityIdentifier("settings.askBeforeSharedLinks")
                     // Each paired phone; a press asks before removing it alone.
                     ForEach(PhoneRemote.shared.pairedPhones) { phone in
                         Button {
