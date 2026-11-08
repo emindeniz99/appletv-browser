@@ -14,3 +14,6 @@ Config/Local.xcconfig
 
 # Block lists built by scripts/blocklists/build.sh (multi-MB, rebuilt from the sources)
 Browser/Resources/Blocklists/
+
+# Type declarations for bun check (scripts/package.json); the scripts need none to run
+node_modules/

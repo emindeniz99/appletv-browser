@@ -96,7 +96,7 @@ we last read through; anything between the two is unread.
 | DudeAint/brownbear | main | `052389f` (2026-11-07; pre-alpha, 483 commits in its first 11 days) | `brownbear-runtime.js` at `052389f`, the parts `UserscriptRuntime` adapts (request bodies, the style-sheet fallback, `onurlchange`, resource URLs, batch values, clean references). Nothing else in the repository was read. |
 | AdGuard Extra | `userscripts.adtidy.org` | 1.1.38 (Last-Modified 2026-09-03) | 1.1.38. To move: fetch the new file, decode and read it, update `CuratedUserscript.reviewedSHA256`. |
 | darkreader/darkreader | main | `v4.9.135` (2026-11-06) | the release zip's manifest and the `chrome.*` calls of its background and content scripts |
-| dchest/tweetnacl-js | master | `5bf1ff5` (npm 1.0.3, the latest release) | 1.0.3's `nacl.js`, the parts the panel uses (above). To move: replace the file from the npm tarball after checking its integrity, read the diff, run `node scripts/remote/vectors.cjs` and the BrowserRemote tests. |
+| dchest/tweetnacl-js | master | `5bf1ff5` (npm 1.0.3, the latest release) | 1.0.3's `nacl.js`, the parts the panel uses (above). To move: replace the file from the npm tarball after checking its integrity, read the diff, run `mise run vectors` (its output must match `interop-vectors.json`) and the BrowserRemote tests. |
 | uBlockOrigin/uAssets | master | `32e4fa4` (2026-11-07) | lists only, no code |
 
 To see what is new since the commit we read through:

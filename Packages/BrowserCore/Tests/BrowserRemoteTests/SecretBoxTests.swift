@@ -23,7 +23,7 @@ struct InteropVectors: Decodable {
     var nacl: NaCl
     var pairing: Pairing
 
-    /// Made by `node scripts/remote/vectors.cjs` with the vendored nacl.js.
+    /// Made by `mise run vectors` (scripts/remote/vectors.mts) with the vendored nacl.js.
     static let shared: InteropVectors = {
         let url = Bundle.module.url(forResource: "Resources/interop-vectors", withExtension: "json")!
         return try! JSONDecoder().decode(InteropVectors.self, from: Data(contentsOf: url))

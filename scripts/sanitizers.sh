@@ -7,7 +7,7 @@
 #
 # 1. Builds the app and the UI tests (Debug, so Swift's own debug checks stay in) with the
 #    sanitizer into $WB_DERIVED_DATA/<sanitizer> and installs the app.
-# 2. Runs the monkey test for <seconds> (default 300) through scripts/monkey/run.mjs, which
+# 2. Runs the monkey test for <seconds> (default 300) through scripts/monkey/run.mts, which
 #    launches the app with the checks' environment and collects its stderr.
 # 3. Runs FocusTransitions against the same build, with the same environment.
 # 4. Runs the BrowserCore package tests with `swift test --sanitize=<sanitizer>`.
@@ -56,7 +56,7 @@ xcrun simctl install "$udid" "$derived/Build/Products/Debug-appletvsimulator/Bro
 echo "== monkey, $seconds s"
 status=0
 lock native-tests "sanitizers: $sanitizer monkey" $((seconds + 600)) -- \
-    node "$root/scripts/monkey/run.mjs" --sim "$udid" --derived-data "$derived" --seconds "$seconds" \
+    mise -C "$root" exec -- bun "$root/scripts/monkey/run.mts" --sim "$udid" --derived-data "$derived" --seconds "$seconds" \
     --port "$port" --hang 30 --out "$out/monkey" || status=1
 
 echo "== FocusTransitions"

@@ -1,9 +1,9 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // End-to-end test of the phone remote against the running app (docs/testing.md#phone-remote).
 //
-//   node scripts/remote/e2e.mjs --sim <udid>              launch the installed app in a simulator
-//   node scripts/remote/e2e.mjs --device <udid> --host <tv-ip>
-//                                                         launch it on an Apple TV (devicectl)
+//   mise run e2e -- --sim <udid>                launch the installed app in a simulator
+//   mise run e2e -- --device <udid> --host <tv-ip>
+//                                               launch it on an Apple TV (devicectl)
 //
 // It launches the app with `-WBPhoneRemoteSecret <random secret>`, which turns the remote on with
 // that secret for one launch, then acts as a phone: the same nacl.js the panel loads seals every
@@ -12,10 +12,10 @@
 // The security checks send what an attacker would and expect a refusal. Round 2's checks drive the
 // Page tab (zoom, This Site's choices, put back with Reset This Site), the remote's buttons (Back
 // never leaves the app) and the screen list (a tap presses a control). Last, it relaunches the app
-// with agent access (`-WBAgentAccess YES`, wb.mjs), checks `ui`, `key` and `press`, which the first
+// with agent access (`-WBAgentAccess YES`, wb.mts), checks `ui`, `key` and `press`, which the first
 // launch must have refused, and uses them to open a private tab whose title the phone must never
 // receive.
-// Node 22 or later (global WebSocket). Exit status 0 when every check passed.
+// Runs on the Bun in mise.toml (global WebSocket). Exit status 0 when every check passed.
 
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -23,17 +23,21 @@ import { createServer } from 'node:http';
 import { readFileSync, existsSync, mkdtempSync } from 'node:fs';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { b64url, Channel, findPort, pairingKeys, raw as rawRequest, sleep } from './channel.mjs';
+import type { OutgoingHttpHeaders } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { b64url, Channel, findPort, pairingKeys, raw as rawRequest, sleep, type Message, type State } from './channel.mts';
 
-const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, arg, i, all) => {
+const args: Record<string, string | true> = Object.fromEntries(process.argv.slice(2).reduce<[string, string | true][]>((pairs, arg, i, all) => {
   if (arg.startsWith('--')) pairs.push([arg.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
   return pairs;
 }, []));
 const bundle = 'local.appletvbrowser';
-const tvHost = args.host || '127.0.0.1';
+const tvHost = String(args.host || '127.0.0.1');
+const sim = args.sim === undefined ? undefined : String(args.sim);
+const device = args.device === undefined ? undefined : String(args.device);
 
-const results = [];
-function check(name, ok, detail = '') {
+const results: { name: string; ok: boolean }[] = [];
+function check(name: string, ok: boolean, detail: string | number = '') {
   results.push({ name, ok });
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
 }
@@ -45,25 +49,25 @@ const { key, token } = pairingKeys(secret);
 
 // ---- Launch ----------------------------------------------------------------------------------
 
-function launch(extra = []) {
+function launch(extra: string[] = []) {
   const appArgs = ['-WBPhoneRemoteSecret', b64url(secret), ...extra];
-  if (args.sim) {
-    try { execFileSync('xcrun', ['simctl', 'terminate', args.sim, bundle], { stdio: 'ignore' }); } catch {}
-    execFileSync('xcrun', ['simctl', 'launch', args.sim, bundle, ...appArgs], { stdio: 'ignore' });
-  } else if (args.device) {
+  if (sim) {
+    try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
+    execFileSync('xcrun', ['simctl', 'launch', sim, bundle, ...appArgs], { stdio: 'ignore' });
+  } else if (device) {
     // As with simctl: `launch --terminate-existing` over the app in front left the new copy in the
     // background on the Apple TV (tvOS 27.2, 2026-11-07), so its server stopped at once. Stop the
     // running copy first, then launch.
-    const processes = execFileSync('xcrun', ['devicectl', 'device', 'info', 'processes', '--device', args.device])
+    const processes = execFileSync('xcrun', ['devicectl', 'device', 'info', 'processes', '--device', device])
       .toString();
     for (const [, pid] of processes.matchAll(/^\s*(\d+)\s.*Browser\.app\/Browser\s*$/gm)) {
       try {
-        execFileSync('xcrun', ['devicectl', 'device', 'process', 'terminate', '--device', args.device, '--pid', pid],
+        execFileSync('xcrun', ['devicectl', 'device', 'process', 'terminate', '--device', device, '--pid', pid],
           { stdio: 'ignore' });
       } catch {}
     }
     execFileSync('sleep', ['1']);
-    execFileSync('xcrun', ['devicectl', 'device', 'process', 'launch', '--device', args.device, bundle, '--', ...appArgs],
+    execFileSync('xcrun', ['devicectl', 'device', 'process', 'launch', '--device', device, bundle, '--', ...appArgs],
       { stdio: 'ignore' });
   } else {
     console.error('Pass --sim <udid> or --device <udid> --host <tv-ip>.');
@@ -74,22 +78,24 @@ launch();
 
 // ---- Raw HTTP, for requests a browser would never let a page make ------------------------------
 
-const raw = (port, method, path, headers) => rawRequest(tvHost, port, method, path, headers);
+const raw = (port: number, method: string, path: string, headers: OutgoingHttpHeaders) =>
+  rawRequest(tvHost, port, method, path, headers);
 
 let port = await findPort(tvHost, 20000, token);
 check('the TV serves the panel', !!port, port ? `port ${port}` : 'no answer on 47801-47803');
 if (!port) process.exit(1);
 const origin = `http://${tvHost}:${port}`;
+const panelPort: number = port;
 
 const panel = await raw(port, 'GET', '/', { Host: `${tvHost}:${port}` });
-check('the panel has a CSP and no-store', (panel.headers['content-security-policy'] || '').includes("script-src 'self'")
-  && panel.headers['cache-control'] === 'no-store');
+check('the panel has a CSP and no-store', String(panel.headers?.['content-security-policy'] || '').includes("script-src 'self'")
+  && panel.headers?.['cache-control'] === 'no-store');
 
-const upgrade = (extra) => ({
+const upgrade = (extra: OutgoingHttpHeaders): OutgoingHttpHeaders => ({
   Host: `${tvHost}:${port}`, Upgrade: 'websocket', Connection: 'Upgrade', 'Sec-WebSocket-Version': '13',
   'Sec-WebSocket-Key': randomBytes(16).toString('base64'), ...extra,
 });
-const refusals = [
+const refusals: [string, string, string, OutgoingHttpHeaders, number][] = [
   ['a wrong Host (DNS rebinding) is refused', 'GET', '/', { Host: `attacker.example:${port}` }, 421],
   ['a GET that tries to act is refused', 'GET', '/api/open?url=https%3A%2F%2Fevil.example', { Host: `${tvHost}:${port}` }, 404],
   ['a POST is refused', 'POST', '/ws', { Host: `${tvHost}:${port}`, 'Content-Length': '0' }, 405],
@@ -108,22 +114,23 @@ for (const [name, method, path, headers, status] of refusals) {
 // ---- The phone -----------------------------------------------------------------------------
 
 class Phone extends Channel {
+  messages: Message[] = [];
+  state: State | null = null;
+  recorded: Uint8Array[] = [];
+
   constructor() {
-    super({ host: tvHost, port, key, token });
-    this.messages = [];
-    this.state = null;
-    this.recorded = [];
+    super({ host: tvHost, port: panelPort, key, token });
   }
 
-  receive(message) {
+  receive(message: Message) {
     this.messages.push(message);
-    if (message.t === 'state') this.state = message;
+    if (message.t === 'state') this.state = message as State;
   }
 
-  send(message) { const frame = super.send(message); this.recorded.push(frame); return frame; }
-  sendRaw(frame) { this.ws.send(frame); }
+  send(message: Record<string, unknown>) { const frame = super.send(message); this.recorded.push(frame); return frame; }
+  sendRaw(frame: Uint8Array) { this.ws.send(frame); }
 
-  async until(predicate, ms = 8000) {
+  async until(predicate: (state: State) => unknown, ms = 8000): Promise<State | null> {
     for (let waited = 0; waited < ms; waited += 100) {
       if (this.state && predicate(this.state)) return this.state;
       await sleep(100);
@@ -155,7 +162,7 @@ e.style.left=(id==='b'?50/z:0)+'vw';e.style.top=(id==='c'?50/z:0)+'vh';});docume
 </body></html>`;
 // Now Playing needs a video: a 30-second test clip from ffmpeg, served with range support so
 // WebKit can play it.
-let video = null;
+let video: Buffer | null = null;
 try {
   const file = join(mkdtempSync(join(tmpdir(), 'remote-e2e-')), 'clip.mp4');
   execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=25:duration=30',
@@ -169,7 +176,8 @@ style="width:100vw;height:100vh"></video></body></html>`;
 const secretTitle = 'Secret ' + randomBytes(4).toString('hex');
 const secretPage = `<!doctype html><html><head><meta charset="utf-8"><title>${secretTitle}</title></head><body></body></html>`;
 const pageServer = createServer((req, res) => {
-  if (req.url === '/clip.mp4' && video) {
+  const url = req.url ?? '/';
+  if (url === '/clip.mp4' && video) {
     const match = /bytes=(\d+)-(\d*)/.exec(req.headers.range || '');
     const start = match ? Number(match[1]) : 0;
     const end = match && match[2] ? Number(match[2]) : video.length - 1;
@@ -179,13 +187,13 @@ const pageServer = createServer((req, res) => {
     return;
   }
   res.writeHead(200, { 'Content-Type': 'text/html' });
-  if (req.url.startsWith('/secret')) { res.end(secretPage); return; }
-  res.end(req.url.startsWith('/video') ? videoPage : page);
+  if (url.startsWith('/secret')) { res.end(secretPage); return; }
+  res.end(url.startsWith('/video') ? videoPage : page);
 });
-await new Promise((resolve) => pageServer.listen(0, '0.0.0.0', resolve));
-const macAddress = args.sim ? '127.0.0.1'
-  : Object.values(networkInterfaces()).flat().find((a) => a.family === 'IPv4' && !a.internal)?.address;
-const pageURL = `http://${macAddress}:${pageServer.address().port}/test`;
+await new Promise<void>((resolve) => pageServer.listen(0, '0.0.0.0', resolve));
+const macAddress = sim ? '127.0.0.1'
+  : Object.values(networkInterfaces()).flat().find((a) => a?.family === 'IPv4' && !a.internal)?.address;
+const pageURL = `http://${macAddress}:${(pageServer.address() as AddressInfo).port}/test`;
 
 const phone = new Phone();
 try {
@@ -209,13 +217,13 @@ check('without agent access, ui and press are refused', (await unanswered) === n
 // theirs (docs/testing.md). The test closes it at the end.
 phone.send({ t: 'open', text: pageURL, newTab: true });
 let state = await phone.until((s) => s.page && s.page.url.startsWith(pageURL) && s.page.title === 'ready', 15000);
-check('an opened address loads on the TV', !!state, state ? state.page.url : JSON.stringify(phone.state?.page));
+check('an opened address loads on the TV', !!state, state ? state.page!.url : JSON.stringify(phone.state?.page));
 const testTab = phone.state?.tabs.find((tab) => tab.active);
 await sleep(800);
 
 // The pointer: to the top-left corner, then into quadrant A, click; across into B, click, then the
 // second click of a double click. The title proves where the TV clicked and with which detail.
-async function moveBy(dx, dy) {
+async function moveBy(dx: number, dy: number) {
   const steps = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 400);
   for (let i = 0; i < steps; i++) { phone.send({ t: 'm', dx: dx / steps, dy: dy / steps }); await sleep(20); }
 }
@@ -240,7 +248,7 @@ await sleep(500);
 phone.send({ t: 'c' });
 await phone.until((s) => s.page?.title === 'A 1');
 await sleep(400);
-phone.sendRaw(replayed);
+phone.sendRaw(replayed!);
 await sleep(1000);
 check('a replayed message is refused', phone.state?.page?.title === 'A 1', phone.state?.page?.title);
 
@@ -263,13 +271,13 @@ state = await phone.until((s) => s.page?.title === 'typed hello remote');
 check('text typed on the phone fills the field and submits it', !!state, phone.state?.page?.title);
 
 // Tabs: a new tab with an address, listed, then closed by id.
-const before = phone.state.tabs.length;
+const before = phone.state!.tabs.length;
 phone.send({ t: 'open', text: pageURL + '?second', newTab: true });
 state = await phone.until((s) => s.tabs.length === before + 1 && s.page?.url.endsWith('?second'));
 check('Open in New Tab adds a tab and shows it', !!state, `${phone.state?.tabs.length} tabs`);
-const added = phone.state.tabs.find((tab) => tab.active);
-phone.send({ t: 'tab', op: 'close', id: added.id });
-state = await phone.until((s) => s.tabs.length === before && !s.tabs.some((tab) => tab.id === added.id));
+const added = phone.state!.tabs.find((tab) => tab.active);
+phone.send({ t: 'tab', op: 'close', id: added!.id });
+state = await phone.until((s) => s.tabs.length === before && !s.tabs.some((tab) => tab.id === added!.id));
 check('a tab closes by its id', !!state, `${phone.state?.tabs.length} tabs`);
 if (testTab) {
   phone.send({ t: 'tab', op: 'select', id: testTab.id });
@@ -300,15 +308,15 @@ if (video) {
 // ---- Round 2: the Page tab, the remote's buttons and the screen list --------------------------
 
 const site = () => phone.state?.site;
-const setting = (key) => site()?.settings.find((entry) => entry.key === key);
+const setting = (key: string) => site()?.settings.find((entry) => entry.key === key);
 phone.send({ t: 'open', text: pageURL, newTab: false });
 state = await phone.until((s) => s.page?.url === pageURL && s.site && s.page.title === 'ready', 15000);
 check('the Page tab names the page\'s site, with its zoom and This Site\'s choices',
-  !!state && state.site.name === macAddress && state.site.settings.length === 9 && state.site.zoom > 0,
+  !!state && state.site!.name === macAddress && state.site!.settings.length === 9 && state.site!.zoom > 0,
   JSON.stringify(phone.state?.site)?.slice(0, 160));
 const zoomBefore = site()?.zoom;
 phone.send({ t: 'zoom', op: 'in' });
-state = await phone.until((s) => Math.abs(s.site?.zoom - (zoomBefore + 0.15)) < 0.01);
+state = await phone.until((s) => Math.abs((s.site?.zoom ?? NaN) - ((zoomBefore ?? NaN) + 0.15)) < 0.01);
 check('Zoom In from the phone zooms the page on the TV', !!state, `${zoomBefore} -> ${site()?.zoom}`);
 phone.send({ t: 'zoom', op: 'reset' });
 state = await phone.until((s) => s.site?.zoom === 1);
@@ -331,15 +339,15 @@ check('Reset This Site puts every choice back to Default', !!state && !!(await r
 // last one let tvOS leave the app.
 phone.send({ t: 'open', text: pageURL + '?first', newTab: true });
 state = await phone.until((s) => s.page?.url.endsWith('?first') && s.page.title === 'ready', 15000);
-const firstTab = phone.state.tabs.find((tab) => tab.active);
-const tabCount = phone.state.tabs.length;
+const firstTab = phone.state!.tabs.find((tab) => tab.active);
+const tabCount = phone.state!.tabs.length;
 phone.send({ t: 'btn', b: 'back' });
 phone.send({ t: 'btn', b: 'back' });
 await sleep(1500);
 check('the phone\'s Back on a tab\'s first page leaves the tab and the app alone',
-  phone.state.tabs.length === tabCount && phone.state.tabs.find((tab) => tab.active)?.id === firstTab?.id
-    && phone.state.page?.url.endsWith('?first') && phone.closed === null,
-  `${phone.state.tabs.length} tabs, ${tabCount} before`);
+  !!(phone.state!.tabs.length === tabCount && phone.state!.tabs.find((tab) => tab.active)?.id === firstTab?.id
+    && phone.state!.page?.url.endsWith('?first') && phone.closed === null),
+  `${phone.state!.tabs.length} tabs, ${tabCount} before`);
 
 // Menu opens the browser's menu; the phone then lists its controls, focus marked, in sections.
 phone.send({ t: 'btn', b: 'menu' });
@@ -347,13 +355,13 @@ const controls = () => (phone.state?.screen?.sections || []).flatMap((section) =
 // Focus reaches the address bar a moment after the menu appears; the list follows it.
 state = await phone.until((s) => s.screen && controls().length > 10 && controls().some((c) => c.f));
 check('Menu opens the menu, and the phone lists its controls in sections',
-  !!state && phone.state.screen.sections.filter((section) => section.title).length >= 3 && controls().some((c) => c.f),
+  !!state && phone.state!.screen!.sections.filter((section) => section.title).length >= 3 && controls().some((c) => c.f),
   `${controls().length} controls, ${phone.state?.screen?.sections.length} sections`);
 const stale = phone.next((m) => m.t === 'notice' && m.code === 'screen-changed', 4000);
-phone.send({ t: 'ctl', id: phone.state.screen.id + 1000, i: 0 });
+phone.send({ t: 'ctl', id: phone.state!.screen!.id + 1000, i: 0 });
 check('a press on a list the TV no longer shows is refused', !!(await stale));
 // The focused control is the address bar: pressing it from the list opens the search screen.
-let menuID = phone.state.screen.id;
+let menuID: number | undefined = phone.state!.screen!.id;
 phone.send({ t: 'ctl', id: menuID, i: controls().findIndex((c) => c.f) });
 state = await phone.until((s) => s.screen && s.screen.id !== menuID && s.screen.sections.flatMap((x) => x.controls)
   .some((c) => c.k === 'field'));
@@ -379,20 +387,20 @@ if (state && !state.page) {
   state = await phone.until((s) => s.page?.url.endsWith('?first'));
   check('Back on the start page goes back to the page it covered', !!state);
 }
-phone.send({ t: 'tab', op: 'close', id: firstTab.id });
-await phone.until((s) => !s.tabs.some((tab) => tab.id === firstTab.id));
+phone.send({ t: 'tab', op: 'close', id: firstTab!.id });
+await phone.until((s) => !s.tabs.some((tab) => tab.id === firstTab!.id));
 phone.send({ t: 'tab', op: 'new' });
 state = await phone.until((s) => s.tabs.length === tabCount);
-const emptyTab = phone.state.tabs.find((tab) => tab.active);
-if (!phone.state.page) {
+const emptyTab = phone.state!.tabs.find((tab) => tab.active);
+if (!phone.state!.page) {
   phone.send({ t: 'btn', b: 'back' });
   await sleep(1500);
   check('Back on a new tab\'s start page does nothing (the remote\'s would leave the app)',
-    phone.state.tabs.length === tabCount && phone.state.tabs.find((tab) => tab.active)?.id === emptyTab?.id
+    phone.state!.tabs.length === tabCount && phone.state!.tabs.find((tab) => tab.active)?.id === emptyTab?.id
       && phone.closed === null);
 }
-phone.send({ t: 'tab', op: 'close', id: emptyTab.id });
-await phone.until((s) => !s.tabs.some((tab) => tab.id === emptyTab.id));
+phone.send({ t: 'tab', op: 'close', id: emptyTab!.id });
+await phone.until((s) => !s.tabs.some((tab) => tab.id === emptyTab!.id));
 if (testTab) {
   phone.send({ t: 'tab', op: 'select', id: testTab.id });
   await phone.until((s) => s.tabs.some((tab) => tab.id === testTab.id && tab.active));
@@ -403,9 +411,9 @@ if (testTab) {
   phone.send({ t: 'tab', op: 'close', id: testTab.id });
   await phone.until((s) => !s.tabs.some((tab) => tab.id === testTab.id));
 }
-const tabIDs = (s) => (s?.tabs || []).map((tab) => tab.id).sort().join();
+const tabIDs = (s: State | null) => (s?.tabs || []).map((tab) => tab.id).sort().join();
 check('the test leaves the tabs as it found them', tabIDs(phone.state) === tabIDs(first),
-  `${phone.state?.tabs.length} tabs, ${first.tabs.length} before`);
+  `${phone.state?.tabs.length} tabs, ${first!.tabs.length} before`);
 
 // A message under the wrong key ends the connection (1008).
 phone.ws.onclose = (event) => { phone.closed = event.code; };
@@ -413,7 +421,7 @@ phone.sendRaw(phone.seal({ t: 'c' }, new Uint8Array(32).fill(7)));
 for (let i = 0; i < 30 && phone.closed === null; i++) await sleep(100);
 check('a message under a wrong key closes the socket', phone.closed === 1008, `close ${phone.closed}`);
 
-// Agent access (wb.mjs): the same secret, relaunched with -WBAgentAccess YES.
+// Agent access (wb.mts): the same secret, relaunched with -WBAgentAccess YES.
 launch(['-WBAgentAccess', 'YES']);
 await sleep(1000);
 port = await findPort(tvHost, 20000, token);
@@ -421,10 +429,10 @@ check('the TV serves the panel again after the relaunch', !!port, port ? `port $
 if (!port) process.exit(1);
 const agent = new Phone();
 await agent.open();
-async function ask(message) {
+async function ask(message: Record<string, unknown>): Promise<Message> {
   const answer = agent.next((m) => m.t === 'ui', 15000);
   agent.send(message);
-  return (await answer) || { text: '', error: 'no answer' };
+  return (await answer) || { t: 'ui', text: '', error: 'no answer' };
 }
 let reply = await ask({ t: 'ui' });
 check('with agent access, ui describes the screen', /^screen: BrowserViewController/.test(reply.text),
@@ -449,7 +457,7 @@ await ask({ t: 'press', id: 'menu.newPrivateTab' });
 agent.send({ t: 'open', text: secretURL, newTab: false });
 reply = await ask({ t: 'ui' });
 for (let i = 0; i < 30 && !reply.text.includes(secretTitle); i++) { await sleep(500); reply = await ask({ t: 'ui' }); }
-const seen = [];
+const seen: string[] = [];
 agent.listeners.push((message) => { if (message.t === 'state') seen.push(JSON.stringify(message)); });
 await ask({ t: 'key', key: 'playpause' });
 await sleep(1500);
@@ -473,8 +481,8 @@ agent.close();
 
 // The simulators share the Mac's loopback and the remote has only three ports: a test app left
 // running holds one of them for every other simulator.
-if (args.sim) {
-  try { execFileSync('xcrun', ['simctl', 'terminate', args.sim, bundle], { stdio: 'ignore' }); } catch {}
+if (sim) {
+  try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
 }
 pageServer.close();
 const failed = results.filter((result) => !result.ok);

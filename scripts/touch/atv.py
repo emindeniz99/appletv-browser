@@ -1,3 +1,11 @@
+# /// script
+# requires-python = ">=3.14,<3.15"   # miniaudio 1.71 has no wheel for 3.15
+# dependencies = ["pyatv==0.18.0"]
+#
+# [tool.uv]
+# exclude-newer = "7 days"
+# no-build = true
+# ///
 """Touch-surface swipes and clicks on a paired Apple TV, through pyatv (Companion protocol).
 
 XCUIRemote (BrowserUITests) presses buttons but cannot touch the Siri Remote's surface, so
