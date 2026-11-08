@@ -619,8 +619,7 @@ def stream(handler, query):
 
 @route("/hotlink")
 def hotlink(handler, query):
-    # Like a film site whose player is another site's frame (the film site with source B's
-    # player): the page on this host frames /hotlink-frame on the server's other host, and the
+    # Like a film site whose player is another site's frame: the page on this host frames /hotlink-frame on the server's other host, and the
     # frame's video comes from /hotlink/, which answers 404 unless the Referer has the frame's
     # origin, as a hotlink-protected host does. ?kind=mp4 plays a file instead of HLS; ?kind=txt
     # serves the HLS playlists as text/plain .txt files and the segments as .jpg images, as the

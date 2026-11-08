@@ -342,7 +342,7 @@ so the value was empty).
   there, and only at the pointer. A field in such a frame gets focus and the
   click but no text prompt, since the fill targets the main frame. Before,
   the click went to the `<iframe>` element and the frame saw nothing: on
-  films.example the JW Player embedded from embed.example never
+  a film site the JW Player embedded from another origin never
   started ([research](research/2026-11-07-film-site-players.md)). In the
   simulator, `/frames?cross=1` and the nested `?cross=2` reported their
   buttons' clicks, and at a page zoom of 150% the click landed 3 points from
@@ -1536,7 +1536,7 @@ own AVPlayerViewController
   and agent, from an ephemeral session, 4 s at most. When it opens with
   `#EXTM3U` the player gets `AVURLAssetOverrideMIMETypeKey`
   `application/vnd.apple.mpegurl` (`PlaylistSniff`). JW Player on
-  the film site's "Close" source loads its master from
+  a film site's source A loads its master from
   `…/master.txt?s=<token>` as text/plain, with segments named `.jpg`;
   AVPlayer refused that with `AVFoundationErrorDomain -11850`. In the
   simulator, `/hotlink?kind=txt` (the same, on the test server) failed so

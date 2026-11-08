@@ -1,9 +1,10 @@
-# Why films.example's players failed on the TV
+# Why a film site's players failed on the TV
 
 Research, 2026-11-07. The owner reported that a film page on
-`www.films.example` (a Turkish film site behind Cloudflare) plays from
-neither of its two sources, "Close" and "source B", on the Apple TV, while
-both play in Safari on his iPad. The page checked was the a film page.
+`www.films.example` (a Turkish film site behind Cloudflare; hosts here are
+replaced by reserved example names) plays from neither of its two sources,
+"source A" and "source B", on the Apple TV, while both play in Safari on
+his iPad. The page checked was a film page.
 
 Everything here was measured in simulator `WebBrowser-Testbed-AB` (Apple
 TV 4K, tvOS 27.2), Debug build of `feat/frame-probe`, with the frame probe
@@ -27,7 +28,7 @@ are shortened here.
   copies `data-src` into `src`. Our click on the poster worked; the probe
   logged `click click trusted=false div.play-icon` and then the frame
   loading.
-- **The source tabs** ("Close", "source B") fetch new player HTML and swap
+- **The source tabs** (source A, source B) fetch new player HTML and swap
   the iframe.
 - **Blocking is not involved.** With blocking on, the menu counted 9
   blocked loads on the page (Google Tag Manager, Cloudflare Insights); both
@@ -38,7 +39,7 @@ are shortened here.
   `MediaSource=undefined ManagedMediaSource=undefined` in every frame, and
   the videos still reached `readyState` 4.
 
-## Close
+## Source A
 
 | | |
 | --- | --- |
@@ -87,11 +88,11 @@ site is not the playlist's) and the request fails. What would make it play:
    `text/plain`, the asset may need a resource loader that answers with the
    HLS type.
 
-## source B
+## Source B
 
 | | |
 | --- | --- |
-| Player | JW Player 8.41.0, in a frame from the **same origin**: `https://www.films.example/rplayer/<id>/` |
+| Player | JW Player 8.41.0, in a frame from the **same origin**: `https://www.films.example/player/<id>/` |
 | Media | HLS through `<video src>`: `https://s230.media-b.example/hls2/.../master.m3u8?t=<token>&s=<time>&e=14400&...` (the token lasts four hours) and its `index-*.m3u8` variants; subtitles from the site's own `/srt/<n>/<id>_Turkish.vtt` |
 | Requests | WebKit sends `Referer: https://www.films.example/` (the frame's origin only: strict-origin-when-cross-origin); the master answers 200 `application/vnd.apple.mpegurl` |
 | In the page | plays inline in the simulator, with the site's Turkish subtitles drawn by JW |
@@ -110,8 +111,8 @@ frame's origin as Referer, as WebKit sends it (agent AA's
 
 | Source | Inline before | Inline now | Play Video | Cause | Fix |
 | --- | --- | --- | --- | --- | --- |
-| Close | click lost at the frame | plays | -1100 | click stopped at a cross-origin frame; native request lacks the embed's Referer | frame click routing (this branch); Referer from the capturing frame (AA); `.txt` playlist unverified |
-| source B | plays (simulator) | plays | -1100 (TV) | native request lacks a Referer across sites | Referer (AA) |
+| A | click lost at the frame | plays | -1100 | click stopped at a cross-origin frame; native request lacks the embed's Referer | frame click routing (this branch); Referer from the capturing frame (AA); `.txt` playlist unverified |
+| B | plays (simulator) | plays | -1100 (TV) | native request lacks a Referer across sites | Referer (AA) |
 
 Not done: the iPad comparison in an iOS simulator's Safari. The tvOS
 simulator already loads and plays both streams inline, so it would show

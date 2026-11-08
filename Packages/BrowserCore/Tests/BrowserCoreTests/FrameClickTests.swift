@@ -3,8 +3,8 @@ import Foundation
 import JavaScriptCore
 import Testing
 
-/// Players are often embedded from another site (films.example shows a JW Player from
-/// embed.example). The click script cannot enter such a frame, so the click used to land on
+/// Players are often embedded from another site (a film site shows a JW Player from
+/// another origin). The click script cannot enter such a frame, so the click used to land on
 /// the `<iframe>` element and the player never got an event. Now the script answers with the frame's
 /// path and the point inside it, and the browser runs the click in that frame. A wrong path or point
 /// clicks the wrong frame or the wrong spot.
