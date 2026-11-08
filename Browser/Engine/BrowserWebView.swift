@@ -49,7 +49,8 @@ protocol BrowserWebViewDelegate: AnyObject {
     /// the referrer. Asked for each navigation the browser allows.
     func webView(_ webView: BrowserWebView, sitePreferencesFor page: URL?) -> SitePreferences
     /// The page's web content process ended (often memory on Apple TV); the view shows nothing.
-    func webViewContentProcessDidTerminate(_ webView: BrowserWebView)
+    /// `reason` is WebKit's `_WKProcessTerminationReason`, nil from a WebKit without that call.
+    func webViewContentProcessDidTerminate(_ webView: BrowserWebView, reason: Int?)
     /// The page entered, left or is moving in or out of element full screen (`fullscreenState`).
     func webViewFullscreenDidChange(_ webView: BrowserWebView)
     /// A frame called `alert`, `confirm` or `prompt`. `answer` must get a reply; one released
@@ -875,9 +876,16 @@ final class BrowserWebView: UIView {
         }
 
         /// The page's process died (often memory on Apple TV). The tab decides what follows.
+        /// WebKit calls only this, not the public call below, when both are implemented (seen in
+        /// the simulator, 2026-11-08); the public one stays for a WebKit without it.
+        func webView(_ webView: WebKitWebView, webContentProcessDidTerminateWithReason reason: Int) {
+            guard let owner else { return }
+            owner.delegate?.webViewContentProcessDidTerminate(owner, reason: reason)
+        }
+
         func webViewWebContentProcessDidTerminate(_ webView: WebKitWebView) {
             guard let owner else { return }
-            owner.delegate?.webViewContentProcessDidTerminate(owner)
+            owner.delegate?.webViewContentProcessDidTerminate(owner, reason: nil)
         }
 
         func webView(

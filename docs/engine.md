@@ -127,7 +127,10 @@ shows. It wraps one `WKWebView` and gives `BrowserTab` a small Swift API:
   the tab's address and user agent alone; WebKit then asks for a web view,
   and that request opens a new tab.
 - A web content process that ends (often memory on Apple TV) is logged to
-  Diagnostics. The tab on screen reloads its page once; a second crash
+  Diagnostics with WebKit's reason (memory limit, CPU limit, crash), from
+  the private `_webView:webContentProcessDidTerminateWithReason:`, which
+  WebKit calls instead of the public `webViewWebContentProcessDidTerminate:`
+  when both are there. The tab on screen reloads its page once; a second crash
   within 30 s leaves it stopped, with "This page stopped working. Click to
   reload it." over it, until the user clicks. A background tab drops its
   web view and loads the page again when it is next shown

@@ -28,4 +28,26 @@ public enum CrashRecovery {
         if let lastAutoReload, now.timeIntervalSince(lastAutoReload) < autoReloadWindow { return .showStopped }
         return .reload
     }
+
+    /// Why the process ended, as WebKit's private delegate call says (`_WKProcessTerminationReason`),
+    /// for the diagnostics log: a page killed for memory needs a different fix from one that
+    /// crashed. The public call says nothing about it.
+    public enum Reason: Int, Equatable, Sendable {
+        case exceededMemoryLimit = 0
+        case exceededCPULimit = 1
+        case requestedByClient = 2
+        case crash = 3
+
+        /// For the log line: "memory limit", "CPU limit", "ended by the app", "crash"; an unknown
+        /// value is named by its number.
+        public static func describe(_ raw: Int) -> String {
+            switch Reason(rawValue: raw) {
+            case .exceededMemoryLimit: "memory limit"
+            case .exceededCPULimit: "CPU limit"
+            case .requestedByClient: "ended by the app"
+            case .crash: "crash"
+            case nil: "reason \(raw)"
+            }
+        }
+    }
 }
