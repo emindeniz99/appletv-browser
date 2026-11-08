@@ -779,6 +779,18 @@ the TV was off for every step.
   `mise run smoke` opens 20 mainstream sites in a simulator with blocking
   on and off and checks each loads, scrolls and is not locked, blurred or
   covered, with the scriptlets it got and any guard firing.
+- Age prompts: done by block lists, no clicker built (owner's decision,
+  2026-11-08). Fanboy's Annoyances (catalog `adguard-122`, which holds
+  Fanboy's age-gate section) sets a site's "already confirmed" cookie or
+  hides the prompt, site by site; turned on, it removed the prompt on the
+  site that started this (device checklist). Research the same day: no
+  maintained tool clicks age prompts. In the lists as of that day: Reddit's
+  `over18` cookie; not Twitch's mature warning, IGN's trailers or Steam's
+  birth-date page; YouTube's needs sign-in, which nothing should skip. If a
+  site the owner uses keeps asking and no list covers it, the plan was a
+  userscript: one "yes" button on a full-screen layer with an age and an
+  age word, never "no" or a link away, never a prompt asking for ID, a
+  selfie, a card or an age-assurance service.
 - Extension extras, step 3d (2026-11-08, branch `feat/extension-extras`;
   `be0d6de`, `75c9410`; details in
   [`engine.md`](engine.md#extensions)): `runtime.connect`/`onConnect` and
@@ -1046,22 +1058,7 @@ Apple TV and pushed before the next starts. Open bugs in
 10. **"Open on TV" Shortcut.** A shared Shortcut that sends the page open
     on the iPhone to the TV's browser through the phone remote's secure
     channel.
-11. **Answer Age Prompts: on hold** (owner, 2026-11-08: Fanboy's list did
-    the job on the site that prompted this, so no clicker for now; pick it
-    up if a site the owner uses keeps asking and is not in the list, then
-    as a userscript first). Research the same day: no maintained tool clicks
-    age prompts; Fanboy's age-gate list (in Fanboy's Annoyances, catalog
-    `adguard-122`) sets a site's "already confirmed" cookie or hides the
-    prompt, site by site. First turn Fanboy's Annoyances on and try a gated
-    site; if that is not enough, build an opt-in per-site switch in THIS
-    SITE: a full-screen layer with an age number and an age word (several
-    languages, Turkish included), exactly one "yes" button and no "no"
-    word, never a link to another host, at most one click per prompt, plus
-    a remembered button per site. Never acts on a prompt asking for ID, a
-    selfie, the camera, a card or an age-assurance service; birth-date
-    forms only behind a separate switch, off by default. Tests on local
-    `/age-gate` pages, including "I am NOT 18" traps.
-12. **Userscripts on the TV.** Run the 30 popular userscripts of the
+11. **Userscripts on the TV.** Run the 30 popular userscripts of the
     compatibility list ([`userscript-compat.md`](userscript-compat.md)) on
     the Apple TV, not only in the simulator.
 
