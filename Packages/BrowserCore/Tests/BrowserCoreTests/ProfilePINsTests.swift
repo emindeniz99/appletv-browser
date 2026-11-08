@@ -103,6 +103,21 @@ import Testing
         #expect(PINBackoff.remaining(failures: 9, lastFailure: nil, now: last) == 0)
     }
 
+    @Test("A test launch's time scale shortens every wait alike, the cap included; the count is the same")
+    func scaledWaits() throws {
+        #expect(PINBackoff.wait(after: 4, scale: 0.25) == 0, "the free tries stay free")
+        #expect(PINBackoff.wait(after: 5, scale: 0.25) == 7.5)
+        #expect(PINBackoff.wait(after: 6, scale: 0.25) == 15)
+        #expect(PINBackoff.wait(after: 11, scale: 0.25) == 225, "15 minutes at 0.25")
+        let last = now
+        #expect(PINBackoff.remaining(failures: 5, lastFailure: last, now: last + 5, scale: 0.25) == 2.5)
+        var record = try #require(PINRecord.make(pin: "1234"))
+        for _ in 0..<4 { _ = record.check("0000", now: last, scale: 0.25) }
+        #expect(record.check("0000", now: last, scale: 0.25) == .wrong(wait: 7.5))
+        #expect(record.check("1234", now: last + 5, scale: 0.25) == .waiting(2.5), "the PIN is not looked at")
+        #expect(record.check("1234", now: last + 7.5, scale: 0.25) == .right)
+    }
+
     @Test("A clock that went back never makes the wait longer than the wait itself, negative or infinite")
     func clockGoingBackwards() {
         let future = now + 86_400 * 365

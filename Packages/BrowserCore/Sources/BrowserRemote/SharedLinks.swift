@@ -113,8 +113,13 @@ public struct ShareQueue: Sendable {
 
     public private(set) var requests: [Request] = []
     private var nextID = 1
+    /// What `answerTime` and `waitLimit` are multiplied by: 1, or a test launch's time scale
+    /// (`-WBTestTimeScale`, docs/testing.md).
+    public let scale: Double
 
-    public init() {}
+    public init(scale: Double = 1) {
+        self.scale = scale
+    }
 
     public var isEmpty: Bool { requests.isEmpty }
 
@@ -150,7 +155,9 @@ public struct ShareQueue: Sendable {
     /// appeared, a waiting one `waitLimit` after it arrived.
     public mutating func expired(at time: Double) -> [Request] {
         let (gone, kept) = requests.reduce(into: ([Request](), [Request]())) { result, request in
-            let due = request.shown.map { time - $0 >= Self.answerTime } ?? (time - request.arrived >= Self.waitLimit)
+            let due =
+                request.shown.map { time - $0 >= Self.answerTime * scale }
+                ?? (time - request.arrived >= Self.waitLimit * scale)
             if due { result.0.append(request) } else { result.1.append(request) }
         }
         requests = kept

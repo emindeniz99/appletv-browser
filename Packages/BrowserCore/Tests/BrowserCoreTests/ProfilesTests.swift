@@ -202,6 +202,15 @@ import Testing
         #expect(locks(true, .never, ask: true, wall: 3600, uptime: 60))
         #expect(!locks(true, .never, ask: false, wall: 3600, uptime: 60))
         #expect(!locks(false, .never, ask: true, wall: 3600, uptime: 60))
+        // A test launch's time scale shortens Lock After, never the gap that tells a sleep apart.
+        func scaled(_ after: LockAfter, ask: Bool = false, wall: TimeInterval, uptime: TimeInterval? = nil) -> Bool {
+            ProfileLock.locksOnReturn(
+                hasPIN: true, lockAfter: after, askAtLaunch: ask, awayWall: wall, awayUptime: uptime ?? wall,
+                scale: 0.25)
+        }
+        #expect(!scaled(.fiveMinutes, wall: 74.9) && scaled(.fiveMinutes, wall: 75), "5 minutes at 0.25")
+        #expect(!scaled(.never, ask: true, wall: 30, uptime: 10), "20 s of gap is no sleep, whatever the scale")
+        #expect(scaled(.never, ask: true, wall: 3600, uptime: 60))
     }
 
     @MainActor

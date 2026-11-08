@@ -64,19 +64,20 @@ public enum PINBackoff {
     public static let firstWait: TimeInterval = 30
     public static let longestWait: TimeInterval = 15 * 60
 
-    /// The wait after the `failures`-th wrong PIN in a row.
-    public static func wait(after failures: Int) -> TimeInterval {
+    /// The wait after the `failures`-th wrong PIN in a row. `scale` is 1, or a test launch's time
+    /// scale (`TestTimeScale`), which shortens every wait alike.
+    public static func wait(after failures: Int, scale: Double = 1) -> TimeInterval {
         guard failures >= freeTries else { return 0 }
         // 2^5 × 30 s is already past the cap; stopping there keeps a huge count from overflowing.
         let doublings = min(failures - freeTries, 6)
-        return min(longestWait, firstWait * Double(1 << doublings))
+        return min(longestWait, firstWait * Double(1 << doublings)) * scale
     }
 
     /// Seconds left before the pad takes digits again, 0 when it does. A last failure in the
     /// future (the clock went back) counts as now, so the wait is never longer than `wait`, and
     /// never negative or infinite.
-    public static func remaining(failures: Int, lastFailure: Date?, now: Date) -> TimeInterval {
-        let wait = wait(after: failures)
+    public static func remaining(failures: Int, lastFailure: Date?, now: Date, scale: Double = 1) -> TimeInterval {
+        let wait = wait(after: failures, scale: scale)
         guard wait > 0, let lastFailure, lastFailure.timeIntervalSinceReferenceDate.isFinite,
             now.timeIntervalSinceReferenceDate.isFinite
         else { return 0 }
@@ -133,9 +134,9 @@ public struct PINRecord: Codable, Equatable, Sendable {
         return PINVerifier.constantTimeEqual(derived, hash)
     }
 
-    /// Seconds left before a PIN may be tried, 0 when one may.
-    public func remaining(now: Date) -> TimeInterval {
-        PINBackoff.remaining(failures: failures, lastFailure: lastFailure, now: now)
+    /// Seconds left before a PIN may be tried, 0 when one may; `scale` as in `PINBackoff`.
+    public func remaining(now: Date, scale: Double = 1) -> TimeInterval {
+        PINBackoff.remaining(failures: failures, lastFailure: lastFailure, now: now, scale: scale)
     }
 
     /// Moves a last failure that lies in the future (the clock went back) to `now`, so the wait
@@ -149,9 +150,9 @@ public struct PINRecord: Codable, Equatable, Sendable {
 
     /// Checks `pin` and counts the result: during a wait nothing is checked or counted, a right
     /// PIN resets the count, a wrong one adds to it and may start a wait.
-    public mutating func check(_ pin: String, now: Date) -> PINOutcome {
+    public mutating func check(_ pin: String, now: Date, scale: Double = 1) -> PINOutcome {
         _ = clampFuture(now: now)
-        let waiting = remaining(now: now)
+        let waiting = remaining(now: now, scale: scale)
         if waiting > 0 { return .waiting(waiting) }
         if matches(pin) {
             failures = 0
@@ -160,7 +161,7 @@ public struct PINRecord: Codable, Equatable, Sendable {
         }
         failures = failures < Int.max ? failures + 1 : failures
         lastFailure = now
-        let wait = remaining(now: now)
+        let wait = remaining(now: now, scale: scale)
         return .wrong(wait: wait > 0 ? wait : nil)
     }
 

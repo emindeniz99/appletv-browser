@@ -103,7 +103,7 @@ final class PhoneRemote {
     /// Codes phones enrolled with during this run, so one scanned again is refused as used.
     @ObservationIgnored private var usedCodes: [RemotePairing] = []
     /// When the code changes on its own: every minute on screen, and after the screen closes.
-    @ObservationIgnored private var codeSchedule = CodeSchedule()
+    @ObservationIgnored private var codeSchedule = CodeSchedule(scale: TestMode.timeScale)
     /// Each paired phone's credential, by id; the test phone's too in a test launch.
     @ObservationIgnored private var credentials: [String: RemotePairing]
     /// A test launch's phone (`-WBPhoneRemoteSecret`): not stored, not listed.
@@ -162,6 +162,15 @@ final class PhoneRemote {
             return true
         }
         return BrowserSettings.shared.phoneRemote
+    }
+
+    /// A valid `-WBPhoneRemoteSecret`: this launch is a test launch (`TestMode.timeScale`).
+    static var hasTestSecret: Bool {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-WBPhoneRemoteSecret"), index + 1 < arguments.count,
+            let bytes = Base64URL.decode(arguments[index + 1])
+        else { return false }
+        return RemotePairing(secret: bytes) != nil
     }
 
     /// `-WBAgentAccess YES` with a valid `-WBPhoneRemoteSecret`: this launch is for a test agent.
@@ -291,7 +300,7 @@ final class PhoneRemote {
         switch codeSchedule.due(at: Self.uptime) {
         case .rotate:
             let fresh = RemotePairing.generate()
-            server?.rotateCode(to: fresh)
+            server?.rotateCode(to: fresh, grace: codeSchedule.grace)
             codeReplaced(by: fresh)
         case .expire:
             let fresh = RemotePairing.generate()
@@ -362,7 +371,8 @@ final class PhoneRemote {
             .remote,
             testPairing == nil
                 ? "Server starting"
-                : "Server starting with the test secret\(agentAccess ? " and agent access" : "")")
+                : "Server starting with the test secret\(agentAccess ? " and agent access" : "")"
+                    + (TestMode.timeScale == 1 ? "" : " at time scale \(TestMode.timeScale)"))
         let secure = Self.loaderURL.flatMap(LoaderOrigin.of).map { origin in
             RemoteServer.SecureOptions(origins: [origin]) {
                 RemoteCertificates.current { Diagnostics.log(.remote, $0) }
@@ -378,7 +388,8 @@ final class PhoneRemote {
             onEvent: { event in
                 DispatchQueue.main.async { MainActor.assumeIsolated { PhoneRemote.shared.handle(event) } }
             },
-            transferLifetime: transferLifetime)
+            transferLifetime: transferLifetime,
+            approvalTimeout: RemoteServer.approvalTimeout * TestMode.timeScale)
         self.server = server
         server.start()
         let timer = Timer(timeInterval: 0.5, repeats: true) { _ in
@@ -525,9 +536,14 @@ final class PhoneRemote {
         // A test launch can answer for the user: the end-to-end checks have no Siri Remote.
         if testPairing != nil, !autoAnswers.isEmpty {
             let allow = autoAnswers.removeFirst()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { answer(allow) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.autoAnswerDelay) { answer(allow) }
         }
     }
+
+    /// How long a test launch's auto-answer waits after its question opened: five seconds, long
+    /// enough for a check to see the question up and try to answer it from a phone, at the
+    /// launch's time scale (`TestMode.timeScale`).
+    private static var autoAnswerDelay: Double { 5 * TestMode.timeScale }
 
     /// `-WBPhoneRemoteAutoApprove allow,deny,…` in a test launch: the answers to give, in order,
     /// five seconds after each question (scripts/remote/e2e-secure.mts).
@@ -537,7 +553,7 @@ final class PhoneRemote {
     // MARK: Shared links
 
     /// Open on TV's links waiting for "Open a link from…?" (docs/design/open-on-tv.md).
-    @ObservationIgnored private var shares = ShareQueue()
+    @ObservationIgnored private var shares = ShareQueue(scale: TestMode.timeScale)
     /// The question on screen and the request it asks about.
     @ObservationIgnored private var sharePrompt: (id: Int, controller: UIViewController)?
 
@@ -587,7 +603,9 @@ final class PhoneRemote {
         // A test launch can answer for the user: the end-to-end checks have no Siri Remote.
         if testPairing != nil, !autoShareAnswers.isEmpty {
             let answer = autoShareAnswers.removeFirst()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.answerShare(id, answer) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.autoAnswerDelay) { [weak self] in
+                self?.answerShare(id, answer)
+            }
         }
     }
 

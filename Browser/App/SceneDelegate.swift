@@ -92,7 +92,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let locks =
             ProfileLock.locksOnReturn(
                 hasPIN: profile.hasPIN, lockAfter: Profiles.shared.lockAfter, askAtLaunch: Profiles.shared.askAtLaunch,
-                awayWall: awayWall, awayUptime: awayUptime)
+                awayWall: awayWall, awayUptime: awayUptime, scale: TestMode.timeScale)
             || (profile.hasPIN && TestMode.profileLockSeconds.map { awayWall >= $0 } == true)
         guard locks else { return }
         ProfileLockState.isLocked = true
