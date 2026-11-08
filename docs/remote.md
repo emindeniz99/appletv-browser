@@ -4,13 +4,19 @@ A phone's browser becomes a trackpad and keyboard for the TV, with no app
 to install. The phone scans a QR code, which opens a small page, the
 loader; the loader connects to the TV, asks it for the panel and runs it.
 Design chosen by the owner on 2026-11-07; the loader and the secure
-transport on 2026-11-08.
+transport on 2026-11-08, when the owner also saw the secure remote work
+between their Apple TV and iPhone. Each phone has its own credential since
+the same day, so Settings lists the paired phones and removes one at a
+time (protocol v2, below).
 
 Code: `Packages/BrowserCore/Sources/BrowserRemote` (server, protocol,
 encryption, the panel's files and the built loader in `Panel/`, the
 secure transport in `WebTransport/`, the certificate in
 `RemoteCertificate.swift` and `RemoteCertificates.swift`, what the phone
-may see of a screen in `RemoteScreen.swift`), the loader's source in
+may see of a screen in `RemoteScreen.swift`, the code's secret and the
+phones' credentials in `RemoteKeys.swift`), the list of paired phones in
+BrowserCore's `PairedPhones.swift` and Settings' `PairedPhoneRow.swift`,
+the loader's source in
 `Packages/BrowserCore/Loader/src` (built by `scripts/remote/loader.mts`
 into `Panel/loader.html` and the public copy in `Loader/site`), and
 `Browser/Remote/PhoneRemote.swift`
@@ -35,33 +41,35 @@ QUIC, with the TV's own certificate.
 
 ## Pairing
 
-1. The TV keeps a 32-byte random secret in the Keychain (this device only).
-   Forget Paired Phones (Settings, or the Phone Remote panel) replaces it.
+1. The TV keeps a 32-byte random secret for the code in the Keychain
+   (this device only). It only enrols a phone (step 5); it opens nothing
+   else.
 2. The QR code opens the loader (below) with everything in the fragment,
    which a browser never sends to a server, so none of it is in any
    request or log (`PairingLink`):
 
    | Field | Value |
    | --- | --- |
-   | `v` | `1`, the loader protocol |
+   | `v` | `2`, the loader protocol |
    | `a` | the TV's `.local` name (`<tv-name>.local`) once the TV has found one that resolves to its own address, else its IPv4 address |
    | `w` | the HTTP port |
    | `p` | the secure transport's UDP port (public loader only) |
    | `c` | the base64url SHA-256 of the TV's certificate in use and of the next one, comma-separated (public loader only) |
-   | `s` | the secret, base64url |
+   | `s` | the code's secret, base64url |
 
    Which loader it opens is This Network's choice: the TV's own copy,
-   `http://<host>:<port>/#v=1&a=…&w=…&s=…`, or the public copy,
-   `<public loader>#v=1&a=…&w=…&p=…&c=…&s=…`. Only the address without the
+   `http://<host>:<port>/#v=2&a=…&w=…&s=…`, or the public copy,
+   `<public loader>#v=2&a=…&w=…&p=…&c=…&s=…`. Only the address without the
    fragment is written under the code. The name survives a new address
    from the router, and the TV's own copy keeps its storage per origin, so
    a phone stays paired.
 3. The loader stores the pairing in its own origin's `localStorage`
-   (`tvremote.v1.pairings`, one entry per TV address and HTTP port) and
-   removes the fragment from the address bar, so a shared or bookmarked
-   address does not carry it. Opened without a fragment, it uses the
-   pairing it used last.
-4. From the secret both sides derive, with SHA-512 (`nacl.hash` in the
+   (`tvremote.v1.pairings`, one entry per TV address and HTTP port; the
+   key kept v1's name so pairings made before v2 still enrol) and removes
+   the fragment from the address bar, so a shared or bookmarked address
+   does not carry it. Opened without a fragment, it uses the pairing it
+   used last.
+4. From a secret both sides derive, with SHA-512 (`nacl.hash` in the
    TV's copy of the loader, `crypto.subtle` in the public one, CryptoKit
    on the TV):
    - the **key**: the first 32 bytes of SHA-512(`tvremote/v1/key` ‖ secret),
@@ -69,6 +77,45 @@ QUIC, with the TV's own certificate.
    - the **token**: base64url of the first 18 bytes of
      SHA-512(`tvremote/v1/token` ‖ secret), which opens the WebSocket and
      is the secure transport's first message.
+5. **Enrolment.** A session opened with the code's token may do one thing:
+   enrol. Its hello carries `"enrol": true`; the loader answers
+   `{"t":"enrol","name":"iPhone · Safari"}` (the kind of device and
+   browser, from the user agent); the TV makes the phone a 32-byte
+   credential of its own and answers `{"t":"enrolled","secret":<base64url>}`.
+   The loader keeps the credential in place of the code's secret, and the
+   session goes on as that phone (it asks for the panel). From then on the
+   phone connects with its credential, over either transport: the key and
+   token come from it the same way, so a credential made over one
+   transport works over the other. Until it enrols, a session gets no
+   panel and no state, and its commands are refused.
+6. A phone that scans the code again while it is enrolled keeps its
+   credential (so the TV lists it once) and holds the new code only until
+   the TV next accepts the credential; if the TV refuses the credential
+   (the phone was removed), the loader enrols once with that code.
+7. The TV keeps every credential in the Keychain (one item, by phone id)
+   and the list in `UserDefaults` (`remote.pairedPhones`, 2 KB of the
+   defaults budget, [`storage.md`](storage.md)): the name, when it was
+   paired and last seen, and the transport it last used. At most 8 phones;
+   a ninth enrolment ends with 4429 and the loader says to remove one on
+   the TV.
+
+### Paired phones
+
+Settings > Phone Remote lists the paired phones, newest first: the name,
+Connected (green) or when it was last seen, the transport it used last
+(Protected connection, or Home network) and when it was paired. Pressing a
+phone asks "Remove <name>?"; Remove revokes that phone only: its sessions
+close with 4401, its credential opens nothing, and the code is replaced,
+so a copy of the old code the removed phone kept cannot enrol it again.
+The other phones stay paired and connected. Forget All Phones (in
+Settings and on the Phone Remote screen) replaces the code and revokes
+every credential. A removed phone that was not connected learns it the
+next time it connects: the TV answers its credential with 4401, and the
+loader forgets the pairing and asks to scan the code.
+
+A phone that lost its storage, or whose `enrolled` answer never arrived,
+enrols again and is listed twice; remove the stale row. The name is not
+editable on the TV.
 
 ### The TV's `.local` name
 
@@ -125,9 +172,9 @@ decided yet (GitHub Pages of this repository is the likely place).
 
 ## The loader
 
-One page, `loader.html`, about 9.6 KB: inline JavaScript compiled from
+One page, `loader.html`, about 11 KB: inline JavaScript compiled from
 `Packages/BrowserCore/Loader/src/loader.ts` and an inline style, protocol
-v1. `mise run loader` builds it into the TV's copy
+v2. `mise run loader` builds it into the TV's copy
 (`BrowserRemote/Panel/loader.html`, served at `/`) and the public copy
 (`Packages/BrowserCore/Loader/site/index.html` with its service worker
 `sw.js`); the two are the same bytes. `mise run lint` fails when either
@@ -137,7 +184,7 @@ the loader reads the fields, path and messages the TV writes.
 It always runs the same steps:
 
 1. Read the pairing from the fragment (or storage), keep it, clear the
-   fragment.
+   fragment. It reads `v=1` codes too: their fields are the same.
 2. Connect. A page whose address is the TV's own (`a` and `w`) uses the
    TV's WebSocket with `nacl.js`, which it fetches from the TV and runs as
    a `blob:` script, and shows "Not protected against others on this
@@ -146,7 +193,8 @@ It always runs the same steps:
    `serverCertificateHashes` set to every hash it holds; without them it
    says the browser cannot connect securely and offers the TV's own page,
    marked as not protected.
-3. Ask the TV for the panel (`{"t":"bundle"}`) and run it: the panel's
+3. Enrol when the hello says so (Pairing, step 5).
+4. Ask the TV for the panel (`{"t":"bundle"}`) and run it: the panel's
    markup goes into the page, its CSS and script become `blob:` URLs. No
    `eval`, no inline handlers.
 
@@ -157,7 +205,28 @@ gets one object from the loader, `window.tvRemote`: `send(message)`,
 `status`, `close()` and `secure`. Messages that arrive before the panel
 listens are kept for it. The loader reconnects (jittered backoff, 0.5 s
 doubling to 10 s), drops the connection while the page is hidden, and
-forgets the pairing on 4401.
+forgets the pairing on 4401 (and on 4429, with its own message).
+
+### Protocol v2
+
+v2 (2026-11-08) changed one thing against v1: the code's secret only
+enrols, and each phone then connects with its own credential. The
+framing, the token and key derivation, the bundle, the commands and the
+state are v1's, and so are the endpoint path and the storage key. The
+version is in the fragment (`v=2`), the WebSocket's protocol name
+(`tvremote.v2`), the secure transport's `auth` (`"v":2`) and its hello.
+
+Why a version and not only an added message: a v1 loader treats the code's
+secret as a full pairing, so a TV that let it in would let in a phone that
+never got a credential and that Remove could not revoke. A v2 TV refuses
+v1 outright (401 on the WebSocket, 4401 on the secure transport), and a v1
+loader then asks to scan again, which opens the TV's current copy. In the
+other direction the change is safe: the v2 loader reads v1 codes and v1
+pairings stored on a phone, and enrols with their secret while the code is
+unchanged, so a phone paired before v2 does not scan again. No public copy
+of the v1 loader was ever published (the build names none), so only TV
+copies open on a phone ran v1. The loader grew by 1.3 KB (enrolment, the
+device name, the 4429 message).
 
 The loader's CSP, in a `<meta>` tag so the public host needs no headers:
 `default-src 'none'`, the inline script and style by SHA-256, `blob:` for
@@ -175,14 +244,15 @@ the host replaces it for the next visit. Only the page is cached.
 | Request | Answer |
 | --- | --- |
 | `GET /`, `/nacl.js` | The loader and the box it needs on the TV's copy: the same for everyone, no secrets in them. `Cache-Control: no-store`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and for the loader the CSP above. |
-| `GET /ws` with `Sec-WebSocket-Protocol: tvremote.v1, tvremote.token.<token>` | The WebSocket. The token travels as a protocol name because a browser cannot add other headers to a WebSocket, and a query string would put it in the address. |
+| `GET /ws` with `Sec-WebSocket-Protocol: tvremote.v2, tvremote.token.<token>` | The WebSocket. The token travels as a protocol name because a browser cannot add other headers to a WebSocket, and a query string would put it in the address. A token the TV knows (the code's or a phone's) opens it; any other gets the socket and a close with 4401 at once, no hello, and counts as a failed pairing, so a removed phone's loader forgets its credential instead of retrying. No token, two tokens or a v1 protocol: 401. |
 | anything else | 404, or 405 for any method but GET. |
 
 Every WebSocket message, both ways, is a binary frame: a fresh random
 24-byte nonce, then `nacl.secretbox` of a JSON object under the key.
 
 - The TV's first message is `{"t":"hello","ch":<16 random bytes>}`, a
-  challenge made for this connection.
+  challenge made for this connection, with `"enrol": true` when the token
+  was the code's.
 - Every phone message carries `ch` (that challenge) and `n`, a counter
   that must rise. A message recorded on another connection has the wrong
   challenge; one replayed on its own connection has a used counter. Both
@@ -210,12 +280,14 @@ CONNECT only if:
 
 The session's first bidirectional stream carries the messages: a 4-byte
 big-endian length, then a JSON object. The phone's first message is
-`{"t":"auth","v":1,"token":<token>}`, within 10 s. A wrong token counts as
-a failed pairing; the TV answers `{"t":"close","code":4401}`, ends the
-stream, and closes the session half a second later (WebKit drops unread
-stream bytes when a session closes), and the loader forgets the pairing.
-With the right token the TV answers `{"t":"hello","v":1,"certs":[in use,
-next]}` and the loader stores those hashes. After that the messages are
+`{"t":"auth","v":2,"token":<token>}`, within 10 s. A token the TV does not
+know, or a v1 `auth`, counts as a failed pairing; the TV answers
+`{"t":"close","code":4401}`, ends the stream, and closes the session half
+a second later (WebKit drops unread stream bytes when a session closes),
+and the loader forgets the pairing. A refused enrolment ends the same way
+with 4429. With a known token the TV answers
+`{"t":"hello","v":2,"certs":[in use, next]}`, with `"enrol": true` for the
+code's, and the loader stores those hashes. After that the messages are
 the commands and the state below, with no `ch` or `n`: TLS already ties
 them to this session. `{"t":"certs"}` announces a new next certificate.
 
@@ -230,6 +302,7 @@ Phone to TV (`t`), over either transport:
 
 | `t` | Fields | Does |
 | --- | --- | --- |
+| `enrol` | `name` (at most 40 characters kept; control characters become spaces) | only from a session opened with the code's secret: answered with `enrolled` and the phone's credential (Pairing, step 5) |
 | `bundle` | | the panel's three files, as `{"t":"bundle","v":1,"html","css","js"}` |
 | `m` | `dx`, `dy` (points, clamped to ±500) | moves the pointer, as a swipe on the Siri Remote does |
 | `s` | `dx`, `dy` | scrolls the page (times the Scroll Speed setting) |
@@ -413,11 +486,14 @@ screen as text and press a control by its accessibility identifier, over
 this channel. `scripts/remote/wb.mts` is the client
 ([`testing.md`](testing.md#reading-the-screen-as-text)).
 
-It is on only for a launch with both `-WBPhoneRemoteSecret <secret>` (a
-test secret for that launch, never stored) and `-WBAgentAccess YES`.
-Without the flag the server treats `ui`, `press` and `key` as unknown
-commands and logs "agent command without agent access"; the Keychain
-pairing, which every phone that scanned the code uses, never has it. The
+It is on only for a launch with both `-WBPhoneRemoteSecret <secret>` and
+`-WBAgentAccess YES`, and only for the session opened with that secret.
+`-WBPhoneRemoteSecret` makes the secret the credential of an unlisted test
+phone for that launch, never stored; such a launch reads and writes no
+stored pairing (its code is random, or `-WBPhoneRemoteCode <secret>`, and
+the phones it pairs are listed until it ends). Without the flag the server
+treats `ui`, `press` and `key` as unknown commands and logs "agent command
+without agent access"; a phone that scanned the code never has it. The
 "Phone remote connected" toast is skipped in this mode, because the client
 connects for every command.
 
@@ -534,15 +610,16 @@ otherwise.
 
 | Threat | Defence |
 | --- | --- |
-| Someone on the network without the secret | No token, no WebSocket (401) and no secure session (4401). Five failed pairings from an address, over either transport, lock it out until they refill (5 a minute). Without the key nothing they send opens. |
+| Someone on the network without the code or a credential | No known token, no session: a WebSocket that closes with 4401 before any message, or no secure session (4401). Five failed pairings from an address, over either transport, lock it out until they refill (5 a minute). Without the key nothing they send opens. |
 | A web page the user visits elsewhere (CSRF) | It cannot read the token. A WebSocket from its origin fails the Origin check (403), and so does a WebTransport session from any origin but the public loader's; `Sec-Fetch-Site: cross-site` or `same-site` is refused; no GET acts and nothing else is accepted, so links and forms do nothing. There is no CORS, so no other origin can read an answer. |
 | A man in the middle (Shared) | The phone pins the TV's certificate by hash: a wrong one fails the handshake, and the TV never sees a request (`e2e-secure.mts`). The certificate's hash is not a secret; the token still is. |
 | DNS rebinding (a site that points its name at the TV) | The Host header must be exactly one of the TV's own IPv4 addresses or its own `.local` names with the server's port (421 otherwise). Case and a final dot after the name are ignored; another `.local` name, a name that only ends with ours and a public name are refused. Accepting our own `.local` name keeps the protection: a page on the internet cannot make a phone send that Host to us, because it would have to answer for the name in mDNS on this LAN, which is the active LAN attacker already accepted below. |
 | Replay of recorded traffic | Per-connection challenge and rising counter (above). |
 | Eavesdropping on the Wi-Fi | Contents are encrypted and authenticated (secretbox on the WebSocket, TLS on the secure transport). Message sizes and timing are visible; the loader and the panel are the same for every TV anyway. |
 | Floods | 8 TCP connections, 4 WebSockets; 4 QUIC connections, 4 secure sessions; 30 requests per address (3 a second refill); 240 messages per phone (120 a second refill); 8 KB headers, 16 KB messages; 10 s to send a request or the token. |
-| A phone that should no longer have access | Forget Paired Phones makes a new secret and closes every socket with 4401; the panel then forgets its copy. |
-| A lost or shared phone | Same as above. The secret on the phone is in that origin's `localStorage`. |
+| A phone that should no longer have access | Remove it in Settings > Phone Remote: its credential is revoked, its sessions close with 4401, and the code is replaced, so a copy of the code it kept cannot enrol it again. The other phones stay paired. Forget All Phones revokes every credential and replaces the code. |
+| A lost or shared phone | Same as above. Its credential is in that origin's `localStorage`; the code's secret is not kept once the phone has enrolled. |
+| Someone who scanned the code (it was on screen) | They can enrol a phone until the code is replaced, and that phone is listed in Settings, where it can be removed. At most 8 phones are paired. |
 | A paired phone reading what is on screen | Since round 2 the pairing reads the labels of the controls on screens without the pointer (the screen list) and can press any of them, Settings' too, as the Siri Remote can. It never gets a field's value, a private tab's title, address or site, or, while a private tab is on screen, a control without an identifier (`RemoteScreen.listing`). History and bookmarks show when those panels are open. |
 | Agent requests (`ui`, `press`, `key`) from a paired phone | Refused: they need a launch with `-WBAgentAccess YES` and a test secret, which only a Mac that can launch the app on the TV (a paired Xcode device) can give. The next normal launch ends it. |
 | Someone who learns an agent launch's secret | They can read every label on screen, private tabs included, and press any control, settings too. The secret is made per launch by `wb.mts`, kept in a mode 0600 file outside the repo, never printed or logged; it travels to the TV as a launch argument over the paired device connection. |
@@ -565,8 +642,8 @@ Accepted for a home LAN (the Home choice), with what limits them:
   send it away, and then drive the browser like a paired phone. What
   limits it: the server runs only while Phone Remote is on and the app is
   in front, and the port is closed otherwise; pairing happens on demand,
-  when the user opens the code; Forget Paired Phones makes a new secret
-  and closes every socket, which ends access learned this way. Shared
+  when the user opens the code; removing the phone (or Forget All Phones)
+  revokes the credential, which ends access learned this way. Shared
   closes this gap.
 - **The TV's address moving to another device.** The loader keeps the
   secret in `localStorage` for its origin, `http://<tv-name>.local:47801`
@@ -574,8 +651,8 @@ Accepted for a home LAN (the Home choice), with what limits them:
   served on). A name follows the TV; an IP address does not. If the router later gives that address to
   another device that serves a page on the same port, a phone that opens
   the bookmarked or remembered panel address runs that device's page in
-  the same origin, and the page can read the stored secret. Forget Paired
-  Phones on the TV recovers: the old secret then opens nothing.
+  the same origin, and the page can read the stored credential. Removing
+  that phone on the TV recovers: the credential then opens nothing.
 
 ## Local network access
 

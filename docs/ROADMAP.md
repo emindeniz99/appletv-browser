@@ -397,14 +397,39 @@ the TV was off for every step.
     wrong secret, the TV's own copy over the WebSocket, offline); the new
     UI test for This Network and the menu and Settings UI tests pass; the
     Release build for tvOS builds.
+  - On the Apple TV: the owner saw the secure phone remote work between
+    their Apple TV and their iPhone on 2026-11-08.
   - Remains: host the public loader (GitHub Pages of this repository is
-    the likely place) and set `PHONE_REMOTE_LOADER_URL`; check on the
-    Apple TV and an iPhone (the session, the code with the camera, the
-    local network prompt for the QUIC listener); the panel rewrite in
+    the likely place) and set `PHONE_REMOTE_LOADER_URL`; the local
+    network prompt for the QUIC listener on a TV that never answered it;
+    the panel rewrite in
     React and TypeScript, built with Bun's bundler (`bun build`, one JS and
     one CSS file, no Vite or plugins; Vite or another bundler only if a
     plugin we need exists only there; owner, 2026-11-08), delivered as one
     bundle through the loader.
+- Paired phones, one at a time (branch `feat/remote-devices`, owner's
+  request of 2026-11-08: "list the devices; I don't want to forget all of
+  them at once"; [`remote.md`](remote.md#paired-phones), `e210fa0`):
+  - Loader protocol v2: the code's secret only enrols a phone, which gets
+    a credential of its own and connects with it from then on, over
+    either transport. v1 loaders are refused; v1 codes and pairings
+    stored on a phone still enrol. A token the TV does not know gets a
+    WebSocket closed with 4401, so a removed phone forgets its pairing.
+    At most 8 phones (4429 past that).
+  - Settings > Phone Remote lists the phones (the name the phone sends,
+    such as "iPhone · Safari", Connected or last seen, the transport, when
+    paired); Remove asks first and revokes that phone only, and replaces
+    the code; Forget All Phones revokes them all. Credentials in the
+    Keychain, the list in a 2 KB share of the defaults budget (the
+    settings room went from 16 to 14 KB).
+  - 116 BrowserRemote tests (839 in the package); the new UI test pairs
+    two phones, removes one and checks the TV still accepts the other;
+    `scripts/remote/e2e.mts` 60/60 and `e2e-secure.mts` 18/18 in the
+    simulator (enrolment over the WebSocket and WebTransport); the
+    Release build for tvOS builds. Not checked on the Apple TV, nor the
+    removal of a phone that uses the secure transport end to end (the
+    package tests cover the WebSocket; the secure session shares the
+    revoke path).
 
 - Polish (2026-11-07; details in [`engine.md`](engine.md#cookie-banners),
   privacy in [`privacy.md`](privacy.md)):

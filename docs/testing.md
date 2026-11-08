@@ -368,8 +368,9 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 
 | Flag | What it does |
 | --- | --- |
-| `-WBPhoneRemoteSecret <secret>` | pairs the phone remote with a test secret for this launch, and turns the remote on |
-| `-WBAgentAccess YES` | with that secret: agent access (`ui`, `press`, `key`), which reads every label on screen, private tabs included ([`remote.md`](remote.md#threat-model)) |
+| `-WBPhoneRemoteSecret <secret>` | turns the remote on for this launch with a test phone whose credential is that secret; the launch reads and writes no stored pairing |
+| `-WBPhoneRemoteCode <secret>` | with that secret: the code's secret for this launch (random otherwise), which enrols phones listed until the launch ends |
+| `-WBAgentAccess YES` | with that secret: agent access (`ui`, `press`, `key`) for the test phone, which reads every label on screen, private tabs included ([`remote.md`](remote.md#threat-model)) |
 | `-WBRemoteLoaderURL <address>` | the phone remote's public loader for this launch, in place of the build's: the Shared choice's code opens it, and the secure transport accepts sessions only from its origin |
 | `-WBTestPrivate YES` | outside pages open in private tabs; userscripts and `-WBPageProbe` run in private tabs |
 | `-WBPageProbe <expression>`, `-WBPageProbeDelay <seconds>` | evaluates the expression in each loaded page and logs the result |
@@ -592,7 +593,12 @@ through the start page's rows; a held Select on a page stepping pointer,
 Clicks Only and Scroll mode. For the menu: Down through its four rows and
 back Up to the address bar and the header, and the context slot showing
 Play Video on `/video` (which then opens the player), Send Enter with a
-field active (`/forms?focus=B`), and nothing on `/find`.
+field active (`/forms?focus=B`), and nothing on `/find`. For the phone
+remote: This Network, and `testRemoveOnePairedPhone`, which pairs two
+real phones over the WebSocket (`BrowserUITests/PhoneClient.swift`, with
+BrowserRemote's own sealing), removes one in Settings > Phone Remote, and
+checks that the other stays listed and accepted while the removed one's
+credential and the old code open nothing.
 
 Start the test server on port 8200, then run the class in your simulator
 (about 4 minutes; the scheme tests the Release build):
@@ -951,14 +957,18 @@ you click one).
 `scripts/remote/e2e.mts` (`mise run e2e`) acts as a phone against the running app over
 the WebSocket (the Home choice's transport). It
 launches the installed app with `-WBPhoneRemoteSecret <random secret>`,
-which turns the remote on with that secret for one launch (not stored),
+which turns the remote on with that secret for one launch (not stored), and
+`-WBPhoneRemoteCode <random secret>`, whose enrolment it checks too,
 then serves a test page from the Mac, opens it on the TV and checks the
 effects through the state the TV publishes: the page's title changes when
 the TV clicks a quadrant (with the click's `detail`), scrolls, or submits
 the field the phone filled. It also checks Now Playing on a 30-second clip
 that ffmpeg renders, and sends the requests an attacker would (wrong Host,
-a GET that acts, a POST, another origin, cross-site, wrong and missing
-token, a replay, a wrong key). Round 2's checks drive the Page tab (zoom,
+a GET that acts, a POST, another origin, cross-site, a missing token, a
+v1 loader's socket, a wrong token, which must get a socket closed with
+4401, a replay, a wrong key), and enrolment: the code's secret opens a
+socket told to enrol that gets no panel or state until it does, and the
+credential it gets then connects as that phone. Round 2's checks drive the Page tab (zoom,
 two of This Site's choices for the Mac's address, then Reset This Site to
 put them back), the buttons (Back twice on a tab's first page and on a new
 tab's start page must leave the tabs and the app alone; Menu, Select,
@@ -968,9 +978,9 @@ refuses agent requests, then relaunches with agent access, checks `ui`,
 `key` and `press` (Reading the screen as text), and uses them to open a
 private tab on a page with a random title that no state message may
 contain, over the page, the menu or the tab grid; then it closes that tab.
-55 checks; on 2026-11-08 they passed in the simulator, also after the
-loader replaced the panel's page (on 2026-11-07, with 53 checks, also on
-the Apple TV).
+60 checks; on 2026-11-08 they passed in the simulator with per-phone
+credentials (55 before them, also after the loader replaced the panel's
+page; on 2026-11-07, with 53 checks, also on the Apple TV).
 
 ```bash
 # simulator: install the build first
@@ -994,14 +1004,16 @@ Things that misled checks on 2026-11-07:
   by fixed moves must be large: the test field fills its quadrant.
 - Simulators share the Mac's loopback, and the remote has only ports
   47801 to 47803. A test app left running in another simulator holds one;
-  the script picks the port that accepts its own token and closes its
+  the script picks the port whose WebSocket says hello to its own token
+  (another app's answers an unknown token with 4401) and closes its
   simulator app at the end. `lsof -nP -iTCP:47801-47803 -sTCP:LISTEN`
   shows who holds them.
 - A TV whose display sleeps puts the app in the background, which stops
   the server; wake it (`mise run atv -- steps key:menu`) and relaunch.
 - The built-in browser pane of the Claude app cannot open LAN addresses;
-  `open "http://<tv-ip>:47801/#v=1&a=<tv-ip>&w=47801&s=…"` pairs the Mac's
-  default browser.
+  `open "http://<tv-ip>:47801/#v=2&a=<tv-ip>&w=47801&s=<code's secret>"`
+  pairs the Mac's default browser (it enrols, and is listed in Settings >
+  Phone Remote until removed).
 
 ### The loader and the secure transport
 
@@ -1017,20 +1029,24 @@ mise run e2e-secure -- --sim <sim-udid>
 
 It serves the public copy (`Packages/BrowserCore/Loader/site`) from
 `http://localhost:<port>`, which WebKit treats as a secure context as it
-would an HTTPS host, and launches the app with a test secret and
-`-WBRemoteLoaderURL` naming that page. The simulator's network is the
-Mac's, so the page reaches the app's UDP port on `127.0.0.1`. Its checks:
-the WebSocket's hello names the secure transport and two certificate
-hashes; the public copy opens WebTransport pinned to the hash, runs the
-panel, clears the fragment and keeps the pairing; a Menu press in the
-panel opens the TV's menu; a wrong hash gets no session and the TV sees no
-request; a copy on another origin and a wrong secret are refused, which
-the app's diagnostics log must say (the loader forgets a pairing the TV
-answered with 4401); the TV's own copy runs the same panel over the
-WebSocket and says it is not protected; and the public copy opens again
-from its service worker with its server gone. A second connection, the
-scripts' WebSocket client, watches the TV's state to see each press land.
-15 checks; on 2026-11-08 they passed in the simulator.
+would an HTTPS host, and launches the app with a test secret, a code's
+secret (`-WBPhoneRemoteCode`) and `-WBRemoteLoaderURL` naming that page.
+The simulator's network is the Mac's, so the page reaches the app's UDP
+port on `127.0.0.1`. Its checks: the WebSocket's hello names the secure
+transport and two certificate hashes; the public copy opens WebTransport
+pinned to the hash, enrols with the code (the TV logs the pairing over the
+secure transport) and keeps its own credential instead of the code's
+secret, runs the panel, clears the fragment and keeps the pairing; a Menu
+press in the panel opens the TV's menu; opened again, it connects with its
+credential and is not paired twice; a wrong hash gets no session and the
+TV sees no request; a copy on another origin and a wrong secret are
+refused, which the app's diagnostics log must say (the loader forgets a
+pairing the TV answered with 4401); the TV's own copy enrols over the
+WebSocket, runs the same panel and says it is not protected; and the
+public copy opens again from its service worker with its server gone. A
+second connection, the scripts' WebSocket client as the test phone,
+watches the TV's state to see each press land. 18 checks; on 2026-11-08
+they passed in the simulator.
 
 Two things the tester does that a phone does not need: it tells the page
 it is visible (a window nobody sees is hidden, and the loader does not
