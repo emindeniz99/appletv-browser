@@ -134,20 +134,40 @@ longer valid. Scan the code on the TV again." Both count as a failed
 pairing, so they share the lockout. Remove and Forget All Phones replace
 the code too.
 
-An unused code also has a lifetime (decided here):
+An unused code also has a lifetime (`CodeSchedule`, one named constant
+each):
 
 - It lives in memory only, so every launch starts with a new one. Builds
   before this one kept the code in the Keychain (item "pairing"); the app
   deletes that item at launch.
+- **On screen it rotates every minute** (`CodeSchedule.rotation`, owner,
+  2026-11-08: a photo of an idle screen must stop working). The minute
+  counts from when the code first appeared on the Phone Remote screen;
+  closing and reopening the screen does not restart it, and a code whose
+  minute ran out while the screen was closed is replaced as soon as the
+  screen opens again. A code an enrolment, Remove or Forget All made gets
+  a full minute. The QR code just changes: the screen shows no countdown
+  (owner, 2026-11-08).
+- **The code a rotation replaced still pairs one phone for 15 seconds**
+  (`CodeSchedule.rotationGrace`), for a camera that was reading it as it
+  changed (`RemoteKeys.graceCode`). A session opened with it in time may
+  still enrol; that uses it up (4410 for it from then on) and leaves the
+  code on screen as it is. After the grace it is an unknown token (4401,
+  "no longer valid"), and a session still open with it that has not
+  enrolled is closed with 4401 (the server checks every 2 s). So at most
+  two codes pair at any moment. Remove, Forget All and the expiry below
+  end a grace at once.
 - When the Phone Remote screen closes, the code stays valid for two more
-  minutes and is then replaced (`PhoneRemote.unusedCodeGrace`); opening the
+  minutes and is then replaced (`CodeSchedule.closedGrace`); opening the
   screen again in time keeps it. The grace is for a phone that scanned the
   code just before Done was pressed: its page may take a few seconds to
-  load and connect. A photo of the code is then of no use once the screen
-  has been closed for two minutes.
-- It does not change while it is on screen. Whoever can see the screen can
-  scan it anyway, and a code that changed on a timer could change while a
-  phone's camera is reading it. So no 10-minute replacement on screen.
+  load and connect. It does not rotate while the screen is closed, so a
+  code seen just before the screen closed stays valid up to two minutes,
+  longer than a minute on screen; shortening `closedGrace` would close
+  that gap.
+- The app checks the schedule with its state tick, twice a second while
+  the server runs (`PhoneRemote.checkCodeSchedule`), on the monotonic
+  uptime clock.
 
 The code is shown nowhere else (Settings has no QR code), so "on screen"
 means the Phone Remote screen.
@@ -660,7 +680,7 @@ otherwise.
 | Floods | 8 TCP connections, 4 WebSockets; 4 QUIC connections, 4 secure sessions; 30 requests per address (3 a second refill); 240 messages per phone (120 a second refill); 8 KB headers, 16 KB messages; 10 s to send a request or the token. |
 | A phone that should no longer have access | Remove it in Settings > Phone Remote: its credential is revoked, its sessions close with 4401, and the code is replaced, so a copy of the code it kept cannot enrol it again. The other phones stay paired. Forget All Phones revokes every credential and replaces the code. |
 | A lost or shared phone | Same as above. Its credential is in that origin's `localStorage`; the code's secret is not kept once the phone has enrolled. |
-| Someone who scanned or photographed the code (it was on screen) | The code enrols one phone, then a new one replaces it; a photo of a used code gets 4410. An unused code is replaced two minutes after the Phone Remote screen closes, and at every launch. A phone that did enrol is listed in Settings, where it can be removed. At most 8 phones are paired. |
+| Someone who scanned or photographed the code (it was on screen) | The code enrols one phone, then a new one replaces it; a photo of a used code gets 4410. On screen the code rotates every minute and the old one pairs for 15 s more, so a photo of an idle screen works for at most 75 s. An unused code is replaced two minutes after the Phone Remote screen closes, and at every launch. A phone that did enrol is listed in Settings, where it can be removed. At most 8 phones are paired. |
 | A paired phone reading what is on screen | Since round 2 the pairing reads the labels of the controls on screens without the pointer (the screen list) and can press any of them, Settings' too, as the Siri Remote can. It never gets a field's value, a private tab's title, address or site, or, while a private tab is on screen, a control without an identifier (`RemoteScreen.listing`). History and bookmarks show when those panels are open. |
 | Agent requests (`ui`, `press`, `key`) from a paired phone | Refused: they need a launch with `-WBAgentAccess YES` and a test secret, which only a Mac that can launch the app on the TV (a paired Xcode device) can give. The next normal launch ends it. |
 | Someone who learns an agent launch's secret | They can read every label on screen, private tabs included, and press any control, settings too. The secret is made per launch by `wb.mts`, kept in a mode 0600 file outside the repo, never printed or logged; it travels to the TV as a launch argument over the paired device connection. |

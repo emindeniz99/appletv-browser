@@ -217,7 +217,9 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     one: it says the TV forgot it, the other keeps working, and the next
     launch still lists only the other. The code is one-time: after the
     first phone pairs, the Phone Remote screen shows a new code at once,
-    and a photo of the old one reads "This code was already used".
+    and a photo of the old one reads "This code was already used". Left
+    alone, the code changes about every minute; a photo of it stops
+    working within 75 s.
     See [`remote.md`](remote.md#paired-phones) and
     [the one-time code](remote.md#the-one-time-code).
 
