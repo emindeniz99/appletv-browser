@@ -307,6 +307,42 @@ page; if it is the memory limit, the page needs blocking of whatever grows
 
 ## Fixed
 
+### A fresh install crashed at its first launch, and hid it (2026-11-08)
+
+Found by `ProfileTests` in the simulator after deleting the app, and by
+the block list agent on its fresh simulator: the first launch died with
+SIGSEGV on a WebKit work queue inside `removeDataStoreWithIdentifierImpl`.
+The profiles build removed the feasibility probe's identifier store from
+`AppDelegate`, before WebKit had made any data store. The flag that runs
+the removal once was set before it, so every later launch skipped it and
+nothing reported the first (the crash marker's line in the diagnostics log
+was the only trace). Fixed on `feat/profiles`: the probe's folders go with
+the old layout's at launch without WebKit; the identifier store goes only
+once a profile's store exists, only when `fetchAllDataStoreIdentifiers:`
+lists it, and the flag is set after WebKit answered. The class: a launch
+that runs only once must not be the only launch a test sees, so the profile
+UI tests run on a fresh install (testing.md, Profile tests).
+
+### The phone missed presses while the native player was full screen (2026-11-08)
+
+`PhoneScreen.start` attached its press watcher to `browser.view.window`,
+which is nil while the native player is presented full screen (the
+browser's view leaves its window, as the privacy cover found). A phone
+that connected then never had its screen list refreshed by a Siri Remote
+press. Fixed on `feat/profiles`: the watcher goes on the scene's window
+(`SceneDelegate.window`), which also stays the same across a profile
+switch. The concurrency lint now refuses `.view.window?.addGestureRecognizer`,
+`addSubview` and `insertSubview` (rule `view-window`).
+
+### Two test profiles opened as one (2026-11-08)
+
+`-WBProfile` named a profile it made "Test" and the id's first four
+digits, so `aaaaaaa1` and `aaaaaaa2` got the same name; the second was
+refused as a duplicate and the launch opened the last profile instead.
+`testProfilesKeepSiteDataApart` failed with the second profile reading the
+first one's data. The name now carries the whole id, and a refused profile
+is logged.
+
 ### The hosts group stayed pruned against lists that were off (2026-11-08)
 
 Found while making block list choices per profile, not on a page. The

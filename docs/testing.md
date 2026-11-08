@@ -608,6 +608,9 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBOpenURL <address>` | opens the address at launch (UI tests) |
 | `-WBScriptMediaPause YES` | pauses media with a script instead of WebKit's suspension |
 | `-WBScaleZoom YES` | page zoom with CSS `zoom` on the root instead of WebKit's view scale (the fallback; [`engine.md`](engine.md#page-zoom)) |
+| `-WBProfile <id>` | opens that profile at launch, without the picker or its PIN; a missing 8-hex-digit id is made as "Test <id>"; `default` and `guest` open those |
+| `-WBProfileLockSeconds <n>` | a profile with a PIN locks after the app was away `n` seconds, whatever Lock After says (UI tests) |
+| `-WBDefaultsLimitProbe YES` | measures whether tvOS counts the UserDefaults limit per suite: writes 2 x 300 KB, then 1 x 600 KB, to two throwaway suites only, holds off the fallback-tab cut meanwhile, deletes both suites, and logs a `storage` line starting `DEFAULTS PROBE` with the verdict ([`design/profiles.md`](design/profiles.md#as-built-2026-11-08)) |
 | `-WBBlocklistExpiry <seconds>` | overrides how old block lists may get before a refresh |
 | `-WBTestAdvancedRules <rule>` | adds a filter rule (uBO or AdGuard syntax, once per rule) to the advanced rules for this launch ([`engine.md`](engine.md#advanced-rules)) |
 
@@ -886,6 +889,42 @@ What the harness cannot do (simulator, 2026-11-07):
   times, each after the last one's result) until the surface has it again.
 - A Play/Pause right after a screen change was dropped now and then; the
   tests press once more only when the menu is not on screen at all.
+
+## Profile tests in the simulator
+
+`BrowserUITests/ProfileTests` opens profiles with `-WBProfile` and through
+the picker, and reads what a page found from the test server's
+`/profile-data` (a cookie, localStorage and IndexedDB named after the
+profile, reported to `/profile-data/last`):
+
+- `testProfilesKeepSiteDataApart`: two test profiles (`aaaaaaa1`,
+  `aaaaaaa2`) and the default one keep cookies, localStorage and IndexedDB
+  apart across a kill and relaunch.
+- `testPickerSwitchesProfiles`: the menu's avatar opens the picker, Menu
+  backs out, a card switches and the menu then shows that profile.
+- `testAddAndDeleteProfileInSettings`: Settings > Profiles adds one by name
+  and deletes it from Edit Profile after the confirmation.
+- `testPINLocksAndUnlocks`: a PIN set by typing it twice on the pad locks
+  the profile after the app was away (`-WBProfileLockSeconds 2`); a wrong
+  PIN says so, the right one brings the page back; the PIN is removed again.
+- `testGuestLeavesNothing`: Guest's tabs are private, Favorite is dimmed,
+  and nothing of one Guest session reaches the next or the default profile.
+
+Run them like the focus tests, with the server on port 8200 (or
+`TEST_RUNNER_WB_SERVER`):
+
+```bash
+xcodebuild test -project Browser.xcodeproj -scheme Browser \
+  -destination 'platform=tvOS Simulator,id=<sim-udid>' \
+  -only-testing:BrowserUITests/ProfileTests
+```
+
+Delete the app from the simulator first to cover a fresh install's first
+launch, which only that launch runs (`xcrun simctl uninstall <sim-udid>
+local.appletvbrowser`): the first launch of a fresh install once crashed in
+code that a flag then skipped on every later launch (BUGS.md). After a run,
+the diagnostics log in the app's container must name no profile: grep it
+for the test profiles' names (`Test aaaaaaa1`) and expect nothing.
 
 ## Menu buttons flashing white
 

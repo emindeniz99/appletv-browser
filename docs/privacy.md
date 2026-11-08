@@ -220,6 +220,35 @@ Clear Cookies & Website Data also resets the ephemeral sessions and deletes
 what older Webby builds left: the shared session's cookies and cache, its
 `HSTS.plist` host list, and Webby's `BrowserCache` folder.
 
+## Profiles and Guest
+
+Each profile's sign-ins, site storage, history, bookmarks, tabs, settings,
+per-site choices, block list choices, userscripts and extensions are its
+own ([`storage.md`](storage.md#profiles)): every profile's WebKit store has
+its own cookie file, since a store without one shares WebKit's default
+cookies with every other store (measured, research note). A UI test
+(`ProfileTests.testProfilesKeepSiteDataApart`) writes a cookie,
+localStorage and IndexedDB in one profile and checks that another profile
+and the default one see none of it, and that the first sees all of it after
+a kill and relaunch.
+
+- Switching profiles closes every tab, private ones included, drops the
+  private store and empties Recently Closed and `PrivateSession`: private
+  tabs never carry from one person to another.
+- The diagnostics log names a profile by its place in the list ("Switched
+  to profile 3", "Profile 2 locked after 1830 s away"), never by its name.
+- A profile with a PIN is covered in the app switcher whatever is on screen
+  (`PrivacyCover`), and its pages stay behind the picker until the right
+  PIN after Lock After.
+- **Guest** writes nothing: its settings are the app's defaults in memory,
+  its store is in memory, and every tab is private, with the non-persistent
+  data store private tabs use. It has no favourites, no history, no
+  userscripts or extensions of its own, and pairs no phone. Leaving Guest,
+  or the app ending, drops all of it; a launch never opens Guest again by
+  itself. `ProfileTests.testGuestLeavesNothing` checks that a site's data
+  from one Guest session is gone in the next and never reaches the default
+  profile.
+
 ## Profile PINs
 
 A PIN is a lock, not encryption (owner, 2026-11-08). It keeps one member
