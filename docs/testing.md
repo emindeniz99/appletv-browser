@@ -369,7 +369,7 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | Flag | What it does |
 | --- | --- |
 | `-WBPhoneRemoteSecret <secret>` | turns the remote on for this launch with a test phone whose credential is that secret; the launch reads and writes no stored pairing |
-| `-WBPhoneRemoteCode <secret>` | with that secret: the code's secret for this launch (random otherwise), which enrols phones listed until the launch ends |
+| `-WBPhoneRemoteCode <secret>` | with that secret: the first code's secret for this launch (random otherwise); it enrols one phone, listed until the launch ends, and is then replaced like any code |
 | `-WBAgentAccess YES` | with that secret: agent access (`ui`, `press`, `key`) for the test phone, which reads every label on screen, private tabs included ([`remote.md`](remote.md#threat-model)) |
 | `-WBRemoteLoaderURL <address>` | the phone remote's public loader for this launch, in place of the build's: the Shared choice's code opens it, and the secure transport accepts sessions only from its origin |
 | `-WBTestPrivate YES` | outside pages open in private tabs; userscripts and `-WBPageProbe` run in private tabs |
@@ -596,7 +596,10 @@ Play Video on `/video` (which then opens the player), Send Enter with a
 field active (`/forms?focus=B`), and nothing on `/find`. For the phone
 remote: This Network, and `testRemoveOnePairedPhone`, which pairs two
 real phones over the WebSocket (`BrowserUITests/PhoneClient.swift`, with
-BrowserRemote's own sealing), removes one in Settings > Phone Remote, and
+BrowserRemote's own sealing), each with the code it reads off the Phone
+Remote screen (a screenshot and a QR detector, `ScreenCode`): the code is
+one-time, so the second phone needs the new code the screen shows, and
+the old one is refused. Then it removes one in Settings > Phone Remote and
 checks that the other stays listed and accepted while the removed one's
 credential and the old code open nothing.
 
@@ -968,7 +971,8 @@ a GET that acts, a POST, another origin, cross-site, a missing token, a
 v1 loader's socket, a wrong token, which must get a socket closed with
 4401, a replay, a wrong key), and enrolment: the code's secret opens a
 socket told to enrol that gets no panel or state until it does, and the
-credential it gets then connects as that phone. Round 2's checks drive the Page tab (zoom,
+credential it gets then connects as that phone; the code it used is then
+refused with 4410. Round 2's checks drive the Page tab (zoom,
 two of This Site's choices for the Mac's address, then Reset This Site to
 put them back), the buttons (Back twice on a tab's first page and on a new
 tab's start page must leave the tabs and the app alone; Menu, Select,
@@ -978,9 +982,10 @@ refuses agent requests, then relaunches with agent access, checks `ui`,
 `key` and `press` (Reading the screen as text), and uses them to open a
 private tab on a page with a random title that no state message may
 contain, over the page, the menu or the tab grid; then it closes that tab.
-60 checks; on 2026-11-08 they passed in the simulator with per-phone
-credentials (55 before them, also after the loader replaced the panel's
-page; on 2026-11-07, with 53 checks, also on the Apple TV).
+61 checks; on 2026-11-08 they passed in the simulator with the one-time
+code (60 with per-phone credentials; 55 before them, also after the
+loader replaced the panel's page; on 2026-11-07, with 53 checks, also on
+the Apple TV).
 
 ```bash
 # simulator: install the build first
@@ -1030,7 +1035,8 @@ mise run e2e-secure -- --sim <sim-udid>
 It serves the public copy (`Packages/BrowserCore/Loader/site`) from
 `http://localhost:<port>`, which WebKit treats as a secure context as it
 would an HTTPS host, and launches the app with a test secret, a code's
-secret (`-WBPhoneRemoteCode`) and `-WBRemoteLoaderURL` naming that page.
+secret (`-WBPhoneRemoteCode`), agent access and `-WBRemoteLoaderURL`
+naming that page.
 The simulator's network is the Mac's, so the page reaches the app's UDP
 port on `127.0.0.1`. Its checks: the WebSocket's hello names the secure
 transport and two certificate hashes; the public copy opens WebTransport
@@ -1041,11 +1047,16 @@ press in the panel opens the TV's menu; opened again, it connects with its
 credential and is not paired twice; a wrong hash gets no session and the
 TV sees no request; a copy on another origin and a wrong secret are
 refused, which the app's diagnostics log must say (the loader forgets a
-pairing the TV answered with 4401); the TV's own copy enrols over the
-WebSocket, runs the same panel and says it is not protected; and the
+pairing the TV answered with 4401, and says a code it never paired with
+is no longer valid); a second page with the used code is told it was
+already used (4410); the Phone Remote screen shows a new code, which the
+script reads off a simulator screenshot (agent access opens the screen,
+`scripts/remote/qr-read.swift` decodes the QR code); the TV's own copy
+enrols over the WebSocket with that code, runs the same panel and says it
+is not protected; and the
 public copy opens again from its service worker with its server gone. A
 second connection, the scripts' WebSocket client as the test phone,
-watches the TV's state to see each press land. 18 checks; on 2026-11-08
+watches the TV's state to see each press land. 20 checks; on 2026-11-08
 they passed in the simulator.
 
 Two things the tester does that a phone does not need: it tells the page
