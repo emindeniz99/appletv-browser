@@ -2,53 +2,57 @@ import BrowserRemote
 import Foundation
 import Testing
 
-/// The phone's panel shows each string in the phone's language, English or Turkish, and falls
-/// back to the key itself ("readingGroup") when a language lacks it. Every key the panel uses
-/// must be in both tables, and the panel must hold no list of the reading sizes: the TV sends them.
+/// The phone's panel shows each string in the phone's language, English or Turkish
+/// (`PhonePanel/src/strings.ts`). The type checker holds the two tables to the same keys and every
+/// `t('key')` to a key that exists; what it cannot see is the keys that come from the TV: each of
+/// This Site's settings, the words among their values, and the notice codes. Those must be in the
+/// tables, or the phone shows "hideStickyBars" instead of "Hide Sticky Bars". And the panel must
+/// hold no list of the reading sizes: the TV sends them.
 @Suite struct PanelStringsTests {
-    private static let panel = URL(fileURLWithPath: #filePath)
+    private static let source = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .appending(path: "Sources/BrowserRemote/Panel")
+        .appending(path: "PhonePanel/src")
 
     private static func read(_ name: String) throws -> String {
-        try String(contentsOf: panel.appending(path: name), encoding: .utf8)
+        try String(contentsOf: source.appending(path: name), encoding: .utf8)
     }
 
-    /// The keys of one language's table in app.js.
-    private static func table(_ language: String, in script: String) throws -> Set<String> {
-        let start = try #require(script.range(of: "\n    \(language): {"))
-        let rest = script[start.upperBound...]
-        let end = try #require(rest.range(of: "\n    }"))
-        let body = String(rest[..<end.lowerBound])
-        let key = try Regex(#"(?:^|,|\{)\s*'?([A-Za-z][\w-]*)'?\s*:\s*['"]"#)
-        return Set(body.matches(of: key).compactMap { $0.output[1].substring.map(String.init) })
+    /// The keys of one table in strings.ts (`const en = {` … `};`).
+    private static func table(_ opening: String, in text: String) throws -> Set<String> {
+        let start = try #require(text.range(of: "\n\(opening)"))
+        let rest = text[start.upperBound...]
+        let end = try #require(rest.range(of: "\n};"))
+        let key = try Regex(#"\n\s+'?([A-Za-z][\w-]*)'?\s*:"#)
+        return Set(
+            String(rest[..<end.lowerBound]).matches(of: key).compactMap { $0.output[1].substring.map(String.init) })
     }
 
-    private static func strings(_ pattern: String, in text: String) throws -> Set<String> {
-        let regex = try Regex(pattern)
-        return Set(text.matches(of: regex).compactMap { $0.output[1].substring.map(String.init) })
-    }
-
-    @Test("English and Turkish have the same keys, and every key the panel uses is in them")
+    @Test("English and Turkish have the same keys, and each setting and word value the TV sends is in them")
     func everyKeyInBothLanguages() throws {
-        let script = try Self.read("app.js")
-        let english = try Self.table("en", in: script)
-        let turkish = try Self.table("tr", in: script)
-        #expect(english.count > 50, "the tables were not found in app.js")
-        #expect(english.subtracting(turkish).isEmpty, "only in English: \(english.subtracting(turkish).sorted())")
-        #expect(turkish.subtracting(english).isEmpty, "only in Turkish: \(turkish.subtracting(english).sorted())")
+        let strings = try Self.read("strings.ts")
+        let english = try Self.table("const en = {", in: strings)
+        let turkish = try Self.table("const tr: Record<Key, string> = {", in: strings)
+        #expect(english.count > 100, "the tables were not found in strings.ts")
+        #expect(english == turkish, "only in one: \(english.symmetricDifference(turkish).sorted())")
 
-        var used = try Self.strings(#"data-t(?:-placeholder)?="([^"]+)""#, in: try Self.read("panel.html"))
-        used.formUnion(try Self.strings(#"\bt\('([^']+)'\)"#, in: script))
-        // The section headings of the Page tab (`GROUPS`).
-        used.formUnion(try Self.strings(#"'([a-z]+Group)'"#, in: script))
-        // Each setting's name, and every value that is a word (numbers are drawn as sizes).
+        var fromTheTV = Set<String>()
         for setting in SiteSetting.allCases {
-            used.insert(setting.rawValue)
-            used.formUnion(setting.choices.filter { Int($0) == nil })
+            fromTheTV.insert(setting.rawValue)
+            fromTheTV.formUnion(setting.choices.filter { Int($0) == nil })
         }
-        let missing = used.subtracting(english).sorted()
-        #expect(missing.isEmpty, "used but in neither table: \(missing)")
+        let missing = fromTheTV.subtracting(english).sorted()
+        #expect(missing.isEmpty, "sent by the TV but in neither table: \(missing)")
+    }
+
+    @Test("Every notice code the TV can send has a sentence")
+    func everyNotice() throws {
+        let english = try Self.table("const en = {", in: try Self.read("strings.ts"))
+        let codes: Set = [
+            "no-prompt", "tab-gone", "favorite-gone", "no-media", "busy", "no-page", "no-site", "dimmed",
+            "screen-changed", "disabled", "not-pressed", "nothing-focused", "clear-unsupported", "cleared",
+            "reset", "home-set",
+        ]
+        #expect(codes.subtracting(english).isEmpty, "\(codes.subtracting(english).sorted())")
     }
 
     @Test("The panel holds no list of the numbers the TV owns, so it cannot offer one the TV rejects")
@@ -56,8 +60,8 @@ import Testing
         for setting in SiteSetting.allCases where setting.isNumeric {
             #expect(setting.choices.isEmpty)
         }
-        let script = try Self.read("app.js")
-        #expect(!script.contains("textSize: ["))
-        #expect(!script.contains("minimumFontSize: ["))
+        let sheets = try Self.read("Sheets.tsx")
+        #expect(sheets.contains("const CHOICES"), "the list of choices moved; this test no longer looks at it")
+        #expect(!sheets.contains("textSize: [") && !sheets.contains("minimumFontSize: ["))
     }
 }

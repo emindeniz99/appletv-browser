@@ -46,9 +46,13 @@ public enum RemoteCommand: Sendable, Equatable {
     case agent(AgentRequest)
 
     /// The Siri Remote's buttons, as the phone has them. Menu is Play/Pause, which opens the
-    /// browser's menu; Home is the start page, not the TV's Home Screen.
+    /// browser's menu; Home is the start page, not the TV's Home Screen. Tab History is the
+    /// phone's held Back: the menu's Tab History for the tab on screen. Menu Hold is the held
+    /// Play/Pause: the menu, with the media playing on under it.
     public enum Button: String, Sendable, CaseIterable {
         case back, menu, home, select
+        case tabHistory = "history"
+        case menuHold = "menuhold"
     }
 
     public enum Zoom: String, Sendable, CaseIterable {

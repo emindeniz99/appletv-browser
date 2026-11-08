@@ -76,20 +76,19 @@ const STRINGS: Record<string, Record<string, string>> = {
     expired: 'This code is no longer valid. Scan the code on the TV again.',
     noSecure: "This browser can't open a protected connection to the TV.",
     openLocal: "Open the TV's own page (not protected) and type the code shown on the TV",
-    notProtected: 'Not protected against others on this network.',
-    codeLabel: 'Or type the code shown under it on the TV:',
+    codeLabel: 'Or type the code shown under it on the TV',
+    codeHelp: 'Seven letters and digits. The TV asks you to allow this phone.',
     codeButton: 'Pair',
     codeInvalid: 'Type the 7 characters shown under the QR code on the TV.',
     codeWrong: 'That code is not right or no longer valid. Check the code on the TV.',
     codeNeedsTV: "To type a code instead, open this page once from the TV's QR code, or use the TV's own page.",
+    waiting: 'Waiting for the TV',
     approve: 'Check that the TV shows %s, then choose Allow on the TV.',
     denied: 'The TV did not allow this phone.',
-    homeButton: 'Add to Home Screen',
     homeSteps: 'Share → Add to Home Screen',
-    homeNewTab: 'or open it in a new tab',
-    nameLabel: 'Name this phone',
-    nameSave: 'Save',
-    nameSkip: 'Not now',
+    homeOnly: 'This tab only carries the one-time pass for the Home Screen copy. It pairs nothing here.',
+    homeNetwork: "TV's own page · not protected",
+    secureNetwork: 'Protected connection',
   },
   tr: {
     connecting: 'TV’ye bağlanıyor…',
@@ -103,20 +102,19 @@ const STRINGS: Record<string, Record<string, string>> = {
     expired: 'Bu kod artık geçerli değil. TV’deki kodu yeniden okutun.',
     noSecure: 'Bu tarayıcı TV’ye korumalı bir bağlantı açamıyor.',
     openLocal: 'TV’nin kendi sayfasını açın (korumasız) ve TV’de gösterilen kodu yazın',
-    notProtected: 'Bu ağdaki başkalarına karşı korumalı değil.',
-    codeLabel: 'Ya da TV’de onun altında gösterilen kodu yazın:',
+    codeLabel: 'Ya da TV’de onun altında gösterilen kodu yazın',
+    codeHelp: 'Yedi harf ve rakam. TV bu telefona izin vermenizi ister.',
     codeButton: 'Eşleştir',
     codeInvalid: 'TV’de QR kodun altında gösterilen 7 karakteri yazın.',
     codeWrong: 'Bu kod doğru değil ya da artık geçerli değil. TV’deki kodu kontrol edin.',
     codeNeedsTV: 'Kod yazmak için bu sayfayı bir kez TV’deki QR koddan açın ya da TV’nin kendi sayfasını kullanın.',
+    waiting: 'TV bekleniyor',
     approve: 'TV’nin %s gösterdiğini kontrol edin, sonra TV’de İzin Ver’i seçin.',
     denied: 'TV bu telefona izin vermedi.',
-    homeButton: 'Ana Ekrana Ekle',
     homeSteps: 'Paylaş → Ana Ekrana Ekle',
-    homeNewTab: 'ya da yeni sekmede açın',
-    nameLabel: 'Bu telefona bir ad verin',
-    nameSave: 'Kaydet',
-    nameSkip: 'Şimdi değil',
+    homeOnly: 'Bu sekme yalnızca Ana Ekran kopyası için tek kullanımlık geçişi taşır. Burada hiçbir şeyi eşleştirmez.',
+    homeNetwork: 'TV’nin kendi sayfası · korumasız',
+    secureNetwork: 'Korumalı bağlantı',
   },
 };
 const lang = (navigator.language || 'en').toLowerCase().startsWith('tr') ? 'tr' : 'en';
@@ -241,31 +239,52 @@ function readPairing(): Pairing | 'transfer' | null {
 }
 
 // ---- Screens before the panel -------------------------------------------------------------------
+// The same look as the panel (loader.css holds its tokens): a picture of the TV, a title, a line,
+// and for a refusal the reason in a red banner. The panel replaces all of it once it runs.
 
-function show(title: string | null, text: string, link?: { href: string; label: string }): void {
-  const boot = $('boot');
+type Tone = 'plain' | 'error';
+
+/** An element with a class and text (always textContent). */
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+/** A drawn TV, with a QR code on it when the step is to scan one. */
+function tvArt(qr: boolean): HTMLElement {
+  const art = el('div', 'tv-art');
+  art.setAttribute('aria-hidden', 'true');
+  if (qr) art.append(el('span', 'qr'));
+  return art;
+}
+
+function show(title: string | null, text: string, link?: { href: string; label: string }, tone: Tone = 'plain'): void {
+  let boot = $('boot');
   if (!boot) {
     document.body.textContent = '';
-    const fresh = document.createElement('main');
-    fresh.id = 'boot';
-    document.body.append(fresh);
-    return show(title, text, link);
+    boot = el('main', '');
+    boot.id = 'boot';
+    document.body.append(boot);
   }
   boot.textContent = '';
-  if (title) {
-    const h = document.createElement('h1');
-    h.textContent = title;
-    boot.append(h);
+  const hero = el('div', 'hero');
+  hero.append(tvArt(title === t('unpairedTitle')));
+  if (title) hero.append(el('h1', '', title));
+  if (tone === 'error') {
+    const banner = el('p', 'banner error', text);
+    banner.setAttribute('role', 'alert');
+    hero.append(banner);
+  } else {
+    hero.append(el('p', title ? 'muted' : 'lead', text));
   }
-  const p = document.createElement('p');
-  p.textContent = text;
-  boot.append(p);
   if (link) {
-    const a = document.createElement('a');
+    const a = el('a', 'btn wide', link.label);
     a.href = link.href;
-    a.textContent = link.label;
-    boot.append(a);
+    hero.append(a);
   }
+  boot.append(hero);
 }
 
 // ---- Transports ---------------------------------------------------------------------------------
@@ -414,6 +433,11 @@ function secureLink(pairing: Pairing, on: LinkEvents): Link {
 class Transport {
   status: Status = 'connecting';
   readonly secure: boolean;
+  /** For the panel: this phone's proposed name, whether it paired in this page load, whether it
+   *  runs from the Home Screen. */
+  phone = { name: '', justPaired: false, standalone: false };
+  /** For the panel: the Home Screen transfer address, kept fresh; null from the Home Screen. */
+  home: HomeOffer | null = null;
   onstatus: ((status: Status) => void) | null = null;
   private handler: ((message: Message) => void) | null = null;
   private waiting: Message[] = [];
@@ -517,20 +541,16 @@ function run(bundle: Message, transport: Transport): void {
   ran = true;
   document.body.textContent = '';
   document.body.insertAdjacentHTML('afterbegin', bundle.html);
-  if (!transport.secure) {
-    const note = document.createElement('div');
-    note.id = 'unprotected';
-    note.textContent = t('notProtected');
-    document.body.prepend(note);
-  }
   document.documentElement.dataset.transport = transport.secure ? 'secure' : 'local';
   const style = document.createElement('link');
   style.rel = 'stylesheet';
   style.href = URL.createObjectURL(new Blob([bundle.css], { type: 'text/css' }));
   document.head.append(style);
+  // The panel draws "Not protected" (from `secure`), "Name this phone" (once, right after pairing)
+  // and Add to Home Screen above itself, with what the loader knows of this phone.
+  transport.phone = { name: deviceName(), justPaired, standalone: standalone() };
+  transport.home = offerHomeScreen(transport);
   (window as unknown as { tvRemote: Transport }).tvRemote = transport;
-  offerHomeScreen(transport);
-  if (justPaired) askName(transport);
   const script = document.createElement('script');
   script.src = URL.createObjectURL(new Blob([bundle.js], { type: 'text/javascript' }));
   document.body.append(script);
@@ -551,6 +571,16 @@ async function loadNacl(): Promise<Nacl> {
   return (window as unknown as { nacl: Nacl }).nacl;
 }
 
+/** A typed code waits for Allow on the TV: the number both screens show, big. */
+function showPending(match: string): void {
+  show(null, t('approve').replace('%s', match));
+  const hero = document.querySelector('#boot .hero');
+  if (!hero) return;
+  hero.querySelector('.tv-art')?.remove();
+  const number = el('div', 'match', match);
+  hero.prepend(el('span', 'small muted', t('waiting')), number);
+}
+
 /** The pairing token, as the TV derives it: SHA-512 of the label and the secret. */
 async function tokenOf(p: Pairing): Promise<string> {
   const secret = fromBase64url(p.secret) ?? new Uint8Array();
@@ -559,37 +589,10 @@ async function tokenOf(p: Pairing): Promise<string> {
 }
 
 // ---- Name this phone ----------------------------------------------------------------------------
-// Once, right after pairing: a name for the TV's list, prefilled with "iPhone · Safari". Optional;
-// the TV can rename it too.
+// Once, right after pairing, the panel asks for a name for the TV's list, prefilled with
+// deviceName() ("iPhone · Safari"), and sends it itself (`{"t":"name"}`).
 
 let justPaired = false;
-
-function askName(transport: Transport): void {
-  const bar = document.createElement('form');
-  bar.id = 'name';
-  const label = document.createElement('label');
-  label.textContent = t('nameLabel');
-  const input = document.createElement('input');
-  input.value = deviceName();
-  input.maxLength = 40;
-  input.autocomplete = 'off';
-  const save = document.createElement('button');
-  save.type = 'submit';
-  save.textContent = t('nameSave');
-  const skip = document.createElement('button');
-  skip.type = 'button';
-  skip.textContent = t('nameSkip');
-  skip.addEventListener('click', () => bar.remove());
-  bar.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const name = input.value.trim();
-    if (name) transport.send({ t: 'name', name });
-    bar.remove();
-  });
-  label.append(input);
-  bar.append(label, save, skip);
-  document.body.prepend(bar);
-}
 
 // ---- Add to Home Screen -------------------------------------------------------------------------
 // The Home Screen copy keeps its own storage, and iOS starts it at the address it was added from:
@@ -604,45 +607,27 @@ function askName(transport: Transport): void {
 
 let transferFor: ((m: Message) => void) | null = null;
 
-function offerHomeScreen(transport: Transport): void {
-  if (standalone() || !paired) return;
-  const bar = document.createElement('div');
-  bar.id = 'home';
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.textContent = t('homeButton');
-  button.disabled = true;
-  // Another way to the same address, kept while it is unsure whether iOS's share sheet offers
-  // Add to Home Screen for a shared address rather than the page on screen.
-  const tab = document.createElement('a');
-  tab.target = '_blank';
-  tab.rel = 'noopener';
-  tab.textContent = t('homeNewTab');
-  tab.hidden = true;
-  let address = '';
+/** What the panel's Add to Home Screen uses: an address it can share or open within the tap. */
+interface HomeOffer {
+  address: string;
+  onchange: (() => void) | null;
+}
+
+function offerHomeScreen(transport: Transport): HomeOffer | null {
+  if (standalone() || !paired) return null;
+  const offer: HomeOffer = { address: '', onchange: null };
   const refresh = () => {
     transferFor = (m) => {
       if (typeof m.secret !== 'string' || fromBase64url(m.secret)?.length !== 32) return;
-      address = transferAddress(paired!, m.secret);
-      tab.href = address;
-      button.disabled = false;
-      tab.hidden = typeof navigator.share !== 'function';
+      offer.address = transferAddress(paired!, m.secret);
+      offer.onchange?.();
       setTimeout(refresh, Math.max(30, (Number(m.ttl) || 600) - 30) * 1000);
     };
     // Not connected now (the page was hidden): ask again shortly.
     if (!transport.send({ t: 'transfer' })) setTimeout(refresh, 5000);
   };
-  button.addEventListener('click', () => {
-    if (!address) return;
-    if (typeof navigator.share === 'function') {
-      navigator.share({ url: address }).catch(() => {});
-    } else {
-      window.open(address, '_blank', 'noopener');
-    }
-  });
-  bar.append(button, tab);
-  document.body.prepend(bar);
   refresh();
+  return offer;
 }
 
 /** This page's address with the transfer secret, the TV's address and, for the public page, its
@@ -677,33 +662,40 @@ async function sha512(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
   return (await naclOnce()).hash(bytes);
 }
 
-/** "Not paired", with `message`, and the field for the code shown under the QR code. */
-async function showUnpaired(message?: string): Promise<void> {
-  show(t('unpairedTitle'), message ?? t('unpairedText'));
+/** "Not paired", with the reason when the TV refused this page (`error`), and the field for the
+ *  code shown under the QR code. */
+async function showUnpaired(error?: string): Promise<void> {
+  show(t('unpairedTitle'), t('unpairedText'));
+  const hero = document.querySelector('#boot .hero');
+  if (error && hero) {
+    const banner = el('p', 'banner error', error);
+    banner.setAttribute('role', 'alert');
+    hero.querySelector('h1')?.after(banner);
+  }
   const tv = await knownTV();
   const boot = $('boot');
   if (!boot) return;
   if (!tv) {
-    const note = document.createElement('p');
-    note.textContent = t('codeNeedsTV');
-    boot.append(note);
+    boot.append(el('p', 'card small muted', t('codeNeedsTV')));
     return;
   }
-  const form = document.createElement('form');
-  const label = document.createElement('label');
-  label.textContent = t('codeLabel');
-  const input = document.createElement('input');
+  const form = el('form', 'card');
+  const label = el('label', '', t('codeLabel'));
+  label.htmlFor = 'code';
+  const input = el('input', 'field code');
   input.id = 'code';
   input.autocomplete = 'off';
   input.setAttribute('autocapitalize', 'characters');
+  input.setAttribute('autocorrect', 'off');
+  input.setAttribute('aria-describedby', 'codeHelp');
   input.spellcheck = false;
   input.maxLength = 12;
   input.placeholder = 'K7Q-4MZ8';
-  const button = document.createElement('button');
+  const help = el('span', 'tiny muted', t('codeHelp'));
+  help.id = 'codeHelp';
+  const button = el('button', 'btn primary', t('codeButton'));
   button.type = 'submit';
-  button.textContent = t('codeButton');
-  label.append(input);
-  form.append(label, button);
+  form.append(label, input, help, button);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const code = input.value.toUpperCase().replace(/[\s-]/g, '');
@@ -715,6 +707,7 @@ async function showUnpaired(message?: string): Promise<void> {
     }).catch(() => show(null, t('offline')));
   });
   boot.append(form);
+  boot.append(el('p', 'tiny muted centered', tv.port && tv.certs.length && isSecureContext ? t('secureNetwork') : t('homeNetwork')));
 }
 
 // ---- Start --------------------------------------------------------------------------------------
@@ -746,7 +739,7 @@ async function connectTo(pairing: Pairing): Promise<void> {
   };
   const control = (m: Message): boolean => {
     if (m.t === 'pending') {
-      show(null, t('approve').replace('%s', String(m.match ?? '')));
+      showPending(String(m.match ?? ''));
       return true;
     }
     if (m.t === 'transfer') {
@@ -800,7 +793,7 @@ async function connectTo(pairing: Pairing): Promise<void> {
   // No secure connection from this browser: offer the TV's own page, with no secret in the link (a
   // link can be shared). There the phone pairs anew with the typed code, which the TV approves.
   if (!isSecureContext || typeof WebTransport !== 'function' || !pairing.port || !pairing.certs.length) {
-    return show(null, t('noSecure'), { href: `http://${pairing.host}:${pairing.web}/`, label: t('openLocal') });
+    return show(null, t('noSecure'), { href: `http://${pairing.host}:${pairing.web}/`, label: t('openLocal') }, 'error');
   }
   transport = new Transport((on) => secureLink(pairing, on), true, opened, control, refused);
   transport.connect();
@@ -811,7 +804,7 @@ async function start(): Promise<void> {
   // browsers have no service workers.
   if (isSecureContext && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   const pairing = readPairing();
-  if (pairing === 'transfer') return show(null, t('homeSteps'));
+  if (pairing === 'transfer') return show(t('homeSteps'), t('homeOnly'));
   if (!pairing) return showUnpaired();
   return connectTo(pairing);
 }

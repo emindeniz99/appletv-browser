@@ -24,4 +24,17 @@ public enum PrivateTabs {
         let after = tabs[tabs.index(after: index)...].first { !$0.isPrivate }
         return (ids, (before ?? after)?.id)
     }
+
+    /// What would tell the phone remote about a private tab, for its screen list to leave out
+    /// (`RemoteScreen.listing`): the title, address, host, shown host and site of its page, and of
+    /// every page in its history, which Tab History lists with the browser's own rows. A tab still
+    /// on the start page has no page to hide ("Start Page" would hide the start page's own labels).
+    public static func revealingTexts(title: String, url: URL?, history: NavigationTree) -> [String] {
+        guard let url else { return [] }
+        let pages = [(title, url)] + history.nodes.map { ($0.title, $0.url) }
+        return pages.flatMap { title, url in
+            [title, url.absoluteString, url.host(), URLResolver.displayHost(url), BlockingOffSites.site(of: url)]
+                .compactMap { $0 }
+        }
+    }
 }

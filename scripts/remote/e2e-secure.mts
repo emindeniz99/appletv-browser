@@ -261,10 +261,12 @@ async function pressMenu(page: Page, transport: string) {
       entry?.enrolled === true && !!entry.secret && entry.secret !== b64url(code) && !entry.code);
     check('the TV paired it over the secure transport', await logged(mark, 'Phone paired over the secure transport'),
       since(mark).join(' | '));
-    const shown = await page.until("/^(Connected|On the TV)/.test(document.getElementById('status').textContent)", 5000);
+    const shown = await page.until("(document.getElementById('status') || {dataset: {}}).dataset.conn === 'open'", 5000);
     check('the panel shows that it is connected', shown !== null,
-      await page.run("return document.getElementById('status').textContent;"));
+      await page.run("return (document.getElementById('status') || {}).textContent || 'no status pill';"));
     check('the panel is not marked unprotected', (await page.run("return !document.getElementById('unprotected');")) === true);
+    check('right after pairing, the panel asks once for a name for this phone',
+      (await page.until("document.getElementById('name')", 3000)) !== null);
     await pressMenu(page, 'secure transport');
     // Opened again: the credential connects, and the TV does not pair the phone a second time.
     const again = tvLog().length;
@@ -273,6 +275,8 @@ async function pressMenu(page: Page, transport: string) {
     const reopened = await page.until(`${isOpen} && document.documentElement.dataset.transport === 'secure'`);
     check('opened again, it connects with its own credential and is not paired twice',
       reopened !== null && !since(again).some((line) => line.includes('Phone paired')), since(again).join(' | '));
+    await page.until("document.getElementById('status')", 3000);
+    check('opened again, it does not ask for a name again', (await page.run("return !document.getElementById('name');")) === true);
   }
   page.close();
 }
@@ -346,8 +350,14 @@ async function pressMenu(page: Page, transport: string) {
     //     transfer secret from the TV) for its button to share or open in a new tab; its own address
     //     never changes. In a tab that address only says what to do; the Home Screen copy (its own
     //     storage, here a new WKWebView that reports itself standalone) pairs with it.
-    const ready = await page.until("document.querySelector('#home a') && document.querySelector('#home a').href.includes('x=')", 5000);
-    const homeURL = String(await page.run("return document.querySelector('#home a').href;"));
+    // The panel's Add to Home Screen chip opens a sheet whose link carries the address. The chip
+    // waits while the panel asks for this phone's name, so that is answered Not now first.
+    await page.until("document.getElementById('name')", 3000);
+    await page.run("const skip = document.querySelector('#name button[type=button]'); if (skip) skip.click(); return true;");
+    await page.until("document.querySelector('#home button')", 5000);
+    await page.run("document.querySelector('#home button').click(); return true;");
+    const ready = await page.until("document.getElementById('homeLink') && document.getElementById('homeLink').href.includes('x=')", 5000);
+    const homeURL = String(await page.run("return (document.getElementById('homeLink') || {}).href || '';"));
     check('Add to Home Screen gets a transfer address ready, and this tab\'s address stays as it was',
       ready !== null && (await page.run('return location.hash;')) === '', homeURL.replace(/x=[^&]+/, 'x=…'));
     check('the transfer address holds no credential, only the transfer secret',

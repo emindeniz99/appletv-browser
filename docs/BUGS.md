@@ -182,15 +182,6 @@ that pause is not attributed to the switch.) The next test is the one the
 audit left: a bare tvOS app with only an `AVPlayerViewController`,
 installed on the same TV, to learn whether any app of ours gets a card.
 
-### "Not protected" banner sits under the status bar (2026-11-08)
-
-On the owner's iPhone (Safari, iOS 27.2), the yellow "Not protected"
-banner at the top of the phone remote's page runs under the status bar;
-the iOS simulator did not show it. The owner chose to leave it for the
-React rewrite of the page (ROADMAP, phone remote), which lays the page
-out again; recheck it there on the iPhone, with `viewport-fit=cover` and
-`env(safe-area-inset-top)` in mind.
-
 ### The film site's source A stays at 00:00 in the page on the TV (2026-11-08)
 
 On the Apple TV (private tab, build `9f8e6b0`), a click on source A's
@@ -345,6 +336,40 @@ that a normal tab's page and player are not covered. App switcher
 screenshots in the simulator: black over the private tab's player, the
 video over a normal tab's. Not yet checked on the TV; the menu and
 Picture in Picture cases are checked by the unit test only.
+
+### "Not protected" banner sat under the status bar (2026-11-08)
+
+On the owner's iPhone (Safari, iOS 27.2), the yellow "Not protected"
+banner at the top of the phone remote's page ran under the status bar;
+the iOS simulator did not show it. The loader put it as a bare `div` at
+the top of the body, and nothing in the page used the safe areas, though
+the viewport asked for `viewport-fit=cover`. The owner chose to leave it
+for the React rewrite of the page.
+
+Fixed by the React panel (`abf8991`): the banner is part of the panel's
+column, which pads itself with `env(safe-area-inset-*)`, and the
+loader's own screens do the same. In Safari on the iOS 27.2 simulator
+(iPhone 17) the banner sits below the status bar in light and dark. Not
+checked on the owner's iPhone yet, which is where the bug showed; it
+stays to be confirmed there.
+
+### Tab History showed a private tab's earlier pages to the phone (2026-11-08)
+
+Found while adding the phone's held Back, which opens Tab History. Over a
+private tab the phone's screen list keeps only the browser's own controls,
+those with an accessibility identifier, and Tab History's rows have one
+(`tabHistory.page`). The texts the list hides named only each private
+tab's current page: its title, address, host and site. A row for an
+earlier page on another host (a search before the result, say) reached a
+paired phone with its title and full address. It could be reached before
+the phone command too, by opening Tab History with the Siri Remote while
+a phone was connected.
+
+Fixed in `a7faa1d`: `PrivateTabs.revealingTexts` adds every page of the
+tab's navigation tree, and `PhoneScreen.privateTexts` uses it. The test
+`PrivateHistoryTests` reproduced it first: with the old texts the earlier
+search page's row was listed; with the fix only Close is. Not checked on
+the TV.
 
 ### Menu buttons flashed white as focus moved (2026-11-08)
 

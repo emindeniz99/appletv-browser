@@ -18,10 +18,12 @@ phones' credentials in `RemoteKeys.swift`), the list of paired phones in
 BrowserCore's `PairedPhones.swift` and Settings' `PairedPhoneRow.swift`,
 the loader's source in
 `Packages/BrowserCore/Loader/src` (built by `scripts/remote/loader.mts`
-into `Panel/loader.html` and the public copy in `Loader/site`), and
+into `Panel/loader.html` and the public copy in `Loader/site`), the
+panel's in `Packages/BrowserCore/PhonePanel` (React, built by the same
+script into `Panel/app.js` and `app.css`; [The panel](#the-panel)), and
 `Browser/Remote/PhoneRemote.swift`
 (turning commands into the browser's own pointer, click and scroll calls);
-`PhonePage.swift` for the Page tab, `PhoneScreen.swift` for the screen list
+`PhonePage.swift` for This Site on the phone, `PhoneScreen.swift` for the screen list
 and the remote's buttons on screens without the pointer, and
 `AgentInspector.swift` for agent access (below), which the screen list
 reads the screen with.
@@ -115,7 +117,7 @@ can be told apart (owner, 2026-11-08). Each row shows:
 - Connected (green), or when it was last seen, the transport it used last
   (Protected connection, or Home network), and when it was paired.
 
-Right after pairing, the phone's page asks once, above the panel, "Name
+Right after pairing, the panel asks once, at its top, "Name
 this phone", prefilled with "iPhone · Safari" and the like; Save sends it
 (`{"t":"name","name"}`, only from a paired phone), Not now keeps the
 prefilled name. On the TV, pressing a row offers Rename and Remove. Rename
@@ -271,7 +273,8 @@ works).
 ### Add to Home Screen
 
 A paired page that is not running from the Home Screen shows a small "Add
-to Home Screen" button above the panel. iOS gives a Home Screen copy its
+to Home Screen" chip at the top of the panel (and the same entry in This
+phone); it opens a sheet with the steps. iOS gives a Home Screen copy its
 own storage, apart from Safari's, so the copy must pair on its own, and
 iOS starts it at the address it was added from: with no web app manifest
 (the loader has none, and a test keeps it that way) there is no other
@@ -290,6 +293,8 @@ asks for one as soon as the panel runs and again when it runs out, so the
 button can act within the tap (sharing and opening a window need the
 tap's user activation, which a round trip to the TV could lose).
 
+- The loader keeps the transfer address and hands it to the panel
+  (`tvRemote.home`); the sheet's button acts on it within the tap.
 - On the public HTTPS page the button calls `navigator.share({ url:
   <transfer address> })`. Whether iOS's share sheet then offers Add to Home
   Screen for a shared address, and not only for the page on screen, is
@@ -340,7 +345,7 @@ here, and the TV is the check: the panel shows the host under the code, and
 `curl http://<tv-name>.local:47801/` must answer 200. When no candidate
 resolves, the code keeps the IP address.
 
-Idea, not built (the panel is due a rewrite): remember the last address and
+Idea, not built: remember the last address and
 the name, try the name first, then the address, then ask to scan again.
 
 ## This Network
@@ -372,9 +377,12 @@ decided yet (GitHub Pages of this repository is the likely place).
 
 ## The loader
 
-One page, `loader.html`, about 17 KB: inline JavaScript compiled from
+One page, `loader.html`, about 20 KB: inline JavaScript compiled from
 `Packages/BrowserCore/Loader/src/loader.ts` and an inline style, protocol
-v2. `mise run loader` builds it into the TV's copy
+v2. It draws the screens before the panel (connecting, Not paired with the
+typed code, the number to check, the refusals) in the panel's look, light
+and dark, inside the safe areas. `mise run loader` builds it, and the
+panel ([The panel](#the-panel)), into the TV's copy
 (`BrowserRemote/Panel/loader.html`, served at `/`) and the public copy
 (`Packages/BrowserCore/Loader/site/index.html` with its service worker
 `sw.js`); the two are the same bytes. `mise run lint` fails when either
@@ -402,7 +410,10 @@ The panel (`Panel/panel.html`, `app.js`, `app.css`) reaches the phone only
 inside a paired session; the TV serves none of the three over HTTP. It
 gets one object from the loader, `window.tvRemote`: `send(message)`,
 `onmessage`, `onstatus` (`connecting`, `open`, `offline`, `forgotten`),
-`status`, `close()` and `secure`. Messages that arrive before the panel
+`status`, `close()`, `secure`, `phone` (the name the loader proposes,
+whether it paired in this page load, whether it runs from the Home
+Screen) and `home` (the Add to Home Screen transfer address, kept fresh,
+with an `onchange` the panel sets; null on the Home Screen copy). Messages that arrive before the panel
 listens are kept for it. The loader reconnects (jittered backoff, 0.5 s
 doubling to 10 s), drops the connection while the page is hidden, and
 forgets the pairing on 4401, and on 4403, 4410 and 4429, each with its own
@@ -444,6 +455,78 @@ that TV and adds `frame-ancestors 'none'` (`LoaderPage`).
 The public copy registers `sw.js` on a secure origin: after the first
 visit the loader opens from the cache with no internet, and the copy on
 the host replaces it for the next visit. Only the page is cached.
+
+## The panel
+
+React 19 and TypeScript in `Packages/BrowserCore/PhonePanel` (owner,
+2026-11-08: ROADMAP, the phone remote in React). The layout mixes the
+three directions of the
+[mockup](design/2026-11-08-phone-remote-mockup.html):
+
+- **Top:** a status pill with the page's title and site (B's page line;
+  "Private tab" over one, "Start Page" without a page), the connection's
+  state when it is not open, and aA at its right for This Site (a sheet).
+  A tap on the pill opens This phone: Home or Shared and what each
+  protects against, the status, pointer speed, Rename and Add to Home
+  Screen. Under it, the yellow "Not protected" banner on the TV's own page
+  (a tap opens This phone), "Name this phone" once after pairing, and the
+  Add to Home Screen chip.
+- **Bottom:** a mode bar, Pointer, Scroll, Type, Tabs and Media (C's
+  frame); each mode fills the screen. A red dot marks Type while the TV
+  asks for text and Media while something plays, and a new prompt
+  switches to Type.
+- **Pointer:** the trackpad (one finger moves, a tap clicks, a second tap
+  within 300 ms double-clicks, two fingers scroll; no scroll strip), or
+  the TV's screen list while a screen without the pointer is up, above
+  A's round Back, Menu, Home and Select.
+- **Scroll:** a one-finger scroll surface, Page Up and Page Down (one
+  scroll command of 500 points each, the most one carries; the protocol
+  has no page step), and Zoom Out, the zoom level, Zoom In and Fit to
+  Width.
+- **Type:** the TV's prompt when it asks (a password field for a secure
+  one; Fill and Fill and Go), an address or search with Open and Open in
+  New Tab, and the favorites.
+- **Tabs:** the TV's normal tabs (select, close), New Tab and Tab History.
+- **Media:** Now Playing: the seek bar, back and forward 10 s, and
+  play/pause (held: the menu with the media playing).
+
+React Aria Components gives the sheets and alerts (focus kept inside,
+Escape and a tap outside close), the pickers and switches of This Site,
+the text fields and the mode bar (a tab list). Icons are Lucide's. The
+glass is plain CSS (`backdrop-filter: blur() saturate()`, never `url()`,
+which Safari does not draw), light and dark with the system, solid under
+Reduce Transparency, and the page lays itself out inside the safe areas
+(`viewport-fit=cover`, `env(safe-area-inset-*)`). Text follows the
+iPhone's text size. A small store around `window.tvRemote`
+(`src/store.ts`) holds the connection's status, the TV's last state and
+when it came (the playhead moves on from it), the last notice and the
+Home Screen address; components read it with `useSyncExternalStore`.
+Every string is in English and Turkish (`src/strings.ts`, the app's
+terms); the phone's language picks one.
+
+**Build.** `mise run loader` installs the panel's packages from
+`PhonePanel/bun.lock` (`--frozen-lockfile`) and builds `src/main.tsx`
+into `Panel/app.js` and `src/panel.css` into `Panel/app.css` with
+`Bun.build` (minified, one IIFE, `process.env.NODE_ENV` set to
+`production`: without it Bun bundles React's development build, about
+200 KB more; the build fails if it finds that build). `Panel/panel.html`
+is `<div id="root">`. `lint:loader` fails when the built files differ
+from a fresh build, `lint:ts` type-checks the panel with `bun check`, and
+`PanelStringsTests` checks that every setting, word value and notice code
+the TV sends has a string. Sizes on 2026-11-08: app.js 475 KB (148 KB
+gzipped), app.css 17 KB, against 27 KB and 5 KB for the panel before;
+the TV sends them once per page load.
+
+**Dependencies** (`PhonePanel/package.json`, exact versions;
+`PhonePanel/bunfig.toml` refuses a release younger than seven days and
+runs no install scripts): react and react-dom 19.3.1,
+react-aria-components 1.22.1, lucide-react 1.66.0, and the types
+@types/react and @types/react-dom 19.3.0. With their dependencies, 20
+packages. Read before they came in (2026-11-08): no install scripts, no
+network, `eval` or storage access in any of them; react, react-dom and
+lucide-react carry npm provenance pointing at their release tags, and
+react-aria-components' published sourcemaps match its release tag file
+for file. Licences in [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
 
 ## Protocol
 
@@ -521,7 +604,7 @@ Phone to TV (`t`), over either transport:
 | `tab` | `op`: `select`, `close` with `id`; `new` | tab list actions, normal tabs only |
 | `fav` | `id` | opens a favorite in the tab on screen |
 | `media` | `op`: `toggle`, `skip` with `by`, `seek` with `to` | the native player, or else the page's main video |
-| `btn` | `b`: `back`, `menu`, `home`, `select` | the Siri Remote's buttons (below) |
+| `btn` | `b`: `back`, `menu`, `home`, `select`, `history`, `menuhold` | the Siri Remote's buttons, held Back and held Play/Pause (below) |
 | `zoom` | `op`: `out`, `in`, `reset` | Zoom Out, Zoom In and the zoom level of the menu's PAGE row |
 | `site` | `key` and `value` (a choice, or null for Default) | one of This Site's choices for the page's site (below) |
 | `site` | `op`: `fit`, `clear`, `reset`, `home` | Fit to Width, Clear Site Data, Reset This Site (the panel asks first for these two), Set as Home Page |
@@ -536,7 +619,7 @@ tvOS's remote text session (see `testing.md`, Typing from the iPhone
 keyboard).
 
 TV to phone: `state` (the page on screen, the normal tabs, favorites, an
-open prompt, Now Playing, `site` for the Page tab, `screen` for the screen
+open prompt, Now Playing, `site` for This Site, `screen` for the screen
 list), and `notice` with a code when a command could not run (`no-prompt`,
 `tab-gone`, `favorite-gone`, `no-media`, `busy`, `no-page`, `no-site`,
 `dimmed`, `screen-changed`, `disabled`, `not-pressed`, `nothing-focused`,
@@ -556,9 +639,10 @@ second (a pause, a seek, a new rate); the panel moves it on in between.
 The loader reconnects with a jittered backoff from 0.5 s to 10 s; the TV
 closes a socket or session that has been silent for 45 s.
 
-## The Page tab
+## This Site on the phone
 
-The panel's Page tab shows the page on screen: its site, Zoom Out, the zoom
+The sheet the status pill's aA opens (the Page tab before the React
+panel) shows the page on screen: its site, Zoom Out, the zoom
 level (a tap resets it to 100%) and Zoom In, Fit to Width, Set as Home
 Page (as Settings > Set Current Page as Home Page; dimmed over a private
 tab), This Site's
@@ -587,7 +671,9 @@ phone gets no site name, and no value for a choice it cannot change.
 
 ## The remote's buttons
 
-Back, Menu, Home and Select sit above the trackpad and the screen list.
+Back, Menu, Home and Select sit under the trackpad and the screen list;
+holding Back opens Tab History, and holding Media's play/pause opens the
+menu with the media playing.
 
 - **Back** over a page does what the Siri Remote's does up to the tab's
   first page: stops Hide an Element, puts an enlarged video back, leaves
@@ -599,8 +685,22 @@ Back, Menu, Home and Select sit above the trackpad and the screen list.
   pushed page (Settings' lists), a panel through its own dismiss (This
   Site still reloads the page for a change that needs it), else the screen
   on top. Over the native player it closes the player.
+- **Held Back** (`history`) opens Tab History for the tab on screen, as
+  the menu's Tab History does; it closes the menu or a panel first, and
+  over the native player answers `busy`. On a new tab or the start page,
+  where the menu dims Tab History, it answers `no-page`. The TV then shows
+  Tab History and the phone lists its rows (The screen list); the phone
+  gets no history of its own.
 - **Menu** is Play/Pause: it opens the menu over the page or the start
-  page, and closes the menu again.
+  page, and closes the menu again. Like a tap of the remote's Play/Pause,
+  the menu suspends the page's video while it covers it. It does not close
+  This Site or Settings (the remote's Menu does); Back does.
+- **Held Play/Pause** (`menuhold`, Media's play/pause held) opens the menu
+  with the page's media playing on under it, as the remote's held
+  Play/Pause does over playing media: media that plays audio or keeps the
+  screen awake (`isMediaPlaying`); a silent clip is still suspended. With
+  nothing playing it is Menu. It closes the menu too, and over the native
+  player answers `busy`.
 - **Home** loads the home page, or shows the start page, as the menu's
   Home does; it closes the menu or a panel first.
 - **Select** over a page is the remote's Select (a click at the pointer, or
@@ -619,7 +719,7 @@ presses an alert's cancel action, or calls the dismiss each
 ## The screen list
 
 On a screen without the pointer (the menu, the start page, a panel, the tab
-grid, the search screen, an alert) the Remote tab shows the screen's
+grid, the search screen, an alert) Pointer mode shows the screen's
 controls instead of the trackpad, and a tap presses one (option A, owner,
 2026-11-07). The TV reads the screen the way agent access does
 (`AgentInspector.capture`) and sends `screen`: an `id` and sections, each
@@ -649,7 +749,9 @@ and tested there:
 - only what a press can act on, and headers;
 - never a field's value: a field is listed by its label, or as "Text
   field";
-- never a private tab's title, address, host or site, on any screen: an
+- never a private tab's title, address, host or site, on any screen, nor
+  those of any page in its history (Tab History's rows are the browser's
+  own controls, so they would otherwise be listed over a private tab): an
   element whose label or value contains one is left out (the tab grid and
   the menu's thumbnails show private tabs while a normal tab is on screen);
   a title of one or two characters hides only a label that is exactly it;
@@ -681,7 +783,7 @@ Risk: the start is private API (UIKit's accessibility bundle's principal
 class, then `_accessibilityStartServer`, reached by selector). A tvOS that
 drops or renames it logs "Accessibility runtime not available", and the
 phone's list comes back empty on SwiftUI screens; the trackpad, the
-buttons over a page and the Page tab keep working, and nothing else in the
+buttons over a page and This Site keep working, and nothing else in the
 app depends on it. App Review would see the selectors; the app is not on
 the App Store.
 
