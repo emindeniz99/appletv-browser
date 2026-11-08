@@ -91,9 +91,17 @@ final class PageMediaCenter {
         NotificationCenter.default.addObserver(
             forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
         ) { note in
-            let type = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt)
+            let info = note.userInfo ?? [:]
+            let type = (info[AVAudioSessionInterruptionTypeKey] as? UInt)
                 .flatMap(AVAudioSession.InterruptionType.init(rawValue:))
-            Diagnostics.log(.video, "Audio session interrupted: \(type == .ended ? "ended" : "began")")
+            // Why, for the Now Playing trial (BUGS.md): an interruption began as the page started
+            // playing on the TV, and an interrupted app is not the now playing app.
+            let reason = (info[AVAudioSessionInterruptionReasonKey] as? UInt).map { "reason \($0)" } ?? "no reason"
+            let suspended = (info[AVAudioSessionInterruptionWasSuspendedKey] as? Bool) == true ? ", was suspended" : ""
+            let other = AVAudioSession.sharedInstance().isOtherAudioPlaying ? ", other audio playing" : ""
+            Diagnostics.log(
+                .video,
+                "Audio session interrupted: \(type == .ended ? "ended" : "began") (\(reason)\(suspended)\(other))")
         }
     }
 

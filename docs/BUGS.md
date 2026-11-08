@@ -111,6 +111,35 @@ player the active one, `playbackState = Playing`. Suggested TV order: all
 three switches (`-WBAppNowPlaying YES -WBExclusiveAudio YES
 -WBNowPlayingSession YES`), then without the exclusive session.
 
+On the TV with all three (coordinator, 2026-11-08, private tab,
+`/audio?autoplay=1`): still no card. The log at that moment:
+`Page media playing`, `Audio session interrupted: began`, `App Now
+Playing: published, playing`, `App Now Playing: session active`, and no
+`ended`. The interruption is of the app's own session, in the second the
+page starts: with `-WBExclusiveAudio` the app's non-mixable session and
+the one WebKit's GPU process plays under compete, and the app's loses. An
+interrupted session is not playing, and Apple's rule wants the now
+playing app's session active and not mixable; a mixable one, the other
+way out, is not eligible at all. That looks like a dead end for any
+publisher in the app's own process while WebKit plays the sound in
+another: the eligible session is WebKit's, and WebKit hides its player
+while the page is visible and active (above). Private tabs are not left
+out by the app (its trial publishes "Private Tab"); WebKit does publish
+an empty title and no parent application for a private tab's
+non-persistent store, which would leave its own player with nothing to
+show either way.
+
+Parked (2026-11-08). The interruption line now logs its reason
+(`AVAudioSessionInterruptionReasonKey`), whether the app was suspended
+and whether other audio plays, for the next look. The switches stay off.
+Next steps if this is picked up again: try a normal tab with all three
+switches (the TV run used a private tab), and read the reason the new log
+line gives; then check whether WebKit's
+`_allowPrivacySensitiveOperationsInNonPersistentDataStores` and a
+`WKWebView` kept out of the "visible and active" state while Control
+Center is up change WebKit's own player, rather than publishing a second
+one.
+
 ### The film site's source A stays at 00:00 in the page on the TV (2026-11-08)
 
 On the Apple TV (private tab, build `9f8e6b0`), a click on source A's
