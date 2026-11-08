@@ -230,9 +230,13 @@ remote input against every screen, with the free slots.
   with no dead zone. On the Apple TV, a pyatv swipe of 100 units in 1 s moved
   the pointer 118 points (the old curve gives about 360), and 250 units in
   0.3 s moved it about 1,000 points.
-- **Arrow buttons** (`PointerKeys`, after TV Bro). The clickpad's edges and a
-  keyboard's arrows move the pointer while Settings > Arrow Buttons is Move
-  Pointer (the default): 18 points at once, and held past 0.25 s a glide from
+- **Arrow buttons** (`PointerKeys`, after TV Bro; `ArrowPress`). With
+  Touch Surface > Move Pointer (the default) the thumb already moves the
+  pointer, so the clickpad's edges and a keyboard's arrows scroll instead
+  (owner, 2026-11-08): each press jumps what scrolls under the pointer, a
+  panel first, then the page, the same jump as Scroll mode's (`jumpScroll`).
+  With Clicks Only they are the only way to move the pointer and move it
+  while Settings > Arrow Buttons is Move Pointer (the default): 18 points at once, and held past 0.25 s a glide from
   320 points per second, gaining 1,500 per second, up to 1,500. A held arrow
   crosses a 1920-point screen in about 1.9 s; Cursor Speed scales it. Every
   new press starts over from a step. A keyboard's two arrows together glide

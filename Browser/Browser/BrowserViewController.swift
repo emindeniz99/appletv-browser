@@ -184,6 +184,8 @@ final class BrowserViewController: UIViewController {
     private var scrollLookupStarted: CFTimeInterval?
     private var isScrollLookupStale = false
     private var pendingAnchoredScroll = CGPoint.zero
+    /// An arrow's jump waiting for the lookup of what scrolls under the anchor.
+    private var pendingJump: (share: CGPoint, page: CGSize)?
     private var pendingAnchoredAnimated = false
     private var scrollStepStarted: CFTimeInterval?
     /// The small ring Scroll Mode shows at its anchor, so the user sees what will scroll.
@@ -971,9 +973,13 @@ final class BrowserViewController: UIViewController {
             return false
         case .upArrow, .downArrow, .leftArrow, .rightArrow, .pageUp, .pageDown:
             guard !isStartPageVisible, let scrollView = tab.webView?.scrollView else { return false }
-            // Arrow buttons move the pointer while it shows (TV Bro style). Page Up and Page
-            // Down, and every arrow in Scroll mode, still jump the page.
-            if mode != .scroll, settings.arrowButtons == .movePointer, type != .pageUp, type != .pageDown {
+            // Arrow buttons move the pointer only where nothing else can (Clicks Only) and the
+            // grab in Drag mode; with the thumb moving the pointer they scroll what is under it
+            // (`ArrowPress`, owner 2026-11-08). Page Up and Page Down always jump.
+            let arrow = ArrowPress.action(
+                isScrollMode: mode == .scroll, isDragging: mode == .drag,
+                arrowsMovePointer: settings.arrowButtons == .movePointer, touchMovesPointer: touchMovesPointer)
+            if arrow == .movePointer, type != .pageUp, type != .pageDown {
                 beginArrowMove(press)
                 return true
             }
@@ -1261,7 +1267,10 @@ final class BrowserViewController: UIViewController {
             guard let self else { return }
             self.scrollLookupStarted = nil
             self.scrollLookup = (tab, url, point, holder)
+            let jump = self.pendingJump
+            self.pendingJump = nil
             guard tab === self.currentTab else { return }
+            if let jump { self.jumpScroll(share: jump.share, page: jump.page) }
             if case .page = holder {
                 self.flushAnchoredScrollToPage()
             } else {
@@ -1324,6 +1333,13 @@ final class BrowserViewController: UIViewController {
         let pageDelta = CGPoint(x: share.x * page.width, y: share.y * page.height)
         guard let tab = currentTab, tab.webView != nil else { return }
         if needsScrollLookup(for: tab) { lookUpScrollAnchor() }
+        // The page has not said yet what scrolls under the anchor (the first arrow over a new
+        // spot): the jump waits for its answer, at most a second, instead of going to the page.
+        if let started = scrollLookupStarted, CACurrentMediaTime() - started < 1 {
+            let waiting = pendingJump?.share ?? .zero
+            pendingJump = (CGPoint(x: waiting.x + share.x, y: waiting.y + share.y), page)
+            return
+        }
         guard scrollLookupStarted == nil, let lookup = scrollLookup, lookup.tab === tab else {
             scrollPageView(by: pageDelta, animated: true)
             return

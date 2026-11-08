@@ -252,7 +252,8 @@ struct SettingsView: View {
                     ChoiceRow(
                         "Arrow Buttons", selection: $settings.arrowButtons,
                         choices: ArrowButtons.allCases.map { ($0.localizedName, $0) },
-                        about: "What the remote's arrows do on a page: step the pointer, or jump the page."
+                        about:
+                            "With Touch Surface set to Clicks Only: step the pointer, or jump the page. With Move Pointer the arrows scroll."
                     )
                     .accessibilityIdentifier("settings.arrowButtons")
                     ChoiceRow(

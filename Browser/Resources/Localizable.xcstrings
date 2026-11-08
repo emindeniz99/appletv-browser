@@ -6089,6 +6089,7 @@
       }
     },
     "What the remote's arrows do on a page: step the pointer, or jump the page." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -6184,6 +6185,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "JavaScript kapalıyken birçok site çalışmaz."
+          }
+        }
+      }
+    },
+    "With Touch Surface set to Clicks Only: step the pointer, or jump the page. With Move Pointer the arrows scroll." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dokunma Yüzeyi Yalnızca Tıklama iken: imleci adım adım taşı ya da sayfayı atlat. İmleci Taşı iken yön tuşları kaydırır."
           }
         }
       }

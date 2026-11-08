@@ -172,7 +172,28 @@ nonisolated final class FocusTransitions: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         openMenu(app, focus: "menu.toggleMode")
         let chained = scrollPositions(app)
-        XCTAssertTrue(chained.panel == 976 && chained.page > 0, "the panel's end did not hand on to the page: \(chained)")
+        XCTAssertTrue(
+            chained.panel == 976 && chained.page > 0, "the panel's end did not hand on to the page: \(chained)")
+    }
+
+    /// With the thumb moving the pointer, the clickpad's arrows scroll what is under the pointer
+    /// instead of moving it too (owner, 2026-11-08); with Clicks Only they still move the pointer,
+    /// the only way left to move it, and nothing scrolls.
+    @MainActor
+    func testArrowsScrollWhenTheTouchSurfaceMovesThePointer() {
+        let app = launch(page: "/scrollers", arguments: ["-settings.touchSurface", "movePointer"])
+        XCUIRemote.shared.press(.down)
+        Thread.sleep(forTimeInterval: 1.5)
+        openMenu(app)
+        let moved = scrollPositions(app)
+        XCTAssertTrue(moved.panel > 0 && moved.page == 0, "Down did not scroll the panel under the pointer: \(moved)")
+
+        let clicksOnly = launch(page: "/scrollers", arguments: ["-settings.touchSurface", "clicksOnly"])
+        XCUIRemote.shared.press(.down)
+        Thread.sleep(forTimeInterval: 1.5)
+        openMenu(clicksOnly)
+        let still = scrollPositions(clicksOnly)
+        XCTAssertTrue(still.panel == 0 && still.page == 0, "Down scrolled with Clicks Only: \(still)")
     }
 
     /// The panel's and the page's scroll positions from `/scrollers`' title in the menu's header
