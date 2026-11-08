@@ -1065,6 +1065,11 @@ Apple TV and pushed before the next starts. Open bugs in
     and a Guest profile that is always private. First a feasibility check:
     a separate website data store per profile in tvOS 27's WebKit (through
     the runtime bridge), then a design, then the build.
+    *Feasibility and design (2026-11-08):* separate stores work in the
+    simulator when each has its own cookie file
+    ([research](research/2026-11-08-profiles-feasibility.md)); two Apple TV
+    checks remain before the build. Design and open questions:
+    [`design/profiles.md`](design/profiles.md).
 
 Need an explicit App ID (the app signs with a wildcard profile): Top Shelf
 and iCloud sync (Later, below), and saved passwords from iCloud Keychain on

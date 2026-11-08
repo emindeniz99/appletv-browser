@@ -1,0 +1,473 @@
+# Profiles
+
+Design, 2026-11-08, for ROADMAP Next item 10. Nothing here is built. The
+feasibility measurements are in
+[`research/2026-11-08-profiles-feasibility.md`](../research/2026-11-08-profiles-feasibility.md).
+
+Several people use the TV. A profile keeps one person's browsing apart from
+everyone else's: sign-ins and all site storage, history, bookmarks and
+favourites, settings, per-site choices and open tabs. A PIN is optional per
+profile, and it is a lock, not encryption (owner, 2026-11-08). These are
+the browser's own profiles, not tvOS users: "Runs as Current User" needs an
+explicit App ID and has no lock.
+
+## What a profile is
+
+| Part | Per profile | Shared by the app |
+| --- | --- | --- |
+| Cookies | yes: a WebKit store with its own cookie file | |
+| localStorage, IndexedDB, service workers, HTTP and Cache API caches | yes: the store's own folders | |
+| History, the tab session, Back and Forward lists, video positions (Continue Watching), Tab History trees | yes: a store file of its own | |
+| What userscripts and extensions stored, their network rules, the hosts allowed for a script's requests | yes: in the same store file | |
+| Bookmarks and favourites | yes | |
+| Settings (the Browsing, Search, Privacy, Reading and Appearance sections) | yes | |
+| This Site's choices, per-site zoom, sites with blocking, cookie banners or tracking parameters off, site CSS and hidden elements | yes | |
+| Installed userscripts and extensions, and the built-in ones' switches | yes | |
+| The Keychain copy of the cookies | yes: one Keychain service per profile | |
+| Private tabs and their store | yes: they end when the profile is left | |
+| Recently Closed, `PrivateSession` | yes (memory) | |
+| Input settings: Touch Surface, Arrow Buttons, Cursor and Scroll Speed, Switch Modes With, Snap to Links, Scroll at Screen Edges | | yes: they describe the remote and the person's hand is not the point; see question 3 |
+| Which block lists are on, the fetched lists and catalogs, the compiled rule lists and the advanced-rule engine | | yes: rule lists attach to each web view whatever its store (measured) |
+| The phone remote: on or off, This Network, the paired phones, the TV's certificate | | yes, with the profile choices in [Paired phones](#paired-phones) |
+| Site icons, favourites' large icons | | yes: files named by a hash of the host or the image, never listed anywhere a person can browse |
+| Diagnostics log | | yes: it names no profile, only a short profile number on the switch line |
+
+## Where the data lives
+
+### WebKit
+
+Measured in the tvOS 27.2 simulator (research note); the Apple TV check
+is still to run. Each profile other than the default gets a store made the way the normal
+store is made today (`WebsiteData.makePersistentStore`), with its folders
+under `Caches/WebKit/Profiles/<id>/` and, new, `_setCookieStorageFile:`
+pointing at the profile's own cookie file:
+
+```text
+Library/Caches/WebKit/Profiles/<id>/WebsiteData/Default/…   localStorage, IndexedDB
+Library/Caches/WebKit/Profiles/<id>/WebsiteData/{LocalStorage,IndexedDB,ServiceWorkers}
+Library/Caches/WebKit/Profiles/<id>/CacheStorage, NetworkCache
+<cookie file>   Caches/WebKit/Profiles/<id>/Cookies/Cookies.binarycookies, or
+                Library/Cookies/<id>.binarycookies if the TV keeps it there
+```
+
+Without its own cookie file a configured store uses the app's default cookie
+storage, the same file as the default profile and `HTTPCookieStorage.shared`
+(measured: the probe's cookies showed up in the main store). So the cookie
+file is not optional: a profile store made without it fails closed, as a
+private tab does without a non-persistent store.
+
+The default profile keeps today's store and paths unchanged: site storage
+in `Caches/WebKit/WebsiteData`, cookies in WebKit's default cookie storage
+(`Library/Cookies`). Nothing moves, so the owner's sign-ins survive the
+update.
+
+`WKWebsiteDataStore.dataStoreForIdentifier:` (the public API since iOS 17)
+is not used: it keeps everything under `Library/WebKit/<bundle>/WebsiteDataStore/<uuid>`,
+which WebKit cannot write on the TV, and its configuration refuses other
+folders ([webkit-capabilities](../research/2026-11-07-webkit-capabilities.md), row 8).
+
+`WebsiteData.persistentStore` becomes `WebsiteData.store(for: profile)`,
+made once per launch for the active profile only. Leaving a profile drops
+the app's references to its store, so WebKit can close the session; nothing
+of an inactive profile is loaded.
+
+### The store in Caches
+
+One SwiftData file per profile: the default profile keeps
+`Library/Caches/Store/wb.store`, another profile gets
+`Library/Caches/Store/<id>.store`. Same schema, so `BrowserStore` only
+takes the URL. A separate file instead of a profile column means a delete
+is removing a file, and no query can forget its filter. Video positions,
+Continue Watching and userscript storage come along for free.
+
+### UserDefaults
+
+Today the app keeps 400 KB at most in `UserDefaults` (`DefaultsBudget`),
+328 KB of it for bookmarks. tvOS warns at 512 KB and ends the app at 1 MB.
+In the simulator that limit counts each suite on its own (two suites of
+300 KB raised no warning, one of 600 KB did; research note). On the TV it
+is not measured yet. That decides the layout:
+
+- **If the TV counts per suite (expected from the simulator): one suite per
+  profile.** The default profile keeps the standard suite and today's
+  keys; another profile's settings, bookmarks and per-site lists live in
+  `UserDefaults(suiteName: "local.appletvbrowser.p.<id>")` with the same
+  keys and today's full shares. `BrowserSettings` and `LibraryStore`
+  already take a `UserDefaults`, so the change is the object they are given.
+  `DefaultsBudget` then checks each suite against 400 KB, and
+  `DefaultsSize` measures each suite.
+- **If the TV counts the whole app: one plist, prefixed keys, smaller
+  shares.** A profile's keys go into the standard suite as
+  `p.<id>.settings.searchEngine` and so on (`ProfileKeys` in BrowserCore,
+  tested: the default profile's prefix is empty, and no profile's prefix
+  is a prefix of another's), and the profiles share the 400 KB as in the
+  table below.
+
+Device-wide data (the profiles list, input settings, block lists, paired
+phones) stays in the standard suite in both layouts.
+
+The profiles list itself is one key, `profiles.list`: id (8 hex digits),
+name (at most 20 characters), avatar (one of 12 symbols and 8 colours,
+stored as two small numbers), whether it has a PIN, and the order. About
+80 bytes each. `profiles.last` holds the id last used and
+`profiles.askAtLaunch` the switch.
+
+Budget for the second layout, with at most four profiles besides the
+default and Guest:
+
+| Share | Default profile | Each other profile | Total, four others |
+| --- | --- | --- | --- |
+| Bookmarks | one pool of 296 KB for all profiles, 2 KB per item | from the pool | 296 KB |
+| Settings room | 13 KB (device-wide settings live here) | 2 KB | 21 KB |
+| Fallback tabs | 8 KB | 4 KB (the selected tab and 10 others) | 24 KB |
+| Per-site zoom, This Site's choices | 8 KB each | 3 KB each | 40 KB |
+| Sites with blocking off, cookie banners off, tracking parameters kept | 6, 4, 4 KB | 2, 1, 1 KB | 30 KB |
+| Site CSS and hidden elements | 3 KB | 1 KB | 7 KB |
+| Installed userscripts and extensions | 5 KB | 2 KB | 13 KB |
+| Block list state, disabled advanced rules, paired phones | 8, 2, 3 KB (shared) | | 13 KB |
+| Profiles list | 1 KB | | 1 KB |
+| | | | **445 KB** |
+
+That is over 400 KB, so something has to give. The options, for the owner
+(question 1):
+
+- **A. Shrink the bookmark pool to 250 KB** (about 1,100 typical bookmarks
+  for everyone together). Simplest; a household rarely keeps 1,500.
+- **B. Bookmarks to the Keychain**, in 16 KB chunks like the cookie copy,
+  and out of the budget entirely. The owner decided on 2026-11-07 that only
+  the cookie copy goes to the Keychain; this would change that.
+- **C. Raise the total to 450 KB**, still under the 512 KB warning. Less
+  margin for a key someone forgets to budget.
+
+Recommendation: A, and B later if anyone runs out. A full profile's
+per-site lists hold fewer sites than the default's (about 80 zoomed sites
+rather than 200); a new one pushes out the oldest, as today.
+
+None of this applies if the TV counts per suite: then each profile has
+today's shares in its own suite.
+
+### Keychain
+
+- **The cookie copy, per profile.** `CookieVault`'s service becomes
+  `<bundle id>.cookie-backup` for the default profile (unchanged) and
+  `<bundle id>.cookie-backup.<id>` for the others, 128 KB each for the
+  others (256 KB for the default). The install marker deletes them all
+  after a reinstall, as today. Needed whichever cookie file location the
+  TV allows: a profile's cookie file in `Caches` is gone at a purge, and
+  even one in `Library/Cookies` is outside what tvOS promises to keep.
+- **The PIN verifier, per profile**, service `<bundle id>.profile-pin`,
+  account `<id>`, this device only: a random 16-byte salt, PBKDF2-SHA256
+  with 100,000 rounds over the PIN, and the failed-attempt count with the
+  time of the last failure (so a kill does not reset the wait). Not
+  reversible from the plist or a backup, but four digits are four digits:
+  this is a lock against the family, not against someone with the device
+  and a Mac.
+
+### Migration
+
+None. The default profile is today's data in today's places, and the
+first launch of the build with profiles has one profile, the default, named
+"Me" until renamed, with no PIN and Ask at Launch off. Nothing changes for
+a TV whose owner never adds a profile.
+
+## The picker
+
+### At launch
+
+With Ask at Launch on (off by default; turning it on needs a second
+profile), the app opens on the picker instead of the restored tabs:
+
+```text
+                       Who's browsing?
+
+   [ (A) ]      [ (E) ]      [ (K) 🔒 ]      [ (?) ]       [  +  ]
+    Ayşe         Emin           Kids          Guest      Add Profile
+```
+
+- Large round avatar cards in one row, the profile used last focused
+  first. The 🔒 badge marks a PIN.
+- A card for Guest, then Add Profile (absent at the limit).
+- Select on a card opens it, or the PIN pad first. Long press: Edit
+  (name, avatar, PIN) and, for a profile other than the default, Delete.
+- Menu on the picker at launch leaves the app (tvOS's Home); there is
+  nothing behind it.
+- With Ask at Launch off the app opens the last profile, unless that one
+  has a PIN, which always asks.
+
+### In the menu
+
+The menu's header gets the profile's avatar at its left, before the
+title; Select on it opens the picker over the page. Menu then closes the
+picker and stays where it was. Settings has a Profiles section (the list,
+Add Profile, Ask at Launch, Lock After). Switching from the picker over a
+page asks nothing more: the current profile's tabs are saved anyway.
+
+### Coming back
+
+Lock After (Never, 5 minutes, 30 minutes, 4 hours; default 30 minutes):
+when the app comes back to the front after being in the background that
+long, a profile with a PIN shows the picker again with its own card
+focused, its pages hidden behind it. A profile without a PIN just comes
+back. The privacy cover the private tabs use already hides the page in
+the app switcher; the same cover stays up until the PIN is right.
+
+## The PIN
+
+Four digits, optional per profile, set in the profile's Edit sheet by
+typing it twice. Changing or removing it asks for the old one.
+
+### On the TV
+
+A pad drawn by the app rather than the system's text entry screen, so the
+profile's name and the four dots stay on screen and nothing offers to
+remember or dictate the digits:
+
+```text
+             Emin
+          ●  ●  ○  ○
+
+       1     2     3
+       4     5     6
+       7     8     9
+             0     ⌫
+```
+
+- Focus starts on 5; the arrows move between keys, Select presses one.
+  The digits 0–9 of a keyboard type directly. Play/Pause deletes the last
+  digit. Menu cancels.
+- The fourth digit checks at once; no OK button.
+- A wrong PIN shakes the dots (a fade under Reduce Motion) and clears
+  them. After 5 wrong PINs the pad waits 30 seconds, then doubles each
+  further wrong one up to 15 minutes, and says how long. The count is in
+  the Keychain, so killing the app does not reset it.
+- The digits are never shown, logged or read aloud; VoiceOver says
+  "2 of 4 digits entered".
+
+### From the phone
+
+When the TV shows the PIN pad, the phone remote's state says so
+(`{"pin": {"profile": "<name>", "digits": 2}}`) and the phone shows the
+same pad. A tap sends `{"t":"pin","digit":7}` digit by digit (so the TV
+draws the same dots) inside the phone remote's sealed channel: every
+message is already encrypted with the phone's own key
+([`remote.md`](../remote.md), Pairing), so the PIN never crosses the
+network readable, and only a paired phone can send it. The same attempt
+count and waits apply. The phone never learns whether a profile has a PIN
+until the TV asks.
+
+Agent access (`-WBAgentAccess`) can read the picker and press its cards,
+but the pad's dots carry no digit, and the probe flags never set a PIN.
+A test launch takes `-WBProfile <id>` to open a profile without the
+picker; like the other flags it comes only from a Mac that can launch the
+app (testing.md, Launch flags).
+
+### Forgotten PIN
+
+A PIN is a lock, so the way out is the one a lock has: anyone can delete
+a profile whose PIN they do not know, from the picker's long press, after
+a confirmation that names what goes. Its data goes with it; nothing of it
+is shown. Whether the default profile should be able to clear another
+profile's PIN without deleting it is question 4.
+
+## Guest
+
+Always private: a Guest session is a set of private tabs with no profile
+behind it.
+
+- It uses the non-persistent store, as private tabs do, and every tab is
+  private. Settings are the app's defaults, held in memory.
+- No history, no bookmarks of its own (Favorite is dimmed, with a footer
+  saying why), no Continue Watching, no userscripts or extensions, no
+  phone pairing (the phone remote works if a phone is already paired).
+- Settings shows only the Guest's own session choices (search engine,
+  Request Websites As, Dark Pages, Reading); device-wide and other
+  profiles' sections are hidden.
+- Leaving Guest (the picker, or the app quitting) drops everything, as
+  closing the last private tab does today. tvOS ending the app in the
+  background ends the Guest session too.
+- No PIN: Guest is the profile for a visitor.
+
+## Switching
+
+What a switch does, in order:
+
+1. The picker comes up over the page. The page goes on (a video keeps
+   playing) until a card is chosen, so Menu can still back out.
+2. On a choice (and a right PIN): the current profile's session is saved
+   (`SaveSchedule`'s immediate save), its tab session storage read from the
+   live tabs, its cookie backup written.
+3. Media stops: the native player closes (its position saved first, as
+   when it closes normally), page media is paused, Now Playing is cleared.
+4. Every web view goes, private ones included; the private store is
+   dropped, Recently Closed and `PrivateSession` are emptied. Private tabs
+   never carry from one person to another.
+5. Userscript and extension background pages of the old profile stop.
+6. The app's profile context is replaced: `BrowserSettings`, `LibraryStore`,
+   `BrowserStore`, `UserscriptLibrary`, `ExtensionLibrary` and
+   `WebsiteData`'s store all come from the new profile. The root view
+   controller is rebuilt rather than every screen being told, the same
+   path a launch takes.
+7. The new profile's tabs come back as its On Launch setting says, and its
+   cookie restore runs as at launch (`CookieBackupGate`).
+8. One `storage` line in the diagnostics log: "Switched to profile 3"
+   (its position), never its name.
+
+The phone remote stays connected through a switch: its next state carries
+the new profile's tabs and page, and the panel shows the profile's name
+and avatar at its top. Agent access the same.
+
+`appletvbrowser://open` links, Siri's App Shortcuts and Top Shelf open in
+the active profile. While the picker is up at launch, a link waits until a
+profile is chosen and opens there; a link never opens a PIN profile
+without its PIN. Top Shelf (when it has an App ID) shows the favourites of
+the last profile without a PIN, and nothing from a profile with one.
+
+## Private tabs inside a profile
+
+They work as today, scoped to the profile: they share one non-persistent
+store while the profile is active, and switching profiles ends them (step
+4). Their per-site changes stay in `PrivateSession`, which is emptied at
+the switch. Nothing about a private tab is written into any profile.
+
+## Deleting a profile
+
+From the picker's long press or Settings > Profiles, with a confirmation:
+"Delete Kids? Its sign-ins, history, bookmarks, tabs and settings go. This
+can't be undone." The default profile cannot be deleted; Reset Everything
+covers it.
+
+1. If it is the active one, switch to the default first.
+2. Make its store (not loaded otherwise), remove every data type with
+   `removeDataOfTypes:modifiedSince:distantPast`, and drop it.
+3. Delete `Caches/WebKit/Profiles/<id>`, its cookie file, `Caches/Store/<id>.store`
+   with `-wal` and `-shm`, the code of its userscripts and extensions, its
+   `p.<id>.` keys, its Keychain items (cookie copy, PIN) and its row in
+   `profiles.list`.
+
+Measured in the simulator: after step 2 the folder could be deleted at
+once, and a store made again on the same folders read nothing. Should a
+file still be in use, the id goes on a `profiles.pendingDelete` list and
+the next launch deletes its folders before any store is made.
+
+## Limits
+
+- Four profiles besides the default, plus Guest: six cards fit a 1920-point
+  row with room for Add Profile, and the defaults budget above is sized
+  for it.
+- Names at most 20 characters, unique ignoring case.
+- One profile active at a time; there is no "open this tab in another
+  profile".
+
+## Paired phones
+
+Undecided by the owner. Three options:
+
+- **A. The phone controls the TV, whoever is on it** (today's model). Any
+  paired phone drives the active profile and can switch profiles, with the
+  PIN like the remote. The panel shows which profile is active. Nothing
+  about pairing changes.
+- **B. Phones belong to a profile.** A phone is paired inside a profile
+  and works only while that profile is active; on another profile the
+  panel says "The TV is on Ayşe's profile" and offers Switch, with the
+  PIN. Clear separation, but a shared family phone, or a visitor's, needs
+  pairing more than once, and the paired-phones list (8 phones, 3 KB) has
+  to be split per profile.
+- **C. A, plus "this phone unlocks Emin".** Phones stay device-wide, and a
+  profile with a PIN can trust one or more paired phones: from a trusted
+  phone, Switch to that profile needs no PIN (the phone's credential is
+  the key). Removing the phone removes the trust.
+
+Recommendation: **A** in the first build (no protocol change beyond the
+PIN pad and the profile in the state), **C** as a later step. B costs the
+most and protects only against someone who already holds a paired phone,
+who can also pick up the Siri Remote.
+
+## Accessibility
+
+- Every card has a label ("Emin, locked with a PIN", "Guest, private
+  browsing", "Add Profile") and the pad's keys are buttons labelled with
+  their digit.
+- The PIN's progress is announced as a count, never the digits.
+- Avatars are a symbol on a colour, never colour alone; the 8 colours keep
+  4.5:1 against the symbol.
+- Reduce Motion: no shake, no card zoom beyond tvOS's own focus effect.
+- Bold Text and larger text sizes: names wrap to two lines under the card.
+
+## Strings
+
+New strings, in English and Turkish (`Localizable.xcstrings`), each with a
+comment for translators:
+
+| Key | English |
+| --- | --- |
+| `profiles.picker.title` | Who's browsing? |
+| `profiles.guest` | Guest |
+| `profiles.guest.footer` | Guest browsing is private. Nothing is saved when you leave. |
+| `profiles.add` | Add Profile |
+| `profiles.edit` | Edit Profile |
+| `profiles.name` | Name |
+| `profiles.avatar` | Picture |
+| `profiles.pin.set` | Set PIN |
+| `profiles.pin.change` | Change PIN |
+| `profiles.pin.remove` | Remove PIN |
+| `profiles.pin.enter` | Enter the PIN for %@ |
+| `profiles.pin.again` | Enter the PIN again |
+| `profiles.pin.wrong` | Wrong PIN |
+| `profiles.pin.wait` | Too many tries. Try again in %@. |
+| `profiles.pin.progress` | %1$d of %2$d digits entered |
+| `profiles.delete.title` | Delete %@? |
+| `profiles.delete.message` | Its sign-ins, history, bookmarks, tabs and settings go. This can't be undone. |
+| `profiles.askAtLaunch` | Ask at Launch |
+| `profiles.lockAfter` | Lock After |
+| `profiles.limit` | You can have up to %d profiles. |
+| `profiles.locked.badge` | Locked with a PIN |
+| `profiles.phone.switch` | The TV is on %@'s profile. |
+| `favorite.guest.footer` | Guest can't save favorites. |
+
+## Effort and steps
+
+About six agent days in all, each step merged and checked on the TV before
+the next, as the roadmap asks:
+
+0. **The two TV checks (under an hour)** from the research note: the
+   cookie file across a kill and relaunch, and the per-suite defaults
+   limit. They pick the cookie location and the defaults layout.
+1. **Profile context, no UI (1.5 days).** `ProfileKeys` and the budget in
+   BrowserCore with tests; `WebsiteData.store(for:)` with the cookie file;
+   one store file per profile; the five `.shared` objects behind a
+   `ProfileContext`; `-WBProfile <id>` to launch into one. Two profiles
+   made by a test flag must keep cookies, storage, history, bookmarks and
+   settings apart across a kill and relaunch, in the simulator and on the
+   TV. This is the smallest useful step: everything after it is UI.
+2. **Picker, switching and Settings > Profiles, no PIN (1.5 days).** Add,
+   rename, avatar, delete, Ask at Launch, the header button; the switch
+   sequence above; focus UI tests for the picker.
+3. **PIN on the TV (1 day).** The pad, the Keychain verifier and attempt
+   count, Lock After, the cover.
+4. **Guest (0.5 day).**
+5. **Per-profile cookie copy (0.5 day).** `CookieVault` per profile, the
+   reinstall cleanup over every service.
+6. **The phone (1 day).** The profile in the state, the PIN pad on the
+   phone, the switch from the panel. Option C later, if chosen.
+
+## Open questions for the owner
+
+1. May an agent run the two TV checks from the research note (the cookie
+   file across a relaunch; the per-suite defaults limit, which cuts the
+   fallback tabs to one for that run)? Both decide the layout before step 1.
+   If the TV counts the whole app: shrink the bookmark pool (A), bookmarks
+   to the Keychain (B), or a larger total (C)?
+2. Paired phones: A, B or C (recommendation A now, C later)?
+3. Input settings (Touch Surface, speeds, Arrow Buttons, Switch Modes With)
+   device-wide, as proposed, or per profile? They describe the remote, but
+   one person may want Clicks Only and another Move Pointer.
+4. May the default profile clear another profile's PIN, or is deleting
+   the profile the only way past a forgotten one?
+5. Block list choices device-wide, as proposed, or per profile? Per
+   profile would compile up to five sets of lists (77 MB each in Caches,
+   and minutes of compiling on the TV).
+6. Userscripts and extensions per profile, as proposed? The same script in
+   two profiles is installed twice.
+7. Lock After's default: 30 minutes?
+8. Should Ask at Launch also come back after the TV sleeps, whatever Lock
+   After says?
