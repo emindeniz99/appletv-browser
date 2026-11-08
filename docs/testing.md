@@ -345,7 +345,7 @@ Safari lists an Apple TV's pages was not checked.
 **A page probe.** `-WBPageProbe` (above) evaluates one expression in the
 main frame after each load; the log keeps 400 characters of its value.
 
-What went wrong on films.example, found with these:
+What went wrong on a film site, found with these:
 [`research/2026-11-07-film-site-players.md`](research/2026-11-07-film-site-players.md).
 
 ## Reading the screen as text

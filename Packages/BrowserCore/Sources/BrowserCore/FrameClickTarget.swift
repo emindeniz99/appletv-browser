@@ -6,7 +6,7 @@
 //  a frame, so it answers with the frame's path in the frame tree (`PageFunctions.framePath`)
 //  and the point within the frame's box; the browser then finds that frame (each subframe
 //  reports its path when it loads) and runs the click script there. Players embedded from
-//  another site (a JW Player on embed.example in films.example's page) got no
+//  another site (a JW Player on another origin in a film site's page) got no
 //  events at all before: the click went to the `<iframe>` element in the page.
 //
 

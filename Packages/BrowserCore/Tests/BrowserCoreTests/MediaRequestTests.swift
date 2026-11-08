@@ -123,7 +123,7 @@ import Testing
 
     @Test("A video in a frame from another site: its frame is the Referer's source, and no cookies go")
     func frameFromAnotherSite() throws {
-        // the film site frames source B's player, whose file sits on s230.media-b.example and answers 404 to
+        // a film site frames source B's player, whose file sits on s230.media-b.example and answers 404 to
         // any other Referer. The frame's own request said the frame's origin; the top page's would be wrong.
         let page = try url("https://www.film.test/movie-name/")
         let frame = try url("https://media-b.example/embed/abc?t=1")

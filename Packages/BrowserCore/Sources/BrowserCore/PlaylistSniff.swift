@@ -3,8 +3,8 @@
 //  BrowserCore
 //
 //  An HLS playlist under an address that does not say so. Some players load their master
-//  playlist from a `.txt` address served as text/plain (JW Player on the film site's "Close"
-//  source); AVPlayer then refuses it (AVFoundationErrorDomain -11850) although its lines are
+//  playlist from a `.txt` address served as text/plain (JW Player on a film site's source A);
+//  AVPlayer then refuses it (AVFoundationErrorDomain -11850) although its lines are
 //  HLS. The browser reads the first bytes of such an address and, when they open a playlist,
 //  tells AVFoundation the type (`AVURLAssetOverrideMIMETypeKey`).
 //

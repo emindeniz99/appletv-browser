@@ -3,7 +3,7 @@ import Foundation
 import Testing
 
 /// AVPlayer refuses an HLS playlist served as text/plain from a `.txt` address (-11850), which is how JW Player's
-/// source on the film site serves it. The browser reads the first bytes of an address whose path names no media type
+/// source on a film site serves it. The browser reads the first bytes of an address whose path names no media type
 /// and plays a playlist as one; everything else keeps AVFoundation's own judgement, so a real file is never mistyped.
 @Suite struct PlaylistSniffTests {
     @Test(
