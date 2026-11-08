@@ -7,6 +7,7 @@
 //  are not taken: they keep moving the pointer (`pressesBegan`).
 //
 
+import BrowserCore
 import UIKit
 
 extension BrowserViewController {

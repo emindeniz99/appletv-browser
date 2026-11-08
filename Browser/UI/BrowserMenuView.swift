@@ -12,23 +12,6 @@
 import BrowserCore
 import SwiftUI
 
-enum BrowserAction: Equatable {
-    case back, forward, reload, stop, home, search, newTab, closeTab, reopenTab, tabs
-    case find, toggleDarkPages, scrollToTop, scrollToBottom, showQRCode
-    /// Hides the layers left over the page and unlocks its scrolling, once (`ClearOverlays`).
-    case clearOverlays
-    case toggleBookmark, bookmarks, history, settings
-    case reader, playVideo, sendEnter, zoomIn, zoomOut, zoomReset
-    case toggleMode, toggleMobile, newPrivateTab, controls
-    case nextTab, previousTab
-    case toggleSiteBlocking
-    /// "This Site": the per-site switches (`SiteSettingsView`).
-    case siteSettings
-    case selectTab(UUID)
-    /// The phone remote (the roadmap's Phone remote step). A hook for now: it says the feature is coming.
-    case phoneRemote
-}
-
 /// A tab as the menu's TABS row shows it.
 struct MenuTab: Identifiable {
     let id: UUID
@@ -66,15 +49,38 @@ struct MenuState {
     var recentTabs: [MenuTab]
 }
 
+/// What the open menu shows. A button that keeps the menu open (`MenuBehavior`) changes the page
+/// under it; the browser then hands the menu a new `state`, and the buttons keep their identity,
+/// so focus stays on the one pressed.
+@Observable
+final class MenuModel {
+    var state: MenuState
+    /// Where focus starts: the button the menu remembers (`MenuFocusMemory`), else the address bar.
+    let initialFocus: BrowserAction?
+
+    init(state: MenuState, initialFocus: BrowserAction?) {
+        self.state = state
+        self.initialFocus = initialFocus
+    }
+}
+
+/// What can hold focus in the menu, for `@FocusState`.
+enum MenuFocus: Hashable {
+    case address
+    case action(BrowserAction)
+}
+
 struct BrowserMenuView: View {
-    let state: MenuState
+    let model: MenuModel
     /// Asks the page what the context slot offers; the slot fills in when it answers.
     let loadContext: () async -> MenuContext?
     let onAction: (BrowserAction) -> Void
     let onDismiss: () -> Void
 
-    @FocusState private var focusedSearch: Bool
+    @FocusState private var focus: MenuFocus?
     @State private var context: MenuContext?
+
+    private var state: MenuState { model.state }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -93,7 +99,7 @@ struct BrowserMenuView: View {
         }
         .onExitCommand(perform: onDismiss)
         .onPlayPauseCommand(perform: onDismiss)
-        .onAppear { focusedSearch = true }
+        .onAppear { focus = model.initialFocus.map(MenuFocus.action) ?? .address }
         .task { context = await loadContext() }
     }
 
@@ -244,7 +250,7 @@ struct BrowserMenuView: View {
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.card)
-        .focused($focusedSearch)
+        .focused($focus, equals: .address)
         .accessibilityIdentifier("menu.address")
     }
 
@@ -309,11 +315,11 @@ struct BrowserMenuView: View {
         button("Mobile", "ipad", .toggleMobile, isOn: state.userAgent.isMobile)
         // Blocking on this site in one press, the header's switch spelled out; dimmed where it
         // does not apply (`siteBlocking` is nil), never removed.
-        if state.siteBlocking == false {
-            button("Resume Blocking", "shield.fill", .toggleSiteBlocking)
-        } else {
-            button("Pause Blocking", "shield.slash", .toggleSiteBlocking, isEnabled: state.siteBlocking != nil)
-        }
+        // One button whose title changes, so focus stays on it when the menu stays open.
+        button(
+            state.siteBlocking == false ? "Resume Blocking" : "Pause Blocking",
+            state.siteBlocking == false ? "shield.fill" : "shield.slash", .toggleSiteBlocking,
+            isEnabled: state.siteBlocking != nil)
         button("Zoom Out", "minus.magnifyingglass", .zoomOut)
         button("\(Int((state.zoom * 100).rounded()))%", "textformat.size", .zoomReset)
         button("Zoom In", "plus.magnifyingglass", .zoomIn)
@@ -339,17 +345,8 @@ struct BrowserMenuView: View {
         ChromeButton(title: title, systemImage: systemImage, tint: tint, isOn: isOn, isEnabled: isEnabled) {
             onAction(action)
         }
+        .focused($focus, equals: .action(action))
         .accessibilityIdentifier("menu.\(action.identifier)")
-    }
-}
-
-extension BrowserAction {
-    /// A stable name for UI tests (`menu.<name>`).
-    var identifier: String {
-        switch self {
-        case .selectTab: "selectTab"
-        default: String(describing: self)
-        }
     }
 }
 

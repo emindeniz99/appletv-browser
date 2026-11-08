@@ -422,6 +422,27 @@ sideways, no row has more than eight stops, every button has a text label,
 switches are drawn in the accent colour while on, and buttons keep their
 places: a button that does not apply is dimmed, never removed.
 
+Each button has a behaviour of its own (owner, 2026-11-08), set in one
+table in BrowserCore (`BrowserAction.menuBehavior`, tested):
+
+- Adjustments keep the menu open with focus on the button, so it can be
+  pressed again, and show their result at once: Zoom Out, the zoom level,
+  Zoom In, Dark, Reader, Mobile, Scroll Mode, the site's blocking and the
+  THIS SITE switches. A change that needs the page reloaded (the site's
+  blocking) reloads it when the menu closes, as This Site does.
+- Everything that goes somewhere closes the menu: Back, Forward, Home,
+  the tabs, Bookmarks, History, Tab History, Settings, Help and the rest.
+- When the menu opens it puts focus on the last button pressed if that
+  button is an adjustment, it was pressed in the same tab on the same page
+  (the fragment aside), and at most five minutes ago
+  (`MenuFocusMemory`); otherwise on the address bar. Pressing a button
+  that goes somewhere forgets it, so after Home or Bookmarks the menu
+  opens at the address bar.
+
+A switch is one button whose tint changes (`ChromeButton`): with two
+buttons swapped on Select, focus left the one pressed, as it once did in
+This Site's quick row.
+
 Holding Select on a page with nothing to drag steps on through three, with
 a toast: the pointer moving with the thumb (Touch Surface: Move Pointer),
 Clicks Only, Scroll mode, then the pointer again (`ModeCycle`). Why this

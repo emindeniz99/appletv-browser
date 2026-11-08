@@ -180,7 +180,10 @@ struct SiteTile: View {
 
 /// Icon + label button used in the menu and on the start page. These are controls, so they
 /// take the system's Liquid Glass button style; the focus lift and highlight are the system's.
-/// A switch (`isOn` not nil) shows its state: on, it is drawn in the accent colour.
+/// A switch (`isOn` not nil) shows its state: on, it is drawn in the accent colour. It stays one
+/// button whatever its state, only its tint changes: the menu stays open after a switch is
+/// pressed (`MenuBehavior`), and swapping between two buttons sent focus away from it, as it
+/// did in This Site's quick row.
 struct ChromeButton: View {
     let title: LocalizedStringKey
     let systemImage: String
@@ -191,21 +194,14 @@ struct ChromeButton: View {
     let action: () -> Void
 
     var body: some View {
-        Group {
-            if isOn == true {
-                Button(action: action) { label }
-                    .buttonStyle(.glassProminent)
-                    .tint(Theme.accent)
-            } else {
-                Button(action: action) { label }
-                    .buttonStyle(.glass)
-            }
-        }
-        .buttonBorderShape(.roundedRectangle(radius: 24))
-        .disabled(!isEnabled)
-        .accessibilityLabel(title)
-        .accessibilityValue(isOn.map { $0 ? Text("On") : Text("Off") } ?? Text(verbatim: ""))
-        .accessibilityAddTraits(isOn == true ? .isSelected : [])
+        Button(action: action) { label }
+            .buttonStyle(.glassProminent)
+            .tint(isOn == true ? Theme.accent : .clear)
+            .buttonBorderShape(.roundedRectangle(radius: 24))
+            .disabled(!isEnabled)
+            .accessibilityLabel(title)
+            .accessibilityValue(isOn.map { $0 ? Text("On") : Text("Off") } ?? Text(verbatim: ""))
+            .accessibilityAddTraits(isOn == true ? .isSelected : [])
     }
 
     private var label: some View {

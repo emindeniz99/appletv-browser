@@ -1490,7 +1490,25 @@ final class BrowserViewController: UIViewController {
     private func presentMenu() {
         guard let tab = currentTab else { return }
         tab.captureSnapshot()
-        let state = MenuState(
+        let model = MenuModel(
+            state: menuState(for: tab), initialFocus: menuFocusMemory.focus(tab: tab.id, page: tab.url, at: Date()))
+        let menu = BrowserMenuView(
+            model: model,
+            loadContext: { [weak tab] in
+                guard let tab, !tab.isStartPage else { return nil }
+                let hasField = await tab.evaluatePointer(PageScripts.hasActiveField, fallback: .page) == "1"
+                let hasVideo = tab.streams.preferred != nil ? true : await tab.pickVideo(at: nil) != nil
+                return MenuContext.pick(hasActiveField: hasField, hasVideo: hasVideo)
+            },
+            onAction: { [weak self] action in self?.menuPressed(action) },
+            onDismiss: { [weak self] in self?.dismiss(animated: true) })
+        menuModel = model
+        menuController = presentPanel(menu, animated: true)
+    }
+
+    /// What the menu shows for `tab`, read again after each press that keeps the menu open.
+    private func menuState(for tab: BrowserTab) -> MenuState {
+        MenuState(
             title: tab.displayTitle,
             url: tab.url,
             canGoBack: tab.canGoBack,
@@ -1512,19 +1530,44 @@ final class BrowserViewController: UIViewController {
             siteColor: tab.isPrivate ? nil : tab.siteColor,
             recentTabs: recentMenuTabs()
         )
-        let menu = BrowserMenuView(
-            state: state,
-            loadContext: { [weak tab] in
-                guard let tab, !tab.isStartPage else { return nil }
-                let hasField = await tab.evaluatePointer(PageScripts.hasActiveField, fallback: .page) == "1"
-                let hasVideo = tab.streams.preferred != nil ? true : await tab.pickVideo(at: nil) != nil
-                return MenuContext.pick(hasActiveField: hasField, hasVideo: hasVideo)
-            },
-            onAction: { [weak self] action in
-                self?.dismiss(animated: true) { self?.run(action) }
-            },
-            onDismiss: { [weak self] in self?.dismiss(animated: true) })
-        menuController = presentPanel(menu, animated: true)
+    }
+
+    /// A menu button was pressed. An adjustment runs with the menu kept open, which then shows its
+    /// result with focus where it was; anything else closes the menu first (`MenuBehavior`).
+    private func menuPressed(_ action: BrowserAction) {
+        guard let tab = currentTab else { return }
+        menuFocusMemory.press(action, tab: tab.id, page: tab.url, at: Date())
+        if action.menuBehavior.keepsMenuOpen, menuController != nil {
+            run(action)
+            refreshMenu()
+        } else {
+            dismiss(animated: true) { [weak self] in self?.run(action) }
+        }
+    }
+
+    /// The open menu shows the current tab as it is now.
+    func refreshMenu() {
+        guard let model = menuModel, menuController?.presentingViewController != nil, let tab = currentTab else {
+            return
+        }
+        model.state = menuState(for: tab)
+    }
+
+    /// The menu's model while it is on screen.
+    private weak var menuModel: MenuModel?
+    /// Where the menu puts focus when it opens again (owner, 2026-11-08).
+    private var menuFocusMemory = MenuFocusMemory()
+    /// A change made from the open menu that needs the page reloaded: done when the menu closes,
+    /// as This Site does, so the page does not reload under the menu.
+    private var reloadAfterMenu: (tab: BrowserTab, url: URL?)?
+
+    /// Reloads the page now, or when the menu closes if it is open.
+    private func reloadForSiteChange(_ tab: BrowserTab) {
+        if menuController?.presentingViewController != nil {
+            reloadAfterMenu = (tab, tab.url)
+        } else {
+            applySiteSettings(to: tab, reload: true)
+        }
     }
 
     /// The menu while it is on screen (the phone's Menu button closes it, as Play/Pause does).
@@ -1562,7 +1605,13 @@ final class BrowserViewController: UIViewController {
         let covers = coveringScreen?.presentingViewController != nil
         guard covers != isPageCovered else { return }
         isPageCovered = covers
-        if !covers { menuKeepsMediaPlaying = false }
+        if !covers {
+            menuKeepsMediaPlaying = false
+            if let pending = reloadAfterMenu {
+                reloadAfterMenu = nil
+                if pending.tab.url == pending.url { applySiteSettings(to: pending.tab, reload: true) }
+            }
+        }
         if covers, let tab = currentTab, !tab.isStartPage, !menuKeepsMediaPlaying {
             coveredTab = tab.suspendMedia(true, for: .covered) ? tab : nil
         } else if !covers {
@@ -1729,6 +1778,7 @@ final class BrowserViewController: UIViewController {
         case .reader:
             Task {
                 if await !tab.toggleReader() { toast.show(String(localized: "Reader isn't available for this page")) }
+                refreshMenu()
             }
         case .playVideo:
             playPageVideo(in: tab, at: nil)
@@ -1788,8 +1838,8 @@ final class BrowserViewController: UIViewController {
                 case (false, true): String(localized: "Blocking off for \(site) in private tabs")
                 }
             toast.show(message)
-            tab.reload()
-            syncContent()
+            tab.resetBlockedCount()
+            reloadForSiteChange(tab)
         case .siteSettings:
             guard let url = tab.url, let site = BlockingOffSites.site(of: url) else { return }
             let page = SitePageActions(
@@ -1823,6 +1873,9 @@ final class BrowserViewController: UIViewController {
             if let target = tabManager.tabs.first(where: { $0.id == id }) { tabManager.select(target) }
         case .phoneRemote:
             PhoneRemote.shared.present(from: self)
+        case .siteRequestAs, .sitePopups, .siteAutoplay, .siteJavaScript, .tabHistory:
+            // The menu does not offer these yet.
+            break
         }
     }
 
