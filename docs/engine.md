@@ -987,6 +987,26 @@ publisher does not vouch for (uBlock Origin's own lists and AdGuard's
 lists of full trust are vouched for). Conversion runs on a thread with a
 64 MB stack, since the engine's tries recurse once per character.
 
+`ConverterInput.hidingRule` also routes the hiding rules WebKit cannot
+parse. WebKit drops a JSON hiding rule whose selector list does not parse,
+and the converter joins up to 250 selectors of the same sites into one, so
+one bad selector took the others with it: 520 valid selectors on the
+2026-11-08 lists ([`BUGS.md`](BUGS.md)). A rule with an Extended CSS
+operator anywhere in its selector (`div:has(span:matches-css-before(…))`)
+or a `:has()` inside a `:has()` gets the Extended CSS marker and becomes an
+advanced rule; EasyList's `##selector { style }` becomes a CSS rule, as uBO
+reads it; a rule with an operator only uBO has (`:remove-attr()`,
+`:others()`, `:matches-path()` and others) or uBO's HTML filtering
+(`##^script…`) is dropped, since neither WebKit nor Extended CSS can apply
+it.
+
+What the whole pipeline makes of each rule is checked against uBO's and
+AdGuard's own reading by `mise run rule-compare`
+([`testing.md`](testing.md#comparing-the-conversion-with-ubos-and-adguards-reading)):
+scriptlet names and arguments, cosmetic selectors, domains and network
+options, and every JSON hiding selector against WebKit's own parser. Its
+baseline lists the differences still open.
+
 Three WebKit rules decide the grouping (`BlocklistGrouping` in
 BrowserCore):
 
