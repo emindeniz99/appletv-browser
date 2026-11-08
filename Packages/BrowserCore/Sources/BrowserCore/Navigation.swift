@@ -49,8 +49,9 @@ public enum NavigationTarget: Equatable, Sendable {
 
 public enum NavigationPolicy {
     /// Schemes a page may navigate to. Others (tel:, mailto:, itms-apps:, app links) have
-    /// nothing to open them on Apple TV, so the navigation is cancelled.
-    public static let allowedSchemes: Set<String> = ["http", "https", "about", "data", "blob", "file"]
+    /// nothing to open them on Apple TV, so the navigation is cancelled. `file:` is refused too:
+    /// the browser shows no local files, and a page or link must not open the app's own.
+    public static let allowedSchemes: Set<String> = ["http", "https", "about", "data", "blob"]
 
     public static func allows(_ url: URL) -> Bool {
         guard let scheme = url.scheme?.lowercased() else { return false }
