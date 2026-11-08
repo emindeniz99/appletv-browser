@@ -615,15 +615,16 @@ Apple TV and pushed before the next starts. Open bugs in
    options pages; background pages stop after five idle minutes; CRX
    signatures are not checked; Dark Reader runs with its default settings.
    Running in full screen (entering and leaving it) was not built.
-3a. **In progress (agents, 2026-11-07).** Userscripts round 2 (the gaps
-   above plus a 30-script Greasy Fork compatibility table on the TV);
+3a. **Merged (2026-11-07).** Userscripts round 2 (the gaps above plus a
+   30-script Greasy Fork compatibility table, measured in the simulator;
+   the TV run is queued in 3d);
    per-site settings in This Site (zoom, Request As, Dark, pointer mode,
    autoplay, pop-ups, JavaScript, clear site data) and a Website Settings
    list; a table of every remote input per screen
    ([`remote-controls.md`](remote-controls.md)), hold Back for search and a
    quick switch between Move Pointer and Clicks Only.
-3b. **Phone remote, round 2** (owner, 2026-11-07). Built on
-   `feat/phone-remote-2`, see Done; waits for the owner's merge.
+3b. **Phone remote, round 2** (owner, 2026-11-07). Merged (2026-11-07),
+   see Done.
    - A "Page" tab on the phone: zoom out, in and reset, and the per-site
      settings of This Site (Request As, Dark, autoplay, …). Nothing changes
      unless a button is pressed. No pinch zoom: the owner expects to pinch
@@ -652,7 +653,7 @@ Apple TV and pushed before the next starts. Open bugs in
    - Runs under Thread Sanitizer and the Swift concurrency runtime checks in
      the simulator; a monkey test that sends random remote presses, pages
      and phone-remote commands for an hour and fails on any crash or hang.
-     *Built (branch `test/monkey`, 2026-11-07; [`testing.md`](testing.md#sanitizers)):*
+     *Merged (2026-11-08; [`testing.md`](testing.md#sanitizers)):*
      `scripts/sanitizers.sh` (Thread, Address or Undefined Behavior
      Sanitizer, with Main Thread Checker and Swift's executor checks) and
      the seeded monkey (`BrowserUITests/Monkey` plus
@@ -690,7 +691,7 @@ Apple TV and pushed before the next starts. Open bugs in
    The crash marker logs a run that ended in front. MetricKit's
    diagnostics are unavailable on tvOS. Two crashes from the TV's reports
    stay open in BUGS.md (the search screen's exception, a WebKit Now
-   Playing assertion). Thread Sanitizer and the monkey test are agent S's.
+   Playing assertion). Step 3c is done.
 3d. **Queued (owner, 2026-11-07, after the running agents finish).**
    - From Nebula ([`research/2026-11-07-nebula-settings.md`](research/2026-11-07-nebula-settings.md)):
      Set Current Page as Home Page; Clear Cache that keeps sign-ins; an
@@ -715,7 +716,10 @@ Apple TV and pushed before the next starts. Open bugs in
    or an address cannot ride in the first sentence, so Siri asks for it.
    Whether the Siri Remote runs third-party phrases at all is undocumented;
    the owner's voice test (device checklist 34) decides. See
-   [`engine.md`](engine.md#siri).
+   [`engine.md`](engine.md#siri). Owner's test (2026-11-07): "open … in
+   Web Browser" did nothing on the Apple TV; pressing the Siri button
+   inside the app dictates into its search, which works. The shortcuts
+   stay.
 5. **More languages** after English and Turkish: German, Spanish, French
    and others.
 6. **Design pass.** Review every screen against the tvOS guidelines:
