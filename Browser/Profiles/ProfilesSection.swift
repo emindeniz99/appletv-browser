@@ -11,13 +11,14 @@ import SwiftUI
 
 struct ProfilesSection: View {
     @State private var profiles = Profiles.shared
-    @State private var editing: ProfilePickerView.EditTarget?
 
     var body: some View {
         Section {
             ForEach(profiles.list.profiles) { profile in
-                Button {
-                    editing = .existing(profile.id)
+                // Pushed in Settings' own navigation: a full-screen cover presented from a row
+                // closed Settings instead (BUGS.md).
+                NavigationLink {
+                    ProfileEditView(profileID: profile.id) { _ in }
                 } label: {
                     HStack(spacing: 24) {
                         ProfileAvatarView(avatar: profile.avatar, size: 56)
@@ -33,8 +34,10 @@ struct ProfilesSection: View {
                 .accessibilityIdentifier("settings.profile.\(profile.id)")
             }
             if profiles.list.canAdd {
-                Button(String(localized: "profiles.add", defaultValue: "Add Profile")) { editing = .new }
-                    .accessibilityIdentifier("settings.addProfile")
+                NavigationLink(String(localized: "profiles.add", defaultValue: "Add Profile")) {
+                    ProfileEditView(profileID: nil) { _ in }
+                }
+                .accessibilityIdentifier("settings.addProfile")
             }
             Toggle(
                 String(localized: "profiles.askAtLaunch", defaultValue: "Ask at Launch"),
@@ -57,14 +60,6 @@ struct ProfilesSection: View {
                     defaultValue:
                         "Each profile keeps its own sign-ins, history, bookmarks, tabs and settings. Lock After applies to profiles with a PIN."
                 ))
-        }
-        .fullScreenCover(item: $editing) { target in
-            switch target {
-            case .new:
-                ProfileEditView(profileID: nil) { _ in editing = nil }
-            case .existing(let id):
-                ProfileEditView(profileID: id) { _ in editing = nil }
-            }
         }
     }
 }

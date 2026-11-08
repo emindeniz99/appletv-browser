@@ -6677,12 +6677,480 @@
         }
       }
     },
+    "favorite.guest.footer" : {
+      "comment" : "Toast when Favorite is pressed in the Guest profile",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guest can't save favorites."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Misafir favori kaydedemez."
+          }
+        }
+      }
+    },
     "page and frames" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "sayfa ve çerçeveler"
+          }
+        }
+      }
+    },
+    "profiles.add" : {
+      "comment" : "Profiles: the card and button that add a profile",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Profile"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil Ekle"
+          }
+        }
+      }
+    },
+    "profiles.askAtLaunch" : {
+      "comment" : "Settings > Profiles: show the profile picker when the app opens",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask at Launch"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açılışta Sor"
+          }
+        }
+      }
+    },
+    "profiles.avatar" : {
+      "comment" : "Edit Profile: the section choosing the profile's symbol and colour",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picture"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resim"
+          }
+        }
+      }
+    },
+    "profiles.current" : {
+      "comment" : "Settings > Profiles: shown next to the active profile",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Use"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kullanılıyor"
+          }
+        }
+      }
+    },
+    "profiles.defaultName" : {
+      "comment" : "The first profile's name until the user renames it",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Me"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ben"
+          }
+        }
+      }
+    },
+    "profiles.delete" : {
+      "comment" : "Edit Profile: the destructive button",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Profile"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profili Sil"
+          }
+        }
+      }
+    },
+    "profiles.delete.confirm" : {
+      "comment" : "Delete Profile confirmation: the destructive answer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sil"
+          }
+        }
+      }
+    },
+    "profiles.delete.message" : {
+      "comment" : "Delete Profile confirmation: what goes with the profile",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its sign-ins, history, bookmarks, tabs and settings go. This can't be undone."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oturum açma bilgileri, geçmişi, yer imleri, sekmeleri ve ayarları silinir. Bu geri alınamaz."
+          }
+        }
+      }
+    },
+    "profiles.delete.title" : {
+      "comment" : "Delete Profile confirmation title; %@ is the profile's name",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete %@?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ silinsin mi?"
+          }
+        }
+      }
+    },
+    "profiles.edit" : {
+      "comment" : "Title of the screen that changes a profile; also the picker card's long-press action",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit Profile"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profili Düzenle"
+          }
+        }
+      }
+    },
+    "profiles.guest" : {
+      "comment" : "The Guest profile's name: always private browsing",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guest"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Misafir"
+          }
+        }
+      }
+    },
+    "profiles.guest.footer" : {
+      "comment" : "Settings in the Guest profile: footer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guest browsing is private. Nothing is saved when you leave."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Misafir gezintisi gizlidir. Ayrıldığınızda hiçbir şey kaydedilmez."
+          }
+        }
+      }
+    },
+    "profiles.guest.label" : {
+      "comment" : "VoiceOver label of the Guest card in the picker",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guest, private browsing"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Misafir, gizli gezinti"
+          }
+        }
+      }
+    },
+    "profiles.limit" : {
+      "comment" : "Add Profile when the list is full; %lld is the number of profiles",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can have up to %lld profiles."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En fazla %lld profil olabilir."
+          }
+        }
+      }
+    },
+    "profiles.lockAfter" : {
+      "comment" : "Settings > Profiles: how long the app may be away before a profile with a PIN asks for it again",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lock After"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şu Süreden Sonra Kilitle"
+          }
+        }
+      }
+    },
+    "profiles.lockAfter.30m" : {
+      "comment" : "Lock After choice",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 Minutes"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 Dakika"
+          }
+        }
+      }
+    },
+    "profiles.lockAfter.4h" : {
+      "comment" : "Lock After choice",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4 Hours"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4 Saat"
+          }
+        }
+      }
+    },
+    "profiles.lockAfter.5m" : {
+      "comment" : "Lock After choice",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 Minutes"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 Dakika"
+          }
+        }
+      }
+    },
+    "profiles.lockAfter.never" : {
+      "comment" : "Lock After choice",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Never"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiçbir Zaman"
+          }
+        }
+      }
+    },
+    "profiles.locked.badge" : {
+      "comment" : "VoiceOver: a profile card with a PIN",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locked with a PIN"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PIN ile kilitli"
+          }
+        }
+      }
+    },
+    "profiles.menu.label" : {
+      "comment" : "VoiceOver label of the avatar button in the menu's header; %@ is the profile's name",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile: %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil: %@"
+          }
+        }
+      }
+    },
+    "profiles.name" : {
+      "comment" : "Edit Profile: the name field",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ad"
+          }
+        }
+      }
+    },
+    "profiles.name.empty" : {
+      "comment" : "Edit Profile: the name is empty",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Give the profile a name."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profile bir ad verin."
+          }
+        }
+      }
+    },
+    "profiles.name.taken" : {
+      "comment" : "Edit Profile: the name is taken",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another profile has this name."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu ad başka bir profilde kullanılıyor."
+          }
+        }
+      }
+    },
+    "profiles.picker.title" : {
+      "comment" : "The profile picker's title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Who's browsing?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kim geziniyor?"
           }
         }
       }
@@ -6773,6 +7241,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ için PIN'i girin"
+          }
+        }
+      }
+    },
+    "profiles.pin.footer" : {
+      "comment" : "Edit Profile: footer under the PIN buttons",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A PIN keeps others out of this profile. It is a lock, not encryption. If it is forgotten, the only way back is to delete the profile."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PIN, başkalarının bu profile girmesini önler. Bir kilittir, şifreleme değildir. Unutulursa tek çıkış yolu profili silmektir."
           }
         }
       }
@@ -6899,6 +7385,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yanlış PIN"
+          }
+        }
+      }
+    },
+    "profiles.section" : {
+      "comment" : "Settings section header",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profiles"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profiller"
+          }
+        }
+      }
+    },
+    "profiles.section.footer" : {
+      "comment" : "Settings > Profiles footer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each profile keeps its own sign-ins, history, bookmarks, tabs and settings. Lock After applies to profiles with a PIN."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Her profil kendi oturum açma bilgilerini, geçmişini, yer imlerini, sekmelerini ve ayarlarını saklar. Kilitleme süresi PIN'i olan profiller için geçerlidir."
           }
         }
       }

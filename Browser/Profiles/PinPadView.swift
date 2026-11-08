@@ -18,7 +18,7 @@ import SwiftUI
 
 @Observable @MainActor
 final class PinPadModel {
-    enum Purpose: Equatable {
+    enum Purpose: Hashable {
         /// Opens a profile.
         case unlock
         /// A new PIN, typed twice.

@@ -174,6 +174,10 @@ struct BrowserMenuView: View {
         .focusSection()
     }
 
+    private var profileName: String {
+        state.profile?.name ?? String(localized: "profiles.guest", defaultValue: "Guest")
+    }
+
     /// The active profile's picture: Select opens the picker over the page.
     private var profileButton: some View {
         Button {
@@ -188,13 +192,7 @@ struct BrowserMenuView: View {
         .buttonStyle(.plain)
         .buttonBorderShape(.circle)
         .accessibilityIdentifier("menu.profiles")
-        .accessibilityLabel(
-            Text(
-                String(
-                    localized: "profiles.menu.label",
-                    defaultValue:
-                        "Profile: \(state.profile?.name ?? String(localized: "profiles.guest", defaultValue: "Guest"))"
-                )))
+        .accessibilityLabel(Text(String(localized: "profiles.menu.label", defaultValue: "Profile: \(profileName)")))
     }
 
     /// The colour the header's title area wears, nil for the default look.

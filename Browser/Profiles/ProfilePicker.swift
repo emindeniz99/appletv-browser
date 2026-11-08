@@ -136,15 +136,21 @@ struct ProfilePickerView: View {
             }
         }
         .fullScreenCover(item: $editing) { target in
-            switch target {
-            case .new:
-                ProfileEditView(profileID: nil) { added in
-                    editing = nil
-                    if let added { onChoose(added) }
+            ZStack {
+                PanelBackground()
+                NavigationStack {
+                    switch target {
+                    case .new:
+                        ProfileEditView(profileID: nil) { added in
+                            editing = nil
+                            if let added { onChoose(added) }
+                        }
+                    case .existing(let id):
+                        ProfileEditView(profileID: id) { _ in editing = nil }
+                    }
                 }
-            case .existing(let id):
-                ProfileEditView(profileID: id) { _ in editing = nil }
             }
+            .onExitCommand { editing = nil }
         }
     }
 
@@ -172,10 +178,11 @@ struct ProfilePickerView: View {
         }
         .accessibilityIdentifier("profiles.card.\(profile.id)")
         .accessibilityLabel(
-            profile.hasPIN
-                ? Text(
-                    "\(profile.name), \(String(localized: "profiles.locked.badge", defaultValue: "Locked with a PIN"))")
-                : Text(verbatim: profile.name))
+            Text(
+                verbatim: profile.hasPIN
+                    ? profile.name + ", "
+                        + String(localized: "profiles.locked.badge", defaultValue: "Locked with a PIN")
+                    : profile.name))
     }
 
     private var guestCard: some View {

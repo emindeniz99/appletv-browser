@@ -161,7 +161,12 @@ nonisolated final class VolatileDefaults: UserDefaults {
     }
 
     override func object(forKey defaultName: String) -> Any? {
-        lock.withLock { values[defaultName] ?? registered[defaultName] }
+        // The launch arguments (`-settings.showHints NO`) come first for every suite, as they do
+        // for UserDefaults itself.
+        if let argument = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)[defaultName] {
+            return argument
+        }
+        return lock.withLock { values[defaultName] ?? registered[defaultName] }
     }
     override func set(_ value: Any?, forKey defaultName: String) {
         lock.withLock { values[defaultName] = value }
@@ -183,16 +188,36 @@ nonisolated final class VolatileDefaults: UserDefaults {
     }
     override func stringArray(forKey defaultName: String) -> [String]? { object(forKey: defaultName) as? [String] }
     override func bool(forKey defaultName: String) -> Bool {
-        (object(forKey: defaultName) as? NSNumber)?.boolValue ?? false
+        // A launch argument arrives as a string ("NO", "2").
+        switch object(forKey: defaultName) {
+        case let number as NSNumber: number.boolValue
+        case let text as String: (text as NSString).boolValue
+        default: false
+        }
     }
     override func integer(forKey defaultName: String) -> Int {
-        (object(forKey: defaultName) as? NSNumber)?.intValue ?? 0
+        // A launch argument arrives as a string ("NO", "2").
+        switch object(forKey: defaultName) {
+        case let number as NSNumber: number.intValue
+        case let text as String: (text as NSString).integerValue
+        default: 0
+        }
     }
     override func double(forKey defaultName: String) -> Double {
-        (object(forKey: defaultName) as? NSNumber)?.doubleValue ?? 0
+        // A launch argument arrives as a string ("NO", "2").
+        switch object(forKey: defaultName) {
+        case let number as NSNumber: number.doubleValue
+        case let text as String: (text as NSString).doubleValue
+        default: 0
+        }
     }
     override func float(forKey defaultName: String) -> Float {
-        (object(forKey: defaultName) as? NSNumber)?.floatValue ?? 0
+        // A launch argument arrives as a string ("NO", "2").
+        switch object(forKey: defaultName) {
+        case let number as NSNumber: number.floatValue
+        case let text as String: (text as NSString).floatValue
+        default: 0
+        }
     }
     override func url(forKey defaultName: String) -> URL? { object(forKey: defaultName) as? URL }
     override func set(_ value: Bool, forKey defaultName: String) { set(NSNumber(value: value), forKey: defaultName) }
