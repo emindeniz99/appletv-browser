@@ -811,6 +811,32 @@ Both need an explicit App ID; the app signs with a wildcard profile
 - iCloud sync of favorites and history. The store's models already avoid
   unique attributes and give every property a default, as CloudKit needs.
 
+**Phone remote without trusting the home network** (owner, 2026-11-08;
+the risk is in [`remote.md`](remote.md), "Accepted for a home LAN"). The
+panel arrives over plain HTTP, so an attacker on the same LAN at pairing
+time could serve a changed panel and read the pairing secret. What would
+close it, and what was ruled out:
+
+- **A native iPhone remote** (cleanest): the code is installed from Xcode,
+  the key comes through the QR, which the network cannot touch. Installs on
+  the owner's own phones only; others would need TestFlight or the App Store.
+- **A certificate authority from the TV, installed on the phone once**:
+  real HTTPS for the panel, but the first install needs a manual
+  fingerprint check against the TV's screen, and a trusted CA must be
+  limited to the TV's name (a leaked key could otherwise impersonate any
+  site on that phone).
+- **The panel on a public HTTPS page** talking to the TV over WebRTC, with
+  the TV's key in the QR: secure without a signalling server, but needs the
+  internet and a WebRTC stack on tvOS. Against the local-only design.
+- Ruled out: **number matching** (the QR already proves the phone sees the
+  TV, and a swapped panel would show the right number), **the TV checking
+  the phone's code** (a swapped panel can lie), **a certificate by QR** (iOS
+  installs profiles only by download, AirDrop or device management), and
+  **the panel as a `data:` URL in the QR**. Measured 2026-11-08: the iPhone
+  camera calls a `data:text/html` QR "unusable" and offers nothing; a page
+  opened over plain HTTP has no `crypto.subtle`, so it cannot check a hash
+  with the browser's own SHA-256.
+
 ## Ongoing
 
 - Review new Webby and Nebula commits line by line before taking anything
