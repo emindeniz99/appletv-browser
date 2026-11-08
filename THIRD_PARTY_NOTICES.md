@@ -55,6 +55,10 @@ would require offering its whole source under the GPL.
 | PunycodeSwift 3.0.0, Gumob, <https://github.com/gumob/PunycodeSwift> | SwiftPM | MIT |
 | swift-psl 1.1.193, Andrey Meshkov, <https://github.com/ameshkov/swift-psl> | SwiftPM | MIT; its data is the Public Suffix List, Mozilla Public License 2.0 (<https://publicsuffix.org/>) |
 | tweetnacl-js 1.0.3 (`nacl.js`), Dmitry Chestnykh, Devi Mandiri and the TweetNaCl-js contributors, <https://github.com/dchest/tweetnacl-js>; the phone remote serves it to phones | `Packages/BrowserCore/Sources/BrowserRemote/Panel` (licence next to it as `nacl.LICENSE`), unchanged | The Unlicense (public domain) |
+| React and React DOM 19.3.1 with scheduler 0.28.0 and use-sync-external-store 1.7.0, Meta Platforms, Inc. and affiliates, <https://github.com/facebook/react>; bundled into the phone remote's panel | `Packages/BrowserCore/Sources/BrowserRemote/Panel/app.js`, built from `Packages/BrowserCore/PhonePanel` | MIT |
+| React Aria Components 1.22.1 with react-aria 3.53.1, react-stately 3.51.0, @internationalized/number 3.6.9 and @internationalized/string 3.2.10, Adobe, <https://github.com/adobe/react-spectrum>; bundled into the panel | the same `app.js` | Apache License 2.0 (<https://www.apache.org/licenses/LICENSE-2.0>) |
+| Lucide icons, lucide-react 1.66.0, Lucide Icons and Contributors, <https://github.com/lucide-icons/lucide>; the icons it took from Feather (chevron-left among them) are Cole Bemis's, <https://github.com/feathericons/feather>; bundled into the panel | the same `app.js` | ISC; the Feather icons MIT |
+| clsx 2.1.1, Luke Edwards, <https://github.com/lukeed/clsx>; bundled into the panel through React Aria | the same `app.js` | MIT |
 | TweetNaCl 20140427's `crypto_secretbox`, ported to Swift for the phone remote, Daniel J. Bernstein, Bernard van Gastel, Wesley Janssen, Tanja Lange, Peter Schwabe and Sjaak Smetsers, <https://tweetnacl.cr.yp.to> | `Packages/BrowserCore/Sources/BrowserRemote/SecretBox.swift` | Public domain |
 
 ### BrownBear licence

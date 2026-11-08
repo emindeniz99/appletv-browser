@@ -30,8 +30,8 @@ The common commands are mise tasks (`mise tasks` lists them):
 | Task | What it runs |
 | --- | --- |
 | `mise run test` | the BrowserCore package tests, under `devlock run native-tests … -- timeout 1200 swift test`; arguments after `--` go to `swift test` (`--scratch-path <dir>`) |
-| `mise run lint` | `swift-format lint --strict`, the concurrency lint, `bun check` (the scripts and the phone remote's loader) and `lint:loader` (the built loader matches its source); exits non-zero on any finding |
-| `mise run loader` | builds the phone remote's loader from `Packages/BrowserCore/Loader/src` ([`remote.md`](remote.md#the-loader)) |
+| `mise run lint` | `swift-format lint --strict`, the concurrency lint, `bun check` (the scripts, the phone remote's loader and its React panel) and `lint:loader` (the built loader and panel match their source); exits non-zero on any finding |
+| `mise run loader` | builds the phone remote's loader from `Packages/BrowserCore/Loader/src` and its panel from `Packages/BrowserCore/PhonePanel` ([`remote.md`](remote.md#the-loader), [The panel](remote.md#the-panel)) |
 | `mise run test-server` | the test server, on `/usr/bin/python3` |
 | `mise run wb -- …`, `e2e -- …`, `e2e-secure -- …`, `monkey -- …`, `vectors` | the TypeScript scripts below, on the pinned Bun |
 | `mise run atv -- …` | the pyatv helper, through uv |
@@ -70,6 +70,17 @@ scripts. `mise run lint` installs them with `--frozen-lockfile` into
 (`minimumReleaseAge = 604800`, in seconds; it refused a three-day-old
 `undici-types` when tried), never runs lifecycle scripts (`ignoreScripts`)
 and writes exact versions. Keep `trustedDependencies` empty.
+
+The phone remote's panel is the one place with runtime packages: React,
+React Aria Components and Lucide, bundled into the panel's `app.js`
+([`remote.md`](remote.md#the-panel)). `Packages/BrowserCore/PhonePanel`
+has its own `package.json`, `bun.lock` and a `bunfig.toml` with the same
+three rules (it refused lucide-react 1.70.0, two days old, on
+2026-11-08). `lint:ts`, `lint:loader` and `mise run loader` install them
+with `--frozen-lockfile` into `PhonePanel/node_modules` (ignored by git).
+Homebrew's Bun 1.3.14 reads the 1.4.4 lockfile as changed and refuses the
+frozen install, so these tasks fail with "lockfile had changes" when that
+Bun comes first on `PATH` (the non-interactive shell above).
 
 **Python.** `scripts/touch/atv.py` declares pyatv in a PEP 723 header with
 `exclude-newer = "7 days"`, and `scripts/touch/atv.py.lock` holds its 31
@@ -1263,7 +1274,8 @@ refuses agent requests, then relaunches with agent access, checks `ui`,
 `key` and `press` (Reading the screen as text), and uses them to open a
 private tab on a page with a random title that no state message may
 contain, over the page, the menu or the tab grid; then it closes that tab.
-65 checks; on 2026-11-08 they passed in the simulator with the transfer
+65 checks; on 2026-11-08 they passed in the simulator with the React
+panel's build, and before it with the transfer
 secret (61 with the one-time code, 60 with per-phone credentials, 55
 before them, also after the loader replaced the panel's page; on
 2026-11-07, with 53 checks, also on the Apple TV).
@@ -1350,8 +1362,10 @@ question stays; the launch's `-WBPhoneRemoteAutoApprove allow,deny`
 answers Allow (the page pairs), the same code typed again is used, and
 Deny on the next one refuses with "The TV did not allow this phone." A
 second connection, the scripts' WebSocket client as the test phone,
-watches the TV's state to see each press land. 30 checks; on 2026-11-08
-they passed in the simulator.
+watches the TV's state to see each press land. 33 checks; on 2026-11-08
+they passed in the simulator, the last time with the React panel (which
+asks once for a name after pairing, and puts Add to Home Screen's
+address in a sheet behind its chip).
 
 Two things the tester does that a phone does not need: it tells the page
 it is visible (a window nobody sees is hidden, and the loader does not

@@ -295,7 +295,7 @@ turns purple), the menu header, its start page and its card.
   goes when the app is active again.
 - Top Shelf links never open in a private tab.
 - Set Current Page as Home Page (Settings > Search, and Set as Home Page on
-  the phone's Page tab) is dimmed over a private tab's page: the address
+  the phone's This Site sheet) is dimmed over a private tab's page: the address
   would be saved in the settings (`HomePage` in BrowserCore). The footer
   says why.
 - Clear Cookies & Website Data leaves the private store alone: it lives in
@@ -401,7 +401,7 @@ What a paired phone is told:
   private tab), and whether it hides what is typed. Never what a field
   holds;
 - what plays: the title (not in a private tab), position, length, rate;
-- for the Page tab, the page's zoom and This Site's choices for its site.
+- for This Site on the phone, the page's zoom and This Site's choices for its site.
   Over a private tab: no site name, and no value for a choice This Site
   dims there;
 - on a screen without the pointer (the menu, the start page, a panel, the
