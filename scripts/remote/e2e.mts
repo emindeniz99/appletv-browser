@@ -26,12 +26,14 @@
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
-import { readFileSync, existsSync, mkdtempSync } from 'node:fs';
-import { networkInterfaces, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFileSync, existsSync, mkdirSync, renameSync } from 'node:fs';
+import { networkInterfaces } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { OutgoingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { b64url, Channel, closeCode, enrol, findPort, pairingKeys, PROTOCOL, raw as rawRequest, sleep, type Message, type State } from './channel.mts';
+import { Timing } from './timing.mts';
 
 const args: Record<string, string | true> = Object.fromEntries(process.argv.slice(2).reduce<[string, string | true][]>((pairs, arg, i, all) => {
   if (arg.startsWith('--')) pairs.push([arg.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
@@ -41,11 +43,31 @@ const bundle = 'local.appletvbrowser';
 const tvHost = String(args.host || '127.0.0.1');
 const sim = args.sim === undefined ? undefined : String(args.sim);
 const device = args.device === undefined ? undefined : String(args.device);
+/** The quick tier (`mise run e2e:quick`, docs/testing.md#two-tiers): the core paths only. */
+const quick = args.quick === true;
+if (quick) console.log('QUICK  core paths only; skipped: the remote\'s buttons and screen list, Add to Home Screen\'s transfer secret, profiles');
 
 const results: { name: string; ok: boolean }[] = [];
+const timing = new Timing();
 function check(name: string, ok: boolean, detail: string | number = '') {
   results.push({ name, ok });
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
+  const seconds = (timing.lap(name, ok) / 1000).toFixed(1);
+  console.log(`${ok ? 'PASS' : 'FAIL'}  +${seconds}s  ${name}${detail ? `  (${detail})` : ''}`);
+}
+// A simulator's app is closed however the run ends, an exception included: simulators share the
+// Mac's loopback and the remote has only three ports, so a test app left running holds one of them
+// for every other simulator.
+process.on('exit', () => {
+  if (sim) {
+    try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
+  }
+});
+/** The summary and the exit status; `early` when a check the rest depends on failed. */
+function finish(early = false): never {
+  const failed = results.filter((result) => !result.ok);
+  console.log(timing.summary());
+  console.log(`\n${results.length - failed.length}/${results.length} checks passed${early ? ' (stopped early)' : ''}`);
+  process.exit(failed.length || early ? 1 : 0);
 }
 
 // ---- Pairing values, derived as the panel derives them ------------------------------------
@@ -56,6 +78,7 @@ const code = new Uint8Array(randomBytes(32));
 
 // ---- Launch ----------------------------------------------------------------------------------
 
+timing.section('launch');
 function launch(extra: string[] = []) {
   const appArgs = ['-WBPhoneRemoteSecret', b64url(secret), '-WBPhoneRemoteCode', b64url(code),
     '-WBPhoneRemoteTransferSeconds', '4', ...extra];
@@ -95,10 +118,10 @@ const raw = (port: number, method: string, path: string, headers: OutgoingHttpHe
 
 let port = await findPort(tvHost, 20000, token);
 check('the TV serves the panel', !!port, port ? `port ${port}` : 'no answer on 47801-47803');
-if (!port) process.exit(1);
+if (!port) finish(true);
 const origin = `http://${tvHost}:${port}`;
-const panelPort: number = port;
 
+timing.section('refusals');
 const panel = await raw(port, 'GET', '/', { Host: `${tvHost}:${port}` });
 check('the loader has a CSP that allows its own script by hash, and no-store',
   String(panel.headers?.['content-security-policy'] || '').includes("script-src 'sha256-")
@@ -129,6 +152,7 @@ check('a wrong token gets a socket that closes at once with 4401, so a removed p
 
 // ---- Enrolment: the code's secret only enrols a phone, which then has its own credential --------
 
+timing.section('enrolment');
 {
   const enrolling = new Channel({ host: tvHost, port, ...pairingKeys(code) });
   await enrolling.open();
@@ -163,8 +187,11 @@ class Phone extends Channel {
   state: State | null = null;
   recorded: Uint8Array[] = [];
 
+  // The port of the latest launch: simulators share the Mac's loopback, so a relaunch can land on
+  // another port while another simulator's app holds the first one (2026-11-08: a phone opened on
+  // the first launch's port reached that other app and was closed with 4401).
   constructor() {
-    super({ host: tvHost, port: panelPort, key, token });
+    super({ host: tvHost, port: port!, key, token });
   }
 
   receive(message: Message) {
@@ -206,13 +233,20 @@ setInterval(function(){var z=parseFloat(document.documentElement.style.zoom)||1;
 e.style.left=(id==='b'?50/z:0)+'vw';e.style.top=(id==='c'?50/z:0)+'vh';});document.body.style.height=(400/z)+'vh';},200);</script>
 </body></html>`;
 // Now Playing needs a video: a 30-second test clip from ffmpeg, served with range support so
-// WebKit can play it.
+// WebKit can play it. The clip is always the same, so it is rendered once into the work folder
+// (docs/testing.md, Work folder) and kept: rendering took 1.5 s of every run.
 let video: Buffer | null = null;
 try {
-  const file = join(mkdtempSync(join(tmpdir(), 'remote-e2e-')), 'clip.mp4');
-  execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=25:duration=30',
-    '-pix_fmt', 'yuv420p', '-movflags', '+faststart', file]);
-  if (existsSync(file)) video = readFileSync(file);
+  const work = join(process.env.WB_WORK_ROOT || join(dirname(fileURLToPath(import.meta.url)), '../../build'), 'remote-e2e');
+  const file = join(work, 'clip-640x360-30s.mp4');
+  if (!existsSync(file)) {
+    mkdirSync(work, { recursive: true });
+    const partial = `${file}.${process.pid}.mp4`;
+    execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=25:duration=30',
+      '-pix_fmt', 'yuv420p', '-movflags', '+faststart', partial]);
+    renameSync(partial, file);
+  }
+  video = readFileSync(file);
 } catch {}
 const videoPage = `<!doctype html><html><head><meta charset="utf-8"><title>video</title></head>
 <body style="margin:0;background:#000"><video src="/clip.mp4" muted playsinline preload="auto"
@@ -240,22 +274,24 @@ const macAddress = sim ? '127.0.0.1'
   : Object.values(networkInterfaces()).flat().find((a) => a?.family === 'IPv4' && !a.internal)?.address;
 const pageURL = `http://${macAddress}:${(pageServer.address() as AddressInfo).port}/test`;
 
+timing.section('page');
 const phone = new Phone();
 try {
   await phone.open();
   check('the WebSocket opens with the token and says hello', !!phone.challenge);
 } catch (error) {
   check('the WebSocket opens with the token and says hello', false, String(error));
-  process.exit(1);
+  finish(true);
 }
 const first = await phone.until(() => true);
 check('the TV publishes its state', !!first && Array.isArray(first.tabs), first ? `${first.tabs.length} tabs` : 'none');
 
 // An ordinary pairing must not read the screen or press anything: agent requests need a launch
 // with -WBAgentAccess.
-const unanswered = phone.next((m) => m.t === 'ui', 2000);
+// Both would answer at once with agent access (`ui`, and a press that asks for no settle).
+const unanswered = phone.next((m) => m.t === 'ui', 1000);
 phone.send({ t: 'ui' });
-phone.send({ t: 'press', id: 'menu.settings' });
+phone.send({ t: 'press', id: 'menu.settings', settle: 0 });
 check('without agent access, ui and press are refused', (await unanswered) === null);
 
 // Open the page in a tab of the test's own: on the owner's Apple TV, the tabs already there are
@@ -266,6 +302,7 @@ check('an opened address loads on the TV', !!state, state ? state.page!.url : JS
 const testTab = phone.state?.tabs.find((tab) => tab.active);
 await sleep(800);
 
+timing.section('pointer');
 // The pointer: to the top-left corner, then into quadrant A, click; across into B, click, then the
 // second click of a double click. The title proves where the TV clicked and with which detail.
 async function moveBy(dx: number, dy: number) {
@@ -302,7 +339,7 @@ phone.send({ t: 's', dx: 0, dy: 300 });
 state = await phone.until((s) => /^scrolled [1-9]/.test(s.page?.title || ''));
 check('a two-finger scroll scrolls the page', !!state, phone.state?.page?.title);
 phone.send({ t: 's', dx: 0, dy: -2000 });
-await sleep(500);
+await phone.until((s) => s.page?.title === 'scrolled 0', 3000);
 
 // Type: click the field, which opens the TV's prompt, then fill and submit it from the phone.
 await moveBy(0, 500);
@@ -315,6 +352,7 @@ phone.send({ t: 'type', text: 'hello remote', submit: true });
 state = await phone.until((s) => s.page?.title === 'typed hello remote');
 check('text typed on the phone fills the field and submits it', !!state, phone.state?.page?.title);
 
+timing.section('tabs');
 // Tabs: a new tab with an address, listed, then closed by id.
 const before = phone.state!.tabs.length;
 phone.send({ t: 'open', text: pageURL + '?second', newTab: true });
@@ -346,6 +384,7 @@ if (testTab) {
   await phone.until((s) => s.tabs.some((tab) => tab.id === testTab.id && tab.active));
 }
 
+timing.section('now playing');
 // Now Playing: the page's video shows up, plays and pauses, and skips and seeks from the phone.
 if (video) {
   phone.send({ t: 'open', text: pageURL.replace('/test', '/video'), newTab: false });
@@ -369,6 +408,7 @@ if (video) {
 
 // ---- Round 2: the Page tab, the remote's buttons and the screen list --------------------------
 
+timing.section('page tab');
 const site = () => phone.state?.site;
 const setting = (key: string) => site()?.settings.find((entry) => entry.key === key);
 phone.send({ t: 'open', text: pageURL, newTab: false });
@@ -400,100 +440,108 @@ phone.send({ t: 'site', key: 'minimumFontSize', value: '96' });
 state = await phone.until(() => setting('minimumFontSize')?.value === '96');
 check('a size the TV offers is written and one it does not (60%) is refused', !!state && setting('textSize')?.value === '75',
   JSON.stringify([setting('minimumFontSize')?.value, setting('textSize')?.value]));
+// The TV takes a phone's messages in order: once the change sent after it shows, the refused one
+// would have shown too.
 phone.send({ t: 'site', key: 'requestAs', value: 'toaster' });
-await sleep(800);
-check('a value This Site does not offer is refused', setting('requestAs')?.value === 'iPad', setting('requestAs')?.value);
+phone.send({ t: 'site', key: 'textSize', value: '90' });
+await phone.until(() => setting('textSize')?.value === '90');
+check('a value This Site does not offer is refused', setting('requestAs')?.value === 'iPad'
+  && setting('textSize')?.value === '90', setting('requestAs')?.value);
 const resetNotice = phone.next((m) => m.t === 'notice' && m.code === 'reset', 5000);
 phone.send({ t: 'site', op: 'reset' });
 state = await phone.until(() => !setting('dark')?.value && !setting('requestAs')?.value && !setting('textSize')?.value && !setting('minimumFontSize')?.value);
 check('Reset This Site puts every choice back to Default', !!state && !!(await resetNotice),
   JSON.stringify([setting('dark'), setting('requestAs'), setting('textSize')]));
 
-// Back on the tab's first page does nothing: the Siri Remote would close the tab there, and at the
-// last one let tvOS leave the app.
-phone.send({ t: 'open', text: pageURL + '?first', newTab: true });
-state = await phone.until((s) => s.page?.url.endsWith('?first') && s.page.title === 'ready', 15000);
-const firstTab = phone.state!.tabs.find((tab) => tab.active);
-const tabCount = phone.state!.tabs.length;
-phone.send({ t: 'btn', b: 'back' });
-phone.send({ t: 'btn', b: 'back' });
-await sleep(1500);
-check('the phone\'s Back on a tab\'s first page leaves the tab and the app alone',
-  !!(phone.state!.tabs.length === tabCount && phone.state!.tabs.find((tab) => tab.active)?.id === firstTab?.id
-    && phone.state!.page?.url.endsWith('?first') && phone.closed === null),
-  `${phone.state!.tabs.length} tabs, ${tabCount} before`);
-
-// Menu opens the browser's menu; the phone then lists its controls, focus marked, in sections.
-const controls = () => (phone.state?.screen?.sections || []).flatMap((section) => section.controls);
-// What the phone last saw of the screen, for a check that timed out: on 2026-11-08 these three
-// checks failed once on a Mac busy with other builds, with nothing to say what the list held.
-const screenSeen = (since: number) => {
-  const screen = phone.state?.screen;
-  if (!screen) return `no screen list after ${Date.now() - since} ms`;
-  const focused = controls().find((c) => c.f);
-  return `after ${Date.now() - since} ms: screen ${screen.id}, ${screen.sections.length} sections, `
-    + `${controls().length} controls, focused ${focused ? `${focused.k} "${focused.l}"` : 'none'}`;
-};
-// Focus lands a moment after a screen appears, later on a loaded Mac; wait up to this long.
-const focusWait = 20000;
-let since = Date.now();
-phone.send({ t: 'btn', b: 'menu' });
-// Focus reaches the address bar a moment after the menu appears; the list follows it.
-state = await phone.until((s) => s.screen && controls().length > 10 && controls().some((c) => c.f), focusWait);
-check('Menu opens the menu, and the phone lists its controls in sections',
-  !!state && phone.state!.screen!.sections.filter((section) => section.title).length >= 3 && controls().some((c) => c.f),
-  screenSeen(since));
-const stale = phone.next((m) => m.t === 'notice' && m.code === 'screen-changed', 4000);
-phone.send({ t: 'ctl', id: phone.state!.screen!.id + 1000, i: 0 });
-check('a press on a list the TV no longer shows is refused', !!(await stale));
-// The focused control is the address bar: pressing it from the list opens the search screen.
-let menuID: number | undefined = phone.state!.screen!.id;
-since = Date.now();
-phone.send({ t: 'ctl', id: menuID, i: controls().findIndex((c) => c.f) });
-state = await phone.until((s) => s.screen && s.screen.id !== menuID && s.screen.sections.flatMap((x) => x.controls)
-  .some((c) => c.k === 'field'), focusWait);
-check('a tap on a listed control presses it on the TV (the search screen opens)', !!state, screenSeen(since));
-check('a field is listed without what it holds', controls().filter((c) => c.k === 'field').every((c) => !('v' in c)));
-phone.send({ t: 'btn', b: 'back' });
-state = await phone.until((s) => !s.screen);
-check('Back closes the search screen and the pointer is back', !!state);
-since = Date.now();
-phone.send({ t: 'btn', b: 'menu' });
-state = await phone.until((s) => s.screen && controls().some((c) => c.f), focusWait);
-const menuSeen = screenSeen(since);
-menuID = phone.state?.screen?.id;
-since = Date.now();
-phone.send({ t: 'btn', b: 'select' });
-state = await phone.until((s) => s.screen && s.screen.id !== menuID && controls().some((c) => c.k === 'field'),
-  focusWait);
-check('Select presses the focused control on the TV', !!state, `menu ${menuSeen}; then ${screenSeen(since)}`);
-phone.send({ t: 'btn', b: 'back' });
-state = await phone.until((s) => !s.screen);
-phone.send({ t: 'btn', b: 'home' });
-state = await phone.until((s) => !s.page?.url.endsWith('?first'));
-check('Home leaves the page for the start page (or the home page)', !!state, phone.state?.page?.url || 'start page');
-if (state && !state.page) {
+timing.section('buttons');
+// Not in the quick tier: these wait on the app's own screen updates (about 15 s).
+if (!quick) {
+  // Back on the tab's first page does nothing: the Siri Remote would close the tab there, and at the
+  // last one let tvOS leave the app.
+  phone.send({ t: 'open', text: pageURL + '?first', newTab: true });
+  state = await phone.until((s) => s.page?.url.endsWith('?first') && s.page.title === 'ready', 15000);
+  const firstTab = phone.state!.tabs.find((tab) => tab.active);
+  const tabCount = phone.state!.tabs.length;
   phone.send({ t: 'btn', b: 'back' });
-  state = await phone.until((s) => s.page?.url.endsWith('?first'));
-  check('Back on the start page goes back to the page it covered', !!state);
-}
-phone.send({ t: 'tab', op: 'close', id: firstTab!.id });
-await phone.until((s) => !s.tabs.some((tab) => tab.id === firstTab!.id));
-phone.send({ t: 'tab', op: 'new' });
-state = await phone.until((s) => s.tabs.length === tabCount);
-const emptyTab = phone.state!.tabs.find((tab) => tab.active);
-if (!phone.state!.page) {
   phone.send({ t: 'btn', b: 'back' });
   await sleep(1500);
-  check('Back on a new tab\'s start page does nothing (the remote\'s would leave the app)',
-    phone.state!.tabs.length === tabCount && phone.state!.tabs.find((tab) => tab.active)?.id === emptyTab?.id
-      && phone.closed === null);
-}
-phone.send({ t: 'tab', op: 'close', id: emptyTab!.id });
-await phone.until((s) => !s.tabs.some((tab) => tab.id === emptyTab!.id));
-if (testTab) {
-  phone.send({ t: 'tab', op: 'select', id: testTab.id });
-  await phone.until((s) => s.tabs.some((tab) => tab.id === testTab.id && tab.active));
+  check('the phone\'s Back on a tab\'s first page leaves the tab and the app alone',
+    !!(phone.state!.tabs.length === tabCount && phone.state!.tabs.find((tab) => tab.active)?.id === firstTab?.id
+      && phone.state!.page?.url.endsWith('?first') && phone.closed === null),
+    `${phone.state!.tabs.length} tabs, ${tabCount} before`);
+
+  // Menu opens the browser's menu; the phone then lists its controls, focus marked, in sections.
+  const controls = () => (phone.state?.screen?.sections || []).flatMap((section) => section.controls);
+  // What the phone last saw of the screen, for a check that timed out: on 2026-11-08 these three
+  // checks failed once on a Mac busy with other builds, with nothing to say what the list held.
+  const screenSeen = (since: number) => {
+    const screen = phone.state?.screen;
+    if (!screen) return `no screen list after ${Date.now() - since} ms`;
+    const focused = controls().find((c) => c.f);
+    return `after ${Date.now() - since} ms: screen ${screen.id}, ${screen.sections.length} sections, `
+      + `${controls().length} controls, focused ${focused ? `${focused.k} "${focused.l}"` : 'none'}`;
+  };
+  // Focus lands a moment after a screen appears, later on a loaded Mac; wait up to this long.
+  const focusWait = 20000;
+  let since = Date.now();
+  phone.send({ t: 'btn', b: 'menu' });
+  // Focus reaches the address bar a moment after the menu appears; the list follows it.
+  state = await phone.until((s) => s.screen && controls().length > 10 && controls().some((c) => c.f), focusWait);
+  check('Menu opens the menu, and the phone lists its controls in sections',
+    !!state && phone.state!.screen!.sections.filter((section) => section.title).length >= 3 && controls().some((c) => c.f),
+    screenSeen(since));
+  const stale = phone.next((m) => m.t === 'notice' && m.code === 'screen-changed', 4000);
+  phone.send({ t: 'ctl', id: phone.state!.screen!.id + 1000, i: 0 });
+  check('a press on a list the TV no longer shows is refused', !!(await stale));
+  // The focused control is the address bar: pressing it from the list opens the search screen.
+  let menuID: number | undefined = phone.state!.screen!.id;
+  since = Date.now();
+  phone.send({ t: 'ctl', id: menuID, i: controls().findIndex((c) => c.f) });
+  state = await phone.until((s) => s.screen && s.screen.id !== menuID && s.screen.sections.flatMap((x) => x.controls)
+    .some((c) => c.k === 'field'), focusWait);
+  check('a tap on a listed control presses it on the TV (the search screen opens)', !!state, screenSeen(since));
+  check('a field is listed without what it holds', controls().filter((c) => c.k === 'field').every((c) => !('v' in c)));
+  phone.send({ t: 'btn', b: 'back' });
+  state = await phone.until((s) => !s.screen);
+  check('Back closes the search screen and the pointer is back', !!state);
+  since = Date.now();
+  phone.send({ t: 'btn', b: 'menu' });
+  state = await phone.until((s) => s.screen && controls().some((c) => c.f), focusWait);
+  const menuSeen = screenSeen(since);
+  menuID = phone.state?.screen?.id;
+  since = Date.now();
+  phone.send({ t: 'btn', b: 'select' });
+  state = await phone.until((s) => s.screen && s.screen.id !== menuID && controls().some((c) => c.k === 'field'),
+    focusWait);
+  check('Select presses the focused control on the TV', !!state, `menu ${menuSeen}; then ${screenSeen(since)}`);
+  phone.send({ t: 'btn', b: 'back' });
+  state = await phone.until((s) => !s.screen);
+  phone.send({ t: 'btn', b: 'home' });
+  state = await phone.until((s) => !s.page?.url.endsWith('?first'));
+  check('Home leaves the page for the start page (or the home page)', !!state, phone.state?.page?.url || 'start page');
+  if (state && !state.page) {
+    phone.send({ t: 'btn', b: 'back' });
+    state = await phone.until((s) => s.page?.url.endsWith('?first'));
+    check('Back on the start page goes back to the page it covered', !!state);
+  }
+  phone.send({ t: 'tab', op: 'close', id: firstTab!.id });
+  await phone.until((s) => !s.tabs.some((tab) => tab.id === firstTab!.id));
+  phone.send({ t: 'tab', op: 'new' });
+  state = await phone.until((s) => s.tabs.length === tabCount);
+  const emptyTab = phone.state!.tabs.find((tab) => tab.active);
+  if (!phone.state!.page) {
+    phone.send({ t: 'btn', b: 'back' });
+    await sleep(1500);
+    check('Back on a new tab\'s start page does nothing (the remote\'s would leave the app)',
+      phone.state!.tabs.length === tabCount && phone.state!.tabs.find((tab) => tab.active)?.id === emptyTab?.id
+        && phone.closed === null);
+  }
+  phone.send({ t: 'tab', op: 'close', id: emptyTab!.id });
+  await phone.until((s) => !s.tabs.some((tab) => tab.id === emptyTab!.id));
+  if (testTab) {
+    phone.send({ t: 'tab', op: 'select', id: testTab.id });
+    await phone.until((s) => s.tabs.some((tab) => tab.id === testTab.id && tab.active));
+  }
 }
 
 // Close the test's own tab.
@@ -512,17 +560,18 @@ for (let i = 0; i < 30 && phone.closed === null; i++) await sleep(100);
 check('a message under a wrong key closes the socket', phone.closed === 1008, `close ${phone.closed}`);
 
 // Agent access (wb.mts): the same secret, relaunched with -WBAgentAccess YES.
+timing.section('relaunch');
 launch(['-WBAgentAccess', 'YES']);
-await sleep(1000);
 port = await findPort(tvHost, 20000, token);
 check('the TV serves the panel again after the relaunch', !!port, port ? `port ${port}` : 'no answer on 47801-47803');
-if (!port) process.exit(1);
+if (!port) finish(true);
 
 // ---- Add to Home Screen: a one-time transfer secret from a paired phone ------------------------
 // After the relaunch, so its failed pairings do not add up with the refusals above (5 lock an
 // address out).
 
-{
+timing.section('transfer');
+if (!quick) {
   const tester = new Channel({ host: tvHost, port, key, token });
   await tester.open();
   const ask = async () => {
@@ -541,12 +590,22 @@ if (!port) process.exit(1);
     check('a transfer secret works once: then it is refused as used (4410)', again === 4410, `closed with ${again}`);
   }
   // This launch's transfer secrets last 4 s (-WBPhoneRemoteTransferSeconds); the TV checks every 2 s.
+  // Asked until it is refused: at first it still opens an enrolment (no close code), after at most
+  // 6 s nothing. Opening one without enrolling uses nothing up.
   const unused = await ask();
-  await sleep(7000);
-  const expired = unused ? await closeCode(tvHost, port, pairingKeys(unused).token) : null;
-  check('an unused transfer secret expires: then it opens nothing (4401)', expired === 4401, `closed with ${expired}`);
+  const issued = Date.now();
+  const fresh = unused ? await closeCode(tvHost, port!, pairingKeys(unused).token) : 0;
+  let expired: number | null = null;
+  while (unused && expired !== 4401 && Date.now() - issued < 10000) {
+    await sleep(500);
+    expired = await closeCode(tvHost, port!, pairingKeys(unused).token);
+  }
+  const after = ((Date.now() - issued) / 1000).toFixed(1);
+  check('an unused transfer secret expires: then it opens nothing (4401)', fresh === null && expired === 4401,
+    `at first ${fresh === null ? 'open' : `closed with ${fresh}`}, after ${after} s closed with ${expired}`);
   tester.close();
 }
+timing.section('agent access');
 const agent = new Phone();
 await agent.open();
 async function ask(message: Record<string, unknown>): Promise<Message> {
@@ -554,36 +613,58 @@ async function ask(message: Record<string, unknown>): Promise<Message> {
   agent.send(message);
   return (await answer) || { t: 'ui', text: '', error: 'no answer' };
 }
+/** A press or key answered at once (`settle: 0`), then `ui` until `ready` holds for the screen, for
+ *  at most `ms`: as long as the app needs, where the default answer waits a fixed 1.5 s. The answer
+ *  carries the press's result or error and the last screen read. */
+async function act(message: Record<string, unknown>, ready?: (text: string) => boolean, ms = 8000): Promise<Message> {
+  const answer = await ask({ ...message, settle: 0 });
+  if (!ready || answer.error) return answer;
+  let text: string = answer.text;
+  for (const start = Date.now(); !ready(text) && Date.now() - start < ms;) {
+    await sleep(100);
+    text = (await ask({ t: 'ui' })).text;
+  }
+  return { ...answer, text };
+}
+const inMenu = (text: string) => text.includes('BrowserMenuView') && text.includes('[menu.tabs] button');
+const inTabs = (text: string) => text.includes('TabSwitcherView');
+const onPage = (text: string) => /^screen: BrowserViewController\n/.test(text);
 let reply = await ask({ t: 'ui' });
 check('with agent access, ui describes the screen', /^screen: BrowserViewController/.test(reply.text),
   reply.text.split('\n')[0]);
-reply = await ask({ t: 'key', key: 'playpause' });
+reply = await act({ t: 'key', key: 'playpause' }, inMenu);
 check('key playpause opens the menu, and its buttons are listed by identifier',
-  reply.text.includes('BrowserMenuView') && reply.text.includes('[menu.tabs] button'), reply.error || reply.text.split('\n')[0]);
-reply = await ask({ t: 'press', id: 'menu.tabs' });
-check('press by identifier opens All Tabs', !!reply.result && reply.text.includes('TabSwitcherView'),
+  inMenu(reply.text), reply.error || reply.text.split('\n')[0]);
+reply = await act({ t: 'press', id: 'menu.tabs' }, inTabs);
+check('press by identifier opens All Tabs', !!reply.result && inTabs(reply.text),
   reply.error || reply.text.split('\n')[0]);
-reply = await ask({ t: 'press', label: 'no such button' });
+reply = await act({ t: 'press', label: 'no such button' });
 check('press on something not on screen says so', /^nothing on screen/.test(reply.error || ''), reply.error);
-reply = await ask({ t: 'key', key: 'menu' });
-check('key menu closes the panel', /^screen: BrowserViewController\n/.test(reply.text), reply.text.split('\n')[0]);
+reply = await act({ t: 'key', key: 'menu' }, onPage);
+check('key menu closes the panel', onPage(reply.text), reply.text.split('\n')[0]);
 
+timing.section('private tab');
 // A private tab's title and address never reach a paired phone: not in the state, not in the
 // screen list, whether the private tab is on screen or only in the tab grid.
 const secretURL = pageURL.replace('/test', '/secret');
 const tabsBefore = agent.state?.tabs.length;
-await ask({ t: 'key', key: 'playpause' });
-await ask({ t: 'press', id: 'menu.newPrivateTab' });
+const privatePage = (text: string) => /^page: .*\(private\)/m.test(text);
+await act({ t: 'key', key: 'playpause' }, inMenu);
+await act({ t: 'press', id: 'menu.newPrivateTab' }, (text) => privatePage(text) && !text.includes('BrowserMenuView'));
 agent.send({ t: 'open', text: secretURL, newTab: false });
 reply = await ask({ t: 'ui' });
-for (let i = 0; i < 30 && !reply.text.includes(secretTitle); i++) { await sleep(500); reply = await ask({ t: 'ui' }); }
+for (const start = Date.now(); !reply.text.includes(secretTitle) && Date.now() - start < 15000;) {
+  await sleep(100);
+  reply = await ask({ t: 'ui' });
+}
 const seen: string[] = [];
 agent.listeners.push((message) => { if (message.t === 'state') seen.push(JSON.stringify(message)); });
-await ask({ t: 'key', key: 'playpause' });
-await sleep(1500);
-const privateMenu = agent.state?.screen;
-await ask({ t: 'press', id: 'menu.tabs' });
-await sleep(1500);
+// Every state while the menu, then the tab grid, is up: wait until the phone has the screen list of
+// each, rather than a fixed time.
+await act({ t: 'key', key: 'playpause' }, inMenu);
+const privateMenu = await agent.until((s) => !!s.screen && seen.length > 0, 5000).then(() => agent.state?.screen);
+await act({ t: 'press', id: 'menu.tabs' }, inTabs);
+await agent.until((s) => !!s.screen && s.screen.id !== privateMenu?.id, 5000);
 const leaks = seen.filter((text) => text.includes(secretTitle) || text.includes('/secret'));
 check('a private tab\'s title and address are never sent to the phone (state, menu, tab grid)',
   reply.text.includes(secretTitle) && seen.length > 0 && leaks.length === 0 && !!privateMenu,
@@ -591,26 +672,25 @@ check('a private tab\'s title and address are never sent to the phone (state, me
 check('over a private tab the Page tab has no site name, and its choices are dimmed',
   agent.state?.site?.isPrivate === true && !('name' in agent.state.site)
     && agent.state.site.settings.filter((entry) => !entry.enabled).every((entry) => !('value' in entry)));
-await ask({ t: 'key', key: 'menu' });
-await ask({ t: 'key', key: 'playpause' });
-await ask({ t: 'press', id: 'menu.closeTab' });
-await sleep(1000);
+await act({ t: 'key', key: 'menu' }, onPage);
+await act({ t: 'key', key: 'playpause' }, inMenu);
+await act({ t: 'press', id: 'menu.closeTab' }, (text) => onPage(text) && !privatePage(text));
 check('the private test tab is closed again', agent.state?.tabs.length === tabsBefore
   && !(agent.state?.tabs || []).some((tab) => tab.url.includes('/secret')), `${agent.state?.tabs.length} tabs`);
 agent.close();
 
 // ---- Profiles from the phone (a simulator only: it adds and deletes a profile) ----------------
 
-if (sim) {
+if (sim && !quick) {
+  timing.section('profiles');
   const testProfile = 'e2e0e2e0';
   const testName = `Test ${testProfile}`;
   // `-WBProfilePIN none`: a run that stopped halfway may have left the test profile with its PIN.
   const appArgs = ['-WBAgentAccess', 'YES', '-WBProfile', testProfile, '-WBProfilePIN', 'none', '-WBProfileLockSeconds', '2'];
   launch(appArgs);
-  await sleep(1000);
   port = await findPort(tvHost, 20000, token);
   check('the TV serves the panel in a test profile', !!port);
-  if (!port) process.exit(1);
+  if (!port) finish(true);
   let p = new Phone();
   await p.open();
   const askOn = async (message: Record<string, unknown>): Promise<Message> => {
@@ -618,15 +698,39 @@ if (sim) {
     p.send(message);
     return (await answer) || { t: 'ui', text: '', error: 'no answer' };
   };
+  /** As `act` above, on this phone. */
+  const actOn = async (message: Record<string, unknown>, ready?: (text: string) => boolean, ms = 8000): Promise<Message> => {
+    const answer = await askOn({ ...message, settle: 0 });
+    if (!ready || answer.error) return answer;
+    let text: string = answer.text;
+    for (const start = Date.now(); !ready(text) && Date.now() - start < ms;) {
+      await sleep(100);
+      text = (await askOn({ t: 'ui' })).text;
+    }
+    return { ...answer, text };
+  };
+  const topScreen = (text: string) => text.split('\n')[0];
+  /** Menu until the page is on screen again, each press after the last one's screen went. */
+  async function backToPage() {
+    for (let i = 0; i < 4; i++) {
+      const top = topScreen((await askOn({ t: 'ui' })).text);
+      if (top === 'screen: BrowserViewController') return;
+      await actOn({ t: 'key', key: 'menu' }, (text) => topScreen(text) !== top, 3000);
+    }
+  }
   const listed = () => (p.state?.screen?.sections || []).flatMap((section) => section.controls);
   const axe = (...keys: string[]) => execFileSync('axe', ['key', ...keys, '--udid', sim], { stdio: 'ignore' });
   // Edit Profile for `id`, from the picker over the page: the menu's avatar, focus on the card
   // (axe arrows), a long press, Edit Profile. Settings > Profiles would be the other way in, but
   // its row closed Settings in the simulator on 2026-11-08 instead of opening Edit Profile.
   async function openEdit(id: string): Promise<boolean> {
-    await askOn({ t: 'key', key: 'playpause' });
-    await askOn({ t: 'press', id: 'menu.profiles' });
-    await sleep(1500);
+    // Play/Pause right after a screen went can be dropped (as in FocusTransitions): again if the
+    // menu did not come.
+    for (let i = 0; i < 3; i++) {
+      if ((await actOn({ t: 'key', key: 'playpause' }, (text) => text.includes('[menu.profiles]'), 3000)).text
+        .includes('[menu.profiles]')) break;
+    }
+    await actOn({ t: 'press', id: 'menu.profiles' }, (text) => text.includes('focus: [profiles.card.'));
     for (let i = 0; i < 8 && !(await askOn({ t: 'ui' })).text.includes(`focus: [profiles.card.${id}]`); i++) {
       axe('79');
       await sleep(300);
@@ -643,13 +747,15 @@ if (sim) {
   const notices = () => p.messages.filter((m) => m.t === 'notice').length;
   // A profile's first launch (and every Guest session) opens on the Siri Remote guide; close it.
   async function closeGuide() {
-    for (let i = 0; i < 10; i++) {
+    for (const start = Date.now(); Date.now() - start < 5000;) {
       const seen = await askOn({ t: 'ui' });
       if (seen.text.includes('Start Browsing')) {
-        await askOn({ t: 'press', label: 'Start Browsing' });
+        // Until the browser is on top again with focus in it, not only until the guide's text went.
+        await actOn({ t: 'press', label: 'Start Browsing' },
+          (text) => topScreen(text) === 'screen: BrowserViewController' && /^focus: (?!none)/m.test(text));
         return;
       }
-      await sleep(500);
+      await sleep(250);
     }
   }
   const typePIN = (pin: string) => { for (const digit of pin) p.send({ t: 'pin', digit: Number(digit) }); };
@@ -710,10 +816,8 @@ if (sim) {
   check('another session stays locked while this one is unlocked', !!otherState && otherState.tabs.length === 0
     && !!(await lockedNotice), JSON.stringify(otherState).slice(0, 200));
   other.close();
-  await askOn({ t: 'key', key: 'menu' });
-  await sleep(800);
-  await askOn({ t: 'key', key: 'menu' });
-  await sleep(800);
+  // Edit Profile, then the picker.
+  await backToPage();
 
   // Switching from the phone: the phone stays connected and gets the new profile.
   p.send({ t: 'profile', id: 'default' });
@@ -759,9 +863,11 @@ if (sim) {
   p.send({ t: 'open', text: pageURL + '?locked', newTab: false });
   s = await p.until((x) => x.page?.url.endsWith('?locked'), 15000);
   execFileSync('xcrun', ['simctl', 'launch', sim, 'com.apple.TVSettings'], { stdio: 'ignore' });
-  await sleep(4000);
+  // Away from the moment the app stopped its server (the phone's socket closes), then the lock's
+  // 2 s and a margin: a fixed 4 s before.
+  for (const start = Date.now(); p.closed === null && Date.now() - start < 10000;) await sleep(100);
+  await sleep(2500);
   execFileSync('xcrun', ['simctl', 'launch', sim, bundle], { stdio: 'ignore' });
-  await sleep(1500);
   p.close();
   // Back in front the server starts again, maybe on another of its three ports (the old listener
   // can still hold the first for a moment).
@@ -795,16 +901,16 @@ if (sim) {
   // Delete the test profile again, from the default one: Edit Profile > Delete Profile > Delete.
   p.send({ t: 'profile', id: 'default' });
   await p.until((x) => x.profile?.id === 'default', 15000);
-  await sleep(1500);
+  await actOn({ t: 'ui' }, (text) => topScreen(text) === 'screen: BrowserViewController', 5000);
   const deleting = await openEdit(testProfile);
   let pressed: Message = { t: 'ui', text: '' };
   let alert = false;
   if (deleting) {
-    pressed = await askOn({ t: 'press', id: 'profiles.edit.delete.destructive' });
-    await sleep(1000);
+    pressed = await actOn({ t: 'press', id: 'profiles.edit.delete.destructive' },
+      (text) => topScreen(text).includes('AlertController'));
     // The alert's Delete: a SwiftUI alert button's own identifier never reaches UIKit's alert,
     // so the TV marks it destructive by the action's style (AgentSnapshot.alertDestructive).
-    alert = listed().some((c) => c.l === 'Delete' && c.x === true);
+    alert = !!(await p.until(() => listed().some((c) => c.l === 'Delete' && c.x === true), 5000));
     // `accessibilityActivate` does not run a UIKit alert action (agent press: "could not
     // activate"), so the remote's own keys press it: focus starts on Cancel, Delete is right of it.
     // The simulator dropped the first Select on the alert now and then (2026-11-08); press again
@@ -813,29 +919,18 @@ if (sim) {
     for (let i = 0; i < 4; i++) {
       await sleep(800);
       axe('40');
-      await sleep(1500);
-      pressed = await askOn({ t: 'ui' });
-      if (!pressed.text.split('\n')[0].includes('AlertController')) break;
+      pressed = await actOn({ t: 'ui' }, (text) => !topScreen(text).includes('AlertController'), 1500);
+      if (!topScreen(pressed.text).includes('AlertController')) break;
     }
   }
   s = await p.until((x) => !(x.profiles || []).some((entry) => entry.id === testProfile), 15000);
   check('the test profile is deleted again, from an alert whose Delete the phone sees as destructive', !!s && alert,
     `edit ${deleting}, alert x ${alert}, ${pressed.text.split('\n')[0]}, ${JSON.stringify(p.state?.profiles?.map((entry) => entry.id))}`);
-  for (let i = 0; i < 3 && !(await askOn({ t: 'ui' })).text.startsWith('screen: BrowserViewController\n'); i++) {
-    await askOn({ t: 'key', key: 'menu' });
-    await sleep(800);
-  }
+  await backToPage();
   p.close();
-} else {
+} else if (!quick) {
   console.log('SKIP  profiles from the phone: simulator only (the checks add and delete a profile)');
 }
 
-// The simulators share the Mac's loopback and the remote has only three ports: a test app left
-// running holds one of them for every other simulator.
-if (sim) {
-  try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
-}
 pageServer.close();
-const failed = results.filter((result) => !result.ok);
-console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
-process.exit(failed.length ? 1 : 0);
+finish();

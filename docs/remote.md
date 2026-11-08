@@ -654,8 +654,8 @@ Phone to TV (`t`), over either transport:
 | `pin` | `digit` (0–9), or `delete: true`, or `cancel: true`; exactly one | one key of the PIN pad on the TV, only while one is up |
 | `k` | | keepalive, every 15 s |
 | `ui` | `all` | agent access only: what is on screen, as text (below) |
-| `press` | `id` or `label`, `index` | agent access only: activates that element |
-| `key` | `key`: `playpause`, `menu` | agent access only: opens the menu, or closes the panel on top |
+| `press` | `id` or `label`, `index`, `settle` | agent access only: activates that element |
+| `key` | `key`: `playpause`, `menu`; `settle` | agent access only: opens the menu, or closes the panel on top |
 
 The iPhone's own Apple TV keyboard does not go through this server; it is
 tvOS's remote text session (see `testing.md`, Typing from the iPhone
@@ -673,7 +673,10 @@ list, `profile`, `profiles` and `pin` for [Profiles](#profiles)), and
 when it finished (`cleared`, `reset`, `home-set`, and `opened` for a shared
 link).
 With agent access, `ui` answers `ui`, `press` and `key`: `text`, and
-`result` or `error`.
+`result` or `error`. The answer to a press or key describes the screen 1.5 s
+later, once focus has settled; `settle` (0 to 1.5) asks for less. The e2e
+scripts send `settle: 0` and then read the screen with `ui` until what they
+expect is there.
 
 The server adds up the moves and scrolls that arrive between two hops to
 the main thread, keeping their order with the other commands. The panel

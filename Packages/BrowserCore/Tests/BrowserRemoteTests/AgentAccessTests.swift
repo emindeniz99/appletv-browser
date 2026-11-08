@@ -32,6 +32,18 @@ import Testing
         #expect(RemoteCommand(["t": "c"], agentAccess: true) == .click)
     }
 
+    @Test("A press or key answers after the screen settles, 1.5 s, or sooner when the request asks for less")
+    func settle() {
+        #expect(AgentRequest.settle == 1.5)
+        #expect(AgentRequest(["t": "press", "id": "a"]) == .press(.identifier("a"), index: 0, settle: 1.5))
+        #expect(AgentRequest(["t": "press", "id": "a", "settle": 0]) == .press(.identifier("a"), index: 0, settle: 0))
+        #expect(AgentRequest(["t": "key", "key": "menu", "settle": 0.25]) == .key(.menu, settle: 0.25))
+        for bad: Any in [-1, 1.6, 60, "0", Double.nan] {
+            #expect(AgentRequest(["t": "press", "id": "a", "settle": bad]) == nil, "settle \(bad) is refused")
+            #expect(AgentRequest(["t": "key", "key": "menu", "settle": bad]) == nil)
+        }
+    }
+
     @Test("Malformed agent requests are refused, not guessed at")
     func refuses() {
         let bad: [[String: Any]] = [

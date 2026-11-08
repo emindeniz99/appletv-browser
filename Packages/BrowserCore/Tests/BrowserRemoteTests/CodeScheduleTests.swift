@@ -67,4 +67,18 @@ import Testing
         schedule.show(at: 10_000)
         #expect(schedule.due(at: 10_060) == .rotate)
     }
+
+    @Test("A test launch's time scale shortens the minute, both graces and nothing else; 1 keeps them")
+    func scaled() {
+        var schedule = CodeSchedule(scale: 0.25)
+        schedule.show(at: 100)
+        #expect(schedule.due(at: 114.9) == nil)
+        #expect(schedule.due(at: 115) == .rotate, "60 s at 0.25 is 15 s")
+        #expect(schedule.grace == 3.75, "15 s of grace at 0.25")
+        schedule.newCode(at: 115)
+        schedule.hide(at: 116)
+        #expect(schedule.due(at: 145.9) == nil)
+        #expect(schedule.due(at: 146) == .expire, "two minutes at 0.25 is 30 s")
+        #expect(CodeSchedule().scale == 1 && CodeSchedule().grace == CodeSchedule.rotationGrace)
+    }
 }

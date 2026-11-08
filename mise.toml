@@ -66,13 +66,20 @@ run = "/usr/bin/python3 scripts/test-server.py"
 description = "Agent access: read the screen as text and press controls (docs/testing.md)"
 run = "bun scripts/remote/wb.mts"
 
+# The e2e runs take the devlock "remote-e2e" one at a time: simulators share the Mac's loopback, and a
+# run that looks for its app on ports 47801-47803 counts as failed pairings on another run's app,
+# which then locks it out (docs/testing.md#phone-remote).
 [tasks.e2e]
-description = "The phone remote's end-to-end checks against the running app"
-run = "bun scripts/remote/e2e.mts"
+description = "The phone remote's end-to-end checks against the running app (devlock remote-e2e)"
+run = "devlock run remote-e2e 'phone remote e2e' 900 -- bun scripts/remote/e2e.mts"
 
 [tasks.e2e-secure]
-description = "The loader in a WKWebView against the app in a simulator: WebTransport, wrong hash, origin and secret, and the WebSocket"
-run = "bun scripts/remote/e2e-secure.mts"
+description = "The loader in a WKWebView against the app in a simulator: WebTransport, wrong hash, origin and secret, and the WebSocket (devlock remote-e2e)"
+run = "devlock run remote-e2e 'phone remote e2e-secure' 900 -- bun scripts/remote/e2e-secure.mts"
+
+[tasks."e2e:quick"]
+description = "The core paths of e2e and e2e-secure in a simulator, about a minute (devlock remote-e2e)"
+run = "devlock run remote-e2e 'phone remote e2e, quick tier' 600 -- scripts/remote/e2e-quick.sh"
 
 [tasks.monkey]
 description = "The monkey test in a simulator (docs/testing.md, Monkey test)"

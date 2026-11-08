@@ -120,4 +120,17 @@ import Testing
         #expect(queue.shown == nil, "the next question is not on screen until the app shows it")
         #expect(queue.removeAll().map(\.id) == [2] && queue.isEmpty)
     }
+
+    @Test("A test launch's time scale shortens the question's 30 s and the line's 60 s alike")
+    func scaledExpiry() {
+        var queue = ShareQueue(scale: 0.25)
+        _ = queue.add(link("https://a.example/"), from: 1, at: 0)
+        _ = queue.add(link("https://b.example/"), from: 2, at: 0)
+        _ = queue.showNext(at: 0)
+        #expect(queue.expired(at: 7.4).isEmpty)
+        #expect(queue.expired(at: 7.5).map(\.id) == [1], "30 s at 0.25")
+        #expect(queue.expired(at: 14.9).isEmpty)
+        #expect(queue.expired(at: 15).map(\.id) == [2], "60 s at 0.25")
+        #expect(ShareQueue().scale == 1)
+    }
 }

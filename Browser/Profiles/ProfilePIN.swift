@@ -50,7 +50,7 @@ enum ProfilePIN {
     static func check(_ pin: String, for id: String, now: Date = Date()) -> Check {
         guard id != Profile.guestID, var record = read(id) else { return .wrong(wait: nil) }
         let before = record
-        let outcome = record.check(pin, now: now)
+        let outcome = record.check(pin, now: now, scale: TestMode.timeScale)
         if record != before { _ = write(record, for: id) }
         return outcome
     }
@@ -59,7 +59,7 @@ enum ProfilePIN {
     static func waitRemaining(for id: String, now: Date = Date()) -> TimeInterval? {
         guard id != Profile.guestID, var record = read(id) else { return nil }
         if record.clampFuture(now: now) { _ = write(record, for: id) }
-        let remaining = record.remaining(now: now)
+        let remaining = record.remaining(now: now, scale: TestMode.timeScale)
         return remaining > 0 ? remaining : nil
     }
 

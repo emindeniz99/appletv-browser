@@ -717,16 +717,19 @@ nonisolated final class FocusTransitions: XCTestCase {
     /// WebSocket, each with the code it reads off the Phone Remote screen: the code is one-time,
     /// so the second needs the new code the screen shows. Left alone, the code rotates within a
     /// minute; the old one still pairs for 15 s. After Remove, the TV refuses the removed phone's
-    /// credential and still accepts the other one's.
+    /// credential and still accepts the other one's. The launch runs the code's times at half
+    /// length (`-WBTestTimeScale`): 30 s and 7.5 s, still long enough for a screenshot to find the
+    /// new code inside the grace.
     @MainActor
     func testRemoveOnePairedPhone() async throws {
         let code = RemotePairing.generate()
         let testPhone = RemotePairing.generate()
+        let scale = 0.5
         let app = launch(
             page: nil,
             arguments: [
                 "-WBPhoneRemoteSecret", Base64URL.encode(testPhone.secret), "-WBPhoneRemoteCode",
-                Base64URL.encode(code.secret),
+                Base64URL.encode(code.secret), "-WBTestTimeScale", String(scale),
             ])
         // Each phone scans the code on the Phone Remote screen. The code is one-time: once the first
         // phone pairs, the screen shows a new one, and the old one is refused.
@@ -754,17 +757,19 @@ nonisolated final class FocusTransitions: XCTestCase {
         let third = try await ScreenCode.next(after: next)
         // Nobody pairs now: within a minute the code on screen rotates by itself, so a photo of an
         // idle screen stops working. The code it replaced still opens a pairing for 15 s, for a
-        // camera that was reading it, and after that nothing.
+        // camera that was reading it, and after that nothing (both at this launch's scale).
         let started = Date()
-        let rotated = try await ScreenCode.next(after: third, within: 75)
+        let rotation = CodeSchedule.rotation * scale
+        let grace = CodeSchedule.rotationGrace * scale
+        let rotated = try await ScreenCode.next(after: third, within: Int(rotation) + 15)
         XCTAssertNotEqual(rotated, third)
         let lateCamera = await PhoneClient.connect(third)
         XCTAssertEqual(lateCamera?.hello["enrol"] as? Bool, true, "the code that just rotated no longer pairs")
         lateCamera?.close()
-        try await Task.sleep(for: .seconds(17))
+        try await Task.sleep(for: .seconds(grace + 2))
         let photo2 = await PhoneClient.connect(third)
         XCTAssertNil(photo2, "the rotated code still opens a pairing after its grace")
-        XCTAssertLessThan(Date().timeIntervalSince(started), 100)
+        XCTAssertLessThan(Date().timeIntervalSince(started), rotation + grace + 25)
         choose(app, "phoneRemote.done")
 
         openMenu(app)

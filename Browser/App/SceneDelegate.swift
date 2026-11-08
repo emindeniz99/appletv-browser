@@ -92,7 +92,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let locks =
             ProfileLock.locksOnReturn(
                 hasPIN: profile.hasPIN, lockAfter: Profiles.shared.lockAfter, askAtLaunch: Profiles.shared.askAtLaunch,
-                awayWall: awayWall, awayUptime: awayUptime)
+                awayWall: awayWall, awayUptime: awayUptime, scale: TestMode.timeScale)
             || (profile.hasPIN && TestMode.profileLockSeconds.map { awayWall >= $0 } == true)
         // The phones' sessions lock again after Lock After and after the TV slept, whatever Ask
         // at Launch says: the TV itself may stay open, but a phone's session is not its owner.

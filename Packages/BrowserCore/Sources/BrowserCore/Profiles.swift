@@ -342,12 +342,14 @@ public enum ProfileLock {
     public static let sleepGap: TimeInterval = 60
 
     /// `awayWall` is the wall-clock time the app was in the background, `awayUptime` the
-    /// system uptime that passed meanwhile.
+    /// system uptime that passed meanwhile. `scale` is 1, or a test launch's time scale
+    /// (`TestTimeScale`), which shortens Lock After; the sleep gap measures a real sleep and stays.
     public static func locksOnReturn(
-        hasPIN: Bool, lockAfter: LockAfter, askAtLaunch: Bool, awayWall: TimeInterval, awayUptime: TimeInterval
+        hasPIN: Bool, lockAfter: LockAfter, askAtLaunch: Bool, awayWall: TimeInterval, awayUptime: TimeInterval,
+        scale: Double = 1
     ) -> Bool {
         guard hasPIN else { return false }
-        if let limit = lockAfter.seconds, awayWall >= limit { return true }
+        if let limit = lockAfter.seconds, awayWall >= limit * scale { return true }
         // Ask at Launch comes back after the TV slept, but only for a profile with a PIN
         // (owner, 2026-11-08).
         return askAtLaunch && awayWall - awayUptime >= sleepGap

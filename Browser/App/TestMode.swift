@@ -6,6 +6,7 @@
 //  them, and a normal launch has none.
 //
 
+import BrowserCore
 import Foundation
 
 enum TestMode {
@@ -32,6 +33,14 @@ enum TestMode {
         let value = UserDefaults.standard.double(forKey: "WBProfileLockSeconds")
         return value > 0 ? value : nil
     }()
+
+    /// `-WBTestTimeScale <factor>` with a valid `-WBPhoneRemoteSecret`: the remote's and the
+    /// profiles' waits (the code's rotation and graces, a shared link's question and queue, the
+    /// typed code's approval, the PIN pad's waits, Lock After, the auto-answers) at that fraction
+    /// of their length, so the end-to-end checks need not sit through them (`TestTimeScale` in
+    /// BrowserCore); 1 in every other launch.
+    static let timeScale = TestTimeScale.factor(
+        argument: UserDefaults.standard.string(forKey: "WBTestTimeScale"), isTestLaunch: PhoneRemote.hasTestSecret)
 
     /// `-WBLocalOnly YES`: pages, frames and userscript requests reach only this machine
     /// (loopback addresses and `localhost`). The monkey test passes it so random presses never

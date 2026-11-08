@@ -32,6 +32,7 @@ import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { b64url, Channel, findPort, pairingKeys, shortCodeOf, sleep, type Message, type State } from './channel.mts';
+import { Timing } from './timing.mts';
 
 const args: Record<string, string | true> = Object.fromEntries(process.argv.slice(2).reduce<[string, string | true][]>((pairs, arg, i, all) => {
   if (arg.startsWith('--')) pairs.push([arg.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
@@ -41,6 +42,12 @@ const sim = args.sim === undefined ? undefined : String(args.sim);
 if (!sim) {
   console.error('Pass --sim <udid> (the app installed in that simulator).');
   process.exit(2);
+}
+/** The quick tier (`mise run e2e:quick`, docs/testing.md#two-tiers): the core paths only. */
+const quick = args.quick === true;
+if (quick) {
+  console.log('QUICK  core paths only; skipped: the scroll strip, "Not protected" and This Network, Add to Home Screen, '
+    + 'the typed code, offline');
 }
 const bundle = 'local.appletvbrowser';
 const here = dirname(fileURLToPath(import.meta.url));
@@ -68,10 +75,24 @@ async function logged(mark: number, text: string, ms = 15000): Promise<boolean> 
   }
   return false;
 }
+const timing = new Timing();
 function check(name: string, ok: boolean, detail: string | number = '') {
   results.push({ name, ok });
+  const seconds = (timing.lap(name, ok) / 1000).toFixed(1);
   const time = new Date().toISOString().slice(11, 19);
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${time}  ${name}${detail ? `  (${detail})` : ''}`);
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${time}  +${seconds}s  ${name}${detail ? `  (${detail})` : ''}`);
+}
+// The app is closed however the run ends, an exception included: a test app left running holds one
+// of the remote's three ports for every other simulator.
+process.on('exit', () => {
+  try { execFileSync('xcrun', ['simctl', 'terminate', sim!, bundle], { stdio: 'ignore' }); } catch {}
+});
+/** The summary and the exit status; `early` when a check the rest depends on failed. */
+function finish(early = false): never {
+  const failed = results.filter((result) => !result.ok);
+  console.log(timing.summary());
+  console.log(`\n${results.length - failed.length}/${results.length} checks passed${early ? ' (stopped early)' : ''}`);
+  process.exit(failed.length || early ? 1 : 0);
 }
 
 // ---- The loader's public copy, from localhost, and a second origin that must be refused ------
@@ -96,6 +117,7 @@ const loaderOrigin = `http://localhost:${loader.port}`;
 
 // ---- Launch ------------------------------------------------------------------------------------
 
+timing.section('launch');
 // The test phone's credential (the watcher below) and the code's secret, which the pages enrol with.
 const secret = new Uint8Array(randomBytes(32));
 const { key, token } = pairingKeys(secret);
@@ -105,12 +127,15 @@ execFileSync('xcrun', ['simctl', 'launch', sim, bundle, '-WBPhoneRemoteSecret', 
   '-WBPhoneRemoteCode', b64url(code), '-WBAgentAccess', 'YES', '-WBPhoneRemoteAutoApprove', 'allow,deny',
   '-WBRemoteLoaderURL', `${loaderOrigin}/`,
   // The default profile: a run stopped in check 7 leaves a test profile with a PIN as the last one.
-  '-WBProfile', 'default'],
+  '-WBProfile', 'default',
+  // Half time: the auto-answers come after 2.5 s instead of 5, and the code on screen still lasts
+  // 30 s, longer than a check takes from reading it to using it.
+  '-WBTestTimeScale', '0.5'],
   { stdio: 'ignore' });
 
 const webPort = await findPort('127.0.0.1', 20000, token);
 check('the TV serves its own copy of the loader', !!webPort, webPort ? `port ${webPort}` : 'no answer on 47801-47803');
-if (!webPort) process.exit(1);
+if (!webPort) finish(true);
 
 // The watcher: the WebSocket's hello names the secure transport's port and certificates.
 class Watcher extends Channel {
@@ -141,7 +166,7 @@ for (let i = 0; i < 50 && !secure; i++) {
 check('the TV runs the secure transport with a certificate in use and the next one',
   !!secure && secure.port > 0 && secure.certs.length === 2 && secure.certs.every((h) => h.length === 43),
   JSON.stringify(secure));
-if (!secure) process.exit(1);
+if (!secure) finish(true);
 await watcher.until(() => true);
 
 // ---- The phone: a WKWebView ----------------------------------------------------------------------
@@ -158,18 +183,33 @@ if (!existsSync(qr) || statSync(qrSource).mtimeMs > statSync(qr).mtimeMs) {
   execFileSync('xcrun', ['swiftc', '-O', '-o', qr, qrSource], { stdio: 'inherit' });
 }
 
+/** An agent press or key from the watcher answered at once (`settle: 0`), then `ui` until `ready`
+ *  holds for the screen, for at most `ms`: as long as the app needs, where the default answer
+ *  waits a fixed 1.5 s. */
+async function act(message: Record<string, unknown>, ready?: (text: string) => boolean, ms = 8000): Promise<Message> {
+  const ask = async (request: Record<string, unknown>) => {
+    const answer = watcher.next((m) => m.t === 'ui', 8000);
+    watcher.send(request);
+    return (await answer) || { t: 'ui', text: '', error: 'no answer' };
+  };
+  const answer = await ask({ ...message, settle: 0 });
+  if (!ready || answer.error) return answer;
+  let text: string = answer.text;
+  for (const start = Date.now(); !ready(text) && Date.now() - start < ms;) {
+    await sleep(100);
+    text = (await ask({ t: 'ui' })).text;
+  }
+  return { ...answer, text };
+}
+
 /** The code's secret on the TV's Phone Remote screen, read from a screenshot as a camera would:
  *  the watcher (agent access) opens the screen, and closes it again. */
 async function codeOnScreen(): Promise<string | null> {
   // The TV closes a socket after 45 s without a message, and the watcher sends no keepalive.
   watcher.close();
   await watcher.open();
-  const opened = watcher.next((m) => m.t === 'ui', 8000);
-  watcher.send({ t: 'key', key: 'playpause' });
-  await opened;
-  const pressed = watcher.next((m) => m.t === 'ui', 8000);
-  watcher.send({ t: 'press', id: 'menu.phoneRemote' });
-  await pressed;
+  await act({ t: 'key', key: 'playpause' }, (text) => text.includes('[menu.phoneRemote]'));
+  await act({ t: 'press', id: 'menu.phoneRemote' }, (text) => text.includes('[phoneRemote.done]'));
   let found: string | null = null;
   for (let i = 0; i < 10 && !found; i++) {
     const shot = join(work, 'screen.png');
@@ -178,30 +218,24 @@ async function codeOnScreen(): Promise<string | null> {
     found = /[#&]s=([A-Za-z0-9_-]{43})/.exec(text)?.[1] ?? null;
     if (!found) await sleep(500);
   }
-  const closed = watcher.next((m) => m.t === 'ui', 8000);
-  watcher.send({ t: 'press', id: 'phoneRemote.done' });
-  await closed;
+  await act({ t: 'press', id: 'phoneRemote.done' }, (text) => !text.includes('[phoneRemote.done]'));
   return found;
 }
 
 /** Switches This Network on the TV to Shared and back to Home, as the owner would on the Phone
- *  Remote screen (agent access presses the rows by label). Each choice is held long enough for a
- *  state to carry it (the TV publishes twice a second). */
+ *  Remote screen (agent access presses the rows by label). Each choice is held until a state
+ *  carries it (`network`), which the page's phone then sees too. */
 async function sharedThenHome() {
   watcher.close();
+  watcher.state = null;
   await watcher.open();
-  const press = async (message: Record<string, unknown>) => {
-    const answered = watcher.next((m) => m.t === 'ui', 8000);
-    watcher.send(message);
-    await answered;
-  };
-  await press({ t: 'key', key: 'playpause' });
-  await press({ t: 'press', id: 'menu.phoneRemote' });
-  await press({ t: 'press', label: 'Shared or public network' });
-  await sleep(1500);
-  await press({ t: 'press', label: 'Home (private network)' });
-  await sleep(1500);
-  await press({ t: 'press', id: 'phoneRemote.done' });
+  await act({ t: 'key', key: 'playpause' }, (text) => text.includes('[menu.phoneRemote]'));
+  await act({ t: 'press', id: 'menu.phoneRemote' }, (text) => text.includes('[phoneRemote.done]'));
+  await act({ t: 'press', label: 'Shared or public network' });
+  await watcher.until((s) => s.network === 'shared', 8000);
+  await act({ t: 'press', label: 'Home (private network)' });
+  await watcher.until((s) => s.network === 'home', 8000);
+  await act({ t: 'press', id: 'phoneRemote.done' }, (text) => !text.includes('[phoneRemote.done]'));
 }
 
 class Page {
@@ -241,6 +275,12 @@ class Page {
       await sleep(100);
     }
     return null;
+  }
+
+  /** Reloads the page and waits until the new one runs scripts, so a check never reads the old one. */
+  async reload(): Promise<void> {
+    await this.run('window.__beforeReload = true; setTimeout(() => location.reload(), 0); return true;');
+    await this.until('!window.__beforeReload', 10000);
   }
 
   close() { this.child.kill(); }
@@ -349,6 +389,7 @@ async function checkProfiles(page: Page) {
 }
 
 // 1. The public copy, over WebTransport.
+timing.section('secure transport');
 {
   const mark = tvLog().length;
   const page = new Page(`${loaderOrigin}/#${fragment(pairing)}`);
@@ -375,8 +416,7 @@ async function checkProfiles(page: Page) {
     await checkProfiles(page);
     // Opened again: the credential connects, and the TV does not pair the phone a second time.
     const again = tvLog().length;
-    await page.run('setTimeout(() => location.reload(), 0); return true;');
-    await sleep(1000);
+    await page.reload();
     const reopened = await page.until(`${isOpen} && document.documentElement.dataset.transport === 'secure'`);
     check('opened again, it connects with its own credential and is not paired twice',
       reopened !== null && !since(again).some((line) => line.includes('Phone paired')), since(again).join(' | '));
@@ -386,19 +426,7 @@ async function checkProfiles(page: Page) {
   page.close();
 }
 
-// 2. A wrong certificate hash: the browser ends the TLS handshake, so the TV never sees a
-//    request (nothing in its log) and the phone gets no panel.
-{
-  const mark = tvLog().length;
-  const page = new Page(`${loaderOrigin}/#${fragment({ ...pairing, c: b64url(new Uint8Array(randomBytes(32))) })}`);
-  const took = await page.until(isOpen, 8000);
-  const lines = since(mark);
-  check('a wrong certificate hash gets no session: the TV sees no request, the phone no panel', took === null
-    && (await page.run('return !document.documentElement.dataset.transport;')) === true
-    && !lines.some((line) => line.includes('Refused')), `${await page.run(bootText)}; TV: ${lines.join(' | ') || 'nothing'}`);
-  page.close();
-}
-
+timing.section('refusals');
 // 3. The right hash, from a page on another origin: the TV refuses the session.
 {
   const mark = tvLog().length;
@@ -423,7 +451,7 @@ async function checkProfiles(page: Page) {
   page.close();
 }
 
-// 4b. The code is one-time (after 2 to 4, which count the TV's requests: this page's QUIC
+// 4b. The code is one-time (after 3 and 4, which count the TV's requests: this page's QUIC
 //     connection is closed two seconds after its refusal): a second phone with the same code (a photo of the QR code) is told so.
 {
   const mark = tvLog().length;
@@ -436,6 +464,7 @@ async function checkProfiles(page: Page) {
 }
 
 // 5. The TV's own copy (the Home network choice), over the WebSocket.
+timing.section('own copy');
 {
   const scanned = await codeOnScreen();
   check('the Phone Remote screen shows a new code after the pairing', !!scanned && scanned !== b64url(code));
@@ -450,62 +479,83 @@ async function checkProfiles(page: Page) {
     check('it says it is not protected against the network',
       /not protected/i.test(await page.run("return (document.getElementById('unprotected') || {}).textContent || '';")));
     await pressMenu(page, 'WebSocket');
-    await checkScrollStrip(page);
+    // Not in the quick tier: the scroll strip, "Not protected" with This Network, Add to Home Screen.
+    if (!quick) {
+      timing.section('own copy: more');
+      await checkScrollStrip(page);
 
-    // 5a. "Not protected" closes for good on this phone (owner: seeing it once is enough), also
-    //     after a reload, and comes back when the TV goes from Shared back to Home.
-    const shown = await page.until("document.getElementById('unprotectedClose')", 3000);
-    await page.run("document.getElementById('unprotectedClose').click(); return true;");
-    const hidden = await page.until("!document.getElementById('unprotected')", 3000);
-    await page.run('setTimeout(() => location.reload(), 0); return true;');
-    await sleep(1000);
-    await page.until(`${isOpen} && document.getElementById('status')`);
-    await sleep(1500);
-    const stillHidden = await page.run("return !document.getElementById('unprotected');");
-    check('closing "Not protected" hides it, and it stays hidden on this phone after a reload',
-      shown !== null && hidden !== null && stillHidden === true, `shown ${shown}, hidden ${hidden}, after reload ${!stillHidden ? 'shown' : 'hidden'}`);
-    await sharedThenHome();
-    const back = await page.until("document.getElementById('unprotected')", 8000);
-    check('it shows again once the TV went from Shared back to Home', back !== null);
+      // 5a. "Not protected" closes for good on this phone (owner: seeing it once is enough), also
+      //     after a reload, and comes back when the TV goes from Shared back to Home.
+      const shown = await page.until("document.getElementById('unprotectedClose')", 3000);
+      await page.run("document.getElementById('unprotectedClose').click(); return true;");
+      const hidden = await page.until("!document.getElementById('unprotected')", 3000);
+      await page.reload();
+      await page.until(`${isOpen} && document.getElementById('status')`);
+      await sleep(1500);
+      const stillHidden = await page.run("return !document.getElementById('unprotected');");
+      check('closing "Not protected" hides it, and it stays hidden on this phone after a reload',
+        shown !== null && hidden !== null && stillHidden === true, `shown ${shown}, hidden ${hidden}, after reload ${!stillHidden ? 'shown' : 'hidden'}`);
+      await sharedThenHome();
+      const back = await page.until("document.getElementById('unprotected')", 8000);
+      check('it shows again once the TV went from Shared back to Home', back !== null);
 
-    // 5b. Add to Home Screen: the page holds a transfer address (this page's address with a one-time
-    //     transfer secret from the TV) for its button to share or open in a new tab; its own address
-    //     never changes. In a tab that address only says what to do; the Home Screen copy (its own
-    //     storage, here a new WKWebView that reports itself standalone) pairs with it.
-    // Add to Home Screen lives in This phone (the status pill opens it; the main screen has no chip,
-    // owner 2026-11-08); its sheet's link carries the address.
-    check('the main screen offers no Add to Home Screen chip', (await page.run("return !document.getElementById('home');")) === true);
-    await page.run("document.querySelector('#status .who').click(); return true;");
-    await page.until("document.getElementById('phoneHome')", 5000);
-    await page.run("document.getElementById('phoneHome').click(); return true;");
-    const ready = await page.until("document.getElementById('homeLink') && document.getElementById('homeLink').href.includes('x=')", 5000);
-    const homeURL = String(await page.run("return (document.getElementById('homeLink') || {}).href || '';"));
-    check('Add to Home Screen gets a transfer address ready, and this tab\'s address stays as it was',
-      ready !== null && (await page.run('return location.hash;')) === '', homeURL.replace(/x=[^&]+/, 'x=…'));
-    check('the transfer address holds no credential, only the transfer secret',
-      !/[#&]s=/.test(homeURL) && !homeURL.includes(String(await page.run(
-        "return Object.values(JSON.parse(localStorage.getItem('tvremote.v1.pairings') || '{}'))[0].secret;"))));
-    const tabMark = tvLog().length;
-    const tab = new Page(homeURL);
-    const steps = await tab.until("/Add to Home Screen/.test((document.getElementById('boot') || {}).textContent || '')", 5000);
-    await sleep(1000);
-    check('opened in a tab, the transfer address says "Share → Add to Home Screen", keeps it, and pairs nothing',
-      steps !== null && /x=/.test(String(await tab.run('return location.hash;')))
-        && !since(tabMark).some((line) => line.includes('Phone paired')));
-    tab.close();
-    const homeMark = tvLog().length;
-    const home = new Page(homeURL, true);
-    const homeOpen = await home.until(`${isOpen} && document.documentElement.dataset.transport === 'local'`);
-    check('the Home Screen copy pairs with it as a phone of its own, with empty storage, and clears its address',
-      homeOpen !== null && await logged(homeMark, 'Phone paired over the home network')
-        && (await home.run('return location.hash;')) === '', since(homeMark).join(' | '));
-    home.close();
-    const shared = new Page(homeURL, true);
-    const sharedTold = await shared.until("/already used/.test((document.getElementById('boot') || {}).textContent || '')", 10000);
-    check('the same transfer address, added again later, pairs nobody', sharedTold !== null,
-      await shared.run(bootText).catch(String));
-    shared.close();
+      // 5b. Add to Home Screen: the page holds a transfer address (this page's address with a one-time
+      //     transfer secret from the TV) for its button to share or open in a new tab; its own address
+      //     never changes. In a tab that address only says what to do; the Home Screen copy (its own
+      //     storage, here a new WKWebView that reports itself standalone) pairs with it.
+      // Add to Home Screen lives in This phone (the status pill opens it; the main screen has no chip,
+      // owner 2026-11-08); its sheet's link carries the address.
+      check('the main screen offers no Add to Home Screen chip', (await page.run("return !document.getElementById('home');")) === true);
+      await page.run("document.querySelector('#status .who').click(); return true;");
+      await page.until("document.getElementById('phoneHome')", 5000);
+      await page.run("document.getElementById('phoneHome').click(); return true;");
+      const ready = await page.until("document.getElementById('homeLink') && document.getElementById('homeLink').href.includes('x=')", 5000);
+      const homeURL = String(await page.run("return (document.getElementById('homeLink') || {}).href || '';"));
+      check('Add to Home Screen gets a transfer address ready, and this tab\'s address stays as it was',
+        ready !== null && (await page.run('return location.hash;')) === '', homeURL.replace(/x=[^&]+/, 'x=…'));
+      check('the transfer address holds no credential, only the transfer secret',
+        !/[#&]s=/.test(homeURL) && !homeURL.includes(String(await page.run(
+          "return Object.values(JSON.parse(localStorage.getItem('tvremote.v1.pairings') || '{}'))[0].secret;"))));
+      const tabMark = tvLog().length;
+      const tab = new Page(homeURL);
+      const steps = await tab.until("/Add to Home Screen/.test((document.getElementById('boot') || {}).textContent || '')", 5000);
+      await sleep(1000);
+      check('opened in a tab, the transfer address says "Share → Add to Home Screen", keeps it, and pairs nothing',
+        steps !== null && /x=/.test(String(await tab.run('return location.hash;')))
+          && !since(tabMark).some((line) => line.includes('Phone paired')));
+      tab.close();
+      const homeMark = tvLog().length;
+      const home = new Page(homeURL, true);
+      const homeOpen = await home.until(`${isOpen} && document.documentElement.dataset.transport === 'local'`);
+      check('the Home Screen copy pairs with it as a phone of its own, with empty storage, and clears its address',
+        homeOpen !== null && await logged(homeMark, 'Phone paired over the home network')
+          && (await home.run('return location.hash;')) === '', since(homeMark).join(' | '));
+      home.close();
+      const shared = new Page(homeURL, true);
+      const sharedTold = await shared.until("/already used/.test((document.getElementById('boot') || {}).textContent || '')", 10000);
+      check('the same transfer address, added again later, pairs nobody', sharedTold !== null,
+        await shared.run(bootText).catch(String));
+      shared.close();
+    }
   }
+  page.close();
+}
+
+timing.section('refusals: wrong hash');
+// 2. A wrong certificate hash: the browser ends the TLS handshake, so the TV never sees a
+//    request (nothing in its log) and the phone gets no panel. Run after 5, not before 3: the
+//    reopened page of 1 leaves one session the TV ends 10 s later ("no token in time", seen in
+//    every run on 2026-11-08), which must not fall inside this check's 8 s.
+{
+  const mark = tvLog().length;
+  const page = new Page(`${loaderOrigin}/#${fragment({ ...pairing, c: b64url(new Uint8Array(randomBytes(32))) })}`);
+  // A fixed wait: WebKit leaves a handshake against the wrong hash pending (its ready promise neither resolved nor rejected within 10 s, 2026-11-08), so there
+  // is no failure to wait for.
+  const took = await page.until(isOpen, 8000);
+  const lines = since(mark);
+  check('a wrong certificate hash gets no session: the TV sees no request, the phone no panel', took === null
+    && (await page.run('return !document.documentElement.dataset.transport;')) === true
+    && !lines.some((line) => line.includes('Refused')), `${await page.run(bootText)}; TV: ${lines.join(' | ') || 'nothing'}`);
   page.close();
 }
 
@@ -550,10 +600,11 @@ async function checkQuestion(match: string | null): Promise<{ asked: boolean; gu
   return { asked, guarded: !listed && refused && !!(await busy) && stillOpen };
 }
 
+timing.section('typed code');
 // 5c. A typed code (the short code under the QR code), on the TV's own page with empty storage: the
 //     TV asks "Allow a new phone?" with the number the page shows; Allow pairs it.
 let typedCode = '';
-{
+if (!quick) {
   const scanned = await codeOnScreen();
   typedCode = scanned ? shortCodeOf(new Uint8Array(Buffer.from(scanned, 'base64url'))) : '';
   const mark = tvLog().length;
@@ -569,7 +620,7 @@ let typedCode = '';
 }
 
 // 5d. The same typed code again: it was used.
-{
+if (!quick) {
   const page = new Page(`http://127.0.0.1:${webPort}/`);
   await page.until("document.getElementById('code')");
   await page.run(`document.getElementById('code').value = '${typedCode}';`
@@ -580,7 +631,7 @@ let typedCode = '';
 }
 
 // 5e. Deny: the next code typed, and Deny on the TV.
-{
+if (!quick) {
   const scanned = await codeOnScreen();
   const short = scanned ? shortCodeOf(new Uint8Array(Buffer.from(scanned, 'base64url'))) : '';
   const mark = tvLog().length;
@@ -592,6 +643,7 @@ let typedCode = '';
   page.close();
 }
 
+timing.section('PIN lock');
 // 7. A profile with a PIN (owner, 2026-11-08): every phone session starts locked, sees only the
 //    profile's name and its own pad, and is refused everything else; the PIN typed in the panel
 //    unlocks that session, whose controls then work. The app is relaunched in a test profile with
@@ -638,28 +690,25 @@ let typedCode = '';
   page.close();
   phone.close();
   launchIn('-WBProfile', 'default');
-  await sleep(3000);
+  // Until the default profile runs (its server answers): a fixed 3 s before.
+  await findPort('127.0.0.1', 20000, token);
 }
 
+timing.section('offline');
 // 6. Offline: after its first visit the public copy comes from its service worker's cache, so a
 //    phone at home without internet still opens it.
-{
+if (!quick) {
   const page = new Page(`${loaderOrigin}/`);
   await page.until("document.getElementById('boot')");
   const worker = await page.run('return await navigator.serviceWorker.ready.then((r) => r.active && r.active.state);')
     .catch(String);
   loader.stop(true);
-  await sleep(500);
-  await page.run('setTimeout(() => location.reload(), 0); return true;');
-  await sleep(1500);
+  await page.reload();
   const shown = await page.until("/Not paired/.test((document.getElementById('boot') || {}).textContent || '')", 5000);
   check('the public copy opens offline after its first visit (service worker)', shown !== null, `worker ${worker}`);
   page.close();
 }
 
 watcher.close();
-try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
 stranger.stop(true);
-const failed = results.filter((result) => !result.ok);
-console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
-process.exit(failed.length ? 1 : 0);
+finish();

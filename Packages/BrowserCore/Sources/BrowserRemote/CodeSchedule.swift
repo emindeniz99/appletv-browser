@@ -12,7 +12,9 @@
 //  - `closedGrace` after the screen closes, unless it opens again first.
 //
 //  Times are seconds on one monotonic clock that the caller passes in (the app passes
-//  `ProcessInfo.systemUptime`), so the schedule is tested without waiting.
+//  `ProcessInfo.systemUptime`), so the schedule is tested without waiting. A test launch shortens
+//  all three by its time scale (`-WBTestTimeScale`, docs/testing.md); the constants stay the
+//  production values.
 //
 
 import Foundation
@@ -37,15 +39,23 @@ public struct CodeSchedule: Sendable, Equatable {
     /// When the screen closed, while it is closed and the code not yet replaced.
     private var hiddenAt: Double?
     public private(set) var isShown = false
+    /// What each length is multiplied by: 1, or a test launch's time scale.
+    public let scale: Double
 
-    public init() {}
+    /// `scale` is 1 outside tests (`TestTimeScale`).
+    public init(scale: Double = 1) {
+        self.scale = scale
+    }
+
+    /// How long the code a rotation replaced still pairs a phone, at this schedule's scale.
+    public var grace: Double { Self.rotationGrace * scale }
 
     /// The Phone Remote screen shows the code. A code shown for the first time gets its deadline;
     /// one shown again keeps the deadline it had.
     public mutating func show(at now: Double) {
         isShown = true
         hiddenAt = nil
-        if deadline == nil { deadline = now + Self.rotation }
+        if deadline == nil { deadline = now + Self.rotation * scale }
     }
 
     /// The Phone Remote screen closed.
@@ -57,7 +67,7 @@ public struct CodeSchedule: Sendable, Equatable {
     /// A new code replaced the old one, for any reason: it gets a full `rotation` if the screen
     /// shows it, else none until it is shown, and a closed screen no longer counts down.
     public mutating func newCode(at now: Double) {
-        deadline = isShown ? now + Self.rotation : nil
+        deadline = isShown ? now + Self.rotation * scale : nil
         hiddenAt = nil
     }
 
@@ -65,7 +75,7 @@ public struct CodeSchedule: Sendable, Equatable {
     /// `newCode(at:)`.
     public func due(at now: Double) -> Action? {
         if isShown, let deadline, now >= deadline { return .rotate }
-        if !isShown, let hiddenAt, now >= hiddenAt + Self.closedGrace { return .expire }
+        if !isShown, let hiddenAt, now >= hiddenAt + Self.closedGrace * scale { return .expire }
         return nil
     }
 }

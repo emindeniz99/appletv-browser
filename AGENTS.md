@@ -29,10 +29,14 @@ Once per clone: the String Catalog merge driver
 
 - `mise run lint`: swift-format, the concurrency lint and `bun check`.
 - `mise run test`: the package tests, through `devlock run native-tests`.
-- `mise run gate -- <branch> [--install]`: the only way a branch reaches
-  main; merges, then lints, builds and tests before it pushes.
+- `mise run gate -- <branch> [--install] [--e2e]`: the only way a branch
+  reaches main; merges, then lints, builds and tests before it pushes
+  (`--e2e`: also the phone remote's quick tier, for remote and profile work).
 - `mise run wb -- …`: agent access (read the screen, press, move, click).
-- `mise run test-server`, `mise run e2e`, `mise run monkey`, `mise run atv`.
+- `mise run e2e:quick -- --sim <udid>` (about a minute) for everyday checks
+  of the phone remote; `mise run e2e` and `mise run e2e-secure` in full
+  before merging remote work.
+- `mise run test-server`, `mise run monkey`, `mise run atv`.
 - `scripts/xcodebuild.sh <xcodebuild arguments>` in place of `xcodebuild`:
   the same build with the compile cache all worktrees share
   ([`testing.md`](docs/testing.md#compile-cache)).
