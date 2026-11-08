@@ -8,7 +8,9 @@
 //  opened from. Every row has its time: "14:32", "Yesterday 21:05". Choosing a page on the list
 //  goes there as Back and Forward would; choosing one on a branch opens it again
 //  (`NavigationTree.choose`). Opened from the menu's LIBRARY, by holding Select on the menu's
-//  Back or Forward, and later by the phone (`BrowserAction.tabHistory`).
+//  Back or Forward, and by the phone's held Back (`BrowserAction.tabHistory`). Its rows carry
+//  identifiers, so the phone's screen list keeps them over a private tab; the tab's pages are
+//  hidden from it by `PrivateTabs.revealingTexts`.
 //
 
 import BrowserCore
