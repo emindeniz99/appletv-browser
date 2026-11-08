@@ -56,5 +56,22 @@ only when the next press comes, so its `ended after` time is then too
 long. GameController reported nothing in the simulator, which has no
 Siri Remote controller; on the TV it may.
 
-Open: the TV run with the flag, and a design for opening the menu while
-media plays.
+**On the Apple TV (2026-11-08, main `5b6915e`, `-WBLogPresses YES`, the
+owner pressing):** with nothing playing, every Play/Pause reached the app
+through both the window and GameController and opened the menu. With page
+media playing (`Page media playing` at 19:45:41), the owner's presses
+paused it (19:46:11), played it again a second later (19:46:12) and
+paused it again (19:46:40) with **no `input` line at all**: neither UIKit
+nor GameController saw them. tvOS turned each into a MediaRemote command
+for WebKit's Now Playing player. So a held Play/Pause over playing media
+can never be seen by the app (design A, GameController, is ruled out),
+and a second press right after a pause still goes to the paused player
+(design B is ruled out too).
+
+Decided (owner, 2026-11-08), for later: design C, a **double press**
+while media plays. A client-world script registers `navigator.mediaSession`
+play/pause handlers (wrapping any the page sets), so WebKit hands the
+commands to the page instead of pausing the element; two commands within
+about half a second open the menu, one pauses or plays as now. It needs a
+way to blank metadata in PIN profiles other than turning the Media Session
+API off, which Hide What's Playing does today. See ROADMAP, Later.
