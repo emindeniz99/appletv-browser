@@ -45,12 +45,13 @@ public struct SiteZooms: Codable, Equatable, Sendable {
 }
 
 /// The page zooms the app offers: This Site's Zoom Out and Zoom In (and the menu's, and the phone
-/// remote's) step through `levels`, Settings' Default Page Zoom picks from them. The page's zoom is
-/// CSS `zoom` on the root, which WebKit does not clamp itself, so `range` is the app's own limit
+/// remote's) step through `levels`, Settings' Default Page Zoom picks from them. Neither WebKit's
+/// view scale nor CSS `zoom` is clamped by WebKit itself, so `range` is the app's own limit
 /// (measured in docs/engine.md, Page zoom).
 public enum ZoomSteps {
     public static let levels: [Double] = [
-        0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0,
+        0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.2, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0,
+        10.0,
     ]
     /// The smallest and largest zoom a page gets.
     public static let range = 0.25...10.0
@@ -70,5 +71,38 @@ public enum ZoomSteps {
     /// `zoom` within `range`; 1 for a value that is not a number.
     public static func clamped(_ zoom: Double) -> Double {
         zoom.isFinite ? min(range.upperBound, max(range.lowerBound, zoom)) : 1
+    }
+}
+
+/// How a page zoom is drawn (docs/engine.md, Page zoom).
+///
+/// - `reflow`: WebKit's view scale (`-[WKWebView _setViewScale:]`, private). The page lays out
+///   for a viewport `zoom` times narrower, so its media queries and `innerWidth` see that width
+///   and a responsive page switches to its tablet or phone layout; WebKit then draws it at `zoom`
+///   through the scroll view's zoom scale, re-rendered sharp. At 200% on a 1920-point screen the
+///   page is 960 CSS pixels wide and nothing overflows that would not at 960.
+/// - `scale`: CSS `zoom` on the root element, the fallback for a WebKit without the view scale.
+///   Media queries and `innerWidth` keep the screen's width, so a page keeps its desktop layout
+///   squeezed into a narrower box, and fixed-width parts overflow sideways.
+public enum ZoomStyle: Sendable, Equatable {
+    case reflow
+    case scale
+
+    /// `reflow` where this WebKit has the view scale, unless testing asks for `scale`.
+    public static func style(hasViewScale: Bool, forceScale: Bool = false) -> ZoomStyle {
+        hasViewScale && !forceScale ? .reflow : .scale
+    }
+
+    /// What the engine gets for `zoom`: WebKit's view scale and the root's CSS zoom. Exactly one
+    /// of them carries the zoom; the other stays 1, so the two never multiply.
+    public func parts(of zoom: Double) -> (viewScale: Double, cssZoom: Double) {
+        let zoom = ZoomSteps.clamped(zoom)
+        return self == .reflow ? (zoom, 1) : (1, zoom)
+    }
+
+    /// The viewport width the page's media queries and `innerWidth` see, in CSS pixels, on a
+    /// screen `screenWidth` points wide (one CSS pixel per point at zoom 1).
+    public func layoutWidth(screenWidth: Double, zoom: Double) -> Double {
+        self == .reflow ? screenWidth / ZoomSteps.clamped(zoom) : screenWidth
     }
 }

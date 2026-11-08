@@ -3,8 +3,9 @@
 //  Browser
 //
 //  Phone Remote in the menu: turns the remote on or off and, while it runs, shows the QR code
-//  that pairs a phone. The code holds the pairing secret, so only the address without it is
-//  written out under the code.
+//  that pairs a phone, and This Network, which picks the page the code opens (docs/remote.md).
+//  The code holds the pairing secret, so only the address without it is written out under the
+//  code.
 //
 
 import BrowserCore
@@ -30,7 +31,12 @@ struct PhoneRemoteView: View {
                             Text("The remote could not start. Try again later.")
                                 .font(.system(size: 28))
                                 .foregroundStyle(.yellow)
+                        } else if remote.network == .shared, remote.secureFailed {
+                            Text("The protected connection could not start. Try again later.")
+                                .font(.system(size: 28))
+                                .foregroundStyle(.yellow)
                         }
+                        networkChoice
                         Text(
                             "Anyone who scans this code can control the browser and read the buttons and lists on its screens while the app is open. Private tabs are never shown on the phone."
                         )
@@ -44,7 +50,7 @@ struct PhoneRemoteView: View {
                         HStack(spacing: 30) {
                             Button("Done", action: dismiss)
                             Button("Turn Off") { remote.setOn(false) }
-                            Button("Forget Paired Phones", role: .destructive) { remote.forgetPairedPhones() }
+                            Button("Forget All Phones", role: .destructive) { remote.forgetAllPhones() }
                         }
                         .font(.system(size: 28, weight: .semibold))
                     } else {
@@ -67,6 +73,41 @@ struct PhoneRemoteView: View {
             .frame(maxWidth: .infinity)
             .padding(.top, 20)
             Spacer()
+        }
+    }
+
+    /// This Network: two choices, each with its one line about it.
+    private var networkChoice: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("This network:")
+                .font(.system(size: 26, weight: .semibold))
+            ForEach(PhoneRemoteNetwork.allCases, id: \.self) { choice in
+                let selected = remote.network == choice
+                Button {
+                    remote.setNetwork(choice)
+                } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 16) {
+                        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(choice.localizedName)
+                                .font(.system(size: 26, weight: .semibold))
+                            Text(choice.about)
+                                .font(.system(size: 21))
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .disabled(choice == .shared && !PhoneRemote.offersSharedNetwork)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier("phoneRemote.network.\(choice.rawValue)")
+            }
+            if !PhoneRemote.offersSharedNetwork {
+                Text(PhoneRemoteNetwork.noPublicPage)
+                    .font(.system(size: 21))
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 
@@ -93,4 +134,18 @@ struct PhoneRemoteView: View {
                 .accessibilityHidden(true)
         }
     }
+}
+
+extension PhoneRemoteNetwork {
+    /// The choice's "about this setting" line, here and in Settings.
+    var about: LocalizedStringKey {
+        switch self {
+        case .home: "Fast and needs no internet. Safe as long as you trust everyone on this network."
+        case .shared: "Safe on any network: the phone checks that it is talking to this Apple TV."
+        }
+    }
+
+    /// Why Shared is dimmed in a build without a public loader.
+    static let noPublicPage: LocalizedStringKey =
+        "This build has no public page, so phones use the Apple TV's own page."
 }

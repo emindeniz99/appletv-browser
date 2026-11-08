@@ -18,8 +18,8 @@ description = "BrowserCore package tests on the Mac, under the native-tests lock
 run = "devlock run native-tests 'BrowserCore package tests' 1200 -- timeout 1200 swift test --package-path Packages/BrowserCore"
 
 [tasks.lint]
-description = "Every check that needs no build: swift-format, the concurrency lint and the scripts' types"
-depends = ["lint:swift", "lint:concurrency", "lint:ts"]
+description = "Every check that needs no build: swift-format, the concurrency lint, the scripts' types and the built loader"
+depends = ["lint:swift", "lint:concurrency", "lint:ts", "lint:loader"]
 
 [tasks."lint:swift"]
 description = "swift-format, failing on any finding"
@@ -34,7 +34,17 @@ description = "Type-check the Bun scripts; installs only their type declarations
 run = [
   "bun install --cwd scripts --frozen-lockfile --silent",
   "bun check -p scripts",
+  "bun check -p Packages/BrowserCore/Loader",
+  "bun check -p Packages/BrowserCore/Loader/tsconfig.sw.json",
 ]
+
+[tasks."lint:loader"]
+description = "The committed loader files match a fresh build of Packages/BrowserCore/Loader/src"
+run = "bun scripts/remote/loader.mts --check"
+
+[tasks.loader]
+description = "Build the phone remote's loader (docs/remote.md) into the TV's Panel and the public site"
+run = "bun scripts/remote/loader.mts"
 
 [tasks.test-server]
 description = "The local test pages (docs/test-pages.md), on the system Python"
@@ -47,6 +57,10 @@ run = "bun scripts/remote/wb.mts"
 [tasks.e2e]
 description = "The phone remote's end-to-end checks against the running app"
 run = "bun scripts/remote/e2e.mts"
+
+[tasks.e2e-secure]
+description = "The loader in a WKWebView against the app in a simulator: WebTransport, wrong hash, origin and secret, and the WebSocket"
+run = "bun scripts/remote/e2e-secure.mts"
 
 [tasks.monkey]
 description = "The monkey test in a simulator (docs/testing.md, Monkey test)"

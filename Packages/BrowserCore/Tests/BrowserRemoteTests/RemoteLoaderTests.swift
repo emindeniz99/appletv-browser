@@ -1,0 +1,149 @@
+import Foundation
+import Testing
+
+@testable import BrowserRemote
+
+/// The loader is one page in two places (the TV and a public host) that both sides must read the
+/// same way: the QR code's fragment, the origin check, protocol v2's messages and framing.
+@Suite struct RemoteLoaderTests {
+    private static let package = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+
+    private static func read(_ path: String) throws -> String {
+        try String(contentsOf: package.appending(path: path), encoding: .utf8)
+    }
+
+    private let secret = (1...32).map { UInt8($0) }
+
+    @Test(
+        "The QR code's link carries the address, both ports, the certificate hashes and the secret, all in the fragment"
+    )
+    func pairingLink() {
+        let link = PairingLink(
+            host: "tv.local", webPort: 47_801, securePort: 47_802, certificates: ["AAA", "BBB"], secret: secret)
+        let secretText = Base64URL.encode(secret)
+        let full = "v=2&a=tv.local&w=47801&p=47802&c=AAA,BBB&s=\(secretText)"
+        #expect(link.fragment(secure: true) == full)
+        #expect(link.hosted(at: "https://loader.example/remote/") == "https://loader.example/remote/#\(full)")
+        #expect(link.hosted(at: "https://loader.example/#old") == "https://loader.example/#\(full)")
+        // The TV's own copy uses the WebSocket: no port or hashes, so the code stays small.
+        #expect(link.local == "http://tv.local:47801/#v=2&a=tv.local&w=47801&s=\(secretText)")
+        // Without the secure transport running, the public copy gets no hashes to pin (and says so).
+        let local = PairingLink(host: "10.0.0.2", webPort: 47_801, securePort: nil, certificates: [], secret: secret)
+        #expect(local.fragment(secure: true) == "v=2&a=10.0.0.2&w=47801&s=\(secretText)")
+        // A name with other characters is escaped, so it cannot add a field to the fragment.
+        let odd = PairingLink(host: "tv&s=x", webPort: 1, securePort: nil, certificates: [], secret: secret)
+        #expect(odd.fragment(secure: false).hasPrefix("v=2&a=tv%26s%3Dx&w=1&"))
+    }
+
+    @Test("A secure session must come from exactly a configured loader's origin")
+    func origins() {
+        #expect(LoaderOrigin.of("https://Loader.Example/remote/index.html") == "https://loader.example")
+        #expect(LoaderOrigin.of("http://localhost:8790/") == "http://localhost:8790")
+        #expect(LoaderOrigin.of("https://loader.example:443/") == "https://loader.example")
+        #expect(LoaderOrigin.of("ftp://loader.example/") == nil)
+        #expect(LoaderOrigin.of("not a url") == nil)
+        let allowed: Set = ["https://loader.example"]
+        #expect(LoaderOrigin.accepts("https://loader.example", allowed: allowed))
+        for origin in [
+            nil, "null", "http://loader.example", "https://loader.example:8443", "https://loader.example.evil.example",
+            "https://evil.example", "https://loader.example/path", "https://sub.loader.example",
+        ] {
+            #expect(!LoaderOrigin.accepts(origin, allowed: allowed), "\(origin ?? "nil")")
+        }
+    }
+
+    @Test("The first secure message must be protocol v2's auth; a v1 loader's gets no token, so 4401")
+    func auth() {
+        let token = RemotePairing(secret: secret)?.token ?? ""
+        #expect(LoaderProtocol.authToken(["t": "auth", "v": 2, "token": token]) == token)
+        #expect(LoaderProtocol.authToken(["t": "auth", "v": 1, "token": token]) == nil)
+        #expect(LoaderProtocol.authToken(["t": "auth", "token": token]) == nil)
+        #expect(LoaderProtocol.authToken(["t": "c", "v": 2, "token": token]) == nil)
+        #expect(LoaderProtocol.authToken(["t": "auth", "v": 2, "token": 5]) == nil)
+        #expect(LoaderProtocol.authToken(["t": "auth", "v": 2]) == nil)
+    }
+
+    @Test("Messages are a 4-byte length and JSON; a length over 16 KB is refused before its bytes arrive")
+    func framing() throws {
+        var reader = StreamMessages.Reader()
+        let first = StreamMessages.encode(["t": "m", "dx": 3])
+        #expect(Array(first[0..<4]) == [0, 0, 0, UInt8(first.count - 4)])
+        let both = first + StreamMessages.encode(["t": "k"])
+        var got: [[String: Any]] = []
+        for byte in both { got += try reader.push([byte]).get() }
+        #expect(got.map { $0["t"] as? String } == ["m", "k"])
+        #expect(got.first?["dx"] as? Int == 3)
+
+        var large = StreamMessages.Reader()
+        #expect(throws: StreamMessages.Failure.tooLarge) { try large.push([0, 0, 0x40, 0x01]).get() }
+        var array = StreamMessages.Reader()
+        #expect(throws: StreamMessages.Failure.notJSON) { try array.push([0, 0, 0, 2] + Array("[]".utf8)).get() }
+    }
+
+    @Test("The bundle holds the panel's three files, and the other messages are what the loader reads")
+    func messages() {
+        let bundle = LoaderProtocol.bundle(
+            markup: Array("<nav>".utf8), style: Array("a{}".utf8), script: Array("go()".utf8))
+        #expect(bundle["t"] as? String == "bundle" && bundle["html"] as? String == "<nav>")
+        #expect(bundle["css"] as? String == "a{}" && bundle["js"] as? String == "go()")
+        let hello = LoaderProtocol.hello(certificates: ["A", "B"], enrol: false)
+        #expect(hello["certs"] as? [String] == ["A", "B"] && hello["v"] as? Int == 2 && hello["enrol"] == nil)
+        #expect(LoaderProtocol.hello(certificates: [], enrol: true)["enrol"] as? Bool == true)
+        let credential = RemotePairing(secret: secret)!
+        #expect(LoaderProtocol.enrolled(credential)["secret"] as? String == Base64URL.encode(secret))
+        #expect(LoaderProtocol.certificates(["B", "C"])["t"] as? String == "certs")
+        #expect(LoaderProtocol.closing(4401)["code"] as? Int == 4401)
+    }
+
+    @Test("The loader's source reads what the TV writes: path, version, fragment fields, messages, 4401, 4429")
+    func loaderSpeaksTheProtocol() throws {
+        let source = try Self.read("Loader/src/loader.ts")
+        #expect(source.contains("const PATH = '\(LoaderProtocol.path)';"))
+        #expect(source.contains("const VERSION = \(PairingLink.version);"))
+        for field in ["v", "a", "w", "p", "c", "s"] { #expect(source.contains("params.get('\(field)')"), "\(field)") }
+        for kind in ["auth", "bundle", "enrol"] { #expect(source.contains("t: '\(kind)'"), "\(kind)") }
+        for kind in ["hello", "certs", "close", "bundle", "enrolled"] {
+            #expect(source.contains("message.t === '\(kind)'"), "\(kind)")
+        }
+        // Enrolment: the hello's flag, the name it sends, the credential it keeps.
+        #expect(source.contains("hello.enrol") && source.contains("name: deviceName()"))
+        #expect(source.contains("m.secret"))
+        #expect(
+            source.contains("=== \(RemoteServer.closeForgotten)") && source.contains("=== \(RemoteServer.closeFull)"))
+        #expect(
+            source.contains("`tvremote.v${VERSION}`")
+                && RemotePairing.protocolName == "tvremote.v\(PairingLink.version)")
+        #expect(source.contains("'tvremote/v1/token'") && source.contains("'tvremote/v1/key'"))
+        #expect(source.contains("serverCertificateHashes"))
+    }
+
+    @Test("The TV's copy and the public copy are the same file")
+    func oneLoader() throws {
+        let tv = try Self.read("Sources/BrowserRemote/Panel/loader.html")
+        #expect(try Self.read("Loader/site/index.html") == tv)
+        #expect(tv.contains("<meta name=\"tvremote-loader\" content=\"v\(PairingLink.version)\">"))
+        #expect(!tv.contains("%SCRIPT%") && !tv.contains("%CSP%"), "built, not the template")
+    }
+
+    @Test("The loader's English and Turkish strings have the same keys")
+    func loaderStrings() throws {
+        let source = try Self.read("Loader/src/loader.ts")
+        func keys(_ language: String) throws -> Set<String> {
+            let start = try #require(source.range(of: "\n  \(language): {"))
+            let rest = source[start.upperBound...]
+            let end = try #require(rest.range(of: "\n  },"))
+            let key = try Regex(#"\n\s+([A-Za-z]+):"#)
+            return Set(
+                String(rest[..<end.lowerBound]).matches(of: key).compactMap { $0.output[1].substring.map(String.init) })
+        }
+        let english = try keys("en")
+        #expect(english.count >= 9)
+        #expect(english == (try keys("tr")))
+        let used = Set(
+            source.matches(of: try Regex(#"\bt\('([A-Za-z]+)'\)"#)).compactMap {
+                $0.output[1].substring.map(String.init)
+            })
+        #expect(used.subtracting(english).isEmpty, "\(used.subtracting(english))")
+    }
+}

@@ -107,9 +107,9 @@ func hex(_ text: String) -> [UInt8] {
         let pairing = try #require(RemotePairing(secret: hex(vectors.secret)))
         #expect(pairing.key == hex(vectors.key))
         #expect(pairing.token == vectors.token)
-        #expect(
-            pairing.pairingURL(host: "192.168.1.20", port: 47_801)
-                == "http://192.168.1.20:47801/#s=\(vectors.fragment)")
+        let link = PairingLink(
+            host: "192.168.1.20", webPort: 47_801, securePort: nil, certificates: [], secret: pairing.secret)
+        #expect(link.local == "http://192.168.1.20:47801/#v=2&a=192.168.1.20&w=47801&s=\(vectors.fragment)")
     }
 
     @Test("The secret round-trips through the fragment's base64url")
@@ -122,7 +122,7 @@ func hex(_ text: String) -> [UInt8] {
         #expect(RemotePairing(secret: [1, 2, 3]) == nil)
     }
 
-    @Test("Each new pairing has a different secret, so forgetting phones locks old ones out")
+    @Test("Each new secret is different, so a new code or credential locks the old ones out")
     func newSecrets() {
         #expect(RemotePairing.generate().token != RemotePairing.generate().token)
     }

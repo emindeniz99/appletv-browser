@@ -273,6 +273,59 @@ remote input against every screen, with the free slots.
   quiet (`PageFunctions.changeNotifier`). No timer runs while nothing
   changes.
 
+### Scrolling what is under the pointer
+
+The remote scrolled only the page's own scroll view, so a panel that
+scrolls inside the page could not be scrolled at all (owner, on the TV,
+2026-11-08: a station list in an `overflow: auto` box beside a map). Now a
+scroll goes to what scrolls under its anchor, as a desktop wheel does
+(`PageScroll.swift` in BrowserCore):
+
+- **The anchor.** Entering Scroll mode (a held Select, the menu's Scroll
+  Mode, a double click) takes the pointer's position as the anchor, and a
+  hollow ring marks it while the mode lasts; the next Scroll mode takes
+  the pointer's position again. Outside Scroll mode (the phone scrolling
+  while the pointer shows) the anchor is the pointer itself.
+- **What scrolls there.** On entering the mode, or at the first scroll
+  after the anchor or the page changed, the page is asked once
+  (`PageScripts.scrollAnchor`, in the pointer world): `deepElement` finds
+  the element at the anchor through shadow roots and same-origin frames,
+  and `PageFunctions.scrollChain` walks up from it (through slots,
+  shadow hosts and frame elements) to every element that scrolls on an
+  axis: overflow `auto`, `scroll` or `overlay` and content larger than its
+  box. A same-origin frame's own page counts; the top page's root and body
+  do not, since the scroll view scrolls them. The chain stays on that
+  world's `window`. On a frame from another origin the anchor goes into it
+  with the click's frame routing (`FrameClickTarget`), and the chain lives
+  in that frame's client world.
+- **Each scroll.** Swipes in Scroll mode, their glide, and the phone's `s`
+  messages go to the chain one step at a time, in CSS pixels (points over
+  the scroll view's `zoomScale`, so reflow zoom is accounted for).
+  `PageFunctions.scrollAlong` gives each element what it has room for,
+  nearest first, and what is left goes to the page's scroll view: a panel
+  at its end hands the scroll on. Steps are `instant`, so a page's
+  `scroll-behavior: smooth` does not hold each one back; parts of a pixel
+  are kept per element, so a slow swipe still moves a panel. Arrows and
+  Page Up or Down jump the first element that scrolls on that axis by the
+  same share of its box as of the screen for the page, and the page jumps
+  only when no element moved.
+- **Fallbacks.** Nothing scrollable at the anchor scrolls the page as
+  before. A page that has not answered the lookup within 0.3 s, or a step
+  within 0.5 s, gets its scroll view moved instead. Elements that left the
+  page make the next scroll look again. Edge scrolling (the pointer pushed
+  against the screen's edge) still moves the page.
+
+In the simulator (tvOS 27.2, 2026-11-08), on `/scrollers` with the pointer
+over the panel: phone scrolls of 320 points moved the panel 320 pixels and
+the page not at all; 1,920 more filled the panel's remaining 656 and moved
+the page the other 1,264. Scroll Mode entered with the pointer over the
+page beside it scrolled only the page. On `/scrollers?cross=1` the box
+inside the other origin's frame, then that frame's own page, scrolled 320
+each. At 200% reflow zoom, 320 points moved the panel 160 CSS pixels. A
+focus UI test jumps the panel with Down in Scroll Mode and checks the page
+moves only once the panel is at its end. A frame's chain hands what it
+cannot take straight to the page, not to the elements around the frame.
+
 ### What the pointer reaches
 
 `PageFunctions.deepElement` finds the element under a point for hover, click,
@@ -280,9 +333,10 @@ Snap to Links and drag. It looks into open shadow roots (a shadow root's
 `elementFromPoint` takes the same viewport coordinates as its document, so
 nothing is subtracted) and into same-origin frames: there it subtracts the
 frame's box, border and padding and divides by the frame's scale. With the
-browser's page zoom (CSS `zoom` on the root) the parent's boxes are zoomed
-while the frame's document keeps its own pixels; on the TV at 200% a frame's
-box was 1864 wide for an `innerWidth` of 900 plus 32 of border and padding.
+CSS page zoom (the fallback, see [Page zoom](#page-zoom)) the parent's boxes
+are zoomed while the frame's document keeps its own pixels; on the TV at 200%
+a frame's box was 1864 wide for an `innerWidth` of 900 plus 32 of border and
+padding. Under reflow zoom both are CSS pixels and the scale is 1.
 A frame from another origin stops the walk at the frame. After Nebula's
 `resolvedElementScriptForPoint`. A click goes on into a frame from another
 origin (next section); hover, Snap to Links and drag still stop at it.
@@ -565,16 +619,72 @@ Launch through Page Margins to Default Page Zoom, Right set 110%.
 
 ### Page zoom
 
-The page's zoom is CSS `zoom` on the root element (`PageScripts.setZoom`), not
-WebKit's page zoom or the scroll view's magnification. WebKit does not clamp
-it: measured 2026-11-08 in the tvOS 27.2 simulator, a 100-pixel box measured
-25, 500 and 1,000 pixels at zoom 0.25, 5 and 10, and 2,000, 5,000, 10,000 and
-100,000 at 20, 50, 100 and 1,000. The limit is the app's own,
-`ZoomSteps.range` (25% to 1000%, also applied to a saved zoom when a page
-loads and to Fit to Width); `ZoomSteps.levels` is the one list the menu, This
-Site, the phone and Settings' Default Page Zoom use. At 1000% a desktop page
-is 192 CSS pixels wide. The simulator's WebKit may differ from the TV's; the
-TV was not tried.
+Page zoom reflows the page, as a desktop browser's does (owner, 2026-11-08).
+The page is told its viewport is the screen's width over the zoom, lays out
+for that width, and is drawn at the zoom: at 200% on the 1920-point screen
+the page is 960 CSS pixels wide, so its media queries and `innerWidth` see
+960, a responsive site switches to its tablet or phone layout, and nothing
+overflows sideways that would not overflow on a 960-pixel screen.
+
+The mechanism is WebKit's view scale, `-[WKWebView _setViewScale:]`
+(private; `WebKitWebViewViewScale` in the bridge, checked at load). On iOS
+and tvOS WebKit divides the viewport's layout width by it and multiplies the
+initial scale by it, so the scroll view's `zoomScale` becomes the zoom and
+WebKit re-renders the page at that scale. It stays on the web view across
+loads; the tab sets it at each main-frame commit, before the new document's
+first layout, and when the zoom changes. `ZoomStyle` (BrowserCore) picks it
+and splits a zoom into the view scale and the CSS zoom, exactly one of which
+carries it.
+
+Where the view scale is missing (a tvOS that drops it), the zoom falls back
+to CSS `zoom` on the root element (`PageScripts.setZoom`), as before:
+applied after each load, the page keeps its desktop layout, and its
+fixed-width parts overflow. `-WBScaleZoom YES` forces the fallback for
+testing. A per-site choice between the two was not added: no page tried needed the
+old behaviour, and on every one the fallback only loses.
+
+Measured in the tvOS 27.2 simulator (Apple TV 4K, 2026-11-08) on `/reflow`
+(a grid of 4, 2 or 1 columns by media query, a 1,800-pixel table in its own
+scroll box, buttons that report where a click landed), with each mechanism
+set from lldb and read through the Web Inspector. "Sharp" is the mean width
+of a glyph edge in a 3840-pixel screenshot (0.88 px at 100%):
+
+| Mechanism at 200% | Media queries, `innerWidth` | `devicePixelRatio` | Layout | Overflow | Sharp |
+| --- | --- | --- | --- | --- | --- |
+| a. `WKWebView.pageZoom` 2 (public), also after a reload | 960, 960 | 4 | still 1,920 CSS px wide: one column 1,712 px wide | yes, half the page off screen | yes (0.87) |
+| b. `_setViewScale:` 2 (private) | 960, 960 | 2 | reflowed: one column 752 px wide | none (`scrollWidth` 960) | yes (0.62) |
+| c. web view 960 × 540 points, scaled ×2 by a layer transform | 960, 960 | 2 | reflowed | none | no: blurred (2.75) |
+| d. CSS `zoom: 2` on the root (before) | 1,920, 1,920 | 2 | desktop four columns squeezed into the box | at 300%, `scrollWidth` 1,946 | yes (0.83) |
+
+The view scale also gave 1,600 px at 120% (wide layout), 1,280 at 150%
+(two columns), 640 at 300% and 480 at 400% (one column), 3,840 at 50%, the
+same on `/reflow?meta=0` (no viewport meta tag, like older desktop
+sites), and stayed set across a reload. `_setMinimumEffectiveDeviceWidth:`
+and `_overrideLayoutParametersWithMinimumLayoutSize:…` exist too, but
+make a page wider than the view, or a layout size the scroll view does not
+scale; neither was needed. Under CSS zoom the text on `/reflow` hardly grew
+at 200% and 300% while the boxes and margins did (screenshots), which
+WebKit's text autosizing may explain; under the view scale the text grows
+with the page.
+
+With the app's own Zoom In (to 200%, `-WBOpenURL /reflow`): the page read
+`narrow fits`; clicks on its buttons landed 186 and 7 CSS px from the
+centre where the pointer was put 186 and 7.5 from it, and 64, 6 after the
+page was scrolled by 700 (expected 64, 6); on `/frames?cross=1` the click
+in the other origin's frame reported `x=494&y=52` for 494, 53. The pointer
+needs no change: `PageGeometry.pagePoint` already divides by the scroll
+view's `zoomScale`, which is the view scale. Fit to Width on `/narrow`
+gave 155%, as under CSS zoom, with the column inside a 1,239-pixel viewport;
+under reflow it measures the page at its zoom and scales the result
+(`FitToWidth.zoom(for:measuredAt:)`). Clear Overlays at 155% cleared
+`/stuck-overlay` as at 100%. Screenshots at 200% and 300%, before (CSS
+zoom) and after, were taken for the report; the Apple TV was not tried.
+
+The limit is the app's own, `ZoomSteps.range` (25% to 1000%, also applied
+to a saved zoom when a page loads and to Fit to Width): WebKit clamps
+neither mechanism. `ZoomSteps.levels` is the one list the menu, This Site,
+the phone and Settings' Default Page Zoom use, 120% included since
+2026-11-08. At 1000% a page is 192 CSS pixels wide.
 
 ### This Site
 
@@ -586,8 +696,8 @@ Ads (the site's blocking switch), Dark (the menu's Dark logic: back to
 Default when the result is what the site would get anyway), Request As
 (shows the agent the site gets; Select opens its list, Default
 included), Zoom Out, the zoom (Select goes back to Default) and Zoom In
-(`ZoomSteps.levels`: 25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175,
-200, 250, 300, 400, 500, 600, 700, 800 and 1000%; the menu's Zoom Out and
+(`ZoomSteps.levels`: 25, 33, 50, 67, 75, 80, 90, 100, 110, 120, 125, 150,
+175, 200, 250, 300, 400, 500, 600, 700, 800 and 1000%; the menu's Zoom Out and
 Zoom In, the phone's and Settings' Default Page Zoom use the same list; a
 zoom between two steps goes to the nearest one that way), and Fit to Width. A switch that is on is lit in the accent colour.
 Below it: Page (Go to, Hide an Element, Pointer Mode, Pop-ups, Autoplay),

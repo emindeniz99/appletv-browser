@@ -2,12 +2,11 @@
 //  RemotePairing.swift
 //  BrowserRemote
 //
-//  The pairing secret and what is derived from it. The TV makes a 32-byte secret, puts it in the
-//  QR code's URL fragment (which a browser never sends to a server), and the phone's panel derives
-//  the same two values from it: the token that opens the WebSocket, and the key that seals every
-//  message. Both are SHA-512 of a label and the secret, which tweetnacl-js (`nacl.hash`) and
-//  CryptoKit both compute. Forgetting paired phones makes a new secret, so every old token and key
-//  stops working.
+//  A 32-byte secret and what is derived from it: the code's secret, which the QR code carries in
+//  its URL fragment (which a browser never sends to a server), or a phone's own credential
+//  (`RemoteKeys`). The loader derives the same two values from either: the token that opens a
+//  session, and the key that seals every WebSocket message. Both are SHA-512 of a label and the
+//  secret, which tweetnacl-js (`nacl.hash`), `crypto.subtle` and CryptoKit all compute.
 //
 
 import CryptoKit
@@ -15,8 +14,8 @@ import Foundation
 
 public struct RemotePairing: Sendable, Equatable {
     public static let secretLength = 32
-    /// What the WebSocket offers as its protocol, besides the token.
-    public static let protocolName = "tvremote.v1"
+    /// What the WebSocket offers as its protocol, besides the token: the loader protocol's version.
+    public static let protocolName = "tvremote.v2"
     /// The prefix of the token's protocol entry: `tvremote.token.<token>`.
     public static let tokenProtocolPrefix = "tvremote.token."
 
@@ -39,11 +38,6 @@ public struct RemotePairing: Sendable, Equatable {
 
     /// What the panel shows the server to open the WebSocket: 18 bytes, 24 base64url characters.
     public var token: String { Base64URL.encode(Array(Self.derive("tvremote/v1/token", secret)[0..<18])) }
-
-    /// The address the QR code holds: the server, with the secret in the fragment.
-    public func pairingURL(host: String, port: UInt16) -> String {
-        "http://\(host):\(port)/#s=\(Base64URL.encode(secret))"
-    }
 
     private static func derive(_ label: String, _ secret: [UInt8]) -> [UInt8] {
         Array(SHA512.hash(data: Array(label.utf8) + secret))

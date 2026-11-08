@@ -371,6 +371,65 @@ the TV was off for every step.
     simulator and on the Apple TV (2026-11-07). Not checked: the panel on
     an iPhone (only in a desktop browser at phone size), the list over
     the native player and on the search screen's result rows.
+- Phone remote that does not trust the network (branch
+  `feat/remote-webtransport`, owner's architecture of 2026-11-08;
+  [`remote.md`](remote.md)):
+  - One loader page (`loader.html`, 9.6 KB, protocol v1, built from
+    TypeScript by `mise run loader`), the same bytes on the TV and in the
+    public copy (`Packages/BrowserCore/Loader/site`, with a service worker
+    so it opens offline). It reads the pairing from the code, connects,
+    asks the TV for the panel and runs it; the panel gets one transport
+    object and no longer reaches the phone over plain HTTP.
+  - The secure transport on the TV: WebTransport over HTTP/3 on Network
+    framework's QUIC, with our own HTTP/3, QPACK and WebTransport framing
+    (from the prototype), an Origin check against the public loader,
+    limits on connections, sessions, streams and sizes, and the pairing
+    token as the first message.
+  - The TV's certificate: ECDSA P-256, 13 days, written in DER on the TV,
+    its identity paired in the app's Keychain; replaced every 10 days, the
+    next hash announced before it is used.
+  - This Network (Settings > Phone Remote, and the Phone Remote screen):
+    Home (private network), the default, opens the TV's own page; Shared or
+    public network opens the public page. English and Turkish.
+  - 104 BrowserRemote tests (824 in the package); `scripts/remote/e2e.mts`
+    55/55 and the new `scripts/remote/e2e-secure.mts` 15/15 in the
+    simulator (public copy over WebTransport, wrong hash, wrong origin,
+    wrong secret, the TV's own copy over the WebSocket, offline); the new
+    UI test for This Network and the menu and Settings UI tests pass; the
+    Release build for tvOS builds.
+  - On the Apple TV: the owner saw the secure phone remote work between
+    their Apple TV and their iPhone on 2026-11-08.
+  - Remains: host the public loader (GitHub Pages of this repository is
+    the likely place) and set `PHONE_REMOTE_LOADER_URL`; the local
+    network prompt for the QUIC listener on a TV that never answered it;
+    the panel rewrite in
+    React and TypeScript, built with Bun's bundler (`bun build`, one JS and
+    one CSS file, no Vite or plugins; Vite or another bundler only if a
+    plugin we need exists only there; owner, 2026-11-08), delivered as one
+    bundle through the loader.
+- Paired phones, one at a time (branch `feat/remote-devices`, owner's
+  request of 2026-11-08: "list the devices; I don't want to forget all of
+  them at once"; [`remote.md`](remote.md#paired-phones), `e210fa0`):
+  - Loader protocol v2: the code's secret only enrols a phone, which gets
+    a credential of its own and connects with it from then on, over
+    either transport. v1 loaders are refused; v1 codes and pairings
+    stored on a phone still enrol. A token the TV does not know gets a
+    WebSocket closed with 4401, so a removed phone forgets its pairing.
+    At most 8 phones (4429 past that).
+  - Settings > Phone Remote lists the phones (the name the phone sends,
+    such as "iPhone · Safari", Connected or last seen, the transport, when
+    paired); Remove asks first and revokes that phone only, and replaces
+    the code; Forget All Phones revokes them all. Credentials in the
+    Keychain, the list in a 2 KB share of the defaults budget (the
+    settings room went from 16 to 14 KB).
+  - 116 BrowserRemote tests (839 in the package); the new UI test pairs
+    two phones, removes one and checks the TV still accepts the other;
+    `scripts/remote/e2e.mts` 60/60 and `e2e-secure.mts` 18/18 in the
+    simulator (enrolment over the WebSocket and WebTransport); the
+    Release build for tvOS builds. Not checked on the Apple TV, nor the
+    removal of a phone that uses the secure transport end to end (the
+    package tests cover the WebSocket; the secure session shares the
+    revoke path).
 
 - Polish (2026-11-07; details in [`engine.md`](engine.md#cookie-banners),
   privacy in [`privacy.md`](privacy.md)):
@@ -555,6 +614,19 @@ the TV was off for every step.
     one list each in BrowserCore (`ReadingScale`, `ZoomSteps.levels`) for
     Settings, This Site, the menu and the phone, which now gets the numbers
     from the TV. Saved values snap to the nearest choice.
+  - Page zoom reflows (owner, 2026-11-08: at 150 to 300% pages overflowed
+    sideways): WebKit's view scale (`_setViewScale:`, private, checked in
+    the bridge) lays the page out for the screen over the zoom, so its media
+    queries see 960 CSS pixels at 200% and a responsive site takes its
+    narrow layout, drawn sharp; CSS zoom stays as the fallback. 120% joined
+    the levels (`bf0e2c3`; the measured table of mechanisms is in
+    [`engine.md`](engine.md#page-zoom)).
+  - Scrolling what is under the pointer (owner, 2026-11-08: a station list
+    in its own scroll box beside a map could not be scrolled): Scroll Mode
+    takes the pointer's position as its anchor, marked by a ring, and swipes,
+    jumps and the phone's scroll go to the elements that scroll there,
+    nearest first, then to the page, frames from another origin included
+    (`140c845`; [`engine.md`](engine.md#scrolling-what-is-under-the-pointer)).
   Not taken from the note: Privacy Mode for every tab (owner: no), arrow
   double-press shortcuts and the app icon following the accent (the note
   ranks them low).
@@ -866,8 +938,9 @@ close it, and what was ruled out:
   ([`research/2026-11-08-webtransport-remote.md`](research/2026-11-08-webtransport-remote.md)).
   The owner's iPhone (Safari 27.2) opened a session to a LAN address in
   72 ms with no warning; a wrong hash fails the handshake. No app, no
-  installed certificate. Next: port the Swift prototype to the TV and move
-  the panel rewrite onto it.
+  installed certificate. Built on the TV the same day (Done, "Phone remote
+  that does not trust the network"); hosting the loader and the React
+  panel remain.
 - **A native iPhone remote**: the code is installed from Xcode,
   the key comes through the QR, which the network cannot touch. Installs on
   the owner's own phones only; others would need TestFlight or the App Store.

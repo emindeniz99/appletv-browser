@@ -2,16 +2,26 @@
 //  RemoteServer.swift
 //  BrowserRemote
 //
-//  The phone remote's HTTP and WebSocket server, on the Network framework. It serves the panel's
-//  four files and one WebSocket per phone; `RemoteGate` decides every request, `RemoteChannel`
-//  opens every message. Everything here runs on one serial queue. Commands reach the app through
-//  `onCommand`, in order, on the main thread; pointer moves and scrolls that arrive between two
-//  hops are added up into one (as Nebula's server does).
+//  The phone remote's server, on the Network framework, with two transports for one protocol
+//  (docs/remote.md):
 //
-//  Limits: 8 connections, 4 of them WebSockets; 30 requests and 5 failed pairings per address
-//  (refilled at 3 a second and 5 a minute; once the failures are used up, that address gets 429
-//  until they refill); 240 messages per WebSocket, refilled at 120 a second; 10 s to send a
-//  request, and a WebSocket closes after 45 s without a message (the panel sends one every 15 s).
+//  - HTTP and WebSocket: the loader and `nacl.js`, and one WebSocket per phone. `RemoteGate`
+//    decides every request, `RemoteChannel` opens every message.
+//  - WebTransport over QUIC (`secure`), for the loader on a public HTTPS page: the TV's own
+//    certificate, which the phone pins by hash, and sessions only from that page's origin. The
+//    phone's first message is its token (`LoaderProtocol`).
+//
+//  Both carry the same messages. A session opened with the code's secret (`RemoteKeys`) may only
+//  enrol: it asks for a credential of its own, and goes on as that phone. A phone's session gets
+//  the bundle (the panel the loader runs), sends the commands and receives the state. Everything here runs on one serial queue. Commands reach the app through `onCommand`, in
+//  order, on the main thread; pointer moves and scrolls that arrive between two hops are added up
+//  into one (as Nebula's server does).
+//
+//  Limits: 8 TCP connections and 4 QUIC connections; 4 WebSockets and 4 secure sessions; 30
+//  requests and 5 failed pairings per address, both transports together (refilled at 3 a second
+//  and 5 a minute; once the failures are used up, that address is refused until they refill); 240
+//  messages per phone, refilled at 120 a second; 10 s to send a request or the token, and a phone
+//  is closed after 45 s without a message (the panel sends one every 15 s).
 //
 
 import Foundation
@@ -23,20 +33,57 @@ public final class RemoteServer: @unchecked Sendable {
     public static let defaultPorts: [UInt16] = [47_801, 47_802, 47_803]
     public static let maxConnections = 8
     public static let maxSockets = 4
+    /// The most secure sessions at once (one per QUIC connection).
+    public static let maxSecureSessions = 4
+    /// How often the certificate is checked against its schedule while the server runs.
+    public static let identityCheckInterval = 600.0
     public static let requestTimeout = 10.0
     public static let socketTimeout = 45.0
     /// The WebSocket close code that tells the panel its pairing was forgotten.
     public static let closeForgotten: UInt16 = 4401
+    /// The close code for an enrolment refused because `RemoteKeys.maxPhones` are paired.
+    public static let closeFull: UInt16 = 4429
 
     public enum Event: Sendable, Equatable {
         /// Listening on this port, or nil when no port could be opened.
         case ready(UInt16?)
-        case phonesChanged(Int)
+        /// The phones (their ids) with a session open now.
+        case phonesChanged(Set<String>)
+        /// A phone enrolled with the code's secret and got `credential`; the app keeps it, with
+        /// the name the phone sent (`RemoteKeys.name`), so the phone stays paired.
+        case enrolled(id: String, credential: RemotePairing, name: String, transport: RemoteTransport)
+        /// A phone opened or closed a session over `transport`.
+        case phoneSeen(id: String, transport: RemoteTransport)
         /// A `.local` name that resolves to this device, found after the start; a phone reaches the
         /// TV by it even when the address changes.
         case nameFound(String)
+        /// The secure transport listens on this UDP port with these certificate hashes (in use,
+        /// next), or could not start (nil). Sent again when the certificates change.
+        case secureReady(UInt16?, certificates: [String])
         /// A request or message refused, with why (no secrets, no addresses).
         case refused(String)
+        /// Something worth a line in the diagnostics log (no secrets, no addresses).
+        case note(String)
+    }
+
+    /// The secure transport's settings.
+    public struct SecureOptions: Sendable {
+        /// The UDP ports tried in turn.
+        public var ports: [UInt16]
+        /// The loader origins a session may come from (`LoaderOrigin.of`); none turns it off.
+        public var origins: Set<String>
+        /// The certificate to serve, asked for at the start and every `identityCheckInterval`, on
+        /// the server's queue (`RemoteCertificates.current`).
+        public var identity: @Sendable () -> RemoteIdentity?
+
+        public init(
+            ports: [UInt16] = RemoteServer.defaultPorts, origins: Set<String>,
+            identity: @escaping @Sendable () -> RemoteIdentity?
+        ) {
+            self.ports = ports
+            self.origins = origins
+            self.identity = identity
+        }
     }
 
     private let queue = DispatchQueue(label: "local.appletvbrowser.remote")
@@ -46,12 +93,15 @@ public final class RemoteServer: @unchecked Sendable {
     private let deliver: @Sendable (@escaping @Sendable () -> Void) -> Void
     private let onCommand: @Sendable (RemoteCommand, Int) -> Void
     private let onEvent: @Sendable (Event) -> Void
-    /// Whether a test agent's requests (`AgentRequest`) are read; off unless the app was launched
-    /// for agent testing.
-    private let agentAccess: Bool
+    /// The phone whose test agent's requests (`AgentRequest`) are read; none unless the app was
+    /// launched for agent testing.
+    private let agentPhone: String?
+    private let secure: SecureOptions?
+    /// The panel, as the loader asks for it (`LoaderProtocol.bundle`).
+    private let bundle: [String: any Sendable]
 
     // Queue only.
-    private var pairing: RemotePairing
+    private var keys: RemoteKeys
     private var listener: NWListener?
     private var portIndex = 0
     private var port: UInt16 = 0
@@ -60,6 +110,12 @@ public final class RemoteServer: @unchecked Sendable {
     private var requests = RateLimiter(capacity: 30, refill: 3)
     private var failures = RateLimiter(capacity: 5, refill: 5.0 / 60)
     private var sweeper: DispatchSourceTimer?
+    private var secureListener: QUICListener?
+    private var securePortIndex = 0
+    private var securePort: UInt16 = 0
+    private var identity: RemoteIdentity?
+    private var identityCheckedAt = 0.0
+    private var secureClients: [Int: SecureClient] = [:]
 
     /// Commands waiting for the main thread, consecutive moves and scrolls merged.
     private let inbox = Mutex(Inbox())
@@ -69,14 +125,24 @@ public final class RemoteServer: @unchecked Sendable {
         var isScheduled = false
     }
 
+    /// A phone's session over either transport, as `receive` sees it.
+    private protocol PhoneLink: AnyObject {
+        var id: Int { get }
+        /// Whose token opened the session; nil until it is known.
+        var holder: RemoteKeys.Holder? { get set }
+        var transport: RemoteTransport { get }
+    }
+
     /// Only touched on the server's queue, which every closure that captures one runs on.
-    private final class Client: @unchecked Sendable {
+    private final class Client: @unchecked Sendable, PhoneLink {
         let id: Int
         let connection: NWConnection
         let address: String
         let opened: Double
         var buffer: [UInt8] = []
         var channel: RemoteChannel?
+        var holder: RemoteKeys.Holder?
+        let transport = RemoteTransport.home
         var messages = RateLimiter(capacity: 240, refill: 120, maxKeys: 1)
         var lastMessage: Double
         var isClosing = false
@@ -90,31 +156,64 @@ public final class RemoteServer: @unchecked Sendable {
         }
     }
 
+    /// One secure session: a WebTransport session on a QUIC connection, and the stream its
+    /// messages travel on. Queue only.
+    private final class SecureClient: PhoneLink {
+        let id: Int
+        let connection: QUICConnection
+        let sessionID: UInt64
+        let opened: Double
+        var stream: WebTransportStream?
+        var reader = StreamMessages.Reader()
+        var holder: RemoteKeys.Holder?
+        let transport = RemoteTransport.secure
+        var messages = RateLimiter(capacity: 240, refill: 120, maxKeys: 1)
+        var lastMessage: Double
+        var isClosing = false
+
+        init(id: Int, connection: QUICConnection, sessionID: UInt64, now: Double) {
+            self.id = id
+            self.connection = connection
+            self.sessionID = sessionID
+            self.opened = now
+            self.lastMessage = now
+        }
+
+        var address: String { connection.address }
+        var isAuthenticated: Bool { holder != nil }
+    }
+
     /// - Parameters:
     ///   - allowedHosts: the `host:port` names a request may carry for a port; by default the
     ///     device's own addresses and `.local` name (`deviceHosts`).
+    ///   - secure: the secure transport; nil leaves it off.
     ///   - deliver: runs a block on the main thread (tests can run it elsewhere).
     ///   - onCommand: a phone's command and the id of its connection, on `deliver`'s thread.
     ///   - onEvent: what happened, on the server's queue.
-    ///   - agentAccess: read agent requests (`ui`, `press`, `key`); refused as unknown otherwise.
+    ///   - agentPhone: the phone whose agent requests (`ui`, `press`, `key`) are read; refused as
+    ///     unknown from every other session.
     public init(
-        pairing: RemotePairing, ports: [UInt16] = RemoteServer.defaultPorts, agentAccess: Bool = false,
+        keys: RemoteKeys, ports: [UInt16] = RemoteServer.defaultPorts, agentPhone: String? = nil,
         files: [PanelFile: [UInt8]] = RemoteServer.panelFiles(),
         allowedHosts: @escaping @Sendable (UInt16) -> Set<String> = RemoteServer.deviceHosts,
+        secure: SecureOptions? = nil,
         deliver: @escaping @Sendable (@escaping @Sendable () -> Void) -> Void = {
             DispatchQueue.main.async(execute: $0)
         },
         onCommand: @escaping @Sendable (RemoteCommand, Int) -> Void,
         onEvent: @escaping @Sendable (Event) -> Void = { _ in }
     ) {
-        self.pairing = pairing
+        self.keys = keys
         self.ports = ports
         self.files = files
         self.allowedHosts = allowedHosts
         self.deliver = deliver
         self.onCommand = onCommand
         self.onEvent = onEvent
-        self.agentAccess = agentAccess
+        self.agentPhone = agentPhone
+        self.secure = secure
+        bundle = LoaderProtocol.bundle(
+            markup: files[.markup] ?? [], style: files[.style] ?? [], script: files[.script] ?? [])
     }
 
     /// The panel's files from this package's bundle.
@@ -146,6 +245,8 @@ public final class RemoteServer: @unchecked Sendable {
             findNames()
             portIndex = 0
             listen()
+            securePortIndex = 0
+            startSecure()
             let timer = DispatchSource.makeTimerSource(queue: queue)
             timer.schedule(deadline: .now() + 2, repeating: 2)
             timer.setEventHandler { [weak self] in self?.sweep() }
@@ -182,31 +283,74 @@ public final class RemoteServer: @unchecked Sendable {
             sweeper = nil
             for client in clients.values { close(client, code: 1001) }
             clients = [:]
-            onEvent(.phonesChanged(0))
+            for client in secureClients.values { close(client, code: 0) }
+            secureClients = [:]
+            secureListener?.cancel()
+            secureListener = nil
+            securePort = 0
+            identity = nil
+            onEvent(.phonesChanged([]))
         }
     }
 
-    /// Switches to `pairing` and closes every phone's WebSocket with `closeForgotten`, so phones
-    /// paired with the old secret must scan the new code.
-    public func replacePairing(with pairing: RemotePairing) {
+    /// Revokes one phone: its sessions close with `closeForgotten` and its credential opens
+    /// nothing from now on. The code is replaced too (`newCode`), so a copy of the old code that
+    /// phone kept cannot enrol it again; the other phones stay paired.
+    public func removePhone(_ id: String, newCode: RemotePairing) {
         queue.async { [self] in
-            self.pairing = pairing
-            for client in clients.values where client.channel != nil { close(client, code: Self.closeForgotten) }
+            keys.remove(id)
+            keys.replaceCode(with: newCode)
+            revokeLost()
         }
     }
 
-    /// Sends `message` (a JSON object) to every phone.
+    /// Forget All Phones: a new code and no phone but those in `keeping` (this launch's test phone),
+    /// and every other session closes with `closeForgotten`.
+    public func forgetAll(newCode: RemotePairing, keeping: Set<String> = []) {
+        queue.async { [self] in
+            keys = RemoteKeys(code: newCode, phones: keys.phones.filter { keeping.contains($0.key) })
+            revokeLost()
+        }
+    }
+
+    /// Closes every session whose token no longer opens one: a removed phone's, and an enrolment
+    /// with a code that was replaced.
+    private func revokeLost() {
+        func lost(_ holder: RemoteKeys.Holder?) -> Bool {
+            switch holder {
+            case nil: false
+            case .code: true
+            case .phone(let id): keys.phones[id] == nil
+            }
+        }
+        for client in clients.values where client.channel != nil && lost(client.holder) {
+            close(client, code: Self.closeForgotten)
+        }
+        for client in secureClients.values where lost(client.holder) { close(client, code: Self.closeForgotten) }
+    }
+
+    /// Sends `message` (a JSON object) to every phone. A session that has not enrolled gets nothing.
     public func broadcast(_ message: [String: any Sendable]) {
         queue.async { [self] in
-            for client in clients.values where client.channel != nil { send(message, to: client) }
+            for client in clients.values where client.channel != nil && Self.isPhone(client) {
+                send(message, to: client)
+            }
+            for client in secureClients.values where Self.isPhone(client) { send(message, to: client) }
         }
     }
 
     /// Sends `message` to one phone.
     public func send(_ message: [String: any Sendable], to clientID: Int) {
         queue.async { [self] in
-            if let client = clients[clientID], client.channel != nil { send(message, to: client) }
+            if let client = clients[clientID], client.channel != nil, Self.isPhone(client) {
+                send(message, to: client)
+            }
+            if let client = secureClients[clientID], Self.isPhone(client) { send(message, to: client) }
         }
+    }
+
+    private static func isPhone(_ link: PhoneLink) -> Bool {
+        if case .phone = link.holder { true } else { false }
     }
 
     // MARK: Listener
@@ -293,11 +437,28 @@ public final class RemoteServer: @unchecked Sendable {
 
     private func forget(_ client: Client) {
         client.isClosing = true
-        let wasSocket = client.channel != nil
-        if clients.removeValue(forKey: client.id) != nil, wasSocket { onEvent(.phonesChanged(socketCount)) }
+        if clients.removeValue(forKey: client.id) != nil, client.channel != nil { closed(client) }
     }
 
-    private var socketCount: Int { clients.values.filter { $0.channel != nil && !$0.isClosing }.count }
+    /// A phone's session ended: it was last seen now.
+    private func closed(_ link: PhoneLink) {
+        guard case .phone(let id) = link.holder else { return }
+        onEvent(.phoneSeen(id: id, transport: link.transport))
+        onEvent(.phonesChanged(connectedPhones))
+    }
+
+    /// The phones with a session open, over either transport.
+    private var connectedPhones: Set<String> {
+        var links: [PhoneLink] = clients.values.filter { $0.channel != nil && !$0.isClosing }
+        links += secureClients.values.filter { !$0.isClosing } as [PhoneLink]
+        var ids = Set<String>()
+        for link in links {
+            if case .phone(let id) = link.holder { ids.insert(id) }
+        }
+        return ids
+    }
+
+    private var webSocketCount: Int { clients.values.filter { $0.channel != nil && !$0.isClosing }.count }
 
     /// Closes a WebSocket with `code`, or just the connection of a plain request.
     private func close(_ client: Client, code: UInt16) {
@@ -348,32 +509,53 @@ public final class RemoteServer: @unchecked Sendable {
             return refuse(client, 429, "locked out after failed pairings")
         }
         guard requests.allow(client.address, at: time) else { return refuse(client, 429, "too many requests") }
-        let gate = RemoteGate(allowedHosts: allowedHosts(port), token: pairing.token)
+        let gate = RemoteGate(allowedHosts: allowedHosts(port), keys: keys)
         switch gate.decide(request) {
         case .serve(let file):
             guard let body = files[file], let host = request[header: "host"] else {
                 return refuse(client, 404, "missing panel file")
             }
-            respond(
-                client, HTTPResponse(status: 200, headers: RemoteGate.fileHeaders(for: file, host: host), body: body))
+            let headers = RemoteGate.fileHeaders(for: file, host: host, loader: files[.loader] ?? [])
+            respond(client, HTTPResponse(status: 200, headers: headers, body: body))
         case .refuse(let status, let isAuthFailure):
             if isAuthFailure { _ = failures.allow(client.address, at: time) }
             refuse(client, status, "\(status) for \(request.method) \(request.path)")
-        case .upgrade(let key):
-            guard socketCount < Self.maxSockets else { return refuse(client, 503, "too many phones") }
+        case .forgotten(let key):
+            // A removed phone's loader learns it at once and forgets its credential.
+            _ = failures.allow(client.address, at: time)
+            onEvent(.refused("WebSocket with an unknown token"))
+            client.connection.send(
+                content: Data(WebSocket.handshakeResponse(key: key, protocolName: RemotePairing.protocolName)),
+                completion: .contentProcessed { _ in })
+            client.channel = RemoteChannel(key: RemoteChannel.randomBytes(32))
+            close(client, code: Self.closeForgotten)
+        case .upgrade(let key, let holder):
+            guard webSocketCount < Self.maxSockets, let pairing = keys.pairing(for: holder) else {
+                return refuse(client, 503, "too many phones")
+            }
             client.channel = RemoteChannel(key: pairing.key)
+            client.holder = holder
             client.lastMessage = time
             client.connection.send(
                 content: Data(WebSocket.handshakeResponse(key: key, protocolName: RemotePairing.protocolName)),
                 completion: .contentProcessed { _ in })
-            if let hello = client.channel?.hello() {
+            var extra = secureHelloFields
+            if holder == .code { extra["enrol"] = true }
+            if let hello = client.channel?.hello(extra: extra) {
                 client.connection.send(
                     content: Data(WebSocket.encode(.init(opcode: .binary, payload: hello))),
                     completion: .contentProcessed { _ in })
             }
-            onEvent(.phonesChanged(socketCount))
+            opened(client)
             readFrames(client)
         }
+    }
+
+    /// A session was opened with a phone's credential: it is seen now.
+    private func opened(_ link: PhoneLink) {
+        guard case .phone(let id) = link.holder else { return }
+        onEvent(.phoneSeen(id: id, transport: link.transport))
+        onEvent(.phonesChanged(connectedPhones))
     }
 
     // MARK: WebSocket
@@ -424,14 +606,57 @@ public final class RemoteServer: @unchecked Sendable {
                 onEvent(.refused("message refused: \(failure)"))
             case .success(let object):
                 client.lastMessage = time
-                guard let command = RemoteCommand(object, agentAccess: agentAccess) else {
-                    let isAgent = (object["t"] as? String).map(AgentRequest.kinds.contains) ?? false
-                    return onEvent(
-                        .refused(isAgent && !agentAccess ? "agent command without agent access" : "unknown command"))
-                }
-                if command != .keepAlive { enqueue(command, from: client.id) }
+                receive(object, from: client)
             }
         }
+    }
+
+    /// A message, over either transport, once it has passed that transport's checks. A session
+    /// opened with the code's secret may only enrol (and keep alive).
+    private func receive(_ object: [String: Any], from link: PhoneLink) {
+        let kind = object["t"] as? String
+        switch link.holder {
+        case nil:
+            return
+        case .code:
+            switch kind {
+            case "enrol": return enrol(link, name: RemoteKeys.name(object["name"]))
+            case "k": return
+            default: return onEvent(.refused("message before enrolment"))
+            }
+        case .phone(let id):
+            if kind == "bundle" { return reply(bundle, to: link) }
+            let agentAccess = agentPhone == id
+            guard let command = RemoteCommand(object, agentAccess: agentAccess) else {
+                let isAgent = kind.map(AgentRequest.kinds.contains) ?? false
+                return onEvent(
+                    .refused(isAgent && !agentAccess ? "agent command without agent access" : "unknown command"))
+            }
+            if command != .keepAlive { enqueue(command, from: link.id) }
+        }
+    }
+
+    /// Gives the session's phone a credential of its own, and goes on as that phone. Past
+    /// `RemoteKeys.maxPhones` the session ends with `closeFull`.
+    private func enrol(_ link: PhoneLink, name: String) {
+        guard let (id, credential) = keys.enrol() else {
+            onEvent(.refused("enrolment with every place taken"))
+            return close(link, code: Self.closeFull)
+        }
+        link.holder = .phone(id)
+        reply(LoaderProtocol.enrolled(credential), to: link)
+        onEvent(.enrolled(id: id, credential: credential, name: name, transport: link.transport))
+        onEvent(.phonesChanged(connectedPhones))
+    }
+
+    private func reply(_ message: [String: any Sendable], to link: PhoneLink) {
+        if let client = link as? Client { send(message, to: client) }
+        if let client = link as? SecureClient { send(message, to: client) }
+    }
+
+    private func close(_ link: PhoneLink, code: UInt16) {
+        if let client = link as? Client { close(client, code: code) }
+        if let client = link as? SecureClient { close(client, code: code) }
     }
 
     private func send(_ message: [String: any Sendable], to client: Client) {
@@ -443,7 +668,8 @@ public final class RemoteServer: @unchecked Sendable {
             completion: .contentProcessed { _ in })
     }
 
-    /// Closes requests that never finished and phones that went quiet.
+    /// Closes requests that never finished and phones that went quiet, and keeps the certificate
+    /// on its schedule.
     private func sweep() {
         let time = now
         for client in clients.values {
@@ -453,6 +679,225 @@ public final class RemoteServer: @unchecked Sendable {
                 close(client, code: 1001)
             }
         }
+        for client in secureClients.values {
+            if !client.isAuthenticated, time - client.opened > LoaderProtocol.authTimeout {
+                onEvent(.refused("no token in time"))
+                close(client, code: 0)
+            } else if client.isAuthenticated, time - client.lastMessage > Self.socketTimeout {
+                close(client, code: 0)
+            }
+        }
+        if secureListener != nil, time - identityCheckedAt > Self.identityCheckInterval { checkIdentity() }
+    }
+
+    // MARK: Secure transport
+
+    /// What the WebSocket's hello adds while the secure transport runs, for tools that want to
+    /// reach it (the end-to-end script): its port and certificate hashes. Neither is a secret: the
+    /// port answers anyone, with the certificate.
+    private var secureHelloFields: [String: any Sendable] {
+        guard securePort != 0, let identity else { return [:] }
+        return ["secure": ["port": Int(securePort), "certs": identity.certificates] as [String: any Sendable]]
+    }
+
+    private func startSecure() {
+        guard let secure, !secure.origins.isEmpty else { return }
+        identityCheckedAt = now
+        guard let identity = secure.identity() else {
+            onEvent(.note("Secure transport off: no certificate"))
+            return onEvent(.secureReady(nil, certificates: []))
+        }
+        self.identity = identity
+        listenSecure()
+    }
+
+    private func listenSecure() {
+        guard let secure, let identity, let secIdentity = identity.secIdentity else { return }
+        guard securePortIndex < secure.ports.count else {
+            onEvent(.note("Secure transport off: no UDP port"))
+            return onEvent(.secureReady(nil, certificates: []))
+        }
+        let wanted = secure.ports[securePortIndex]
+        guard let listener = try? QUICListener(port: wanted, identity: secIdentity, queue: queue) else {
+            securePortIndex += 1
+            return listenSecure()
+        }
+        secureListener = listener
+        listener.onReady = { [weak self, weak listener] port in
+            guard let self, let listener, listener === self.secureListener else { return }
+            guard let port else {
+                self.secureListener = nil
+                self.securePortIndex += 1
+                return self.listenSecure()
+            }
+            self.securePort = port
+            self.onEvent(.note("Secure transport listening on UDP \(port)"))
+            self.onEvent(.secureReady(port, certificates: identity.certificates))
+        }
+        listener.onRefused = { [weak self] reason in self?.onEvent(.refused(reason)) }
+        listener.onConnection = { [weak self] connection in self?.accept(connection) }
+        listener.start()
+    }
+
+    /// Makes or replaces certificates as their schedule says. A new next certificate is announced
+    /// to every phone; a new one in use restarts the listener with it, and the phones, which were
+    /// told its hash, reconnect to it by themselves.
+    private func checkIdentity() {
+        identityCheckedAt = now
+        guard let secure, let current = identity, let fresh = secure.identity() else { return }
+        guard fresh.certificates != current.certificates else { return }
+        identity = fresh
+        if fresh.certificates.first != current.certificates.first {
+            onEvent(.note("Certificate replaced"))
+            for client in secureClients.values { close(client, code: 0) }
+            secureListener?.cancel()
+            secureListener = nil
+            // The same port again, once the old listener has let it go: phones keep the port they
+            // were given.
+            securePortIndex = secure.ports.firstIndex(of: securePort) ?? 0
+            queue.asyncAfter(deadline: .now() + 1) { [weak self] in self?.listenSecure() }
+        } else {
+            for client in secureClients.values where client.isAuthenticated {
+                send(LoaderProtocol.certificates(fresh.certificates), to: client)
+            }
+            onEvent(.secureReady(securePort, certificates: fresh.certificates))
+        }
+    }
+
+    private func accept(_ connection: QUICConnection) {
+        connection.onLog = { [weak self] text in self?.onEvent(.note(text)) }
+        connection.h3.onSessionRequest = { [weak self, weak connection] request in
+            guard let self, let connection else { return false }
+            return self.allowSession(request, on: connection)
+        }
+        connection.h3.onStream = { [weak self, weak connection] stream in
+            guard let self, let connection else { return }
+            self.attach(stream, on: connection)
+        }
+        connection.h3.onSessionClosed = { [weak self, weak connection] sessionID in
+            guard let self, let connection else { return }
+            if let client = self.secureClients.values.first(where: {
+                $0.connection === connection && $0.sessionID == sessionID
+            }) {
+                self.forget(client)
+            }
+        }
+    }
+
+    /// Whether to accept a WebTransport CONNECT: its address is within its limits, it comes from
+    /// a configured loader origin, names this TV, and asks for protocol v1.
+    private func allowSession(_ request: WebTransportSessionRequest, on connection: QUICConnection) -> Bool {
+        let time = now
+        let address = connection.address
+        guard failures.wouldAllow(address, at: time) else {
+            onEvent(.refused("locked out after failed pairings"))
+            return false
+        }
+        guard requests.allow(address, at: time) else {
+            onEvent(.refused("too many requests"))
+            return false
+        }
+        guard let secure, LoaderOrigin.accepts(request.origin, allowed: secure.origins) else {
+            onEvent(.refused("secure session from another origin"))
+            return false
+        }
+        let authority = RemoteGate.withoutTrailingDot(request.authority.lowercased())
+        guard allowedHosts(securePort).contains(authority) else {
+            onEvent(.refused("secure session for another host"))
+            return false
+        }
+        guard request.path == LoaderProtocol.path else {
+            onEvent(.refused("secure session for \(request.path.prefix(40))"))
+            return false
+        }
+        guard secureClients.count < Self.maxSecureSessions else {
+            onEvent(.refused("too many phones"))
+            return false
+        }
+        let client = SecureClient(id: nextID, connection: connection, sessionID: request.sessionID, now: time)
+        nextID += 1
+        secureClients[client.id] = client
+        return true
+    }
+
+    /// The session's first bidirectional stream carries its messages; any other is ignored.
+    private func attach(_ stream: WebTransportStream, on connection: QUICConnection) {
+        guard stream.isBidirectional,
+            let client = secureClients.values.first(where: {
+                $0.connection === connection && $0.sessionID == stream.sessionID
+            }), client.stream == nil
+        else { return }
+        client.stream = stream
+        stream.onData = { [weak self, weak client] bytes, fin in
+            guard let self, let client, !client.isClosing else { return }
+            self.read(bytes, from: client)
+            if fin, !client.isClosing { self.close(client, code: 0) }
+        }
+    }
+
+    private func read(_ bytes: [UInt8], from client: SecureClient) {
+        let time = now
+        switch client.reader.push(bytes) {
+        case .failure(let failure):
+            onEvent(.refused("secure message refused: \(failure)"))
+            close(client, code: 0)
+        case .success(let objects):
+            for object in objects where !client.isClosing {
+                guard client.messages.allow("", at: time) else {
+                    onEvent(.refused("message rate"))
+                    continue
+                }
+                guard client.isAuthenticated else {
+                    authenticate(client, with: object, at: time)
+                    continue
+                }
+                client.lastMessage = time
+                receive(object, from: client)
+            }
+        }
+    }
+
+    /// The first message must be `auth` with a token the TV knows, the code's or a phone's. A
+    /// wrong one counts as a failed pairing and ends the session with 4401, so a phone holding a
+    /// forgotten pairing forgets it too.
+    private func authenticate(_ client: SecureClient, with object: [String: Any], at time: Double) {
+        guard let token = LoaderProtocol.authToken(object), let holder = keys.holder(of: token) else {
+            _ = failures.allow(client.address, at: time)
+            onEvent(.refused("secure session with a wrong token"))
+            return close(client, code: Self.closeForgotten)
+        }
+        client.holder = holder
+        client.lastMessage = time
+        send(LoaderProtocol.hello(certificates: identity?.certificates ?? [], enrol: holder == .code), to: client)
+        opened(client)
+    }
+
+    private func send(_ message: [String: any Sendable], to client: SecureClient) {
+        guard !client.isClosing else { return }
+        client.stream?.send(StreamMessages.encode(message))
+    }
+
+    /// Ends a secure session with `code` (WT_CLOSE_SESSION). For 4401 the loader is first told on
+    /// the stream that its pairing is gone, and the session ends half a second later: WebKit drops
+    /// a stream's unread bytes when its session closes.
+    private func close(_ client: SecureClient, code: UInt16) {
+        guard !client.isClosing else { return }
+        let connection = client.connection
+        let sessionID = client.sessionID
+        if code == Self.closeForgotten || code == Self.closeFull, let stream = client.stream {
+            stream.send(StreamMessages.encode(LoaderProtocol.closing(Int(code))), fin: true)
+            queue.asyncAfter(deadline: .now() + 0.5) {
+                connection.h3.closeSession(sessionID, code: UInt32(code), reason: "")
+            }
+        } else {
+            connection.h3.closeSession(sessionID, code: UInt32(code), reason: "")
+        }
+        forget(client)
+    }
+
+    private func forget(_ client: SecureClient) {
+        client.isClosing = true
+        if secureClients.removeValue(forKey: client.id) != nil { closed(client) }
     }
 
     // MARK: Delivery

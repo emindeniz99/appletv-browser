@@ -1,25 +1,11 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="color-scheme" content="dark">
-<meta name="referrer" content="no-referrer">
-<title>TV Remote</title>
-<link rel="stylesheet" href="app.css">
-</head>
-<body>
+<!-- The phone remote's panel (docs/remote.md): the markup the loader puts in its page. It reaches
+     the phone only inside a paired session, as part of the bundle (LoaderProtocol.bundle). -->
 <header>
   <span id="dot" class="dot"></span>
   <span id="status" data-t="connecting">Connecting…</span>
 </header>
 
 <main>
-  <section id="unpaired" class="panel" hidden>
-    <h1 data-t="unpairedTitle">Not paired</h1>
-    <p data-t="unpairedText">On the TV, open the menu, choose Phone Remote, and scan the code with your phone's camera.</p>
-  </section>
-
   <section id="pad" class="panel active">
     <div class="row buttons keys">
       <button type="button" id="keyBack" data-t="back">Back</button>
@@ -112,8 +98,3 @@
   <button type="button" data-section="tabs" data-t="tabsTab">Tabs</button>
   <button type="button" data-section="favorites" data-t="favoritesTab">Favorites</button>
 </nav>
-
-<script src="nacl.js"></script>
-<script src="app.js"></script>
-</body>
-</html>

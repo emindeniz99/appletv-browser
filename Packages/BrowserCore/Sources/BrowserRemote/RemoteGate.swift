@@ -11,35 +11,40 @@
 //  2. A request another site's page made is refused: an Origin other than the TV's own, or
 //     Sec-Fetch-Site saying cross-site or same-site. There is no CORS, so no other origin can read
 //     an answer either.
-//  3. Only GET, and no GET acts: the panel's four files are the same for everyone, and `/ws`
-//     opens the WebSocket only with the pairing token. Every command arrives inside it, sealed
-//     with the pairing key.
+//  3. Only GET, and no GET acts: the loader and `nacl.js` are the same for everyone, and `/ws`
+//     opens the WebSocket only for this protocol version with one token. A token the TV knows
+//     (the code's or a phone's, `RemoteKeys`) opens it; any other gets a socket that closes at
+//     once with 4401, so a removed phone's loader forgets its credential instead of retrying,
+//     and counts as a failed pairing. Every command, and the panel itself, travels inside the
+//     socket, sealed with the key of the token it was opened with.
 //
 
 import Foundation
 
+/// The phone's files. The TV serves the loader (at `/`) and `nacl.js` over HTTP; the panel's own
+/// three files reach the loader only as the bundle, inside a paired session (`LoaderProtocol`).
 public enum PanelFile: String, CaseIterable, Sendable {
-    case index = "index.html"
+    case loader = "loader.html"
+    case nacl = "nacl.js"
+    case markup = "panel.html"
     case script = "app.js"
     case style = "app.css"
-    case nacl = "nacl.js"
 
     public var contentType: String {
         switch self {
-        case .index: "text/html; charset=utf-8"
+        case .loader, .markup: "text/html; charset=utf-8"
         case .script, .nacl: "text/javascript; charset=utf-8"
         case .style: "text/css; charset=utf-8"
         }
     }
 
-    /// The file a path names: `/` is the page.
+    /// The file a GET for `path` gets: `/` is the loader, `/nacl.js` the box it needs on the TV's
+    /// own copy. The panel's files are never served on their own.
     public init?(path: String) {
-        if path == "/" {
-            self = .index
-        } else if path.hasPrefix("/"), let file = PanelFile(rawValue: String(path.dropFirst())) {
-            self = file
-        } else {
-            return nil
+        switch path {
+        case "/": self = .loader
+        case "/nacl.js": self = .nacl
+        default: return nil
         }
     }
 }
@@ -49,12 +54,12 @@ public struct RemoteGate: Sendable {
 
     /// Every `host:port` a request may name, in lower case.
     public var allowedHosts: Set<String>
-    /// The pairing token (`RemotePairing.token`).
-    public var token: String
+    /// The tokens that open a WebSocket: the code's and every phone's.
+    public var keys: RemoteKeys
 
-    public init(allowedHosts: Set<String>, token: String) {
+    public init(allowedHosts: Set<String>, keys: RemoteKeys) {
         self.allowedHosts = Set(allowedHosts.map { $0.lowercased() })
-        self.token = token
+        self.keys = keys
     }
 
     /// The `host:port` names for the TV's `addresses` (IPv4) and its `localName` (`*.local`).
@@ -74,8 +79,11 @@ public struct RemoteGate: Sendable {
 
     public enum Decision: Sendable, Equatable {
         case serve(PanelFile)
-        /// Open the WebSocket; `key` is the client's Sec-WebSocket-Key.
-        case upgrade(key: String)
+        /// Open the WebSocket for `holder`; `key` is the client's Sec-WebSocket-Key.
+        case upgrade(key: String, holder: RemoteKeys.Holder)
+        /// A token the TV does not know: open the WebSocket and close it with 4401 at once, and
+        /// count a failed pairing.
+        case forgotten(key: String)
         /// `authFailure` marks a missing or wrong token, which counts against the sender's limit.
         case refuse(status: Int, authFailure: Bool)
     }
@@ -107,11 +115,10 @@ public struct RemoteGate: Sendable {
         let offered = Self.list(request[header: "sec-websocket-protocol"])
         guard offered.contains(RemotePairing.protocolName) else { return .refuse(status: 401, authFailure: true) }
         let tokens = offered.filter { $0.hasPrefix(RemotePairing.tokenProtocolPrefix) }
-        guard tokens.count == 1,
-            SecretBox.equalInConstantTime(
-                Array(tokens[0].dropFirst(RemotePairing.tokenProtocolPrefix.count).utf8), Array(token.utf8))
-        else { return .refuse(status: 401, authFailure: true) }
-        return .upgrade(key: key)
+        guard tokens.count == 1 else { return .refuse(status: 401, authFailure: true) }
+        guard let holder = keys.holder(of: String(tokens[0].dropFirst(RemotePairing.tokenProtocolPrefix.count)))
+        else { return .forgotten(key: key) }
+        return .upgrade(key: key, holder: holder)
     }
 
     private static func list(_ value: String?) -> [String] {
@@ -122,20 +129,20 @@ public struct RemoteGate: Sendable {
         list(value).contains { $0.lowercased() == token }
     }
 
-    /// The headers every file is served with: no caching, no framing, no referrer, and a CSP that
-    /// lets the page load only its own files and open only its own WebSocket.
-    public static func fileHeaders(for file: PanelFile, host: String) -> [(String, String)] {
-        [
+    /// The headers every file is served with: no caching, no framing, no referrer, and for the
+    /// loader a CSP (`LoaderPage.contentSecurityPolicy`) that lets it run only its own inline code
+    /// and the panel it builds from the TV's bundle, and connect only to this server.
+    public static func fileHeaders(for file: PanelFile, host: String, loader: [UInt8] = []) -> [(String, String)] {
+        var headers = [
             ("Content-Type", file.contentType),
             ("Cache-Control", "no-store"),
             ("X-Content-Type-Options", "nosniff"),
             ("X-Frame-Options", "DENY"),
             ("Referrer-Policy", "no-referrer"),
-            (
-                "Content-Security-Policy",
-                "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
-                    + "connect-src ws://\(host); base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-            ),
         ]
+        if file == .loader {
+            headers.append(("Content-Security-Policy", LoaderPage.contentSecurityPolicy(loader: loader, host: host)))
+        }
+        return headers
     }
 }

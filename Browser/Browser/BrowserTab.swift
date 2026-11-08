@@ -80,7 +80,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     private(set) var siteColor: SiteColor?
     var snapshot: UIImage?
 
-    /// Page zoom applied with CSS after every load.
+    /// The page's zoom: WebKit's view scale from each commit on, where it has one (the page
+    /// reflows), else CSS zoom on the root after every load (`ZoomStyle`).
     var zoom: Double
 
     @ObservationIgnored weak var delegate: BrowserTabDelegate?
@@ -644,19 +645,67 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         return result
     }
 
-    /// Runs `PageScripts.frameClick` in the frame at `target.path`: the frame that last reported
-    /// that path first, then the others, since a frame added or removed beside it shifts the
-    /// indexes; each checks its own path before it clicks. Nil when no frame took it.
+    /// Runs `PageScripts.frameClick` in the frame at `target.path` (`runInFrame`). Nil when no
+    /// frame took it.
     private func clickInFrame(_ target: FrameClickTarget, detail: Int) async -> String? {
+        await runInFrame(path: target.path, PageScripts.frameClick(target, detail: detail))?.answer
+    }
+
+    /// Runs `script` in the client world of the frame at `path`: the frame that last reported that
+    /// path first, then the others, since a frame added or removed beside it shifts the indexes;
+    /// the script checks its own path first and answers `wrongFrame` in another. Returns the frame
+    /// that took it, with its answer.
+    private func runInFrame(path: String, _ script: String) async -> (frame: WebKitFrameInfo, answer: String)? {
         guard let webView else { return nil }
-        let script = PageScripts.frameClick(target, detail: detail)
-        var candidates = frameTargets.filter { $0.key != target.path }.map(\.value)
-        if let reported = frameTargets[target.path] { candidates.insert(reported, at: 0) }
+        var candidates = frameTargets.filter { $0.key != path }.map(\.value)
+        if let reported = frameTargets[path] { candidates.insert(reported, at: 0) }
         for frame in candidates.prefix(16) {
-            let answer = await webView.evaluateIsolated(script, in: frame)
-            if answer != nil, !FrameClickTarget.isWrongFrame(answer) { return answer }
+            if let answer = await webView.evaluateIsolated(script, in: frame), !FrameClickTarget.isWrongFrame(answer) {
+                return (frame, answer)
+            }
         }
         return nil
+    }
+
+    // MARK: Scrolling under the anchor
+
+    /// Where the scrollable elements under a scroll anchor live, and so where each scroll step
+    /// runs (`PageScroll.swift` in BrowserCore).
+    enum ScrollHolder {
+        /// Nothing scrollable: the page's scroll view takes the scroll.
+        case page
+        /// The main frame or one of its same-origin frames, in the pointer world.
+        case main
+        /// A frame from another origin, in its client world.
+        case frame(WebKitFrameInfo)
+    }
+
+    /// Looks up the scrollable elements under page point (x, y), in CSS pixels, and keeps them in
+    /// the page for the steps that follow. Follows frames from another origin as a click does, up
+    /// to `FrameClickTarget.maxDepth` deep.
+    func lookUpScrollAnchor(x: Double, y: Double) async -> ScrollHolder {
+        var answer = ScrollAnchorTarget(
+            answer: await evaluatePointer(PageScripts.scrollAnchor(x: x, y: y), fallback: .client))
+        if case .elements = answer { return .main }
+        for _ in 0..<FrameClickTarget.maxDepth {
+            guard case .frame(let target, let scale) = answer,
+                let (frame, reply) = await runInFrame(
+                    path: target.path, PageScripts.frameScrollAnchor(target, scale: scale))
+            else { return .page }
+            answer = ScrollAnchorTarget(answer: reply)
+            if case .elements = answer { return .frame(frame) }
+        }
+        return .page
+    }
+
+    /// Runs a scroll step or jump script (`PageScripts.scrollStep`, `scrollJump`) where `holder`
+    /// keeps its elements. Nil for the page, or when the frame has gone.
+    func runScroll(_ script: String, in holder: ScrollHolder) async -> String? {
+        switch holder {
+        case .page: nil
+        case .main: await evaluatePointer(script, fallback: .client)
+        case .frame(let frame): await webView?.evaluateIsolated(script, in: frame)
+        }
     }
 
     func captureSnapshot() {
@@ -671,15 +720,30 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     func applyZoom(_ value: Double) {
         zoom = ZoomSteps.clamped(value)
-        run(PageScripts.setZoom(zoom))
+        showZoom(cssEvenAt100: true)
         settings.setZoom(zoom, for: url, isPrivate: isPrivate)
     }
 
-    /// The page's layout at zoom 1 (`PageScripts.layoutBoxes`), measured in the client world.
-    func measureLayout() async -> FitToWidth.Layout? {
-        guard let json = await evaluateIsolated(PageScripts.layoutBoxes), let data = json.data(using: .utf8)
+    /// Puts `zoom` on the page the way this web view draws zoom (`ZoomStyle`): WebKit's view
+    /// scale, or CSS zoom on the root. A new document has no CSS zoom, so at 100% the script is
+    /// skipped unless `cssEvenAt100` (the page on screen may carry an older one).
+    private func showZoom(cssEvenAt100: Bool) {
+        guard let webView else { return }
+        let parts = webView.zoomStyle.parts(of: zoom)
+        webView.viewScale = parts.viewScale
+        if webView.zoomStyle == .scale, cssEvenAt100 || abs(parts.cssZoom - 1) > 0.01 {
+            run(PageScripts.setZoom(parts.cssZoom))
+        }
+    }
+
+    /// The page's layout for Fit to Width (`PageScripts.layoutBoxes`), measured in the client
+    /// world, and the zoom it was measured at: 1 under CSS zoom (the script sets the root's zoom
+    /// to 1 for it), the page's zoom under reflow zoom (`FitToWidth.zoom(for:measuredAt:)`).
+    func measureLayout() async -> (layout: FitToWidth.Layout, measuredAt: Double)? {
+        guard let json = await evaluateIsolated(PageScripts.layoutBoxes), let data = json.data(using: .utf8),
+            let layout = try? JSONDecoder().decode(FitToWidth.Layout.self, from: data)
         else { return nil }
-        return try? JSONDecoder().decode(FitToWidth.Layout.self, from: data)
+        return (layout, webView?.zoomStyle == .reflow ? zoom : 1)
     }
 
     /// Settings' Fit Narrow Pages: once the page has settled, zooms a narrow fixed-width page to
@@ -690,11 +754,12 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self, weak webView] in
             Task { @MainActor in
                 guard let self, let webView, webView === self.webView, webView.url == loaded,
-                    let layout = await self.measureLayout(),
-                    let fit = FitToWidth.automaticZoom(for: layout, current: self.zoom)
+                    let measured = await self.measureLayout(),
+                    let fit = FitToWidth.automaticZoom(
+                        for: measured.layout, current: self.zoom, measuredAt: measured.measuredAt)
                 else { return }
                 self.zoom = fit
-                self.run(PageScripts.setZoom(fit))
+                self.showZoom(cssEvenAt100: false)
             }
         }
     }
@@ -937,7 +1002,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     func webViewDidFinishLoad(_ webView: BrowserWebView) {
         syncFromEngine()
         zoom = ZoomSteps.clamped(settings.zoom(for: url, isPrivate: isPrivate))
-        if abs(zoom - 1.0) > 0.01 { run(PageScripts.setZoom(zoom)) }
+        showZoom(cssEvenAt100: false)
         if settings.isDarkPages(for: url, isPrivate: isPrivate) { applyDarkPages(true) }
         applyReading()
         if settings.fitNarrowPages, !isReaderActive, !settings.hasSiteZoom(for: url, isPrivate: isPrivate) {
@@ -1238,6 +1303,12 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     /// A new document: what the old one loaded no longer belongs to the tab.
     func webViewDidCommitLoad(_ webView: BrowserWebView) {
+        // Reflow zoom goes on before the new document's first layout, so a page of a zoomed site
+        // never lays out at the old site's width first (CSS zoom waits for the load as before).
+        if webView.zoomStyle == .reflow, !isReaderActive {
+            zoom = ZoomSteps.clamped(settings.zoom(for: url, isPrivate: isPrivate))
+            webView.viewScale = zoom
+        }
         let site = BlockingOffSites.site(of: webView.url)
         if site != committedSite {
             committedSite = site

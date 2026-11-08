@@ -81,18 +81,23 @@ public enum FitToWidth {
     }
 
     /// The zoom that makes the content fill the screen's width, in steps of 5%, within `range`;
-    /// nil when there is nothing to fit.
-    public static func zoom(for layout: Layout) -> Double? {
-        guard let content = contentWidth(of: layout), content > 0 else { return nil }
-        let exact = layout.viewportWidth * fill / content
+    /// nil when there is nothing to fit. `measuredAt` is the zoom the layout was measured at: 1
+    /// under CSS zoom (the script measures with the root's zoom at 1), the page's zoom under
+    /// reflow zoom, where the page cannot be measured unzoomed without laying it out again. Its
+    /// viewport is then the screen's width over that zoom, and a fixed column keeps its width, so
+    /// the fit is the same zoom either way.
+    public static func zoom(for layout: Layout, measuredAt: Double = 1) -> Double? {
+        guard let content = contentWidth(of: layout), content > 0, measuredAt > 0 else { return nil }
+        let exact = measuredAt * layout.viewportWidth * fill / content
         let stepped = (exact * 20).rounded(.down) / 20
         return min(range.upperBound, max(range.lowerBound, stepped))
     }
 
     /// The zoom Settings' automatic Fit to Width gives a page that loaded at `current`: the fit,
     /// only for a narrow page (it grows by `automaticMinGain` or more), never shrinking one.
-    public static func automaticZoom(for layout: Layout, current: Double) -> Double? {
-        guard let fit = zoom(for: layout), fit >= current * automaticMinGain else { return nil }
+    /// `measuredAt` as for `zoom(for:measuredAt:)`.
+    public static func automaticZoom(for layout: Layout, current: Double, measuredAt: Double = 1) -> Double? {
+        guard let fit = zoom(for: layout, measuredAt: measuredAt), fit >= current * automaticMinGain else { return nil }
         return fit
     }
 }

@@ -13,6 +13,7 @@
 //  UI test puts the TV in Automation Mode and the remote stops working. See docs/testing.md.
 //
 
+import BrowserRemote
 import XCTest
 
 // Like RemotePresses: the class opts out of the app's default MainActor isolation, and each
@@ -109,6 +110,79 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertNotEqual(zoom, "100%", "Fit to Width left the zoom at 100%")
         // The zoom is kept for the test server's host; reset it so other tests load at 100%.
         choose(app, "menu.zoomReset")
+    }
+
+    /// Page zoom reflows the page (docs/engine.md, Page zoom): at 200% `/reflow` must take its
+    /// one-column layout, since its media queries see 960 CSS pixels, with nothing wider than the
+    /// screen. Under the old CSS zoom it kept its four-column desktop layout. The page puts its
+    /// layout and whether it overflows in its title, which the menu's header shows. Zoom Out must
+    /// reach the page on screen too: 175% is 1,097 CSS pixels, the two-column layout.
+    @MainActor
+    func testPageZoomReflows() {
+        // Default Page Zoom from a launch argument, so no per-site zoom is left behind.
+        let app = launch(page: "/reflow", arguments: ["-settings.defaultZoom", "2"])
+        openMenu(app)
+        XCTAssertEqual(app.buttons["menu.zoomReset"].label, "200%")
+        XCTAssertTrue(
+            app.staticTexts["Reflow narrow fits"].waitForExistence(timeout: 3),
+            "at 200% the page did not take its narrow layout, or something overflows sideways")
+        // Zoom Out keeps the menu open on itself (`MenuBehavior`); closed, the page shows the
+        // reflow, and the menu reopens on Zoom Out.
+        choose(app, "menu.zoomOut")
+        XCTAssertTrue(waitForLabel(app.buttons["menu.zoomReset"], "175%"), "Zoom Out did not reach 175%")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after the menu")
+        Thread.sleep(forTimeInterval: 1.5)
+        openMenu(app, focus: "menu.zoomOut")
+        XCTAssertTrue(
+            app.staticTexts["Reflow medium fits"].waitForExistence(timeout: 3),
+            "Zoom Out did not reflow the page on screen to its two-column layout")
+        // Back to the default, which forgets the site's zoom.
+        choose(app, "menu.zoomIn")
+    }
+
+    /// Scroll Mode scrolls what is under the pointer when it begins (`PageScroll.swift`): on the
+    /// TV a station list in its own scroll box beside a map could not be scrolled, since the
+    /// remote moved only the page. On `/scrollers` the pointer starts over such a panel: Down
+    /// jumps the panel, not the page, and once the panel is at its end the next jump goes to the
+    /// page, as a desktop wheel chains. The page puts both positions in its title.
+    @MainActor
+    func testScrollModeScrollsThePanelUnderThePointer() {
+        let app = launch(page: "/scrollers")
+        openMenu(app)
+        choose(app, "menu.toggleMode")
+        // Scroll Mode keeps the menu open on itself; Menu closes it.
+        expectFocus(app, on: "menu.toggleMode", "Scroll Mode after pressing it")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page in Scroll Mode")
+        XCUIRemote.shared.press(.down)
+        Thread.sleep(forTimeInterval: 1.5)
+        // The menu reopens on Scroll Mode, the adjustment pressed last on this page.
+        openMenu(app, focus: "menu.toggleMode")
+        let moved = scrollPositions(app)
+        XCTAssertTrue(moved.panel > 0 && moved.page == 0, "Down did not scroll the panel alone: \(moved)")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after the menu")
+        // Two more jumps of 60% of the panel reach its end (976 pixels of room); the fourth goes
+        // to the page.
+        for _ in 0..<3 {
+            XCUIRemote.shared.press(.down)
+            Thread.sleep(forTimeInterval: 0.8)
+        }
+        Thread.sleep(forTimeInterval: 1)
+        openMenu(app, focus: "menu.toggleMode")
+        let chained = scrollPositions(app)
+        XCTAssertTrue(chained.panel == 976 && chained.page > 0, "the panel's end did not hand on to the page: \(chained)")
+    }
+
+    /// The panel's and the page's scroll positions from `/scrollers`' title in the menu's header
+    /// ("Scrollers panel=420 page=0"), or (-1, -1).
+    @MainActor
+    private func scrollPositions(_ app: XCUIApplication) -> (panel: Int, page: Int) {
+        let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Scrollers panel='")).firstMatch
+        guard title.waitForExistence(timeout: 3) else { return (-1, -1) }
+        let numbers = title.label.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+        return numbers.count == 2 ? (numbers[0], numbers[1]) : (-1, -1)
     }
 
     /// This Site's per-site choices: Dark in the quick row turns it on for the site, the menu's
@@ -463,10 +537,10 @@ nonisolated final class FocusTransitions: XCTestCase {
         let zoom = app.buttons["menu.zoomReset"]
         XCTAssertEqual(zoom.label, "100%")
         choose(app, "menu.zoomIn")
-        for expected in ["110%", "125%", "150%"] {
+        for expected in ["110%", "120%", "125%"] {
             XCTAssertTrue(waitForLabel(zoom, expected), "the zoom did not reach \(expected): \(zoom.label)")
             expectFocus(app, on: "menu.zoomIn", "Zoom In at \(expected)")
-            if expected != "150%" { XCUIRemote.shared.press(.select) }
+            if expected != "125%" { XCUIRemote.shared.press(.select) }
         }
         XCUIRemote.shared.press(.menu)
         expectFocus(app, on: Self.surface, "the page after the menu")
@@ -488,6 +562,98 @@ nonisolated final class FocusTransitions: XCTestCase {
         choose(app, "menu.home")
         expectFocus(app, on: "start.search", "the start page after Home")
         openMenu(app)
+    }
+
+    /// Phone Remote's This Network (owner, 2026-11-08): Home is the default and its code opens the
+    /// TV's own page; Shared is dimmed in a build without a public loader. With one (a launch's
+    /// test loader here), Shared can be chosen, its code opens that page, and the TV keeps it.
+    @MainActor
+    func testPhoneRemoteNetworkChoice() {
+        let secret = ["-WBPhoneRemoteSecret", "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA"]
+        let loader = ["-WBRemoteLoaderURL", "https://loader.example/remote/"]
+        func open(_ arguments: [String]) -> XCUIApplication {
+            let app = launch(page: nil, arguments: secret + arguments)
+            openMenu(app)
+            choose(app, "menu.phoneRemote")
+            XCTAssertTrue(app.buttons["phoneRemote.network.home"].waitForExistence(timeout: 5), "This Network")
+            return app
+        }
+        func shows(_ app: XCUIApplication, _ prefix: String) -> Bool {
+            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+                .waitForExistence(timeout: 10)
+        }
+
+        var app = open(["-settings.phoneRemoteNetwork", "home"])
+        XCTAssertTrue(app.buttons["phoneRemote.network.home"].isSelected, "Home is chosen")
+        XCTAssertFalse(app.buttons["phoneRemote.network.shared"].isEnabled, "Shared needs a public loader")
+        XCTAssertTrue(shows(app, "http://"), "the code opens the TV's own page")
+
+        app = open(loader + ["-settings.phoneRemoteNetwork", "home"])
+        let shared = app.buttons["phoneRemote.network.shared"]
+        XCTAssertTrue(shared.isEnabled)
+        moveFocus(app, to: shared)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(shows(app, "https://loader.example/remote/"), "the code opens the public page")
+        XCTAssertTrue(shared.isSelected)
+
+        // Kept: the next launch (without the override) still has Shared; then back to Home.
+        app = open(loader)
+        XCTAssertTrue(app.buttons["phoneRemote.network.shared"].isSelected, "the TV kept the choice")
+        let home = app.buttons["phoneRemote.network.home"]
+        moveFocus(app, to: home)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(shows(app, "http://"))
+    }
+
+    /// Settings > Phone Remote lists the paired phones, and removing one leaves the other (owner,
+    /// 2026-11-08: "I don't want to forget all of them at once"). Two real phones pair over the
+    /// WebSocket with the code's secret; after Remove, the TV refuses the removed phone's
+    /// credential and still accepts the other one's.
+    @MainActor
+    func testRemoveOnePairedPhone() async throws {
+        let code = RemotePairing.generate()
+        let testPhone = RemotePairing.generate()
+        let app = launch(
+            page: nil,
+            arguments: [
+                "-WBPhoneRemoteSecret", Base64URL.encode(testPhone.secret), "-WBPhoneRemoteCode",
+                Base64URL.encode(code.secret),
+            ])
+        var kitchen: RemotePairing?
+        for _ in 0..<20 where kitchen == nil {
+            kitchen = await PhoneClient.enrol(code, name: "Kitchen iPhone")
+            if kitchen == nil { try await Task.sleep(for: .milliseconds(500)) }
+        }
+        let first = try XCTUnwrap(kitchen, "no phone could pair with the code")
+        let hall = await PhoneClient.enrol(code, name: "Hall iPad")
+        let second = try XCTUnwrap(hall)
+
+        openMenu(app)
+        choose(app, "menu.settings")
+        let rows = app.buttons.matching(identifier: "settings.pairedPhone")
+        let kitchenRow = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Kitchen iPhone'")
+        XCTAssertTrue(pressDown(app, until: kitchenRow, presses: 70), "focus did not reach the Kitchen iPhone row")
+        XCTAssertEqual(rows.count, 2, "both phones are listed")
+        XCTAssertTrue(rows.matching(NSPredicate(format: "label BEGINSWITH 'Hall iPad'")).firstMatch.exists)
+
+        XCUIRemote.shared.press(.select)
+        let remove = app.alerts.buttons["Remove"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 5), "Remove asks first")
+        moveFocus(app, to: remove)
+        XCUIRemote.shared.press(.select)
+
+        let oneLeft = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 1"), object: rows)
+        XCTAssertEqual(XCTWaiter().wait(for: [oneLeft], timeout: 5), .completed, "one row is left")
+        XCTAssertTrue(rows.firstMatch.label.hasPrefix("Hall iPad"), "the other phone stays: \(rows.firstMatch.label)")
+        let removed = await PhoneClient.connect(first)
+        XCTAssertNil(removed, "the TV still accepts the removed phone")
+        let kept = await PhoneClient.connect(second)
+        XCTAssertNotNil(kept, "the TV refused the phone that was not removed")
+        XCTAssertNil(kept?.hello["enrol"], "the kept phone needs no new code")
+        kept?.close()
+        // The old code was replaced with the removal, so a copy of it pairs nobody.
+        let again = await PhoneClient.enrol(code, name: "Copy")
+        XCTAssertNil(again, "the old code still pairs a phone")
     }
 
     /// Every menu row has at most eight buttons, and every button lies inside the screen once the

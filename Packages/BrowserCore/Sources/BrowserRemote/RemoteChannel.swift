@@ -43,9 +43,11 @@ public struct RemoteChannel: Sendable {
         return (0..<count).map { _ in UInt8.random(in: .min ... .max, using: &generator) }
     }
 
-    /// The first message: the challenge the phone must echo.
-    public mutating func hello(nonce: [UInt8] = RemoteChannel.randomBytes(SecretBox.nonceLength)) -> [UInt8] {
-        seal(["t": "hello", "ch": Data(challenge).base64EncodedString()], nonce: nonce)
+    /// The first message: the challenge the phone must echo, and any `extra` fields.
+    public mutating func hello(
+        extra: [String: any Sendable] = [:], nonce: [UInt8] = RemoteChannel.randomBytes(SecretBox.nonceLength)
+    ) -> [UInt8] {
+        seal(extra.merging(["t": "hello", "ch": Data(challenge).base64EncodedString()]) { $1 }, nonce: nonce)
     }
 
     /// `object` sealed, with this side's counter added as `n`.

@@ -71,6 +71,8 @@ What the server must send (dropping one setting at a time):
 
 ## Not verified
 
-- The server on tvOS itself.
+- The server on tvOS itself. Built the same day (`remote.md`): it runs in
+  the tvOS 27.2 simulator, with the identity paired in the app's Keychain
+  rather than imported from PKCS #12; not yet on the Apple TV.
 - The page origin is part of the trust: the pin is only as good as the code
   that reads it.

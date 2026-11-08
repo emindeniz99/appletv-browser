@@ -5,8 +5,10 @@
 //   mise run e2e -- --device <udid> --host <tv-ip>
 //                                               launch it on an Apple TV (devicectl)
 //
-// It launches the app with `-WBPhoneRemoteSecret <random secret>`, which turns the remote on with
-// that secret for one launch, then acts as a phone: the same nacl.js the panel loads seals every
+// It launches the app with `-WBPhoneRemoteSecret <random secret>`, which turns the remote on for one
+// launch with that secret as a test phone's credential, and `-WBPhoneRemoteCode <random secret>`
+// as the code's, which only enrols a phone (checked here too). Then it acts as a phone: the same
+// nacl.js the panel loads seals every
 // message. It serves a test page from this Mac, opens it on the TV, and checks the effects through
 // the state the TV publishes (the page title changes when the TV clicks, scrolls or fills a field).
 // The security checks send what an attacker would and expect a refusal. Round 2's checks drive the
@@ -25,7 +27,7 @@ import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { OutgoingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { b64url, Channel, findPort, pairingKeys, raw as rawRequest, sleep, type Message, type State } from './channel.mts';
+import { b64url, Channel, closeCode, findPort, pairingKeys, PROTOCOL, raw as rawRequest, sleep, type Message, type State } from './channel.mts';
 
 const args: Record<string, string | true> = Object.fromEntries(process.argv.slice(2).reduce<[string, string | true][]>((pairs, arg, i, all) => {
   if (arg.startsWith('--')) pairs.push([arg.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
@@ -46,11 +48,12 @@ function check(name: string, ok: boolean, detail: string | number = '') {
 
 const secret = new Uint8Array(randomBytes(32));
 const { key, token } = pairingKeys(secret);
+const code = new Uint8Array(randomBytes(32));
 
 // ---- Launch ----------------------------------------------------------------------------------
 
 function launch(extra: string[] = []) {
-  const appArgs = ['-WBPhoneRemoteSecret', b64url(secret), ...extra];
+  const appArgs = ['-WBPhoneRemoteSecret', b64url(secret), '-WBPhoneRemoteCode', b64url(code), ...extra];
   if (sim) {
     try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
     execFileSync('xcrun', ['simctl', 'launch', sim, bundle, ...appArgs], { stdio: 'ignore' });
@@ -88,7 +91,8 @@ const origin = `http://${tvHost}:${port}`;
 const panelPort: number = port;
 
 const panel = await raw(port, 'GET', '/', { Host: `${tvHost}:${port}` });
-check('the panel has a CSP and no-store', String(panel.headers?.['content-security-policy'] || '').includes("script-src 'self'")
+check('the loader has a CSP that allows its own script by hash, and no-store',
+  String(panel.headers?.['content-security-policy'] || '').includes("script-src 'sha256-")
   && panel.headers?.['cache-control'] === 'no-store');
 
 const upgrade = (extra: OutgoingHttpHeaders): OutgoingHttpHeaders => ({
@@ -100,15 +104,44 @@ const refusals: [string, string, string, OutgoingHttpHeaders, number][] = [
   ['a GET that tries to act is refused', 'GET', '/api/open?url=https%3A%2F%2Fevil.example', { Host: `${tvHost}:${port}` }, 404],
   ['a POST is refused', 'POST', '/ws', { Host: `${tvHost}:${port}`, 'Content-Length': '0' }, 405],
   ['a request from another origin is refused, even with the token', 'GET', '/ws',
-    upgrade({ Origin: 'http://attacker.example', 'Sec-WebSocket-Protocol': `tvremote.v1, tvremote.token.${token}` }), 403],
+    upgrade({ Origin: 'http://attacker.example', 'Sec-WebSocket-Protocol': `${PROTOCOL}, tvremote.token.${token}` }), 403],
   ['a cross-site fetch is refused', 'GET', '/', { Host: `${tvHost}:${port}`, 'Sec-Fetch-Site': 'cross-site' }, 403],
-  ['a wrong token is refused', 'GET', '/ws',
-    upgrade({ 'Sec-WebSocket-Protocol': 'tvremote.v1, tvremote.token.AAAAAAAAAAAAAAAAAAAAAAAA' }), 401],
   ['no token is refused', 'GET', '/ws', upgrade({}), 401],
+  ["a v1 loader's socket is refused (the TV speaks protocol v2)", 'GET', '/ws',
+    upgrade({ 'Sec-WebSocket-Protocol': `tvremote.v1, tvremote.token.${token}` }), 401],
 ];
 for (const [name, method, path, headers, status] of refusals) {
   const response = await raw(port, method, path, headers);
   check(name, response.status === status, `got ${response.status}`);
+}
+const unknown = await closeCode(tvHost, port, 'AAAAAAAAAAAAAAAAAAAAAAAA');
+check('a wrong token gets a socket that closes at once with 4401, so a removed phone forgets it', unknown === 4401,
+  `closed with ${unknown}`);
+
+// ---- Enrolment: the code's secret only enrols a phone, which then has its own credential --------
+
+{
+  const enrolling = new Channel({ host: tvHost, port, ...pairingKeys(code) });
+  await enrolling.open();
+  check("the code's secret opens a socket that is told to enrol", enrolling.hello?.enrol === true);
+  const early = enrolling.next((m) => m.t === 'state' || m.t === 'bundle', 1500);
+  enrolling.send({ t: 'bundle' });
+  check("before it enrols, the code's socket gets neither the panel nor the state", (await early) === null);
+  const answer = enrolling.next((m) => m.t === 'enrolled');
+  enrolling.send({ t: 'enrol', name: 'e2e phone' });
+  const enrolled = await answer;
+  const credential = typeof enrolled?.secret === 'string' ? new Uint8Array(Buffer.from(enrolled.secret, 'base64url')) : null;
+  check('enrolling gives the phone a credential of its own', credential?.length === 32
+    && b64url(credential) !== b64url(code) && b64url(credential) !== b64url(secret));
+  enrolling.close();
+  if (credential) {
+    const own = new Channel({ host: tvHost, port, ...pairingKeys(credential) });
+    await own.open();
+    const ownState = await own.next((m) => m.t === 'state', 5000);
+    check('the credential connects as that phone, with no enrolment, and gets the state',
+      own.hello?.enrol === undefined && !!ownState);
+    own.close();
+  }
 }
 
 // ---- The phone -----------------------------------------------------------------------------
