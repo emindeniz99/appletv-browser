@@ -906,7 +906,9 @@ nonisolated final class FocusTransitions: XCTestCase {
             let app = launch(page: page)
             openMenu(app)
             let screen = app.frame
-            let header: Set<String> = ["menu.address", "menu.blocking", "menu.siteSettings", "menu.context"]
+            let header: Set<String> = [
+                "menu.profiles", "menu.address", "menu.blocking", "menu.siteSettings", "menu.context",
+            ]
             var rows: [Int: [String]] = [:]
             for button in app.buttons.allElementsBoundByIndex {
                 let id = button.identifier

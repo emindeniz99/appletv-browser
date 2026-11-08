@@ -1331,8 +1331,9 @@ profile sends no tabs or page, Back and Home answer `locked`, and its PIN
 from the phone brings its page back. Last it deletes the test profile
 (Edit Profile through the picker's long press, as `axe` presses it; the
 alert's Delete through the remote's keys, since `accessibilityActivate`
-does not run a UIKit alert action). 82 checks; on 2026-11-08 they passed
-in the simulator with the phone's profiles (65 before them, with the
+does not run a UIKit alert action). 84 checks; on 2026-11-08 they passed
+in the simulator on `feat/profiles` merged with main's Open on TV (82
+with the phone's profiles alone, 65 before them, with the
 React panel's build), and before it with the transfer
 secret (61 with the one-time code, 60 with per-phone credentials, 55
 before them, also after the loader replaced the panel's page; on
@@ -1434,7 +1435,10 @@ Network went to Shared and back to Home (agent access presses the two
 rows on the Phone Remote screen); the main screen has no Add to Home
 Screen chip, and the entry in This phone opens the sheet with the
 transfer address. The phone's profiles add five checks (switching, and a
-PIN typed from the phone).
+PIN typed from the phone). 43 checks; on 2026-11-08 they passed in the
+simulator on `feat/profiles` merged with main (one run under a
+concurrent Release build failed the wrong-hash check once, "no token in
+time", and passed when run again).
 
 Two things the tester does that a phone does not need: it tells the page
 it is visible (a window nobody sees is hidden, and the loader does not
