@@ -28,6 +28,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             window.rootViewController = ProfilePickerHost.atLaunch(focus: focus)
         }
         window.makeKeyAndVisible()
+        PressLog.start(in: window)
         // Siri's list of favourite names, after an install or update that changed none of them.
         BrowserShortcuts.updateAppShortcutParameters()
         // `-WBOpenURL <address>` opens a page at launch, for UI tests: XCUITest on tvOS has no

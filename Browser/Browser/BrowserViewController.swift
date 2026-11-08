@@ -955,6 +955,7 @@ final class BrowserViewController: UIViewController {
 
     /// Also what agent access's `key playpause` calls (`AgentInspector`).
     @objc func handlePlayPause() {
+        PressLog.note("Play/Pause tap: \(presentedViewController == nil ? "menu" : "screen open, nothing")")
         cancelGrab()
         if presentedViewController == nil { presentMenu() }
     }
@@ -984,6 +985,9 @@ final class BrowserViewController: UIViewController {
     /// tvOS gives a Play/Pause tap to the playing media, so the hold is the way to the menu then.
     /// The menu's context slot still offers Play Video.
     @objc private func handlePlayPauseHold(_ gesture: UILongPressGestureRecognizer) {
+        PressLog.note(
+            "Play/Pause hold \(RemotePressLog.gestureStateName(gesture.state.rawValue)), media playing: "
+                + (isMediaPlaying ? "yes" : "no"))
         guard gesture.state == .began, presentedViewController == nil else { return }
         if isMediaPlaying {
             cancelGrab()
@@ -1813,6 +1817,7 @@ final class BrowserViewController: UIViewController {
     // MARK: Menu & panels
 
     private func presentMenu() {
+        PressLog.note("Menu opens")
         guard let tab = currentTab else { return }
         tab.captureSnapshot()
         let model = MenuModel(
