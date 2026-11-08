@@ -572,9 +572,9 @@ struct SiteSettingsForm: View {
 }
 
 /// A button of This Site's quick row: the menu's glass buttons (`ChromeButtonLabel`), lit in the
-/// accent colour while a switch is on. Unlike `ChromeButton` it stays one button whatever its
-/// state, only its tint changes: swapping between two buttons on Select sent focus back to the
-/// row's first button.
+/// accent colour while a switch is on (`chrome(isOn:)`). Like `ChromeButton` it stays one button
+/// whatever its state, only its tint changes: swapping between two buttons on Select sent focus
+/// back to the row's first button.
 private struct QuickButton: View {
     let title: Text
     let systemImage: String
@@ -587,8 +587,7 @@ private struct QuickButton: View {
 
     var body: some View {
         Button(action: action) { label }
-            .buttonStyle(.glassProminent)
-            .tint(isOn == true ? Theme.accent : .clear)
+            .buttonStyle(.chrome(isOn: isOn == true))
             .buttonBorderShape(.roundedRectangle(radius: 24))
             .disabled(!isEnabled)
             .accessibilityValue(value ?? Text(verbatim: ""))

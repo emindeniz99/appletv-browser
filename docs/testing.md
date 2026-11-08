@@ -14,7 +14,7 @@ TV itself. What to check lives in [`test-pages.md`](test-pages.md) and
 | [mise](https://mise.jdx.dev) | Bun, uv and Python at the versions the repository pins, and the `mise run` tasks | `brew install mise`, then `mise trust && mise install` in the checkout |
 | tvOS simulator runtime | the simulator | Xcode > Settings > Components |
 | [axe](https://github.com/cameroncooke/AXe) | remote presses, screenshots and the accessibility tree in the simulator | `brew install cameroncooke/axe/axe` |
-| ffmpeg | renders the test video on the server's first run | `brew install ffmpeg` |
+| ffmpeg | renders the test video on the server's first run; reads the video `menu-flash` records | `brew install ffmpeg` |
 | `/usr/bin/python3` | the test server and the crash report reader (standard library only) | ships with macOS |
 | devlock | the shared `native-tests`, `xcode-build` and `appletv` locks | on the owner's Mac |
 
@@ -35,6 +35,7 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run test-server` | the test server, on `/usr/bin/python3` |
 | `mise run wb -- …`, `e2e -- …`, `e2e-secure -- …`, `monkey -- …`, `vectors` | the TypeScript scripts below, on the pinned Bun |
 | `mise run atv -- …` | the pyatv helper, through uv |
+| `mise run menu-flash -- <sim-udid>` | records the menu while focus moves and fails on buttons that flash white ([Menu buttons flashing white](#menu-buttons-flashing-white)) |
 | `mise run owner-hold -- start\|stop\|claim …` | the owner's hold on the TV, and taking it over once they left ([Sharing the TV with the owner](#sharing-the-tv-with-the-owner)) |
 | `mise run test:scripts` | the scripts' own tests: the owner-hold rule (unittest, pinned Python) and the reference rule reader (`bun test`) |
 | `mise run inspect -- …` | the Web Inspector client |
@@ -883,6 +884,31 @@ What the harness cannot do (simulator, 2026-11-07):
   times, each after the last one's result) until the surface has it again.
 - A Play/Pause right after a screen change was dropped now and then; the
   tests press once more only when the menu is not on screen at all.
+
+## Menu buttons flashing white
+
+A glitch that lasts a frame or two never shows in a screenshot or the
+accessibility tree, so `scripts/ui/menu-flash.py` films it. It launches the
+installed app in your simulator on a test page, opens the menu, starts
+`simctl io recordVideo`, sends the presses that showed the glitch (quick
+sweeps along PAGE and LIBRARY after a pause, and Up through the rows while
+the menu scrolls) and reads every frame with ffmpeg. It fails on a frame
+with more than two light buttons (only the button losing focus and the one
+gaining it may be light) and on a white button with no label on it. Neither
+check needs the buttons' positions, so the menu may scroll. About a minute:
+
+```bash
+mise run test-server -- --port 8200
+mise run menu-flash -- <sim-udid>
+```
+
+`--page` opens another address, `--out` moves the video
+(`$WB_WORK_ROOT/menu-flash` by default) and `--keep` keeps it when nothing
+is found; after a failure it is always kept, and the findings name its
+frames. Run it after any change to the menu's or This Site's buttons, their
+style, or what wraps them. On 2026-11-08, before the fix in
+[`BUGS.md`](BUGS.md), it found 43 frames with a row lit up and 115 blank
+white buttons; after it, none.
 
 ## Sanitizers
 

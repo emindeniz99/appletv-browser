@@ -184,6 +184,10 @@ struct SiteTile: View {
 /// button whatever its state, only its tint changes: the menu stays open after a switch is
 /// pressed (`MenuBehavior`), and swapping between two buttons sent focus away from it, as it
 /// did in This Site's quick row.
+///
+/// The style is `.glass` with the accent as the glass's tint (`chrome(isOn:)`), not
+/// `.glassProminent` with a clear tint: with that, or in a `GlassEffectContainer`, a focus move
+/// lit the other buttons of the row white for a moment (docs/BUGS.md).
 struct ChromeButton: View {
     let title: LocalizedStringKey
     let systemImage: String
@@ -200,8 +204,7 @@ struct ChromeButton: View {
 
     var body: some View {
         Button(action: action) { buttonLabel }
-            .buttonStyle(.glassProminent)
-            .tint(isOn == true ? Theme.accent : .clear)
+            .buttonStyle(.chrome(isOn: isOn == true))
             .buttonBorderShape(.roundedRectangle(radius: 24))
             .disabled(!isEnabled)
             .accessibilityLabel(label ?? title)
@@ -217,9 +220,22 @@ struct ChromeButton: View {
     }
 }
 
+extension PrimitiveButtonStyle where Self == GlassButtonStyle {
+    /// The menu's and This Site's buttons: the system's glass, tinted with the accent while a
+    /// switch is on. One style type for both states, so a switch stays one button.
+    static func chrome(isOn: Bool) -> GlassButtonStyle {
+        .glass(isOn ? .regular.tint(Theme.accent) : .regular)
+    }
+}
+
 /// The glass turns light when focused, so the label turns dark with it. On the accent fill of
 /// a switch that is on, the label is white, or black on a light accent. This Site's quick row
 /// draws its buttons with it too.
+///
+/// `isFocused` changes at once, while the system's glass turns light within about 0.15 s and
+/// dark again over about 0.35 s (measured in the simulator). So the label turns dark at once and
+/// fades back over 0.35 s: switched at once, the button focus left showed a white label on its
+/// still white glass, a blank white tile; faded in too, the button gaining focus did.
 struct ChromeButtonLabel: View {
     let title: Text
     let systemImage: String
@@ -243,6 +259,7 @@ struct ChromeButtonLabel: View {
         }
         .frame(width: 124, height: 100)
         .opacity(isEnabled ? 1 : 0.35)
+        .animation(isFocused ? nil : .easeInOut(duration: 0.35), value: isFocused)
     }
 
     private var onAccent: Color { BrowserSettings.shared.accentTheme.labelColor }

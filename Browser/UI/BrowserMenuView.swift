@@ -295,9 +295,7 @@ struct BrowserMenuView: View {
                 }
             }
             .frame(width: 170, alignment: .leading)
-            GlassEffectContainer(spacing: 22) {
-                HStack(spacing: 22) { content() }
-            }
+            HStack(spacing: 22) { content() }
             Spacer(minLength: 0)
         }
         .focusSection()
@@ -318,7 +316,9 @@ struct BrowserMenuView: View {
     }
 
     /// A section's buttons in rows of at most eight (`MenuRows`), its name beside the first row.
-    /// Each row is a focus section, so Up and Down move between rows from any button.
+    /// Each row is a focus section, so Up and Down move between rows from any button. The rows
+    /// are plain stacks, not a `GlassEffectContainer`: inside one, a focus move lit the row's
+    /// other buttons white for a moment (`ChromeButton`, docs/BUGS.md).
     @ViewBuilder
     private func section(_ title: LocalizedStringKey, _ buttons: [MenuButton]) -> some View {
         let rows = MenuRows.split(buttons.count)
@@ -329,10 +329,8 @@ struct BrowserMenuView: View {
                         if index == 0 { SectionHeader(title: title) } else { Color.clear }
                     }
                     .frame(width: 170, alignment: .leading)
-                    GlassEffectContainer(spacing: 22) {
-                        HStack(spacing: 22) {
-                            ForEach(buttons[range]) { item in button(item) }
-                        }
+                    HStack(spacing: 22) {
+                        ForEach(buttons[range]) { item in button(item) }
                     }
                     Spacer(minLength: 0)
                 }
