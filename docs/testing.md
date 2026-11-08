@@ -728,6 +728,7 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBRemoteLoaderURL <address>` | the phone remote's public loader for this launch, in place of the build's: the Shared choice's code opens it, and the secure transport accepts sessions only from its origin |
 | `-WBTestPrivate YES` | outside pages open in private tabs; userscripts and `-WBPageProbe` run in private tabs |
 | `-WBPageProbe <expression>`, `-WBPageProbeDelay <seconds>` | evaluates the expression in each loaded page and logs the result |
+| `-WBLogPresses YES` | logs every remote press the window sees (button, began, ended or cancelled, and how long it was down), the Siri Remote's Play/Pause and Select as GameController reports them, and what the browser did with Play/Pause (tap, hold, menu opened), as `input` lines; buttons and times only ([`bugs/2026-11-08-held-play-pause-missed.md`](bugs/2026-11-08-held-play-pause-missed.md)) |
 | `-WBFrameProbe YES` | logs what every frame does with media ([`privacy.md`](privacy.md)) |
 | `-WBInspectable YES` | lets Safari's Develop menu inspect the pages (always on in Debug) |
 | `-WBLocalOnly YES` | pages and requests reach only loopback hosts (the monkey test) |

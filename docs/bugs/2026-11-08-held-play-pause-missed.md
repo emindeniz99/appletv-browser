@@ -19,7 +19,42 @@ the page's `<audio>`), which pauses. So nothing in the browser's own
 press handling can fix it; opening the menu on the press's end instead
 of its start did not change the failing runs.
 
-Open: whether the Apple TV routes the press the same way (the owner
-asked for this hold on 2026-11-08, so it worked there at least once),
-and what makes tvOS choose. The phone's held Play/Pause
+On the Apple TV (owner, 2026-11-08, main after the comparison fixes):
+while page media plays, holding Play/Pause never opens the menu, and
+the video pauses when the button is let go. So the simulator's failing
+runs are the device's behaviour. The phone's held Play/Pause
 (`openMenuKeepingMedia`) does not depend on it.
+
+Why, as far as can be found (no Apple document describes the routing):
+while the app's Now Playing client is playing, tvOS sends Play/Pause to
+it as a MediaRemote command instead of as a press. Developers report the
+same pattern (Apple developer forums threads 24988, 106246, 768865; a
+tvOS player's `RemotePlayPauseInput.swift` treats "a command while
+playing, a press while paused" as one input). Here the Now Playing client
+is WebKit's GPU process: `RemoteCommandListenerCocoa` registers the
+commands there and `MediaSessionManagerCocoa` makes it Now Playing under
+the app's bundle id. The app's own `MPRemoteCommandCenter` belongs to
+another MediaRemote client, the app process, so it does not get them
+either. The simulator's mixed results fit WebKit publishing its playing
+state on a timer: a press before that reaches the app.
+
+`-WBLogPresses YES` (2026-11-08) logs every press the window sees, the
+Siri Remote's buttons as GameController reports them, and what the hold
+and tap did ([`testing.md`](../testing.md), Launch flags), so a run on the
+TV shows whether the press reaches the app at all. In the simulator,
+while `/audio?autoplay=1` played, a run that reached the app logged:
+
+```text
+input Press playPause began (window)
+input Play/Pause hold began, media playing: yes
+input Menu opens
+```
+
+and a tap over paused media `Press playPause began`, `ended after
+0.19 s`, `Play/Pause tap: menu`. A press that the menu took over ends
+only when the next press comes, so its `ended after` time is then too
+long. GameController reported nothing in the simulator, which has no
+Siri Remote controller; on the TV it may.
+
+Open: the TV run with the flag, and a design for opening the menu while
+media plays.

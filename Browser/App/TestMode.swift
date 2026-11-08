@@ -42,6 +42,11 @@ enum TestMode {
     static let timeScale = TestTimeScale.factor(
         argument: UserDefaults.standard.string(forKey: "WBTestTimeScale"), isTestLaunch: PhoneRemote.hasTestSecret)
 
+    /// `-WBLogPresses YES`: every remote press the window sees, the Siri Remote's Play/Pause and
+    /// Select as GameController reports them, and what the browser did with Play/Pause, go to the
+    /// diagnostics log (`PressLog`). Buttons and times only, nothing of the page.
+    static let logPresses = UserDefaults.standard.bool(forKey: "WBLogPresses")
+
     /// `-WBLocalOnly YES`: pages, frames and userscript requests reach only this machine
     /// (loopback addresses and `localhost`). The monkey test passes it so random presses never
     /// open a real site (docs/testing.md#monkey-test).
