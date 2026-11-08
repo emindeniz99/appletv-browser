@@ -110,8 +110,33 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         #expect(store.session()?.tabs == [tab])
     }
 
-    @Test("With 20,000 visits, address-bar matching and Frequently Visited answer within 100 ms")
-    func largeHistoryStaysFast() throws {
+    @Test("The history queries filter, sort and stop in the store, so a large history is never loaded whole")
+    func historyQueriesAreBounded() {
+        let newestFirst = [SortDescriptor<VisitRecord>(\.lastVisited, order: .reverse)]
+
+        let recent = BrowserStore.recentHistoryDescriptor(limit: 8, offset: 16)
+        #expect(recent.fetchLimit == 8)
+        #expect(recent.fetchOffset == 16)
+        #expect(recent.sortBy == newestFirst)
+
+        let matches = BrowserStore.historyMatchesDescriptor("number", limit: 8)
+        #expect(matches.fetchLimit == 8)
+        #expect(matches.predicate != nil, "matching must filter in the database, not in Swift")
+        #expect(matches.sortBy == newestFirst)
+
+        let top = BrowserStore.topSitesDescriptor()
+        #expect(top.fetchLimit == BrowserStore.topSitesPage)
+        #expect(
+            top.sortBy == [
+                SortDescriptor<VisitRecord>(\.visitCount, order: .reverse),
+                SortDescriptor<VisitRecord>(\.lastVisited, order: .reverse),
+            ])
+    }
+
+    /// Correctness at size. How fast it is depends on the machine, so nothing here asserts a duration;
+    /// `historyQueriesAreBounded` asserts the fact that keeps it fast.
+    @Test("With 20,000 visits, address-bar matching and Frequently Visited return the right pages")
+    func largeHistoryAnswersCorrectly() throws {
         let folder = TempFolder()
         let filling = BrowserStore.open(at: folder.store)
         let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
@@ -130,16 +155,24 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         #expect(store.historyCount() == 20_000)
         let clock = ContinuousClock()
         var matches: [HistoryEntry] = []
+        var none: [HistoryEntry] = []
         var sites: [HistoryEntry] = []
+        var recent: [HistoryEntry] = []
         let elapsed = [
             clock.measure { matches = store.historyMatches("number 1999", limit: 8) },
-            clock.measure { _ = store.historyMatches("no such page", limit: 8) },
+            clock.measure { none = store.historyMatches("no such page", limit: 8) },
             clock.measure { sites = store.topSites(limit: 12) },
-            clock.measure { _ = store.recentHistory(limit: 8) },
+            clock.measure { recent = store.recentHistory(limit: 8) },
         ]
+        print("large history (match, none, topSites, recent): \(elapsed)")
+        #expect(matches.count == 8)
         #expect(matches.first?.title == "Article number 19999 about something")
+        #expect(none.isEmpty)
         #expect(sites.count == 12)
-        for duration in elapsed { #expect(duration < .milliseconds(100), "took \(duration)") }
+        #expect(Set(sites.compactMap(\.url.host)).count == 12, "one page per host")
+        #expect(sites.allSatisfy { $0.visitCount == 7 })
+        #expect(recent.count == 8)
+        #expect(recent.first?.title == "Article number 19999 about something")
     }
 }
 
