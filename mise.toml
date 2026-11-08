@@ -74,6 +74,10 @@ run = "bun scripts/remote/vectors.mts"
 description = "Fetch and convert the block lists into Browser/Resources/Blocklists (work folder: WB_WORK_ROOT, default build/)"
 run = "scripts/blocklists/build.sh"
 
+[tasks.gate]
+description = "Merge a branch into main after lint, a Release device build and the package tests pass (scripts/merge-gate.sh)"
+run = "scripts/merge-gate.sh"
+
 [tasks.atv]
 description = "Touch-surface swipes, clicks and typing on the Apple TV through pyatv"
 run = "uv run --locked --script scripts/touch/atv.py"

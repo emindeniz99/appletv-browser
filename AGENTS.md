@@ -27,6 +27,8 @@ and `.python-version`. Once per checkout: `mise trust && mise install`.
 
 - `mise run lint`: swift-format, the concurrency lint and `bun check`.
 - `mise run test`: the package tests, through `devlock run native-tests`.
+- `mise run gate -- <branch> [--install]`: the only way a branch reaches
+  main; merges, then lints, builds and tests before it pushes.
 - `mise run wb -- …`: agent access (read the screen, press, move, click).
 - `mise run test-server`, `mise run e2e`, `mise run monkey`, `mise run atv`.
 

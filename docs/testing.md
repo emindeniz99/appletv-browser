@@ -36,6 +36,7 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run wb -- …`, `e2e -- …`, `e2e-secure -- …`, `monkey -- …`, `vectors` | the TypeScript scripts below, on the pinned Bun |
 | `mise run atv -- …` | the pyatv helper, through uv |
 | `mise run inspect -- …` | the Web Inspector client |
+| `mise run gate -- <branch> [--install]` | merges a branch into main only after lint, a Release device build and the package tests pass ([Merging a branch](#merging-a-branch)) |
 
 Tasks run from the repository root, so relative paths in their arguments
 start there.
@@ -46,7 +47,13 @@ built-in modules, the global `WebSocket` and `fetch`, and the vendored
 `nacl.js`. `.mts` keeps them explicit ES modules, so Node 24 runs them too
 (`node scripts/remote/vectors.mts` printed the same bytes). Run them through
 `mise run` or `mise exec`: the shebang's `bun` is whichever comes first on
-`PATH`, which can be an older one from Homebrew.
+`PATH`, which can be an older one from Homebrew. That is not always enough:
+from a non-interactive `zsh -c` (a background job's shell), `mise exec`
+kept `/opt/homebrew/bin` ahead of the pinned Bun, so `lint:ts` ran Bun
+1.3.14, which has no `bun check`, and failed after 70 ms with no message
+(2026-11-08). A script that runs tasks from such a shell puts
+`$(mise where bun)/bin` first on `PATH` itself, as `scripts/merge-gate.sh`
+does.
 
 The only dependency is type declarations for `bun check`, which has no Bun
 or Node types built in: `scripts/package.json` lists `@types/bun`,
@@ -88,6 +95,22 @@ repository's: `[env] WB_WORK_ROOT = "/Volumes/<disk>/appletv-browser"` in
 `~/.config/mise/config.toml` (or a `mise.local.toml` next to `mise.toml`).
 mise applies it to `mise run` tasks, for example `mise run blocklists`;
 a script started without mise falls back to `build/`.
+
+### Merging a branch
+
+`scripts/merge-gate.sh` (`mise run gate -- <branch>`) is how a branch
+reaches main. In a scratch worktree (`$WB_WORK_ROOT/merge-worktree`) it
+makes a real merge commit of the branch onto `origin/main`, copies in what
+git ignores but a build needs (`Config/Local.xcconfig`, `mise.local.toml`,
+the bundled block lists), and runs `mise run lint`, a Release build for the
+Apple TV and the package tests. It pushes and fast-forwards this checkout
+only if all three pass; `--install` then puts the merged build on the TV.
+Your checkout and its uncommitted work are never touched.
+
+On conflicts it stops and names the files. Resolve them in the worktree,
+commit, and run it again with `--continue`, which starts at the lint. The
+logs are in `$WB_WORK_ROOT/merge-logs`. It takes 5 to 10 minutes, so run it
+in the background.
 
 ## Block lists
 
@@ -262,7 +285,9 @@ xcrun devicectl device process launch --device <udid> --terminate-existing \
   local.appletvbrowser
 
 # screenshot (on a 3440 x 1440 ultrawide it comes out cropped at the right
-# and bottom while the monitor shows everything; XCUIScreen crops the same)
+# and bottom while the monitor shows everything; XCUIScreen crops the same);
+# WB_ATV_UDID=<udid> scripts/device/screenshot.sh tv.png also writes a
+# 960-pixel-wide tv-small.png, cheap to read; by hand:
 xcrun devicectl device capture screenshot --device <udid> --destination tv.png
 
 # the diagnostics log: scripts/device/log.sh prints it, optionally from a

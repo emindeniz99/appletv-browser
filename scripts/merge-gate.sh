@@ -1,0 +1,98 @@
+#!/bin/bash
+# Merges a branch into main the one checked way, so main only ever holds merges that passed:
+#   1. a real merge commit (--no-ff) of the branch onto origin/main, in a scratch worktree, so
+#      this checkout and its uncommitted work are never touched;
+#   2. `mise run lint`, a Release build for the Apple TV, and the BrowserCore package tests;
+#   3. only if all three pass: push to origin main and fast-forward this checkout;
+#   4. with --install, put the merged build on the TV (scripts/device/install.sh).
+# Usage: scripts/merge-gate.sh <branch> [-m "<merge subject>"] [--install] [--continue]
+#   --continue  the merge stopped on conflicts and you finished it by hand in the worktree
+#               (commit included); start again at the lint.
+#   Run it in the background: the build and tests take 5 to 10 minutes.
+# Environment: WB_WORK_ROOT (docs/testing.md, Work folder; default build/), where the worktree,
+# DerivedData and SwiftPM build go; WB_ATV_UDID with --install. Locks: devlock "xcode-build",
+# "native-tests" and, with --install, "appletv".
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+work=${WB_WORK_ROOT:-$root/build}
+tree="$work/merge-worktree"
+derived="$work/DerivedData/merge"
+swiftpm="$work/swiftpm/merge"
+logs="$work/merge-logs"
+
+branch=""
+subject=""
+install=0
+resume=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+    -m) subject=$2; shift ;;
+    --install) install=1 ;;
+    --continue) resume=1 ;;
+    -*) echo "unknown option: $1" >&2; exit 2 ;;
+    *) branch=$1 ;;
+    esac
+    shift
+done
+[ -n "$branch" ] || { echo "usage: scripts/merge-gate.sh <branch> [-m subject] [--install] [--continue]" >&2; exit 2; }
+[ "$install" = 0 ] || : "${WB_ATV_UDID:?Set WB_ATV_UDID to the Apple TV UDID for --install}"
+
+# A non-interactive shell can have Homebrew's older Bun ahead of the one mise.toml pins, even
+# inside `mise run` (2026-11-08: `bun check` did not exist there and lint:ts failed).
+PATH="$(mise -C "$root" where bun)/bin:$PATH"
+mkdir -p "$logs"
+
+if [ "$resume" = 0 ]; then
+    git -C "$root" fetch -q origin
+    if [ -d "$tree" ]; then git -C "$root" worktree remove --force "$tree"; fi
+    git -C "$root" worktree add -q --detach "$tree" origin/main
+    [ -n "$subject" ] || subject="Merge branch '$branch'"
+    if ! git -C "$tree" merge --no-ff -q -m "$subject" "$branch"; then
+        echo "CONFLICTS in $tree:" >&2
+        git -C "$tree" diff --name-only --diff-filter=U >&2
+        echo "Resolve them there, commit, then run again with --continue." >&2
+        exit 1
+    fi
+fi
+[ -z "$(git -C "$tree" diff --name-only --diff-filter=U)" ] || { echo "unresolved conflicts in $tree" >&2; exit 1; }
+git -C "$tree" log --oneline -1
+
+# What git ignores but a build needs: the signing team, this machine's mise env, and the
+# bundled block lists (docs/testing.md, Block lists).
+for f in Config/Local.xcconfig mise.local.toml; do
+    if [ -f "$root/$f" ]; then cp "$root/$f" "$tree/$f"; fi
+done
+rsync -a "$root/Browser/Resources/Blocklists/" "$tree/Browser/Resources/Blocklists/"
+
+if ! mise -C "$tree" run lint >"$logs/lint.log" 2>&1; then
+    tail -30 "$logs/lint.log"; echo "LINT FAILED (log: $logs/lint.log)"; exit 1
+fi
+echo "lint ok"
+
+if ! devlock run xcode-build "merge gate: $branch" 1800 -- \
+    xcodebuild -project "$tree/Browser.xcodeproj" -scheme Browser -configuration Release \
+    -destination 'generic/platform=tvOS' -derivedDataPath "$derived" -allowProvisioningUpdates build \
+    >"$logs/build.log" 2>&1; then
+    grep -E 'error:' "$logs/build.log" | head -20; echo "BUILD FAILED (log: $logs/build.log)"; exit 1
+fi
+echo "build ok"
+
+if ! mise -C "$tree" run test -- --scratch-path "$swiftpm" >"$logs/test.log" 2>&1; then
+    grep -E '✘|error:|failed' "$logs/test.log" | head -30; echo "TESTS FAILED (log: $logs/test.log)"; exit 1
+fi
+grep -E 'Test run with' "$logs/test.log"
+if pgrep -x xctest >/dev/null; then echo "warning: an xctest process is still running" >&2; fi
+
+git -C "$tree" push -q origin HEAD:main
+echo "pushed $(git -C "$tree" rev-parse --short HEAD) to main"
+if git -C "$root" merge -q --ff-only origin/main 2>/dev/null; then
+    echo "this checkout fast-forwarded"
+else
+    echo "warning: this checkout could not fast-forward (local changes?); pull it yourself" >&2
+fi
+
+if [ "$install" = 1 ]; then
+    WB_DERIVED_DATA="$derived" devlock run appletv "merge gate: install $branch" 900 -- \
+        "$tree/scripts/device/install.sh"
+fi
+git -C "$root" worktree remove --force "$tree"
