@@ -74,6 +74,14 @@ run = "bun scripts/remote/vectors.mts"
 description = "Fetch and convert the block lists into Browser/Resources/Blocklists (work folder: WB_WORK_ROOT, default build/)"
 run = "scripts/blocklists/build.sh"
 
+[tasks.rule-compare]
+description = "Compare what the conversion makes of each rule of the built groups with uBO's and AdGuard's own reading; fails on a difference the baseline does not accept"
+run = "bun scripts/blocklists/compare.mts"
+
+[tasks."test:scripts"]
+description = "The scripts' own tests (bun test): the reference rule reader behind rule-compare"
+run = "bun test scripts/blocklists"
+
 [tasks.gate]
 description = "Merge a branch into main after lint, a Release device build and the package tests pass (scripts/merge-gate.sh)"
 run = "scripts/merge-gate.sh"
