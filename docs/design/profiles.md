@@ -31,10 +31,12 @@ explicit App ID and has no lock.
   copy are removed once at launch, before any store is made. The old keys in
   the standard suite are left unread; WebKit's default cookie file is left
   alone, since its network process may hold it.
-- **The UserDefaults limit.** The simulator counts it per suite (research
-  note); the TV run (`-WBDefaultsLimitProbe YES`, [`testing.md`](../testing.md#launch-flags-in-release-builds))
-  is prepared and not yet run. The build assumes per suite: each profile has
-  the full 400 KB budget in its own suite.
+- **The UserDefaults limit counts per suite on the Apple TV too.** Run on
+  2026-11-08 (Apple TV 4K 2nd generation, tvOS 27.2, main `d3e652d`,
+  `-WBDefaultsLimitProbe YES`, [`testing.md`](../testing.md#launch-flags-in-release-builds)):
+  "A (2 x 300 KB): 0 warnings; B (1 x 600 KB): 9 warnings; the limit counts
+  per suite", as in the simulator. So each profile keeps the full 400 KB
+  budget in its own suite, and bookmarks stay in UserDefaults.
 - **The storage seam** is `ProfileStorage` (app): every per-profile suite,
   folder, store file, cookie file and Keychain service comes from it, and
   feature code reads `ProfileStorage.current` (or the `.shared` objects,
