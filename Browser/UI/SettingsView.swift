@@ -14,9 +14,13 @@ struct SettingsView: View {
     let onClearHistory: () -> Void
     let onShowControls: () -> Void
     let dismiss: () -> Void
+    /// The page Settings was opened over; nil over the start page.
+    var currentPage: URL?
+    var currentPageIsPrivate = false
 
     @State private var status: String?
     @State private var phoneStatus: String?
+    @State private var homeStatus: String?
     @State private var confirmClearAll = false
     @State private var choiceStepper = ChoiceStepper()
     /// Bytes in the diagnostics log; nil until measured.
@@ -71,10 +75,21 @@ struct SettingsView: View {
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .accessibilityIdentifier("settings.homePage")
+                    Button("Set Current Page as Home Page") {
+                        guard let address = currentHomePage else { return }
+                        settings.homePage = address
+                        homeStatus = String(localized: "The home page is now \(address).")
+                    }
+                    .disabled(currentHomePage == nil)
+                    .accessibilityIdentifier("settings.setHomePage")
                 } header: {
                     Text("Search")
                 } footer: {
-                    if settings.searchEngine.offersSuggestions {
+                    if let homeStatus {
+                        Text(homeStatus).foregroundStyle(.green)
+                    } else if currentPageIsPrivate, currentPage != nil {
+                        Text("A private tab's page can't be the home page: its address would be saved.")
+                    } else if settings.searchEngine.offersSuggestions {
                         Text(
                             "Suggestions send what you type to \(settings.searchEngine.name) as you type. Private tabs never send them."
                         )
@@ -332,6 +347,9 @@ struct SettingsView: View {
             .task { logBytes = await Diagnostics.size() }
         }
     }
+
+    /// What Set Current Page as Home Page stores: nil over the start page and over a private tab.
+    private var currentHomePage: String? { HomePage.address(of: currentPage, isPrivate: currentPageIsPrivate) }
 
     private var websiteSettingsValue: String {
         let count = WebsiteSettings.items().count

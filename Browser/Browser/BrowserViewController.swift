@@ -1702,7 +1702,9 @@ final class BrowserViewController: UIViewController {
                         // Website Settings may have changed a site's agent or Dark Pages.
                         for tab in self?.tabManager.tabs ?? [] { tab.applySiteSettings() }
                         self?.dismiss(animated: true)
-                    }
+                    },
+                    currentPage: isStartPageVisible ? nil : tab.url,
+                    currentPageIsPrivate: tab.isPrivate
                 ))
         case .reader:
             Task {

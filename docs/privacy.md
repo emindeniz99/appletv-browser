@@ -278,6 +278,10 @@ turns purple), the menu header, its start page and its card.
   window, so the system's snapshot of the app shows no private page. It
   goes when the app is active again.
 - Top Shelf links never open in a private tab.
+- Set Current Page as Home Page (Settings > Search, and Set as Home Page on
+  the phone's Page tab) is dimmed over a private tab's page: the address
+  would be saved in the settings (`HomePage` in BrowserCore). The footer
+  says why.
 - Clear Cookies & Website Data leaves the private store alone: it lives in
   memory and ends with the last private tab.
 

@@ -60,6 +60,7 @@ import Testing
         #expect(RemoteCommand(["t": "site", "op": "clear"]) == .siteAction(.clearData))
         #expect(RemoteCommand(["t": "site", "op": "reset"]) == .siteAction(.reset))
         #expect(RemoteCommand(["t": "site", "op": "fit"]) == .siteAction(.fitToWidth))
+        #expect(RemoteCommand(["t": "site", "op": "home"]) == .siteAction(.setHomePage))
         #expect(RemoteCommand(["t": "ctl", "id": 7, "i": 3]) == .control(screen: 7, index: 3))
     }
 

@@ -48,6 +48,8 @@ enum PhonePage {
                 RemoteCommand.SiteAction.fitToWidth.rawValue: tab.webView != nil,
                 RemoteCommand.SiteAction.clearData.rawValue: model.canClearData,
                 RemoteCommand.SiteAction.reset.rawValue: model.canReset,
+                RemoteCommand.SiteAction.setHomePage.rawValue:
+                    HomePage.address(of: tab.url, isPrivate: tab.isPrivate) != nil,
             ])
     }
 
@@ -86,7 +88,8 @@ enum PhonePage {
         return nil
     }
 
-    /// Fit to Width, Clear Site Data (the phone asked first) or Reset This Site (asked too).
+    /// Fit to Width, Clear Site Data (the phone asked first), Reset This Site (asked too) or Set
+    /// Current Page as Home Page.
     /// `done` gets nil or a notice code, after Clear Site Data has finished.
     static func perform(
         _ action: RemoteCommand.SiteAction, in browser: BrowserViewController, done: @escaping (String?) -> Void
@@ -112,6 +115,11 @@ enum PhonePage {
             tab.applyZoom(BrowserSettings.shared.defaultZoom)
             browser.applySiteSettings(to: tab, reload: true)
             done("reset")
+        case .setHomePage:
+            // Never a private tab's page: its address would be saved (`HomePage`).
+            guard let address = HomePage.address(of: tab.url, isPrivate: tab.isPrivate) else { return done("dimmed") }
+            BrowserSettings.shared.homePage = address
+            done("home-set")
         }
     }
 

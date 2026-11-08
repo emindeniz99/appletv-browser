@@ -61,6 +61,8 @@ public enum RemoteCommand: Sendable, Equatable {
         case fitToWidth = "fit"
         case clearData = "clear"
         case reset
+        /// Set Current Page as Home Page, as in Settings.
+        case setHomePage = "home"
     }
 
     public enum Media: Sendable, Equatable {

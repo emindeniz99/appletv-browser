@@ -32,6 +32,7 @@
       field: 'Text field', noPage: 'No page on the TV.', privatePage: 'Private tab',
       sitePrivate: 'In a private tab, changes here last until the private tabs are closed.', zoomOut: 'Zoom Out', zoomIn: 'Zoom In',
       fit: 'Fit to Width', clearData: 'Clear Site Data', resetSite: 'Reset This Site',
+      setHome: 'Set as Home Page', 'home-set': 'This page is now the home page',
       confirmClear: 'Clear this site\'s cookies, caches and stored data? You\'ll be signed out of it.',
       confirmClearPrivate: 'Clear the cookies and data this site keeps in your private tabs?',
       confirmReset: 'Every setting for this site goes back to Default, and its hidden elements show again. Reset?',
@@ -69,6 +70,7 @@
       field: 'Metin alanı', noPage: 'TV’de sayfa yok.', privatePage: 'Gizli sekme',
       sitePrivate: 'Gizli sekmede buradaki değişiklikler gizli sekmeler kapanana kadar geçerlidir.', zoomOut: 'Uzaklaştır', zoomIn: 'Yakınlaştır',
       fit: 'Genişliğe Sığdır', clearData: 'Site Verilerini Temizle', resetSite: 'Bu Siteyi Sıfırla',
+      setHome: 'Ana Sayfa Yap', 'home-set': 'Bu sayfa artık ana sayfa',
       confirmClear: 'Bu sitenin çerezleri, önbellekleri ve sakladığı veriler silinsin mi? Siteden çıkış yapmış olursunuz.',
       confirmClearPrivate: 'Bu sitenin gizli sekmelerinizde tuttuğu çerezler ve veriler silinsin mi?',
       confirmReset: 'Bu sitenin her ayarı Varsayılan’a döner ve gizlenen öğeleri yeniden görünür. Sıfırlansın mı?',
@@ -503,6 +505,7 @@
     $('zoomReset').textContent = Math.round(site.zoom * 100) + '%';
     var actions = site.actions || {};
     $('fit').disabled = !actions.fit;
+    $('setHome').disabled = !actions.home;
     $('clearData').disabled = !actions.clear;
     $('resetSite').disabled = !actions.reset;
     $('sitePrivate').hidden = !site.isPrivate;
@@ -628,6 +631,7 @@
   $('zoomIn').onclick = function () { send({ t: 'zoom', op: 'in' }); };
   $('zoomReset').onclick = function () { send({ t: 'zoom', op: 'reset' }); };
   $('fit').onclick = function () { send({ t: 'site', op: 'fit' }); };
+  $('setHome').onclick = function () { send({ t: 'site', op: 'home' }); };
   $('clearData').onclick = function () {
     var site = state && state.site;
     if (site && confirm(site.isPrivate ? t('confirmClearPrivate') : t('confirmClear'))) { send({ t: 'site', op: 'clear' }); }

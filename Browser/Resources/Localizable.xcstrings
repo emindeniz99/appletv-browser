@@ -543,6 +543,16 @@
         }
       }
     },
+    "A private tab's page can't be the home page: its address would be saved." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizli sekmedeki sayfa ana sayfa olamaz: adresi kaydedilirdi."
+          }
+        }
+      }
+    },
     "A script runs only after you install it here or from its address. Opening a .user.js address, typed or sent from the phone remote, shows what it does first." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -4363,6 +4373,16 @@
         }
       }
     },
+    "Set Current Page as Home Page" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Sayfayı Ana Sayfa Yap"
+          }
+        }
+      }
+    },
     "Settings" : {
       "localizations" : {
         "tr" : {
@@ -4783,6 +4803,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eklenti kaydedilemedi."
+          }
+        }
+      }
+    },
+    "The home page is now %@." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ana sayfa artık %@."
           }
         }
       }
