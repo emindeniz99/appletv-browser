@@ -38,7 +38,7 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run atv -- …` | the pyatv helper, through uv |
 | `mise run menu-flash -- <sim-udid>` | records the menu while focus moves and fails on buttons that flash white ([Menu buttons flashing white](#menu-buttons-flashing-white)) |
 | `mise run owner-hold -- start\|stop\|claim …` | the owner's hold on the TV, and taking it over once they left ([Sharing the TV with the owner](#sharing-the-tv-with-the-owner)) |
-| `mise run test:scripts` | the scripts' own tests: the owner-hold rule (unittest, pinned Python) and the reference rule reader (`bun test`) |
+| `mise run test:scripts` | the scripts' own tests: the owner-hold rule and the String Catalog merge driver (unittest, pinned Python) and the reference rule reader (`bun test`) |
 | `mise run inspect -- …` | the Web Inspector client |
 | `mise run rule-compare`, `mise run test:scripts` | the conversion against uBO's and AdGuard's reading, and the reference reader's tests ([Comparing the conversion](#comparing-the-conversion-with-ubos-and-adguards-reading)) |
 | `mise run smoke -- --sim <udid>` | the site smoke corpus in your own simulator ([Site smoke corpus](#site-smoke-corpus)) |
@@ -115,6 +115,65 @@ repository's: `[env] WB_WORK_ROOT = "/Volumes/<disk>/appletv-browser"` in
 mise applies it to `mise run` tasks, for example `mise run blocklists`;
 a script started without mise falls back to `build/`.
 
+### Compile cache
+
+`scripts/xcodebuild.sh` runs `xcodebuild` with the arguments you give it,
+plus Xcode's compilation cache: `Config/CompileCache.xcconfig` (passed with
+`-xcconfig`, so the package targets get it too) and a cache folder at
+`$WB_WORK_ROOT/xcode-cas`. Every checkout with the same `WB_WORK_ROOT`
+shares that folder, so a worktree's first build takes what another
+worktree, the merge gate or an earlier commit already compiled. The merge
+gate and `scripts/device/install.sh` build through it. Use it for your own
+builds too, under the `xcode-build` lock:
+
+```bash
+devlock run xcode-build "<who>: <what>" 1800 -- \
+  scripts/xcodebuild.sh -project Browser.xcodeproj -scheme Browser \
+  -destination 'platform=tvOS Simulator,id=<sim-udid>' -derivedDataPath <dir> build
+```
+
+Cache keys use paths relative to the checkout, DerivedData and Xcode
+(prefix mapping), so the cache hits whatever the worktree or DerivedData
+folder. Package targets compile with the project file as their working
+directory; the xcconfig maps it through `WORKSPACE_DIR`, and without that
+all eight package targets missed in a second worktree. Builds from the Xcode
+app do not use the cache, and nothing in `Browser.xcodeproj` changes.
+
+The folder is capped: past `COMPILATION_CACHE_LIMIT_SIZE` (3 GB) the cache
+starts a new generation that keeps the previous one as its upstream, and the
+script then deletes older generations (`xcrun llvm-cas --cas
+$WB_WORK_ROOT/xcode-cas/builtin --prune`), so it stays under about 6 GB.
+A cap far below one build's size defeats the cache: with 300 MB it started
+a new generation on every build and reverting a change missed.
+
+Measured on 2026-11-08 (Xcode 27.2, Release for `generic/platform=tvOS`
+unless noted; seconds of `xcodebuild`, lock waits not counted):
+
+| Build | No cache | Cache |
+| --- | ---: | ---: |
+| Fresh DerivedData, empty cache | 69 | 73 (fills the cache) |
+| The same commit in a second worktree, fresh DerivedData | 69 | 15 (0 misses) |
+| Debug, `generic/platform=tvOS Simulator`, second worktree | 40 | 24 (0 misses) |
+| A one-line change in the app target, then the build | 40 | 39 |
+| That change undone, then the build (switching back) | 33 | 6 |
+
+A real change compiles its module either way; the cache pays off when the
+compiled code was seen before: another worktree, a branch switched back to,
+a rebuilt merge worktree. One Release build filled 290 MB; Release and
+Debug simulator builds of two worktrees, 830 MB. The products are signed
+as before (`codesign --verify --deep --strict` passed on a cached Release
+build).
+
+Debug info then names files as `/^src/…` instead of the checkout's path.
+lldb still breaks on symbols and file names; to see source by full path,
+`settings set target.source-map /^src <checkout>`.
+
+SwiftPM has no such cache from the command line (Swift 6.4.2): `swift build`
+passes no build settings to its build engine and ignores them in the
+environment, and `-Xswiftc -cache-compile-job` stops with "stat cache file
+not found". `swift test --scratch-path` keeps an incremental build per
+scratch folder, which the merge gate reuses.
+
 ### Merging a branch
 
 `scripts/merge-gate.sh` (`mise run gate -- <branch>`) is how a branch
@@ -137,8 +196,48 @@ and the full suites remain the check before merging one that does.
 
 On conflicts it stops and names the files. Resolve them in the worktree,
 commit, and run it again with `--continue`, which starts at the lint. The
-logs are in `$WB_WORK_ROOT/merge-logs`. It takes 5 to 10 minutes, so run it
-in the background.
+logs are in `$WB_WORK_ROOT/merge-logs`. A code merge took 2 minutes 20 s
+on 2026-11-08 (lint 9 s, the Release build 71 s without the compile cache,
+the package tests 57 s), plus any wait for the `xcode-build` and
+`native-tests` locks, so run it in the background.
+
+The gate merges String Catalogs (`*.xcstrings`) with
+`scripts/git/merge-xcstrings.py` ([String Catalog
+merges](#string-catalog-merges)), so two branches that add strings do not
+stop it.
+
+A merge that changes only files under `docs/` and Markdown files at the
+root (`README.md`, `AGENTS.md` and the like) takes a fast path: the lint
+runs, the Release build and the package tests do not, and `--install`
+installs nothing, since the app did not change. No build step or test reads
+those files. Any other file, including the old side of a file moved into
+`docs/`, takes the full path. The gate prints which path it took and, for
+the full one, the first file that made it full. The fast path took 11 s
+on 2026-11-08.
+
+### String Catalog merges
+
+`Browser/Resources/Localizable.xcstrings` is one JSON file with its keys
+sorted, so two branches that each add a string usually change neighbouring
+lines, and git's line merge calls that a conflict. `.gitattributes` gives
+`*.xcstrings` the `xcstrings` merge driver, `scripts/git/merge-xcstrings.py`:
+a three-way merge of the JSON, string by string and, inside a string,
+language by language and field by field. Only a value both sides changed
+differently (two translations of one string) still stops the merge, and the
+driver names it. It writes the file the way Xcode does, so a clean merge
+leaves no formatting diff.
+
+The merge gate passes the driver with `git -c`. For your own merges (main
+into a branch), set it once per clone; worktrees share the setting:
+
+```bash
+git config merge.xcstrings.driver '/usr/bin/python3 -I scripts/git/merge-xcstrings.py %O %A %B %P'
+```
+
+Without it git falls back to its line merge. `mise run test:scripts` runs
+the driver's tests: real git merges in a scratch repository on top of the
+app's own catalog, where two neighbouring new strings conflict without the
+driver and merge with it.
 
 ## Block lists
 

@@ -122,8 +122,9 @@ description = "The owner's hold on the Apple TV: start, stop, or claim it when t
 run = "uv run --locked --script scripts/device/owner-hold.py"
 
 [tasks."test:scripts"]
-description = "The scripts' own tests: the reference rule reader behind rule-compare (bun test) and the owner-hold rule (unittest)"
+description = "The scripts' own tests: the reference rule reader behind rule-compare (bun test), the owner-hold rule and the String Catalog merge driver (unittest)"
 run = [
   "bun test scripts/blocklists",
   "python -I -m unittest discover -s scripts/device",
+  "python -I -m unittest discover -s scripts/git",
 ]
