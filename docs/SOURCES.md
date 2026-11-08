@@ -16,7 +16,7 @@ own understanding.
 | [alan-maldonado/appletv-nebula-browser](https://github.com/alan-maldonado/appletv-nebula-browser) | none | Ideas and behaviour only: WKWebView engine, video player, favorites grid, themes, and settings (Set Current Page as Home Page, a cache clear, the "about this setting" line, Text Size from 50%). |
 | [jvanakker/tvOSBrowser](https://github.com/jvanakker/tvOSBrowser) | none | The WKWebView line Nebula grew from. |
 | [jacknjill1689/appletv-nebula-browser](https://github.com/jacknjill1689/appletv-nebula-browser) | none | A public Nebula fork with video playback changes. We don't install its prebuilt builds. |
-| [stormychel/AeroTV](https://github.com/stormychel/AeroTV) | none | A Swift port of tvOSBrowser; its remote-input handling avoids swizzling. |
+| [stormychel/AeroTV](https://github.com/stormychel/AeroTV) | none | A Swift port of the 2021 UIWebView tvOSBrowser; it keeps Menu in the app without swizzling by subclassing `GCEventViewController`. |
 | [steventroughtonsmith/tvOSBrowser](https://github.com/steventroughtonsmith/tvOSBrowser) | none | The original 2015 project. |
 | [eugenezimin/AppleTVBrowser](https://github.com/eugenezimin/AppleTVBrowser) | MIT for its own changes; the tvOSBrowser code under it has none | Ideas, rewritten in Swift: compiled lists named by a digest of their JSON, looked up before compiling, old names removed, unfinished compiles swept at launch (`BrowserContentBlocker.m`), and building lists with a pinned `ConverterTool` (`update-content-blockers.sh`). |
 | [AdguardTeam/SafariConverterLib](https://github.com/AdguardTeam/SafariConverterLib) | GPL-3.0 | **Vendored** at `1cfdcaf` (v4.3.1) in [`Vendor/SafariConverterLib`](../Vendor/SafariConverterLib/README.md): its `ContentBlockerConverter` and `FilterEngine` sources, unchanged, without the `GenerateVersion` build plugin (a hand-written file holds the versions it would generate). The app converts block lists on the TV with it and looks up the advanced rules with its engine; `scripts/blocklists` runs the same code at build time. Audit: [`docs/audits/2026-11-07-safariconverterlib.md`](audits/2026-11-07-safariconverterlib.md). Update with `scripts/vendor/update-safariconverter.sh [<tag-or-commit>]`. Its `SimpleRegex` (`1cfdcaf`) also gave the `||` and `^` translations that `BrowserCore/DeclarativeNetRequest.swift` uses for extensions' `urlFilter`s, the regular expressions Apple recommends at webkit.org/blog/4062; that file is written for DNR's syntax and names the source in its header. |
@@ -60,35 +60,62 @@ Several of these have no license, so this repository stays private.
 ## Also looked at
 
 Checked on 2026-11-07 from GitHub alone (nothing cloned or run), after a
-survey named them. None is a source yet; a row moves up when we take
-something from it.
+survey named them, and in the comparison of 2026-11-08
+([`research/2026-11-08-comparison.md`](research/2026-11-08-comparison.md)),
+which read the code of each (nothing built or run) and added the rows from
+TV Bro down. None is a source yet; a row moves up when we take something
+from it. The comparison's candidates (C1 to C54) say what each could give.
 
 | Repository | License | What it is | Worth a look |
 | --- | --- | --- | --- |
-| [johncapfull/tvbro](https://github.com/johncapfull/tvbro) | none | WKWebView browser (a tvOSBrowser fork) with Liquid Glass | Its focus-driven top bar and tab overview, as ideas. |
+| [johncapfull/tvbro](https://github.com/johncapfull/tvbro) | none | jvanakker's 2026 tvOSBrowser plus one commit (`2cfd08e`, hover polled every 0.5 s) | Nothing: the Liquid Glass top bar and tab overview are jvanakker's (`8ee0ad9`, `97e9693`). |
 | [never88gone/HSBTVBrowser](https://github.com/never88gone/HSBTVBrowser) | closed source | Docs for a TestFlight browser ("Tanghulu"); no code | Ideas only: a native click mode for CAPTCHAs, a script manager, a drag mode. We don't install its builds. |
 | [Moballo-LLC/tvOS-Browser](https://github.com/Moballo-LLC/tvOS-Browser) | none | The old UIWebView browser | Nothing: UIWebView is gone. Its forks [DsafLove](https://github.com/DsafLove/tvos-browser), [MichelLopez](https://github.com/MichelLopez/tvOS-Browser), [hypery2k](https://github.com/hypery2k/tvOS-Browser) and [kasimok](https://github.com/kasimok/tvOS-Browser), and the copy [npwski/tvOSBrowser](https://github.com/npwski/tvOSBrowser), add nothing. |
 | [roto31/TV-Safari](https://github.com/roto31/TV-Safari) | MIT | A file manager with a browser shell and no web engine; jailbreak-style helpers | Nothing. |
 | [bilipp/Lume](https://github.com/bilipp/Lume), [l984-451/Rivulet](https://github.com/l984-451/Rivulet) | AGPL-3.0; PolyForm Noncommercial | Video players (IPTV; Plex and Jellyfin), not browsers | Nothing for a browser. |
 | [LizardByte/Sunshine](https://github.com/LizardByte/Sunshine), [moonlight-stream/moonlight-ios](https://github.com/moonlight-stream/moonlight-ios) | GPL-3.0 | Game and desktop streaming | A different product: streaming a desktop browser to the TV. |
+| [truefedex/tv-bro](https://github.com/truefedex/tv-bro) | custom BSD-style ([`LICENSE.md`](https://github.com/truefedex/tv-bro/blob/ddffb8c231ff5dea382310148e3970e3a78bbd9c/LICENSE.md)): source with its notice; a modified build must not use its name, icon or app id and must say in an About window that it uses TV Bro's sources, with a link | Android TV browser (WebView or GeckoView), the most active open one | Pointer auto-hide, hold-to-accumulate seeking, subtitles from page players, frame-rate matching, bookmark HTML import and export, home-screen channels. Porting its code brings the About duty. |
+| [mozilla-mobile/firefox-tv](https://github.com/mozilla-mobile/firefox-tv) | MPL-2.0 | Firefox for Fire TV, archived 2021 | Voice skip and seek for page video, the pointer off under a screen reader. |
+| [jacknjill1689/appletv-nebula-browser](https://github.com/jacknjill1689/appletv-nebula-browser) branches `contrib/01..05` | none | Nebula playback hardening | Suspending page media under the native player, a live hand-back, trusted clicks from a synthesized `UITouch` (unverified). |
+| [merttmugras0-dotcom/appletv-nebula-browser](https://github.com/merttmugras0-dotcom/appletv-nebula-browser) | none | Nebula plus an unsigned-IPA workflow | Nothing. |
+| [fdm96/Orbrisa](https://github.com/fdm96/Orbrisa) | none | New WKWebView browser from jvanakker's line (2026-11-05): link navigation, a video prompt and stream chooser, Reader and RSS, web apps, VLC fallback, Top Shelf | Ideas only. |
+| [just-better-code/tvOSofaBrowse](https://github.com/just-better-code/tvOSofaBrowse) | none | WKWebView browser from jvanakker's line with a uBlock Origin engine port | A page-blocked interstitial, a per-site third-party mode, a crash-reload budget, idle-tab release. |
+| [never88gone/HSBRemoteBrowserTV](https://github.com/never88gone/HSBRemoteBrowserTV) | none ("Proprietary") | Tanghulu's iOS and watchOS companion, open source | TLS pairing with a pre-shared key; translation on the iPhone. |
+| [leehao178/tvOSBrowser](https://github.com/leehao178/tvOSBrowser), [blvckheart0/tvOSBrowser](https://github.com/blvckheart0/tvOSBrowser), [tydebeer/tvOSBrowser](https://github.com/tydebeer/tvOSBrowser), [hxhlb/tvOSBrowser](https://github.com/hxhlb/tvOSBrowser) | none | jvanakker forks with their own code (of 65 pushed in 2026) | An air mouse from the phone, a Gamepad API bridge, dictation clean-up, a `CGPDFDocument` PDF viewer. |
+| [m-salehi-v/mrowser](https://github.com/m-salehi-v/mrowser) | MIT | Android TV browser that hands streams to its player | Subtitle delay nudge (copy with notice). |
+| [NoMercyLabs/Arrowz-Browser](https://github.com/NoMercyLabs/Arrowz-Browser) | MIT | Android TV browser that picks focus or pointer per page | The rules for a link mode (copy with notice). |
+| [sonalder-darlene/sofa-tv-browser](https://github.com/sonalder-darlene/sofa-tv-browser) | GPL-3.0 | Android TV browser with its own 4K player and a console pad layout | Ideas only: remembered player choices, "says why". |
+| [crash101g/tvcouchbrowser](https://github.com/crash101g/tvcouchbrowser), [halgurdh/tv-akhi](https://github.com/halgurdh/tv-akhi), [mlm-games/browkorf-tv](https://github.com/mlm-games/browkorf-tv), [wishissue/WishyBrowser](https://github.com/wishissue/WishyBrowser) | MIT; TV Bro's; TV Bro's; GPL-3.0 | Smaller Android TV browsers | A "Send to TV" Shortcut, pressing a site's own Skip Intro button, a bookmark lock. |
 
 ## Watching for new commits
 
 New commits in these repositories can carry fixes and features worth taking
 (for example tvbro's `2cfd08e`, a pointer hover fix, which we checked and did
-not need). The table records the newest commit on 2026-11-07 and the commit
-we last read through; anything between the two is unread.
+not need). The table records the newest commit when last checked and the
+commit we last read through; anything between the two is unread. The
+browser rows were checked on 2026-11-08 for the comparison
+([`research/2026-11-08-comparison.md`](research/2026-11-08-comparison.md));
+the library and list rows on 2026-11-07.
 
-| Repository | Branch | Head on 2026-11-07 | Read through |
+| Repository | Branch | Head when checked | Read through |
 | --- | --- | --- | --- |
-| jleybourne/Webby | main | `994fc15` (2026-10-30) | `994fc15` (our base; nothing newer) |
-| alan-maldonado/appletv-nebula-browser | main | `0185dba` (2026-11-03) | `0185dba` (full review 2026-11-07; file headers cite this commit) |
-| jvanakker/tvOSBrowser | master | `9b90e0e` (2026-03-08) | not read commit by commit |
-| jacknjill1689/appletv-nebula-browser | main | `2f18d59` (2026-10-30) | not read commit by commit |
-| stormychel/AeroTV | master | `be43dfc` (2026-02-04) | not read commit by commit |
-| eugenezimin/AppleTVBrowser | master | `1e4fb82` (2026-10-21) | `1e4fb82` (all 10 of Eugene's commits read 2026-11-07) |
+| jleybourne/Webby | main | `994fc15` (2026-10-30), same on 2026-11-08 | `994fc15` (our base; nothing newer) |
+| alan-maldonado/appletv-nebula-browser | main | `0185dba` (2026-11-03), same on 2026-11-08 | `0185dba` (settings 2026-11-07, every area 2026-11-08; file headers cite this commit) |
+| jvanakker/tvOSBrowser | master | `9b90e0e` (2026-03-08), same on 2026-11-08 | `9b90e0e` (2026-11-08, the code; its 65 forks pushed in 2026 compared with it) |
+| jacknjill1689/appletv-nebula-browser | main and `contrib/01..05` | `2f18d59` (2026-10-30); branch heads `68289e6`, `acd390d`, `0dc3092`, `5641a82`, `546e071` | every branch commit, 2026-11-08 |
+| merttmugras0-dotcom/appletv-nebula-browser | main | `adfb6a5` (2026-11-06) | `adfb6a5` (a workflow only) |
+| stormychel/AeroTV | master | `be43dfc` (2026-02-04) | `be43dfc`, every Swift file (2026-11-08) |
+| eugenezimin/AppleTVBrowser | master | `1e4fb82` (2026-10-21), same on 2026-11-08 | `1e4fb82` (all 10 of Eugene's commits read 2026-11-07; the rest 2026-11-08) |
 | johncapfull/tvbro | jay | `2cfd08e` (2026-05-16) | `2cfd08e` |
-| truefedex/tv-bro (Android TV Bro) | master | `c9b109e` (2026-11-02) | not read; its D-pad pointer is the model for ours |
+| fdm96/Orbrisa | main | `cd0efa3` (2026-11-06; created 2026-11-05, many commits a day) | `cd0efa3` |
+| just-better-code/tvOSofaBrowse | master | `70f74eb` (2026-11-07; a release almost daily) | `70f74eb`, skimmed (82,000 lines) and its user guide |
+| never88gone/HSBTVBrowser | main | `06798dd` (2026-10-01) | `06798dd` (docs only; the app is closed) |
+| never88gone/HSBRemoteBrowserTV | main | `cf72daf` (2026-11-06) | `cf72daf`, pairing and translation |
+| leehao178/tvOSBrowser | master | `3f5e7f7` (2026-11-07) | `3f5e7f7` |
+| truefedex/tv-bro (Android TV Bro) | master | `ddffb8c` (2026-11-07, v3.0.4) | `ddffb8c`: pointer, input, video, blocking, phone sync, licence (2026-11-08); its D-pad pointer is the model for ours |
+| m-salehi-v/mrowser | main | `dcfdcb6` (2026-10-16) | `dcfdcb6`, README, cursor and subtitle sync |
+| NoMercyLabs/Arrowz-Browser | master | `7767c75` (2026-09-12) | `7767c75`, README and focus rules |
+| sonalder-darlene/sofa-tv-browser | main | `6b3afc9` (2026-10-30) | `6b3afc9`, README, keys and game pads |
 | AdguardTeam/SafariConverterLib | master | `1cfdcaf` (2026-10-15) | `1cfdcaf`, every line of `ContentBlockerConverter`, `FilterEngine` and the build plugin ([audit](audits/2026-11-07-safariconverterlib.md)). To move: `scripts/vendor/update-safariconverter.sh`, read its diff, add to the audit. |
 | gumob/PunycodeSwift | master | `30a462b` (3.0.0) | `30a462b`, all of it (audit above) |
 | ameshkov/swift-psl | master | `c370fb7` (v1.1.193, a release a day) | `c370fb7`, the code; the data files rebuilt from the Public Suffix List and compared (audit above). A newer release only changes the data: move the exact pin in both `Package.swift` files. |
