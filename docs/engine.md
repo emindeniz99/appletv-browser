@@ -683,7 +683,7 @@ private API, normal tabs use the default store and a `storage` line says so.
 The cookie backup and Clear Cookies & Website Data use the same store.
 
 Private tabs use one shared `nonPersistentDataStore`
-(`Browser/Engine/WebsiteData.swift`, after nebula-browser `3d45067`):
+(`Browser/Engine/WebsiteData.swift`, from our own earlier tvOS browser work):
 
 - The store goes on the configuration before the web view exists, and every
   private web view shares it, so a sign-in carries from one private tab to the
@@ -1460,7 +1460,7 @@ video is full screen. Element full screen is on ([Page full
 screen](#page-full-screen)), but a page's video plays best in AVKit, with
 the TV's subtitles, speeds and resume. So the browser plays videos in its
 own AVPlayerViewController
-(`Browser/Video/NativeVideoPlayer.swift`, after Nebula's native player):
+(`Browser/Video/NativeVideoPlayer.swift`, behaviour modelled on Nebula's native player):
 
 - `PageScripts.videoBridge` runs in every frame. It replaces
   `webkitEnterFullscreen` with a message to the browser carrying the video's

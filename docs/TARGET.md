@@ -66,7 +66,7 @@ Each source must pass a line-by-line audit before anything comes over.
 | Favorites home grid, themes, 7 search engines | Nebula (taken in step 5: the grid on the start page, 6 of its 10 accent colours, Yahoo and Startpage) |
 | Native video player with scrubbing and WebVTT subtitles | ours, behaviour modelled on Nebula's (ideas only; Nebula has no licence) |
 | Cursor and scroll modes, user-agent switch, font size | Webby (have); Nebula for refinements |
-| Private tabs on a non-persistent data store | ours in nebula-browser `3d45067` (ported in step 2, per tab since step 3) |
+| Private tabs on a non-persistent data store | ours, from our own earlier tvOS browser work (ported in step 2, per tab since step 3) |
 | Privacy fixes: no capture hook, cookie-timeout guard, Clear Cookies clears the copy, https defaults | ours, from `tvos-browser`: https defaults in step 3; the Keychain cookie copy with a 3 s launch guard, deleted by Clear Cookies, in step 7; this app injects no request-capture hook |
 | Privacy fixes for Webby: no Google suggestions or favicons by default, AutoFill bound to the site | ours, from the Webby audit (done in step 3) |
 | Content blocker | Webby (after audit) |
