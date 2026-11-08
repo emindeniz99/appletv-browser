@@ -46,19 +46,30 @@ public final class RemoteServer: @unchecked Sendable {
     /// The close code for a code a phone already enrolled with: the loader says to scan the TV's
     /// new code.
     public static let closeUsed: UInt16 = 4410
+    /// The close code for a typed-code request the TV did not allow (Deny, or no answer in time).
+    public static let closeDenied: UInt16 = 4403
+    /// How long the TV waits for Allow or Deny on a typed-code request.
+    public static let approvalTimeout = 60.0
+    /// Failed pairings across the whole TV before a typed code stops working: 20, refilled at 20 a
+    /// minute (docs/remote.md, The typed code).
+    public static let typedGuessBudget = 20.0
 
     public enum Event: Sendable, Equatable {
         /// Listening on this port, or nil when no port could be opened.
         case ready(UInt16?)
         /// The phones (their ids) with a session open now.
         case phonesChanged(Set<String>)
-        /// A phone enrolled with the code's secret and got `credential`; the app keeps it, with
-        /// the name the phone sent (`RemoteKeys.name`), so the phone stays paired.
-        /// `usedCode` is used up; `newCode` is the code to show from now on (a new one when the
-        /// phone used the code on screen, the same when it used the grace code).
-        case enrolled(
-            id: String, credential: RemotePairing, name: String, transport: RemoteTransport,
-            usedCode: RemotePairing, newCode: RemotePairing)
+        /// A phone enrolled and got `credential`; the app keeps it, with the name the phone sent
+        /// (`RemoteKeys.name`), so the phone stays paired.
+        case enrolled(id: String, credential: RemotePairing, name: String, transport: RemoteTransport)
+        /// A code (or transfer secret) is used up; `newCode` is the code to show from now on (a new
+        /// one when the code on screen was used, the same otherwise).
+        case codeUsed(usedCode: RemotePairing, newCode: RemotePairing)
+        /// A phone typed the short code and waits: the app asks "Allow a new phone?" with its
+        /// name and `match`, the number the phone shows, and answers with `approve`.
+        case approvalRequested(id: String, name: String, match: String)
+        /// The request is over (allowed, denied, timed out, or the phone left): the question goes.
+        case approvalEnded(id: String)
         /// A phone opened or closed a session over `transport`.
         case phoneSeen(id: String, transport: RemoteTransport)
         /// A `.local` name that resolves to this device, found after the start; a phone reaches the
@@ -116,7 +127,22 @@ public final class RemoteServer: @unchecked Sendable {
     private var nextID = 1
     private var requests = RateLimiter(capacity: 30, refill: 3)
     private var failures = RateLimiter(capacity: 5, refill: 5.0 / 60)
+    /// Failed pairings across the whole TV. Only a typed short code obeys it: while it is used up,
+    /// a right typed code is refused like a wrong one, so guesses from many addresses cannot add up
+    /// (docs/remote.md, The typed code). The QR code and the phones' credentials do not depend on it.
+    private var typedGuesses: RateLimiter
     private var sweeper: DispatchSourceTimer?
+    /// Typed-code requests waiting for the TV, by id (at most one at a time).
+    private var pending: [String: Pending] = [:]
+    private let transferLifetime: Double
+    private let approvalTimeout: Double
+
+    private struct Pending {
+        let link: PhoneLink
+        let name: String
+        let phoneKey: String?
+        let deadline: Double
+    }
     private var secureListener: QUICListener?
     private var securePortIndex = 0
     private var securePort: UInt16 = 0
@@ -137,6 +163,8 @@ public final class RemoteServer: @unchecked Sendable {
         var id: Int { get }
         /// Whose token opened the session; nil until it is known.
         var holder: RemoteKeys.Holder? { get set }
+        /// The session was opened with a typed short code: its enrolment waits for the TV.
+        var isShort: Bool { get set }
         var transport: RemoteTransport { get }
     }
 
@@ -149,6 +177,7 @@ public final class RemoteServer: @unchecked Sendable {
         var buffer: [UInt8] = []
         var channel: RemoteChannel?
         var holder: RemoteKeys.Holder?
+        var isShort = false
         let transport = RemoteTransport.home
         var messages = RateLimiter(capacity: 240, refill: 120, maxKeys: 1)
         var lastMessage: Double
@@ -173,6 +202,7 @@ public final class RemoteServer: @unchecked Sendable {
         var stream: WebTransportStream?
         var reader = StreamMessages.Reader()
         var holder: RemoteKeys.Holder?
+        var isShort = false
         let transport = RemoteTransport.secure
         var messages = RateLimiter(capacity: 240, refill: 120, maxKeys: 1)
         var lastMessage: Double
@@ -208,8 +238,14 @@ public final class RemoteServer: @unchecked Sendable {
             DispatchQueue.main.async(execute: $0)
         },
         onCommand: @escaping @Sendable (RemoteCommand, Int) -> Void,
-        onEvent: @escaping @Sendable (Event) -> Void = { _ in }
+        onEvent: @escaping @Sendable (Event) -> Void = { _ in },
+        transferLifetime: Double = RemoteKeys.transferLifetime,
+        approvalTimeout: Double = RemoteServer.approvalTimeout,
+        typedGuessBudget: Double = RemoteServer.typedGuessBudget
     ) {
+        self.transferLifetime = transferLifetime
+        self.approvalTimeout = approvalTimeout
+        typedGuesses = RateLimiter(capacity: typedGuessBudget, refill: typedGuessBudget / 60, maxKeys: 1)
         self.keys = keys
         self.ports = ports
         self.files = files
@@ -344,7 +380,9 @@ public final class RemoteServer: @unchecked Sendable {
 
     /// Ends the grace code's grace when it is due, and closes the sessions still holding it.
     private func endGrace(at time: Double) {
-        if keys.endGrace(at: time) { revokeLost() }
+        let graceEnded = keys.endGrace(at: time)
+        let transfersEnded = keys.endTransfers(at: time)
+        if graceEnded || transfersEnded { revokeLost() }
     }
 
     /// Closes every session whose token no longer opens one: a removed phone's, and an enrolment
@@ -355,6 +393,8 @@ public final class RemoteServer: @unchecked Sendable {
             case nil: false
             case .code, .usedCode: true
             case .graceCode: keys.graceCode == nil
+            case .transfer(let id): keys.transfers[id] == nil
+            case .pending(let id): pending[id] == nil
             case .phone(let id): keys.phones[id] == nil
             }
         }
@@ -475,8 +515,12 @@ public final class RemoteServer: @unchecked Sendable {
         if clients.removeValue(forKey: client.id) != nil, client.channel != nil { closed(client) }
     }
 
-    /// A phone's session ended: it was last seen now.
+    /// A phone's session ended: it was last seen now. A phone that left while waiting for the TV
+    /// takes its request with it.
     private func closed(_ link: PhoneLink) {
+        if case .pending(let request) = link.holder, pending.removeValue(forKey: request) != nil {
+            onEvent(.approvalEnded(id: request))
+        }
         guard case .phone(let id) = link.holder else { return }
         onEvent(.phoneSeen(id: id, transport: link.transport))
         onEvent(.phonesChanged(connectedPhones))
@@ -554,7 +598,7 @@ public final class RemoteServer: @unchecked Sendable {
             let headers = RemoteGate.fileHeaders(for: file, host: host, loader: files[.loader] ?? [])
             respond(client, HTTPResponse(status: 200, headers: headers, body: body))
         case .refuse(let status, let isAuthFailure):
-            if isAuthFailure { _ = failures.allow(client.address, at: time) }
+            if isAuthFailure { failed(client.address, at: time) }
             refuse(client, status, "\(status) for \(request.method) \(request.path)")
         case .forgotten(let key):
             // A removed phone's loader learns it at once and forgets its credential.
@@ -562,8 +606,12 @@ public final class RemoteServer: @unchecked Sendable {
         case .used(let key):
             // A photo of a code that already paired a phone: the loader says to scan the new one.
             closeAtOnce(client, key: key, code: Self.closeUsed, "WebSocket with a used code", at: time)
-        case .upgrade(let key, let holder):
-            guard webSocketCount < Self.maxSockets, let pairing = keys.pairing(for: holder) else {
+        case .upgrade(let key, let holder, let short):
+            if short, !typedGuesses.wouldAllow("", at: time) {
+                return closeAtOnce(
+                    client, key: key, code: Self.closeForgotten, "typed code while too many pairings failed", at: time)
+            }
+            guard webSocketCount < Self.maxSockets, let pairing = keys.pairing(for: holder, short: short) else {
                 return refuse(client, 503, "too many phones")
             }
             client.channel = RemoteChannel(key: pairing.key)
@@ -573,7 +621,8 @@ public final class RemoteServer: @unchecked Sendable {
                 content: Data(WebSocket.handshakeResponse(key: key, protocolName: RemotePairing.protocolName)),
                 completion: .contentProcessed { _ in })
             var extra = secureHelloFields
-            if holder == .code || holder == .graceCode { extra["enrol"] = true }
+            client.isShort = short
+            if Self.enrols(holder) { extra["enrol"] = true }
             if let hello = client.channel?.hello(extra: extra) {
                 client.connection.send(
                     content: Data(WebSocket.encode(.init(opcode: .binary, payload: hello))),
@@ -586,13 +635,20 @@ public final class RemoteServer: @unchecked Sendable {
 
     /// Opens the WebSocket and closes it at once with `code`, before any message; a failed pairing.
     private func closeAtOnce(_ client: Client, key: String, code: UInt16, _ reason: String, at time: Double) {
-        _ = failures.allow(client.address, at: time)
+        failed(client.address, at: time)
         onEvent(.refused(reason))
         client.connection.send(
             content: Data(WebSocket.handshakeResponse(key: key, protocolName: RemotePairing.protocolName)),
             completion: .contentProcessed { _ in })
         client.channel = RemoteChannel(key: RemoteChannel.randomBytes(32))
         close(client, code: code)
+    }
+
+    /// A failed pairing from `address`: it counts against that address and against the TV-wide
+    /// budget the typed code obeys.
+    private func failed(_ address: String, at time: Double) {
+        _ = failures.allow(address, at: time)
+        _ = typedGuesses.allow("", at: time)
     }
 
     /// A session was opened with a phone's credential: it is seen now.
@@ -662,14 +718,17 @@ public final class RemoteServer: @unchecked Sendable {
         switch link.holder {
         case nil, .usedCode:
             return
-        case .code, .graceCode:
+        case .pending:
+            if kind != "k" { onEvent(.refused("message while waiting for the TV")) }
+        case .code, .graceCode, .transfer:
             switch kind {
-            case "enrol": return enrol(link, name: RemoteKeys.name(object["name"]))
+            case "enrol": return enrol(link, name: RemoteKeys.name(object["name"]), phoneKey: object["pk"] as? String)
             case "k": return
             default: return onEvent(.refused("message before enrolment"))
             }
         case .phone(let id):
             if kind == "bundle" { return reply(bundle, to: link) }
+            if kind == "transfer" { return transfer(for: id, to: link) }
             let agentAccess = agentPhone == id
             guard let command = RemoteCommand(object, agentAccess: agentAccess) else {
                 let isAgent = kind.map(AgentRequest.kinds.contains) ?? false
@@ -680,28 +739,89 @@ public final class RemoteServer: @unchecked Sendable {
         }
     }
 
-    /// Gives the session's phone a credential of its own, and goes on as that phone. The code it
-    /// used is used up (the code on screen is then replaced), and every other session still
-    /// holding that code ends with `closeUsed`. Past `RemoteKeys.maxPhones` the session ends with
-    /// `closeFull`.
-    private func enrol(_ link: PhoneLink, name: String) {
-        // A grace that ended has closed the sessions that held its code.
+    /// Whether a holder's session may enrol: the code on screen, the grace code, a transfer.
+    private static func enrols(_ holder: RemoteKeys.Holder) -> Bool {
+        switch holder {
+        case .code, .graceCode, .transfer: true
+        case .phone, .usedCode, .pending: false
+        }
+    }
+
+    /// An `enrol`. The code (or transfer secret) it used is used up at once, and every other
+    /// session still holding it ends with `closeUsed`. A session opened with the QR code or a
+    /// transfer secret then gets its credential; one opened with a typed short code waits for the
+    /// TV to allow it (`approve`). Past `RemoteKeys.maxPhones` the session ends with `closeFull`.
+    private func enrol(_ link: PhoneLink, name: String, phoneKey: String?) {
+        // A grace or transfer that ended has closed the sessions that held it.
         endGrace(at: now)
-        guard let holder = link.holder, holder != .graceCode || keys.graceCode != nil else { return }
-        guard let (id, credential, used, code) = keys.enrol(with: holder) else {
+        guard let holder = link.holder, Self.enrols(holder), keys.pairing(for: holder) != nil else { return }
+        if let phoneKey, LoaderProtocol.enrolled(RemotePairing.generate(), to: phoneKey) == nil {
+            onEvent(.refused("enrolment with a bad public key"))
+            return close(link, code: 1008)
+        }
+        guard keys.phones.count < RemoteKeys.maxPhones else {
             onEvent(.refused("enrolment with every place taken"))
             return close(link, code: Self.closeFull)
         }
-        link.holder = .phone(id)
-        reply(LoaderProtocol.enrolled(credential), to: link)
-        for client in clients.values where client.channel != nil && client.holder == holder {
+        if link.isShort, !pending.isEmpty {
+            onEvent(.refused("typed code while another phone waits for the TV"))
+            return close(link, code: Self.closeDenied)
+        }
+        guard let (used, code) = keys.consume(holder) else { return }
+        for client in clients.values where client !== link && client.channel != nil && client.holder == holder {
             close(client, code: Self.closeUsed)
         }
-        for client in secureClients.values where client.holder == holder { close(client, code: Self.closeUsed) }
-        onEvent(
-            .enrolled(
-                id: id, credential: credential, name: name, transport: link.transport, usedCode: used, newCode: code))
+        for client in secureClients.values where client !== link && client.holder == holder {
+            close(client, code: Self.closeUsed)
+        }
+        onEvent(.codeUsed(usedCode: used, newCode: code))
+        guard link.isShort else { return finishEnrolment(link, name: name, phoneKey: phoneKey) }
+        let id = Base64URL.encode(RemoteChannel.randomBytes(9))
+        let match = String(format: "%02d", Int.random(in: 0..<100))
+        link.holder = .pending(id)
+        pending[id] = Pending(link: link, name: name, phoneKey: phoneKey, deadline: now + approvalTimeout)
+        reply(["t": "pending", "match": match], to: link)
+        onEvent(.approvalRequested(id: id, name: name, match: match))
+    }
+
+    /// The TV's answer to a typed-code request: Allow gives the phone its credential, Deny ends
+    /// the session with `closeDenied`.
+    public func approve(_ id: String, allow: Bool) {
+        queue.async { [self] in
+            guard let request = pending.removeValue(forKey: id) else { return }
+            onEvent(.approvalEnded(id: id))
+            guard allow else {
+                onEvent(.refused("typed-code request denied"))
+                return close(request.link, code: Self.closeDenied)
+            }
+            finishEnrolment(request.link, name: request.name, phoneKey: request.phoneKey)
+        }
+    }
+
+    /// Gives the session's phone a credential of its own, and goes on as that phone. With the
+    /// phone's public key (`pk`, the TV's own page) the credential goes back sealed to it, and the
+    /// WebSocket then closes so the phone reconnects with its credential: nothing more travels
+    /// under the code's key, which a typed code makes guessable.
+    private func finishEnrolment(_ link: PhoneLink, name: String, phoneKey: String?) {
+        guard let (id, credential) = keys.addPhone() else {
+            onEvent(.refused("enrolment with every place taken"))
+            return close(link, code: Self.closeFull)
+        }
+        let sealed = phoneKey.flatMap { LoaderProtocol.enrolled(credential, to: $0) }
+        link.holder = .phone(id)
+        link.isShort = false
+        reply(sealed ?? LoaderProtocol.enrolled(credential), to: link)
+        onEvent(.enrolled(id: id, credential: credential, name: name, transport: link.transport))
         onEvent(.phonesChanged(connectedPhones))
+        if sealed != nil, let client = link as? Client { close(client, code: 1000) }
+    }
+
+    /// A transfer secret for `phone`'s Home Screen copy: one-time, `transferLifetime` long.
+    private func transfer(for phone: String, to link: PhoneLink) {
+        guard let (_, secret) = keys.issueTransfer(for: phone, until: now + transferLifetime) else {
+            return onEvent(.refused("transfer refused"))
+        }
+        reply(["t": "transfer", "secret": Base64URL.encode(secret.secret), "ttl": Int(transferLifetime)], to: link)
     }
 
     private func reply(_ message: [String: any Sendable], to link: PhoneLink) {
@@ -725,13 +845,25 @@ public final class RemoteServer: @unchecked Sendable {
 
     /// Closes requests that never finished and phones that went quiet, and keeps the certificate
     /// on its schedule.
+    /// A session waiting for the TV's approval: its own deadline (`approvalTimeout`) ends it, not
+    /// the silence before the panel runs.
+    private static func isWaiting(_ link: PhoneLink) -> Bool {
+        if case .pending = link.holder { true } else { false }
+    }
+
     private func sweep() {
         let time = now
         endGrace(at: time)
+        for (id, request) in pending where time >= request.deadline {
+            pending[id] = nil
+            onEvent(.approvalEnded(id: id))
+            onEvent(.refused("typed-code request not answered in time"))
+            close(request.link, code: Self.closeDenied)
+        }
         for client in clients.values {
             if client.channel == nil, time - client.opened > Self.requestTimeout {
                 close(client, code: 1001)
-            } else if client.channel != nil, time - client.lastMessage > Self.socketTimeout {
+            } else if client.channel != nil, !Self.isWaiting(client), time - client.lastMessage > Self.socketTimeout {
                 close(client, code: 1001)
             }
         }
@@ -739,7 +871,7 @@ public final class RemoteServer: @unchecked Sendable {
             if !client.isAuthenticated, time - client.opened > LoaderProtocol.authTimeout {
                 onEvent(.refused("no token in time"))
                 close(client, code: 0)
-            } else if client.isAuthenticated, time - client.lastMessage > Self.socketTimeout {
+            } else if client.isAuthenticated, !Self.isWaiting(client), time - client.lastMessage > Self.socketTimeout {
                 close(client, code: 0)
             }
         }
@@ -918,13 +1050,17 @@ public final class RemoteServer: @unchecked Sendable {
     /// forgotten pairing forgets it too.
     private func authenticate(_ client: SecureClient, with object: [String: Any], at time: Double) {
         endGrace(at: time)
-        guard let token = LoaderProtocol.authToken(object), let holder = keys.holder(of: token) else {
-            _ = failures.allow(client.address, at: time)
+        guard let token = LoaderProtocol.authToken(object), let match = keys.match(token),
+            !match.isShort || typedGuesses.wouldAllow("", at: time)
+        else {
+            failed(client.address, at: time)
             onEvent(.refused("secure session with a wrong token"))
             return close(client, code: Self.closeForgotten)
         }
+        let holder = match.holder
+        client.isShort = match.isShort
         guard holder != .usedCode else {
-            _ = failures.allow(client.address, at: time)
+            failed(client.address, at: time)
             onEvent(.refused("secure session with a used code"))
             return close(client, code: Self.closeUsed)
         }
@@ -932,7 +1068,7 @@ public final class RemoteServer: @unchecked Sendable {
         client.lastMessage = time
         send(
             LoaderProtocol.hello(
-                certificates: identity?.certificates ?? [], enrol: holder == .code || holder == .graceCode),
+                certificates: identity?.certificates ?? [], enrol: Self.enrols(holder)),
             to: client)
         opened(client)
     }

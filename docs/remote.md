@@ -172,6 +172,94 @@ each):
 The code is shown nowhere else (Settings has no QR code), so "on screen"
 means the Phone Remote screen.
 
+### The typed code
+
+For a phone that cannot scan, the Phone Remote screen shows the same code
+as seven characters under the QR code ("Or type K7Q-4MZ8", `ShortCode`):
+digits and capitals without 0, 1, I, L and O. It is made from the QR
+code's secret (the first 8 bytes of SHA-512(`tvremote/v2/short-of` ‖
+secret), in base 31), so it rotates, expires and is used up with it: the
+two are one code. The "Not paired" page has a field, "Or type the code
+shown under it on the TV". The page turns what was typed into a secret
+(the first 32 bytes of SHA-512(`tvremote/v2/short` ‖ the seven
+characters)), which gives a token and a key like any other, and connects.
+
+A typed code does not pair at once. When the page asks to enrol, the TV
+uses the code up (a new one appears), answers `{"t":"pending","match":"47"}`
+and asks over whatever is on screen: "Allow a new phone?" with the phone's
+name and the number, which the page shows too ("Check that the TV shows
+47, then choose Allow on the TV"). Allow gives the phone its credential;
+Deny, or no answer within 60 s (`RemoteServer.approvalTimeout`), ends the
+session with 4403 and the page says "The TV did not allow this phone." One
+request waits at a time; another gets 4403. The QR code needs no approval:
+scanning the screen already shows the phone is in the room (owner,
+2026-11-08). The question is a SwiftUI view (`PhoneApprovalView`), not an
+alert, so agent access can press it; Deny comes first and has focus at the
+start, so a stray Select refuses, and Menu denies too. A phone already
+paired could press Allow from its screen list, as it can press anything
+the Siri Remote can.
+
+Where the page can take a typed code: the TV's own page always (the TV is
+the page's origin; the page knows it is the TV's copy because only the TV
+serves `nacl.js`). The public page needs the TV's address and certificate
+hashes, which it remembers from its last pairing (`tvremote.v1.tv`, no
+secret in it); without them it says to open it once from the QR code, or
+to use the TV's own page.
+
+On the TV's own page the session is sealed with a key made from the typed
+code, which is short enough to guess offline from a recording of the
+WebSocket (the token is in its handshake). So the credential never travels
+under it: the page sends an X25519 public key with `enrol` (`pk`, from
+`nacl.box.keyPair`), and the TV answers `{"t":"enrolled","pk":<its key for
+this answer>,"box":<nonce ‖ secretbox of the credential>}`, sealed under
+the first 32 bytes of SHA-512(`tvremote/v2/enrol` ‖ the X25519 output)
+(`LoaderProtocol.enrolled(_:to:)`). Then the TV closes the WebSocket and
+the page reconnects with its credential, so nothing else travels under the
+code's key either. The same happens for a QR code on the TV's own page.
+Over the secure transport TLS already protects it; the credential goes as
+`secret`.
+
+**Guessing.** There are 31^7, about 2.75 × 10^10, codes. Every failed
+pairing counts twice: against its address (5, then 5 a minute; past that
+the address is refused) and against a budget for the whole TV
+(`RemoteServer.typedGuessBudget`: 20, then 20 a minute). While the TV-wide
+budget is used up, even the right typed code is refused like a wrong one,
+so guesses from many addresses cannot add up; the QR code and the phones'
+credentials do not depend on it. A code lives at most 75 s on screen (60 s
+and the 15 s grace) or two minutes after the screen closes plus its time on
+screen, so at most about 3 minutes; in that time the budget allows 20 + 60
+= 80 guesses, a chance of 80 / 2.75 × 10^10, about 3 × 10^-9, per code. A
+right guess still only asks the TV, which shows "Allow a new phone?" and
+a number on no phone of the owner's. The cost: someone failing pairings
+on purpose can keep the typed code from working (the QR code still
+works).
+
+### Add to Home Screen
+
+A paired page that is not running from the Home Screen shows a small "Add
+to Home Screen" button above the panel. iOS gives a Home Screen copy its
+own storage, apart from Safari's, so the copy must pair on its own, and
+iOS starts it at the address the page had when it was added: with no web
+app manifest (the loader has none, and a test keeps it that way) there is
+no other `start_url`, and the address keeps its fragment. Not checked on
+an iPhone yet.
+
+The address must never hold a phone's credential (a shared link would hand
+it over; owner, 2026-11-08). So the button asks the TV for a transfer
+secret (`{"t":"transfer"}`, answered with `{"t":"transfer","secret","ttl"}`;
+`RemoteKeys.issueTransfer`): 32 random bytes, one-time, valid for ten
+minutes, one per phone. The page puts only that in its address (`x=`,
+with the TV's address and, for the public page, its port and certificate
+hashes) and shows "Now tap Share, then Add to Home Screen" with the Share
+symbol. Done, or the ten minutes, take it out of the address again. The
+Home Screen copy reads it, clears its own address and enrols with it like
+a code, without approval (a paired phone asked for it), as a phone of its
+own ("iPhone · Home Screen"). The secret is then used: a link copied
+later, or the Home Screen copy's saved start address, opens nothing
+(4410), and an unused one expires (4401). Removing the phone that asked
+drops its open transfer secret. The plain page and the browser's own Share
+never carry a secret.
+
 ### The TV's `.local` name
 
 The Apple TV advertises a Bonjour host name that stays the same when the
@@ -227,7 +315,7 @@ decided yet (GitHub Pages of this repository is the likely place).
 
 ## The loader
 
-One page, `loader.html`, about 11 KB: inline JavaScript compiled from
+One page, `loader.html`, about 17 KB: inline JavaScript compiled from
 `Packages/BrowserCore/Loader/src/loader.ts` and an inline style, protocol
 v2. `mise run loader` builds it into the TV's copy
 (`BrowserRemote/Panel/loader.html`, served at `/`) and the public copy
@@ -260,7 +348,7 @@ gets one object from the loader, `window.tvRemote`: `send(message)`,
 `status`, `close()` and `secure`. Messages that arrive before the panel
 listens are kept for it. The loader reconnects (jittered backoff, 0.5 s
 doubling to 10 s), drops the connection while the page is hidden, and
-forgets the pairing on 4401, and on 4410 and 4429, each with its own
+forgets the pairing on 4401, and on 4403, 4410 and 4429, each with its own
 message.
 
 ### Protocol v2
@@ -363,7 +451,8 @@ Phone to TV (`t`), over either transport:
 
 | `t` | Fields | Does |
 | --- | --- | --- |
-| `enrol` | `name` (at most 40 characters kept; control characters become spaces) | only from a session opened with the code's secret: answered with `enrolled` and the phone's credential (Pairing, step 5) |
+| `enrol` | `name` (at most 40 characters kept; control characters become spaces), `pk` on the TV's own page | only from a session opened with a code, a typed code or a transfer secret: answered with `enrolled` and the phone's credential (Pairing, step 5), sealed to `pk` when there is one; a typed code first gets `pending` and waits for Allow ([The typed code](#the-typed-code)) |
+| `transfer` | | only from a paired phone: a one-time transfer secret for its Home Screen copy ([Add to Home Screen](#add-to-home-screen)) |
 | `bundle` | | the panel's three files, as `{"t":"bundle","v":1,"html","css","js"}` |
 | `m` | `dx`, `dy` (points, clamped to ±500) | moves the pointer, as a swipe on the Siri Remote does |
 | `s` | `dx`, `dy` | scrolls what is under the anchor, else the page (times the Scroll Speed setting; [`engine.md`](engine.md#scrolling-what-is-under-the-pointer)) |
@@ -671,6 +760,9 @@ otherwise.
 
 | Threat | Defence |
 | --- | --- |
+| Someone guessing the typed code | 2.75 × 10^10 codes, the per-address lockout and a TV-wide budget of failed pairings: at most about 80 guesses in a code's life, and a right guess still waits for Allow on the TV ([The typed code](#the-typed-code)). |
+| A recording of a typed-code pairing on the TV's own page | The code can be guessed offline from the token, but the credential went sealed to the page's X25519 key and the session closed right after. |
+| A shared link to the page | It holds no secret, or at most a used or expired transfer secret ([Add to Home Screen](#add-to-home-screen)). |
 | Someone on the network without the code or a credential | No known token, no session: a WebSocket that closes with 4401 before any message, or no secure session (4401). Five failed pairings from an address, over either transport, lock it out until they refill (5 a minute). Without the key nothing they send opens. |
 | A web page the user visits elsewhere (CSRF) | It cannot read the token. A WebSocket from its origin fails the Origin check (403), and so does a WebTransport session from any origin but the public loader's; `Sec-Fetch-Site: cross-site` or `same-site` is refused; no GET acts and nothing else is accepted, so links and forms do nothing. There is no CORS, so no other origin can read an answer. |
 | A man in the middle (Shared) | The phone pins the TV's certificate by hash: a wrong one fails the handshake, and the TV never sees a request (`e2e-secure.mts`). The certificate's hash is not a secret; the token still is. |

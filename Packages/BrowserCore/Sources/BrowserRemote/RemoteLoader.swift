@@ -156,6 +156,31 @@ public enum LoaderProtocol {
         ["t": "enrolled", "secret": Base64URL.encode(credential.secret)]
     }
 
+    /// The answer to an `enrol` that carried the phone's X25519 public key `pk` (the TV's own copy
+    /// of the loader, on the WebSocket): the credential sealed (`SecretBox`) under SHA-512 of a
+    /// label and the X25519 secret of `pk` and a key the TV makes for this answer, whose public
+    /// half goes with it. Someone who recorded the session and later guessed a typed code (whose
+    /// key seals the session) still cannot read the credential. Nil for a key that is not one.
+    public static func enrolled(_ credential: RemotePairing, to phoneKey: String) -> [String: any Sendable]? {
+        guard let raw = Base64URL.decode(phoneKey), raw.count == 32,
+            let phone = try? Curve25519.KeyAgreement.PublicKey(rawRepresentation: raw)
+        else { return nil }
+        let own = Curve25519.KeyAgreement.PrivateKey()
+        guard let shared = try? own.sharedSecretFromKeyAgreement(with: phone) else { return nil }
+        let key = enrolKey(shared.withUnsafeBytes { Array($0) })
+        let nonce = RemoteChannel.randomBytes(SecretBox.nonceLength)
+        return [
+            "t": "enrolled", "pk": Base64URL.encode(Array(own.publicKey.rawRepresentation)),
+            "box": Base64URL.encode(nonce + SecretBox.seal(credential.secret, nonce: nonce, key: key)),
+        ]
+    }
+
+    /// The key that seals a boxed `enrolled`: the first 32 bytes of SHA-512(`tvremote/v2/enrol` ‖
+    /// the X25519 output).
+    public static func enrolKey(_ shared: [UInt8]) -> [UInt8] {
+        Array(SHA512.hash(data: Array("tvremote/v2/enrol".utf8) + shared).prefix(32))
+    }
+
     /// Sent to every open secure session when the next certificate is made, before the TV uses it.
     public static func certificates(_ hashes: [String]) -> [String: any Sendable] {
         ["t": "certs", "certs": hashes]

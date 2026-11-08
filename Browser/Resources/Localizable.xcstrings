@@ -251,6 +251,22 @@
         }
       }
     },
+    "%@ wants to use this browser as a remote. Allow it only if the phone shows %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ wants to use this browser as a remote. Allow it only if the phone shows %2$@."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ bu tarayıcıyı kumanda olarak kullanmak istiyor. Yalnızca telefon %2$@ gösteriyorsa izin verin."
+          }
+        }
+      }
+    },
     "%@ — Not Secure" : {
       "localizations" : {
         "tr" : {
@@ -573,6 +589,16 @@
         }
       }
     },
+    "A phone" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir telefon"
+          }
+        }
+      }
+    },
     "A private tab's page can't be the home page: its address would be saved." : {
       "localizations" : {
         "tr" : {
@@ -761,6 +787,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "İzin Ver"
+          }
+        }
+      }
+    },
+    "Allow a new phone?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni bir telefona izin verilsin mi?"
           }
         }
       }
@@ -2061,6 +2097,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Silmek, sakladığı verileri de siler. Güncellemeler yalnızca yeniden kurduğunuzda indirilir."
+          }
+        }
+      }
+    },
+    "Deny" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddet"
           }
         }
       }
@@ -3781,6 +3827,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Favorilerinizden birini açar."
+          }
+        }
+      }
+    },
+    "Or type %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya da %@ yazın"
           }
         }
       }

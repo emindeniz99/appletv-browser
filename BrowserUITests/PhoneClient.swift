@@ -61,6 +61,28 @@ final class PhoneClient {
         return nil
     }
 
+    /// Opens a session with a typed code, asks to enrol and waits for the TV's `pending` answer:
+    /// the session and the number the phone shows. The TV then asks; `enrolled` reads its answer.
+    static func requestApproval(_ code: RemotePairing, name: String) async -> (client: PhoneClient, match: String)? {
+        guard let phone = await connect(code), phone.hello["enrol"] as? Bool == true else { return nil }
+        await phone.send(["t": "enrol", "name": name])
+        guard let answer = await receive(phone.task, key: phone.key, timeout: 5), answer["t"] as? String == "pending",
+            let match = answer["match"] as? String
+        else {
+            phone.close()
+            return nil
+        }
+        return (phone, match)
+    }
+
+    /// The credential the TV sends once it allows this phone, or nil (denied, or `timeout`).
+    func enrolled(timeout: Double) async -> RemotePairing? {
+        defer { close() }
+        guard let answer = await Self.receive(task, key: key, timeout: timeout), answer["t"] as? String == "enrolled"
+        else { return nil }
+        return Base64URL.decode(answer["secret"] as? String ?? "").flatMap { RemotePairing(secret: $0) }
+    }
+
     func send(_ object: [String: Any]) async {
         counter += 1
         var message = object

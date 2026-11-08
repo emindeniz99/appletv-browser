@@ -6,7 +6,8 @@
 //  that pairs a phone, and This Network, which picks the page the code opens (docs/remote.md).
 //  The code holds the pairing secret, so only the address without it is written out under the
 //  code. The code is one-time: when a phone pairs with it, the TV makes a new one and this screen
-//  shows it at once (`PhoneRemote.pairingURL` changes).
+//  shows it at once (`PhoneRemote.pairingURL` changes). Under it is the same code as seven
+//  characters to type (`ShortCode`); a phone that types it waits for Allow on the TV.
 //
 
 import BrowserCore
@@ -120,14 +121,22 @@ struct PhoneRemoteView: View {
     @ViewBuilder private var code: some View {
         if let url = remote.pairingURL, let image = PageQRCode.image(for: url) {
             let module = max(1, (440 / CGFloat(image.width)).rounded(.down))
-            Image(decorative: image, scale: 1)
-                .interpolation(.none)
-                .resizable()
-                .frame(width: module * CGFloat(image.width), height: module * CGFloat(image.height))
-                // Three more modules of white, which with the generator's own make the quiet zone.
-                .padding(module * 3)
-                .background(.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .accessibilityLabel(Text("Pairing code for the phone remote"))
+            VStack(spacing: 18) {
+                Image(decorative: image, scale: 1)
+                    .interpolation(.none)
+                    .resizable()
+                    .frame(width: module * CGFloat(image.width), height: module * CGFloat(image.height))
+                    // Three more modules of white, which with the generator's own make the quiet zone.
+                    .padding(module * 3)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .accessibilityLabel(Text("Pairing code for the phone remote"))
+                // For a phone that cannot scan: typed into the page, and allowed here.
+                if let shortCode = remote.shortCode {
+                    Text("Or type \(shortCode)")
+                        .font(.system(size: 30, weight: .semibold).monospaced())
+                        .accessibilityIdentifier("phoneRemote.shortCode")
+                }
+            }
         } else {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(.white.opacity(0.08))

@@ -427,7 +427,11 @@ phone and replaces the code. The diagnostics log records the server
 starting and stopping, a phone paired (with the transport) or removed,
 with the number paired, and refused requests (the reason only, no name, address or
 secret). On the phone, the loader keeps its credential in the
-`localStorage` of the page's origin.
+`localStorage` of the page's origin, never in the page's address: for Add
+to Home Screen the address holds only a one-time transfer secret for ten
+minutes at most ([`remote.md`](remote.md#add-to-home-screen)). A phone
+that pairs with the typed code is named in the TV's "Allow a new phone?"
+question with the same short name.
 
 None of this list holds for agent access, a developer launch mode for test
 scripts ([`remote.md`](remote.md#agent-access)): a launch with
