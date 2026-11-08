@@ -166,6 +166,15 @@ Two rules are still dropped, as before: one whose domain part is a regular
 expression (the rewrite takes the first `(` of the whole line) and a generic
 one with exceptions.
 
+For the next rule that is too broad for a page, whatever the cause, the
+advanced rule guard ([`engine.md`](engine.md#the-advanced-rule-guard))
+stops a remove-node-text rule that empties more than 30% of a page's inline
+scripts, or a hiding rule that takes out an element over half the screen
+and leaves the page scroll-locked or blurred, on that site, and reloads the
+page once without it. With the old parser it would have caught this one:
+on `/rule-guard` the same kind of rule emptied 10 of 11 scripts and was
+stopped.
+
 ### Pages loaded ads for 8 minutes after a new build (2026-11-08)
 
 After an install whose bundled block lists differed from the compiled

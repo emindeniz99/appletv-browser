@@ -36,8 +36,12 @@ public enum DefaultsBudget {
     public static let sitePreferences = Share(maxItems: 200, maxBytes: 8 * 1024, maxItemBytes: 320)
 
     /// Sites with ad blocking off (`BlockingOffSites`), most recently turned off first. A typical
-    /// one ("example.com" in quotes and a comma) takes about 16 bytes.
-    public static let blockingOffSites = Share(maxItems: 200, maxBytes: 8 * 1024, maxItemBytes: 256)
+    /// one ("example.com" in quotes and a comma) takes about 16 bytes, so 200 take about 3 KB.
+    /// The share was 8 KB until 2 KB of it went to `disabledAdvancedRules`.
+    public static let blockingOffSites = Share(maxItems: 200, maxBytes: 6 * 1024, maxItemBytes: 256)
+    /// Advanced rules the runtime guard stopped on a site (`DisabledAdvancedRules`), newest
+    /// first. An entry (`{"site":"example.com","rule":"<16 hex digits>"}`) takes about 50 bytes.
+    public static let disabledAdvancedRules = Share(maxItems: 40, maxBytes: 2 * 1024, maxItemBytes: 320)
     /// The block lists' small state: which lists the user turned on or off, and for each list
     /// fetched on the device its ETag, version and last success (`ListFetchState`, about
     /// 200 bytes). The lists themselves live in Caches.
@@ -62,7 +66,7 @@ public enum DefaultsBudget {
 
     /// Every share; with `settingsRoom` they add up to at most `total`.
     public static let shares = [
-        bookmarks, fallbackSession, siteZooms, sitePreferences, blockingOffSites, blocklistState,
+        bookmarks, fallbackSession, siteZooms, sitePreferences, blockingOffSites, disabledAdvancedRules, blocklistState,
         cookieBannerOffSites, trackingParameterSites, addOns, siteRules, pairedPhones,
     ]
 

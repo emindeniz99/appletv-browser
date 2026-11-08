@@ -118,6 +118,7 @@ def index(handler, query):
             ("/strict", "What strict security turns off (WebAssembly, WebGL, AudioContext...), sent to the log"),
             ("/referrer", "A subresource, a script fetch and a link, each logged with the Referer the browser sent"),
             ("/cookie-probe", "A Set-Cookie and a document.cookie write, read back and sent to the log (Block All Cookies)"),
+            ("/rule-guard?kind=scripts", "An over-broad advanced rule for the runtime guard (?kind=scripts: remove-node-text on most scripts; ?kind=cover: a hidden age gate leaves the page blurred and locked)"),
             ("/scriptlet-escapes", "Two inline scripts, one with a plain x and one with a backslash-x, for a remove-node-text rule (scriptlet arguments)"),
         ]
     )
@@ -1035,6 +1036,45 @@ def scriptlet_escapes(handler, query):
         "<script>var line = 'plain=' + (window.plainRan ? 'ran' : 'emptied') + ' escape=' + (window.escapeRan ? 'ran' : 'emptied');"
         " document.getElementById('r').innerHTML = line; fetch('/beacon?scriptlet=' + encodeURIComponent(line));</script>"
         "<p>Expect with the test rule: plain=ran escape=emptied. Without any rule: plain=ran escape=ran.</p>",
+    )
+
+
+@route("/rule-guard")
+def rule_guard(handler, query):
+    # Pages for the advanced-rule guard (docs/test-pages.md has the test rules). kind=scripts: ten
+    # inline scripts with an "x" and a report script without one, for remove-node-text with /x/.
+    # kind=cover: an age gate over the whole screen, with the page behind it blurred and unable
+    # to scroll, for a rule that hides the gate. Each logs /beacon?guard=... 1 s after the load,
+    # before the guard checks (2 s).
+    kind = query.get("kind", ["scripts"])[0]
+    if kind == "cover":
+        return page(
+            "Rule guard: age gate",
+            "<style>body.gated { overflow: hidden; } body.gated main { filter: blur(8px); }"
+            " .age-gate { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex;"
+            " align-items: center; justify-content: center; } .age-gate div { background: #fff; color: #000; padding: 40px; }</style>"
+            "<main>" + "<p>Page text behind the gate.</p>" * 80 + "</main>"
+            "<div class=age-gate><div><p>Are you 18 or older?</p><button id=yes>Yes</button></div></div>"
+            "<script>document.body.classList.add('gated');"
+            "document.getElementById('yes').onclick = function () { document.body.classList.remove('gated');"
+            " document.querySelector('.age-gate').remove(); };"
+            "addEventListener('load', function () { setTimeout(function () {"
+            " var gate = document.querySelector('.age-gate');"
+            " var shown = !!gate && getComputedStyle(gate).display !== 'none';"
+            " fetch('/beacon?guard=' + (shown ? 'gate-shown' : 'gate-hidden')); }, 1000); });</script>"
+            "<p>Expect with the test rule: the first load logs gate-hidden, the guard stops the rule"
+            " and reloads, and the reload logs gate-shown.</p>",
+        )
+    scripts = "".join(f"<script>window.s{i} = 'box {i}';</script>" for i in range(10))
+    return page(
+        "Rule guard: scripts",
+        "<p id=r>waiting</p>" + scripts
+        + "<script>addEventListener('load', function () { setTimeout(function () {"
+        " var ran = 0; for (var i = 0; i < 10; i++) { if (window['s' + i]) ran++; }"
+        " document.getElementById('r').innerHTML = ran + ' of 10 ran';"
+        " fetch('/beacon?guard=' + ran + '-of-10-ran'); }, 1000); });</script>"
+        "<p>Expect with the test rule: the first load logs 0-of-10-ran, the guard stops the rule and"
+        " reloads, and the reload logs 10-of-10-ran.</p>",
     )
 
 

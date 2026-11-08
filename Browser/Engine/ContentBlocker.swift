@@ -106,8 +106,10 @@ enum ContentBlocker {
         NotificationCenter.default.post(name: .contentBlockerDidChange, object: nil)
     }
 
-    /// Clear History, and so Reset Everything: the list names sites the user visited.
+    /// Clear History, and so Reset Everything: the list names sites the user visited, and so do
+    /// the advanced rules the guard stopped (`AdvancedBlocker.clearDisabled`).
     static func clearOffSites() {
+        AdvancedBlocker.clearDisabled()
         offSites = BlockingOffSites()
         UserDefaults.standard.removeObject(forKey: offSitesKey)
         NotificationCenter.default.post(name: .contentBlockerDidChange, object: nil)

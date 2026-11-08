@@ -1205,6 +1205,54 @@ YouTube watch page, `ytInitialPlayerResponse` had `adPlacements` and
 No pre-roll showed on the two videos watched either way; mid-rolls were not
 checked.
 
+### The advanced rule guard
+
+A rule written for one page can take out far more on another, or reach the
+page wrong (the lost backslash above emptied 38 of a site's 65 inline
+scripts, its age dialog's among them, and left the page blurred with nothing
+to press). `AdvancedRuleGuard` in BrowserCore checks each main-frame load
+whose advanced rules include one of two kinds:
+
+- remove-node-text on scripts (`remove-node-text`, uBO's `rmnt`): a script
+  in WebKit's client world keeps each inline script's first text, from the
+  mutation records, so even text a scriptlet emptied before anything else
+  ran. Two seconds after the load event (`checkDelay`) it counts, per rule,
+  the inline scripts its pattern matched that are now empty. More than 30%
+  of them (`emptiedScriptShare`), on a page with at least five
+  (`minimumInlineScripts`), stops the rule;
+- hiding CSS (a bare selector, or a rule that sets `display: none`), when
+  the page is left scroll-locked (`overflow: hidden` or a fixed body on a
+  page taller than the screen) or blurred (a `filter` or `backdrop-filter`
+  blur on the page or a layer over half the screen): each element the rule
+  hid is shown for one synchronous layout, measured and hidden again, never
+  painted. One over half the screen (`coveredViewportShare`) stops the rule.
+
+A stopped rule is logged as `Advanced rule disabled on this site: <what it
+did>`, with the page's address in a normal tab only, and leaves that site's
+pages and its subdomains: the page reloads once without it. Normal tabs keep
+the stop in UserDefaults (`DisabledAdvancedRules`, a site and a digest of the
+rule, 40 entries in 2 KB), private tabs in memory until the last one closes;
+Clear History removes both. The script reports nothing when no rule took
+anything out.
+
+The guard covers only the advanced rules. The block lists' plain hiding
+rules are compiled into WebKit's content rule lists, which apply them inside
+WebKit with no way to drop one for one site short of compiling the group
+again (about 10 s); for those, Clear Overlays and Blocking on This Site stay
+the remedies.
+
+Checked in the simulator with `/rule-guard` and `-WBTestAdvancedRules`
+([`test-pages.md`](test-pages.md)): `127.0.0.1##+js(rmnt, script, /x/)`
+emptied 10 of the page's 11 inline scripts, the log said `Advanced rule
+disabled on this site: remove-node-text emptied 10 of 11 inline scripts`,
+and the reload ran all ten. `127.0.0.1#$#.age-gate { display: none
+!important; }` hid an age gate over the whole screen and left the page
+scroll-locked and blurred; the guard stopped it (`… over 100% of the screen
+and left the page scroll-locked and blurred`) and the reload showed the
+gate. A relaunch kept the rule stopped; in a private tab the same happened
+and the log line named no address. The page without a test rule logged
+nothing.
+
 ### Measured
 
 adblock.turtlecute.org on the Apple TV (`-WBPageProbe` read the test's own

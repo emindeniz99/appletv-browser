@@ -112,6 +112,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     @ObservationIgnored private var frameTargets: [String: WebKitFrameInfo] = [:]
     /// How many frame probe lines this page may still write (`-WBFrameProbe`).
     @ObservationIgnored private var probeBudget = FrameProbe.Budget()
+    /// The page the advanced-rule guard last reloaded, so it reloads a page once at most.
+    @ObservationIgnored private var ruleGuardReloaded: URL?
     /// When a crashed page was last reloaded by itself.
     @ObservationIgnored private var lastAutoReload: Date?
     /// HTTPS first: the http address to try when the https load of a host typed without a scheme
@@ -322,12 +324,16 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     /// The scripts every page gets in WebKit's client world: the stream capture, the media state,
-    /// the frame registry, and the cookie banner script when the app has it.
+    /// the frame registry, and the cookie banner script when the app has it. The advanced-rule
+    /// guard's check comes with a page's advanced rules (`AdvancedBlocker`); only its handler is
+    /// set up here.
     private static let clientScripts: [BrowserWebView.ClientScript] =
         [
             BrowserWebView.ClientScript(source: PageScripts.streamCapture, messageName: PageScripts.streamBridgeName),
             BrowserWebView.ClientScript(source: PageScripts.mediaState, messageName: PageScripts.mediaBridgeName),
             BrowserWebView.ClientScript(source: PageScripts.frameRegistry, messageName: PageScripts.frameBridgeName),
+            BrowserWebView.ClientScript(
+                source: "// The advanced-rule guard's handler.", messageName: AdvancedRuleGuard.messageName),
         ]
         + (CookieBanners.script.map {
             [BrowserWebView.ClientScript(source: $0, messageName: CookieBanners.messageName)]
@@ -467,6 +473,23 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         if suspended { mediaSuspensions.insert(reason) } else { mediaSuspensions.remove(reason) }
         webView?.setMediaSuspended(!mediaSuspensions.isEmpty)
         return true
+    }
+
+    /// The advanced-rule guard's report: each rule it finds over-broad stops on the page's site
+    /// (`AdvancedRuleGuard`), and the page reloads without it, once.
+    private func stopOverBroadRules(_ report: AdvancedRuleGuard.Report, on page: URL?) {
+        let verdicts = AdvancedRuleGuard.verdicts(report)
+        guard !verdicts.isEmpty else { return }
+        for verdict in verdicts {
+            AdvancedBlocker.disable(verdict.key, for: page, isPrivate: isPrivate)
+            Diagnostics.log(
+                .engine,
+                "Advanced rule disabled on this site: \(verdict.reason)"
+                    + (isPrivate ? "" : " (\(DiagnosticsLog.page(page, isPrivate: false)))"))
+        }
+        guard let page, ruleGuardReloaded != page else { return }
+        ruleGuardReloaded = page
+        reload()
     }
 
     func reload() {
@@ -1187,6 +1210,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                 frameURL: frame.isMainFrame ? nil : frame.documentURL, at: Date())
         case CookieBanners.messageName:
             CookieBanners.handle(body, from: frame, in: webView, page: webView.url ?? url)
+        case AdvancedRuleGuard.messageName:
+            guard frame.isMainFrame, let report = AdvancedRuleGuard.Report(body: body) else { return }
+            stopOverBroadRules(report, on: webView.url ?? url)
         case PageScripts.frameBridgeName:
             guard !frame.isMainFrame, let body = body as? [String: Any], let path = body["path"] as? String,
                 FrameClickTarget.isPath(path)

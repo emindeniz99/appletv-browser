@@ -86,7 +86,7 @@ enum PageAddOns {
     static func scripts(for page: URL, isPrivate: Bool, log: Bool) -> [PageScript] {
         var scripts: [PageScript] = []
         if ContentBlocker.isEnabled, !ContentBlocker.isBlockingOff(for: page, isPrivate: isPrivate) {
-            let advanced = AdvancedBlocker.scripts(for: page, log: log && !isPrivate)
+            let advanced = AdvancedBlocker.scripts(for: page, isPrivate: isPrivate, log: log && !isPrivate)
             if let source = advanced.page {
                 scripts.append(PageScript(source: source, injectionTime: 0, mainFrameOnly: true, world: .page))
             }

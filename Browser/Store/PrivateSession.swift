@@ -17,5 +17,6 @@ enum PrivateSession {
     /// The last private tab closed: its choices go with its cookies and storage.
     static func end() {
         choices.end()
+        AdvancedBlocker.privateDisabled = DisabledAdvancedRules()
     }
 }
