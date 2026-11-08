@@ -5,8 +5,9 @@
 //  "Allow a new phone?" (docs/remote.md, The typed code): a phone typed the short code shown under
 //  the QR code and waits. The question names the phone and shows the number the phone shows, so
 //  the user can tell it is their phone asking. Deny comes first and holds focus at the start, so a
-//  stray Select refuses; Menu denies too. SwiftUI buttons rather than an alert: they answer
-//  accessibility's activate, which agent access and the end-to-end checks press.
+//  stray Select refuses; Menu denies too. Only the Siri Remote answers it: its buttons' identifiers
+//  start with `tvOnly.`, so no phone lists them (`RemoteScreen.listing`) and agent access refuses to
+//  press them, and while it is open the app refuses the phones' commands (`PhoneRemote.perform`).
 //
 
 import SwiftUI
@@ -33,9 +34,9 @@ struct PhoneApprovalView: View {
                     .accessibilityHidden(true)
                 HStack(spacing: 40) {
                     Button("Deny") { answer(false) }
-                        .accessibilityIdentifier("phoneApproval.deny")
+                        .accessibilityIdentifier("tvOnly.approval.deny")
                     Button("Allow") { answer(true) }
-                        .accessibilityIdentifier("phoneApproval.allow")
+                        .accessibilityIdentifier("tvOnly.approval.allow")
                 }
                 .font(.system(size: 32, weight: .semibold))
             }

@@ -64,6 +64,9 @@ public enum AgentKey: String, Sendable, CaseIterable {
 
 /// What is on screen, as the app's views and SwiftUI's accessibility elements describe it.
 public struct AgentSnapshot: Sendable, Equatable {
+    /// The identifier prefix of controls only the Siri Remote may press (`Element.isTVOnly`).
+    public static let tvOnlyPrefix = "tvOnly."
+
     public struct Element: Sendable, Equatable {
         public var identifier: String?
         public var label: String?
@@ -84,6 +87,11 @@ public struct AgentSnapshot: Sendable, Equatable {
             self.frame = frame
             self.isFocused = isFocused
         }
+
+        /// The TV's own question that only the Siri Remote answers ("Allow a new phone?"): its
+        /// controls carry an identifier starting with `tvOnlyPrefix`, so no phone lists them and
+        /// no phone or agent presses them.
+        public var isTVOnly: Bool { identifier?.hasPrefix(AgentSnapshot.tvOnlyPrefix) == true }
 
         /// Something a press can act on: a button, link, field or switch, or anything that has
         /// focus.

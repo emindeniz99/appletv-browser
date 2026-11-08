@@ -137,13 +137,20 @@ import Testing
         #expect(source.contains("=== \(RemoteServer.closeDenied)") && source.contains("'denied'"))
     }
 
-    @Test("The address holds no phone credential: only a code it reads and clears, or a transfer secret")
+    @Test("No address or link holds a phone credential: only a code it reads and clears, or a transfer secret")
     func noCredentialInTheAddress() throws {
         let source = try Self.read("Loader/src/loader.ts")
-        // Two writes of the address: clearing the fragment, and the transfer secret for Add to Home
-        // Screen (then cleared on Done or when it expires).
-        #expect(source.components(separatedBy: "history.replaceState(").count - 1 == 2)
-        #expect(source.contains("&x=${m.secret}`") && source.contains("clearFragment()"))
+        // One write of the address: clearing a code from it. Add to Home Screen never touches this
+        // tab's address: it shares, or opens in a new tab, a separate transfer address.
+        #expect(source.components(separatedBy: "history.replaceState(").count - 1 == 1)
+        #expect(source.contains("&x=${secret}`") && source.contains("clearFragment()"))
+        #expect(source.contains("navigator.share({ url: address })") && source.contains("window.open(address"))
+        // A transfer address in a tab pairs nothing; only the Home Screen copy does.
+        #expect(source.contains("if (params.has('x') && !standalone()) return 'transfer';"))
+        // Nor does a link: the fallback to the TV's own page carries no secret (the phone pairs there
+        // with the typed code, which the TV approves).
+        #expect(source.contains("href: `http://${pairing.host}:${pairing.web}/`"))
+        #expect(!source.contains("s=${pairing.secret}") && !source.contains("s=${p.secret}"))
         // No manifest: iOS then saves the page's own address as the Home Screen start address.
         let page = try Self.read("Loader/src/loader.html")
         #expect(!page.contains("rel=\"manifest\""))

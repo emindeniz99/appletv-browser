@@ -579,6 +579,16 @@
         }
       }
     },
+    "A name for the list, at most 40 characters." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listede görünecek ad, en çok 40 karakter."
+          }
+        }
+      }
+    },
     "A page narrower than the screen is zoomed until it fills it." : {
       "localizations" : {
         "tr" : {
@@ -2782,6 +2792,17 @@
         }
       }
     },
+    "Home Screen" : {
+      "comment" : "A paired phone's page added to its Home Screen",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ana Ekran"
+          }
+        }
+      }
+    },
     "Home network" : {
       "comment" : "How a paired phone connected last",
       "localizations" : {
@@ -3242,6 +3263,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Başa Taşı"
+          }
+        }
+      }
+    },
+    "Name" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ad"
           }
         }
       }
@@ -4369,6 +4400,26 @@
         }
       }
     },
+    "Rename" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeniden Adlandır"
+          }
+        }
+      }
+    },
+    "Rename Phone" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefonu Yeniden Adlandır"
+          }
+        }
+      }
+    },
     "Reopen Closed Tab" : {
       "localizations" : {
         "tr" : {
@@ -4559,6 +4610,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Her ağda güvenlidir: telefon bu Apple TV ile konuştuğunu doğrular."
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydet"
           }
         }
       }

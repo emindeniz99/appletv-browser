@@ -31,8 +31,9 @@ public struct RemoteKeys: Sendable {
     public static let maxUsedCodes = 8
     /// How long a transfer secret pairs a Home Screen copy, in seconds.
     public static let transferLifetime: Double = 600
-    /// The most transfer secrets open at once (one per phone that asked).
-    public static let maxTransfers = 4
+    /// The most transfer secrets open at once: one per phone, and a paired page asks for one as
+    /// soon as it runs, so its Add to Home Screen button can act within the tap.
+    public static let maxTransfers = maxPhones
 
     /// The code's secret: it enrols a phone and does nothing else.
     public private(set) var code: RemotePairing
@@ -231,4 +232,59 @@ public struct RemoteKeys: Sendable {
 public enum RemoteTransport: String, Sendable, Equatable, Codable {
     case secure
     case home
+}
+
+/// What a phone tells about itself when it enrols, and the address the TV saw it at, for Settings'
+/// list of paired phones (docs/remote.md, Paired phones). All of it is short text, cleaned like the
+/// name; the address is kept only when it is a private IPv4 address of the home network.
+public struct PhoneDetails: Sendable, Equatable {
+    /// The most characters kept of the system and browser names.
+    public static let maxDetailLength = 24
+
+    public var name: String
+    /// "iOS 27.2", "Android 15", from the user agent; empty when the phone sent none.
+    public var os: String
+    /// "Safari", "Chrome"; empty when the phone sent none.
+    public var browser: String
+    /// The Home Screen copy of the page, not a browser tab.
+    public var homeScreen: Bool
+    public var address: String?
+
+    public init(name: String, os: String = "", browser: String = "", homeScreen: Bool = false, address: String? = nil) {
+        self.name = name
+        self.os = os
+        self.browser = browser
+        self.homeScreen = homeScreen
+        self.address = address
+    }
+
+    /// From an `enrol` message and the address the session came from.
+    public init(_ object: [String: Any], address: String?) {
+        self.init(
+            name: RemoteKeys.name(object["name"]), os: Self.detail(object["os"]),
+            browser: Self.detail(object["browser"]), homeScreen: object["home"] as? Bool ?? false,
+            address: address.flatMap(Self.lanAddress))
+    }
+
+    /// A system or browser name: letters, digits, spaces, dots and dashes only (what a user agent
+    /// gives), at most `maxDetailLength`, so a record stays small whatever a phone sends.
+    static func detail(_ sent: Any?) -> String {
+        guard let text = sent as? String else { return "" }
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: " .-"))
+        let kept = text.unicodeScalars.filter { $0.isASCII && allowed.contains($0) }
+        let words = String(String.UnicodeScalarView(kept)).split(separator: " ")
+        return String(words.joined(separator: " ").prefix(maxDetailLength))
+    }
+
+    /// `address` when it is a private IPv4 address (10/8, 172.16/12, 192.168/16, 169.254/16):
+    /// the home network's. Anything else is not kept.
+    public static func lanAddress(_ address: String) -> String? {
+        let parts = address.split(separator: ".", omittingEmptySubsequences: false).compactMap { UInt8($0) }
+        guard parts.count == 4, address.split(separator: ".").count == 4 else { return nil }
+        switch (parts[0], parts[1]) {
+        case (10, _), (192, 168), (169, 254): return address
+        case (172, 16...31): return address
+        default: return nil
+        }
+    }
 }
