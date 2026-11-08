@@ -543,6 +543,16 @@
         }
       }
     },
+    "A page narrower than the screen is zoomed until it fills it." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ekrandan dar bir sayfa, ekranı doldurana kadar yakınlaştırılır."
+          }
+        }
+      }
+    },
     "A private tab's page can't be the home page: its address would be saved." : {
       "localizations" : {
         "tr" : {
@@ -1447,6 +1457,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yalnızca Tıklama"
+          }
+        }
+      }
+    },
+    "Clicks Only keeps the pointer still when your thumb brushes the surface; the arrows move it." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca Tıklama, başparmağınız yüzeye değdiğinde imleci yerinde tutar; imleci oklar taşır."
           }
         }
       }
@@ -2420,6 +2440,16 @@
         }
       }
     },
+    "Headers scroll away and bars along the bottom hide. Dialogs and players stay." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Üst çubuklar sayfayla kayıp gider, alttaki çubuklar gizlenir. İletişim kutuları ve oynatıcılar kalır."
+          }
+        }
+      }
+    },
     "Help" : {
       "localizations" : {
         "tr" : {
@@ -2588,6 +2618,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ana Sayfa (boş = Başlangıç Sayfası)"
+          }
+        }
+      }
+    },
+    "How you switch between Cursor, Scroll and Drag mode." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmleç, Kaydırma ve Sürükleme modları arasında nasıl geçileceği."
           }
         }
       }
@@ -2901,6 +2941,16 @@
         }
       }
     },
+    "Makes text larger or smaller and keeps the page's layout." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metni büyütür ya da küçültür; sayfanın düzeni korunur."
+          }
+        }
+      }
+    },
     "Malware and Scams" : {
       "comment" : "Block list kind",
       "localizations" : {
@@ -3151,6 +3201,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yakında kapatılan sekme yok"
+          }
+        }
+      }
+    },
+    "No site can set a cookie, so sign-ins stop working." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiçbir site çerez kaydedemez, bu yüzden oturum açmak çalışmaz."
           }
         }
       }
@@ -4024,6 +4084,16 @@
         }
       }
     },
+    "Removes cached pages and files. You stay signed in." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önbellekteki sayfaları ve dosyaları siler. Oturumlarınız açık kalır."
+          }
+        }
+      }
+    },
     "Removes the cookies and data this site keeps in your private tabs." : {
       "localizations" : {
         "tr" : {
@@ -4224,6 +4294,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Güvenli Alan"
+          }
+        }
+      }
+    },
+    "Safe Area keeps pages clear of the edges a TV may cut off." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güvenli Alan, sayfaları TV’nin kesebileceği kenarlardan uzak tutar."
           }
         }
       }
@@ -4522,6 +4602,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ için giriş yap"
+          }
+        }
+      }
+    },
+    "Signs you out of every site and removes what sites stored." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm sitelerden çıkış yapar ve sitelerin sakladıklarını siler."
           }
         }
       }
@@ -4852,11 +4942,22 @@
       }
     },
     "Text Size makes a page's text larger and keeps its layout. Bolder Text thickens thin text and darkens faint text. Hide Sticky Bars lets headers scroll away and hides bars along the bottom; dialogs and players stay. This Site can choose differently for one site." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Metin Boyutu, sayfanın düzenini koruyarak metnini büyütür. Daha Kalın Metin, ince yazıları kalınlaştırır ve soluk yazıları koyulaştırır. Yapışkan Çubukları Gizle, üst çubukların sayfayla birlikte kaymasını sağlar ve alttaki çubukları gizler; iletişim kutuları ve oynatıcılar kalır. Bu Site, tek bir site için farklı seçim yapabilir."
+          }
+        }
+      }
+    },
+    "Text drawn smaller than this grows to it." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bundan küçük yazılar bu boyuta büyütülür."
           }
         }
       }
@@ -4877,6 +4978,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uygulama açıkken Apple TV, ağınızdaki telefonlara bir sayfa sunar. Telefona hiçbir şey yüklenmez."
+          }
+        }
+      }
+    },
+    "The device sites are told this is. They send a page made for it." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitelere bu cihazın ne olduğu söylenir. Siteler ona göre yapılmış sayfayı gönderir."
           }
         }
       }
@@ -5021,6 +5132,16 @@
         }
       }
     },
+    "Thickens thin text and darkens faint text." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İnce yazıları kalınlaştırır, soluk yazıları koyulaştırır."
+          }
+        }
+      }
+    },
     "This Page" : {
       "localizations" : {
         "tr" : {
@@ -5037,6 +5158,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu Site"
+          }
+        }
+      }
+    },
+    "This Site can choose differently for one site." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Site, tek bir site için farklı seçim yapabilir."
           }
         }
       }
@@ -5482,6 +5613,16 @@
         }
       }
     },
+    "What the remote's arrows do on a page: step the pointer, or jump the page." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kumandanın oklarının sayfada yaptığı: imleci adım adım taşımak ya da sayfayı atlatmak."
+          }
+        }
+      }
+    },
     "What this page's userscripts offer in their menus. A command may open one tab." : {
       "localizations" : {
         "tr" : {
@@ -5508,6 +5649,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sayfa okunduğunda"
+          }
+        }
+      }
+    },
+    "When the pointer stops near a link or button, it moves onto it." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İmleç bir bağlantının ya da düğmenin yakınında durunca onun üstüne geçer."
           }
         }
       }

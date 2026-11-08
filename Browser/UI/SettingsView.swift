@@ -128,32 +128,31 @@ struct SettingsView: View {
                         "Minimum Font Size", selection: $settings.minimumFontSize,
                         choices: ReadingChoices.minimumFontSizes(fallback: nil).compactMap { name, value in
                             value.map { (name, $0) }
-                        }
+                        }, about: About.minimumFontSize
                     )
                     .accessibilityIdentifier("settings.minimumFontSize")
                     ChoiceRow(
                         "Text Size", selection: $settings.textSize,
                         choices: ReadingChoices.textSizes(fallback: nil).compactMap { name, value in
                             value.map { (name, $0) }
-                        }
+                        }, about: About.textSize
                     )
                     .accessibilityIdentifier("settings.textSize")
-                    Toggle("Bolder Text", isOn: $settings.boldText)
+                    SettingToggle("Bolder Text", isOn: $settings.boldText, about: About.boldText)
                         .accessibilityIdentifier("settings.boldText")
-                    Toggle("Hide Sticky Bars", isOn: $settings.hideStickyBars)
+                    SettingToggle("Hide Sticky Bars", isOn: $settings.hideStickyBars, about: About.hideStickyBars)
                         .accessibilityIdentifier("settings.hideStickyBars")
                 } header: {
                     Text("Reading")
                 } footer: {
-                    Text(
-                        "Text Size makes a page's text larger and keeps its layout. Bolder Text thickens thin text and darkens faint text. Hide Sticky Bars lets headers scroll away and hides bars along the bottom; dialogs and players stay. This Site can choose differently for one site."
-                    )
+                    Text("This Site can choose differently for one site.")
                 }
 
                 Section("Browsing") {
                     ChoiceRow(
                         "Request Websites As", selection: $settings.userAgentMode,
-                        choices: UserAgentMode.allCases.map { ($0.localizedName, $0) }
+                        choices: UserAgentMode.allCases.map { ($0.localizedName, $0) },
+                        about: "The device sites are told this is. They send a page made for it."
                     )
                     .accessibilityIdentifier("settings.userAgent")
                     NavigationLink {
@@ -199,7 +198,8 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.onLaunch")
                     ChoiceRow(
                         "Page Margins", selection: $settings.pageMargins,
-                        choices: PageMargins.allCases.map { ($0.localizedName, $0) }
+                        choices: PageMargins.allCases.map { ($0.localizedName, $0) },
+                        about: "Safe Area keeps pages clear of the edges a TV may cut off."
                     )
                     .accessibilityIdentifier("settings.pageMargins")
                     ChoiceRow(
@@ -207,7 +207,10 @@ struct SettingsView: View {
                         choices: zooms.map { (String(localized: "\(Int(($0 * 100).rounded()))%"), $0) }
                     )
                     .accessibilityIdentifier("settings.defaultZoom")
-                    Toggle("Fit Narrow Pages to Width", isOn: $settings.fitNarrowPages)
+                    SettingToggle(
+                        "Fit Narrow Pages to Width", isOn: $settings.fitNarrowPages,
+                        about: "A page narrower than the screen is zoomed until it fills it."
+                    )
                         .accessibilityIdentifier("settings.fitNarrowPages")
                     NavigationLink {
                         WebsiteSettingsView()
@@ -228,21 +231,28 @@ struct SettingsView: View {
                         .accessibilityIdentifier("settings.scrollSpeed")
                     ChoiceRow(
                         "Arrow Buttons", selection: $settings.arrowButtons,
-                        choices: ArrowButtons.allCases.map { ($0.localizedName, $0) }
+                        choices: ArrowButtons.allCases.map { ($0.localizedName, $0) },
+                        about: "What the remote's arrows do on a page: step the pointer, or jump the page."
                     )
                     .accessibilityIdentifier("settings.arrowButtons")
                     ChoiceRow(
                         "Touch Surface", selection: $settings.touchSurface,
-                        choices: TouchSurface.allCases.map { ($0.localizedName, $0) }
+                        choices: TouchSurface.allCases.map { ($0.localizedName, $0) },
+                        about: "Clicks Only keeps the pointer still when your thumb brushes the surface; the arrows move it."
                     )
                     .accessibilityIdentifier("settings.touchSurface")
-                    Toggle("Scroll at Screen Edges", isOn: $settings.edgeScrolling)
+                    SettingToggle(
+                        "Scroll at Screen Edges", isOn: $settings.edgeScrolling,
+                        about: "Push the pointer to an edge to scroll that way")
                         .accessibilityIdentifier("settings.edgeScrolling")
-                    Toggle("Snap to Links", isOn: $settings.snapToLinks)
+                    SettingToggle(
+                        "Snap to Links", isOn: $settings.snapToLinks,
+                        about: "When the pointer stops near a link or button, it moves onto it.")
                         .accessibilityIdentifier("settings.snapToLinks")
                     ChoiceRow(
                         "Switch Modes With", selection: $settings.modeSwitch,
-                        choices: ModeSwitch.allCases.map { ($0.localizedName, $0) }
+                        choices: ModeSwitch.allCases.map { ($0.localizedName, $0) },
+                        about: "How you switch between Cursor, Scroll and Drag mode."
                     )
                     .accessibilityIdentifier("settings.modeSwitch")
                     Button("Remote Controls Guide", action: onShowControls)
@@ -273,16 +283,26 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Button("Clear Cookies & Website Data") {
+                    Button {
                         Task {
                             await DataCleaner.clearWebsiteData()
                             onClearData()
                             status = String(localized: "Website data cleared.")
                         }
+                    } label: {
+                        RowTitle(
+                            title: "Clear Cookies & Website Data",
+                            about: "Signs you out of every site and removes what sites stored.")
                     }
+                    .aboutHint("Signs you out of every site and removes what sites stored.")
                     .accessibilityIdentifier("settings.clearWebsiteData")
-                    Button("Clear Cache") { confirmClearCache = true }
-                        .accessibilityIdentifier("settings.clearCache")
+                    Button {
+                        confirmClearCache = true
+                    } label: {
+                        RowTitle(title: "Clear Cache", about: "Removes cached pages and files. You stay signed in.")
+                    }
+                    .aboutHint("Removes cached pages and files. You stay signed in.")
+                    .accessibilityIdentifier("settings.clearCache")
                     Button("Clear History") {
                         onClearHistory()
                         status = String(localized: "History cleared.")
@@ -296,7 +316,9 @@ struct SettingsView: View {
                         Toggle("Global Privacy Control", isOn: $settings.globalPrivacyControl)
                             .accessibilityIdentifier("settings.globalPrivacyControl")
                     }
-                    Toggle("Block All Cookies", isOn: $settings.blockAllCookies)
+                    SettingToggle(
+                        "Block All Cookies", isOn: $settings.blockAllCookies,
+                        about: "No site can set a cookie, so sign-ins stop working.")
                         .disabled(!WebKitRuntime.canBlockCookies)
                         .accessibilityIdentifier("settings.blockAllCookies")
                     Button("Reset Everything", role: .destructive) { confirmClearAll = true }
@@ -411,15 +433,18 @@ struct ChoiceRow<Value: Hashable>: View {
     let choices: [(String, Value)]
     /// A colour dot for each choice (the accent colour row).
     var color: ((Value) -> Color)?
+    /// The row's "about this setting" line (`RowTitle`).
+    var about: LocalizedStringKey?
 
     init(
         _ title: LocalizedStringKey, selection: Binding<Value>, choices: [(String, Value)],
-        color: ((Value) -> Color)? = nil
+        color: ((Value) -> Color)? = nil, about: LocalizedStringKey? = nil
     ) {
         self.title = title
         self._selection = selection
         self.choices = choices
         self.color = color
+        self.about = about
     }
 
     @FocusState private var isFocused: Bool
@@ -433,8 +458,9 @@ struct ChoiceRow<Value: Hashable>: View {
             ChoiceList(title: title, selection: $selection, choices: choices, color: color)
         } label: {
             ChoiceRowLabel(
-                title: title, value: currentName, dot: color.map { $0(selection) })
+                title: title, about: about, value: currentName, dot: color.map { $0(selection) })
         }
+        .aboutHint(about)
         // Left and Right change the value in place (`ChoiceStep`); select still opens the list.
         // The Form takes the move command, so the focused row hands it its stepper.
         .focused($isFocused)
@@ -477,19 +503,77 @@ final class ChoiceStepper {
 /// that Left and Right change it.
 private struct ChoiceRowLabel: View {
     let title: LocalizedStringKey
+    let about: LocalizedStringKey?
     let value: String
     let dot: Color?
     @Environment(\.isFocused) private var isFocused
 
     var body: some View {
         HStack(spacing: 14) {
-            Text(title)
+            RowTitle(title: title, about: about)
             Spacer()
             if let dot { ColorDot(color: dot) }
             Text(isFocused ? "‹ \(value) ›" : value).foregroundStyle(.secondary)
                 .accessibilityLabel(value)
         }
     }
+}
+
+/// A row's title and, while the row has focus, its "about this setting" line under it: one
+/// short sentence for a row whose name does not say enough (Nebula shows the same in an "ABOUT
+/// THIS SETTING" card beside its menu; research note 2026-11-07, item 4). VoiceOver reads the
+/// line as the row's hint (`aboutHint`), so the visible copy is hidden from it.
+struct RowTitle: View {
+    let title: LocalizedStringKey
+    var about: LocalizedStringKey?
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+            if isFocused, let about {
+                Text(about)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+/// A switch row with an "about this setting" line.
+struct SettingToggle: View {
+    let title: LocalizedStringKey
+    @Binding var isOn: Bool
+    var about: LocalizedStringKey?
+
+    init(_ title: LocalizedStringKey, isOn: Binding<Bool>, about: LocalizedStringKey? = nil) {
+        self.title = title
+        self._isOn = isOn
+        self.about = about
+    }
+
+    var body: some View {
+        Toggle(isOn: $isOn) { RowTitle(title: title, about: about) }
+            .aboutHint(about)
+    }
+}
+
+extension View {
+    /// A row's "about this setting" line, as VoiceOver's hint.
+    func aboutHint(_ about: LocalizedStringKey?) -> some View {
+        accessibilityHint(about.map { Text($0) } ?? Text(verbatim: ""))
+    }
+}
+
+/// The "about this setting" lines that Settings and This Site share.
+enum About {
+    static let minimumFontSize: LocalizedStringKey = "Text drawn smaller than this grows to it."
+    static let textSize: LocalizedStringKey = "Makes text larger or smaller and keeps the page's layout."
+    static let boldText: LocalizedStringKey = "Thickens thin text and darkens faint text."
+    static let hideStickyBars: LocalizedStringKey =
+        "Headers scroll away and bars along the bottom hide. Dialogs and players stay."
 }
 
 private struct ChoiceList<Value: Hashable>: View {
