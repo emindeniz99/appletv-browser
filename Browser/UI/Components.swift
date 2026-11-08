@@ -191,20 +191,27 @@ struct ChromeButton: View {
     /// A switch's state; nil for a plain button.
     var isOn: Bool? = nil
     var isEnabled = true
+    /// The name VoiceOver and the UI tests read, where the title shows a state (THIS SITE's
+    /// Request As); nil reads the title.
+    var label: LocalizedStringKey? = nil
+    /// The value read instead of On or Off, for a choice of more than two.
+    var value: String? = nil
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) { label }
+        Button(action: action) { buttonLabel }
             .buttonStyle(.glassProminent)
             .tint(isOn == true ? Theme.accent : .clear)
             .buttonBorderShape(.roundedRectangle(radius: 24))
             .disabled(!isEnabled)
-            .accessibilityLabel(title)
-            .accessibilityValue(isOn.map { $0 ? Text("On") : Text("Off") } ?? Text(verbatim: ""))
+            .accessibilityLabel(label ?? title)
+            .accessibilityValue(
+                value.map { Text(verbatim: $0) } ?? isOn.map { $0 ? Text("On") : Text("Off") } ?? Text(verbatim: "")
+            )
             .accessibilityAddTraits(isOn == true ? .isSelected : [])
     }
 
-    private var label: some View {
+    private var buttonLabel: some View {
         ChromeButtonLabel(
             title: Text(title), systemImage: systemImage, tint: tint, isOn: isOn == true, isEnabled: isEnabled)
     }

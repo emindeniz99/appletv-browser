@@ -1528,7 +1528,8 @@ final class BrowserViewController: UIViewController {
             isPrivate: tab.isPrivate,
             isDarkPages: settings.isDarkPages(for: tab.url, isPrivate: tab.isPrivate),
             siteColor: tab.isPrivate ? nil : tab.siteColor,
-            recentTabs: recentMenuTabs()
+            recentTabs: recentMenuTabs(),
+            site: siteSwitchState(for: tab)
         )
     }
 
@@ -1873,10 +1874,51 @@ final class BrowserViewController: UIViewController {
             if let target = tabManager.tabs.first(where: { $0.id == id }) { tabManager.select(target) }
         case .phoneRemote:
             PhoneRemote.shared.present(from: self)
-        case .siteRequestAs, .sitePopups, .siteAutoplay, .siteJavaScript, .tabHistory:
-            // The menu does not offer these yet.
+        case .siteRequestAs, .sitePopups, .siteAutoplay, .siteJavaScript:
+            stepSiteSwitch(action, in: tab)
+        case .tabHistory:
+            // Not built yet.
             break
         }
+    }
+
+    /// THIS SITE in the menu: steps one of the site's choices, through This Site's model, so a
+    /// private tab's change stays in private tabs, in memory (`SiteSettingsModel`). A change that
+    /// only shows after a reload (the agent, JavaScript) reloads the page when the menu closes.
+    private func stepSiteSwitch(_ action: BrowserAction, in tab: BrowserTab) {
+        guard var model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate) else { return }
+        let reloads: Bool
+        switch action {
+        case .siteRequestAs:
+            let fallback = model.inherited.userAgent(settings: settings.userAgentMode, for: tab.url)
+            reloads = model.set(
+                \.requestAs, to: SiteSwitches.next(requestAs: model.preferences.requestAs, fallback: fallback))
+        case .sitePopups:
+            model.set(\.popups, to: SiteSwitches.next(popups: model.preferences.popups))
+            reloads = false
+        case .siteAutoplay:
+            model.set(\.autoplay, to: SiteSwitches.toggled(autoplay: model.preferences.autoplay))
+            reloads = false
+        case .siteJavaScript:
+            guard model.canTurnOffJavaScript else { return }
+            reloads = model.set(\.javaScript, to: SiteSwitches.toggled(javaScript: model.preferences.javaScript))
+        default:
+            return
+        }
+        if reloads { reloadForSiteChange(tab) }
+    }
+
+    /// THIS SITE's switches as they stand for `tab`'s site; nil without a site.
+    private func siteSwitchState(for tab: BrowserTab) -> SiteSwitchState? {
+        guard !tab.isStartPage, let model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate) else {
+            return nil
+        }
+        let resolved = settings.sitePreferences(for: tab.url, isPrivate: tab.isPrivate)
+        return SiteSwitchState(
+            requestAs: resolved.userAgent(settings: settings.userAgentMode, for: tab.url),
+            requestAsIsOwn: model.preferences.requestAs != nil, popups: resolved.popups,
+            allowsAutoplay: resolved.allowsAutoplay, allowsJavaScript: resolved.allowsJavaScript,
+            canTurnOffJavaScript: model.canTurnOffJavaScript)
     }
 
     /// Dark in the menu: remembered for the page's site (This Site > Dark Pages; in a private tab

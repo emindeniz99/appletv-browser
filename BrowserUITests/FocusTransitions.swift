@@ -402,6 +402,10 @@ nonisolated final class FocusTransitions: XCTestCase {
     func testMenuRowsUpAndDown() {
         let app = launch(page: "/find")
         openMenu(app)
+        let library: Set<String> = [
+            "menu.toggleBookmark", "menu.bookmarks", "menu.history", "menu.tabHistory", "menu.newPrivateTab",
+            "menu.showQRCode", "menu.phoneRemote", "menu.settings", "menu.controls",
+        ]
         let rows: [(String, Set<String>)] = [
             (
                 "TABS",
@@ -417,22 +421,26 @@ nonisolated final class FocusTransitions: XCTestCase {
             (
                 "PAGE",
                 [
-                    "menu.find", "menu.reader", "menu.toggleDarkPages", "menu.toggleMobile",
-                    "menu.toggleSiteBlocking", "menu.zoomOut", "menu.zoomReset", "menu.zoomIn",
+                    "menu.find", "menu.reader", "menu.toggleMobile", "menu.zoomOut", "menu.zoomReset", "menu.zoomIn",
                 ]
             ),
+            // LIBRARY wraps onto two rows; Down reaches each.
+            ("LIBRARY, first row", library),
+            ("LIBRARY, second row", library),
             (
-                "LIBRARY",
+                "THIS SITE",
                 [
-                    "menu.toggleBookmark", "menu.bookmarks", "menu.history", "menu.newPrivateTab", "menu.showQRCode",
-                    "menu.phoneRemote", "menu.settings", "menu.controls",
+                    "menu.toggleSiteBlocking", "menu.toggleDarkPages", "menu.siteRequestAs", "menu.sitePopups",
+                    "menu.siteAutoplay", "menu.siteJavaScript", "menu.siteMore",
                 ]
             ),
         ]
+        var trail: [String] = []
         for (name, members) in rows {
             XCUIRemote.shared.press(.down)
-            expectFocus(app, onAnyOf: members, "the \(name) row after Down")
+            trail.append(expectFocus(app, onAnyOf: members, "the \(name) row after Down"))
         }
+        XCTAssertNotEqual(trail[3], trail[4], "Down did not move from LIBRARY's first row to its second")
         for (name, members) in rows.reversed().dropFirst() {
             XCUIRemote.shared.press(.up)
             expectFocus(app, onAnyOf: members, "the \(name) row after Up")
@@ -482,9 +490,11 @@ nonisolated final class FocusTransitions: XCTestCase {
         openMenu(app)
     }
 
-    /// Every menu row has at most eight buttons and every button lies inside the screen. A ninth
-    /// button in the PAGE row once pushed the row past both edges, and only the owner's TV showed it.
-    /// A web page has Pause Blocking enabled; the start page has none, where it is dimmed, not gone.
+    /// Every menu row has at most eight buttons, and every button lies inside the screen once the
+    /// menu has scrolled to its row. A ninth button in the PAGE row once pushed the row past both
+    /// edges, and only the owner's TV showed it. The menu scrolls since 2026-11-08, so each row is
+    /// checked after focus has moved to it. THIS SITE's buttons are dimmed on the start page, not
+    /// gone.
     @MainActor
     func testMenuRowsFitTheScreen() {
         for page in ["/find", nil] as [String?] {
@@ -497,40 +507,45 @@ nonisolated final class FocusTransitions: XCTestCase {
             for button in app.buttons.allElementsBoundByIndex {
                 let id = button.identifier
                 guard id.hasPrefix("menu."), !header.contains(id) else { continue }
-                let frame = button.frame
-                XCTAssertTrue(
-                    screen.contains(frame), "\(id) on \(name) is cut off: \(frame) is not inside \(screen)")
-                rows[Int(frame.midY / 40), default: []].append(id)
+                rows[Int(button.frame.midY / 40), default: []].append(id)
             }
-            XCTAssertEqual(rows.count, 4, "\(name): expected the TABS, GO, PAGE and LIBRARY rows, got \(rows)")
-            for (_, ids) in rows {
+            XCTAssertEqual(
+                rows.count, 6, "\(name): expected TABS, GO, PAGE, two LIBRARY rows and THIS SITE, got \(rows)")
+            for (_, ids) in rows.sorted(by: { $0.key < $1.key }) {
                 XCTAssertLessThanOrEqual(ids.count, 8, "\(name): a menu row has more than eight buttons: \(ids)")
+                // Down until focus is in this row: the menu scrolls it into view.
+                let members = Set(ids)
+                let inRow = NSPredicate(format: "hasFocus == true AND identifier IN %@", members)
+                XCTAssertTrue(pressDown(app, until: inRow, presses: 8), "\(name): focus did not reach \(ids)")
+                Thread.sleep(forTimeInterval: 0.6)
+                for id in ids {
+                    let frame = app.buttons[id].frame
+                    XCTAssertTrue(
+                        screen.contains(frame), "\(id) on \(name) is cut off: \(frame) is not inside \(screen)")
+                }
             }
-            XCTAssertTrue(
-                app.buttons["menu.toggleSiteBlocking"].exists,
-                "Pause Blocking left the PAGE row on \(name); buttons are dimmed, never removed")
-            if page == nil {
-                XCTAssertFalse(
-                    app.buttons["menu.toggleSiteBlocking"].isEnabled, "Pause Blocking is not dimmed on \(name)")
+            for id in ["menu.toggleSiteBlocking", "menu.siteRequestAs", "menu.siteJavaScript", "menu.siteMore"] {
+                XCTAssertTrue(
+                    app.buttons[id].exists, "\(id) left the menu on \(name); buttons are dimmed, never removed")
+                if page == nil { XCTAssertFalse(app.buttons[id].isEnabled, "\(id) is not dimmed on \(name)") }
             }
         }
     }
 
-    /// Pause Blocking in the PAGE row turns blocking off for the site in one press, the page
-    /// reloads with focus back on it, and the button then offers Resume Blocking. The test puts
-    /// it back, since a normal tab's choice is kept for the test server's host.
+    /// Block Ads in THIS SITE turns blocking off for the site in one press, with the menu kept
+    /// open on it; the page reloads when the menu closes. The test puts it back, since a normal
+    /// tab's choice is kept for the test server's host.
     @MainActor
     func testPauseBlockingFromMenu() {
         let app = launch(page: "/find")
         openMenu(app)
         let blocking = app.buttons["menu.toggleSiteBlocking"]
-        XCTAssertEqual(blocking.label, "Pause Blocking")
-        // The menu stays open on the button; the page reloads once it closes.
+        XCTAssertEqual(blocking.value as? String, "On")
         choose(app, "menu.toggleSiteBlocking")
-        expectFocus(app, on: "menu.toggleSiteBlocking", "Pause Blocking after pressing it")
-        XCTAssertTrue(waitForLabel(blocking, "Resume Blocking"), "the site's blocking did not turn off")
+        expectFocus(app, on: "menu.toggleSiteBlocking", "Block Ads after pressing it")
+        XCTAssertTrue(waitForValue(blocking, "Off"), "the site's blocking did not turn off")
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(waitForLabel(blocking, "Pause Blocking"), "the site's blocking did not turn on again")
+        XCTAssertTrue(waitForValue(blocking, "On"), "the site's blocking did not turn on again")
         XCUIRemote.shared.press(.menu)
         expectFocus(app, on: Self.surface, "the page after the menu")
     }
@@ -542,14 +557,40 @@ nonisolated final class FocusTransitions: XCTestCase {
         let privateApp = launch(page: "/find", arguments: ["-WBTestPrivate", "YES"])
         openMenu(privateApp)
         choose(privateApp, "menu.toggleSiteBlocking")
-        XCTAssertTrue(waitForLabel(privateApp.buttons["menu.toggleSiteBlocking"], "Resume Blocking"))
+        XCTAssertTrue(waitForValue(privateApp.buttons["menu.toggleSiteBlocking"], "Off"))
         XCUIRemote.shared.press(.menu)
         expectFocus(privateApp, on: Self.surface, "the private page after the menu")
         let app = launch(page: "/find")
         openMenu(app)
         XCTAssertEqual(
-            app.buttons["menu.toggleSiteBlocking"].label, "Pause Blocking",
+            app.buttons["menu.toggleSiteBlocking"].value as? String, "On",
             "a private tab's choice reached a normal tab or outlived the app")
+    }
+
+    /// THIS SITE's switches work in a private tab, for private tabs only (memory): JavaScript and
+    /// Pop-ups change there, and after a relaunch a normal tab on the same site has neither.
+    @MainActor
+    func testThisSiteSwitchesStayPrivate() {
+        let privateApp = launch(page: "/find", arguments: ["-WBTestPrivate", "YES"])
+        openMenu(privateApp)
+        let javaScript = privateApp.buttons["menu.siteJavaScript"]
+        let popups = privateApp.buttons["menu.sitePopups"]
+        XCTAssertEqual(javaScript.value as? String, "On")
+        choose(privateApp, "menu.siteJavaScript")
+        XCTAssertTrue(waitForValue(javaScript, "Off"), "JavaScript did not turn off in the private tab")
+        expectFocus(privateApp, on: "menu.siteJavaScript", "JavaScript after pressing it")
+        choose(privateApp, "menu.sitePopups")
+        XCTAssertTrue(waitForValue(popups, "Block"), "Pop-ups did not step to Block in the private tab")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(privateApp, on: Self.surface, "the private page after the menu")
+        let app = launch(page: "/find")
+        openMenu(app)
+        XCTAssertEqual(
+            app.buttons["menu.siteJavaScript"].value as? String, "On",
+            "a private tab's JavaScript choice reached a normal tab or outlived the app")
+        XCTAssertEqual(
+            app.buttons["menu.sitePopups"].value as? String, "Default (After a Click)",
+            "a private tab's Pop-ups choice reached a normal tab or outlived the app")
     }
 
     /// Any of This Site's choices works in a private tab the same way; the menu's Dark is the
@@ -802,10 +843,11 @@ nonisolated final class FocusTransitions: XCTestCase {
     }
 
     @MainActor
+    @discardableResult
     private func expectFocus(
         _ app: XCUIApplication, onAnyOf identifiers: Set<String>, _ what: String, timeout: TimeInterval = 5,
         file: StaticString = #filePath, line: UInt = #line
-    ) {
+    ) -> String {
         waitForFocus(app, what, timeout: timeout, file: file, line: line) { identifiers.contains($0) }
     }
 

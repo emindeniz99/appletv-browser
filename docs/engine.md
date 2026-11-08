@@ -417,10 +417,14 @@ Three things now hold focus where it can be seen:
 ### The menu
 
 Play/Pause opens the menu over the page, on the system's glass tinted dark,
-so the page stays visible. Layout (owner, 2026-11-07): no row scrolls
-sideways, no row has more than eight stops, every button has a text label,
-switches are drawn in the accent colour while on, and buttons keep their
-places: a button that does not apply is dimmed, never removed.
+so the page stays visible. Layout (owner, 2026-11-07, 2026-11-08): no
+row scrolls sideways, no row has more than eight stops, every button has
+a text label, switches are drawn in the accent colour while on, and
+buttons keep their places: a button that does not apply is dimmed, never
+removed. A section with more than eight buttons wraps onto as few rows as
+hold them, as even as they can be (`MenuRows`: nine are five and four).
+The menu scrolls up and down with focus instead (this replaced "the menu
+never scrolls", 2026-11-08); the rows never scroll sideways.
 
 Each button has a behaviour of its own (owner, 2026-11-08), set in one
 table in BrowserCore (`BrowserAction.menuBehavior`, tested):
@@ -486,17 +490,31 @@ gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
   up), so they say nothing about a thumb; it needs the owner's remote.
 - GO: Back, Forward, Reload (Stop while loading), Home, Top, Bottom, Scroll
   Mode, Clear Overlays ([Clear Overlays](#clear-overlays)).
-- PAGE: Find, Reader, Dark (remembered for the page's site, see
-  [This Site](#this-site)), Mobile (iPad or iPhone agent on, Desktop off),
-  Pause Blocking or Resume Blocking (the header's blocking switch in one
-  press; dimmed where it does not apply: blocking off in Settings or a page
-  without a site; see [Blocking on This Site](#blocking-on-this-site)), Zoom
-  Out, the zoom level (resets to 100%), Zoom In.
+- PAGE: Find, Reader, Mobile (iPad or iPhone agent on, Desktop off, for
+  every site: Settings' Request Websites As), Zoom Out, the zoom level
+  (resets to 100%), Zoom In.
+- LIBRARY, on two rows: Favorite, Bookmarks, History, Tab History
+  ([Tab History](#tab-history)), Private Tab; QR Code, Phone Remote,
+  Settings, Help (the remote's controls).
+- THIS SITE, at the bottom: the site's switches used most, in This Site's
+  own model (`SiteSettingsModel`), so in a private tab they change private
+  tabs only, in memory: Block Ads (the site's blocking, on while lit), Dark,
+  Request As (shows the agent the site gets; each press steps to the next
+  of Apple TV, iPhone, iPad, Desktop and Default, skipping the one Default
+  already gives, `SiteSwitches`), Pop-ups (Default, No Pop-ups, All
+  Pop-ups), Autoplay, JavaScript (dimmed where WebKit cannot turn it off)
+  and More…, which opens This Site. All are dimmed on a page without a
+  site. A change that needs a reload (blocking, the agent, JavaScript)
+  reloads the page when the menu closes. The zoom buttons stay in PAGE, so
+  they are not repeated here.
+  Dark and Pause Blocking left the PAGE row for this section (2026-11-08):
+  both were already the site's choice, and the same switch twice on one
+  screen, once called Pause Blocking and once Block Ads, would read as two
+  different things. Mobile stays in PAGE: it is Settings' agent for every
+  site, while Request As is this site's own; the two answer different
+  questions.
   A UI test (`testMenuRowsFitTheScreen`) holds every row to eight buttons
-  inside the screen.
-- LIBRARY: Favorite, Bookmarks, History, Private Tab, QR Code, Phone Remote,
-  Settings, Help (the remote's controls). Phone Remote says it is coming
-  until the roadmap's Phone remote step wires `BrowserAction.phoneRemote`.
+  inside the screen once the menu has scrolled to it.
 
 Every row and the header are focus sections, so Up and Down move between
 them from any button.

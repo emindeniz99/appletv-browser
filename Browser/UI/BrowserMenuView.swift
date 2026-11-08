@@ -2,11 +2,13 @@
 //  BrowserMenuView.swift
 //  Browser
 //
-//  The Play/Pause menu (owner's layout, 2026-11-07). Everything shows at once: no row scrolls
-//  sideways, no row has more than eight stops, every button has a text label, toggles show
-//  their state, and buttons keep their places whatever the page, so muscle memory holds. What
-//  depends on the page sits in a fixed context slot at the top right; a button that does not
-//  apply is dimmed, never removed.
+//  The Play/Pause menu (owner's layout, 2026-11-07; sections that wrap and THIS SITE,
+//  2026-11-08). No row scrolls sideways and no row has more than eight stops (`MenuRows`): a
+//  section with more wraps onto a second row. The menu scrolls up and down instead, with focus.
+//  Every button has a text label, switches show their state, and buttons keep their places
+//  whatever the page, so muscle memory holds. What depends on the page sits in a fixed context
+//  slot at the top right; a button that does not apply is dimmed, never removed. An adjustment
+//  keeps the menu open on itself, and the menu reopens there (`MenuBehavior`).
 //
 
 import BrowserCore
@@ -47,6 +49,20 @@ struct MenuState {
     var siteColor: SiteColor?
     /// The tabs for the thumbnails (`RecentTabs`), the current one first.
     var recentTabs: [MenuTab]
+    /// THIS SITE: the site's switches, as This Site reads them (`SiteSettingsModel`); nil on a
+    /// page with no site, where the section is dimmed.
+    var site: SiteSwitchState?
+}
+
+/// THIS SITE's buttons in the menu, as the site's choices stand.
+struct SiteSwitchState {
+    /// The agent the site gets, and whether it is its own choice.
+    var requestAs: UserAgentMode
+    var requestAsIsOwn: Bool
+    var popups: SitePopups?
+    var allowsAutoplay: Bool
+    var allowsJavaScript: Bool
+    var canTurnOffJavaScript: Bool
 }
 
 /// What the open menu shows. A button that keeps the menu open (`MenuBehavior`) changes the page
@@ -86,16 +102,22 @@ struct BrowserMenuView: View {
         ZStack(alignment: .top) {
             MenuBackdrop()
 
-            VStack(alignment: .leading, spacing: 28) {
-                header
-                addressBar
-                row("Tabs", detail: "\(state.tabCount) open") { tabsRow }
-                row("Go") { goRow }
-                row("Page") { pageRow }
-                row("Library") { libraryRow }
+            // The menu scrolls up and down with focus; the rows never scroll sideways.
+            ScrollView(.vertical) {
+                VStack(alignment: .leading, spacing: 28) {
+                    header
+                    addressBar
+                    row("Tabs", detail: "\(state.tabCount) open") { tabsRow }
+                    section("Go", goButtons)
+                    section("Page", pageButtons)
+                    section("Library", libraryButtons)
+                    section("This Site", siteButtons)
+                }
+                .padding(.horizontal, 80)
+                .padding(.top, 44)
+                .padding(.bottom, 60)
             }
-            .padding(.horizontal, 80)
-            .padding(.top, 44)
+            .scrollClipDisabled()
         }
         .onExitCommand(perform: onDismiss)
         .onPlayPauseCommand(perform: onDismiss)
@@ -286,67 +308,195 @@ struct BrowserMenuView: View {
                 Color.clear.frame(width: TabThumbnail.width, height: TabThumbnail.height)
             }
         }
-        button("New Tab", "plus.square.on.square", .newTab)
-        button("All Tabs", "square.grid.2x2", .tabs)
-        button("Close Tab", "xmark.square", .closeTab)
+        button(MenuButton("New Tab", "plus.square.on.square", .newTab))
+        button(MenuButton("All Tabs", "square.grid.2x2", .tabs))
+        button(MenuButton("Close Tab", "xmark.square", .closeTab))
     }
 
-    // Row sizes are held to eight buttons, all on screen, by `testMenuRowsFitTheScreen`
-    // (BrowserUITests/FocusTransitions.swift). Adding a ninth stop fails it.
-    @ViewBuilder private var goRow: some View {
-        button("Back", "chevron.backward", .back, isEnabled: state.canGoBack)
-        button("Forward", "chevron.forward", .forward, isEnabled: state.canGoForward)
-        if state.isLoading {
-            button("Stop", "xmark", .stop)
-        } else {
-            button("Reload", "arrow.clockwise", .reload, isEnabled: !state.isStartPage)
+    /// A section's buttons in rows of at most eight (`MenuRows`), its name beside the first row.
+    /// Each row is a focus section, so Up and Down move between rows from any button.
+    @ViewBuilder
+    private func section(_ title: LocalizedStringKey, _ buttons: [MenuButton]) -> some View {
+        let rows = MenuRows.split(buttons.count)
+        VStack(alignment: .leading, spacing: 22) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, range in
+                HStack(alignment: .center, spacing: 0) {
+                    Group {
+                        if index == 0 { SectionHeader(title: title) } else { Color.clear }
+                    }
+                    .frame(width: 170, alignment: .leading)
+                    GlassEffectContainer(spacing: 22) {
+                        HStack(spacing: 22) {
+                            ForEach(buttons[range]) { item in button(item) }
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .focusSection()
+            }
         }
-        button("Home", "house.fill", .home)
-        button("Top", "arrow.up.to.line", .scrollToTop, isEnabled: !state.isStartPage)
-        button("Bottom", "arrow.down.to.line", .scrollToBottom, isEnabled: !state.isStartPage)
-        button("Scroll Mode", "arrow.up.and.down", .toggleMode, isOn: state.mode == .scroll)
-        button("Clear Overlays", "square.3.layers.3d.down.right.slash", .clearOverlays, isEnabled: !state.isStartPage)
     }
 
-    @ViewBuilder private var pageRow: some View {
-        button("Find", "text.magnifyingglass", .find, isEnabled: !state.isStartPage)
-        button("Reader", "doc.plaintext", .reader, isOn: state.isReaderActive, isEnabled: !state.isStartPage)
-        button("Dark", "moon.fill", .toggleDarkPages, isOn: state.isDarkPages)
-        button("Mobile", "ipad", .toggleMobile, isOn: state.userAgent.isMobile)
-        // Blocking on this site in one press, the header's switch spelled out; dimmed where it
-        // does not apply (`siteBlocking` is nil), never removed.
-        // One button whose title changes, so focus stays on it when the menu stays open.
-        button(
-            state.siteBlocking == false ? "Resume Blocking" : "Pause Blocking",
-            state.siteBlocking == false ? "shield.fill" : "shield.slash", .toggleSiteBlocking,
-            isEnabled: state.siteBlocking != nil)
-        button("Zoom Out", "minus.magnifyingglass", .zoomOut)
-        button("\(Int((state.zoom * 100).rounded()))%", "textformat.size", .zoomReset)
-        button("Zoom In", "plus.magnifyingglass", .zoomIn)
+    // Row sizes are held to eight buttons, all on screen after scrolling, by
+    // `testMenuRowsFitTheScreen` (BrowserUITests/FocusTransitions.swift).
+    private var goButtons: [MenuButton] {
+        [
+            MenuButton("Back", "chevron.backward", .back, isEnabled: state.canGoBack),
+            MenuButton("Forward", "chevron.forward", .forward, isEnabled: state.canGoForward),
+            state.isLoading
+                ? MenuButton("Stop", "xmark", .stop)
+                : MenuButton("Reload", "arrow.clockwise", .reload, isEnabled: !state.isStartPage),
+            MenuButton("Home", "house.fill", .home),
+            MenuButton("Top", "arrow.up.to.line", .scrollToTop, isEnabled: !state.isStartPage),
+            MenuButton("Bottom", "arrow.down.to.line", .scrollToBottom, isEnabled: !state.isStartPage),
+            MenuButton("Scroll Mode", "arrow.up.and.down", .toggleMode, isOn: state.mode == .scroll),
+            MenuButton(
+                "Clear Overlays", "square.3.layers.3d.down.right.slash", .clearOverlays,
+                isEnabled: !state.isStartPage),
+        ]
     }
 
-    @ViewBuilder private var libraryRow: some View {
-        button(
-            "Favorite", state.isBookmarked ? "star.fill" : "star", .toggleBookmark, tint: .yellow,
-            isOn: state.isBookmarked, isEnabled: state.url != nil)
-        button("Bookmarks", "book.fill", .bookmarks)
-        button("History", "clock.fill", .history)
-        button("Private Tab", "eye.slash.fill", .newPrivateTab, tint: .purple)
-        button("QR Code", "qrcode", .showQRCode, isEnabled: PageQRCode.payload(for: state.url) != nil)
-        button("Phone Remote", "iphone", .phoneRemote)
-        button("Settings", "gearshape.fill", .settings)
-        button("Help", "questionmark.circle", .controls)
+    /// Dark and the site's blocking moved to THIS SITE (2026-11-08): both were per-site choices
+    /// already, and two buttons for one choice on one screen read as two different things.
+    private var pageButtons: [MenuButton] {
+        [
+            MenuButton("Find", "text.magnifyingglass", .find, isEnabled: !state.isStartPage),
+            MenuButton(
+                "Reader", "doc.plaintext", .reader, isOn: state.isReaderActive, isEnabled: !state.isStartPage),
+            MenuButton("Mobile", "ipad", .toggleMobile, isOn: state.userAgent.isMobile),
+            MenuButton("Zoom Out", "minus.magnifyingglass", .zoomOut),
+            MenuButton(
+                LocalizedStringKey(String(localized: "\(Int((state.zoom * 100).rounded()))%")), "textformat.size",
+                .zoomReset),
+            MenuButton("Zoom In", "plus.magnifyingglass", .zoomIn),
+        ]
     }
 
-    private func button(
+    private var libraryButtons: [MenuButton] {
+        [
+            MenuButton(
+                "Favorite", state.isBookmarked ? "star.fill" : "star", .toggleBookmark, tint: .yellow,
+                isOn: state.isBookmarked, isEnabled: state.url != nil),
+            MenuButton("Bookmarks", "book.fill", .bookmarks),
+            MenuButton("History", "clock.fill", .history),
+            MenuButton(
+                "Tab History", "point.3.connected.trianglepath.dotted", .tabHistory, isEnabled: state.url != nil),
+            MenuButton("Private Tab", "eye.slash.fill", .newPrivateTab, tint: .purple),
+            MenuButton("QR Code", "qrcode", .showQRCode, isEnabled: PageQRCode.payload(for: state.url) != nil),
+            MenuButton("Phone Remote", "iphone", .phoneRemote),
+            MenuButton("Settings", "gearshape.fill", .settings),
+            MenuButton("Help", "questionmark.circle", .controls),
+        ]
+    }
+
+    /// The site's switches most used, in This Site's model: they work in a private tab too, for
+    /// private tabs only. Dimmed, never removed, on a page with no site.
+    private var siteButtons: [MenuButton] {
+        let site = state.site
+        let hasSite = site != nil && !state.isStartPage
+        return [
+            MenuButton(
+                "Block Ads", "shield.lefthalf.filled", .toggleSiteBlocking, isOn: state.siteBlocking == true,
+                isEnabled: state.siteBlocking != nil),
+            MenuButton("Dark", "moon.fill", .toggleDarkPages, isOn: state.isDarkPages),
+            MenuButton(
+                LocalizedStringKey(site.map { Self.agentName($0.requestAs) } ?? String(localized: "Request As")),
+                site.map { Self.agentSymbol($0.requestAs) } ?? "appletv", .siteRequestAs,
+                isOn: site?.requestAsIsOwn == true, isEnabled: hasSite,
+                label: "Request As",
+                value: site.map { $0.requestAsIsOwn ? Self.agentName($0.requestAs) : String(localized: "Default") }),
+            MenuButton(
+                LocalizedStringKey(Self.popupsTitle(site?.popups)), "macwindow.on.rectangle", .sitePopups,
+                isOn: site?.popups != nil, isEnabled: hasSite, label: "Pop-ups",
+                value: Self.popupsValue(site?.popups)),
+            MenuButton(
+                "Autoplay", "play.square.stack", .siteAutoplay, isOn: site?.allowsAutoplay ?? true,
+                isEnabled: hasSite),
+            MenuButton(
+                "JavaScript", "curlybraces", .siteJavaScript, isOn: site?.allowsJavaScript ?? true,
+                isEnabled: hasSite && site?.canTurnOffJavaScript == true),
+            MenuButton(
+                "More…", "slider.horizontal.3", .siteSettings, isEnabled: hasSite, identifier: "menu.siteMore"),
+        ]
+    }
+
+    private static func agentName(_ mode: UserAgentMode) -> String {
+        switch mode {
+        case .appleTV: String(localized: "Apple TV", comment: "Request As choice")
+        case .iPhone: "iPhone"
+        case .iPad: "iPad"
+        case .desktop: String(localized: "Desktop", comment: "Request As choice")
+        }
+    }
+
+    private static func agentSymbol(_ mode: UserAgentMode) -> String {
+        switch mode {
+        case .appleTV: "appletv"
+        case .iPhone: "iphone"
+        case .iPad: "ipad"
+        case .desktop: "desktopcomputer"
+        }
+    }
+
+    private static func popupsTitle(_ popups: SitePopups?) -> String {
+        switch popups {
+        case nil: String(localized: "Pop-ups")
+        case .block: String(localized: "No Pop-ups")
+        case .allow: String(localized: "All Pop-ups")
+        }
+    }
+
+    private static func popupsValue(_ popups: SitePopups?) -> String {
+        switch popups {
+        case nil: String(localized: "Default (After a Click)")
+        case .block: String(localized: "Block")
+        case .allow: String(localized: "Allow")
+        }
+    }
+
+    private func button(_ item: MenuButton) -> some View {
+        ChromeButton(
+            title: item.title, systemImage: item.systemImage, tint: item.tint, isOn: item.isOn,
+            isEnabled: item.isEnabled, label: item.label, value: item.value
+        ) {
+            onAction(item.action)
+        }
+        .focused($focus, equals: .action(item.action))
+        .accessibilityIdentifier(item.identifier ?? "menu.\(item.action.identifier)")
+    }
+
+}
+
+/// One button of a menu section.
+struct MenuButton: Identifiable {
+    let title: LocalizedStringKey
+    let systemImage: String
+    let action: BrowserAction
+    var tint: Color = .white
+    var isOn: Bool? = nil
+    var isEnabled = true
+    /// What VoiceOver and the UI tests read as the name, where the title shows a state.
+    var label: LocalizedStringKey? = nil
+    var value: String? = nil
+    /// For a second button with the same action (THIS SITE's More…).
+    var identifier: String? = nil
+
+    var id: String { identifier ?? action.identifier }
+
+    init(
         _ title: LocalizedStringKey, _ systemImage: String, _ action: BrowserAction, tint: Color = .white,
-        isOn: Bool? = nil, isEnabled: Bool = true
-    ) -> some View {
-        ChromeButton(title: title, systemImage: systemImage, tint: tint, isOn: isOn, isEnabled: isEnabled) {
-            onAction(action)
-        }
-        .focused($focus, equals: .action(action))
-        .accessibilityIdentifier("menu.\(action.identifier)")
+        isOn: Bool? = nil, isEnabled: Bool = true, label: LocalizedStringKey? = nil, value: String? = nil,
+        identifier: String? = nil
+    ) {
+        self.title = title
+        self.systemImage = systemImage
+        self.action = action
+        self.tint = tint
+        self.isOn = isOn
+        self.isEnabled = isEnabled
+        self.label = label
+        self.value = value
+        self.identifier = identifier
     }
 }
 
