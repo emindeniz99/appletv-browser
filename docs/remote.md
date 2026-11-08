@@ -476,9 +476,17 @@ three directions of the
   asks for text and Media while something plays, and a new prompt
   switches to Type.
 - **Pointer:** the trackpad (one finger moves, a tap clicks, a second tap
-  within 300 ms double-clicks, two fingers scroll; no scroll strip), or
-  the TV's screen list while a screen without the pointer is up, above
-  A's round Back, Menu, Home and Select.
+  within 300 ms double-clicks, two fingers scroll), with directions A and
+  B's scroll strip on its right edge for one-handed use (owner,
+  2026-11-08): one finger dragged along it scrolls the page. The strip is
+  44 points wide and the whole height; a drag that starts on it never
+  moves the pointer (its events stop there, and the pad counts only the
+  fingers that started on the pad itself), and `e2e-secure.mts` checks
+  that. While the TV shows a screen without the pointer, the screen list
+  takes the trackpad's place (title, the line under it, value; the TV's
+  focus as a tint, a selected choice as a check, destructive buttons last
+  and in red, dimmed rows with a dashed edge). Under both, A's round
+  Back, Menu, Home and Select.
 - **Scroll:** a one-finger scroll surface, Page Up and Page Down (one
   scroll command of 500 points each, the most one carries; the protocol
   has no page step), and Zoom Out, the zoom level, Zoom In and Fit to
@@ -724,13 +732,22 @@ controls instead of the trackpad, and a tap presses one (option A, owner,
 2026-11-07). The TV reads the screen the way agent access does
 (`AgentInspector.capture`) and sends `screen`: an `id` and sections, each
 with the header above it (`SectionHeader` carries the header trait) and
-controls with a label, a value, a kind (`button`, `toggle`, `field`,
-`link`, `adjustable`) and flags for focus, dimmed and selected. Rows read
+controls with a label, a value, a hint (`h`: the line under a row's
+title, its `accessibilityHint`, so the phone shows title and description
+apart), a kind (`button`, `toggle`, `field`, `link`, `adjustable`) and
+flags for focus, dimmed, selected and destructive (`x`). Rows read
 top to bottom, each left to right; a header beside a row of taller
 controls (the menu's TABS) leads that row. A tap sends `ctl` with the list's
 `id` and the control's place; a list the TV has replaced since answers
 `screen-changed` and presses nothing. The press is `accessibilityActivate()`
 on the element, as for agent access; focus does not move.
+
+A control that deletes something or turns the remote off carries `x:
+true`. SwiftUI's `role: .destructive` reaches no accessibility property,
+so the app marks these itself: their accessibility identifier ends with
+`.destructive` (`AgentSnapshot.destructiveSuffix`), next to the `tvOnly.`
+prefix. A page cannot set an identifier. Give every new button that
+deletes data the suffix.
 
 The TV pushes the list; the phone never asks. It reads the screen again
 when focus moves (`UIFocusSystem.didUpdateNotification`), when a remote
@@ -747,12 +764,12 @@ What a paired phone may see of a screen is decided in `RemoteScreen.listing`
 and tested there:
 
 - only what a press can act on, and headers;
-- never a field's value: a field is listed by its label, or as "Text
-  field";
+- never a field's value or hint: a field is listed by its label, or as
+  "Text field";
 - never a private tab's title, address, host or site, on any screen, nor
   those of any page in its history (Tab History's rows are the browser's
   own controls, so they would otherwise be listed over a private tab): an
-  element whose label or value contains one is left out (the tab grid and
+  element whose label, value or hint contains one is left out (the tab grid and
   the menu's thumbnails show private tabs while a normal tab is on screen);
   a title of one or two characters hides only a label that is exactly it;
 - while a private tab is on screen, only the browser's own controls: those

@@ -1364,10 +1364,13 @@ question stays; the launch's `-WBPhoneRemoteAutoApprove allow,deny`
 answers Allow (the page pairs), the same code typed again is used, and
 Deny on the next one refuses with "The TV did not allow this phone." A
 second connection, the scripts' WebSocket client as the test phone,
-watches the TV's state to see each press land. 33 checks; on 2026-11-08
-they passed in the simulator, the last time with the React panel (which
-asks once for a name after pairing, and puts Add to Home Screen's
-address in a sheet behind its chip).
+watches the TV's state to see each press land. With a page open on the
+TV, a drag on the trackpad's scroll strip must send scrolls and no pointer
+move, and the same drag on the pad a move (the page's `tvRemote.send` is
+wrapped to count them). 35 checks; on 2026-11-08 they passed in the
+simulator with the React panel (which asks once for a name after
+pairing, and puts Add to Home Screen's address in a sheet behind its
+chip).
 
 Two things the tester does that a phone does not need: it tells the page
 it is visible (a window nobody sees is hidden, and the loader does not
