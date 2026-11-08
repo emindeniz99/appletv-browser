@@ -8,8 +8,9 @@
 //  deletes the last digit and Menu cancels. The fourth digit checks at once. The digits are
 //  never shown, logged or read aloud: VoiceOver hears "2 of 4 digits entered".
 //
-//  The entry state is `PinPadModel`, so the phone remote (a later step) can drive the same pad
-//  digit by digit through `PinPadModel.active` while it is on screen.
+//  The entry state is `PinPadModel`, so the phone remote drives the same pad digit by digit
+//  through `PinPadModel.active` while it is on screen, and hears of each change through
+//  `PinPadModel.onChange` (the digit count, never the digits).
 //
 
 import BrowserCore
@@ -46,7 +47,12 @@ final class PinPadModel {
     }
 
     /// The pad on screen, if any: what the phone remote shows and drives.
-    static weak var active: PinPadModel?
+    static weak var active: PinPadModel? {
+        didSet { onChange?() }
+    }
+    /// Called when a pad appears or goes, and after each key: the phone remote then sends its
+    /// state again (`PhoneRemote`).
+    static var onChange: (() -> Void)?
 
     let profileID: String
     var profileName: String
@@ -88,12 +94,14 @@ final class PinPadModel {
         digits.append(UInt8(digit))
         digitCount = digits.count
         if digits.count == PINVerifier.length { submit() }
+        Self.onChange?()
     }
 
     func deleteLast() {
         guard !isFinished, !digits.isEmpty else { return }
         digits.removeLast()
         digitCount = digits.count
+        Self.onChange?()
     }
 
     func cancel() { finish(false) }
@@ -144,7 +152,7 @@ final class PinPadModel {
         digits.removeAll()
         newPIN = nil
         digitCount = 0
-        if Self.active === self { Self.active = nil }
+        if Self.active === self { Self.active = nil } else { Self.onChange?() }
         let onFinish = onFinish
         self.onFinish = nil
         onFinish?(done)
