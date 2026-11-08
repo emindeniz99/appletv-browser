@@ -20,7 +20,7 @@ import FilterEngine
 import Foundation
 
 public final class AdvancedRulesEngine: @unchecked Sendable {
-    /// SHA-256 of the rules text it was built from.
+    /// The name it was made under: the SHA-256 of its rules text, or the key given to `make`.
     public let digest: String
     /// The rules it holds.
     public let ruleCount: Int
@@ -46,9 +46,14 @@ public final class AdvancedRulesEngine: @unchecked Sendable {
     /// The engine for `rules` (one per line, as the converter writes them): loaded from `folder`
     /// when an earlier build of the same rules left files there that still match their checksums,
     /// else built (and saved), on a thread with a large stack. The lines `ConverterInput` drops are
-    /// dropped here too. `loaded` says which happened.
-    public static func make(rules: String, in folder: URL) async throws -> (engine: AdvancedRulesEngine, loaded: Bool) {
-        let digest = RuleListIdentifier.sha256(Data(rules.utf8))
+    /// dropped here too. `loaded` says which happened. `key` names the files instead of the rules'
+    /// digest; it must stand for exactly these rules (`BlocklistSharing.engineKey`, a digest of
+    /// the digests the rules were read and checked against), so an engine's files can be kept or
+    /// removed without reading the rules they came from.
+    public static func make(rules: String, key: String? = nil, in folder: URL) async throws -> (
+        engine: AdvancedRulesEngine, loaded: Bool
+    ) {
+        let digest = key ?? RuleListIdentifier.sha256(Data(rules.utf8))
         let names = fileNames(digest: digest)
         let rulesFile = folder.appending(path: names[0])
         let indexFile = folder.appending(path: names[1])

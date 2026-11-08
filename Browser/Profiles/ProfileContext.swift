@@ -53,6 +53,7 @@ final class ProfileContext {
         AdvancedBlocker.reloadForProfile()
         PageAddOns.reloadForProfile()
         ContentBlocker.isEnabled = current.settings.blockAds
+        BlocklistLibrary.shared.reloadForProfile()
         Profiles.shared.didActivate(id)
         if storage.isGuest || Profiles.shared.active?.hasPIN == true {
             TopShelfPublisher.shared.stop()

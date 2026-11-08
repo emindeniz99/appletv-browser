@@ -180,15 +180,13 @@ import Testing
         #expect(!BlocklistPlan.needsConversion(privacy, updated: [], bundled: bundled, unconverted: ["a"]))
     }
 
-    @Test("Lists waiting for conversion survive a save, and choices saved before they existed still load")
+    @Test("Lists waiting for conversion survive a save, and a state saved before they existed still loads")
     func unconvertedListsPersist() throws {
-        var choices = BlocklistChoices()
-        choices.unconvertedLists = ["easylist"]
-        let data = try JSONEncoder().encode(choices)
-        #expect(try JSONDecoder().decode(BlocklistChoices.self, from: data).unconvertedLists == ["easylist"])
+        var state = BlocklistState()
+        state.unconvertedLists = ["easylist"]
+        let data = try JSONEncoder().encode(state)
+        #expect(try JSONDecoder().decode(BlocklistState.self, from: data).unconvertedLists == ["easylist"])
         let old = Data(#"{"overrides":{"easylist":false},"fetchStates":{},"compileSeconds":{}}"#.utf8)
-        let loaded = try JSONDecoder().decode(BlocklistChoices.self, from: old)
-        #expect(loaded.unconvertedLists.isEmpty)
-        #expect(loaded.overrides == ["easylist": false])
+        #expect(try JSONDecoder().decode(BlocklistState.self, from: old).unconvertedLists.isEmpty)
     }
 }
