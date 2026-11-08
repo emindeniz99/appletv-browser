@@ -131,6 +131,9 @@ final class PhoneRemote {
     // MARK: Server
 
     @ObservationIgnored private var currentPort: UInt16?
+    /// A `.local` name that resolves to this device (`RemoteServer.Event.nameFound`); the code
+    /// carries it instead of the IP address, which the router can change.
+    @ObservationIgnored private var localName: String?
 
     private func setInFront(_ inFront: Bool) {
         Diagnostics.log(
@@ -183,6 +186,7 @@ final class PhoneRemote {
         timer?.invalidate()
         timer = nil
         currentPort = nil
+        localName = nil
         pairingURL = nil
         address = nil
         phones = 0
@@ -198,6 +202,10 @@ final class PhoneRemote {
             failed = port == nil
             refreshAddress(port: port)
             Diagnostics.log(.remote, port.map { "Server listening on port \($0)" } ?? "Server could not open a port")
+        case .nameFound(let name):
+            Diagnostics.log(.remote, "Device name found")
+            localName = name
+            refreshAddress(port: currentPort)
         case .phonesChanged(let count):
             // An agent connects for every command; a toast each time would land in its screenshots.
             if count > phones, !agentAccess { browser?.toast.show(String(localized: "Phone remote connected")) }
@@ -213,7 +221,7 @@ final class PhoneRemote {
     }
 
     private func refreshAddress(port: UInt16?) {
-        guard let port, let host = LocalAddresses.preferred(from: LocalAddresses.ipv4()) else {
+        guard let port, let host = localName ?? LocalAddresses.preferred(from: LocalAddresses.ipv4()) else {
             pairingURL = nil
             address = nil
             return
