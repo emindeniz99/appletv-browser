@@ -7,6 +7,65 @@ entry with the commit that fixed it. Planned features live in
 
 ## Open
 
+### The film site's source A stays at 00:00 in the page on the TV (2026-11-08)
+
+On the Apple TV (private tab, build `9f8e6b0`), a click on source A's
+player (JW Player in a frame from `embed.example`) started playback: the
+frame probe logged `video ev=play` and `ev=playing` at `ready=4`, then the
+app logged `Page media playing (WebKit: playing)` and, in the same second,
+`Page media stopped (WebKit: playing)`, then `ev=suspend` with the network
+idle. JW showed 00:00 and did not move; a second click did the same. Play
+Video plays source A in the native player, and source B plays in the page.
+
+What the log says: WebKit still called the page's media playing, so the
+"stopped" came from the page's own report: a `pause` (or the element
+muted, or `emptied`) right after `playing`. The probe did not log `pause`
+then, and the app's line did not say which report it was.
+
+What is different about source A: its video is loaded before Play
+(`readyState` 4 and a `stalled` before the click), so WebKit starts the
+sound at once; source B starts loading on Play (`readyState` 0). The app
+activated its own non-mixable `.playback` audio session on the "playing"
+report, within milliseconds of WebKit activating the session it plays
+under in its GPU process. A non-mixable activation interrupts another
+non-mixable session, and WebKit pauses its media on an interruption.
+Source B's sound only starts a second later, after the app's activation.
+That would explain a pause that only the TV shows: the simulator's audio
+sessions never interrupt each other (its log had no interruption at all).
+It is the likely cause, not a proven one.
+
+Ruled out in the simulator (`WebBrowser-Testbed-BG`, Debug, the same
+lists): blocking (no rule in the six built lists blocks the playlist or
+the `.jpg` segments: the one `.mp4` rule for the site's frames is
+first-party only, and the segment hosts are third parties); the click
+(it reaches JW, as on the TV); the app's autoplay rule, menu suspension
+and page full screen (each would have logged). Source A plays in the page
+in the simulator, before and after the change.
+
+Changed (branch `fix/open-bugs`): the app's audio session mixes with
+others, so it cannot interrupt WebKit's; interruptions of the app's own
+session are logged; the "Page media" line names the report behind it
+(`Page media stopped after pause (WebKit: playing)`); the frame probe also
+logs `pause`, `ended` and `volumechange`, with the time and whether the
+element is muted. Open until the TV shows source A playing in the page;
+if it still stops, those lines say what stopped it.
+
+### Three phone remote e2e checks failed once under load (2026-11-08)
+
+A run of `scripts/remote/e2e.mts` (and the old `e2e.mjs`) on main
+`f75edca`, Debug, in a fresh simulator, gave 50/53: "Menu opens the menu,
+and the phone lists its controls in sections" (no focused control), "a
+tap on a listed control presses it" and "Select presses the focused
+control". The Mac was building and testing for three or four other agents
+at the time. Not reproduced on `68e5b6c` with this branch: 53/53 five
+times (Debug three times, Release once, and Release in a freshly erased
+simulator). Suspected load: the three checks waited at most 8 s for focus
+to land in a new screen, and printed nothing about what they saw. They now
+wait up to 20 s and print, pass or fail, what the phone last saw: the
+screen's id, its sections and controls, the focused control and the
+elapsed time (`after 1218 ms: screen 3, 4 sections, 33 controls, focused
+button …`). Open until a failing run's lines say more.
+
 ### WebKit stopped the app while updating Now Playing (2026-11-06)
 
 Found in the TV's crash reports: at 22:27:36 on 11-06 a WebCore assertion in
@@ -20,17 +79,68 @@ a page process end, while its video or audio plays, and read the crash
 reports afterwards; if it repeats, pause the page's media before the web
 view goes.
 
+Tried on 2026-11-08 (simulator `WebBrowser-Testbed-BG`, branch
+`fix/open-bugs`, Debug with Address Sanitizer), with `/audio?autoplay=1`
+playing each time: Close Tab from the menu four times (the menu suspends
+the page's media first, since `7abc25a`, after this crash), a tab closed
+from the phone remote's tab list four times with nothing in between (the
+log shows the audio playing until the close), and the page's web content
+process killed (`kill -9`) three times. No crash, no crash report, no
+sanitizer report; the app played the next tab or the reloaded page each
+time. Address Sanitizer instruments the app, not WebKit, whose own
+assertion this was, and the simulator's WebKit is a release build, so a
+miss here says little. Still open; nothing changed for it.
+
 ### kur.doviz.com's page process ends every minute or two (2026-11-07)
 
 The diagnostics log shows `Web content process ended on
 https://kur.doviz.com/serbest-piyasa/amerikan-dolari; reloading` three
 times between 16:03 and 16:06 UTC, while the owner was on the page; the app
-reloaded it each time. That was G's build at `03da5f5`. Not traced yet:
-check whether it repeats on main, then whether WebKit's process was killed
-for memory (the live chart and its ads) or crashed, and whether the
-reload loses the user's place.
+reloaded it each time. That was G's build at `03da5f5`.
+
+Traced in the simulator (`WebBrowser-Testbed-BG`, main `7d3a4b5`, Debug,
+blocking on, 2026-11-08): the page's web content process grew without
+pause, 945 MB after 30 s, 1.7 GB after 2 min, 2.8 GB after 6 min, and the
+page navigated its own main frame again after about 2 min without giving
+any of it back (WebKit's log: 2.1 GB "after the page load"). The
+simulator's processes have no memory limit (RunningBoard: "not jetsam
+managed"), so it never ended there in 7 minutes. An Apple TV gives a web
+content process far less, so the TV's endings every minute or two fit
+WebKit killing it at its memory limit, over and over, as the page grows
+again after each reload. That is the page's own memory, not the app's.
+
+The app's part: the log could not say why a process ended. WebKit says
+it only through a private delegate call
+(`_webView:webContentProcessDidTerminateWithReason:`), which it calls
+instead of the public one when both exist (a `kill -9` of the process in
+the simulator reached only the private one, as reason 3, a crash). The tab
+now gets the reason and the line reads `Web content process ended on …
+(memory limit); reloading` (or `crash`, `CPU limit`). The reload keeps the
+place: scrolled to 2,000 points on `/readability`, the process killed, the
+page came back at 2,000. Open until a TV log names the reason for this
+page; if it is the memory limit, the page needs blocking of whatever grows
+(its chart and ads were not separated here), not a change to the reload.
 
 ## Fixed
+
+### The TV could sleep while source B's film played (2026-11-08)
+
+Found while tracing source A in the simulator: source B's video played in
+the page, yet the log said `Page media stopped (WebKit: paused)` a second
+after Play and never said "playing" again. The screen-awake flag and the
+audio session follow that state, so the TV could have gone to sleep, and
+background audio would have stopped, during the film.
+
+Cause: the app trusted WebKit's own playback state over the page's reports,
+and WebKit answered "paused" for this video (an HLS stream that starts
+loading on Play) from its first frames on: twelve requests a second apart,
+all "paused", while the time advanced. After `playing` the page sends no
+more reports, so nothing corrected it. Fixed (`d118412`): WebKit's state
+still wins when it says the page has no media or its media is suspended,
+but not "paused"; a real pause reaches the reports as a `pause` event
+(`PageMediaSession.confirmed`, test `webKitPausedIsNotTrusted`). After the
+fix the same steps logged `Page media playing after play (WebKit:
+playing)` and nothing else while the film played.
 
 ### The app quit when a page's video went full screen (2026-11-08)
 

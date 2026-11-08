@@ -28,4 +28,15 @@ import Testing
     func backgroundSuspends() {
         #expect(CrashRecovery.action(isVisible: false, lastAutoReload: nil, now: now) == .suspend)
     }
+
+    @Test("The log says whether WebKit killed the page for memory or it crashed")
+    func reasons() {
+        // A currency page's process ended every minute or two on the TV and the log could not say
+        // why. The numbers are WebKit's `_WKProcessTerminationReason`; a kill -9 in the simulator
+        // arrived as 3, a crash.
+        #expect(CrashRecovery.Reason.describe(0) == "memory limit")
+        #expect(CrashRecovery.Reason.describe(1) == "CPU limit")
+        #expect(CrashRecovery.Reason.describe(3) == "crash")
+        #expect(CrashRecovery.Reason.describe(9) == "reason 9")
+    }
 }

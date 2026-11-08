@@ -128,7 +128,10 @@ shows. It wraps one `WKWebView` and gives `BrowserTab` a small Swift API:
   and user agent alone; WebKit then asks for a web view, and that request
   opens a new tab.
 - A web content process that ends (often memory on Apple TV) is logged to
-  Diagnostics. The tab on screen reloads its page once; a second crash
+  Diagnostics with WebKit's reason (memory limit, CPU limit, crash), from
+  the private `_webView:webContentProcessDidTerminateWithReason:`, which
+  WebKit calls instead of the public `webViewWebContentProcessDidTerminate:`
+  when both are there. The tab on screen reloads its page once; a second crash
   within 30 s leaves it stopped, with "This page stopped working. Click to
   reload it." over it, until the user clicks. A background tab drops its
   web view and loads the page again when it is next shown
@@ -1932,17 +1935,27 @@ document. `PageMediaCenter` turns that into:
   background) does not count. Pausing, the end, another tab or the
   background lets the TV sleep again.
 - Now Playing is WebKit's (decided 2026-11-07, see below).
-- The audio session is `.playback` and active while something audible
-  plays, and is let go when nothing does, so audio can go on in the
-  background (`UIBackgroundModes` has `audio`).
+- The audio session is `.playback`, mixable, and active while something
+  audible plays, and is let go when nothing does, so audio can go on in the
+  background (`UIBackgroundModes` has `audio`). Mixable because the sound
+  is WebKit's: its GPU process plays it under an audio session of its own,
+  which WebKit activates as the element starts, and the app's activation
+  right after it must not compete with it (BUGS.md, source A at 00:00).
 
 Every update checks the script's reports against WebKit's own state
 (`requestMediaPlaybackStateWithCompletionHandler:`, an optional bridge
-part): when WebKit says nothing plays (no media, paused or suspended),
+part): when WebKit says the page has no media or its media is suspended,
 every element counts as paused, so a report the page left saying
 "playing" (an element suspended without a `pause` event, a frame that went
 without `unload`) cannot keep the TV awake or the audio session active
-(`PageMediaSession.confirmed`).
+(`PageMediaSession.confirmed`). WebKit's "paused" does not count: for the
+film site's source B it answered "paused" for 12 s while the video played
+(simulator, 2026-11-08), and the TV could have slept through the film. A
+real pause reaches the reports as a `pause` event.
+
+The log line for a change names the report that caused it: `Page media
+stopped after pause (WebKit: playing)`, with `, muted` when the element is
+muted. Interruptions of the app's audio session are logged too.
 
 **Suspended, not paused.** A tab that goes to the background, and the page
 under the menu, a panel or the search screen, have their media suspended
