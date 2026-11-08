@@ -2,8 +2,8 @@
 
 Base: this repo (Webby, MIT, history kept). Floor: tvOS 26, with tvOS 27 features
 behind `if #available(tvOS 27, *)`. Test device: Apple TV 4K (2nd gen) on
-tvOS 27.2; nothing exercises the tvOS 26 path yet. Toolchain and conventions
-follow playground Stack `docs/apple.md`. Sources: [`SOURCES.md`](SOURCES.md).
+tvOS 27.2; nothing exercises the tvOS 26 path yet. Toolchain and conventions:
+[`AGENTS.md`](../AGENTS.md). Sources: [`SOURCES.md`](SOURCES.md).
 
 Status key: **new** = newest Apple API for the job, **current** = supported and
 mainstream, **old** = deprecated or superseded. "Probe" means we test it on the

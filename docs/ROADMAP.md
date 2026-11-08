@@ -790,7 +790,7 @@ Owner, 2026-11-08: the repository goes public within weeks. Before that:
   history, so GitHub keeps no copy of the old commits. Nothing is lost:
   there are no issues or pull requests (2026-11-08); the repository
   settings are set again.
-- **The publishing checks** of a playground graduation: gitleaks and
+- **The publishing checks:** gitleaks and
   trufflehog over the whole history, a `/security-review`, a sweep for the
   owner's folder paths and device names, and least-privilege Actions if CI
   is added.

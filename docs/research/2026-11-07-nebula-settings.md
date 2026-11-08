@@ -11,8 +11,8 @@ does it work, and what should we take.
   nothing was built or run. All `file:line` below are `_Project/Browser/` at
   that commit. "Sourced" means the line was read; "inferred" means worked
   out from the code, not run.
-- **The local clone** `~/<projects>/tvos-browser` is *not*
-  Nebula. It is our downstream of jvanakker/tvOSBrowser (`FORK.md`): a
+- **Our private downstream of jvanakker/tvOSBrowser** (kept outside this
+  repository) is *not* Nebula. It is a
   subset of Nebula's ancestry with 8 settings keys and no themes, search
   engines or privacy options. Nebula's code lives only on GitHub.
 - **Forks.** `johncapfull/tvbro` (`jay`) has exactly the same eight keys as
