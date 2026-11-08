@@ -39,6 +39,15 @@ opens a given state directly.
   or something is playing. Best for one-handed use, at the cost of a tap to
   switch.
 
+The main screen of each, as the iPhone 17 simulator showed it (the mockup bar
+hidden; the published mockup is the source of truth, these are a glance):
+
+| | Light | Dark |
+| --- | --- | --- |
+| A, Remote | ![A, light](2026-11-08-phone-remote-mockup/a-light.png) | ![A, dark](2026-11-08-phone-remote-mockup/a-dark.png) |
+| B, Browser | ![B, light](2026-11-08-phone-remote-mockup/b-light.png) | ![B, dark](2026-11-08-phone-remote-mockup/b-dark.png) |
+| C, Modes | ![C, light](2026-11-08-phone-remote-mockup/c-light.png) | ![C, dark](2026-11-08-phone-remote-mockup/c-dark.png) |
+
 Pairing (not paired, typed code, the number to check while the TV asks
 "Allow a new phone?", every error the loader shows) is the same in all
 three: the steps do not depend on the layout.
