@@ -1,6 +1,6 @@
 # e2e's last profile check leaves the test profile undeleted
 
-Status: open
+Status: fixed (8a9b49b)
 
 `mise run e2e` failed its last check, "the test profile is deleted again,
 from an alert whose Delete the phone sees as destructive", in three runs
@@ -19,6 +19,18 @@ stayed. Not looked into further: the branch that found it changes no app
 code. The docs record 91 passing checks on `fix/phone-pin-per-session`
 earlier the same day, so something merged since then is the first
 suspect.
+
+**Cause (test, not app).** Reproduced on main `b2f2e19` with a Debug build
+in a pool simulator: the screen after the presses was still Edit Profile
+(`… > ProfilePickerView > PresentationHostingController`), so Select had
+pressed Cancel. Since the waits became conditions (`27d772c`, `aea15ea`)
+the check sent Right as soon as the alert was listed, while it was still
+animating in; that key was dropped and focus stayed on Cancel. Before,
+a fixed one-second sleep hid it. Fixed in the test (`8a9b49b`): Right until
+agent access reports focus on Delete, then Select while the alert is up;
+the failure line now names where focus was. Two full `mise run e2e`
+runs passed afterwards, 93 of 93, the Delete check with `focus:
+[alert.destructive] button "Delete"`.
 
 The test profile stays in the simulator's app after a failing run; the
 next run launches it with `-WBProfilePIN none`, which removes its PIN, so
