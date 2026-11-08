@@ -270,7 +270,7 @@ function phoneCommand(next: (n: number) => number): Record<string, unknown> {
   if (roll < 76) return { t: 'media', op: 'seek', to: Math.abs(b) / 20 };
   if (roll < 77) { const fav = pick(phone?.state?.favorites || []); return fav ? { t: 'fav', id: fav.id } : { t: 'k' }; }
   // The phone's own buttons, Page tab and screen list (docs/remote.md).
-  if (roll < 80) return { t: 'btn', b: ['back', 'menu', 'home', 'select'][index % 4] };
+  if (roll < 80) return { t: 'btn', b: ['back', 'menu', 'home', 'select', 'history', 'menuhold'][index % 6] };
   if (roll < 82) return { t: 'zoom', op: ['out', 'in', 'reset'][index % 3] };
   if (roll < 84) {
     const [key, value] = siteChoices[index % siteChoices.length];

@@ -576,12 +576,16 @@ final class PhoneRemote {
                 // The native player: Back closes it, as the remote's second Back does.
                 browser.dismiss(animated: true)
             }
-        case .menu:
-            // Play/Pause: opens the menu over the page or the start page, and closes it again.
+        case .menu, .menuHold:
+            // Play/Pause: opens the menu over the page or the start page, and closes it again. A
+            // tap suspends the page's media under the menu; a hold keeps it playing. Over the native
+            // player a hold answers busy: the player keeps Play/Pause, as with the Siri Remote.
             if browser.presentedViewController == nil {
-                browser.handlePlayPause()
+                if button == .menu { browser.handlePlayPause() } else { browser.openMenuKeepingMedia() }
             } else if let menu = browser.menuController, PhoneScreen.top(of: browser) === menu {
                 browser.dismiss(animated: true)
+            } else if button == .menuHold, browser.presentedViewController === browser.nativePlayer?.controller {
+                return notice("busy", to: client)
             }
         case .home:
             whenFree(browser, client) { $0.run(.home) }

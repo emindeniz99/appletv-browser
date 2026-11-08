@@ -79,9 +79,17 @@ import Testing
         #expect(RemoteCommand(["t": "btn", "b": "power"]) == nil)
     }
 
+    @Test("The held Play/Pause is its own button: a tap's Menu pauses what the menu covers, a hold does not")
+    func parsesMenuHoldButton() {
+        #expect(RemoteCommand(["t": "btn", "b": "menuhold"]) == .button(.menuHold))
+        #expect(RemoteCommand(["t": "btn", "b": "menu"]) != .button(.menuHold))
+        #expect(RemoteCommand(["t": "btn", "b": "menuHold"]) == nil, "the wire name, not the Swift case's")
+    }
+
     @Test("The button names are protocol the phone sends (docs/remote.md): renaming one breaks paired phones")
     func buttonWireNames() {
-        #expect(RemoteCommand.Button.allCases.map(\.rawValue) == ["back", "menu", "home", "select", "history"])
+        #expect(
+            RemoteCommand.Button.allCases.map(\.rawValue) == ["back", "menu", "home", "select", "history", "menuhold"])
     }
 
     @Test(
