@@ -751,7 +751,7 @@ final class PhoneRemote {
         guard phones > 0, let server, let browser else { return }
         let manager = browser.tabManager
         let entry = browser.presentedViewController as? PageEntryViewController
-        let state = RemoteState.make(
+        var state = RemoteState.make(
             tabs: manager.tabs.map {
                 RemoteState.TabInput(id: $0.id, title: $0.displayTitle, url: $0.url, isPrivate: $0.isPrivate)
             },
@@ -759,6 +759,7 @@ final class PhoneRemote {
             favorites: LibraryStore.shared.favorites.map { ($0.id, $0.title, $0.url) },
             prompt: entry?.remoteDescription, media: currentMedia(browser), site: PhonePage.state(browser),
             screen: screen.current)
+        state.network = network.rawValue
         let now = ProcessInfo.processInfo.systemUptime
         var withoutMedia = state
         withoutMedia.media = sent?.media

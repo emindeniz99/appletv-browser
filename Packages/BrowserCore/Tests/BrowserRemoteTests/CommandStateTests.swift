@@ -198,4 +198,14 @@ import Testing
             RemoteState.Media(title: nil, playing: true, time: 0, duration: .infinity, rate: 1, native: true).duration
                 == nil)
     }
+
+    @Test("The state names the TV's network choice, so the phone shows its banner again on a switch to Home")
+    func networkChoice() {
+        var state = RemoteState.make(tabs: [], selected: nil, favorites: [], prompt: nil, media: nil)
+        #expect(state.message["network"] == nil, "nothing is sent until the TV sets it")
+        state.network = "home"
+        #expect(state.message["network"] as? String == "home")
+        state.network = "shared"
+        #expect(state.message["network"] as? String == "shared")
+    }
 }

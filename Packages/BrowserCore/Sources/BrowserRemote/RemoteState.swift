@@ -120,6 +120,9 @@ public struct RemoteState: Codable, Sendable, Equatable {
     public var site: Site?
     /// The screen's controls, while the pointer is not up (`RemoteScreen`).
     public var screen: RemoteScreen?
+    /// This Network's choice on the TV, `home` or `shared` (`PhoneRemoteNetwork`): the panel shows
+    /// its dismissed "Not protected" banner again when the TV goes back to Home from Shared.
+    public var network: String? = nil
 
     /// A tab as the browser knows it.
     public struct TabInput: Sendable {
