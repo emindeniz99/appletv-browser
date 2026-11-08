@@ -378,6 +378,7 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBLocalOnly YES` | pages and requests reach only loopback hosts (the monkey test) |
 | `-WBOpenURL <address>` | opens the address at launch (UI tests) |
 | `-WBScriptMediaPause YES` | pauses media with a script instead of WebKit's suspension |
+| `-WBScaleZoom YES` | page zoom with CSS `zoom` on the root instead of WebKit's view scale (the fallback; [`engine.md`](engine.md#page-zoom)) |
 | `-WBBlocklistExpiry <seconds>` | overrides how old block lists may get before a refresh |
 
 Only a launch argument sets them. Nothing in the app's UI or the phone
