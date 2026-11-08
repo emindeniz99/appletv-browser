@@ -222,6 +222,14 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     working within 75 s.
     See [`remote.md`](remote.md#paired-phones) and
     [the one-time code](remote.md#the-one-time-code).
+40. **Home Screen and typed code (iPhone).** On a paired page, Add to Home
+    Screen, then Share > Add to Home Screen: the Home Screen copy opens
+    paired, and Settings lists it as "iPhone · Home Screen". Record what
+    iOS saved as its start address (the transfer secret should be used by
+    then). Type the short code on a "Not paired" page: the TV asks "Allow
+    a new phone?" with the number the phone shows; Allow pairs it, Deny
+    says the TV did not allow it. See
+    [`remote.md`](remote.md#add-to-home-screen).
 
 ## Results
 
