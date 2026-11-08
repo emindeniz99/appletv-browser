@@ -66,23 +66,29 @@ public enum AgentKey: String, Sendable, CaseIterable {
 public struct AgentSnapshot: Sendable, Equatable {
     /// The identifier prefix of controls only the Siri Remote may press (`Element.isTVOnly`).
     public static let tvOnlyPrefix = "tvOnly."
+    /// The identifier suffix of controls that delete or turn something off (`Element.isDestructive`).
+    public static let destructiveSuffix = ".destructive"
 
     public struct Element: Sendable, Equatable {
         public var identifier: String?
         public var label: String?
         public var value: String?
+        /// `accessibilityHint`: what a row's one line under its title says (Settings' "about this
+        /// setting" lines), which VoiceOver reads after the label.
+        public var hint: String?
         public var traits: Set<Trait>
         /// Screen points, rounded.
         public var frame: Frame
         public var isFocused: Bool
 
         public init(
-            identifier: String? = nil, label: String? = nil, value: String? = nil, traits: Set<Trait> = [],
-            frame: Frame, isFocused: Bool = false
+            identifier: String? = nil, label: String? = nil, value: String? = nil, hint: String? = nil,
+            traits: Set<Trait> = [], frame: Frame, isFocused: Bool = false
         ) {
             self.identifier = identifier
             self.label = label
             self.value = value
+            self.hint = hint
             self.traits = traits
             self.frame = frame
             self.isFocused = isFocused
@@ -92,6 +98,12 @@ public struct AgentSnapshot: Sendable, Equatable {
         /// controls carry an identifier starting with `tvOnlyPrefix`, so no phone lists them and
         /// no phone or agent presses them.
         public var isTVOnly: Bool { identifier?.hasPrefix(AgentSnapshot.tvOnlyPrefix) == true }
+
+        /// A control that deletes or turns something off ("Forget All Phones", "Reset This Site"):
+        /// its identifier ends with `destructiveSuffix`, so a phone can draw it apart from "Done".
+        /// SwiftUI's `role: .destructive` reaches no accessibility property, so the app's code
+        /// marks these itself, as it does `tvOnlyPrefix`; a page cannot set an identifier.
+        public var isDestructive: Bool { identifier?.hasSuffix(AgentSnapshot.destructiveSuffix) == true }
 
         /// Something a press can act on: a button, link, field or switch, or anything that has
         /// focus.

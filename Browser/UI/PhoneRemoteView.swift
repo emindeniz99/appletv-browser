@@ -52,8 +52,11 @@ struct PhoneRemoteView: View {
                         HStack(spacing: 30) {
                             Button("Done", action: dismiss)
                                 .accessibilityIdentifier("phoneRemote.done")
+                            // `.destructive`: the phone's screen list marks these (AgentSnapshot).
                             Button("Turn Off") { remote.setOn(false) }
+                                .accessibilityIdentifier("phoneRemote.turnOff.destructive")
                             Button("Forget All Phones", role: .destructive) { remote.forgetAllPhones() }
+                                .accessibilityIdentifier("phoneRemote.forgetAll.destructive")
                         }
                         .font(.system(size: 28, weight: .semibold))
                     } else {
@@ -83,7 +86,9 @@ struct PhoneRemoteView: View {
         .onDisappear { remote.codeHidden() }
     }
 
-    /// This Network: two choices, each with its one line about it.
+    /// This Network: two choices, each with its one line about it. The line is the button's hint,
+    /// not part of its label, so VoiceOver reads the name, then the line, and the phone's screen
+    /// list shows them apart (it read "Home (private network), Fast and needs no i…").
     private var networkChoice: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("This network:")
@@ -107,6 +112,8 @@ struct PhoneRemoteView: View {
                     }
                 }
                 .disabled(choice == .shared && !PhoneRemote.offersSharedNetwork)
+                .accessibilityLabel(Text(choice.localizedName))
+                .accessibilityHint(Text(choice.about))
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityIdentifier("phoneRemote.network.\(choice.rawValue)")
             }

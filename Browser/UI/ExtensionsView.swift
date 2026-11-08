@@ -294,6 +294,7 @@ private struct ExtensionDetailView: View {
                     } label: {
                         DestructiveLabel("Delete Extension", systemImage: "trash")
                     }
+                    .accessibilityIdentifier("extension.delete.destructive")
                 } footer: {
                     Text("Deleting it also deletes what it stored. Updates are only fetched when you install it again.")
                 }
