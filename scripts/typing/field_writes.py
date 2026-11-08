@@ -2,7 +2,8 @@
 
 Prints one WB-WRITE line each time something sets a text field's or a search bar's text: the
 new value, the value the field showed, and the function that did it. A field the user is typing
-into must never be written while they type (BUGS.md, typing from the iPhone keyboard).
+into must never be written while they type
+(docs/bugs/2026-11-07-iphone-typing-loses-characters.md).
 """
 
 import lldb

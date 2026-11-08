@@ -643,7 +643,7 @@ function StatusHeader({ s, set, right }) {
     ${right}
   </div>`;
 }
-// The fix for docs/BUGS.md "Not protected banner sits under the status bar": the page is laid out with
+// The fix for docs/bugs/2026-11-08-banner-under-status-bar.md "Not protected banner sits under the status bar": the page is laid out with
 // viewport-fit=cover and the app column pads itself with env(safe-area-inset-top), so this sits below it.
 function ProtectBanner({ s, set }) {
   if (s.network === 'shared') return null;

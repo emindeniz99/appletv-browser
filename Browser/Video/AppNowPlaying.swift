@@ -2,12 +2,12 @@
 //  AppNowPlaying.swift
 //  Browser
 //
-//  A trial, off unless `-WBAppNowPlaying YES` is passed (or the key is set in the app's
-//  defaults): the app publishes Now Playing itself while a page plays sound, in front and in the
-//  background, so the TV's Control Center has a player of the app's own to show. WebKit publishes
-//  the page's media too, from its GPU process, and on tvOS 27.2 Control Center showed neither
-//  that player nor, in the background, anything at all (BUGS.md, Control Center shows nothing
-//  for a page's audio). The switch lets the owner compare both on the TV.
+//  A trial, off unless `-WBAppNowPlaying YES` is passed (or the key is set in the app's defaults):
+//  the app publishes Now Playing itself while a page plays sound, in front and in the background,
+//  so the TV's Control Center has a player of the app's own to show. WebKit publishes the page's
+//  media too, from its GPU process, and on tvOS 27.2 Control Center showed neither that player nor,
+//  in the background, anything at all (docs/bugs/2026-11-08-control-center-no-audio.md, Control
+//  Center shows nothing for a page's audio). The switch lets the owner compare both on the TV.
 //
 //  The info comes from the page's reports (`PageMediaSession.nowPlaying`): the page's title and
 //  site (in a private tab only "Private Tab"), the position, and rate 1 or 0; a stream without a

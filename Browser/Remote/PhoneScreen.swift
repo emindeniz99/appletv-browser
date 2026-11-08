@@ -46,7 +46,8 @@ final class PhoneScreen {
         let watcher = PressWatcher { PhoneRemote.shared.screenMayHaveChanged(after: 0.4) }
         // The scene's window, not the browser view's: while the native player is full screen the
         // browser's view is out of its window (`view.window` is nil), and a phone that connected
-        // then never saw a press refresh its screen (BUGS.md). The scene's window also stays the
+        // then never saw a press refresh its screen
+        // (docs/bugs/2026-11-08-phone-presses-under-player.md). The scene's window also stays the
         // same across a profile switch, which replaces the browser.
         (SceneDelegate.window ?? browser.view.window)?.addGestureRecognizer(watcher)
         self.watcher = watcher

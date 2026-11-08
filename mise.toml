@@ -18,8 +18,8 @@ description = "BrowserCore package tests on the Mac, under the native-tests lock
 run = "devlock run native-tests 'BrowserCore package tests' 1200 -- timeout 1200 swift test --package-path Packages/BrowserCore"
 
 [tasks.lint]
-description = "Every check that needs no build: swift-format, the concurrency lint, the glass focus lint, the scripts' types and the built loader"
-depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:ts", "lint:loader"]
+description = "Every check that needs no build: swift-format, the concurrency lint, the glass focus lint, the scripts' types, the built loader and the docs lint"
+depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:ts", "lint:loader", "lint:docs"]
 
 [tasks."lint:swift"]
 description = "swift-format, failing on any finding"
@@ -30,8 +30,20 @@ description = "Code that can stop the app (scripts/lint/concurrency-callbacks.py
 run = "python -I scripts/lint/concurrency-callbacks.py"
 
 [tasks."lint:glass"]
-description = "Glass patterns that flash focusable buttons white (scripts/lint/glass-focus.py, BUGS.md menu flash)"
+description = "Glass patterns that flash focusable buttons white (scripts/lint/glass-focus.py, docs/bugs/2026-11-08-menu-flash.md)"
 run = "python -I scripts/lint/glass-focus.py"
+
+[tasks."lint:docs"]
+description = "Bugs and roadmap items as one file each: names, status lines, fix commits, and every path to them (scripts/docs/entries.py)"
+run = "python -I scripts/docs/entries.py lint"
+
+[tasks.bugs]
+description = "List the bugs in docs/bugs, newest first (-- --open for the open ones)"
+run = "python -I scripts/docs/entries.py bugs"
+
+[tasks.roadmap]
+description = "List the finished roadmap items and the comparison candidates (-- done or -- candidates for one)"
+run = "python -I scripts/docs/entries.py roadmap"
 
 [tasks."lint:ts"]
 description = "Type-check the Bun scripts, the loader and the phone panel; installs their packages from bun.lock"
@@ -122,9 +134,10 @@ description = "The owner's hold on the Apple TV: start, stop, or claim it when t
 run = "uv run --locked --script scripts/device/owner-hold.py"
 
 [tasks."test:scripts"]
-description = "The scripts' own tests: the reference rule reader behind rule-compare (bun test), the owner-hold rule and the String Catalog merge driver (unittest)"
+description = "The scripts' own tests: the reference rule reader behind rule-compare (bun test), the owner-hold rule, the String Catalog merge driver and the docs lint (unittest)"
 run = [
   "bun test scripts/blocklists",
   "python -I -m unittest discover -s scripts/device",
   "python -I -m unittest discover -s scripts/git",
+  "python -I -m unittest discover -s scripts/docs",
 ]

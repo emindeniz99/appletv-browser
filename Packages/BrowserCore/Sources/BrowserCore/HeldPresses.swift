@@ -2,10 +2,10 @@
 //  HeldPresses.swift
 //  BrowserCore
 //
-//  The arrow buttons that are down, one entry per press. The pointer glides while one is held
-//  and stops when its release arrives. A release that never arrives (it went to another
-//  responder, or a screen was presented during the press) left an arrow held for good, and the
-//  pointer glided on after the owner had let go (BUGS.md, 2026-11-07). So the app also asks each
+//  The arrow buttons that are down, one entry per press. The pointer glides while one is held and
+//  stops when its release arrives. A release that never arrives (it went to another responder, or a
+//  screen was presented during the press) left an arrow held for good, and the pointer glided on
+//  after the owner had let go (docs/bugs/2026-11-07-pointer-glide.md). So the app also asks each
 //  held press whether it is still down, and lets go of the ones that are not.
 //
 

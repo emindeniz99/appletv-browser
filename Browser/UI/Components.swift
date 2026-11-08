@@ -187,7 +187,7 @@ struct SiteTile: View {
 ///
 /// The style is `.glass` with the accent as the glass's tint (`chrome(isOn:)`), not
 /// `.glassProminent` with a clear tint: with that, or in a `GlassEffectContainer`, a focus move
-/// lit the other buttons of the row white for a moment (docs/BUGS.md).
+/// lit the other buttons of the row white for a moment (docs/bugs/2026-11-08-menu-flash.md).
 struct ChromeButton: View {
     let title: LocalizedStringKey
     let systemImage: String

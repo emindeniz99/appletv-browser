@@ -1,8 +1,8 @@
 """Fails on the two glass patterns that made focusable buttons flash white on tvOS.
 
-docs/BUGS.md, "Menu buttons flashed white as focus moved" (2026-11-08): on a focus move, a
-`GlassEffectContainer` around focusable glass buttons, or `.glassProminent` with a `.clear`
-tint, lit the row's other buttons white for several frames. `mise run menu-flash` proves it on
+docs/bugs/2026-11-08-menu-flash.md, "Menu buttons flashed white as focus moved": on a focus
+move, a `GlassEffectContainer` around focusable glass buttons, or `.glassProminent` with a
+`.clear` tint, lit the row's other buttons white for several frames. `mise run menu-flash` proves it on
 video; this catches the code that causes it before anything is built.
 
     python -I scripts/lint/glass-focus.py      (mise run lint:glass)
@@ -37,7 +37,7 @@ def main() -> int:
                 if CLEAR_TINT.search(window):
                     findings.append((path, number, ".glassProminent with a .clear tint flashes white on focus moves"))
     for path, number, why in findings:
-        print(f"{path.relative_to(ROOT)}:{number}: {why} (docs/BUGS.md, menu flash)")
+        print(f"{path.relative_to(ROOT)}:{number}: {why} (docs/bugs/2026-11-08-menu-flash.md)")
     return 1 if findings else 0
 
 

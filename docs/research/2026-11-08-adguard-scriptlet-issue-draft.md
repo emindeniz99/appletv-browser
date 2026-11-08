@@ -3,7 +3,7 @@
 Draft, 2026-11-08. Not posted. The owner reads the exact text below and says
 "send" before anyone opens the issue or the pull request. It reports the two
 bugs we fixed in our vendored copy
-([`../BUGS.md`](../BUGS.md#a-scriptlet-emptied-every-inline-script-with-an-x-in-it-2026-11-08),
+([`2026-11-08-scriptlet-backslash.md`](../bugs/2026-11-08-scriptlet-backslash.md),
 [`../../Vendor/SafariConverterLib/README.md`](../../Vendor/SafariConverterLib/README.md)),
 for the ROADMAP item "Report the two scriptlet escape bugs to AdGuard's
 SafariConverterLib".

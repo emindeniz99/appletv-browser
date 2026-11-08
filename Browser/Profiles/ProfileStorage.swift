@@ -127,8 +127,9 @@ final class ProfileStorage {
 
     /// The probe's identifier store (research note), through WebKit. Only once a profile's store
     /// exists, so WebKit's data store machinery is up (asked for at the first launch of a fresh
-    /// install, before any store, WebKit crashed: BUGS.md), only when WebKit lists the
-    /// identifier, and the flag is set only after WebKit answered, so a crash cannot hide itself.
+    /// install, before any store, WebKit crashed: docs/bugs/2026-11-08-first-launch-crash.md), only
+    /// when WebKit lists the identifier, and the flag is set only after WebKit answered, so a crash
+    /// cannot hide itself.
     static func removeProbeIdentifierStore() async {
         let key = "profiles.probeIdentifierRemoved"
         guard !device.bool(forKey: key), WebsiteData.hasMadeStore,

@@ -2016,10 +2016,11 @@ STATE = {}
 
 @route("/watchdog")
 def watchdog(handler, query):
-    # A page whose player has a watchdog: whenever its video pauses, the script plays it again
-    # 300 ms later, as some sites' players do. Every second it reports the video's state to
+    # A page whose player has a watchdog: whenever its video pauses, the script plays it again 300
+    # ms later, as some sites' players do. Every second it reports the video's state to
     # /watchdog/report, which /test-state shows as "watchdog". Under the native player the video
-    # must stay paused (docs/BUGS.md): before the fix it played on under AVKit, decoding twice.
+    # must stay paused (docs/bugs/2026-11-08-watchdog-replay-under-player.md): before the fix it
+    # played on under AVKit, decoding twice.
     return page(
         "Watchdog video",
         "<video id=v playsinline muted autoplay width=640 src=/test.mp4?watchdog=1></video>"

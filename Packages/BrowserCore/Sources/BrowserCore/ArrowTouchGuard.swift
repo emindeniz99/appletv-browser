@@ -5,7 +5,7 @@
 //  Keeps a thumb on the touch surface from moving the pointer while the clickpad's edges move
 //  it. Pressing an edge, the owner's thumb brushes the surface: the touch moves arrive just
 //  before the press registers, while it is held, and just after it ends, and the pointer slid
-//  away from where the arrows put it (BUGS.md, 2026-11-07).
+//  away from where the arrows put it (docs/bugs/2026-11-07-stray-thumb-moves-pointer.md).
 //
 
 import CoreGraphics

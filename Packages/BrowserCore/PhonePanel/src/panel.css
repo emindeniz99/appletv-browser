@@ -107,8 +107,9 @@ svg.lucide { width: 1.25em; height: 1.25em; flex: none; display: block; }
 .scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .stack { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; padding-bottom: 4px; }
 
-/* The column: the full visible height, the safe areas inside it (BUGS.md: the "Not protected"
-   banner sat under the status bar before the page laid itself out inside them). */
+/* The column: the full visible height, the safe areas inside it (the "Not protected" banner sat
+   under the status bar before the page laid itself out inside them:
+   docs/bugs/2026-11-08-banner-under-status-bar.md). */
 .app { position: fixed; z-index: 1; left: 0; right: 0; top: 0; height: 100vh; height: 100dvh;
   max-width: 480px; margin: 0 auto;
   display: flex; flex-direction: column; gap: 10px;

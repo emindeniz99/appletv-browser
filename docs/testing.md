@@ -30,7 +30,7 @@ The common commands are mise tasks (`mise tasks` lists them):
 | Task | What it runs |
 | --- | --- |
 | `mise run test` | the BrowserCore package tests, under `devlock run native-tests … -- timeout 1200 swift test`; arguments after `--` go to `swift test` (`--scratch-path <dir>`) |
-| `mise run lint` | `swift-format lint --strict`, the concurrency lint, `bun check` (the scripts, the phone remote's loader and its React panel) and `lint:loader` (the built loader and panel match their source); exits non-zero on any finding |
+| `mise run lint` | `swift-format lint --strict`, the concurrency lint, `bun check` (the scripts, the phone remote's loader and its React panel) `lint:loader` (the built loader and panel match their source) and `lint:docs` (bugs and roadmap items, [`BUGS.md`](BUGS.md)); exits non-zero on any finding |
 | `mise run loader` | builds the phone remote's loader from `Packages/BrowserCore/Loader/src` and its panel from `Packages/BrowserCore/PhonePanel` ([`remote.md`](remote.md#the-loader), [The panel](remote.md#the-panel)) |
 | `mise run test-server` | the test server, on `/usr/bin/python3` |
 | `mise run wb -- …`, `e2e -- …`, `e2e-secure -- …`, `monkey -- …`, `vectors` | the TypeScript scripts below, on the pinned Bun; `e2e` and `e2e-secure` under `devlock run remote-e2e` |
@@ -38,7 +38,8 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run atv -- …` | the pyatv helper, through uv |
 | `mise run menu-flash -- <sim-udid>` | records the menu while focus moves and fails on buttons that flash white ([Menu buttons flashing white](#menu-buttons-flashing-white)) |
 | `mise run owner-hold -- start\|stop\|claim …` | the owner's hold on the TV, and taking it over once they left ([Sharing the TV with the owner](#sharing-the-tv-with-the-owner)) |
-| `mise run test:scripts` | the scripts' own tests: the owner-hold rule and the String Catalog merge driver (unittest, pinned Python) and the reference rule reader (`bun test`) |
+| `mise run test:scripts` | the scripts' own tests: the owner-hold rule, the String Catalog merge driver and the docs lint (unittest, pinned Python) and the reference rule reader (`bun test`) |
+| `mise run bugs [-- --open]`, `mise run roadmap [-- done\|candidates]` | the bugs in `docs/bugs/`, newest first, and the finished roadmap items and candidates ([`BUGS.md`](BUGS.md), [`ROADMAP.md`](ROADMAP.md)) |
 | `mise run inspect -- …` | the Web Inspector client |
 | `mise run rule-compare`, `mise run test:scripts` | the conversion against uBO's and AdGuard's reading, and the reference reader's tests ([Comparing the conversion](#comparing-the-conversion-with-ubos-and-adguards-reading)) |
 | `mise run smoke -- --sim <udid>` | the site smoke corpus in your own simulator ([Site smoke corpus](#site-smoke-corpus)) |
@@ -277,7 +278,7 @@ fetches anything itself.
 `mise run rule-compare` (`scripts/blocklists/compare.mts`) checks that each
 rule of the built groups reaches WebKit and the page meaning what it means
 in uBlock Origin or AdGuard. The scriptlet bug of 2026-11-08 changed what 149
-of 776 shipped rules did without any test noticing ([`BUGS.md`](BUGS.md));
+of 776 shipped rules did without any test noticing ([`2026-11-08-scriptlet-backslash.md`](bugs/2026-11-08-scriptlet-backslash.md));
 this is the check that would have caught it. Run it after `mise run
 blocklists`, and after any change to the converter, `ConverterInput` or
 `Badfilter`:
@@ -334,7 +335,7 @@ What it found on the 2026-11-08 lists, and what is left in the baseline:
 
 | Cause | Rules | Status |
 | --- | ---: | --- |
-| Hiding selectors WebKit rejects in the JSON, and valid selectors lost with them | 344, 520 | fixed (`b519419`, [`BUGS.md`](BUGS.md)) |
+| Hiding selectors WebKit rejects in the JSON, and valid selectors lost with them | 344, 520 | fixed (`b519419`, [`2026-11-08-hiding-rule-parse-failure.md`](bugs/2026-11-08-hiding-rule-parse-failure.md)) |
 | Scriptlet exception written with another alias than its rule (`#@#+js(set, …)` for `+js(set-constant, …)`): the engine matches exceptions by text, so it turns nothing off | 8 | open |
 | Rule mixing page-level options and content types (`@@…$script,xhr,ghide`, `$xhr,popup`): the converter keeps only the page-level part | 12 | open |
 | uBO scriptlet rule with a regex domain: the rewrite takes the first `(` of the line, so the name is garbage and the rule is skipped | 5 | open, known |
@@ -705,8 +706,9 @@ matches the crashed binary. The build line comes from the record
 
 `install.sh` runs `crashes.sh --since-install` before it installs and prints
 any crash since the previous install as a warning, so whoever installs next
-sees it even if the last tester did not look. A crash found this way goes to
-[`BUGS.md`](BUGS.md), and becomes a test before its fix.
+sees it even if the last tester did not look. A crash found this way gets
+a file in `docs/bugs/` ([`BUGS.md`](BUGS.md)), and becomes a test before
+its fix.
 
 ## Launch flags in Release builds
 
@@ -1074,7 +1076,7 @@ Delete the app from the simulator first to cover a fresh install's first
 launch, which only that launch runs (`xcrun simctl boot <sim-udid>`, then
 `xcrun simctl uninstall <sim-udid> local.appletvbrowser`: on a shut-down
 simulator `uninstall` fails, and the old profiles stay): the first launch of a fresh install once crashed in
-code that a flag then skipped on every later launch (BUGS.md). After a run,
+code that a flag then skipped on every later launch (docs/bugs/2026-11-08-first-launch-crash.md). After a run,
 the diagnostics log in the app's container must name no profile: grep it
 for the test profiles' names (`Test aaaaaaa1`) and expect nothing.
 
@@ -1100,7 +1102,7 @@ mise run menu-flash -- <sim-udid>
 is found; after a failure it is always kept, and the findings name its
 frames. Run it after any change to the menu's or This Site's buttons, their
 style, or what wraps them. On 2026-11-08, before the fix in
-[`BUGS.md`](BUGS.md), it found 43 frames with a row lit up and 115 blank
+[`2026-11-08-menu-flash.md`](bugs/2026-11-08-menu-flash.md), it found 43 frames with a row lit up and 115 blank
 white buttons; after it, none.
 
 The film needs a simulator, so `mise run lint` also has a static guard,
@@ -1126,7 +1128,7 @@ The build lands in `build/DerivedData/sanitizers/<sanitizer>`
 (`WB_DERIVED_DATA` moves it), the reports in
 `build/sanitizers/<sanitizer>-<time>/`. Debug, because Swift's own debug
 checks (overflow, misaligned loads, exclusivity) are compiled out of
-Release; the first run found one of those at launch (BUGS.md, the block
+Release; the first run found one of those at launch (docs/bugs/2026-11-07-debug-unaligned-read.md, the block
 lists' rule files). Thread, Address and Undefined Behavior Sanitizer all
 build for the tvOS simulator (Xcode 27.2); Thread and Address Sanitizer
 runs are recorded in ROADMAP step 3c. A sanitizer build cannot go on the
@@ -1367,7 +1369,7 @@ The iPhone's Apple TV keyboard (the notification that appears when a TV
 field is edited) types through a remote text session: each key arrives as
 an insertion, and the TV sends the field's text back to the phone whenever
 the field changes. A field the app writes while you type sends an older
-text back, and the phone deletes what you just typed (BUGS.md). Two checks
+text back, and the phone deletes what you just typed (docs/bugs/2026-11-07-iphone-typing-loses-characters.md). Two checks
 cover it.
 
 On the Apple TV, `atv.py`'s `keys:` step types the way the iPhone does, one

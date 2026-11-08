@@ -3,7 +3,8 @@ import Testing
 
 /// The app switcher's card shows the app's last frame. Before 2026-11-08 the app covered itself
 /// only for the shown tab, so a private tab's video in the native player showed on the card
-/// (BUGS.md). Each case below is private content that reaches the screen another way.
+/// (docs/bugs/2026-11-08-app-switcher-private-video.md). Each case below is private content that
+/// reaches the screen another way.
 @Suite struct PrivacyCoverTests {
     private func screen(
         shown: Bool = false, player: Bool = false, overPage: Bool = false, privateTabs: Bool = false

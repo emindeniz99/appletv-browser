@@ -896,7 +896,8 @@ extension WebKitFrameInfo {
         _ webView: WebKitWebView, didFailNavigation navigation: AnyObject?, withError error: any Error)
     /// A server asks for credentials, or WebKit asks about the server's certificate
     /// (`NSURLAuthenticationMethodServerTrust`). Without this method WebKit went on without
-    /// credentials and a protected site showed only its 401 text (BUGS.md, 2026-11-08).
+    /// credentials and a protected site showed only its 401 text
+    /// (docs/bugs/2026-11-08-http-sign-in-errors.md).
     @objc(webView:didReceiveAuthenticationChallenge:completionHandler:)
     optional func webView(
         _ webView: WebKitWebView, didReceive challenge: URLAuthenticationChallenge,

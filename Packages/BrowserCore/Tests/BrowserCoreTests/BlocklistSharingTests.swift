@@ -85,7 +85,7 @@ import Testing
     /// The hosts group drops the hosts the other groups block (`HostPruning`), so its JSON depends on
     /// which other lists are on. Before, a profile (or a single user) with EasyPrivacy off kept the hosts
     /// group pruned against EasyPrivacy: hosts only the two lists named went unblocked though the DNS
-    /// filter, still on, lists them. docs/BUGS.md, 2026-11-08.
+    /// filter, still on, lists them. docs/bugs/2026-11-08-hosts-group-pruned.md.
     @Test("The hosts group is converted again when the lists it is pruned against change")
     func hostsGroupFollowsItsPruning() {
         var withoutPrivacy = BlocklistChoices()

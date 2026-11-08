@@ -2,11 +2,13 @@
 //  PlayerAndSignIn.swift
 //  BrowserUITests
 //
-//  Three bugs from the comparison with other TV browsers (docs/BUGS.md, 2026-11-08): a page's
-//  watchdog replaying its video under the native player, HTTP sign-in and certificate failures
-//  with nothing useful on screen, and agent access answering "no window" while the native player
-//  is full screen. Each test reads what the page did from the test server (`/test-state`),
-//  because nothing of the page shows while the player or an alert covers it.
+//  Three bugs from the comparison with other TV browsers: a page's watchdog replaying its video
+//  under the native player (docs/bugs/2026-11-08-watchdog-replay-under-player.md), HTTP sign-in and
+//  certificate failures with nothing useful on screen
+//  (docs/bugs/2026-11-08-http-sign-in-errors.md), and agent access answering "no window" while the
+//  native player is full screen (docs/bugs/2026-11-08-agent-no-window.md). Each test reads what the
+//  page did from the test server (`/test-state`), because nothing of the page shows while the
+//  player or an alert covers it.
 //
 //  Needs the test server with its self-signed HTTPS port one above the HTTP one:
 //  `/usr/bin/python3 scripts/test-server.py --port 8200` (TEST_RUNNER_WB_SERVER overrides the
@@ -57,9 +59,10 @@ nonisolated final class PlayerAndSignIn: XCTestCase {
         XCTAssertNotNil(handedBack, "the page's video is not where the native player stopped")
     }
 
-    /// Agent access reads the screen while the native player is full screen. The player takes
-    /// the browser's view out of its window, and the screen read used `browser.view.window`, so
-    /// it answered "no window" exactly when an agent needed to see the player (BUGS.md).
+    /// Agent access reads the screen while the native player is full screen. The player takes the
+    /// browser's view out of its window, and the screen read used `browser.view.window`, so it
+    /// answered "no window" exactly when an agent needed to see the player
+    /// (docs/bugs/2026-11-08-agent-no-window.md).
     @MainActor
     func testAgentReadsTheScreenUnderTheNativePlayer() async throws {
         let phone = RemotePairing.generate()
