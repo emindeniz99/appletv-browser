@@ -4,6 +4,8 @@ Mockups for the owner to try and choose from, and designs for features
 before they are built. Neither is the product.
 
 - [`profiles.md`](profiles.md): browser profiles (ROADMAP Next 10).
+- [`open-on-tv.md`](open-on-tv.md): the "Open on TV" Shortcut (ROADMAP
+  Later).
 
 ## Phone remote, 2026-11-08
 
