@@ -103,7 +103,9 @@ const code = new Uint8Array(randomBytes(32));
 try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
 execFileSync('xcrun', ['simctl', 'launch', sim, bundle, '-WBPhoneRemoteSecret', b64url(secret),
   '-WBPhoneRemoteCode', b64url(code), '-WBAgentAccess', 'YES', '-WBPhoneRemoteAutoApprove', 'allow,deny',
-  '-WBRemoteLoaderURL', `${loaderOrigin}/`],
+  '-WBRemoteLoaderURL', `${loaderOrigin}/`,
+  // The default profile: a run stopped in check 7 leaves a test profile with a PIN as the last one.
+  '-WBProfile', 'default'],
   { stdio: 'ignore' });
 
 const webPort = await findPort('127.0.0.1', 20000, token);
@@ -113,7 +115,7 @@ if (!webPort) process.exit(1);
 // The watcher: the WebSocket's hello names the secure transport's port and certificates.
 class Watcher extends Channel {
   state: State | null = null;
-  constructor() { super({ host: '127.0.0.1', port: webPort!, key, token }); }
+  constructor(port = webPort!) { super({ host: '127.0.0.1', port, key, token }); }
   receive(message: Message) {
     if (message.t === 'state') this.state = message as State;
   }
@@ -588,6 +590,55 @@ let typedCode = '';
   check('Deny on the TV refuses the typed-code phone (4403), and it says so', told !== null
     && !since(mark).some((line) => line.includes('Phone paired')), await page.run(bootText));
   page.close();
+}
+
+// 7. A profile with a PIN (owner, 2026-11-08): every phone session starts locked, sees only the
+//    profile's name and its own pad, and is refused everything else; the PIN typed in the panel
+//    unlocks that session, whose controls then work. The app is relaunched in a test profile with
+//    a PIN (-WBProfilePIN), then once more in the default profile, so later launches open no picker.
+{
+  watcher.close();
+  const launchIn = (...extra: string[]) => {
+    try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
+    execFileSync('xcrun', ['simctl', 'launch', sim, bundle, '-WBPhoneRemoteSecret', b64url(secret),
+      '-WBPhoneRemoteCode', b64url(code), '-WBRemoteLoaderURL', `${loaderOrigin}/`, ...extra], { stdio: 'ignore' });
+  };
+  launchIn('-WBProfile', 'e2e5ec00', '-WBProfilePIN', '1234');
+  const port = await findPort('127.0.0.1', 20000, token);
+  const phone = new Watcher(port ?? webPort);
+  await phone.open();
+  const locked = await phone.until((s) => s.phoneLocked === true, 15000);
+  check('a session to a profile with a PIN starts locked: the profile and its pad, no tabs, page or screen',
+    !!locked && locked.tabs.length === 0 && !locked.page && !locked.screen && locked.pin?.digits === 0,
+    JSON.stringify(locked).slice(0, 200));
+  const refusal = phone.next((m) => m.t === 'notice' && m.code === 'locked', 4000);
+  phone.send({ t: 'tab', op: 'new' });
+  check('anything but a PIN key from a locked session answers locked', !!(await refusal));
+
+  const hello = phone.hello?.secure as { port: number; certs: string[] } | undefined;
+  const page = new Page(`${loaderOrigin}/#${fragment({ ...pairing, w: port ?? webPort, p: hello?.port ?? secure.port,
+    c: (hello?.certs ?? secure.certs).join(',') })}`);
+  const lockScreen = await page.until(`${isOpen} && document.getElementById('lockScreen') && document.querySelectorAll('#lockScreen .pin-key').length === 11`, 20000);
+  check('the panel opens on its lock screen, with the pad', lockScreen !== null,
+    lockScreen === null ? await page.run(bootText).catch(String) : '');
+  await page.run(`for (const d of ['1', '2', '3', '4']) {
+      [...document.querySelectorAll('#lockScreen .pin-key')].find((b) => b.getAttribute('aria-label') === d).click();
+      await new Promise((done) => setTimeout(done, 150));
+    } return true;`);
+  const unlocked = await page.until("!document.getElementById('lockScreen') && document.getElementById('status')", 10000);
+  check('the PIN typed in the panel unlocks its session: the panel runs', unlocked !== null);
+  check('the other session is still locked meanwhile', phone.state?.phoneLocked === true);
+  for (const digit of [1, 2, 3, 4]) phone.send({ t: 'pin', digit });
+  const open = await phone.until((s) => !s.phoneLocked && s.tabs.length > 0, 10000);
+  const before = open?.tabs.length ?? 0;
+  await page.run("tvRemote.send({ t: 'tab', op: 'new' }); return true;");
+  const more = await phone.until((s) => s.tabs.length > before, 10000);
+  check('controls from the unlocked panel work: its new tab opens on the TV', !!open && !!more,
+    `${before} -> ${phone.state?.tabs.length}`);
+  page.close();
+  phone.close();
+  launchIn('-WBProfile', 'default');
+  await sleep(3000);
 }
 
 // 6. Offline: after its first visit the public copy comes from its service worker's cache, so a
