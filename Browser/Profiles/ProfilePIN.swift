@@ -1,0 +1,98 @@
+//
+//  ProfilePIN.swift
+//  Browser
+//
+//  A profile's PIN in the Keychain (docs/design/profiles.md, The PIN): one generic password per
+//  profile, service `<bundle id>.profile-pin`, account the profile's id ("default" for the
+//  default profile), after first unlock and this device only. The item holds the verifier and
+//  the count of wrong PINs (`PINRecord` in BrowserCore), never the PIN, and the count is written
+//  at every wrong PIN, so killing the app does not reset the wait. Guest never has a PIN.
+//
+//  Nothing here logs: not the digits, not whether a check was right.
+//
+
+import BrowserCore
+import Foundation
+import Security
+
+@MainActor
+enum ProfilePIN {
+    typealias Check = PINOutcome
+
+    private static var service: String { ProfilePaths.pinService(bundleID: ProfileStorage.bundleID) }
+
+    /// Whether profile `id` has a PIN item in the Keychain.
+    static func hasPIN(_ id: String) -> Bool {
+        guard id != Profile.guestID else { return false }
+        var query = match(id)
+        query[kSecReturnAttributes as String] = true
+        var result: CFTypeRef?
+        return SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess
+    }
+
+    /// Sets (or replaces) the PIN of profile `id` and marks the profile as locked. False when the
+    /// PIN is not four digits, `id` is Guest, or the Keychain refused.
+    static func set(_ pin: String, for id: String) -> Bool {
+        guard id != Profile.guestID, let record = PINRecord.make(pin: pin), write(record, for: id) else { return false }
+        Profiles.shared.setHasPIN(true, for: id)
+        return true
+    }
+
+    /// Removes the PIN of profile `id`.
+    static func remove(for id: String) {
+        SecItemDelete(match(id) as CFDictionary)
+        Profiles.shared.setHasPIN(false, for: id)
+    }
+
+    /// Checks `pin` for profile `id` and writes the count back. A profile with no readable PIN
+    /// item fails closed: wrong, and nothing counted. Deleting the profile is the way past it,
+    /// as for a forgotten PIN.
+    static func check(_ pin: String, for id: String, now: Date = Date()) -> Check {
+        guard id != Profile.guestID, var record = read(id) else { return .wrong(wait: nil) }
+        let before = record
+        let outcome = record.check(pin, now: now)
+        if record != before { _ = write(record, for: id) }
+        return outcome
+    }
+
+    /// Seconds before profile `id`'s pad takes digits again, nil when it does now.
+    static func waitRemaining(for id: String, now: Date = Date()) -> TimeInterval? {
+        guard id != Profile.guestID, var record = read(id) else { return nil }
+        if record.clampFuture(now: now) { _ = write(record, for: id) }
+        let remaining = record.remaining(now: now)
+        return remaining > 0 ? remaining : nil
+    }
+
+    // MARK: Keychain
+
+    private static func match(_ id: String) -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+            kSecAttrAccount as String: id,
+        ]
+    }
+
+    private static func read(_ id: String) -> PINRecord? {
+        var query = match(id)
+        query[kSecReturnData as String] = true
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess else { return nil }
+        return PINRecord.decoded(result as? Data)
+    }
+
+    /// Updates the item in place, so no moment exists in which the profile has no PIN item (a
+    /// delete followed by an add would leave one, and a kill there would unlock the profile).
+    private static func write(_ record: PINRecord, for id: String) -> Bool {
+        guard let data = record.encoded() else { return false }
+        let update: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+        ]
+        let status = SecItemUpdate(match(id) as CFDictionary, update as CFDictionary)
+        if status == errSecSuccess { return true }
+        guard status == errSecItemNotFound else { return false }
+        var add = match(id)
+        add.merge(update) { $1 }
+        return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+    }
+}
