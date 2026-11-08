@@ -511,9 +511,9 @@ mise run sim -- release "$udid"                         # when done; --erase wip
   background then. A holder past its ttl whose session still runs is named
   with its socket: ask it, never break its lock.
 - **Clean on both ends.** `release` uninstalls every app that is not the
-  system's (the app, the UI test runner, with their data and app group
-  containers), resets the keychain (`simctl keychain reset`) and the privacy
-  grants (`simctl privacy reset all`). A claim does the same, for a
+  system's (the app and the UI test runner, with their data), resets the
+  keychain (`simctl keychain reset`) and the privacy grants (`simctl privacy
+  reset all`). A claim does the same, for a
   simulator whose last holder never released it. A check that needs a fresh
   install's first launch gets one with every claim. What a task leaves in a
   system app stays (on the iPhone, Safari's history); `release --erase`

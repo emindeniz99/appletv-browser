@@ -153,8 +153,8 @@ export class Pool {
     }
   }
 
-  /** Removes what a task leaves on a booted simulator: its apps (with their data and app group
-   * containers), keychain items and privacy grants. */
+  /** Removes what a task leaves on a booted simulator: its apps with their data, keychain items
+   * and privacy grants. */
   private clean(udid: string): void {
     const listed = this.xcrun('simctl', 'listapps', udid);
     const apps = JSON.parse(this.run('plutil', ['-convert', 'json', '-o', '-', '-'], listed)) as Record<
