@@ -42,9 +42,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         open(urlContexts)
     }
 
-    /// The app switcher takes its snapshot after this; a private page must not be in it.
+    /// The app switcher takes its snapshot after this; private content must not be in it.
     func sceneWillResignActive(_ scene: UIScene) {
-        browser?.coverIfPrivate()
+        guard let windowScene = scene as? UIWindowScene else { return }
+        browser?.coverIfPrivate(in: windowScene)
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {

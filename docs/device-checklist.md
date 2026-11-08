@@ -142,7 +142,13 @@ Record the tvOS build (Settings > General > About) with every result.
 25. **App switcher snapshot of a private tab.** Open a private tab on test
     page 13, then double-press the TV button to open the app switcher: the
     app's card is plain black, not the page. Back in the app, the page
-    shows again. With a normal tab the card shows the page.
+    shows again. With a normal tab the card shows the page. Then, in the
+    private tab, hold Play/Pause on test page 1 so the video plays in the
+    native player, and open the app switcher again: the card is black, not
+    the video, and back in the app the player shows and plays on. The same
+    over the menu opened on a normal tab while a private tab is open (its
+    TABS row shows the private tab's snapshot). The native player of a
+    normal tab shows on the card.
 26. **Pop-ups and dialogs with the real remote.** Test page 10a: nothing
     opens by itself, each click opens one tab, past 24 too, and none closes.
     Test page 10b: each dialog shows, answers as the table says, and a
@@ -267,7 +273,7 @@ bottom, so an edge missing from a screenshot is not a layout bug.
 | 22 | Pass | Search Engine and Accent Color push their lists (with the colour dots); picking one comes back. |
 | 23 | Pass, in part | The glass menu reads over a video page. Toasts not checked over a bright page. |
 | 24 | Pass | Launched with `-AppleLanguages (tr)`: the menu and Settings are Turkish. |
-| 25 | Pass | The app switcher card is black over a private tab and shows the page over a normal one. |
+| 25 | Pass, in part | The app switcher card is black over a private tab and shows the page over a normal one. Over a private tab's native player it showed the video (owner, 2026-11-08, [`BUGS.md`](BUGS.md)); fixed and checked in the simulator, not yet on the TV. |
 | 26 | Pass, in part | Nothing opened by itself; one click asking for 40 windows opened one tab. A dialog shows natively, titled with the host, and OK returns `true`; a tab in the background got no dialog. Not run: prompt, the 24-tab limit by click. |
 
 Video batch (2026-11-07, tvOS 27.2, same TV, the test pages through

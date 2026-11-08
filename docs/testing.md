@@ -816,7 +816,9 @@ a tab card (focus stays on a card); This Site's Go to (the site's root
 loads) and Fit to Width (`/narrow` leaves 100%); Settings, a list and
 back twice; the native player opening and closing; Reader on and off; Find;
 a page's `alert`; the app going to the background and back, on a page and
-on the start page; a tab switch from the menu's thumbnails; This Site's Dark Pages row
+on the start page; the app switcher over a private page and a private
+tab's native player (the black cover, `privacy.cover`, is there, and gone
+with focus back once the app is) and over a normal tab's (no cover); a tab switch from the menu's thumbnails; This Site's Dark Pages row
 stepped with Right, the menu's Dark button following it, and Reset This
 Site's alert; Down and Up
 through the start page's rows; a held Select on a page stepping pointer,

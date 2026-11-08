@@ -90,6 +90,9 @@ final class BrowserViewController: UIViewController {
     private var lastShownError: String?
     /// The native video session, kept while it plays full screen or in Picture in Picture.
     private(set) var nativePlayer: NativeVideoPlayer?
+    /// Whether the native player's tab is private. Kept apart from the tab: the tab may close
+    /// while Picture in Picture plays on.
+    private var isNativePlayerPrivate = false
     /// The tab whose page shows a video enlarged to fill the screen (a `blob:` source the native
     /// player cannot open). Back puts it back.
     private weak var inPageVideoTab: BrowserTab?
@@ -99,8 +102,9 @@ final class BrowserViewController: UIViewController {
     private weak var resumeTab: BrowserTab?
     /// Whether that page has started loading yet.
     private var resumeTabStartedLoading = false
-    /// A plain view over everything while the app is inactive with a private tab on screen.
-    private var privacyCover: UIView?
+    /// A black window over every window of the scene while the app is inactive with private
+    /// content on screen (`PrivacyCover`).
+    private var privacyCover: UIWindow?
     /// False until the launch has put back the backed-up cookies; no page loads before that,
     /// so the first request of a restored tab already carries its login.
     private var isEngineReady = false
@@ -518,19 +522,38 @@ final class BrowserViewController: UIViewController {
         }
     }
 
-    /// Covers the window with a plain view when the tab on screen is private, so the app
-    /// switcher's snapshot of the app never shows a private page.
-    func coverIfPrivate() {
-        guard currentTab?.isPrivate == true, privacyCover == nil, let window = view.window else { return }
-        let cover = UIView(frame: window.bounds)
-        cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        cover.backgroundColor = .black
-        window.addSubview(cover)
+    /// Covers the whole scene with a black window when private content is on screen
+    /// (`PrivacyCover`), so the app switcher's card never shows it. A window of its own, above
+    /// the highest one, and not a view in the browser's window: the native player, presented
+    /// full screen, takes the browser's view out of its window, so the old cover, added to
+    /// `view.window`, was skipped under the player (BUGS.md, 2026-11-08); and WebKit's page full
+    /// screen draws in a window of its own.
+    func coverIfPrivate(in scene: UIWindowScene) {
+        let screen = PrivacyCover.Screen(
+            shownTabIsPrivate: currentTab?.isPrivate == true,
+            playerTabIsPrivate: nativePlayer != nil && isNativePlayerPrivate,
+            hasScreenOverPage: presentedViewController.map { $0 !== nativePlayer?.controller } ?? false,
+            hasPrivateTabs: tabManager.tabs.contains(where: \.isPrivate))
+        guard privacyCover == nil, PrivacyCover.isNeeded(screen) else { return }
+        let levels = scene.windows.map(\.windowLevel.rawValue)
+        let cover = UIWindow(windowScene: scene)
+        cover.windowLevel = UIWindow.Level((levels.max() ?? UIWindow.Level.normal.rawValue) + 1)
+        let content = UIViewController()
+        content.view.backgroundColor = .black
+        content.view.isAccessibilityElement = true
+        content.view.accessibilityIdentifier = "privacy.cover"
+        cover.rootViewController = content
+        // Shown, not made key: the key window keeps focus and the remote's presses.
+        cover.isHidden = false
         privacyCover = cover
+        Diagnostics.log(
+            .launch,
+            "Privacy cover over \(levels.count) windows (browser's view in a window: \(view.window != nil ? "yes" : "no"))"
+        )
     }
 
     func removePrivacyCover() {
-        privacyCover?.removeFromSuperview()
+        privacyCover?.isHidden = true
         privacyCover = nil
     }
 
@@ -2444,6 +2467,7 @@ final class BrowserViewController: UIViewController {
             Task { await tab.restoreVideo(video, time: ending.handbackTime, rate: rate, in: frame) }
         }
         nativePlayer = player
+        isNativePlayerPrivate = tab.isPrivate
         updateMedia()
         if !tab.isPrivate {
             let site = URLResolver.displayHost(pageURL)
