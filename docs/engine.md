@@ -463,14 +463,16 @@ gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
   focus went to the card before each. The swipe is unchecked there: pyatv
   swipes moved neither focus nor anything else in the Tabs grid (left or
   up), so they say nothing about a thumb; it needs the owner's remote.
-- GO: Back, Forward, Reload (Stop while loading), Home, Top, Bottom, Clear
-  Overlays ([Clear Overlays](#clear-overlays)).
+- GO: Back, Forward, Reload (Stop while loading), Home, Top, Bottom, Scroll
+  Mode, Clear Overlays ([Clear Overlays](#clear-overlays)).
 - PAGE: Find, Reader, Dark (remembered for the page's site, see
   [This Site](#this-site)), Mobile (iPad or iPhone agent on, Desktop off),
   Pause Blocking or Resume Blocking (the header's blocking switch in one
-  press, where it applies: blocking on in Settings and a page with a site;
-  see [Blocking on This Site](#blocking-on-this-site)), Zoom Out, the zoom
-  level (resets to 100%), Zoom In, Scroll Mode.
+  press; dimmed where it does not apply: blocking off in Settings or a page
+  without a site; see [Blocking on This Site](#blocking-on-this-site)), Zoom
+  Out, the zoom level (resets to 100%), Zoom In.
+  A UI test (`testMenuRowsFitTheScreen`) holds every row to eight buttons
+  inside the screen.
 - LIBRARY: Favorite, Bookmarks, History, Private Tab, QR Code, Phone Remote,
   Settings, Help (the remote's controls). Phone Remote says it is coming
   until the roadmap's Phone remote step wires `BrowserAction.phoneRemote`.
