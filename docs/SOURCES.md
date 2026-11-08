@@ -4,13 +4,16 @@ This browser starts from Webby and keeps its full git history. The `upstream`
 remote points at Webby; pushing to it is disabled.
 
 Every repository below is public. We review new code line by line before we
-take it, then copy pieces as they are or rewrite them, whichever fits. A copied
-file notes its source path and commit in a header comment.
+take it. Code from a repository whose licence allows it may be copied as is or
+adapted; a copied file notes its source path and commit in a header comment.
+Code from a repository without a licence is never copied or adapted; such
+repositories are sources of ideas and behaviour only, re-implemented from our
+own understanding.
 
 | Repository | License | How we use it |
 | --- | --- | --- |
 | [jleybourne/Webby](https://github.com/jleybourne/Webby) | MIT | **Base.** We merge its updates after review. Its copyright notice stays in `LICENSE`. |
-| [alan-maldonado/appletv-nebula-browser](https://github.com/alan-maldonado/appletv-nebula-browser) | none | WKWebView engine, video player, favorites grid, themes. |
+| [alan-maldonado/appletv-nebula-browser](https://github.com/alan-maldonado/appletv-nebula-browser) | none | Ideas and behaviour only: WKWebView engine, video player, favorites grid, themes. |
 | [jvanakker/tvOSBrowser](https://github.com/jvanakker/tvOSBrowser) | none | The WKWebView line Nebula grew from. |
 | [jacknjill1689/appletv-nebula-browser](https://github.com/jacknjill1689/appletv-nebula-browser) | none | A public Nebula fork with video playback changes. We don't install its prebuilt builds. |
 | [stormychel/AeroTV](https://github.com/stormychel/AeroTV) | none | A Swift port of tvOSBrowser; its remote-input handling avoids swizzling. |

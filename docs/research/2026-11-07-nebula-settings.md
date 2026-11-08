@@ -230,7 +230,10 @@ phone remote, Safe Area margins, and tuned pointer input.
 
 ## Licence note
 
-Nebula has no licence; the owner said we may read and reuse code from
-these repositories. Items 1 to 6 would be rewritten in Swift against our
-own types (only ideas and constants come across); a copied line would
-carry its source path and commit in a header, as `docs/SOURCES.md` says.
+Nebula has no licence. Code from a repository without a licence is never
+copied or adapted; such repositories are sources of ideas and behaviour
+only, re-implemented from our own understanding (`docs/SOURCES.md`).
+Items 1 to 6 would be written in Swift against our own types; only the
+ideas come across, and plain values such as the colours, which describe the
+behaviour rather than being code. The source lines cited above say where the behaviour
+was observed, not code to take.
