@@ -19,7 +19,10 @@ export function ZoomRow({ fit }: { fit?: boolean }) {
       <Button className="btn" id="zoomReset" aria-label={t('zoomReset', level)} isDisabled={!site} onPress={() => send({ t: 'zoom', op: 'reset' })}>{level}</Button>
       <Button className="btn" aria-label={t('zoomIn')} isDisabled={!site} onPress={() => send({ t: 'zoom', op: 'in' })}><Plus aria-hidden /></Button>
       {fit && (
-        <Button className="btn" aria-label={t('fit')} isDisabled={!site?.actions.fit} onPress={() => send({ t: 'site', op: 'fit' })}><Scan aria-hidden /></Button>
+        // A label as well as the icon: the icon alone did not say what it does (owner, 2026-11-08).
+        <Button className="btn wrap fitbtn" isDisabled={!site?.actions.fit} onPress={() => send({ t: 'site', op: 'fit' })}>
+          <Scan aria-hidden /><span>{t('fit')}</span>
+        </Button>
       )}
     </div>
   );

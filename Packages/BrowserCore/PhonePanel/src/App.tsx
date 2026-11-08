@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Button, Tab, TabList, TabPanel, Tabs, type Key as TabKey } from 'react-aria-components';
-import { ALargeSmall, ChevronRight, ChevronsUpDown, CirclePlay, Keyboard, Layers, MousePointer2, Share, TriangleAlert, X } from 'lucide-react';
+import { ALargeSmall, ChevronRight, ChevronsUpDown, CirclePlay, Keyboard, Layers, MousePointer2, TriangleAlert, X } from 'lucide-react';
 import { flush, savedSpeed, saveSpeed } from './motion';
 import { MediaMode, ScrollMode, TabsMode, TypeMode } from './Modes';
 import { PointerMode } from './Pointer';
@@ -16,14 +16,43 @@ import { host, Toast } from './ui';
 type Mode = 'pointer' | 'scroll' | 'type' | 'tabs' | 'media';
 type SheetName = 'site' | 'phone' | 'home' | null;
 
-const HOME_DISMISSED = 'tvremote.homeDismissed';
-const dismissedHome = (): boolean => {
+/** "Not protected" was closed on this phone (owner, 2026-11-08: "seeing it once is enough"). It
+ *  comes back when it matters again: the phone paired anew (a new pairing, or the TV forgot it), or
+ *  the TV went back to Home from Shared. The same facts stay in This phone. Storage is per origin,
+ *  so this is per phone and per page (the TV's own page is the only one that shows it). */
+const BANNER = 'tvremote.notProtectedClosed';
+const NETWORK = 'tvremote.lastNetwork';
+const stored = (key: string): string | null => {
   try {
-    return localStorage.getItem(HOME_DISMISSED) === '1';
+    return localStorage.getItem(key);
   } catch {
-    return false;
+    return null;
   }
 };
+const store = (key: string, value: string | null) => {
+  try {
+    if (value == null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {}
+};
+if (transport.phone.justPaired) store(BANNER, null);
+
+/** Whether the banner shows, and a way to close it. */
+function useBanner(network: string | undefined): [boolean, () => void] {
+  const [closed, setClosed] = useState(() => stored(BANNER) === '1');
+  useEffect(() => {
+    if (!network) return;
+    if (network === 'home' && stored(NETWORK) === 'shared') {
+      store(BANNER, null);
+      setClosed(false);
+    }
+    store(NETWORK, network);
+  }, [network]);
+  return [!transport.secure && !closed, () => {
+    store(BANNER, '1');
+    setClosed(true);
+  }];
+}
 
 function StatusPill({ onPhone, onSite }: { onPhone: () => void; onSite: () => void }) {
   const { status, state } = useStore();
@@ -49,7 +78,6 @@ export function App() {
   const [mode, setMode] = useState<Mode>('pointer');
   const [sheet, setSheet] = useState<SheetName>(null);
   const [askName, setAskName] = useState(transport.phone.justPaired);
-  const [homeDismissed, setHomeDismissed] = useState(dismissedHome);
   const [speed, setSpeed] = useState(savedSpeed);
 
   // A prompt on the TV takes the phone to Type, once per prompt.
@@ -67,7 +95,7 @@ export function App() {
     send({ t: 'btn', b: 'history' });
     setMode('pointer');
   };
-  const showHome = !!transport.home && !transport.phone.standalone && !homeDismissed && !askName;
+  const [showBanner, closeBanner] = useBanner(state?.network);
   const playing = !!state?.media?.playing;
 
   const modes: [Mode, string, React.ReactNode, boolean][] = [
@@ -83,23 +111,17 @@ export function App() {
       <Toast />
       <div className="top">
         <StatusPill onPhone={() => setSheet('phone')} onSite={() => setSheet('site')} />
-        {!transport.secure && (
-          <Button className="banner" id="unprotected" onPress={() => setSheet('phone')}>
-            <TriangleAlert aria-hidden /><span className="grow small">{t('notProtected')}</span><ChevronRight aria-hidden />
-          </Button>
-        )}
-        {askName && <NameCard onDone={() => setAskName(false)} />}
-        {showHome && (
-          <div className="row homechip" id="home">
-            <Button className="btn plain grow start accent" onPress={() => setSheet('home')}><Share aria-hidden /><span className="small strong">{t('homeButton')}</span></Button>
-            <Button className="btn plain icon-only" aria-label={t('nameSkip')} onPress={() => {
-              setHomeDismissed(true);
-              try {
-                localStorage.setItem(HOME_DISMISSED, '1');
-              } catch {}
-            }}><X aria-hidden /></Button>
+        {showBanner && (
+          <div className="banner-row" id="unprotected">
+            <Button className="banner" onPress={() => setSheet('phone')}>
+              <TriangleAlert aria-hidden /><span className="grow small">{t('notProtected')}</span><ChevronRight aria-hidden />
+            </Button>
+            <Button className="btn plain icon-only banner-close" id="unprotectedClose" aria-label={t('close')} onPress={closeBanner}>
+              <X aria-hidden />
+            </Button>
           </div>
         )}
+        {askName && <NameCard onDone={() => setAskName(false)} />}
       </div>
       <Tabs className="modes" selectedKey={mode} onSelectionChange={(key: TabKey) => setMode(key as Mode)}>
         <TabPanel id="pointer" className="mode"><PointerMode speed={speed} onHistory={openHistory} /></TabPanel>
