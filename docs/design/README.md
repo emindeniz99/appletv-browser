@@ -1,7 +1,9 @@
 # Design
 
-Mockups for the owner to try and choose from. They are not the product and
-connect to nothing.
+Mockups for the owner to try and choose from, and designs for features
+before they are built. Neither is the product.
+
+- [`profiles.md`](profiles.md): browser profiles (ROADMAP Next 10).
 
 ## Phone remote, 2026-11-08
 
