@@ -86,15 +86,20 @@ private final class Received: Sendable {
 }
 
 @Suite(.serialized) struct RemoteServerTests {
+    /// An enrolled phone's credential (id "p"), which most tests connect with.
     let pairing = RemotePairing(secret: (1...32).map { UInt8($0) })!
+    /// The code's secret, which only enrols.
+    let code = RemotePairing(secret: (101...132).map { UInt8($0) })!
 
     /// Starts a server on a free port; returns it, its port and what it received.
     private func start(
-        files: [PanelFile: [UInt8]] = [.loader: Array("<p>loader</p>".utf8)], agentAccess: Bool = false
+        files: [PanelFile: [UInt8]] = [.loader: Array("<p>loader</p>".utf8)], agentPhone: String? = nil,
+        keys: RemoteKeys? = nil
     ) async throws -> (RemoteServer, UInt16, Received) {
         let received = Received()
         let server = RemoteServer(
-            pairing: pairing, ports: [0], agentAccess: agentAccess, files: files,
+            keys: keys ?? RemoteKeys(code: code, phones: ["p": pairing]), ports: [0], agentPhone: agentPhone,
+            files: files,
             allowedHosts: { ["127.0.0.1:\($0)"] },
             deliver: { block in DispatchQueue.global().async(execute: block) },
             onCommand: { command, _ in received.commands.withLock { $0.append(command) } },
@@ -122,35 +127,95 @@ private final class Received: Sendable {
         return text + "\r\n"
     }
 
-    /// Opens a paired WebSocket and reads the hello; returns the client and the challenge.
-    private func pair(port: UInt16) async throws -> (RawClient, [UInt8]) {
+    /// Opens a WebSocket with `secret`'s token (the phone "p" by default) and reads the hello;
+    /// returns the client, the challenge and the hello.
+    private func pair(port: UInt16, with secret: RemotePairing? = nil) async throws -> (RawClient, [UInt8]) {
+        let (client, challenge, _) = try await connect(port: port, with: secret ?? pairing)
+        return (client, challenge)
+    }
+
+    private func connect(port: UInt16, with secret: RemotePairing) async throws
+        -> (RawClient, [UInt8], [String: Any])
+    {
         let client = try await RawClient(port: port)
-        client.send(upgradeRequest(port: port, token: pairing.token, origin: "http://127.0.0.1:\(port)"))
+        client.send(upgradeRequest(port: port, token: secret.token, origin: "http://127.0.0.1:\(port)"))
         let head = await client.wait { buffer, _ in String(decoding: buffer, as: UTF8.self).contains("\r\n\r\n") }
         let text = String(decoding: head, as: UTF8.self)
         try #require(text.hasPrefix("HTTP/1.1 101"), "\(text)")
-        #expect(text.contains("Sec-WebSocket-Protocol: tvremote.v1"))
+        #expect(text.contains("Sec-WebSocket-Protocol: tvremote.v2"))
         client.take(text.range(of: "\r\n\r\n")!.upperBound.utf16Offset(in: text))
         let frame = try #require(await client.nextFrame())
-        let hello = try #require(open(frame.payload))
+        let hello = try #require(open(frame.payload, key: secret.key), "no hello: opcode \(frame.opcode)")
         #expect(hello["t"] as? String == "hello")
         let challenge = try #require(Data(base64Encoded: hello["ch"] as? String ?? ""))
-        return (client, Array(challenge))
+        return (client, Array(challenge), hello)
     }
 
-    private func open(_ payload: [UInt8]) -> [String: Any]? {
-        SecretBox.open(Array(payload[24...]), nonce: Array(payload[0..<24]), key: pairing.key)
+    /// Sends `token` and expects the socket to open and close at once with `code`.
+    private func expectClosed(port: UInt16, token: String, code: UInt16, _ comment: Comment) async throws {
+        let client = try await RawClient(port: port)
+        client.send(upgradeRequest(port: port, token: token, origin: "http://127.0.0.1:\(port)"))
+        let head = await client.wait { buffer, _ in String(decoding: buffer, as: UTF8.self).contains("\r\n\r\n") }
+        let text = String(decoding: head, as: UTF8.self)
+        try #require(text.hasPrefix("HTTP/1.1 101"), comment)
+        client.take(text.range(of: "\r\n\r\n")!.upperBound.utf16Offset(in: text))
+        let close = try #require(await client.nextFrame(), comment)
+        #expect(close.opcode == 8 && close.payload == [UInt8(code >> 8), UInt8(code & 0xff)], comment)
+    }
+
+    private func open(_ payload: [UInt8], key: [UInt8]? = nil) -> [String: Any]? {
+        guard payload.count >= 24 else { return nil }
+        return SecretBox.open(Array(payload[24...]), nonce: Array(payload[0..<24]), key: key ?? pairing.key)
             .flatMap { try? JSONSerialization.jsonObject(with: Data($0)) as? [String: Any] }
     }
 
-    private func frame(_ object: [String: Any], challenge: [UInt8], counter: Int) -> [UInt8] {
+    private func frame(_ object: [String: Any], challenge: [UInt8], counter: Int, key: [UInt8]? = nil) -> [UInt8] {
         var message = object
         message["ch"] = Data(challenge).base64EncodedString()
         message["n"] = counter
         let sealed = RemoteChannel.seal(
             Array(try! JSONSerialization.data(withJSONObject: message)), nonce: RemoteChannel.randomBytes(24),
-            key: pairing.key)
+            key: key ?? pairing.key)
         return WebSocket.encodeMasked(.init(opcode: .binary, payload: sealed), mask: [3, 1, 4, 1])
+    }
+
+    /// The next message on `client` under `key` that is not `state`, or nil when the socket closed.
+    private func nextMessage(_ client: RawClient, key: [UInt8]) async -> [String: Any]? {
+        for _ in 0..<10 {
+            guard let next = await client.nextFrame(), next.opcode == 2 else { return nil }
+            if let message = open(next.payload, key: key), message["t"] as? String != "state" { return message }
+        }
+        return nil
+    }
+
+    /// Enrols a phone with the code's secret over a WebSocket: its credential, and the socket,
+    /// which goes on as that phone.
+    private func enrol(port: UInt16, name: String = "iPhone · Safari", code: RemotePairing? = nil) async throws
+        -> (credential: RemotePairing, client: RawClient, challenge: [UInt8])
+    {
+        let code = code ?? self.code
+        let (client, challenge, hello) = try await connect(port: port, with: code)
+        #expect(hello["enrol"] as? Bool == true, "the code's secret is told to enrol")
+        client.send(frame(["t": "enrol", "name": name], challenge: challenge, counter: 1, key: code.key))
+        let answer = try #require(await nextMessage(client, key: code.key))
+        #expect(answer["t"] as? String == "enrolled")
+        let secret = try #require(Base64URL.decode(answer["secret"] as? String ?? ""))
+        return (try #require(RemotePairing(secret: secret)), client, challenge)
+    }
+
+    private func enrolledIDs(_ received: Received) -> [String] {
+        received.events.withLock { events in
+            events.compactMap { if case .enrolled(let id, _, _, _) = $0 { id } else { nil } }
+        }
+    }
+
+    /// Waits until an event satisfies `predicate`, or 3 s.
+    private func waitForEvent(_ received: Received, _ predicate: (RemoteServer.Event) -> Bool) async -> Bool {
+        for _ in 0..<300 {
+            if received.events.withLock({ $0.contains(where: predicate) }) { return true }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return false
     }
 
     private func waitFor(_ received: Received, count: Int) async -> [RemoteCommand] {
@@ -197,7 +262,6 @@ private final class Received: Sendable {
             ("GET /api/open?url=https://evil.example HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\n\r\n", "404"),
             ("POST /ws HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nContent-Length: 0\r\n\r\n", "405"),
             (upgradeRequest(port: port, token: pairing.token, origin: "http://attacker.example"), "403"),
-            (upgradeRequest(port: port, token: "AAAAAAAAAAAAAAAAAAAAAAAA"), "401"),
             (upgradeRequest(port: port, token: nil), "401"),
         ]
         for (request, status) in cases {
@@ -208,18 +272,26 @@ private final class Received: Sendable {
         }
     }
 
-    @Test("After five failed pairings an address is locked out, even with the right token")
+    @Test("An unknown token gets a socket that closes at once with 4401, and no hello")
+    func unknownToken() async throws {
+        let (server, port, received) = try await start()
+        defer { server.stop() }
+        try await expectClosed(port: port, token: "AAAAAAAAAAAAAAAAAAAAAAAA", code: 4401, "a made-up token")
+        #expect(received.events.withLock { $0 }.contains(.refused("WebSocket with an unknown token")))
+    }
+
+    @Test("After five failed pairings an address is locked out, even with the right token or the code's")
     func lockout() async throws {
         let (server, port, _) = try await start()
         defer { server.stop() }
-        for _ in 0..<5 {
-            let client = try await RawClient(port: port)
-            client.send(upgradeRequest(port: port, token: "AAAAAAAAAAAAAAAAAAAAAAAA"))
-            #expect(await client.response().hasPrefix("HTTP/1.1 401"))
+        for attempt in 0..<5 {
+            try await expectClosed(port: port, token: "AAAAAAAAAAAAAAAAAAAAAAAA", code: 4401, "attempt \(attempt)")
         }
-        let client = try await RawClient(port: port)
-        client.send(upgradeRequest(port: port, token: pairing.token))
-        #expect(await client.response().hasPrefix("HTTP/1.1 429"))
+        for token in [pairing.token, code.token] {
+            let client = try await RawClient(port: port)
+            client.send(upgradeRequest(port: port, token: token))
+            #expect(await client.response().hasPrefix("HTTP/1.1 429"))
+        }
     }
 
     @Test("Sealed commands arrive in order; moves between hops are added up; replays are dropped")
@@ -270,10 +342,11 @@ private final class Received: Sendable {
         #expect(received.commands.withLock { $0 }.isEmpty, "asking for the panel is not a command")
     }
 
-    @Test("An agent's request reaches the app only from a server started with agent access")
+    @Test("An agent's request reaches the app only from the phone a server was started to give agent access")
     func agentGate() async throws {
         for access in [false, true] {
-            let (server, port, received) = try await start(agentAccess: access)
+            // With access, it belongs to the phone "p"; another phone ("q") would not have it.
+            let (server, port, received) = try await start(agentPhone: access ? "p" : "q")
             defer { server.stop() }
             let (client, challenge) = try await pair(port: port)
             client.send(frame(["t": "ui"], challenge: challenge, counter: 1))
@@ -325,22 +398,140 @@ private final class Received: Sendable {
         #expect(close.payload == [0x03, 0xF0], "1008, policy violation")
     }
 
-    @Test("State reaches the phone sealed, and forgetting phones closes them with 4401")
-    func broadcastAndRevoke() async throws {
+    @Test("State reaches a phone sealed; a session opened with the code's secret gets none")
+    func broadcastOnlyToPhones() async throws {
         let (server, port, _) = try await start()
         defer { server.stop() }
         let (client, _) = try await pair(port: port)
+        let (enrolling, _, _) = try await connect(port: port, with: code)
         server.broadcast(["t": "state", "tabs": [] as [String]])
         let state = try #require(await client.nextFrame())
         #expect(open(state.payload)?["t"] as? String == "state")
-        server.replacePairing(with: RemotePairing.generate())
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(await enrolling.wait { buffer, _ in !buffer.isEmpty }.isEmpty, "the code's session got the state")
+    }
+
+    @Test(
+        "A phone enrols with the code's secret: it gets its own credential, goes on as that phone, and comes back with it"
+    )
+    func enrolment() async throws {
+        let files: [PanelFile: [UInt8]] = [
+            .loader: Array("<p>loader</p>".utf8), .markup: Array("<nav></nav>".utf8), .style: [], .script: [],
+        ]
+        let (server, port, received) = try await start(files: files)
+        defer { server.stop() }
+        let (enrolling, challenge, hello) = try await connect(port: port, with: code)
+        #expect(hello["enrol"] as? Bool == true)
+        // Before it enrols, the code's session gets no panel and sends no command.
+        enrolling.send(frame(["t": "bundle"], challenge: challenge, counter: 1, key: code.key))
+        enrolling.send(frame(["t": "c"], challenge: challenge, counter: 2, key: code.key))
+        enrolling.send(
+            frame(["t": "enrol", "name": "iPhone\u{7} ·  Safari"], challenge: challenge, counter: 3, key: code.key))
+        let answer = try #require(await nextMessage(enrolling, key: code.key))
+        #expect(answer["t"] as? String == "enrolled", "the bundle was not sent before enrolment")
+        let credential = try #require(
+            Base64URL.decode(answer["secret"] as? String ?? "").flatMap { RemotePairing(secret: $0) })
+        #expect(credential != code && credential != pairing)
+        #expect(received.commands.withLock { $0 }.isEmpty, "a command before enrolment reached the app")
+        #expect(received.events.withLock { $0 }.contains(.refused("message before enrolment")))
+        let id = try #require(enrolledIDs(received).first)
+        #expect(
+            received.events.withLock { $0 }.contains(
+                .enrolled(id: id, credential: credential, name: "iPhone · Safari", transport: .home)))
+        #expect(await waitForEvent(received) { $0 == .phonesChanged([id]) })
+
+        // The same socket goes on as the phone: it gets the panel now.
+        enrolling.send(frame(["t": "bundle"], challenge: challenge, counter: 4, key: code.key))
+        #expect(await nextMessage(enrolling, key: code.key)?["html"] as? String == "<nav></nav>")
+        enrolling.close()
+
+        // Next time it connects with its credential: no enrolment, and it is seen.
+        let (again, againChallenge, againHello) = try await connect(port: port, with: credential)
+        #expect(againHello["enrol"] == nil)
+        again.send(frame(["t": "c"], challenge: againChallenge, counter: 1, key: credential.key))
+        #expect(await waitFor(received, count: 1) == [.click])
+        #expect(await waitForEvent(received) { $0 == .phoneSeen(id: id, transport: .home) })
+    }
+
+    @Test("Removing one phone closes it with 4401 and revokes its credential and the old code; the other stays")
+    func removeOne() async throws {
+        let (server, port, received) = try await start()
+        defer { server.stop() }
+        let (first, firstSocket, _) = try await enrol(port: port, name: "First")
+        let (second, secondSocket, _) = try await enrol(port: port, name: "Second")
+        let ids = enrolledIDs(received)
+        try #require(ids.count == 2)
+        let newCode = RemotePairing.generate()
+        server.removePhone(ids[0], newCode: newCode)
+        let close = try #require(await firstSocket.nextFrame())
+        #expect(close.opcode == 8 && close.payload == [0x11, 0x31], "4401 to the removed phone")
+        #expect(await waitForEvent(received) { $0 == .phonesChanged([ids[1]]) })
+        server.broadcast(["t": "state"])
+        let state = try #require(await secondSocket.nextFrame())
+        #expect(state.opcode == 2 && open(state.payload, key: code.key)?["t"] as? String == "state")
+        try await expectClosed(port: port, token: first.token, code: 4401, "the removed phone's credential")
+        try await expectClosed(port: port, token: code.token, code: 4401, "the code it may have kept")
+        _ = try await pair(port: port, with: second)
+        _ = try await pair(port: port, with: pairing)
+        // The new code enrols.
+        _ = try await enrol(port: port, name: "Third", code: newCode)
+    }
+
+    @Test("Forget All closes every phone with 4401 and revokes every credential and the old code")
+    func forgetAll() async throws {
+        let (server, port, received) = try await start()
+        defer { server.stop() }
+        let (enrolled, socket, _) = try await enrol(port: port)
+        let (testPhone, _) = try await pair(port: port)
+        let newCode = RemotePairing.generate()
+        server.forgetAll(newCode: newCode, keeping: [])
+        for client in [socket, testPhone] {
+            let close = try #require(await client.nextFrame())
+            #expect(close.opcode == 8 && close.payload == [0x11, 0x31])
+        }
+        #expect(await waitForEvent(received) { $0 == .phonesChanged([]) })
+        for (token, what) in [(enrolled.token, "an enrolled phone"), (pairing.token, "p"), (code.token, "old code")] {
+            try await expectClosed(port: port, token: token, code: 4401, "\(what)")
+        }
+        _ = try await enrol(port: port, code: newCode)
+    }
+
+    @Test("Forget All can keep this launch's test phone")
+    func forgetAllKeeping() async throws {
+        let (server, port, _) = try await start()
+        defer { server.stop() }
+        let (enrolled, _, _) = try await enrol(port: port)
+        server.forgetAll(newCode: RemotePairing.generate(), keeping: ["p"])
+        try await Task.sleep(for: .milliseconds(100))
+        try await expectClosed(port: port, token: enrolled.token, code: 4401, "the enrolled phone")
+        _ = try await pair(port: port)
+    }
+
+    @Test("With every place taken, an enrolment ends with 4429 and adds nobody")
+    func full() async throws {
+        var phones: [String: RemotePairing] = [:]
+        for index in 0..<RemoteKeys.maxPhones { phones["\(index)"] = RemotePairing.generate() }
+        let (server, port, received) = try await start(keys: RemoteKeys(code: code, phones: phones))
+        defer { server.stop() }
+        let (client, challenge, _) = try await connect(port: port, with: code)
+        client.send(frame(["t": "enrol", "name": "Ninth"], challenge: challenge, counter: 1, key: code.key))
         let close = try #require(await client.nextFrame())
-        #expect(close.opcode == 8)
-        #expect(close.payload == [0x11, 0x31])
-        // The old token no longer opens a socket.
-        let again = try await RawClient(port: port)
-        again.send(upgradeRequest(port: port, token: pairing.token))
-        #expect(await again.response().hasPrefix("HTTP/1.1 401"))
+        #expect(close.opcode == 8 && close.payload == [0x11, 0x4D], "4429")
+        #expect(enrolledIDs(received).isEmpty)
+        #expect(received.events.withLock { $0 }.contains(.refused("enrolment with every place taken")))
+    }
+
+    @Test("A phone's session open and closed tells the app when it was seen, and which phones are connected")
+    func seen() async throws {
+        let (server, port, received) = try await start()
+        defer { server.stop() }
+        let (client, _) = try await pair(port: port)
+        #expect(await waitForEvent(received) { $0 == .phonesChanged(["p"]) })
+        let opened = received.events.withLock { $0.filter { $0 == .phoneSeen(id: "p", transport: .home) }.count }
+        #expect(opened == 1)
+        client.close()
+        #expect(await waitForEvent(received) { $0 == .phonesChanged([]) })
+        #expect(received.events.withLock { $0.filter { $0 == .phoneSeen(id: "p", transport: .home) }.count } == 2)
     }
 
     @Test("The bundled panel files are all there")
@@ -350,6 +541,6 @@ private final class Received: Sendable {
         #expect(files[.nacl]?.count == 32_657, "tweetnacl-js 1.0.3 nacl.js, unmodified")
         #expect(
             String(decoding: files[.loader] ?? [], as: UTF8.self).contains(
-                "<meta name=\"tvremote-loader\" content=\"v1\">"))
+                "<meta name=\"tvremote-loader\" content=\"v2\">"))
     }
 }

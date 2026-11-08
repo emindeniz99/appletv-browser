@@ -45,7 +45,7 @@ Browser/Remote/PhoneScreen.swift | assume-isolated | ) { _ in MainActor.assumeIs
 Browser/Engine/ContentBlocker.swift | unchecked-sendable | private struct MainThreadValue<Value>: @unchecked Sendable {
 # All state is touched on the server's serial queue; the command inbox is a Mutex.
 Packages/BrowserCore/Sources/BrowserRemote/RemoteServer.swift | unchecked-sendable | public final class RemoteServer: @unchecked Sendable {
-Packages/BrowserCore/Sources/BrowserRemote/RemoteServer.swift | unchecked-sendable | private final class Client: @unchecked Sendable {
+Packages/BrowserCore/Sources/BrowserRemote/RemoteServer.swift | unchecked-sendable | private final class Client: @unchecked Sendable, PhoneLink {
 # The secure transport's QUIC listener and connections run on the remote server's serial queue,
 # which the Network framework calls every handler on.
 Packages/BrowserCore/Sources/BrowserRemote/WebTransport/QUICListener.swift | unchecked-sendable | final class QUICListener: @unchecked Sendable {

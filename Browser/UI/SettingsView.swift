@@ -25,6 +25,8 @@ struct SettingsView: View {
     @State private var homeStatus: String?
     @State private var confirmClearAll = false
     @State private var confirmClearCache = false
+    /// The paired phone Remove asks about.
+    @State private var removingPhone: PairedPhone?
     @State private var choiceStepper = ChoiceStepper()
     /// Bytes in the diagnostics log; nil until measured.
     @State private var logBytes: Int?
@@ -70,6 +72,19 @@ struct SettingsView: View {
             Text(
                 "Removes the copies of pages and files sites saved to load faster, then reloads the page. Cookies and what sites stored stay, so you stay signed in."
             )
+        }
+        .alert(
+            Text("Remove \(removingPhone?.displayName ?? "")?"),
+            isPresented: Binding(get: { removingPhone != nil }, set: { if !$0 { removingPhone = nil } }),
+            presenting: removingPhone
+        ) { phone in
+            Button("Remove", role: .destructive) {
+                PhoneRemote.shared.removePhone(phone.id)
+                phoneStatus = String(localized: "\(phone.displayName) removed. The other phones stay paired.")
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("To connect again, this phone must scan the code on the TV.")
         }
     }
 
@@ -277,8 +292,18 @@ struct SettingsView: View {
                     )
                     .disabled(!PhoneRemote.offersSharedNetwork)
                     .accessibilityIdentifier("settings.phoneRemoteNetwork")
-                    Button("Forget Paired Phones") {
-                        PhoneRemote.shared.forgetPairedPhones()
+                    // Each paired phone; a press asks before removing it alone.
+                    ForEach(PhoneRemote.shared.pairedPhones) { phone in
+                        Button {
+                            removingPhone = phone
+                        } label: {
+                            PairedPhoneRow(
+                                phone: phone, isConnected: PhoneRemote.shared.connectedPhones.contains(phone.id))
+                        }
+                        .accessibilityIdentifier("settings.pairedPhone")
+                    }
+                    Button("Forget All Phones") {
+                        PhoneRemote.shared.forgetAllPhones()
                         phoneStatus = String(localized: "Paired phones forgotten. Scan the new code to pair again.")
                     }
                     .accessibilityIdentifier("settings.forgetPairedPhones")

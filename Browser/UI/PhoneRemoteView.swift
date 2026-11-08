@@ -50,7 +50,7 @@ struct PhoneRemoteView: View {
                         HStack(spacing: 30) {
                             Button("Done", action: dismiss)
                             Button("Turn Off") { remote.setOn(false) }
-                            Button("Forget Paired Phones", role: .destructive) { remote.forgetPairedPhones() }
+                            Button("Forget All Phones", role: .destructive) { remote.forgetAllPhones() }
                         }
                         .font(.system(size: 28, weight: .semibold))
                     } else {
