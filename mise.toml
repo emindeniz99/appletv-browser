@@ -17,6 +17,10 @@ UV_PYTHON_DOWNLOADS = "never"
 description = "BrowserCore package tests on the Mac, under the native-tests lock (extra arguments go to swift test)"
 run = "devlock run native-tests 'BrowserCore package tests' 1200 -- timeout 1200 swift test --package-path Packages/BrowserCore"
 
+[tasks.sim]
+description = "The simulator pool: claim tv|ios \"<reason>\", release <udid>, status (scripts/sim/pool.mts; needs DEVLOCK_TOKEN)"
+run = "bun scripts/sim/pool.mts"
+
 [tasks.lint]
 description = "Every check that needs no build: swift-format, the concurrency lint, the glass focus lint, the scripts' types, the built loader and the docs lint"
 depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:ts", "lint:loader", "lint:docs"]
@@ -134,9 +138,9 @@ description = "The owner's hold on the Apple TV: start, stop, or claim it when t
 run = "uv run --locked --script scripts/device/owner-hold.py"
 
 [tasks."test:scripts"]
-description = "The scripts' own tests: the reference rule reader behind rule-compare (bun test), the owner-hold rule, the String Catalog merge driver and the docs lint (unittest)"
+description = "The scripts' own tests: the reference rule reader behind rule-compare and the simulator pool (bun test), the owner-hold rule, the String Catalog merge driver and the docs lint (unittest)"
 run = [
-  "bun test scripts/blocklists",
+  "bun test scripts/blocklists scripts/sim",
   "python -I -m unittest discover -s scripts/device",
   "python -I -m unittest discover -s scripts/git",
   "python -I -m unittest discover -s scripts/docs",

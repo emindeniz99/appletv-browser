@@ -1,0 +1,156 @@
+// The pool is only worth having if two agents can never end up in one simulator, and a simulator
+// handed out carries nothing of the task before. These tests run the real devlock (in a scratch
+// lock folder) against a fake simctl, so the lock logic is the one agents use, including how a
+// token is recognised in devlock's status (it shows only the first 8 characters).
+//
+//   mise run test:scripts
+
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Pool, PoolError, type Result, type Tools } from './pool.mts';
+
+const hasDevlock = spawnSync('devlock', ['status'], { encoding: 'utf8' }).status === 0;
+
+type FakeSim = { name: string; udid: string; state: string; apps: string[] };
+
+/** simctl as far as the pool uses it: a device list, create, boot, the installed apps. */
+function fakeMac(lockDir: string, memoryLevel = 30) {
+  const sims: FakeSim[] = [];
+  const calls: string[] = [];
+  const ok = (stdout = ''): Result => ({ status: 0, stdout, stderr: '' });
+  const byUdid = (udid: string) => sims.find((sim) => sim.udid === udid)!;
+  const tools: Tools = {
+    run: (command, args, options) => {
+      if (command === 'devlock') {
+        const r = spawnSync('devlock', args, {
+          encoding: 'utf8',
+          env: { ...process.env, ...options?.env, DEVLOCK_DIR: lockDir },
+        });
+        return { status: r.status ?? 1, stdout: r.stdout, stderr: r.stderr };
+      }
+      if (command === 'plutil') return ok(options?.input); // the fake lists apps as JSON already
+      if (command === 'sysctl') return ok(`${memoryLevel}\n`); // kern.memorystatus_level
+      const [, verb, ...rest] = args;
+      calls.push(`${verb} ${rest.join(' ')}`);
+      switch (verb) {
+        case 'list':
+          return ok(JSON.stringify({ devices: { runtime: sims } }));
+        case 'create': {
+          const udid = `UDID-${rest[0]}`;
+          sims.push({ name: rest[0], udid, state: 'Shutdown', apps: [] });
+          return ok(`${udid}\n`);
+        }
+        case 'bootstatus':
+          byUdid(rest[0]).state = 'Booted';
+          return ok();
+        case 'shutdown':
+          byUdid(rest[0]).state = 'Shutdown';
+          return ok();
+        case 'erase':
+          byUdid(rest[0]).apps = [];
+          return ok();
+        case 'listapps': {
+          const apps = byUdid(rest[0]).apps.map((app) => [app, { ApplicationType: 'User' }]);
+          return ok(JSON.stringify(Object.fromEntries([...apps, ['com.apple.TVSettings', { ApplicationType: 'System' }]])));
+        }
+        case 'uninstall':
+          byUdid(rest[0]).apps = byUdid(rest[0]).apps.filter((app) => app !== rest[1]);
+          return ok();
+        default:
+          return ok(); // terminate, keychain reset, privacy reset
+      }
+    },
+    log: () => {},
+    sleep: async () => {},
+  };
+  const sim = (name: string) => sims.find((sim) => sim.name === name)!;
+  return { sims, sim, calls, tools };
+}
+
+describe.skipIf(!hasDevlock)('simulator pool', () => {
+  let lockDir = '';
+  beforeEach(() => {
+    lockDir = mkdtempSync(join(tmpdir(), 'wb-pool-'));
+  });
+  afterEach(() => rmSync(lockDir, { recursive: true, force: true }));
+
+  test('two tasks get two different simulators, and a third is told none is free instead of sharing one', async () => {
+    const mac = fakeMac(lockDir);
+    const first = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
+    const second = await new Pool('second-agent-task', mac.tools).claim('tv', 'two');
+    expect(first).not.toBe(second);
+    await expect(new Pool('third-agent-task', mac.tools).claim('tv', 'three', undefined, false)).rejects.toThrow(PoolError);
+  });
+
+  test('claiming again with the same token returns the same simulator, so one task never holds two', async () => {
+    const mac = fakeMac(lockDir);
+    const first = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
+    const second = await new Pool('second-agent-task', mac.tools).claim('tv', 'two');
+    new Pool('first-agent-task', mac.tools).release(first);
+    // The first simulator is free now, and comes first in the pool: the second task still gets its own.
+    expect(await new Pool('second-agent-task', mac.tools).claim('tv', 'two, later')).toBe(second);
+  });
+
+  test('tokens that share their first 8 characters still get different simulators', async () => {
+    const mac = fakeMac(lockDir);
+    const first = await new Pool('agent-task-1', mac.tools).claim('tv', 'one');
+    expect(await new Pool('agent-task-2', mac.tools).claim('tv', 'two')).not.toBe(first);
+  });
+
+  test("release refuses another task's simulator and leaves its app installed", async () => {
+    const mac = fakeMac(lockDir);
+    const udid = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
+    mac.sims[0].apps.push('local.appletvbrowser');
+    expect(() => new Pool('second-agent-task', mac.tools).release(udid)).toThrow(/not claimed with your DEVLOCK_TOKEN/);
+    expect(mac.sims[0]).toMatchObject({ state: 'Booted', apps: ['local.appletvbrowser'] });
+  });
+
+  test('release removes the apps and shuts the simulator down, and the next task gets it clean', async () => {
+    const mac = fakeMac(lockDir);
+    const udid = await new Pool('first-agent-task', mac.tools).claim('ios', 'one');
+    mac.sims[0].apps.push('local.appletvbrowser');
+    new Pool('first-agent-task', mac.tools).release(udid);
+    expect(mac.sims[0]).toMatchObject({ state: 'Shutdown', apps: [] });
+    expect(mac.calls).toContain(`keychain ${udid} reset`);
+    expect(await new Pool('second-agent-task', mac.tools).claim('ios', 'two')).toBe(udid);
+  });
+
+  test('a claim cleans a simulator whose last holder never released it', async () => {
+    const mac = fakeMac(lockDir);
+    await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
+    mac.sims[0].apps.push('local.appletvbrowser');
+    // The holder's session ended: its slot is gone once devlock clears it (forced here).
+    spawnSync('devlock', ['release', 'sim-WB-Pool-tv1', '--force'], { env: { ...process.env, DEVLOCK_DIR: lockDir } });
+    await new Pool('second-agent-task', mac.tools).claim('tv', 'two');
+    expect(mac.sims[0].apps).toEqual([]);
+  });
+
+  test('with memory to spare, one released Apple TV simulator stays booted, and the next claim takes that one', async () => {
+    const mac = fakeMac(lockDir, 60);
+    const first = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
+    const second = await new Pool('second-agent-task', mac.tools).claim('tv', 'two');
+    new Pool('second-agent-task', mac.tools).release(second);
+    expect(mac.sim('WB-Pool-tv2').state).toBe('Booted');
+    // Never two idle ones: the second release shuts its simulator down.
+    new Pool('first-agent-task', mac.tools).release(first);
+    expect(mac.sim('WB-Pool-tv1').state).toBe('Shutdown');
+    expect(await new Pool('third-agent-task', mac.tools).claim('tv', 'three')).toBe(second);
+  });
+
+  test('with less than half the memory available, a released simulator is shut down', async () => {
+    const mac = fakeMac(lockDir, 49);
+    const udid = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
+    new Pool('first-agent-task', mac.tools).release(udid);
+    expect(mac.sim('WB-Pool-tv1').state).toBe('Shutdown');
+  });
+
+  test('an iPhone simulator is always shut down on release', async () => {
+    const mac = fakeMac(lockDir, 90);
+    const udid = await new Pool('first-agent-task', mac.tools).claim('ios', 'one');
+    new Pool('first-agent-task', mac.tools).release(udid);
+    expect(mac.sim('WB-Pool-ios1').state).toBe('Shutdown');
+  });
+});

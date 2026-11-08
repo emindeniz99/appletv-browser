@@ -398,22 +398,79 @@ full run against the baseline passed, with Amazon loading in both passes
 this time: such pages come and go. A full run of both passes took about 13
 minutes.
 
-## A dedicated simulator
+## The simulator pool
 
-Use a simulator of your own, so tests never disturb one you or another tool
-is using:
-
-```bash
-xcrun simctl create WebBrowser-Testbed "Apple TV 4K (2nd generation)" com.apple.CoreSimulator.SimRuntime.tvOS-27-2
-xcrun simctl boot WebBrowser-Testbed
-```
-
-Build, install and launch as the README shows. Open a page from the Mac
-with the app's URL scheme (the URL is percent-encoded):
+Agents take a simulator from a small pool instead of creating one per task:
+`WB-Pool-tv1` and `WB-Pool-tv2` (Apple TV 4K (2nd generation), tvOS 27.2)
+and `WB-Pool-ios1` (iPhone 17 Pro, iOS 27.2). `scripts/sim/pool.mts`
+creates each the first time it is claimed.
 
 ```bash
-xcrun simctl openurl WebBrowser-Testbed "appletvbrowser://open?url=http%3A%2F%2F127.0.0.1%3A8000%2Fvideo"
+export DEVLOCK_TOKEN=<your-task>                       # one per agent, see below
+udid=$(mise run sim -- claim tv "<task>: <what for>")  # or ios; prints the UDID once it is booted
+mise run sim -- status                                  # each simulator's state and holder
+mise run sim -- release "$udid"                         # when done; --erase wipes it
 ```
+
+- **One holder each.** Each simulator has its own devlock lock,
+  `sim-<name>`, taken with `devlock acquire`, so it outlives the command (ttl
+  3 hours; a fourth argument sets it in seconds). `DEVLOCK_TOKEN` must name
+  your task: subagents of one session share the session id, and with it
+  would all hold the same simulator. Claiming again with the same token
+  renews the lock and returns the same simulator. Use only the simulator you
+  claimed, never another, claimed or not.
+- **Waiting.** When every simulator of the kind is claimed, `claim` waits
+  and tries again every 5 s (`--no-wait` fails instead); run it in the
+  background then. A holder past its ttl whose session still runs is named
+  with its socket: ask it, never break its lock.
+- **Clean on both ends.** `release` uninstalls every app that is not the
+  system's (the app, the UI test runner, with their data and app group
+  containers), resets the keychain (`simctl keychain reset`) and the privacy
+  grants (`simctl privacy reset all`). A claim does the same, for a
+  simulator whose last holder never released it. A check that needs a fresh
+  install's first launch gets one with every claim. What a task leaves in a
+  system app stays (on the iPhone, Safari's history); `release --erase`
+  wipes the whole simulator, and the next boot then takes longer.
+- **Booted or shut down.** `release` shuts the simulator down, except that
+  one idle Apple TV simulator stays booted while at least half the Mac's
+  memory is available (`sysctl kern.memorystatus_level` at 50 or more). A
+  claim takes a booted free simulator before a shut-down one. The iPhone is
+  always shut down.
+
+Measured on 2026-11-08 (tvOS 27.2, the Debug app, from the command to the
+app launched; load average 35 to 55 unless noted):
+
+| Path | Ready, app launched | Afterwards |
+| --- | ---: | ---: |
+| Before: `simctl create`, boot, install, launch | 11 to 12 s (11 to 26 s over ten runs at other loads) | shutdown and delete 3.5 s |
+| Pool, simulator shut down | 6.6 s (5.6 to 11.7 s without the script) | release 2.8 s |
+| Pool, simulator kept booted | 2.0 to 2.1 s | release 1.3 s |
+| iPhone 17 Pro: create and boot / boot again | 36 to 38 s / 6 to 9 s | |
+
+Under a load average of 150 to 260 (Spotlight indexing and other agents'
+builds), a shut-down pool simulator took longer than a new one: 24 to 25 s
+against 11 to 16 s. Booting from shut down, `bootstatus` returned after 1
+to 2 s on some runs and the install then waited 10 to 13 s; on others
+`bootstatus` itself took 13 s. So a shut-down simulator saves little over a
+new one; the booted one is the fast path (measured at load average 40 to
+55 only).
+
+Why not all of them booted: an idle booted Apple TV simulator's 126
+processes had a footprint of 3.9 to 4.1 GB (`footprint`), and the Mac's
+used memory fell by 1.0 to 1.7 GB when one shut down (measured with other
+agents running, so only roughly); an idle iPhone simulator's footprint was
+6.0 to 7.3 GB. On a 16 GB Mac shared with builds, one idle simulator is the
+limit.
+
+To open a page from the Mac, use the app's URL scheme (the URL is
+percent-encoded):
+
+```bash
+xcrun simctl openurl "$udid" "appletvbrowser://open?url=http%3A%2F%2F127.0.0.1%3A8000%2Fvideo"
+```
+
+A check that needs a device the pool lacks creates its own simulator, named
+after the task, and deletes it afterwards.
 
 ## Driving the simulator with axe
 

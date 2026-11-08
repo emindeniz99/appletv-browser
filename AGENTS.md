@@ -105,8 +105,12 @@ runtime dependencies; the only packages are type declarations for
   on the TV only while you test it. If the build you found was left there to
   be tried, put it back (or merge it first) instead of installing main.
   `scripts/device/install.sh` refuses a checkout behind `origin/main`.
-- **Simulators:** create your own, named after your task, and never touch
-  another one. Shut it down and delete it when done.
+- **Simulators come from the pool**
+  ([`testing.md`](docs/testing.md#the-simulator-pool)):
+  `DEVLOCK_TOKEN=<your-task> mise run sim -- claim tv "<reason>"` prints the
+  UDID; `mise run sim -- release <udid>` when done. Use only the simulator
+  you claimed; never touch another one, claimed or not. Create one of your
+  own only when the pool has no such device, and delete it when done.
 - **Native tests:** at most two runs at a time (`devlock run native-tests`).
   After a run that timed out, kill the test host (`pkill -x xctest`); a hang
   is a finding, not a reason to rerun.
