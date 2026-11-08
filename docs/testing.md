@@ -1315,8 +1315,23 @@ refuses agent requests, then relaunches with agent access, checks `ui`,
 `key` and `press` (Reading the screen as text), and uses them to open a
 private tab on a page with a random title that no state message may
 contain, over the page, the menu or the tab grid; then it closes that tab.
-65 checks; on 2026-11-08 they passed in the simulator with the React
-panel's build, and before it with the transfer
+In a simulator only (it adds and deletes a profile), it relaunches into a
+test profile (`-WBProfile e2e0e2e0`, `-WBProfileLockSeconds 2`) and checks
+profiles from the phone: the state names the profiles by name and picture
+only; Set PIN in Settings > Profiles (reached with agent presses, and
+`axe` down presses where a row is not on screen yet) puts the pad on the
+phone, whose digits fill the dots, Delete takes one off, and the PIN typed
+twice is set; a switch to a profile without a PIN keeps the phone
+connected; one with a PIN puts the TV's pad on the phone with no notice,
+a wrong PIN and Cancel switch nothing, the right one switches; Guest
+opens; an unknown id is `profile-gone`; after the app was away the locked
+profile sends no tabs or page, Back and Home answer `locked`, and its PIN
+from the phone brings its page back. Last it deletes the test profile
+(Edit Profile through the picker's long press, as `axe` presses it; the
+alert's Delete through the remote's keys, since `accessibilityActivate`
+does not run a UIKit alert action). 82 checks; on 2026-11-08 they passed
+in the simulator with the phone's profiles (65 before them, with the
+React panel's build), and before it with the transfer
 secret (61 with the one-time code, 60 with per-phone credentials, 55
 before them, also after the loader replaced the panel's page; on
 2026-11-07, with 53 checks, also on the Apple TV).
@@ -1377,7 +1392,12 @@ transport and two certificate hashes; the public copy opens WebTransport
 pinned to the hash, enrols with the code (the TV logs the pairing over the
 secure transport) and keeps its own credential instead of the code's
 secret, runs the panel, clears the fragment and keeps the pairing; a Menu
-press in the panel opens the TV's menu; opened again, it connects with its
+press in the panel opens the TV's menu; the profile picture in the
+status pill opens Profiles, whose Guest switches the TV (the watcher sees
+it) and the default profile back, and a `pin` handed to the page opens
+the PIN sheet with four dots and sends one digit per key (a closing
+sheet counts as closed: its exit animation may never run in a window
+nobody sees); opened again, it connects with its
 credential and is not paired twice; a wrong hash gets no session and the
 TV sees no request; a copy on another origin and a wrong secret are
 refused, which the app's diagnostics log must say (the loader forgets a
@@ -1406,10 +1426,10 @@ second connection, the scripts' WebSocket client as the test phone,
 watches the TV's state to see each press land. With a page open on the
 TV, a drag on the trackpad's scroll strip must send scrolls and no pointer
 move, and the same drag on the pad a move (the page's `tvRemote.send` is
-wrapped to count them). 35 checks; on 2026-11-08 they passed in the
-simulator with the React panel (which asks once for a name after
-pairing, and puts Add to Home Screen's address in a sheet behind its
-chip).
+wrapped to count them). 40 checks; on 2026-11-08 they passed in the
+simulator with the phone's profiles (35 before them, with the React
+panel, which asks once for a name after pairing, and puts Add to Home
+Screen's address in a sheet behind its chip).
 
 Two things the tester does that a phone does not need: it tells the page
 it is visible (a window nobody sees is hidden, and the loader does not
