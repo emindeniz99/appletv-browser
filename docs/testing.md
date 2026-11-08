@@ -910,6 +910,12 @@ style, or what wraps them. On 2026-11-08, before the fix in
 [`BUGS.md`](BUGS.md), it found 43 frames with a row lit up and 115 blank
 white buttons; after it, none.
 
+The film needs a simulator, so `mise run lint` also has a static guard,
+`lint:glass` (`scripts/lint/glass-focus.py`): it fails on a
+`GlassEffectContainer` in the app or a `.glassProminent` button with a
+`.clear` tint, the two causes. On the code before the fix it reported both
+(three places); on the fix, nothing.
+
 ## Sanitizers
 
 `scripts/sanitizers.sh` builds the app and the UI tests in Debug with one

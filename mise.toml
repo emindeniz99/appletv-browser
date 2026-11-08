@@ -18,8 +18,8 @@ description = "BrowserCore package tests on the Mac, under the native-tests lock
 run = "devlock run native-tests 'BrowserCore package tests' 1200 -- timeout 1200 swift test --package-path Packages/BrowserCore"
 
 [tasks.lint]
-description = "Every check that needs no build: swift-format, the concurrency lint, the scripts' types and the built loader"
-depends = ["lint:swift", "lint:concurrency", "lint:ts", "lint:loader"]
+description = "Every check that needs no build: swift-format, the concurrency lint, the glass focus lint, the scripts' types and the built loader"
+depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:ts", "lint:loader"]
 
 [tasks."lint:swift"]
 description = "swift-format, failing on any finding"
@@ -28,6 +28,10 @@ run = "xcrun swift-format lint --strict --recursive Browser Shared TopShelf Pack
 [tasks."lint:concurrency"]
 description = "Code that can stop the app (scripts/lint/concurrency-callbacks.py)"
 run = "python -I scripts/lint/concurrency-callbacks.py"
+
+[tasks."lint:glass"]
+description = "Glass patterns that flash focusable buttons white (scripts/lint/glass-focus.py, BUGS.md menu flash)"
+run = "python -I scripts/lint/glass-focus.py"
 
 [tasks."lint:ts"]
 description = "Type-check the Bun scripts; installs only their type declarations, from bun.lock"
