@@ -910,11 +910,10 @@ final class PhoneRemote {
     // MARK: Agent access
 
     /// Answers an agent with what is on screen, after a press or key when it asked for one. The
-    /// answer waits for the screen to settle: 0.8 s after opening Settings, focus still sat on
-    /// the field it passes on the way in (simulator, 2026-11-07).
+    /// answer waits for the screen to settle (`AgentRequest.settle`, or what the request asked).
     private func answer(_ request: AgentRequest, in browser: BrowserViewController, client: Int) {
-        let reply: (String?, String?, Bool) -> Void = { [weak self] result, error, all in
-            let settle = result == nil ? 0 : 1.5
+        let reply: (String?, String?, Bool, Double) -> Void = { [weak self] result, error, all, wait in
+            let settle = result == nil ? 0 : wait
             DispatchQueue.main.asyncAfter(deadline: .now() + settle) {
                 guard let self, let browser = self.browser else { return }
                 var message: [String: any Sendable] = [
@@ -926,19 +925,19 @@ final class PhoneRemote {
             }
         }
         if isAsking, request != .ui(all: true), request != .ui(all: false) {
-            return reply(nil, "the TV asks a question that only the Siri Remote answers", false)
+            return reply(nil, "the TV asks a question that only the Siri Remote answers", false, 0)
         }
         switch request {
         case .ui(let all):
-            reply(nil, nil, all)
-        case .press(let target, let index):
+            reply(nil, nil, all, 0)
+        case .press(let target, let index, let settle):
             let pressed = AgentInspector.press(target, index: index, in: browser)
-            reply(pressed.result, pressed.error, false)
-        case .key(let key):
+            reply(pressed.result, pressed.error, false, settle)
+        case .key(let key, let settle):
             if let error = AgentInspector.key(key, in: browser) {
-                reply(nil, error, false)
+                reply(nil, error, false, 0)
             } else {
-                reply("key \(key.rawValue)", nil, false)
+                reply("key \(key.rawValue)", nil, false, settle)
             }
         }
     }

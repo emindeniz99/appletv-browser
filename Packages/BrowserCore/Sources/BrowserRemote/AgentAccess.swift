@@ -16,14 +16,27 @@ import Foundation
 public enum AgentRequest: Sendable, Equatable {
     /// What is on screen. `all` adds the elements that cannot be pressed (plain text, images).
     case ui(all: Bool)
-    /// Activates the element; `index` picks among several that match.
-    case press(AgentTarget, index: Int)
-    case key(AgentKey)
+    /// Activates the element; `index` picks among several that match. The answer describes the
+    /// screen `settle` seconds later.
+    case press(AgentTarget, index: Int, settle: Double = AgentRequest.settle)
+    case key(AgentKey, settle: Double = AgentRequest.settle)
 
     /// The message kinds (`t`) that are agent requests.
     public static let kinds: Set<String> = ["ui", "press", "key"]
+    /// How long the answer to a press or key waits for the screen to settle, unless the request
+    /// asks for less (`settle`, 0 to this): 0.8 s after opening Settings, focus still sat on the
+    /// field it passes on the way in (simulator, 2026-11-07). A script that waits for what it
+    /// expects with `ui` asks for 0 and is not held up by a screen that settled sooner.
+    public static let settle = 1.5
 
     public init?(_ message: [String: Any]) {
+        let settle: Double
+        switch message["settle"] {
+        case nil: settle = Self.settle
+        case let value as NSNumber where value.doubleValue >= 0 && value.doubleValue <= Self.settle:
+            settle = value.doubleValue
+        default: return nil
+        }
         switch message["t"] as? String {
         case "ui":
             self = .ui(all: message["all"] as? Bool ?? false)
@@ -31,15 +44,15 @@ public enum AgentRequest: Sendable, Equatable {
             let index = (message["index"] as? NSNumber).map(\.intValue) ?? 0
             guard (0..<1_000).contains(index) else { return nil }
             if let id = RemoteCommand.text(message["id"]), !id.isEmpty {
-                self = .press(.identifier(id), index: index)
+                self = .press(.identifier(id), index: index, settle: settle)
             } else if let label = RemoteCommand.text(message["label"]), !label.isEmpty {
-                self = .press(.label(label), index: index)
+                self = .press(.label(label), index: index, settle: settle)
             } else {
                 return nil
             }
         case "key":
             guard let key = (message["key"] as? String).flatMap(AgentKey.init(rawValue:)) else { return nil }
-            self = .key(key)
+            self = .key(key, settle: settle)
         default:
             return nil
         }
