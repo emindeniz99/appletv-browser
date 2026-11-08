@@ -211,6 +211,12 @@ struct SettingsView: View {
                         about: "A page narrower than the screen is zoomed until it fills it."
                     )
                     .accessibilityIdentifier("settings.fitNarrowPages")
+                    ChoiceRow(
+                        "When You Switch Tabs", selection: $settings.tabSwitchMedia,
+                        choices: TabSwitchMedia.allCases.map { ($0.localizedName, $0) },
+                        about: "Keep Playing lets a tab's music or radio go on while you browse in another tab."
+                    )
+                    .accessibilityIdentifier("settings.tabSwitchMedia")
                     NavigationLink {
                         WebsiteSettingsView()
                     } label: {

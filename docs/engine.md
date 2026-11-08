@@ -2039,6 +2039,31 @@ stopped at 5.2 s and went on at 7.9 s after it closed; with a new tab in
 front for 8 s they stopped at 21.9 s and went on at 23.2 s when the tab
 closed.
 
+**Keep Playing** (owner, 2026-11-08). Settings > Browsing > When You
+Switch Tabs: Pause the Media (the default, as above) or Keep Playing; This
+Site > Page has the same row per site (in a private tab for private tabs
+only, in memory, like every This Site choice). With Keep Playing, a tab that
+plays sound when another tab is shown is not suspended and goes on behind
+it (`BackgroundMedia` in BrowserCore, `TabManager.playingBehind`); its
+engine is never dropped as one past the four live ones, and a page process
+that ends still reloads as before. A tab with nothing audible playing is
+suspended as before, so a hidden page cannot start a sound unseen. Rules:
+
+- Sound in the shown tab stops the sound behind it (that tab's media is
+  suspended, as if Keep Playing were off); a muted or silent tab on either
+  side stops nothing.
+- The screen saver, the audio session and Now Playing follow the shown
+  tab when it has media, else the tab playing behind it that was left
+  last (`BrowserViewController.mediaTab`). WebKit's own Now Playing
+  picks the playing element across all web views itself, so the remote's
+  Play/Pause reaches the tab that plays. The phone's media buttons still
+  act on the shown tab (`PhoneRemote` uses `currentTab`; switching it to
+  `mediaTab` is left to the phone work).
+
+In the simulator (2026-11-08) `/audio?autoplay=1` in one tab kept sending
+`audio=playing` reports with `hidden=true` after `/find` opened in a new
+tab; with Pause the Media its reports stopped when `/find` opened.
+
 **Now Playing has one owner: WebKit.** WebKit's GPU process publishes the
 page's media to MediaRemote on its own, as a player under the app
 (`com.apple.WebKit.GPU/local.appletvbrowser` in the simulator's

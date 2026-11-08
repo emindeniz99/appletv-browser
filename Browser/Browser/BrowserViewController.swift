@@ -2410,8 +2410,18 @@ extension BrowserViewController: BrowserTabDelegate {
     }
 
     func tabMediaDidChange(_ tab: BrowserTab) {
-        guard tab === currentTab else { return }
+        guard tab === currentTab || tab.playsBehind else { return }
         updateMedia()
+    }
+
+    /// The tab whose media the screen saver, the audio session and Now Playing follow: the shown
+    /// tab when it has media, else the tab playing behind it (`BackgroundMedia.owner`). The phone
+    /// remote's media buttons should act on it too (they use the shown tab today).
+    var mediaTab: BrowserTab? {
+        let behind = tabManager.tabsPlayingBehind
+        let owner = BackgroundMedia.owner(
+            shown: currentTab?.id, shownHasMedia: currentTab?.media.nowPlaying != nil, behind: behind.map(\.id))
+        return behind.first { $0.id == owner } ?? currentTab
     }
 
     /// A page's element went full screen, or came back. WebKit shows it in a window of its own,
@@ -2510,7 +2520,9 @@ extension BrowserViewController: BrowserTabDelegate {
     func updateMedia() {
         mediaUpdate += 1
         let update = mediaUpdate
-        let tab = currentTab
+        // Sound in the shown tab stops the sound playing behind it.
+        if let shown = currentTab, shown.playsAudio { tabManager.silencePlayingBehind(shownPlaysAudio: true) }
+        let tab = mediaTab
         Task {
             // WebKit's own state is weighed against the page script's reports
             // (`PageMediaSession.verdict`); nil on a WebKit that cannot tell.

@@ -2946,6 +2946,37 @@
         }
       }
     },
+    "Keep Playing" : {
+      "comment" : "When You Switch Tabs setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çalmaya Devam Et"
+          }
+        }
+      }
+    },
+    "Keep Playing lets a tab's music or radio go on while you browse in another tab." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çalmaya Devam Et, bir sekmedeki müzik ya da radyo siz başka bir sekmede gezinirken sürsün diye."
+          }
+        }
+      }
+    },
+    "Keep Playing lets this site's music or radio go on while you browse in another tab." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çalmaya Devam Et, bu sitenin müziği ya da radyosu siz başka bir sekmede gezinirken sürsün diye."
+          }
+        }
+      }
+    },
     "Last Session" : {
       "comment" : "On Launch setting",
       "localizations" : {
@@ -3759,6 +3790,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Engellemeyi Duraklat"
+          }
+        }
+      }
+    },
+    "Pause the Media" : {
+      "comment" : "When You Switch Tabs setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medyayı Duraklat"
           }
         }
       }
@@ -5783,6 +5825,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ne Zaman"
+          }
+        }
+      }
+    },
+    "When You Switch Tabs" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sekme Değiştirince"
           }
         }
       }

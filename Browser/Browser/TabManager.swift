@@ -15,6 +15,9 @@ final class TabManager {
     private(set) var selectedID: UUID?
     /// Most recent first; kept for this session only, and never for private tabs.
     private(set) var recentlyClosed: [ClosedTab] = []
+    /// Tabs whose sound goes on while another tab is shown (When You Switch Tabs > Keep Playing),
+    /// the one left most recently first.
+    @ObservationIgnored private(set) var playingBehind: [UUID] = []
 
     struct ClosedTab: Identifiable {
         let id = UUID()
@@ -171,9 +174,18 @@ final class TabManager {
         if let previous = selectedTab, previous !== tab {
             // A tab in the background keeps its page, but not its sound or moving picture: its
             // media is suspended, and plays on from there when the tab is shown again. A WebKit
-            // that cannot suspend pauses it instead.
-            if !previous.suspendMedia(true, for: .background) { previous.pauseMedia() }
+            // that cannot suspend pauses it instead. With Keep Playing (Settings or This Site),
+            // a tab that plays sound goes on behind the new one (`BackgroundMedia`).
+            let choice = settings.tabSwitchMedia(for: previous.url, isPrivate: previous.isPrivate)
+            if BackgroundMedia.keepsPlaying(choice: choice, playsAudio: previous.playsAudio) {
+                playingBehind.removeAll { $0 == previous.id }
+                playingBehind.insert(previous.id, at: 0)
+                previous.playsBehind = true
+            } else if !previous.suspendMedia(true, for: .background) {
+                previous.pauseMedia()
+            }
         }
+        stopPlayingBehind(tab, suspend: false)
         tab.suspendMedia(false, for: .background)
         selectedTab?.captureSnapshot()
         selectedID = tab.id
@@ -189,6 +201,7 @@ final class TabManager {
         tab.webView?.removeFromSuperview()
         tabs.remove(at: index)
         liveEngines.remove(tab.id)
+        playingBehind.removeAll { $0 == tab.id }
         endPrivateSessionIfUnused()
         if tabs.isEmpty {
             newTab(url: nil, select: true)
@@ -209,6 +222,7 @@ final class TabManager {
         }
         tabs.removeAll()
         liveEngines.removeAll()
+        playingBehind.removeAll()
         endPrivateSessionIfUnused()
         newTab(url: nil, select: true)
     }
@@ -228,6 +242,27 @@ final class TabManager {
             saveSession()
         }
         return tab
+    }
+
+    /// The tabs playing behind the shown one, newest first.
+    var tabsPlayingBehind: [BrowserTab] {
+        playingBehind.compactMap { id in tabs.first { $0.id == id } }
+    }
+
+    /// `tab` no longer plays behind the shown tab; `suspend` stops its media as a hidden tab's.
+    func stopPlayingBehind(_ tab: BrowserTab, suspend: Bool) {
+        guard tab.playsBehind || playingBehind.contains(tab.id) else { return }
+        playingBehind.removeAll { $0 == tab.id }
+        tab.playsBehind = false
+        if suspend, !tab.suspendMedia(true, for: .background) { tab.pauseMedia() }
+    }
+
+    /// The shown tab started making sound: the sound behind it stops (`BackgroundMedia.silenced`).
+    func silencePlayingBehind(shownPlaysAudio: Bool) {
+        let behind = tabsPlayingBehind
+        let silenced = BackgroundMedia.silenced(
+            shownPlaysAudio: shownPlaysAudio, behind: behind.map { (id: $0.id, playsAudio: $0.playsAudio) })
+        for tab in behind where silenced.contains(tab.id) { stopPlayingBehind(tab, suspend: true) }
     }
 
     /// Clear History: the list names pages the user had open.

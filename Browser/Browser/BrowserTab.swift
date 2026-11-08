@@ -311,11 +311,12 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     /// Releases the engine to free memory (tab stays restorable). The thumbnail taken when the
-    /// tab was last left stays. Returns false while a page loads, when the engine stays for now.
+    /// tab was last left stays. Returns false while a page loads or the tab plays behind the shown
+    /// one, when the engine stays for now.
     @discardableResult
     func suspend() -> Bool {
         guard let webView else { return true }
-        guard !webView.isLoading else { return false }
+        guard !webView.isLoading, !playsBehind else { return false }
         rebuildWebView()
         return true
     }
@@ -453,6 +454,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     @ObservationIgnored private var mediaSuspensions = Set<MediaSuspension>()
+
+    /// The tab's sound goes on while another tab is shown (`TabManager.playingBehind`); its engine
+    /// is then kept, never dropped as a surplus one.
+    @ObservationIgnored var playsBehind = false
+
+    /// The page plays sound, by its reports (with their few seconds of grace).
+    var playsAudio: Bool { media.verdict(webKit: nil, at: Date()).playsAudio }
 
     /// Suspends the page's media for `reason`, or takes the reason back. Suspended media stays
     /// where it is, and the page cannot start it; resumed, what was playing plays on from there.
@@ -751,6 +759,14 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     func restoreVideo(_ video: PageVideo, time: Double?, rate: Double?, in frame: WebKitFrameInfo?) async {
         lastMediaGesture = Date()
         _ = await webView?.evaluate(PageScripts.restoreVideo(id: video.id, time: time, rate: rate), in: frame)
+    }
+
+    /// Sends a Now Playing command to the element `item` stands for, in its frame
+    /// (`AppNowPlaying`). Counts as the user's media gesture, so Autoplay > Block lets it play.
+    func send(_ command: PageMediaCommand, to item: PageMediaSession.Item) {
+        guard let webView, let frame = mediaFrames[item.report.frame] else { return }
+        lastMediaGesture = Date()
+        Task { _ = await webView.evaluateIsolated(command.script(id: item.report.id), in: frame) }
     }
 
     /// The page's share image address (`og:image`), or nil.
