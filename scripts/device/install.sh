@@ -15,9 +15,10 @@
 #   (scripts/device/crashes.sh), so whoever installs next sees them; afterwards it records the
 #   new build's binary UUID, so a later crash names its commit.
 #   --agent launches with a fresh random secret and agent access, and writes the connection file
-#   scripts/remote/wb.mjs reads (docs/testing.md, Reading the screen as text). Needs WB_ATV_IP.
+#   scripts/remote/wb.mts reads (docs/testing.md, Reading the screen as text). Needs WB_ATV_IP
+#   and mise (it runs wb.mts on the Bun mise.toml pins).
 # Environment: WB_ATV_UDID (required), WB_DERIVED_DATA (default build/DerivedData), WB_ATV_IP
-# (with --agent), WB_AGENT_REMOTE (the connection file; wb.mjs's default otherwise).
+# (with --agent), WB_AGENT_REMOTE (the connection file; wb.mts's default otherwise).
 # Hold the devlock "appletv" slot around it, and run the build under "xcode-build".
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -88,8 +89,8 @@ done
 xcrun devicectl device install app --device "$udid" "$app" >/dev/null
 "$root/scripts/device/crashes.sh" --mark-install "$app" || echo "warning: could not record the build for crash reports" >&2
 if [ "$agent" = 1 ]; then
-    # wb.mjs makes the secret, launches with it and writes the connection file; nothing prints it.
-    node "$root/scripts/remote/wb.mjs" launch --device "$udid" --host "$WB_ATV_IP"
+    # wb.mts makes the secret, launches with it and writes the connection file; nothing prints it.
+    mise -C "$root" exec -- bun "$root/scripts/remote/wb.mts" launch --device "$udid" --host "$WB_ATV_IP"
 else
     # A sleeping TV refuses to start an app ("System is asleep - foreground app launch
     # forbidden"); the build is installed all the same and starts when someone opens it.

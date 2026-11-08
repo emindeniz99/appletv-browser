@@ -235,7 +235,7 @@ Test agents on the Apple TV used to read the screen from screenshots and
 move focus by counting arrow presses, which was slow and once flipped the
 owner's settings with a press too many. Agent access lets a script read the
 screen as text and press a control by its accessibility identifier, over
-this channel. `scripts/remote/wb.mjs` is the client
+this channel. `scripts/remote/wb.mts` is the client
 ([`testing.md`](testing.md#reading-the-screen-as-text)).
 
 It is on only for a launch with both `-WBPhoneRemoteSecret <secret>` (a
@@ -298,8 +298,8 @@ pyatv covers them.
 - CryptoKit does the SHA-512 for the key and token, and the SHA-1 of the
   WebSocket handshake.
 
-**Interop proof.** `scripts/remote/vectors.cjs` runs the vendored
-`nacl.js` under Node and writes
+**Interop proof.** `scripts/remote/vectors.mts` runs the vendored
+`nacl.js` under Bun and writes
 `Packages/BrowserCore/Tests/BrowserRemoteTests/Resources/interop-vectors.json`:
 boxes of six messages (empty, one byte, a command, a block, Turkish UTF-8,
 1,000 bytes) under a fixed key and nonce, the key and token of a fixed
@@ -326,7 +326,7 @@ on and the app is in front.
 | A lost or shared phone | Same as above. The secret on the phone is in that origin's `localStorage`. |
 | A paired phone reading what is on screen | Since round 2 the pairing reads the labels of the controls on screens without the pointer (the screen list) and can press any of them, Settings' too, as the Siri Remote can. It never gets a field's value, a private tab's title, address or site, or, while a private tab is on screen, a control without an identifier (`RemoteScreen.listing`). History and bookmarks show when those panels are open. |
 | Agent requests (`ui`, `press`, `key`) from a paired phone | Refused: they need a launch with `-WBAgentAccess YES` and a test secret, which only a Mac that can launch the app on the TV (a paired Xcode device) can give. The next normal launch ends it. |
-| Someone who learns an agent launch's secret | They can read every label on screen, private tabs included, and press any control, settings too. The secret is made per launch by `wb.mjs`, kept in a mode 0600 file outside the repo, never printed or logged; it travels to the TV as a launch argument over the paired device connection. |
+| Someone who learns an agent launch's secret | They can read every label on screen, private tabs included, and press any control, settings too. The secret is made per launch by `wb.mts`, kept in a mode 0600 file outside the repo, never printed or logged; it travels to the TV as a launch argument over the paired device connection. |
 
 What the phone learns is in [`privacy.md`](privacy.md#phone-remote): never
 a private tab, never what a field holds.

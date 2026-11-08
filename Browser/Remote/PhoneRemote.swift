@@ -10,9 +10,9 @@
 //  buttons on those screens, are `PhoneScreen`.
 //
 //  Testing: `-WBPhoneRemoteSecret <base64url of 32 bytes>` turns the remote on for that launch
-//  with that secret, not stored (scripts/remote/e2e.mjs, docs/testing.md). With it, and only with
+//  with that secret, not stored (scripts/remote/e2e.mts, docs/testing.md). With it, and only with
 //  it, `-WBAgentAccess YES` also accepts agent access's `ui`, `press` and `key` (`AgentInspector`,
-//  scripts/remote/wb.mjs).
+//  scripts/remote/wb.mts).
 //
 
 import AVKit

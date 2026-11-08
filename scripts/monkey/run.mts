@@ -1,10 +1,10 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // The monkey test (docs/testing.md#monkey-test): random Siri Remote input from
 // BrowserUITests/Monkey and random phone-remote commands from here, at the same time, against the
 // app in a simulator, for a set time. Fails on a crash, a hang or a storm of web content process
 // ends. Simulator only; never the Apple TV.
 //
-//   node scripts/monkey/run.mjs --sim <udid> --derived-data <dir> [options]
+//   mise run monkey -- --sim <udid> --derived-data <dir> [options]
 //
 //   --seconds N       how long (default 600)
 //   --seed N          the seed for both sides (default random; printed, and in summary.json)
@@ -21,7 +21,7 @@
 // Main Thread Checker and Swift runtime reports) lands in <out>/app.err; the test attaches to
 // it. Build first with `xcodebuild build-for-testing ... -derivedDataPath <dir>`, with
 // `-enableThreadSanitizer YES` or `-enableAddressSanitizer YES` for a sanitizer run
-// (scripts/sanitizers.sh does both). Node 22 or later.
+// (scripts/sanitizers.sh does both). Runs on the Bun in mise.toml.
 
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -29,24 +29,26 @@ import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, st
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { b64url, Channel, findPort, pairingKeys, sleep } from '../remote/channel.mjs';
+import { b64url, Channel, findPort, pairingKeys, sleep, type Message, type State } from '../remote/channel.mts';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const bundle = 'local.appletvbrowser';
 const argv = process.argv.slice(2);
-const opt = (name, fallback) => {
+const opt = (name: string, fallback?: string | number | boolean): string | number | boolean | undefined => {
   const i = argv.indexOf(`--${name}`);
   if (i < 0) return fallback;
   const value = argv[i + 1];
   return value === undefined || value.startsWith('--') ? true : value;
 };
-const sim = opt('sim');
-const derived = opt('derived-data');
-if (typeof sim !== 'string' || typeof derived !== 'string') {
-  console.error('usage: run.mjs --sim <udid> --derived-data <dir> [--seconds N] [--seed N] [--steps N] [--port N] '
+const simArg = opt('sim');
+const derivedArg = opt('derived-data');
+if (typeof simArg !== 'string' || typeof derivedArg !== 'string') {
+  console.error('usage: run.mts --sim <udid> --derived-data <dir> [--seconds N] [--seed N] [--steps N] [--port N] '
     + '[--hang N] [--storm N] [--no-phone] [--mtc-crash] [--swift-warn] [--out DIR]');
   process.exit(2);
 }
+const sim: string = simArg;
+const derived: string = derivedArg;
 const seconds = Number(opt('seconds', 600));
 const seed = Number(opt('seed', 1 + Math.floor(Math.random() * 999999)));
 const maxSteps = opt('steps') === undefined ? Infinity : Number(opt('steps'));
@@ -56,12 +58,12 @@ const stormLimit = Number(opt('storm', 5));
 const usePhone = !opt('no-phone', false);
 const mtcCrash = !!opt('mtc-crash', false);
 const swiftWarn = !!opt('swift-warn', false);
-const out = opt('out', join(repo, 'build/monkey', new Date().toISOString().replace(/[:.]/g, '-')));
+const out = String(opt('out', join(repo, 'build/monkey', new Date().toISOString().replace(/[:.]/g, '-'))));
 mkdirSync(out, { recursive: true });
 const server = `http://127.0.0.1:${port}`;
 const started = Date.now();
-const findings = [];
-const finding = (kind, detail) => {
+const findings: { kind: string; detail: string; at: number }[] = [];
+const finding = (kind: string, detail: string) => {
   findings.push({ kind, detail, at: Math.round((Date.now() - started) / 1000) });
   console.log(`FINDING ${kind}: ${detail}`);
 };
@@ -86,7 +88,7 @@ const reports = join(homedir(), 'Library/Logs/DiagnosticReports');
 const seenReports = new Set(existsSync(reports) ? readdirSync(reports) : []);
 /** New .ips files from this simulator: the app's own (a crash) and WebKit's processes. */
 function newReports() {
-  const found = [];
+  const found: { name: string; app: boolean; text: string }[] = [];
   for (const name of existsSync(reports) ? readdirSync(reports) : []) {
     if (seenReports.has(name) || !name.endsWith('.ips')) continue;
     seenReports.add(name);
@@ -97,10 +99,10 @@ function newReports() {
   return found;
 }
 /** The crashed thread's frames from an .ips report, one line each. */
-function crashStack(text) {
+function crashStack(text: string): string {
   try {
     const body = JSON.parse(text.slice(text.indexOf('\n') + 1));
-    const thread = body.threads.find((t) => t.triggered) || body.threads[0];
+    const thread = body.threads.find((t: { triggered?: boolean }) => t.triggered) || body.threads[0];
     const lines = [`${body.exception?.type} ${body.exception?.signal ?? ''} ${body.termination?.indicator ?? ''}`];
     for (const f of thread.frames.slice(0, 25)) {
       const image = body.usedImages[f.imageIndex]?.name ?? '?';
@@ -115,7 +117,7 @@ function crashStack(text) {
 const container = execFileSync('xcrun', ['simctl', 'get_app_container', sim, bundle, 'data']).toString().trim();
 const diagnosticsLog = join(container, 'Library/Caches/Diagnostics/wb.log');
 let logOffset = existsSync(diagnosticsLog) ? statSync(diagnosticsLog).size : 0;
-const processEnds = [];
+const processEnds: number[] = [];
 let processEndCount = 0;
 /** New diagnostics lines: counts web content process ends and fails on a storm. */
 function readDiagnostics() {
@@ -197,9 +199,9 @@ console.log(`checks loaded: ${JSON.stringify(checksLoaded)}`);
 
 /** mulberry32 on the seed, so the phone side replays too (it interleaves with the presses by
  * time, so the two together replay closely, not exactly). */
-function generator(s) {
+function generator(s: number): (n: number) => number {
   let a = (s ^ 0x5eed5eed) >>> 0;
-  return (n) => {
+  return (n: number) => {
     a = (a + 0x6d2b79f5) >>> 0;
     let t = a;
     t = Math.imul(t ^ (t >>> 15), t | 1);
@@ -213,21 +215,23 @@ const pages = ['/find', '/video', '/frame-video', '/blob-video', '/video?autopla
   '/next?to=/find', '/cookie-banner', '/tracking-links', '/multi-video', '/lazy-video', '/fullscreen', '/stream',
   '/hls/', '/codecs', '/userscripts/sample.user.js', '/extension/sample.crx'];
 /** This Site's choices the phone can set (RemoteCommand.SiteSetting); null is Default. */
-const siteChoices = [['requestAs', 'iPhone'], ['requestAs', null], ['dark', 'on'], ['dark', null], ['pointer', 'scroll'],
+const siteChoices: [string, string | null][] = [['requestAs', 'iPhone'], ['requestAs', null], ['dark', 'on'], ['dark', null], ['pointer', 'scroll'],
   ['pointer', null], ['autoplay', 'block'], ['autoplay', null], ['popups', 'allow'], ['popups', null],
   ['javaScript', 'off'], ['javaScript', null], ['blocking', 'off'], ['blocking', 'on'], ['cookieBanners', 'off'],
   ['cookieBanners', 'on'], ['trackingParameters', 'off'], ['trackingParameters', 'on']];
-const recent = [];
+const recent: string[] = [];
 let phoneSent = 0;
 let phoneReconnects = 0;
-let phone = null;
-let ids = [];
+let phone: Phone | null = null;
+let ids: string[] = [];
 let lastAnswer = Date.now();
 let stopPhone = false;
 
 class Phone extends Channel {
-  receive(message) {
-    if (message.t === 'state') this.state = message;
+  state?: State;
+
+  receive(message: Message) {
+    if (message.t === 'state') this.state = message as State;
     if (message.t === 'ui') {
       lastAnswer = Date.now();
       ids = [...(message.text || '').matchAll(/\[([A-Za-z0-9_.]+)\]/g)].map((m) => m[1]);
@@ -235,7 +239,7 @@ class Phone extends Channel {
   }
 }
 
-async function connect() {
+async function connect(): Promise<Phone | null> {
   const found = await findPort('127.0.0.1', 8000, token);
   if (!found) return null;
   const channel = new Phone({ host: '127.0.0.1', port: found, key, token });
@@ -244,9 +248,9 @@ async function connect() {
   return channel;
 }
 
-function phoneCommand(next) {
+function phoneCommand(next: (n: number) => number): Record<string, unknown> {
   const tabs = phone?.state?.tabs || [];
-  const pick = (list) => (list.length ? list[next(list.length)] : null);
+  const pick = <T,>(list: T[]): T | null => (list.length ? list[next(list.length)]! : null);
   const roll = next(100);
   const page = pages[next(pages.length)];
   const a = next(1000) - 500;
@@ -282,7 +286,7 @@ function phoneCommand(next) {
   return { t: 'key', key: a > 0 ? 'playpause' : 'menu' };
 }
 
-async function phoneLoop(until) {
+async function phoneLoop(until: number) {
   const next = generator(seed);
   let lastUi = 0;
   let asked = 0;
@@ -327,7 +331,7 @@ let testText = '';
 let pidChecked = false;
 let harnessRestarts = 0;
 /** One test run from step `first` for `remaining` seconds; resolves with its exit status and output. */
-function runTest(first, remaining, round) {
+function runTest(first: number, remaining: number, round: number): Promise<{ status: number | null; text: string }> {
   const test = spawn('xcrun', ['xcodebuild', 'test-without-building', '-xctestrun', xctestrun,
     '-destination', `id=${sim}`, '-only-testing:BrowserUITests/Monkey/testMonkey',
     '-resultBundlePath', join(out, `result-${round}.xcresult`)], {
@@ -410,7 +414,8 @@ await watcher;
 // Stop the phone side with the presses.
 stopPhone = true;
 await phoneDone;
-phone?.close();
+// The phone loop assigns `phone` in callbacks, which the checker does not follow.
+(phone as Phone | null)?.close();
 try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
 serverProcess?.kill();
 
@@ -421,8 +426,8 @@ const backgrounds = [...testText.matchAll(/^WB-MONKEY \d+ background/gm)].length
 if (status !== 0 && !findings.some((f) => f.kind === 'test')) finding('test', `xcodebuild exited ${status}; see xcodebuild.log`);
 const err = existsSync(join(out, 'app.err')) ? readFileSync(join(out, 'app.err'), 'utf8') : '';
 /** Each report's first frame in the app's own code, so repeats of one race count once. */
-const sites = (pattern) => {
-  const found = new Map();
+const sites = (pattern: RegExp) => {
+  const found = new Map<string, number>();
   for (const block of err.split(pattern).slice(1)) {
     const frame = block.split('\n').find((l) => /Browser|BrowserCore|BrowserBlocking|BrowserRemote/.test(l)
       && /\.swift:\d+/.test(l)) || block.split('\n').find((l) => /#\d/.test(l)) || block.split('\n')[0];
@@ -448,7 +453,7 @@ if (failed) {
   console.log('Last presses:');
   for (const line of testText.split('\n').filter((l) => l.startsWith('WB-MONKEY ')).slice(-50)) console.log(`  ${line}`);
   console.log(`Last phone commands: ${join(out, 'phone-last.log')}`);
-  console.log(`Replay: node scripts/monkey/run.mjs --sim ${sim} --derived-data ${derived} --seed ${seed} `
+  console.log(`Replay: mise run monkey -- --sim ${sim} --derived-data ${derived} --seed ${seed} `
     + `--seconds ${seconds}${steps.length ? ` --steps ${Math.max(...steps)}` : ''}`);
 }
 process.exit(failed ? 1 : 0);

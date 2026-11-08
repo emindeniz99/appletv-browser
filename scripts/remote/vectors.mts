@@ -1,14 +1,13 @@
+#!/usr/bin/env bun
 // Prints the interop vectors SecretBoxTests and RemotePairingTests hold, made by the vendored
 // tweetnacl-js (the file the panel loads), so the Swift port is checked against the JS it talks to:
-//   node scripts/remote/vectors.cjs
-'use strict';
-const path = require('path');
-const nacl = require(path.join(__dirname, '../../Packages/BrowserCore/Sources/BrowserRemote/Panel/nacl.js'));
+//   mise run vectors        (or: bun scripts/remote/vectors.mts)
+import { nacl } from './channel.mts';
 
-const hex = (bytes) => Buffer.from(bytes).toString('hex');
-const range = (start, count) => Uint8Array.from({ length: count }, (_, i) => (start + i) & 0xff);
-const utf8 = (text) => new Uint8Array(Buffer.from(text, 'utf8'));
-const b64url = (bytes) => Buffer.from(bytes).toString('base64url');
+const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString('hex');
+const range = (start: number, count: number) => Uint8Array.from({ length: count }, (_, i) => (start + i) & 0xff);
+const utf8 = (text: string) => new Uint8Array(Buffer.from(text, 'utf8'));
+const b64url = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64url');
 
 const key = range(0, 32);
 const nonce = range(100, 24);
@@ -32,7 +31,7 @@ const naclMessage = Buffer.from(
 const naclBox = hex(nacl.secretbox(new Uint8Array(naclMessage), new Uint8Array(naclNonce), new Uint8Array(naclKey)));
 
 const secret = range(1, 32);
-const derive = (label) => nacl.hash(new Uint8Array([...utf8(label), ...secret]));
+const derive = (label: string) => nacl.hash(new Uint8Array([...utf8(label), ...secret]));
 console.log(JSON.stringify({
   key: hex(key), nonce: hex(nonce), boxes,
   nacl: { box: naclBox },

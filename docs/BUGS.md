@@ -244,7 +244,7 @@ queue outside the main actor.
 
 ### The phone remote's field prompt and typing fail in the e2e test (2026-11-07)
 
-`scripts/remote/e2e.mjs` failed two checks on main: "clicking a field
+`scripts/remote/e2e.mts` failed two checks on main: "clicking a field
 announces a prompt" and "text typed on the phone fills the field". The app
 was not broken; the test page was out of date.
 

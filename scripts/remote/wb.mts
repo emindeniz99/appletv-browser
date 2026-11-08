@@ -1,30 +1,31 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Agent access (docs/remote.md, docs/testing.md#reading-the-screen-as-text): read what the app
 // shows as text, and press an element by its accessibility identifier or label, over the phone
 // remote's encrypted channel. The app must run with `-WBPhoneRemoteSecret <secret>
 // -WBAgentAccess YES`; `launch` starts it that way and writes the connection file.
 //
-//   node scripts/remote/wb.mjs launch --sim <udid>                   launch in a simulator
-//   node scripts/remote/wb.mjs launch --device <udid> --host <tv-ip> launch on an Apple TV
-//   node scripts/remote/wb.mjs launch ... -- -WBTestPrivate YES      with more launch arguments
-//   node scripts/remote/wb.mjs ui [--all]                            what is on screen
-//   node scripts/remote/wb.mjs press <identifier|label> [--nth N]    focus and activate it
-//   node scripts/remote/wb.mjs key playpause|menu                    open the menu / close a panel
-//   node scripts/remote/wb.mjs move X Y                              put the page's pointer there
-//   node scripts/remote/wb.mjs click [X Y]                           click the page (at X Y first)
-//                                    (screen points, 1920 x 1080, as `ui` prints the pointer)
+//   mise run wb -- launch --sim <udid>                   launch in a simulator
+//   mise run wb -- launch --device <udid> --host <tv-ip> launch on an Apple TV
+//   mise run wb -- launch ... -- -WBTestPrivate YES      with more launch arguments
+//   mise run wb -- ui [--all]                            what is on screen
+//   mise run wb -- press <identifier|label> [--nth N]    focus and activate it
+//   mise run wb -- key playpause|menu                    open the menu / close a panel
+//   mise run wb -- move X Y                              put the page's pointer there
+//   mise run wb -- click [X Y]                           click the page (at X Y first)
+//                        (screen points, 1920 x 1080, as `ui` prints the pointer)
 //
 // The connection file (host, port, secret) is WB_AGENT_REMOTE, by default
 // ~/.config/wb-browser/agent-remote.json, mode 0600. It is never printed and never belongs in a
 // repository. Give each agent its own WB_AGENT_REMOTE when several work at once.
-// Node 22 or later. Exit status 1 when the TV refused or could not do what was asked.
+// Runs on the Bun in mise.toml (`bun scripts/remote/wb.mts …` works too). Exit status 1 when the
+// TV refused or could not do what was asked.
 
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { b64url, Channel, findPort, pairingKeys, ports, sleep } from './channel.mjs';
+import { b64url, Channel, findPort, pairingKeys, ports, sleep, type Message } from './channel.mts';
 
 const bundle = 'local.appletvbrowser';
 const configPath = process.env.WB_AGENT_REMOTE || join(homedir(), '.config/wb-browser/agent-remote.json');
@@ -32,7 +33,7 @@ const [command, ...rest] = process.argv.slice(2);
 // Launch arguments for the app after a bare `--` (testing.md's -WBPageProbe and the like).
 const separator = rest.indexOf('--');
 const extraAppArgs = separator >= 0 ? rest.splice(separator).slice(1) : [];
-const flag = (name) => {
+const flag = (name: string): string | true | undefined => {
   const index = rest.indexOf(`--${name}`);
   if (index < 0) return undefined;
   const value = rest[index + 1];
@@ -40,13 +41,13 @@ const flag = (name) => {
   return value && !value.startsWith('--') ? value : true;
 };
 
-function fail(message, status = 2) {
+function fail(message: string, status = 2): never {
   console.error(message);
   process.exit(status);
 }
 
-function usage() {
-  fail('usage: wb.mjs launch --sim <udid> | launch --device <udid> --host <tv-ip> | ui [--all] | '
+function usage(): never {
+  fail('usage: wb.mts launch --sim <udid> | launch --device <udid> --host <tv-ip> | ui [--all] | '
     + 'press <identifier|label> [--nth N] | key playpause|menu | move X Y | click [X Y]');
 }
 
@@ -54,7 +55,7 @@ function usage() {
 
 /** The port the simulator's app listens on, from its diagnostics log: several simulators share
  * the Mac's ports, so the first one that answers may be another agent's. */
-async function simulatorPort(udid, logBefore) {
+async function simulatorPort(udid: string, logBefore: number): Promise<number | null> {
   const container = execFileSync('xcrun', ['simctl', 'get_app_container', udid, bundle, 'data']).toString().trim();
   const log = join(container, 'Library/Caches/Diagnostics/wb.log');
   for (let waited = 0; waited < 20000; waited += 250) {
@@ -70,13 +71,16 @@ async function simulatorPort(udid, logBefore) {
 }
 
 async function launch() {
-  const sim = flag('sim');
-  const device = flag('device');
-  const host = flag('host');
-  if (!(typeof sim === 'string' || (typeof device === 'string' && typeof host === 'string'))) usage();
+  const simFlag = flag('sim');
+  const deviceFlag = flag('device');
+  const hostFlag = flag('host');
+  const sim = typeof simFlag === 'string' ? simFlag : undefined;
+  const device = typeof deviceFlag === 'string' ? deviceFlag : undefined;
+  const host = typeof hostFlag === 'string' ? hostFlag : undefined;
+  if (!(sim || (device && host))) usage();
   const secret = b64url(randomBytes(32));
   const appArgs = ['-WBPhoneRemoteSecret', secret, '-WBAgentAccess', 'YES', ...extraAppArgs];
-  let port;
+  let port: number | null;
   if (sim) {
     let logBefore = 0;
     try {
@@ -88,9 +92,9 @@ async function launch() {
     execFileSync('xcrun', ['simctl', 'launch', sim, bundle, ...appArgs], { stdio: 'ignore' });
     port = await simulatorPort(sim, logBefore);
   } else {
-    execFileSync('xcrun', ['devicectl', 'device', 'process', 'launch', '--terminate-existing', '--device', device,
+    execFileSync('xcrun', ['devicectl', 'device', 'process', 'launch', '--terminate-existing', '--device', device!,
       bundle, '--', ...appArgs], { stdio: 'ignore' });
-    port = await findPort(host);
+    port = await findPort(host!);
   }
   if (!port) fail('The app did not start its remote server (is it in front?).', 1);
   mkdirSync(dirname(configPath), { recursive: true, mode: 0o700 });
@@ -102,7 +106,7 @@ async function launch() {
 // ---- requests --------------------------------------------------------------------------------
 
 function readConfig() {
-  if (!existsSync(configPath)) fail(`No ${configPath}: run "wb.mjs launch" or scripts/device/install.sh --agent first.`);
+  if (!existsSync(configPath)) fail(`No ${configPath}: run "mise run wb -- launch" or scripts/device/install.sh --agent first.`);
   if ((statSync(configPath).mode & 0o077) !== 0) fail(`${configPath} is readable by others; chmod 600 it.`);
   const config = JSON.parse(readFileSync(configPath, 'utf8'));
   const secret = Buffer.from(config.secret || '', 'base64url');
@@ -120,23 +124,23 @@ async function connect() {
     await channel.open();
   } catch {
     fail('The TV refused the connection: the app was relaunched without this secret, or without agent access. '
-      + 'Run "wb.mjs launch" again.', 1);
+      + 'Run "mise run wb -- launch" again.', 1);
   }
   return channel;
 }
 
 /** Sends `message` and waits for the TV's `ui` answer. */
-async function ask(channel, message) {
+async function ask(channel: Channel, message: Record<string, unknown>): Promise<Message> {
   const answer = channel.next((m) => m.t === 'ui', 15000);
   channel.send(message);
   const reply = await answer;
   if (!reply) {
-    fail('No answer in 15 s. An app without agent access ignores these requests: run "wb.mjs launch".', 1);
+    fail('No answer in 15 s. An app without agent access ignores these requests: run "mise run wb -- launch".', 1);
   }
   return reply;
 }
 
-function print(reply) {
+function print(reply: Message): void {
   if (reply.result) console.log(`result: ${reply.result}`);
   if (reply.error) console.log(`error: ${reply.error}`);
   console.log(reply.text);

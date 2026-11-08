@@ -346,7 +346,7 @@ the TV was off for every step.
   Forget Paired Phones. The panel: trackpad (frame-batched moves that keep
   their fraction, tap, double tap, two-finger scroll), Type box, the TV's
   text prompt, tabs, favorites, Now Playing. Private tabs and field values
-  are never sent. 46 Swift tests; `scripts/remote/e2e.mjs` passed 26/26 in
+  are never sent. 46 Swift tests; `scripts/remote/e2e.mts` passed 26/26 in
   the simulator and 26/26 on the Apple TV (2026-11-07), and a Mac browser
   paired over the LAN. tvOS showed its local-network prompt once; inbound
   connections worked before it was answered ([`remote.md`](remote.md#local-network-access)).
@@ -367,7 +367,7 @@ the TV was off for every step.
     at launch while the phone remote is on: in the simulator 113 to 311 ms
     and about 4 MB, on the Apple TV under a millisecond. Private tabs'
     titles, addresses and sites are never listed, field values never.
-  - 66 BrowserRemote tests; `scripts/remote/e2e.mjs` passed 53/53 in the
+  - 66 BrowserRemote tests; `scripts/remote/e2e.mts` passed 53/53 in the
     simulator and on the Apple TV (2026-11-07). Not checked: the panel on
     an iPhone (only in a desktop browser at phone size), the list over
     the native player and on the search screen's result rows.
@@ -680,7 +680,7 @@ Apple TV and pushed before the next starts. Open bugs in
      `scripts/sanitizers.sh` (Thread, Address or Undefined Behavior
      Sanitizer, with Main Thread Checker and Swift's executor checks) and
      the seeded monkey (`BrowserUITests/Monkey` plus
-     `scripts/monkey/run.mjs`, which acts as the phone at the same time).
+     `scripts/monkey/run.mts`, which acts as the phone at the same time).
      The first Thread Sanitizer launch found a Debug-only trap in the
      vendored FilterEngine (BUGS.md, fixed). An hour under
      Thread Sanitizer in the simulator (four 15-minute runs, seeds 1001 to

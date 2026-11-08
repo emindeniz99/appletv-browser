@@ -45,13 +45,30 @@ Without the TV, run it in a tvOS 27.2 simulator: build with
 `xcrun simctl launch <sim-udid> local.appletvbrowser`. A link opens in the app
 with `xcrun simctl openurl <sim-udid> "appletvbrowser://open?url=<encoded-url>"`.
 
+## Toolchain
+
+Xcode is pinned in `.xcode-version`, Bun and uv in `mise.toml`, Python in
+`.python-version`; every pin is a release at least seven days old. Install
+[mise](https://mise.jdx.dev), then once per checkout:
+
+```bash
+mise trust && mise install
+```
+
+The scripts in `scripts/remote` and `scripts/monkey` are TypeScript run by
+Bun with no runtime dependencies; the only package is type declarations for
+`bun check`. `scripts/touch/atv.py` runs through uv from its own lock, with
+dependencies at least seven days old (`exclude-newer`). Details, and why some
+Python scripts stay on `/usr/bin/python3`:
+[`docs/testing.md`](docs/testing.md#toolchain).
+
 ## Tests
 
 Logic that needs no UIKit lives in the local package `Packages/BrowserCore`,
 and its Swift Testing tests run on the Mac:
 
 ```bash
-swift test --package-path Packages/BrowserCore
+mise run test        # swift test --package-path Packages/BrowserCore, under devlock's native-tests lock
 ```
 
 They also run in a tvOS simulator: from `Packages/BrowserCore`, run
@@ -85,9 +102,11 @@ Log lines for the diagnostics log stay English.
 `.swift-format` (4-space indent, 120 columns) matches the existing code. Format
 with `xcrun swift-format format --in-place --recursive Browser Shared TopShelf Packages scripts`
 and check with `xcrun swift-format lint --recursive Browser Shared TopShelf Packages scripts`,
-which prints nothing today.
+which prints nothing today. `mise run lint` runs it with `--strict`, together
+with the concurrency lint below and `bun check` over the TypeScript scripts,
+and fails on any finding.
 
-`/usr/bin/python3 scripts/lint/concurrency-callbacks.py` checks for code that can
+`scripts/lint/concurrency-callbacks.py` checks for code that can
 stop the app: closures handed from main-actor code to system APIs that call
 back on their own queues (the Now Playing artwork crash), every
 `MainActor.assumeIsolated`, and `try!`, `as!`, `fatalError`, force unwraps

@@ -1,0 +1,65 @@
+# Developer tools for the scripts (docs/testing.md, Toolchain). Every pin is a release at least
+# seven days old when it was set: mise's release-age filter does not apply to exact versions.
+# Xcode is pinned in .xcode-version, Python in .python-version.
+[tools]
+bun = "1.4.4"
+uv = "0.13.6"
+
+[settings]
+idiomatic_version_file_enable_tools = ["python"]
+
+[env]
+# uv runs scripts/touch/atv.py on the Python mise installs from .python-version, never on one
+# it downloads itself.
+UV_PYTHON_DOWNLOADS = "never"
+
+[tasks.test]
+description = "BrowserCore package tests on the Mac, under the native-tests lock (extra arguments go to swift test)"
+run = "devlock run native-tests 'BrowserCore package tests' 1200 -- timeout 1200 swift test --package-path Packages/BrowserCore"
+
+[tasks.lint]
+description = "Every check that needs no build: swift-format, the concurrency lint and the scripts' types"
+depends = ["lint:swift", "lint:concurrency", "lint:ts"]
+
+[tasks."lint:swift"]
+description = "swift-format, failing on any finding"
+run = "xcrun swift-format lint --strict --recursive Browser Shared TopShelf Packages scripts"
+
+[tasks."lint:concurrency"]
+description = "Code that can stop the app (scripts/lint/concurrency-callbacks.py)"
+run = "python -I scripts/lint/concurrency-callbacks.py"
+
+[tasks."lint:ts"]
+description = "Type-check the Bun scripts; installs only their type declarations, from bun.lock"
+run = [
+  "bun install --cwd scripts --frozen-lockfile --silent",
+  "bun check -p scripts",
+]
+
+[tasks.test-server]
+description = "The local test pages (docs/test-pages.md), on the system Python"
+run = "/usr/bin/python3 scripts/test-server.py"
+
+[tasks.wb]
+description = "Agent access: read the screen as text and press controls (docs/testing.md)"
+run = "bun scripts/remote/wb.mts"
+
+[tasks.e2e]
+description = "The phone remote's end-to-end checks against the running app"
+run = "bun scripts/remote/e2e.mts"
+
+[tasks.monkey]
+description = "The monkey test in a simulator (docs/testing.md, Monkey test)"
+run = "bun scripts/monkey/run.mts"
+
+[tasks.vectors]
+description = "Print the remote's interop vectors from the vendored nacl.js"
+run = "bun scripts/remote/vectors.mts"
+
+[tasks.atv]
+description = "Touch-surface swipes, clicks and typing on the Apple TV through pyatv"
+run = "uv run --locked --script scripts/touch/atv.py"
+
+[tasks.inspect]
+description = "Web Inspector for a simulator page from the command line"
+run = "python -I scripts/inspect/web-inspector.py"
