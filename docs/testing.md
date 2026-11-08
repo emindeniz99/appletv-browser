@@ -130,6 +130,15 @@ commit, and run it again with `--continue`, which starts at the lint. The
 logs are in `$WB_WORK_ROOT/merge-logs`. It takes 5 to 10 minutes, so run it
 in the background.
 
+A merge that changes only files under `docs/` and Markdown files at the
+root (`README.md`, `AGENTS.md` and the like) takes a fast path: the lint
+runs, the Release build and the package tests do not, and `--install`
+installs nothing, since the app did not change. No build step or test reads
+those files. Any other file, including the old side of a file moved into
+`docs/`, takes the full path. The gate prints which path it took and, for
+the full one, the first file that made it full. The fast path took 11 s
+on 2026-11-08.
+
 ## Block lists
 
 The app bundles its ad and tracker block lists, built from their sources

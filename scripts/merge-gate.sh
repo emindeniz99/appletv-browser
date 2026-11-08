@@ -2,7 +2,8 @@
 # Merges a branch into main the one checked way, so main only ever holds merges that passed:
 #   1. a real merge commit (--no-ff) of the branch onto origin/main, in a scratch worktree, so
 #      this checkout and its uncommitted work are never touched;
-#   2. `mise run lint`, a Release build for the Apple TV, and the BrowserCore package tests;
+#   2. `mise run lint`, a Release build for the Apple TV, and the BrowserCore package tests
+#      (only the lint when the merge changes nothing but docs/ and root *.md files);
 #   3. only if all three pass: push to origin main and fast-forward this checkout;
 #   4. with --install, put the merged build on the TV (scripts/device/install.sh).
 # Usage: scripts/merge-gate.sh <branch> [-m "<merge subject>"] [--install] [--continue]
@@ -62,6 +63,20 @@ fi
 [ -z "$(git -C "$tree" diff --name-only --diff-filter=U)" ] || { echo "unresolved conflicts in $tree" >&2; exit 1; }
 git -C "$tree" log --oneline -1
 
+# Docs-only fast path: when the merge changes nothing but files under docs/ and Markdown files at
+# the root, no build or test reads them, so only the lint runs (and --install has nothing new to
+# put on the TV). Any other file, or no file at all, takes the full path. --no-renames lists both
+# sides of a move, so moving code into docs/ still counts as a code change.
+docs_only=0
+changed=$(git -C "$tree" diff --name-only --no-renames origin/main HEAD)
+code=$(printf '%s\n' "$changed" | grep -vE '^(docs/.+|[^/]+\.md)$' | head -1 || true)
+if [ -n "$changed" ] && [ -z "$code" ]; then
+    docs_only=1
+    echo "path: docs only ($(printf '%s\n' "$changed" | wc -l | tr -d ' ') files under docs/ or root *.md): lint, no build or tests"
+else
+    echo "path: full (${code:-no changed files}): lint, Release build, package tests"
+fi
+
 # What git ignores but a build needs: the signing team, this machine's mise env, and the
 # bundled block lists (docs/testing.md, Block lists).
 for f in Config/Local.xcconfig mise.local.toml; do
@@ -74,19 +89,21 @@ if ! mise -C "$tree" run lint >"$logs/lint.log" 2>&1; then
 fi
 echo "lint ok"
 
-if ! devlock run xcode-build "merge gate: $branch" 1800 -- \
-    xcodebuild -project "$tree/Browser.xcodeproj" -scheme Browser -configuration Release \
-    -destination 'generic/platform=tvOS' -derivedDataPath "$derived" -allowProvisioningUpdates build \
-    >"$logs/build.log" 2>&1; then
-    grep -E 'error:' "$logs/build.log" | head -20; echo "BUILD FAILED (log: $logs/build.log)"; exit 1
-fi
-echo "build ok"
+if [ "$docs_only" = 0 ]; then
+    if ! devlock run xcode-build "merge gate: $branch" 1800 -- \
+        xcodebuild -project "$tree/Browser.xcodeproj" -scheme Browser -configuration Release \
+        -destination 'generic/platform=tvOS' -derivedDataPath "$derived" -allowProvisioningUpdates build \
+        >"$logs/build.log" 2>&1; then
+        grep -E 'error:' "$logs/build.log" | head -20; echo "BUILD FAILED (log: $logs/build.log)"; exit 1
+    fi
+    echo "build ok"
 
-if ! mise -C "$tree" run test -- --scratch-path "$swiftpm" >"$logs/test.log" 2>&1; then
-    grep -E '✘|error:|failed' "$logs/test.log" | head -30; echo "TESTS FAILED (log: $logs/test.log)"; exit 1
+    if ! mise -C "$tree" run test -- --scratch-path "$swiftpm" >"$logs/test.log" 2>&1; then
+        grep -E '✘|error:|failed' "$logs/test.log" | head -30; echo "TESTS FAILED (log: $logs/test.log)"; exit 1
+    fi
+    grep -E 'Test run with' "$logs/test.log"
+    if pgrep -x xctest >/dev/null; then echo "warning: an xctest process is still running" >&2; fi
 fi
-grep -E 'Test run with' "$logs/test.log"
-if pgrep -x xctest >/dev/null; then echo "warning: an xctest process is still running" >&2; fi
 
 git -C "$tree" push -q origin HEAD:main
 echo "pushed $(git -C "$tree" rev-parse --short HEAD) to main"
@@ -96,7 +113,9 @@ else
     echo "warning: this checkout could not fast-forward (local changes?); pull it yourself" >&2
 fi
 
-if [ "$install" = 1 ]; then
+if [ "$install" = 1 ] && [ "$docs_only" = 1 ]; then
+    echo "install skipped: only docs changed, so the app is the same as before the merge"
+elif [ "$install" = 1 ]; then
     WB_DERIVED_DATA="$derived" devlock run appletv "merge gate: install $branch" 900 -- \
         "$tree/scripts/device/install.sh"
 fi
