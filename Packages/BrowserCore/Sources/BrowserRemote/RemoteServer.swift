@@ -32,6 +32,9 @@ public final class RemoteServer: @unchecked Sendable {
         /// Listening on this port, or nil when no port could be opened.
         case ready(UInt16?)
         case phonesChanged(Int)
+        /// A `.local` name that resolves to this device, found after the start; a phone reaches the
+        /// TV by it even when the address changes.
+        case nameFound(String)
         /// A request or message refused, with why (no secrets, no addresses).
         case refused(String)
     }
@@ -127,19 +130,20 @@ public final class RemoteServer: @unchecked Sendable {
     /// The device's IPv4 addresses and `.local` name, with `port`.
     public static func deviceHosts(port: UInt16) -> Set<String> {
         RemoteGate.hosts(
-            addresses: LocalAddresses.ipv4().map(\.address), localName: cachedLocalName.withLock { $0 }, port: port)
+            addresses: LocalAddresses.ipv4().map(\.address), localNames: cachedLocalNames.withLock { $0 }, port: port)
     }
 
-    /// The `.local` name, read once when the server starts.
-    private static let cachedLocalName = Mutex<String?>(nil)
+    /// The `.local` names this device answers to, read when the server starts: `gethostname`'s at
+    /// once, `ProcessInfo.hostName`'s a little later (it can block).
+    private static let cachedLocalNames = Mutex<[String]>([])
 
     // MARK: Lifecycle
 
     public func start() {
         queue.async { [self] in
             guard listener == nil else { return }
-            let name = LocalAddresses.localName
-            Self.cachedLocalName.withLock { $0 = name }
+            Self.cachedLocalNames.withLock { $0 = LocalAddresses.localName.map { [$0] } ?? [] }
+            findNames()
             portIndex = 0
             listen()
             let timer = DispatchSource.makeTimerSource(queue: queue)
@@ -147,6 +151,24 @@ public final class RemoteServer: @unchecked Sendable {
             timer.setEventHandler { [weak self] in self?.sweep() }
             timer.resume()
             sweeper = timer
+        }
+    }
+
+    /// Looks for the name a phone can use, off the server's queue because the resolver can block:
+    /// every name this device goes by is accepted as a Host, the first one that resolves to one of
+    /// its own addresses is reported with `.nameFound`.
+    private func findNames() {
+        DispatchQueue.global(qos: .utility).async { [onEvent] in
+            let names = LocalAddresses.candidateNames()
+            Self.cachedLocalNames.withLock { cached in
+                for name in names where !cached.contains(where: { $0.lowercased() == name.lowercased() }) {
+                    cached.append(name)
+                }
+            }
+            let addresses = LocalAddresses.ipv4().map(\.address)
+            if let name = names.first(where: { LocalAddresses.resolves($0, to: addresses) }) {
+                onEvent(.nameFound(name))
+            }
         }
     }
 

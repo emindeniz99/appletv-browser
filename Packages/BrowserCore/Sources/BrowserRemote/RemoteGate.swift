@@ -4,8 +4,9 @@
 //
 //  What the server does with a request, decided before anything acts. In order:
 //
-//  1. Host must be exactly one of the TV's own addresses or its `.local` name, with the server's
-//     port. A page on another site that rebinds its DNS name to the TV still sends its own name,
+//  1. Host must be exactly one of the TV's own addresses or its `.local` names, with the server's
+//     port (case and a final dot after the name do not matter; nothing else is matched loosely,
+//     so `evil-tv.local` and `tv.local.example` fail). A page on another site that rebinds its DNS name to the TV still sends its own name,
 //     so DNS rebinding ends here.
 //  2. A request another site's page made is refused: an Origin other than the TV's own, or
 //     Sec-Fetch-Site saying cross-site or same-site. There is no CORS, so no other origin can read
@@ -57,10 +58,18 @@ public struct RemoteGate: Sendable {
     }
 
     /// The `host:port` names for the TV's `addresses` (IPv4) and its `localName` (`*.local`).
-    public static func hosts(addresses: [String], localName: String?, port: UInt16) -> Set<String> {
+    public static func hosts(addresses: [String], localNames: [String], port: UInt16) -> Set<String> {
         var names = addresses
-        if let localName, localName.lowercased().hasSuffix(".local") { names.append(localName) }
+        names += localNames.filter { $0.lowercased().hasSuffix(".local") }
         return Set(names.map { "\($0.lowercased()):\(port)" })
+    }
+
+    /// A Host value without the dot that ends a fully qualified name: `tv.local.:47801` is
+    /// `tv.local:47801`. Nothing else changes, so a name that only ends like ours stays different.
+    static func withoutTrailingDot(_ host: String) -> String {
+        guard let colon = host.lastIndex(of: ":") else { return host.hasSuffix(".") ? String(host.dropLast()) : host }
+        let name = host[..<colon]
+        return name.hasSuffix(".") ? String(name.dropLast()) + host[colon...] : host
     }
 
     public enum Decision: Sendable, Equatable {
@@ -72,10 +81,11 @@ public struct RemoteGate: Sendable {
     }
 
     public func decide(_ request: HTTPRequest) -> Decision {
-        guard let host = request[header: "host"]?.lowercased(), allowedHosts.contains(host) else {
-            return .refuse(status: 421, authFailure: false)
-        }
-        if let origin = request[header: "origin"], origin.lowercased() != "http://\(host)" {
+        guard let sent = request[header: "host"]?.lowercased(), allowedHosts.contains(Self.withoutTrailingDot(sent))
+        else { return .refuse(status: 421, authFailure: false) }
+        let host = Self.withoutTrailingDot(sent)
+        if let origin = request[header: "origin"]?.lowercased(), origin != "http://\(host)", origin != "http://\(sent)"
+        {
             return .refuse(status: 403, authFailure: false)
         }
         if let site = request[header: "sec-fetch-site"]?.lowercased(), site != "same-origin", site != "none" {

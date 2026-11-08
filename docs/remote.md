@@ -28,7 +28,11 @@ the WebSocket instead (below).
 
 1. The TV keeps a 32-byte random secret in the Keychain (this device only).
    Forget Paired Phones (Settings, or the Phone Remote panel) replaces it.
-2. The QR code holds `http://<tv-ip>:<port>/#s=<secret, base64url>`. The
+2. The QR code holds `http://<host>:<port>/#s=<secret, base64url>`, where
+   `<host>` is the TV's `.local` name (`<tv-name>.local`) once the TV has
+   found one that resolves to its own address, and its IPv4 address until
+   then. The name survives a new address from the router; the panel's
+   `localStorage` is keyed by it too, so a phone stays paired. The
    secret is in the fragment, which a browser never sends to a server, so
    it is not in any request or log. Only the address without it is written
    under the code.
@@ -40,6 +44,32 @@ the WebSocket instead (below).
    - the **key**: the first 32 bytes of SHA-512(`tvremote/v1/key` ‖ secret);
    - the **token**: base64url of the first 18 bytes of
      SHA-512(`tvremote/v1/token` ‖ secret).
+
+### The TV's `.local` name
+
+The Apple TV advertises a Bonjour host name that stays the same when the
+router gives it another address. The server accepts it as a Host and the QR
+code uses it. How the app learns the name (`LocalAddresses`,
+`RemoteServer.findNames`):
+
+- `gethostname`, with `.local` added when missing, is read at once. It
+  does not block.
+- `ProcessInfo.hostName` is read on a background queue, because it asks the
+  resolver and held the start back by 35 s in the simulator when read
+  inline.
+- Both are accepted as Host values. The first one that `getaddrinfo`
+  resolves to one of the TV's own IPv4 addresses goes into the code, so a
+  name a phone could not reach never replaces a working address.
+
+On the simulator both give the Mac's name. On the TV they can differ from
+the name Bonjour advertises (the device name with spaces and punctuation
+turned into hyphens, or a `-2` suffix after a clash); that was not measured
+here, and the TV is the check: the panel shows the host under the code, and
+`curl http://<tv-name>.local:47801/` must answer 200. When no candidate
+resolves, the code keeps the IP address.
+
+Idea, not built (the panel is due a rewrite): remember the last address and
+the name, try the name first, then the address, then ask to scan again.
 
 ## Protocol
 
@@ -327,7 +357,7 @@ on and the app is in front.
 | --- | --- |
 | Someone on the network without the secret | No token, no WebSocket (401). Five failed pairings from an address lock it out until they refill (5 a minute). Without the key nothing they send opens. |
 | A web page the user visits elsewhere (CSRF) | It cannot read the token. A WebSocket from its origin fails the Origin check (403); `Sec-Fetch-Site: cross-site` or `same-site` is refused; no GET acts and nothing else is accepted, so links and forms do nothing. There is no CORS, so no other origin can read an answer. |
-| DNS rebinding (a site that points its name at the TV) | The Host header must be exactly one of the TV's own IPv4 addresses or its `.local` name with the server's port (421 otherwise). |
+| DNS rebinding (a site that points its name at the TV) | The Host header must be exactly one of the TV's own IPv4 addresses or its own `.local` names with the server's port (421 otherwise). Case and a final dot after the name are ignored; another `.local` name, a name that only ends with ours and a public name are refused. Accepting our own `.local` name keeps the protection: a page on the internet cannot make a phone send that Host to us, because it would have to answer for the name in mDNS on this LAN, which is the active LAN attacker already accepted below. |
 | Replay of recorded traffic | Per-connection challenge and rising counter (above). |
 | Eavesdropping on the Wi-Fi | Contents are encrypted and authenticated. Message sizes and timing are visible; the panel's files are public anyway. |
 | Floods | 8 connections, 4 WebSockets; 30 requests per address (3 a second refill); 240 messages per socket (120 a second refill); 8 KB headers, 16 KB messages; 10 s to send a request. |
@@ -358,8 +388,9 @@ Accepted for a home LAN, with what limits them:
   when the user opens the code; Forget Paired Phones makes a new secret
   and closes every socket, which ends access learned this way.
 - **The TV's address moving to another device.** The panel keeps the
-  secret in `localStorage` for its origin, `http://<tv-ip>:47801` (or the
-  port it was served on). If the router later gives that address to
+  secret in `localStorage` for its origin, `http://<tv-name>.local:47801`
+  (or `http://<tv-ip>:47801` while no name is known, or the port it was
+  served on). A name follows the TV; an IP address does not. If the router later gives that address to
   another device that serves a page on the same port, a phone that opens
   the bookmarked or remembered panel address runs that device's page in
   the same origin, and the page can read the stored secret. Forget Paired

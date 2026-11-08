@@ -50,8 +50,52 @@ public enum LocalAddresses {
     public static var localName: String? {
         var buffer = [CChar](repeating: 0, count: 256)
         guard gethostname(&buffer, buffer.count) == 0 else { return nil }
-        let name = String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
-        guard !name.isEmpty, name.lowercased() != "localhost" else { return nil }
-        return name.lowercased().hasSuffix(".local") ? name : name + ".local"
+        return bonjourName(String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self))
+    }
+
+    /// `raw` as a `.local` name: a name already ending in `.local` (or `.local.`) is kept, a bare
+    /// one gets the suffix, and an empty name, `localhost` or any other domain gives nil.
+    public static func bonjourName(_ raw: String) -> String? {
+        var name = raw.trimmingCharacters(in: .whitespaces)
+        if name.hasSuffix(".") { name.removeLast() }
+        let lower = name.lowercased()
+        guard !lower.isEmpty, lower != "localhost", !lower.hasPrefix("localhost.") else { return nil }
+        if lower.hasSuffix(".local") { return name }
+        return name.contains(".") ? nil : name + ".local"
+    }
+
+    /// The names this device may carry: `gethostname`'s, and `ProcessInfo.hostName`'s. The second
+    /// asks the resolver, so it can block for many seconds (35 s in the simulator): call this off
+    /// the main thread and the server's queue. The TV's name may differ from the first.
+    public static func candidateNames() -> [String] {
+        var names: [String] = []
+        for raw in [localName, ProcessInfo.processInfo.hostName] {
+            if let raw, let name = bonjourName(raw), !names.contains(where: { $0.lowercased() == name.lowercased() }) {
+                names.append(name)
+            }
+        }
+        return names
+    }
+
+    /// Whether `name` resolves to one of `addresses` (IPv4), that is, whether a phone that looks it
+    /// up reaches this device. Blocks while the resolver works; call it off the main thread.
+    public static func resolves(_ name: String, to addresses: [String]) -> Bool {
+        var hints = addrinfo()
+        hints.ai_family = AF_INET
+        hints.ai_socktype = SOCK_STREAM
+        var first: UnsafeMutablePointer<addrinfo>?
+        guard getaddrinfo(name, nil, &hints, &first) == 0, let first else { return false }
+        defer { freeaddrinfo(first) }
+        for pointer in sequence(first: first, next: { $0.pointee.ai_next }) {
+            guard let socket = pointer.pointee.ai_addr else { continue }
+            var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            guard
+                getnameinfo(
+                    socket, socklen_t(socket.pointee.sa_len), &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST)
+                    == 0
+            else { continue }
+            if addresses.contains(String(cString: host)) { return true }
+        }
+        return false
     }
 }

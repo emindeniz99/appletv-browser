@@ -101,7 +101,8 @@ import Testing
     var gate: RemoteGate {
         RemoteGate(
             allowedHosts: RemoteGate.hosts(
-                addresses: ["192.168.1.20", "127.0.0.1"], localName: "AppleTV.local", port: 47_801),
+                addresses: ["192.168.1.20", "127.0.0.1"], localNames: ["AppleTV.local", "Other-Name.local"],
+                port: 47_801),
             token: token)
     }
 
@@ -114,14 +115,16 @@ import Testing
         return HTTPRequest(method: method, target: target, headers: all)
     }
 
-    private func upgrade(protocols: String?, origin: String? = "http://192.168.1.20:47801") -> HTTPRequest {
+    private func upgrade(
+        protocols: String?, origin: String? = "http://192.168.1.20:47801", host: String? = "192.168.1.20:47801"
+    ) -> HTTPRequest {
         var headers = [
             "Upgrade": "websocket", "Connection": "keep-alive, Upgrade", "Sec-WebSocket-Version": "13",
             "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
         ]
         if let protocols { headers["Sec-WebSocket-Protocol"] = protocols }
         if let origin { headers["Origin"] = origin }
-        return request("GET", "/ws", headers)
+        return request("GET", "/ws", host: host, headers)
     }
 
     @Test("The panel's files are served on the TV's own address and .local name")
@@ -140,6 +143,47 @@ import Testing
             #expect(gate.decide(request(host: host)) == .refuse(status: 421, authFailure: false), "\(host)")
         }
         #expect(gate.decide(request(host: nil)) == .refuse(status: 421, authFailure: false))
+    }
+
+    @Test("The TV's own .local name passes in any case, with or without the final dot")
+    func acceptsOwnName() {
+        for host in [
+            "appletv.local:47801", "AppleTV.local:47801", "APPLETV.LOCAL:47801", "appletv.local.:47801",
+            "other-name.local:47801",
+        ] {
+            #expect(gate.decide(request(host: host)) == .serve(.index), "\(host)")
+        }
+        // The Origin check still compares with the Host the browser sent: the same name, nothing else.
+        let right = "\(RemotePairing.protocolName), \(RemotePairing.tokenProtocolPrefix)\(token)"
+        let name = "appletv.local:47801"
+        #expect(
+            gate.decide(upgrade(protocols: right, origin: "http://\(name)", host: name))
+                == .upgrade(key: "dGhlIHNhbXBsZSBub25jZQ=="))
+        #expect(
+            gate.decide(upgrade(protocols: right, origin: "http://192.168.1.20:47801", host: name))
+                == .refuse(status: 403, authFailure: false))
+    }
+
+    @Test("Any other .local name, a look-alike of ours, a public name or the wrong port is refused")
+    func refusesOtherNames() {
+        for host in [
+            "printer.local:47801", "evil-appletv.local:47801", "x.appletv.local:47801",
+            "appletv.local.evil.example:47801",
+            "appletv.example:47801", "appletv.local:47802", "appletv.local", "appletv.local..:47801", ".local:47801",
+            "appletv:47801",
+        ] {
+            #expect(gate.decide(request(host: host)) == .refuse(status: 421, authFailure: false), "\(host)")
+        }
+    }
+
+    @Test("A .local name is made from what the device reports; other domains are not names of ours")
+    func bonjourNames() {
+        #expect(LocalAddresses.bonjourName("Living-Room") == "Living-Room.local")
+        #expect(LocalAddresses.bonjourName("Living-Room.local") == "Living-Room.local")
+        #expect(LocalAddresses.bonjourName("Living-Room.local.") == "Living-Room.local")
+        #expect(LocalAddresses.bonjourName("localhost") == nil)
+        #expect(LocalAddresses.bonjourName("") == nil)
+        #expect(LocalAddresses.bonjourName("tv.example.com") == nil)
     }
 
     @Test("A request from another origin is refused, even with the right token")
