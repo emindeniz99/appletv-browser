@@ -81,14 +81,19 @@ enum ContentBlocker {
 
     private static let offSitesKey = "blocking.offSites"
 
-    /// Sites the user turned blocking off for ("Blocking on This Site") in normal tabs, in
-    /// UserDefaults. A private tab's choices live in `PrivateSession` instead.
-    private(set) static var offSites: BlockingOffSites = {
-        guard let data = UserDefaults.standard.data(forKey: offSitesKey),
+    /// Sites the user turned blocking off for ("Blocking on This Site") in normal tabs, in the
+    /// profile's UserDefaults. A private tab's choices live in `PrivateSession` instead.
+    private(set) static var offSites = storedOffSites()
+
+    private static func storedOffSites() -> BlockingOffSites {
+        guard let data = ProfileStorage.current.defaults.data(forKey: offSitesKey),
             let sites = try? JSONDecoder().decode(BlockingOffSites.self, from: data)
         else { return BlockingOffSites() }
         return sites
-    }()
+    }
+
+    /// Another profile is active: its own list.
+    static func reloadForProfile() { offSites = storedOffSites() }
 
     static func isBlockingOff(for url: URL?, isPrivate: Bool) -> Bool {
         PrivateSession.choices.isOff(.blocking, for: url, saved: offSites, isPrivate: isPrivate)
@@ -101,7 +106,7 @@ enum ContentBlocker {
             PrivateSession.choices.set(.blocking, off: !on, for: url)
         } else {
             offSites.set(!on, for: url)
-            UserDefaults.standard.set(try? JSONEncoder().encode(offSites), forKey: offSitesKey)
+            ProfileStorage.current.defaults.set(try? JSONEncoder().encode(offSites), forKey: offSitesKey)
         }
         NotificationCenter.default.post(name: .contentBlockerDidChange, object: nil)
     }
@@ -111,7 +116,7 @@ enum ContentBlocker {
     static func clearOffSites() {
         AdvancedBlocker.clearDisabled()
         offSites = BlockingOffSites()
-        UserDefaults.standard.removeObject(forKey: offSitesKey)
+        ProfileStorage.current.defaults.removeObject(forKey: offSitesKey)
         NotificationCenter.default.post(name: .contentBlockerDidChange, object: nil)
     }
 

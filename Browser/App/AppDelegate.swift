@@ -15,7 +15,6 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // Before any view exists: SwiftUI builds its accessibility elements only in hosting views
         // made after accessibility starts.
         AgentInspector.startAccessibilityAtLaunch()
-        let settings = BrowserSettings.shared
 
         let engine =
             WebKitRuntime.isAvailable ? "WebKit from \(WebKitRuntime.loadedPath ?? "the process")" : "no WebKit"
@@ -23,12 +22,14 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         Diagnostics.startRun(build: SettingsView.version)
         Diagnostics.log(.launch, "Launch \(SettingsView.version), tvOS \(UIDevice.current.systemVersion), \(engine)")
 
-        ContentBlocker.isEnabled = settings.blockAds
+        // Before any store is made: nothing of a deleted profile or of the probe is open yet.
+        Profiles.shared.deletePending()
+        ProfileStorage.removeProbeLeftovers()
+        DefaultsLimitProbe.runIfAsked()
         BlocklistLibrary.shared.start()
         CookieBanners.prepare()
         TrackingParameterRemoval.prepare()
-        TopShelfPublisher.shared.start(library: LibraryStore.shared)
-        // The window and URL opening live in SceneDelegate.
+        // The profile (or the picker), the window and URL opening live in SceneDelegate.
         return true
     }
 }

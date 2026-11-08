@@ -59,13 +59,19 @@ enum CookieBanners {
 
     private static let offSitesKey = "cookieBanners.offSites"
 
-    /// The sites whose banners are left alone, kept in UserDefaults within their share.
-    private(set) static var offSites: CookieBannerOffSites = {
-        guard let data = UserDefaults.standard.data(forKey: offSitesKey),
+    /// The sites whose banners are left alone, kept in the profile's UserDefaults within their
+    /// share.
+    private(set) static var offSites = storedOffSites()
+
+    private static func storedOffSites() -> CookieBannerOffSites {
+        guard let data = ProfileStorage.current.defaults.data(forKey: offSitesKey),
             let sites = try? JSONDecoder().decode(CookieBannerOffSites.self, from: data)
         else { return CookieBannerOffSites() }
         return sites
-    }()
+    }
+
+    /// Another profile is active: its own list.
+    static func reloadForProfile() { offSites = storedOffSites() }
 
     /// Whether the site of `url` has its banners left alone; in a private tab, a choice made
     /// there comes first (`PrivateSession`).
@@ -85,13 +91,13 @@ enum CookieBanners {
             return
         }
         offSites.set(!on, for: url)
-        UserDefaults.standard.set(try? JSONEncoder().encode(offSites), forKey: offSitesKey)
+        ProfileStorage.current.defaults.set(try? JSONEncoder().encode(offSites), forKey: offSitesKey)
     }
 
     /// Clear History: the list names sites the user visited.
     static func clearOffSites() {
         offSites = CookieBannerOffSites()
-        UserDefaults.standard.removeObject(forKey: offSitesKey)
+        ProfileStorage.current.defaults.removeObject(forKey: offSitesKey)
     }
 
     // MARK: Messages

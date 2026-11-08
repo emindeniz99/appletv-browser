@@ -279,6 +279,12 @@ final class NativeVideoPlayer: NSObject {
         finish()
     }
 
+    /// A profile switch: the session ends wherever the player is, Picture in Picture included,
+    /// and reports where it stopped, as a close does.
+    func end() {
+        finish()
+    }
+
     /// Closes the session: stops playback and reports where it stopped. Safe to call twice.
     private func finish() {
         guard !hasFinished else { return }

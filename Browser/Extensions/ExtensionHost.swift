@@ -310,6 +310,11 @@ enum ExtensionHost {
         return background
     }
 
+    /// Leaving a profile: its extensions' background pages stop.
+    static func stopAllBackgrounds() {
+        for id in Array(backgrounds.keys) { stopBackground(id) }
+    }
+
     static func stopBackground(_ id: String) {
         backgrounds.removeValue(forKey: id)?.stop()
         closePorts(id) { $0 == .background }

@@ -1,0 +1,393 @@
+//
+//  Profiles.swift
+//  BrowserCore
+//
+//  Browser profiles (docs/design/profiles.md): one person's sign-ins, site storage, history,
+//  bookmarks, settings, per-site choices, tabs, userscripts and extensions, kept apart from
+//  everyone else's. The default profile is the data the app kept before profiles, in the same
+//  places; every other profile has an 8-hex-digit id and its own suite, store file, WebKit
+//  folders, cookie file and Keychain items, all named here (`ProfilePaths`). The list of
+//  profiles, which one opens at launch and when one locks again are decided here too, so the
+//  app only applies them.
+//
+
+import Foundation
+
+/// A profile's picture: one of `symbols` on one of `colors`, never colour alone.
+public struct ProfileAvatar: Codable, Sendable, Equatable, Hashable {
+    /// SF Symbols names, all on tvOS 26.
+    public static let symbols = [
+        "person.fill", "star.fill", "heart.fill", "leaf.fill", "flame.fill", "bolt.fill",
+        "moon.fill", "sun.max.fill", "pawprint.fill", "gamecontroller.fill", "music.note", "book.fill",
+    ]
+    /// `#rrggbb`, each at least 4.5:1 against the white symbol (a test holds them to it).
+    public static let colors = [
+        "#1F5FBF", "#B3261E", "#1B7A3A", "#7E3BB0", "#A04F00", "#00707A", "#A3195B", "#4A4F57",
+    ]
+
+    public var symbol: Int
+    public var color: Int
+
+    public init(symbol: Int, color: Int) {
+        self.symbol = min(max(symbol, 0), Self.symbols.count - 1)
+        self.color = min(max(color, 0), Self.colors.count - 1)
+    }
+
+    public var symbolName: String { Self.symbols[symbol] }
+    public var colorHex: String { Self.colors[color] }
+
+    /// The picture a new profile gets: the first colour no profile has yet.
+    public static func next(after used: [ProfileAvatar]) -> ProfileAvatar {
+        let colours = Set(used.map(\.color))
+        let colour = colors.indices.first { !colours.contains($0) } ?? used.count % colors.count
+        return ProfileAvatar(symbol: used.count % symbols.count, color: colour)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case symbol = "s"
+        case color = "c"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            symbol: try container.decode(Int.self, forKey: .symbol),
+            color: try container.decode(Int.self, forKey: .color))
+    }
+}
+
+public struct Profile: Codable, Sendable, Equatable, Identifiable {
+    /// The default profile's id; it never comes from `ProfileList.newID`.
+    public static let defaultID = "default"
+    /// Guest's id: a session of private tabs, never in the list and never stored as the last one.
+    public static let guestID = "guest"
+
+    public var id: String
+    public var name: String
+    public var avatar: ProfileAvatar
+    /// Whether a PIN locks it. The PIN's verifier is in the Keychain; this only says one exists.
+    public var hasPIN: Bool
+
+    public init(id: String, name: String, avatar: ProfileAvatar, hasPIN: Bool = false) {
+        self.id = id
+        self.name = name
+        self.avatar = avatar
+        self.hasPIN = hasPIN
+    }
+
+    public var isDefault: Bool { id == Self.defaultID }
+
+    private enum CodingKeys: String, CodingKey {
+        case id = "i"
+        case name = "n"
+        case avatar = "a"
+        case hasPIN = "p"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        avatar = try container.decode(ProfileAvatar.self, forKey: .avatar)
+        hasPIN = try container.decodeIfPresent(Bool.self, forKey: .hasPIN) ?? false
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(name, forKey: .name)
+        try container.encode(avatar, forKey: .avatar)
+        if hasPIN { try container.encode(true, forKey: .hasPIN) }
+    }
+}
+
+/// The profiles, the default one first, then the others in the order they were added. Kept in
+/// the standard suite as `profiles.list`, about 80 bytes a profile.
+public struct ProfileList: Sendable, Equatable {
+    /// Profiles besides the default one (Guest is not counted).
+    public static let maxOthers = 4
+    public static let maxNameLength = 20
+
+    public private(set) var profiles: [Profile]
+
+    /// A list with the default profile only, named `defaultName` ("Me" until renamed).
+    public init(defaultName: String) {
+        profiles = [Profile(id: Profile.defaultID, name: defaultName, avatar: ProfileAvatar(symbol: 0, color: 0))]
+    }
+
+    /// The stored list; a missing or damaged one is the default profile alone. Ids that are not
+    /// valid and duplicates are dropped, and the default profile always comes first.
+    public static func decoded(_ data: Data?, defaultName: String) -> ProfileList {
+        var list = ProfileList(defaultName: defaultName)
+        guard let data, let stored = try? JSONDecoder().decode([Profile].self, from: data) else { return list }
+        var seen: Set<String> = []
+        var others: [Profile] = []
+        for profile in stored where seen.insert(profile.id).inserted {
+            if profile.isDefault {
+                list.profiles[0] = profile
+            } else if ProfileList.isValidID(profile.id) && others.count < maxOthers {
+                others.append(profile)
+            }
+        }
+        list.profiles += others
+        return list
+    }
+
+    public func encoded() -> Data { (try? JSONEncoder().encode(profiles)) ?? Data() }
+
+    public var defaultProfile: Profile { profiles[0] }
+    public var others: [Profile] { Array(profiles.dropFirst()) }
+    public var canAdd: Bool { others.count < Self.maxOthers }
+
+    public func profile(_ id: String?) -> Profile? { profiles.first { $0.id == id } }
+
+    /// Its place in the list, 1 for the default profile: what the diagnostics log names instead
+    /// of the name. Guest is 0.
+    public func number(of id: String) -> Int? {
+        if id == Profile.guestID { return 0 }
+        return profiles.firstIndex { $0.id == id }.map { $0 + 1 }
+    }
+
+    // MARK: Ids
+
+    /// 8 lowercase hex digits. Never "default" or "guest", and never one of the names the
+    /// feasibility probe left on the TV (`ProfilePaths.probeFolders`), which are not hex.
+    public static func isValidID(_ id: String) -> Bool {
+        id.count == 8 && id.allSatisfy { ("0"..."9").contains($0) || ("a"..."f").contains($0) }
+    }
+
+    /// A random id no profile has, nor one waiting to be deleted.
+    public func newID<G: RandomNumberGenerator>(avoiding pending: [String] = [], using generator: inout G) -> String {
+        while true {
+            let id = String(format: "%08x", UInt32.random(in: 0...UInt32.max, using: &generator))
+            if profile(id) == nil && !pending.contains(id) { return id }
+        }
+    }
+
+    // MARK: Names
+
+    public enum NameProblem: Error, Equatable, Sendable {
+        case empty
+        /// Another profile has it, ignoring case.
+        case taken
+    }
+
+    /// The name as it is kept: trimmed and at most 20 characters.
+    public static func cleaned(_ name: String) -> String {
+        String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxNameLength))
+    }
+
+    /// What is wrong with `name` for the profile `id` (nil for a new one), or nil when it is fine.
+    public func problem(with name: String, for id: String? = nil) -> NameProblem? {
+        let cleaned = Self.cleaned(name)
+        if cleaned.isEmpty { return .empty }
+        let taken = profiles.contains {
+            $0.id != id && $0.name.compare(cleaned, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+        }
+        return taken ? .taken : nil
+    }
+
+    // MARK: Changes
+
+    public enum AddProblem: Error, Equatable, Sendable {
+        case limit
+        case name(NameProblem)
+    }
+
+    /// Adds a profile at the end, with the first picture colour not in use.
+    public mutating func add(name: String, id: String, avatar: ProfileAvatar? = nil) -> Result<Profile, AddProblem> {
+        guard canAdd else { return .failure(.limit) }
+        if let problem = problem(with: name) { return .failure(.name(problem)) }
+        guard Self.isValidID(id), profile(id) == nil else { return .failure(.limit) }
+        let profile = Profile(
+            id: id, name: Self.cleaned(name), avatar: avatar ?? ProfileAvatar.next(after: profiles.map(\.avatar)))
+        profiles.append(profile)
+        return .success(profile)
+    }
+
+    @discardableResult
+    public mutating func rename(_ id: String, to name: String) -> NameProblem? {
+        guard let index = profiles.firstIndex(where: { $0.id == id }) else { return nil }
+        if let problem = problem(with: name, for: id) { return problem }
+        profiles[index].name = Self.cleaned(name)
+        return nil
+    }
+
+    public mutating func setAvatar(_ avatar: ProfileAvatar, for id: String) {
+        guard let index = profiles.firstIndex(where: { $0.id == id }) else { return }
+        profiles[index].avatar = avatar
+    }
+
+    public mutating func setHasPIN(_ hasPIN: Bool, for id: String) {
+        guard let index = profiles.firstIndex(where: { $0.id == id }) else { return }
+        profiles[index].hasPIN = hasPIN
+    }
+
+    /// Takes a profile out of the list. The default profile cannot go (Reset Everything covers it).
+    @discardableResult
+    public mutating func remove(_ id: String) -> Bool {
+        guard id != Profile.defaultID, let index = profiles.firstIndex(where: { $0.id == id }) else { return false }
+        profiles.remove(at: index)
+        return true
+    }
+}
+
+/// Where a profile's data lives. The default profile keeps the places the app used before
+/// profiles, so nothing moves; another profile's are named after its id. Paths are relative:
+/// `caches…` to `Library/Caches`, `library…` to `Library`.
+public struct ProfilePaths: Sendable, Equatable {
+    public let id: String
+
+    public init(id: String) { self.id = id }
+
+    public var isDefault: Bool { id == Profile.defaultID }
+
+    /// The UserDefaults suite; nil means the standard one.
+    public func suiteName(bundleID: String) -> String? { isDefault ? nil : "\(bundleID).p.\(id)" }
+
+    /// The SwiftData store file (history, the tab session, video positions, script storage).
+    public var cachesStoreFile: String { isDefault ? "Store/wb.store" : "Store/\(id).store" }
+
+    /// The store's own files, which a deletion removes with it.
+    public var cachesStoreFiles: [String] { ["", "-wal", "-shm"].map { cachesStoreFile + $0 } }
+
+    /// localStorage, IndexedDB and service workers (`WebsiteData` in the app).
+    public var cachesSiteData: String { isDefault ? "WebKit/WebsiteData" : "WebKit/Profiles/\(id)/WebsiteData" }
+
+    /// WebKit's HTTP cache and Cache API for the store. The default profile's sit directly in
+    /// `WebKit`, which also holds every other profile's folder, so only these two are its own.
+    public var cachesNetworkCache: String { cachesWebKit + "/NetworkCache" }
+    public var cachesCacheStorage: String { cachesWebKit + "/CacheStorage" }
+    private var cachesWebKit: String { isDefault ? "WebKit" : "WebKit/Profiles/\(id)" }
+
+    /// The store's own cookie file. Nil for the default profile, which keeps WebKit's default
+    /// cookie storage. Without one, a configured store shares the default cookies (measured,
+    /// research note), so a profile store is never made without it. In `Library/Cookies`, next
+    /// to WebKit's own file and outside what a purge of Caches takes; it worked on the TV.
+    public var libraryCookieFile: String? { isDefault ? nil : "Cookies/\(id).binarycookies" }
+
+    /// Installed userscripts' and extensions' code.
+    public var cachesUserscripts: String { isDefault ? "AddOns/Userscripts" : "AddOns/Profiles/\(id)/Userscripts" }
+    public var cachesExtensions: String { isDefault ? "AddOns/Extensions" : "AddOns/Profiles/\(id)/Extensions" }
+
+    /// The extensions' compiled network rules: a store per profile, so one profile's clean-up of
+    /// unused lists never takes another's.
+    public var cachesExtensionRuleLists: String {
+        isDefault ? "ExtensionRuleLists" : "ExtensionRuleLists-Profiles/\(id)"
+    }
+
+    /// The Keychain service of the cookie copy (`CookieVault`).
+    public func cookieBackupService(bundleID: String) -> String {
+        isDefault ? "\(bundleID).cookie-backup" : "\(bundleID).cookie-backup.\(id)"
+    }
+
+    /// The Keychain service of every profile's PIN verifier; the account is the profile's id.
+    public static func pinService(bundleID: String) -> String { "\(bundleID).profile-pin" }
+
+    /// What deleting the profile removes from Caches, after its store is closed. Never anything
+    /// for the default profile.
+    public var cachesDeletion: [String] {
+        guard !isDefault else { return [] }
+        return ["WebKit/Profiles/\(id)", "AddOns/Profiles/\(id)", cachesExtensionRuleLists] + cachesStoreFiles
+    }
+
+    /// What it removes from Library: the cookie file.
+    public var libraryDeletion: [String] { libraryCookieFile.map { [$0] } ?? [] }
+
+    /// Left on the owner's TV by the feasibility probe (research note), removed once at startup
+    /// before any store is made: folders under Caches, the cookie file under Library, and the
+    /// identifier store's UUID.
+    public static let probeCachesFolders = ["WebKit/Profiles/cfgA", "WebKit/Profiles/cfgB", "WebKit/Profiles/libC"]
+    public static let probeLibraryFiles = ["Cookies/probe-libC.binarycookies"]
+    public static let probeIdentifierStore = "6F1D2C3B-4A59-4E6F-8A7B-9C0D1E2F3A4B"
+}
+
+/// Settings > Profiles > Lock After: how long the app may be away before a profile with a PIN
+/// asks for it again.
+public enum LockAfter: Int, CaseIterable, Sendable {
+    case never = 0
+    case fiveMinutes = 300
+    case thirtyMinutes = 1800
+    case fourHours = 14400
+
+    /// The owner's choice, 2026-11-08.
+    public static let `default` = LockAfter.thirtyMinutes
+
+    public var seconds: TimeInterval? { self == .never ? nil : TimeInterval(rawValue) }
+}
+
+/// What the app opens at launch: a profile, or the picker with a card focused.
+public enum ProfileLaunch: Equatable, Sendable {
+    case open(String)
+    case picker(focus: String)
+
+    /// `forced` is `-WBProfile <id>` (tests); `last` the profile used last.
+    public static func choice(list: ProfileList, last: String?, askAtLaunch: Bool, forced: String? = nil)
+        -> ProfileLaunch
+    {
+        if let forced, forced == Profile.guestID || list.profile(forced) != nil { return .open(forced) }
+        let profile = list.profile(last) ?? list.defaultProfile
+        if askAtLaunch && !list.others.isEmpty { return .picker(focus: profile.id) }
+        // A PIN always asks, whatever Ask at Launch says.
+        if profile.hasPIN { return .picker(focus: profile.id) }
+        return .open(profile.id)
+    }
+}
+
+/// Whether coming back to the front locks the profile again (the picker over its pages).
+public enum ProfileLock {
+    /// How much longer the wall clock ran than the system's uptime while the app was away for the
+    /// TV to count as having slept: uptime stops while the device sleeps.
+    public static let sleepGap: TimeInterval = 60
+
+    /// `awayWall` is the wall-clock time the app was in the background, `awayUptime` the
+    /// system uptime that passed meanwhile.
+    public static func locksOnReturn(
+        hasPIN: Bool, lockAfter: LockAfter, askAtLaunch: Bool, awayWall: TimeInterval, awayUptime: TimeInterval
+    ) -> Bool {
+        guard hasPIN else { return false }
+        if let limit = lockAfter.seconds, awayWall >= limit { return true }
+        // Ask at Launch comes back after the TV slept, but only for a profile with a PIN
+        // (owner, 2026-11-08).
+        return askAtLaunch && awayWall - awayUptime >= sleepGap
+    }
+}
+
+/// The order deleting a profile must keep. Deleting a store's folders while WebKit still has the
+/// store open crashed the app on the TV (WebKit's WebsiteDataStoreIO thread, research note), so
+/// its web views close first, WebKit removes the data, the store is released, and only a store
+/// that is really gone has its folders deleted; otherwise they wait for the next launch.
+@MainActor
+public protocol ProfileRemovalHost: AnyObject {
+    /// Closes every web view that uses the profile's store.
+    func closeWebViews(of id: String)
+    /// Removes every kind of website data through WebKit and drops the app's reference to the
+    /// store. Returns true when no reference to the store is left.
+    func removeWebsiteDataAndReleaseStore(of id: String) async -> Bool
+    /// Deletes the folders and files (`ProfilePaths`), the suite and the Keychain items.
+    func deleteFiles(of id: String)
+    /// Puts the id on `profiles.pendingDelete`, for the next launch, before any store is made.
+    func deleteAtNextLaunch(_ id: String)
+}
+
+public enum ProfileRemoval {
+    public enum Outcome: Equatable, Sendable {
+        case deleted
+        /// The store was still referenced; the files go at the next launch.
+        case deferred
+        /// The default profile, Guest, or the active profile (switch away first).
+        case refused
+    }
+
+    @MainActor
+    public static func run(_ id: String, active: String, host: any ProfileRemovalHost) async -> Outcome {
+        guard ProfileList.isValidID(id), id != active else { return .refused }
+        host.closeWebViews(of: id)
+        guard await host.removeWebsiteDataAndReleaseStore(of: id) else {
+            host.deleteAtNextLaunch(id)
+            return .deferred
+        }
+        host.deleteFiles(of: id)
+        return .deleted
+    }
+}

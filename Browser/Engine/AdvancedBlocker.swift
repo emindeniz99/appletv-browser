@@ -51,16 +51,21 @@ enum AdvancedBlocker {
 
     private static let disabledKey = "blocking.disabledAdvancedRules"
 
-    /// For normal tabs, kept in UserDefaults within `DefaultsBudget.disabledAdvancedRules`.
-    private static var disabled: DisabledAdvancedRules = {
-        guard let data = UserDefaults.standard.data(forKey: disabledKey),
+    /// For normal tabs, kept in the profile's UserDefaults within
+    /// `DefaultsBudget.disabledAdvancedRules`.
+    private static var disabled = storedDisabled() {
+        didSet { ProfileStorage.current.defaults.set(try? JSONEncoder().encode(disabled), forKey: disabledKey) }
+    }
+
+    private static func storedDisabled() -> DisabledAdvancedRules {
+        guard let data = ProfileStorage.current.defaults.data(forKey: disabledKey),
             let stored = try? JSONDecoder().decode(DisabledAdvancedRules.self, from: data)
         else { return DisabledAdvancedRules() }
         return stored
-    }()
-    {
-        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(disabled), forKey: disabledKey) }
     }
+
+    /// Another profile is active: its own list.
+    static func reloadForProfile() { disabled = storedDisabled() }
 
     /// For private tabs, in memory; `PrivateSession.end` empties it.
     static var privateDisabled = DisabledAdvancedRules()

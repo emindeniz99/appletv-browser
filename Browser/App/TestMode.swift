@@ -15,6 +15,11 @@ enum TestMode {
     /// leave no history, tabs or stored values behind.
     static let privateTabs = UserDefaults.standard.bool(forKey: "WBTestPrivate")
 
+    /// `-WBProfile <id>`: opens that profile at launch without the picker (and without its PIN),
+    /// made with a test name when no profile has the id; `default` is the default profile and
+    /// `guest` Guest. For tests that keep two profiles' data apart (docs/testing.md).
+    static let profile = UserDefaults.standard.string(forKey: "WBProfile")
+
     /// `-WBLocalOnly YES`: pages, frames and userscript requests reach only this machine
     /// (loopback addresses and `localhost`). The monkey test passes it so random presses never
     /// open a real site (docs/testing.md#monkey-test).

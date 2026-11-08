@@ -109,6 +109,7 @@ def index(handler, query):
             ("/late-button", "A button that appears under the resting pointer 3 s after the load (hover refresh)"),
             ("/frames", "A field and a button in a same-origin frame, and a button in a shadow root"),
             ("/storage", "localStorage and IndexedDB: written on the first visit, read back on later ones"),
+            ("/profile-data", "A cookie, localStorage and IndexedDB named after a profile (?set=name), read back (profiles)"),
             ("/cookie-banner", "A cookie consent pop-up with Accept all and Reject all (Answer Cookie Banners)"),
             ("/tracking-links", "Links with tracking parameters, and one through Google's /url redirect"),
             ("/userscripts", "Userscripts: a sample to install, what it may reach, and its stored count"),
@@ -1054,6 +1055,45 @@ def storage(handler, query):
         " else { openDB(); }"
         "</script>"
         "<p>Visit, kill and relaunch the app, visit again: both lines should show the first visit's time.</p>",
+    )
+
+
+# What /profile-data last read, for a UI test to fetch from /profile-data/last (profiles).
+PROFILE_DATA = {}
+
+
+@route("/profile-data")
+def profile_data(handler, query):
+    # Profiles keep site data apart: ?set=<name> writes a persistent cookie, localStorage and an
+    # IndexedDB record with that name; a visit without it only reads. Each visit reports what it
+    # found (the cookie as the server got it too) to /profile-data/report, and /profile-data/last
+    # answers with the latest report as JSON.
+    name = re.sub(r"[^A-Za-z0-9]", "", query.get("set", [""])[0])[:20]
+    return page(
+        "Profile data",
+        "<p id=out>Reading...</p>"
+        "<script>"
+        "var out = document.getElementById('out'), name = '" + name + "';"
+        "if (name) { document.cookie = 'wbprofile=' + name + '; max-age=2592000; path=/';"
+        "  localStorage.setItem('wb-profile', name); }"
+        "function done(idb) {"
+        "  var ls = localStorage.getItem('wb-profile') || '';"
+        "  var cookie = (document.cookie.match(/wbprofile=([^;]*)/) || [])[1] || '';"
+        "  out.textContent = 'cookie: ' + (cookie || 'none') + ' | localStorage: ' + (ls || 'none') +"
+        "    ' | IndexedDB: ' + (idb || 'none');"
+        "  fetch('/profile-data/report?ls=' + encodeURIComponent(ls) + '&idb=' + encodeURIComponent(idb || '') +"
+        "    '&js=' + encodeURIComponent(cookie));"
+        "}"
+        "var request = indexedDB.open('wb-profile', 1);"
+        "request.onupgradeneeded = function() { request.result.createObjectStore('kv'); };"
+        "request.onerror = function() { done('error'); };"
+        "request.onsuccess = function() {"
+        "  var tx = request.result.transaction('kv', 'readwrite'), kv = tx.objectStore('kv');"
+        "  if (name) { kv.put(name, 'who'); }"
+        "  var get = kv.get('who');"
+        "  get.onsuccess = function() { var found = get.result || ''; tx.oncomplete = function() { done(found); }; };"
+        "};"
+        "</script>",
     )
 
 
@@ -2006,6 +2046,22 @@ class Handler(BaseHTTPRequestHandler):
             return self.sign_in(parse_qs(url.query).get("user", [""])[0])
         if url.path == "/beacon":
             return self.send(204, "")
+        if url.path == "/profile-data/report":
+            query = parse_qs(url.query)
+            jar = cookies.SimpleCookie(self.headers.get("Cookie") or "")
+            PROFILE_DATA.clear()
+            PROFILE_DATA.update(
+                {
+                    "cookie": jar["wbprofile"].value if "wbprofile" in jar else "",
+                    "js": query.get("js", [""])[0],
+                    "ls": query.get("ls", [""])[0],
+                    "idb": query.get("idb", [""])[0],
+                    "at": time.time(),
+                }
+            )
+            return self.send(204, "")
+        if url.path == "/profile-data/last":
+            return self.send(200, json.dumps(PROFILE_DATA), "application/json")
         if url.path == "/broken.mp4":
             # Says it is an MP4 but holds no video, so AVPlayer fails to open it.
             return self.send(200, b"not a video " * 4096, "video/mp4")

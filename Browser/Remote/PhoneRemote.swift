@@ -82,8 +82,11 @@ final class PhoneRemote {
         return AppInfo.remoteLoaderURL.flatMap { LoaderOrigin.of($0) == nil ? nil : $0 }
     }()
 
-    @ObservationIgnored private let settings = BrowserSettings.shared
+    /// The active profile's (a switch replaces them); the remote's own switch and network are
+    /// device-wide in it.
+    private var settings: BrowserSettings { .shared }
     @ObservationIgnored private weak var browser: BrowserViewController?
+    @ObservationIgnored private var isAttached = false
     @ObservationIgnored private var server: RemoteServer?
     /// The code's secret: it enrols one phone, then the TV makes a new one. Never stored.
     @ObservationIgnored private var code: RemotePairing
@@ -127,7 +130,7 @@ final class PhoneRemote {
             code = RemotePairing.generate()
             PairingKeychain.deleteStoredCode()
             credentials = PairingKeychain.loadPhones()
-            phoneList = PairedPhoneList.decoded(UserDefaults.standard.data(forKey: Self.listKey))
+            phoneList = PairedPhoneList.decoded(ProfileStorage.device.data(forKey: Self.listKey))
                 .matching(Set(credentials.keys), now: Date())
         }
         agentAccess = testPairing != nil && Self.isAgentAccessRequested
@@ -165,7 +168,14 @@ final class PhoneRemote {
 
     /// Called once by the browser; from then on the server follows the setting and the app's state.
     func attach(to browser: BrowserViewController) {
+        // A profile switch attaches the new browser; the observers are added once.
+        let isFirst = self.browser == nil && !isAttached
         self.browser = browser
+        isAttached = true
+        guard isFirst else {
+            update()
+            return
+        }
         let center = NotificationCenter.default
         center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) {
             [weak self] _ in MainActor.assumeIsolated { self?.setInFront(false) }
@@ -264,7 +274,7 @@ final class PhoneRemote {
 
     private func saveList() {
         guard testPairing == nil else { return }
-        UserDefaults.standard.set(phoneList.encoded(), forKey: Self.listKey)
+        ProfileStorage.device.set(phoneList.encoded(), forKey: Self.listKey)
     }
 
     /// Shows the Phone Remote panel: the switch, and the code while the server runs.

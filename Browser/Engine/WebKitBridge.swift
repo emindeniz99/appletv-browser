@@ -58,6 +58,12 @@ enum WebKitRuntime {
             className: "WKWebsiteDataStore", proto: WebKitWebsiteDataStoreWithConfiguration.self, isRequired: false,
             feature: "site storage that survives a relaunch (localStorage, IndexedDB)"),
         .init(
+            className: "_WKWebsiteDataStoreConfiguration", proto: WebKitCookieStorageFile.self, isRequired: false,
+            feature: "profiles other than the default one (each keeps its cookies in a file of its own)"),
+        .init(
+            className: "WKWebsiteDataStore", proto: WebKitIdentifierDataStores.self, isRequired: false,
+            feature: "removing the data store the profiles probe left"),
+        .init(
             className: "WKHTTPCookieStore", proto: WebKitHTTPCookieStore.self, isRequired: false,
             feature: "the cookie backup and the video player's cookies"),
         .init(
@@ -327,6 +333,18 @@ enum WebKitRuntime {
     /// Whether a web view can lay its page out for a narrower viewport and draw it scaled up
     /// (`_setViewScale:`), the page zoom that reflows (`ZoomStyle.reflow`).
     static var hasViewScale: Bool { passes("WKWebView", WebKitWebViewViewScale.self) }
+
+    /// Whether a configured store can have a cookie file of its own: without it a profile store
+    /// would share the default profile's cookies (docs/research/2026-11-08-profiles-feasibility.md),
+    /// so profiles other than the default one are made only with it.
+    static var canMakeProfileStores: Bool {
+        websiteDataStoreConfiguration != nil && passes("_WKWebsiteDataStoreConfiguration", WebKitCookieStorageFile.self)
+    }
+
+    /// `WKWebsiteDataStore`'s identifier stores (iOS 17 API), only to remove the probe's one.
+    static var identifierDataStores: WebKitIdentifierDataStores.Type? {
+        webKitClass("WKWebsiteDataStore", adopting: WebKitIdentifierDataStores.self) as? WebKitIdentifierDataStores.Type
+    }
 
     /// Whether a data store can list its records and remove some of them (Clear Site Data).
     static var canClearSiteData: Bool {
@@ -667,6 +685,20 @@ enum WebKitRuntime {
 }
 
 /// `-[WKWebsiteDataStore _initWithConfiguration:]`, private WebKit API (WKWebsiteDataStorePrivate.h).
+/// `_WKWebsiteDataStoreConfiguration`'s cookie file (private, `_setCookieStorageFile:`): the store
+/// keeps its cookies there instead of in the app's default cookie storage.
+@objc protocol WebKitCookieStorageFile: NSObjectProtocol {
+    @objc(_setCookieStorageFile:) func setCookieStorageFile(_ url: URL?)
+}
+
+/// `WKWebsiteDataStore`'s stores by identifier (public since iOS 17). They live under
+/// `Library/WebKit`, which WebKit cannot write on the TV, so the app makes none; the profiles
+/// probe made one, which a launch removes.
+@objc protocol WebKitIdentifierDataStores: NSObjectProtocol {
+    @objc(removeDataStoreForIdentifier:completionHandler:) static func removeDataStore(
+        forIdentifier identifier: UUID, completionHandler: @escaping @Sendable ((any Error)?) -> Void)
+}
+
 @objc protocol WebKitWebsiteDataStoreWithConfiguration: NSObjectProtocol {
     @objc(_initWithConfiguration:) init(configuration: WebKitWebsiteDataStoreConfiguration)
 }

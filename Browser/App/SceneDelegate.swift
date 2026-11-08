@@ -16,23 +16,40 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     ) {
         guard let windowScene = scene as? UIWindowScene else { return }
         let window = UIWindow(windowScene: windowScene)
-        window.rootViewController = BrowserViewController()
-        window.makeKeyAndVisible()
         self.window = window
-        open(connectionOptions.urlContexts)
-        if let browser { SiriRouter.browserDidLoad(browser) }
+        // A link that came with the launch waits for the profile (`ProfileSwitch.pendingTarget`).
+        if let url = connectionOptions.urlContexts.first?.url {
+            ProfileSwitch.pendingTarget = ShelfLink.target(of: url)
+        }
+        switch Profiles.shared.launchChoice() {
+        case .open(let id):
+            ProfileContext.activate(id)
+            let browser = BrowserViewController()
+            window.rootViewController = browser
+            SiriRouter.browserDidLoad(browser)
+            if let target = ProfileSwitch.pendingTarget {
+                ProfileSwitch.pendingTarget = nil
+                browser.open(target)
+            }
+        case .picker(let focus):
+            window.rootViewController = ProfilePickerHost.atLaunch(focus: focus)
+        }
+        window.makeKeyAndVisible()
         // Siri's list of favourite names, after an install or update that changed none of them.
         BrowserShortcuts.updateAppShortcutParameters()
         // `-WBOpenURL <address>` opens a page at launch, for UI tests: XCUITest on tvOS has no
         // way to open a URL in the app.
         if let address = UserDefaults.standard.string(forKey: "WBOpenURL"), let url = URL(string: address) {
-            browser?.open(url)
+            if let browser { browser.open(url) } else { ProfileSwitch.pendingTarget = url }
         }
         // Userscripts' update check, once a day, a little after launch so it does not compete
         // with the first page.
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(20))
-            guard let count = await UserscriptLibrary.shared.checkForUpdatesIfDue(), count > 0 else { return }
+            // Only once a profile is open: the picker may still be up.
+            guard self?.browser != nil, !ProfileContext.current.isGuest,
+                let count = await UserscriptLibrary.shared.checkForUpdatesIfDue(), count > 0
+            else { return }
             self?.browser?.toast.show(String(localized: "Userscript updates: \(count). See Settings > Userscripts."))
         }
     }
@@ -64,11 +81,15 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         Diagnostics.runLeftFront()
     }
 
+    /// Opens in the active profile; with the picker up (at launch, or locked), it waits for the
+    /// profile chosen next, and never opens a profile with a PIN without it.
     private func open(_ contexts: Set<UIOpenURLContext>) {
-        guard let url = contexts.first?.url,
-            let target = ShelfLink.target(of: url),
-            let browser = window?.rootViewController as? BrowserViewController
-        else { return }
+        guard let url = contexts.first?.url, let target = ShelfLink.target(of: url) else { return }
+        guard let browser = window?.rootViewController as? BrowserViewController, !ProfileLockState.isLocked
+        else {
+            ProfileSwitch.pendingTarget = target
+            return
+        }
         browser.open(target)
     }
 }

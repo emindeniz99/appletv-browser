@@ -47,13 +47,19 @@ enum TrackingParameterRemoval {
 
     private static let keptSitesKey = "trackingParameters.keptSites"
 
-    /// The sites whose addresses keep their parameters, kept in UserDefaults within their share.
-    private(set) static var keptSites: TrackingParameterSites = {
-        guard let data = UserDefaults.standard.data(forKey: keptSitesKey),
+    /// The sites whose addresses keep their parameters, kept in the profile's UserDefaults within
+    /// their share.
+    private(set) static var keptSites = storedKeptSites()
+
+    private static func storedKeptSites() -> TrackingParameterSites {
+        guard let data = ProfileStorage.current.defaults.data(forKey: keptSitesKey),
             let sites = try? JSONDecoder().decode(TrackingParameterSites.self, from: data)
         else { return TrackingParameterSites() }
         return sites
-    }()
+    }
+
+    /// Another profile is active: its own list.
+    static func reloadForProfile() { keptSites = storedKeptSites() }
 
     /// A normal tab's choice is written to UserDefaults; a private tab's stays in memory.
     static func setRemoving(_ on: Bool, for url: URL?, isPrivate: Bool) {
@@ -62,12 +68,12 @@ enum TrackingParameterRemoval {
             return
         }
         keptSites.set(!on, for: url)
-        UserDefaults.standard.set(try? JSONEncoder().encode(keptSites), forKey: keptSitesKey)
+        ProfileStorage.current.defaults.set(try? JSONEncoder().encode(keptSites), forKey: keptSitesKey)
     }
 
     /// Clear History: the list names sites the user visited.
     static func clearKeptSites() {
         keptSites = TrackingParameterSites()
-        UserDefaults.standard.removeObject(forKey: keptSitesKey)
+        ProfileStorage.current.defaults.removeObject(forKey: keptSitesKey)
     }
 }
