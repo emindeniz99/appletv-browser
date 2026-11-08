@@ -58,6 +58,10 @@ run = "bun scripts/remote/wb.mts"
 description = "The phone remote's end-to-end checks against the running app"
 run = "bun scripts/remote/e2e.mts"
 
+[tasks.e2e-secure]
+description = "The loader in a WKWebView against the app in a simulator: WebTransport, wrong hash, origin and secret, and the WebSocket"
+run = "bun scripts/remote/e2e-secure.mts"
+
 [tasks.monkey]
 description = "The monkey test in a simulator (docs/testing.md, Monkey test)"
 run = "bun scripts/monkey/run.mts"
