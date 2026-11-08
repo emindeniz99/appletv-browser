@@ -722,6 +722,7 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBPhoneRemoteTransferSeconds <n>` | with that secret: how long a transfer secret for Add to Home Screen lasts (ten minutes otherwise) |
 | `-WBPhoneRemoteAutoApprove allow,deny,…` | with that secret: answers each "Allow a new phone?" five seconds after it opens, in order (the checks have no Siri Remote) |
 | `-WBPhoneRemoteAutoShare once,day,reject,remove` | with that secret: answers each "Open a link from…?" five seconds after it opens, in order |
+| `-WBOpenOnTVShortcutURL <https address>` | replaces the build's Open on TV Shortcut link (`OPEN_ON_TV_SHORTCUT_URL`) for that launch |
 | `-WBTestTimeScale <factor>` | with that secret, a factor in (0, 1]: the remote's and the profiles' waits at that fraction of their length (the code's rotation and graces, a shared link's question and queue, the typed code's approval, the PIN pad's waits, Lock After, the auto-answers; `TestTimeScale` in BrowserCore) |
 | `-WBPhoneRemoteCode <secret>` | with that secret: the first code's secret for this launch (random otherwise); it enrols one phone, listed until the launch ends, and is then replaced like any code |
 | `-WBAgentAccess YES` | with that secret: agent access (`ui`, `press`, `key`) for the test phone, which reads every label on screen, private tabs included ([`remote.md`](remote.md#threat-model)) |
@@ -1583,7 +1584,15 @@ TV sees no request; a copy on another origin and a wrong secret are
 refused, which the app's diagnostics log must say (the loader forgets a
 pairing the TV answered with 4401, and says a code it never paired with
 is no longer valid); a second page with the used code is told it was
-already used (4410); the Phone Remote screen shows a new code, which the
+already used (4410); Open on TV on the paired public copy (a key from
+`tvRemote.shortcut.add()`, then `location.hash` set as Safari sets it
+when the Shortcut runs): the link opens in a new tab and the fragment is
+gone, and, in the full tier, a link without the key, with another key,
+with an old time or not an address sends nothing, The Tab on Screen loads
+it in the tab on screen, Forget Shortcut Keys refuses the old key, and a
+link shared while the phone is locked to a profile's PIN waits on the
+lock screen and opens once after the PIN is typed;
+the Phone Remote screen shows a new code, which the
 script reads off a simulator screenshot (agent access opens the screen,
 `scripts/remote/qr-read.swift` decodes the QR code); the TV's own copy
 enrols over the WebSocket with that code, runs the same panel and says it

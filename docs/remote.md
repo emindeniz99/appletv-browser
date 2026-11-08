@@ -778,8 +778,11 @@ server per session):
 
 Open on TV ([`design/open-on-tv.md`](design/open-on-tv.md)): an iOS
 Shortcut hands the remote's page a link, and the page sends it as `open`
-with `share: true`. The TV's part is built; the loader's and the panel's
-are not yet.
+with `share: true`. The loader checks the link's key and time, keeps it
+while the phone pairs or types a profile's PIN, and sends it once; the
+panel shows how it went and offers This phone > Add Open on TV Shortcut.
+The bundle carries the Shortcut's iCloud link (`shortcut`) when the build
+names one (`OPEN_ON_TV_SHORTCUT_URL`).
 
 - The TV opens only an `http` or `https` address with a host, at most
   2,048 characters, with no spaces (`SharedLink`); anything else gets
