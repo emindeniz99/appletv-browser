@@ -94,7 +94,7 @@ else
     # A sleeping TV refuses to start an app ("System is asleep - foreground app launch
     # forbidden"); the build is installed all the same and starts when someone opens it.
     if ! launch=$(xcrun devicectl device process launch --device "$udid" --terminate-existing "$bundle" 2>&1); then
-        if grep -q 'System is asleep' <<<"$launch"; then
+        if printf '%s\n' "$launch" | grep -q 'System is asleep'; then
             echo "installed: $commit ($branch); the TV is asleep, so the app was not started"
             exit 0
         fi
