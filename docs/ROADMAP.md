@@ -1055,13 +1055,6 @@ Apple TV and pushed before the next starts. Open bugs in
    around the TV connection read with `useSyncExternalStore`. No Next.js,
    Vite, Tailwind or styled kit. Fixes the banner under the status bar
    (BUGS.md) on the way.
-10. **"Open on TV" Shortcut.** A shared Shortcut that sends the page open
-    on the iPhone to the TV's browser through the phone remote's secure
-    channel.
-11. **Userscripts on the TV.** Run the 30 popular userscripts of the
-    compatibility list ([`userscript-compat.md`](userscript-compat.md)) on
-    the Apple TV, not only in the simulator.
-
 Need an explicit App ID (the app signs with a wildcard profile): Top Shelf
 and iCloud sync (Later, below), and saved passwords from iCloud Keychain on
 sign-in pages (device checklist 18: Associated Domains).
@@ -1110,6 +1103,23 @@ Owner, 2026-11-08: the repository goes public within weeks. Before that:
   (TestFlight, the App Store, a shared build) compiles them out first.
 
 ## Later
+
+Moved here by the owner on 2026-11-08, after the phone remote in React:
+
+- **Now Playing in Control Center.** Open bug with everything measured so
+  far in [`BUGS.md`](BUGS.md#control-center-shows-nothing-for-a-pages-audio-2026-11-08);
+  the next test is a bare tvOS app with only an `AVPlayerViewController`
+  on the same TV, to learn whether any app of ours gets a card.
+- **"Open on TV" Shortcut.** A shared Shortcut that sends the page open on
+  the iPhone to the TV's browser: it takes the shared address and opens the
+  phone remote's page with the address in the fragment (never sent to a
+  server), and the paired page sends it to the TV over the secure channel
+  ([`remote.md`](remote.md)). Open questions: whether a tab the Shortcut
+  opens shares the paired page's storage (Safari tab or Home Screen copy),
+  and reaching a TV whose address changed (`.local`, the loader).
+- **Userscripts on the TV.** Run the 30 popular userscripts of the
+  compatibility list ([`userscript-compat.md`](userscript-compat.md)) on
+  the Apple TV, not only in the simulator.
 
 Both need an explicit App ID; the app signs with a wildcard profile
 (owner, 2026-11-06):
