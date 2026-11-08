@@ -65,8 +65,7 @@ REVIEW_RULES = [
 # Constructs that trap or turn the compiler's checks off, anywhere outside tests.
 TRAP_RULES = [
     ("kvc-set", r"\.setValue\([^\n]*forKey:",
-     "KVC raises (and ends the app) for a key the class does not have, even when it answers the setter; "
-     "use a checked bridge protocol"),
+     "KVC raises (and ends the app) for a key the class does not have; use a checked bridge protocol"),
     ("try-bang", r"\btry!", "traps on any error"),
     ("as-bang", r"\bas!", "traps on a wrong type"),
     ("fatal-error", r"\b(fatalError|preconditionFailure)\(", "stops the app"),

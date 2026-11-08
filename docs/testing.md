@@ -1050,11 +1050,14 @@ Play/Pause over a playing page opens the menu instead
 
 `scripts/sim/now-playing.py` launches the app in your simulator on a page,
 optionally holds Play/Pause to open the native player (`--native`, needs
-`axe`), and prints every title `mediaremoted` got from that launch, by
-player: WebKit's (`com.apple.WebKit.GPU/…`, a page's media) or the app's
-own (AVKit's native player). Players of earlier launches are left out by
-their pids, since `mediaremoted` goes on naming them for a while.
-`--forbid` and `--expect` make it a check:
+`axe`), and prints every player `mediaremoted` made for that launch:
+WebKit's (`com.apple.WebKit.GPU`, a page's media, counted also before or
+without the app as its parent, as for a private tab) or the app's own
+(AVKit's native player), with the titles of its items, whether it played
+and whether it became the now playing app. Players of earlier launches
+are left out by their pids, since `mediaremoted` goes on naming them for a
+while. `--forbid` and `--expect` make it a check of titles, `--absent` a
+check that no player of the app shows up at all:
 
 ```bash
 /usr/bin/python3 -I scripts/sim/now-playing.py --sim <sim-udid> \
