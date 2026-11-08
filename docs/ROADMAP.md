@@ -614,6 +614,19 @@ the TV was off for every step.
     one list each in BrowserCore (`ReadingScale`, `ZoomSteps.levels`) for
     Settings, This Site, the menu and the phone, which now gets the numbers
     from the TV. Saved values snap to the nearest choice.
+  - Page zoom reflows (owner, 2026-11-08: at 150 to 300% pages overflowed
+    sideways): WebKit's view scale (`_setViewScale:`, private, checked in
+    the bridge) lays the page out for the screen over the zoom, so its media
+    queries see 960 CSS pixels at 200% and a responsive site takes its
+    narrow layout, drawn sharp; CSS zoom stays as the fallback. 120% joined
+    the levels (`bf0e2c3`; the measured table of mechanisms is in
+    [`engine.md`](engine.md#page-zoom)).
+  - Scrolling what is under the pointer (owner, 2026-11-08: a station list
+    in its own scroll box beside a map could not be scrolled): Scroll Mode
+    takes the pointer's position as its anchor, marked by a ring, and swipes,
+    jumps and the phone's scroll go to the elements that scroll there,
+    nearest first, then to the page, frames from another origin included
+    (`140c845`; [`engine.md`](engine.md#scrolling-what-is-under-the-pointer)).
   Not taken from the note: Privacy Mode for every tab (owner: no), arrow
   double-press shortcuts and the app icon following the accent (the note
   ranks them low).

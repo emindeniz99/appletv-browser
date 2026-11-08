@@ -149,6 +149,9 @@ enum WebKitRuntime {
         .init(
             className: "WKHTTPCookieStore", proto: WebKitHTTPCookiePolicy.self, isRequired: false,
             feature: "Block All Cookies"),
+        .init(
+            className: "WKWebView", proto: WebKitWebViewViewScale.self, isRequired: false,
+            feature: "page zoom that reflows the page (CSS zoom on the root instead)"),
     ]
 
     /// The path that loaded WebKit, or nil when the class was already present or nothing loaded.
@@ -312,6 +315,10 @@ enum WebKitRuntime {
     /// Whether a web view tells its page's theme colour and the colour behind the page.
     static var hasPageColors: Bool { passes("WKWebView", WebKitWebViewPageColors.self) }
 
+    /// Whether a web view can lay its page out for a narrower viewport and draw it scaled up
+    /// (`_setViewScale:`), the page zoom that reflows (`ZoomStyle.reflow`).
+    static var hasViewScale: Bool { passes("WKWebView", WebKitWebViewViewScale.self) }
+
     /// Whether a data store can list its records and remove some of them (Clear Site Data).
     static var canClearSiteData: Bool {
         websiteDataStore != nil && passes("WKWebsiteDataStore", WebKitWebsiteDataRecords.self)
@@ -434,6 +441,18 @@ enum WebKitRuntime {
     @objc(themeColor) var themeColor: UIColor? { get }
     /// What WebKit draws behind the page, blended from the page's own background.
     @objc(underPageBackgroundColor) var underPageBackgroundColor: UIColor? { get }
+}
+
+/// `WKWebView`'s view scale, private WebKit API (`_viewScale` in WKWebViewPrivate.h in WebKit's
+/// open source), checked on its own: without it page zoom falls back to CSS `zoom`. On iOS and
+/// tvOS WebKit divides the viewport's layout width by it and multiplies the initial scale by it,
+/// so the page lays out for a narrower viewport (its media queries and `innerWidth` see it) and
+/// the scroll view draws it at that zoom, re-rendered sharp. It stays on the view across loads.
+/// WebKit throws for a scale that is not a positive finite number. Measured in the tvOS 27.2
+/// simulator (docs/engine.md, Page zoom).
+@objc protocol WebKitWebViewViewScale: NSObjectProtocol {
+    @objc(_viewScale) var viewScale: CGFloat { get }
+    @objc(_setViewScale:) func setViewScale(_ scale: CGFloat)
 }
 
 /// `WKWebViewConfiguration` (WKWebViewConfiguration.h).

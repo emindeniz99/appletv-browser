@@ -381,6 +381,28 @@ final class BrowserWebView: UIView {
         }
     }
 
+    /// How this view draws a page zoom (`ZoomStyle`): reflow where WebKit has its view scale,
+    /// else CSS zoom. `-WBScaleZoom YES` forces CSS zoom, for testing the fallback.
+    let zoomStyle = ZoomStyle.style(
+        hasViewScale: WebKitRuntime.hasViewScale, forceScale: UserDefaults.standard.bool(forKey: "WBScaleZoom"))
+
+    /// WebKit's view scale (`ZoomStyle.reflow`): the page lays out for the viewport over it and is
+    /// drawn at it. Stays on the view across loads. 1 and unchanged under `ZoomStyle.scale`.
+    var viewScale: Double {
+        get {
+            guard zoomStyle == .reflow, let scaling = (engine as AnyObject) as? WebKitWebViewViewScale else { return 1 }
+            return Double(scaling.viewScale)
+        }
+        set {
+            // WebKit throws for a scale that is not a positive finite number.
+            guard zoomStyle == .reflow, newValue.isFinite, newValue > 0,
+                let scaling = (engine as AnyObject) as? WebKitWebViewViewScale,
+                abs(Double(scaling.viewScale) - newValue) > 0.0001
+            else { return }
+            scaling.setViewScale(CGFloat(newValue))
+        }
+    }
+
     /// The colour shown around and behind the page, e.g. white or, for Dark Pages, black.
     var pageBackgroundColor: UIColor? {
         get { scrollView.backgroundColor }
