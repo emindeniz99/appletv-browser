@@ -1,6 +1,7 @@
 MIT License
 
-Copyright (c) 2026 Jayden Leybourne
+Copyright (c) 2026 Web Browser contributors
+Copyright (c) 2026 Jayden Leybourne (Webby, the app this one is built on)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -19,3 +20,11 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+This licence covers the source code in this repository except where a file or
+folder carries its own licence (vendored code under `Vendor/` and
+`Browser/Resources/`, listed in THIRD_PARTY_NOTICES.md). Three bundled parts
+are GPL-3.0, so a built copy of the app, as a whole, is distributed under the
+GPL-3.0; see THIRD_PARTY_NOTICES.md before giving the app to anyone.
