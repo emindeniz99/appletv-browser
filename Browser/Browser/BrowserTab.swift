@@ -1011,10 +1011,12 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// The page's process ended. The tab on screen reloads once; a second crash soon after
     /// leaves it stopped until the user reloads. A background tab drops its web view and loads
     /// the page again when it is next shown.
-    func webViewContentProcessDidTerminate(_ webView: BrowserWebView) {
+    func webViewContentProcessDidTerminate(_ webView: BrowserWebView, reason: Int?) {
         let action = CrashRecovery.action(
             isVisible: delegate?.tabIsShown(self) ?? false, lastAutoReload: lastAutoReload, now: Date())
-        let page = DiagnosticsLog.page(webView.url ?? url, isPrivate: isPrivate)
+        let page =
+            DiagnosticsLog.page(webView.url ?? url, isPrivate: isPrivate)
+            + (reason.map { " (\(CrashRecovery.Reason.describe($0)))" } ?? "")
         switch action {
         case .reload:
             Diagnostics.log(.engine, "Web content process ended on \(page); reloading")

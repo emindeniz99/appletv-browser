@@ -352,33 +352,49 @@ check('the phone\'s Back on a tab\'s first page leaves the tab and the app alone
   `${phone.state!.tabs.length} tabs, ${tabCount} before`);
 
 // Menu opens the browser's menu; the phone then lists its controls, focus marked, in sections.
-phone.send({ t: 'btn', b: 'menu' });
 const controls = () => (phone.state?.screen?.sections || []).flatMap((section) => section.controls);
+// What the phone last saw of the screen, for a check that timed out: on 2026-11-08 these three
+// checks failed once on a Mac busy with other builds, with nothing to say what the list held.
+const screenSeen = (since: number) => {
+  const screen = phone.state?.screen;
+  if (!screen) return `no screen list after ${Date.now() - since} ms`;
+  const focused = controls().find((c) => c.f);
+  return `after ${Date.now() - since} ms: screen ${screen.id}, ${screen.sections.length} sections, `
+    + `${controls().length} controls, focused ${focused ? `${focused.k} "${focused.l}"` : 'none'}`;
+};
+// Focus lands a moment after a screen appears, later on a loaded Mac; wait up to this long.
+const focusWait = 20000;
+let since = Date.now();
+phone.send({ t: 'btn', b: 'menu' });
 // Focus reaches the address bar a moment after the menu appears; the list follows it.
-state = await phone.until((s) => s.screen && controls().length > 10 && controls().some((c) => c.f));
+state = await phone.until((s) => s.screen && controls().length > 10 && controls().some((c) => c.f), focusWait);
 check('Menu opens the menu, and the phone lists its controls in sections',
   !!state && phone.state!.screen!.sections.filter((section) => section.title).length >= 3 && controls().some((c) => c.f),
-  `${controls().length} controls, ${phone.state?.screen?.sections.length} sections`);
+  screenSeen(since));
 const stale = phone.next((m) => m.t === 'notice' && m.code === 'screen-changed', 4000);
 phone.send({ t: 'ctl', id: phone.state!.screen!.id + 1000, i: 0 });
 check('a press on a list the TV no longer shows is refused', !!(await stale));
 // The focused control is the address bar: pressing it from the list opens the search screen.
 let menuID: number | undefined = phone.state!.screen!.id;
+since = Date.now();
 phone.send({ t: 'ctl', id: menuID, i: controls().findIndex((c) => c.f) });
 state = await phone.until((s) => s.screen && s.screen.id !== menuID && s.screen.sections.flatMap((x) => x.controls)
-  .some((c) => c.k === 'field'));
-check('a tap on a listed control presses it on the TV (the search screen opens)', !!state,
-  JSON.stringify(controls().slice(0, 3)));
+  .some((c) => c.k === 'field'), focusWait);
+check('a tap on a listed control presses it on the TV (the search screen opens)', !!state, screenSeen(since));
 check('a field is listed without what it holds', controls().filter((c) => c.k === 'field').every((c) => !('v' in c)));
 phone.send({ t: 'btn', b: 'back' });
 state = await phone.until((s) => !s.screen);
 check('Back closes the search screen and the pointer is back', !!state);
+since = Date.now();
 phone.send({ t: 'btn', b: 'menu' });
-state = await phone.until((s) => s.screen && controls().some((c) => c.f));
+state = await phone.until((s) => s.screen && controls().some((c) => c.f), focusWait);
+const menuSeen = screenSeen(since);
 menuID = phone.state?.screen?.id;
+since = Date.now();
 phone.send({ t: 'btn', b: 'select' });
-state = await phone.until((s) => s.screen && s.screen.id !== menuID && controls().some((c) => c.k === 'field'));
-check('Select presses the focused control on the TV', !!state);
+state = await phone.until((s) => s.screen && s.screen.id !== menuID && controls().some((c) => c.k === 'field'),
+  focusWait);
+check('Select presses the focused control on the TV', !!state, `menu ${menuSeen}; then ${screenSeen(since)}`);
 phone.send({ t: 'btn', b: 'back' });
 state = await phone.until((s) => !s.screen);
 phone.send({ t: 'btn', b: 'home' });

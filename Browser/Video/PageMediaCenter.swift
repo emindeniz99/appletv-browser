@@ -47,7 +47,8 @@ final class PageMediaCenter {
         if media.isPlayingAudio != wasPlaying {
             wasPlaying = media.isPlayingAudio
             let state = webKitState.map { "\($0)" } ?? "unknown"
-            Diagnostics.log(.video, "Page media \(wasPlaying ? "playing" : "stopped") (WebKit: \(state))")
+            let last = media.latest.map { " after \($0.event)\($0.isMuted ? ", muted" : "")" } ?? ""
+            Diagnostics.log(.video, "Page media \(wasPlaying ? "playing" : "stopped")\(last) (WebKit: \(state))")
         }
     }
 
@@ -68,16 +69,33 @@ final class PageMediaCenter {
         return UIImage(data: data)
     }
 
+    init() {
+        // Interruptions of the app's own session, to see in the log what takes the audio from it.
+        NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
+        ) { note in
+            let type = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt)
+                .flatMap(AVAudioSession.InterruptionType.init(rawValue:))
+            Diagnostics.log(.video, "Audio session interrupted: \(type == .ended ? "ended" : "began")")
+        }
+    }
+
     // MARK: Audio session
 
     /// `.playback` while the page plays sound, so it is heard with the Silent switch and can go on
     /// in the background; let go once nothing plays.
+    ///
+    /// Mixable: the sound itself is WebKit's, played from its GPU process under an audio session
+    /// of its own, which WebKit activates as the element starts. A non-mixable activation here,
+    /// right after it, competes with that session; on the TV source A's video (loaded before its
+    /// Play) logged `playing` and stopped in the same second at 00:00 (docs/BUGS.md). A mixable
+    /// session interrupts no one.
     private func updateAudioSession(playing: Bool) {
         guard playing != isSessionActive else { return }
         let session = AVAudioSession.sharedInstance()
         do {
             if playing {
-                try session.setCategory(.playback, mode: .default)
+                try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
                 try session.setActive(true)
             } else {
                 try session.setActive(false, options: .notifyOthersOnDeactivation)

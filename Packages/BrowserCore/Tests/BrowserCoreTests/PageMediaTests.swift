@@ -30,13 +30,13 @@ import Testing
         #expect(session.nowPlaying == nil)
     }
 
-    @Test("WebKit's own state wins over a script report that still says playing")
+    @Test("WebKit's suspended or no media wins over a script report that still says playing")
     func webKitStateConfirms() {
         var session = PageMediaSession()
         session.record(report("1", "play", playing: true, time: 30), at: start)
         // Under the menu or in a background tab the media is suspended without a pause event:
         // the TV must be allowed to sleep and Now Playing must stop its clock where it was.
-        for state in [MediaPlaybackState.suspended, .paused, .none] {
+        for state in [MediaPlaybackState.suspended, .none] {
             let confirmed = session.confirmed(by: state, at: start + 12)
             #expect(!confirmed.keepsScreenAwake)
             #expect(!confirmed.isPlayingAudio)
@@ -45,6 +45,33 @@ import Testing
         }
         #expect(session.confirmed(by: .playing, at: start + 12) == session)
         #expect(session.confirmed(by: nil, at: start + 12) == session)
+    }
+
+    @Test("WebKit's paused does not stop a video the page says plays, so a film keeps the TV awake")
+    func webKitPausedIsNotTrusted() {
+        // Source B on the film site: WebKit answered "paused" for 12 s while its video played,
+        // and the session said "stopped" for the whole film. A real pause reaches the reports.
+        var session = PageMediaSession()
+        session.record(report("1", "play", playing: true), at: start)
+        session.record(report("1", "playing", playing: true), at: start + 1)
+        let confirmed = session.confirmed(by: .paused, at: start + 5)
+        #expect(confirmed.keepsScreenAwake)
+        #expect(confirmed.isPlayingAudio)
+        session.record(report("1", "pause", playing: false, time: 4), at: start + 5)
+        #expect(!session.confirmed(by: .paused, at: start + 6).keepsScreenAwake)
+    }
+
+    @Test("The last report is kept for the log, and goes with the document")
+    func latestReport() {
+        // On the TV, source A logged "Page media stopped (WebKit: playing)" with no way to tell
+        // which event stopped it; the log line now names it.
+        var session = PageMediaSession()
+        #expect(session.latest == nil)
+        session.record(report("1", "playing", playing: true), at: start)
+        session.record(report("1", "pause", playing: false), at: start + 1)
+        #expect(session.latest?.event == "pause")
+        session.clear()
+        #expect(session.latest == nil)
     }
 
     @Test("A muted loop neither keeps the screen awake nor shows in Now Playing")

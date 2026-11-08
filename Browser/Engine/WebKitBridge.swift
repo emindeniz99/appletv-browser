@@ -807,6 +807,10 @@ extension WebKitFrameInfo {
         _ webView: WebKitWebView, didFailNavigation navigation: AnyObject?, withError error: any Error)
     @objc(webViewWebContentProcessDidTerminate:)
     optional func webViewWebContentProcessDidTerminate(_ webView: WebKitWebView)
+    /// Private (`WKNavigationDelegatePrivate`): the page's process ended, and why
+    /// (`_WKProcessTerminationReason`).
+    @objc(_webView:webContentProcessDidTerminateWithReason:)
+    optional func webView(_ webView: WebKitWebView, webContentProcessDidTerminateWithReason reason: Int)
     /// Private (`_WKNavigationDelegatePrivate`): a content rule list acted on a load.
     @objc(_webView:contentRuleListWithIdentifier:performedAction:forURL:)
     optional func webView(
