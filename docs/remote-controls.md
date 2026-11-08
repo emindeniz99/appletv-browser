@@ -59,7 +59,7 @@ outside a page are worked out from the single press, not watched.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Select press** | Click at the pointer; reloads a stopped page; hides the picked element while picking (BVC:738) | Back to Cursor mode (BVC:738) | Drop (BVC:738) | Activates the focused button | Activates the focused item | Opens the tab | Activates the row; a Settings choice opens its list | System keyboard key or result row | AVKit | As Cursor |
 | **Select double** | Click & Hold (default): two clicks, the second with `detail` 2 and a `dblclick` (BVC:1298). Double Click: Scroll mode (BVC:770) | Click & Hold: Cursor, then a click. Double Click: grabs what is under the pointer (BVC:770) | Click & Hold: drop, then a click. Double Click: drop (BVC:770) | Two activations | Two activations | Two activations | Two activations | Two keys | AVKit | As Cursor |
-| **Select hold** | Click & Hold: grab a draggable thing, else the next of pointer → Clicks Only → Scroll mode, with a toast (BVC:758, `cycleMode`). Double Click: free | Click & Hold: back to the pointer (BVC:758). Double Click: free | Click & Hold: drop (BVC:758). Double Click: free | Free | Continue Watching card: Remove (CW:34); elsewhere free | Card: Close Tab (Lib:70) | Bookmarks: Start Page and remove (Lib:238); History: Delete (Lib:309); Website Settings: Remove (Site:418); others free | System keyboard (unverified) | AVKit | As Cursor |
+| **Select hold** | Click & Hold: grab a draggable thing, else the next of pointer → Clicks Only → Scroll mode, with a toast (BVC:758, `cycleMode`). Double Click: free | Click & Hold: back to the pointer (BVC:758). Double Click: free | Click & Hold: drop (BVC:758). Double Click: free | On Back or Forward: Tab History. Elsewhere free | Continue Watching card: Remove (CW:34); elsewhere free | Card: Close Tab (Lib:70) | Bookmarks: Start Page and remove (Lib:238); History: Delete (Lib:309); Website Settings: Remove (Site:418); others free | System keyboard (unverified) | AVKit | As Cursor |
 | **Back press** | Go back, else close the tab when there are others, else the start page (BVC:890); stops the picker (BVC:878). Acts when the button goes down | Cursor mode (BVC:890) | Drop (BVC:890) | Closes the menu (Menu:88) | Back to the tab's page if it has one, else tvOS leaves the app (BVC:890) | Closes it (Comp:283) | Closes it (Comp:283, Set:40) | Results to keyboard, else closes (Search:82); the prompt closes (Prompt:94) | AVKit: hides the controls, then closes the player | Puts the video back in the page; ends a page's element full screen (BVC:890) |
 | **Back double** | Two Backs: each acts at once | Two Backs | Two Backs | Closes the menu, then Back on the page | Two Backs | Closes, then Back underneath | Closes, then Back underneath | Two Backs | AVKit | Two Backs |
 | **Back hold** | System: goes to the Home Screen ([Apple](https://support.apple.com/102337)); the press-down Back runs first | System | System | System | System | System | System | System | System | System |
@@ -149,8 +149,9 @@ Ranked by how natural each would be for a new action:
 3. **Select hold with Switch Modes With > Double Click.** That setting frees
    the hold on a page. Only for people who chose that setting, so a poor
    home for anything everyone needs.
-4. **Select hold in the menu.** No button there has a context menu; a long
-   press on a tab thumbnail could close that tab.
+4. **Select hold in the menu.** Taken on Back and Forward (Tab History,
+   2026-11-08); free elsewhere. A long press on a tab thumbnail could close
+   that tab.
 5. **Play/Pause hold on the start page.** Free, but the start page already
    has focus on its search field, so voice search is one Select away.
 6. **`tvRemoteOneTwoThree`, `tvRemoteFourColors`.** Free, but only some
@@ -204,6 +205,13 @@ Read from their code or READMEs (2026-11-07); nothing was taken.
 
 None of them maps a held Back on a TV remote to anything, which fits tvOS
 keeping it. Only TV Bro lets people bind keys themselves.
+
+Holding the Siri Remote's Back button never reaches the app (tvOS takes it
+for the Home Screen, measured above), so Tab History, a desktop browser's
+held Back, sits on a held Select over the menu's Back or Forward instead.
+The phone has its own Back button, which the app does see: a held Back on
+the phone can open Tab History through `BrowserAction.tabHistory` once the
+phone panel sends it (left to the phone remote's rewrite).
 
 ## Proposal: Left and Right seek a page's video
 

@@ -1877,8 +1877,15 @@ final class BrowserViewController: UIViewController {
         case .siteRequestAs, .sitePopups, .siteAutoplay, .siteJavaScript:
             stepSiteSwitch(action, in: tab)
         case .tabHistory:
-            // Not built yet.
-            break
+            // The menu's Tab History, a held Select on its Back or Forward, and the entry point for
+            // the phone's held Back (a `RemoteCommand` for it is left to the phone work).
+            presentPanel(
+                TabHistoryView(
+                    tree: tab.navigationTree, isPrivate: tab.isPrivate,
+                    onChoose: { [weak self, weak tab] id in
+                        self?.dismiss(animated: true) { tab?.openFromHistory(id) }
+                    },
+                    dismiss: { [weak self] in self?.dismiss(animated: true) }))
         }
     }
 

@@ -142,13 +142,18 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     @ObservationIgnored private var keepsNoHistory = false
     /// Putting back `history` on a new web view: session storage first, then the list.
     @ObservationIgnored private var historyRestore: Task<Void, Never>?
+    /// Tab History: the pages this tab opened as a tree (`NavigationTree`). A private tab's lives
+    /// in memory only and goes with the tab.
+    @ObservationIgnored private(set) var navigationTree = NavigationTree()
+    /// What the tree last followed, so it reads WebKit's list only when something changed.
+    @ObservationIgnored private var treeKey = ""
 
     @ObservationIgnored private let settings = BrowserSettings.shared
     @ObservationIgnored private let library = LibraryStore.shared
 
     init(
         id: UUID = UUID(), opened: Int, url: URL? = nil, title: String = "", isPrivate: Bool = false,
-        history: TabHistory? = nil
+        history: TabHistory? = nil, tree: Data? = nil
     ) {
         self.id = id
         self.opened = opened
@@ -156,6 +161,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         self.zoom = BrowserSettings.shared.defaultZoom
         self.history = isPrivate ? nil : history
         self.sessionStorage = isPrivate ? nil : history?.sessionStorage
+        if !isPrivate, let tree, let saved = NavigationTree(data: tree) { navigationTree = saved }
         super.init()
         NotificationCenter.default.addObserver(
             self, selector: #selector(websiteDataDidClear), name: .websiteDataDidClear, object: nil)
@@ -280,10 +286,42 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         sessionStorage = storage
     }
 
-    /// Clear History: the saved list goes, and the live engine's is not saved again.
+    /// Clear History: the saved list goes, and the live engine's is not saved again. Tab History
+    /// starts again from what WebKit's list still holds in memory.
     func forgetHistory() {
         history = nil
         keepsNoHistory = webView != nil
+        navigationTree = NavigationTree()
+        treeKey = ""
+    }
+
+    /// What `TabManager` saves of Tab History: nothing for a private tab or after Clear History.
+    func treeForSaving() -> Data? {
+        guard !keepsNoHistory else { return nil }
+        return navigationTree.stored(isPrivate: isPrivate)
+    }
+
+    /// Follows WebKit's back and forward list into Tab History's tree, when the page, its title
+    /// or Back and Forward changed.
+    private func syncTree(_ webView: BrowserWebView) {
+        let key =
+            "\(webView.url?.absoluteString ?? "")|\(webView.title ?? "")|\(webView.canGoBack)|\(webView.canGoForward)"
+        guard key != treeKey, historyRestore == nil, let list = webView.backForwardEntries() else { return }
+        treeKey = key
+        navigationTree.sync(list: list.entries, current: list.current, at: Date())
+    }
+
+    /// Tab History: goes to the page `id` stands for. On WebKit's list it steps there as Back and
+    /// Forward do; on another branch it loads the page again.
+    func openFromHistory(_ id: Int) {
+        guard let choice = navigationTree.choose(id) else { return }
+        switch choice {
+        case .backForward(let offset):
+            if offset == 0 { return }
+            if webView?.goToBackForward(offset: offset) != true, let url = navigationTree.node(id)?.url { load(url) }
+        case .load(let url):
+            load(url)
+        }
     }
 
     /// Website data was cleared: session storage is website data.
@@ -803,6 +841,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         if color != siteColor { siteColor = color }
         canGoBack = webView.canGoBack || isReaderActive
         canGoForward = webView.canGoForward
+        if !isReaderActive { syncTree(webView) }
         isLoading = webView.isLoading
         progress = webView.isLoading ? max(0.08, webView.estimatedProgress) : 0
         if !isReaderActive, let current = webView.url, let scheme = current.scheme?.lowercased(),

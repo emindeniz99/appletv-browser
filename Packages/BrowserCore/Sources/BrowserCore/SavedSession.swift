@@ -22,13 +22,18 @@ public struct SavedSession: Equatable, Sendable {
         /// Back and Forward (and session storage) as WebKit last had them; nil when unknown. Only
         /// the store keeps it, never the fallback in UserDefaults.
         public var history: TabHistory?
+        /// Tab History's tree (`NavigationTree`), encoded; nil when unknown. Only the store keeps it.
+        public var tree: Data?
 
-        public init(id: UUID, url: URL?, title: String, opened: Int?, history: TabHistory? = nil) {
+        public init(
+            id: UUID, url: URL?, title: String, opened: Int?, history: TabHistory? = nil, tree: Data? = nil
+        ) {
             self.id = id
             self.url = url
             self.title = title
             self.opened = opened
             self.history = history
+            self.tree = tree
         }
     }
 

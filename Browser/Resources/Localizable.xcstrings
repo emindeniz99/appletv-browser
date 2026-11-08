@@ -725,6 +725,16 @@
         }
       }
     },
+    "All Pop-ups" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm Açılır Pencereler"
+          }
+        }
+      }
+    },
     "All Tabs" : {
       "localizations" : {
         "tr" : {
@@ -914,6 +924,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Geri / Menü"
+          }
+        }
+      }
+    },
+    "Back and Forward" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geri ve İleri"
           }
         }
       }
@@ -1720,6 +1740,16 @@
         }
       }
     },
+    "Current Page" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geçerli Sayfa"
+          }
+        }
+      }
+    },
     "Cursor" : {
       "comment" : "Input mode",
       "localizations" : {
@@ -2286,6 +2316,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sayfada Bul"
+          }
+        }
+      }
+    },
+    "First %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İlk %@"
           }
         }
       }
@@ -3127,6 +3167,16 @@
         }
       }
     },
+    "More…" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diğer…"
+          }
+        }
+      }
+    },
     "Move Pointer" : {
       "comment" : "Arrow Buttons setting\nTouch Surface setting",
       "localizations" : {
@@ -3225,6 +3275,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sonraki Eşleşme"
+          }
+        }
+      }
+    },
+    "No Pop-ups" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açılır Pencere Yok"
           }
         }
       }
@@ -3612,6 +3672,16 @@
         }
       }
     },
+    "Opened from %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sayfasından açıldı"
+          }
+        }
+      }
+    },
     "Opened in New Tab" : {
       "localizations" : {
         "tr" : {
@@ -3670,6 +3740,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diğer"
+          }
+        }
+      }
+    },
+    "Other Branch" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diğer Dal"
+          }
+        }
+      }
+    },
+    "Other Pages" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diğer Sayfalar"
           }
         }
       }
@@ -3744,6 +3834,16 @@
         }
       }
     },
+    "Pages this tab opens will appear here." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sekmenin açtığı sayfalar burada görünür."
+          }
+        }
+      }
+    },
     "Pages you visit will appear here." : {
       "localizations" : {
         "tr" : {
@@ -3785,6 +3885,7 @@
       }
     },
     "Pause Blocking" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -4362,6 +4463,7 @@
       }
     },
     "Resume Blocking" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -5042,6 +5144,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mod Geçişi"
+          }
+        }
+      }
+    },
+    "Tab History" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sekme Geçmişi"
           }
         }
       }
@@ -5915,6 +6027,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dün"
+          }
+        }
+      }
+    },
+    "Yesterday %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dün %@"
           }
         }
       }

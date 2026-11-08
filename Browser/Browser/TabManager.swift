@@ -80,7 +80,7 @@ final class TabManager {
             tabs = session.tabs.enumerated().map { index, saved in
                 BrowserTab(
                     id: saved.id, opened: saved.opened ?? index, url: saved.url, title: saved.title,
-                    history: saved.history)
+                    history: saved.history, tree: saved.tree)
             }
             nextOpened = (tabs.map(\.opened).max() ?? -1) + 1
             for tab in tabs { tab.delegate = tabDelegate }
@@ -128,7 +128,8 @@ final class TabManager {
         let session = SavedSession(
             tabs: tabs.filter { saved.ids.contains($0.id) }.map {
                 SavedSession.Tab(
-                    id: $0.id, url: $0.url, title: $0.title, opened: $0.opened, history: $0.historyForSaving())
+                    id: $0.id, url: $0.url, title: $0.title, opened: $0.opened, history: $0.historyForSaving(),
+                    tree: $0.treeForSaving())
             },
             selected: saved.selected)
         store.saveSession(session)

@@ -377,6 +377,17 @@ crash goes back as it did before; before, it came back with its page alone.
   its engine is replaced. Clear Cookies & Website Data and Clear Site Data
   in a normal tab drop every tab's session storage, store and memory.
 
+Tab History's tree (`NavigationTree`, [`engine.md`](engine.md#tab-history))
+is kept in the same row (`historyTree`), JSON, at most 200 nodes and
+64 KB per tab; past either, the leaves off WebKit's list visited longest
+ago go. It is read back allowing only links to nodes that are there, so a
+damaged record cannot point anywhere. A private tab's tree lives in memory
+only and goes with the tab (`NavigationTree.stored(isPrivate:)` gives the
+store nothing for it, and private tabs have no row anyway); it is never
+logged. Clear History, Reset Everything and Clear History On Exit drop
+every tree with the lists; a live tab then starts its tree again from
+what WebKit's list still holds in memory.
+
 In the simulator (tvOS 27.2, 2026-11-07), `/session-storage` (visit 1,
 then it moves on to `/find`), then a kill and relaunch: the restored list
 was 1,274 bytes and the session storage 100; the tab showed `/find` with

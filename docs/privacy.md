@@ -241,6 +241,10 @@ Private tabs follow both choices and can change them for private tabs only
 
 ## Private tabs
 
+Tab History's tree (`NavigationTree`) of a private tab lives in memory only:
+it is never written to the store or the log and goes with the tab
+([`storage.md`](storage.md#tab-history)).
+
 Open one with Private Tab in the menu or on the start page, or New Private
 Tab in the tab overview. A link a private tab opens in a new tab stays
 private. A purple Private pill marks the tab in the status capsule (which

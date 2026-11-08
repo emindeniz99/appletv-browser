@@ -95,6 +95,8 @@ struct BrowserMenuView: View {
 
     @FocusState private var focus: MenuFocus?
     @State private var context: MenuContext?
+    /// A held Select on Back or Forward opened Tab History; the press's own end is ignored.
+    @State private var heldForHistory = false
 
     private var state: MenuState { model.state }
 
@@ -454,11 +456,34 @@ struct BrowserMenuView: View {
         }
     }
 
+    /// Holding Select on Back or Forward opens Tab History, as a held Back button does in a
+    /// desktop browser (the remote's own Back cannot be held: tvOS keeps it). Only those two
+    /// carry the hold, so no other button's press waits on it.
+    @ViewBuilder
     private func button(_ item: MenuButton) -> some View {
+        if item.action == .back || item.action == .forward {
+            // Simultaneous, so the button keeps its own press; the press's end is then ignored.
+            plainButton(item)
+                .simultaneousGesture(
+                    LongPressGesture(minimumDuration: 0.6).onEnded { _ in
+                        heldForHistory = true
+                        onAction(.tabHistory)
+                    })
+        } else {
+            plainButton(item)
+        }
+    }
+
+    private func plainButton(_ item: MenuButton) -> some View {
         ChromeButton(
             title: item.title, systemImage: item.systemImage, tint: item.tint, isOn: item.isOn,
             isEnabled: item.isEnabled, label: item.label, value: item.value
         ) {
+            // The press that ended a hold already opened Tab History.
+            if heldForHistory {
+                heldForHistory = false
+                return
+            }
             onAction(item.action)
         }
         .focused($focus, equals: .action(item.action))

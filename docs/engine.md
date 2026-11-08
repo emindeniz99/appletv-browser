@@ -519,6 +519,38 @@ gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
 Every row and the header are focus sections, so Up and Down move between
 them from any button.
 
+### Tab History
+
+Owner's request, 2026-11-08: going A → B, Back to A, then C loses B from
+WebKit's back and forward list; the tab should keep it. Each tab now keeps
+its history as a tree (`NavigationTree` in BrowserCore, tested), and WebKit
+stays the authority for Back and Forward:
+
+- On every change of the page, its title or Back and Forward, the tab
+  reads WebKit's list (`backForwardList`, `backList`, `forwardList`, an
+  optional bridge part) and the tree lines itself up with the list it saw
+  before. Shared entries keep their nodes; new entries become nodes under
+  the page they were opened from, or that page's existing child with the
+  same address, opened again. A page that rewrites its own address
+  (`replaceState`, `location.replace`) keeps its node; entries WebKit drops
+  from the front past its limit stay in the tree. Only http and https pages
+  count.
+- Each node keeps its address, title, when it was first opened and the
+  last ten times it was opened again (Back, Forward, a choice in Tab
+  History).
+- Tab History (LIBRARY, or Select held on the menu's Back or Forward, or
+  `BrowserAction.tabHistory` for the phone's held Back later) lists the
+  pages Back and Forward reach, oldest first, the current one marked, then
+  each branch under "Opened from …", indented by depth, each row with its
+  time: "14:32" today, "Yesterday 21:05", the weekday this week, else the
+  date. Choosing a page on WebKit's list goes there with
+  `goToBackForwardListItem:`, as Back and Forward would; choosing one on a
+  branch loads its address, and the entry that comes in is that node again,
+  with a revisit, not a copy under the current page.
+- At most 200 nodes per tab and 64 KB stored: past either, the leaves off
+  WebKit's list visited longest ago go. Storage and private tabs:
+  [`storage.md`](storage.md#tab-history).
+
 ### Settings
 
 A choice row (Search Engine, Cursor Speed, Default Page Zoom and the
