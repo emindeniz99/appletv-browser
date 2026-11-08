@@ -43,3 +43,16 @@ public struct SiteZooms: Codable, Equatable, Sendable {
         entries = DefaultsBudget.trimmed(entries, to: DefaultsBudget.siteZooms)
     }
 }
+
+/// This Site's Zoom Out and Zoom In buttons: the zooms they step through, 50% to 300%, the same
+/// range the page's zoom is clamped to.
+public enum ZoomSteps {
+    public static let values: [Double] = [0.5, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]
+
+    /// The zoom after `current` going `direction` (below 0 out, above 0 in), or nil at that end.
+    /// A zoom between two steps (Fit to Width's 155%, the menu's 115%) goes to the nearest step
+    /// that way, never past it.
+    public static func step(from current: Double, direction: Int) -> Double? {
+        direction > 0 ? values.first { $0 > current + 0.005 } : values.last { $0 < current - 0.005 }
+    }
+}

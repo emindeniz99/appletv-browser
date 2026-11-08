@@ -580,7 +580,8 @@ enum About {
         "Headers scroll away and bars along the bottom hide. Dialogs and players stay."
 }
 
-private struct ChoiceList<Value: Hashable>: View {
+/// The list a choice row opens; This Site's Request As button opens it too.
+struct ChoiceList<Value: Hashable>: View {
     let title: LocalizedStringKey
     @Binding var selection: Value
     let choices: [(String, Value)]
@@ -608,6 +609,9 @@ private struct ChoiceList<Value: Hashable>: View {
             }
         }
         .navigationTitle(title)
+        // Menu goes back a page. In This Site it closed the whole panel instead (BUGS.md,
+        // 2026-11-08): the innermost handler wins over the panel's own.
+        .onExitCommand { dismiss() }
     }
 }
 

@@ -32,6 +32,20 @@ reload loses the user's place.
 
 ## Fixed
 
+### Menu in a choice list in This Site closed the whole panel (2026-11-08)
+
+Found while regrouping This Site: Menu in a choice row's list (Pointer
+Mode, and the new quick row's Request As) closed This Site instead of
+going back to it. Settings' lists went back as expected. The focus UI
+test `testThisSiteListsAndPrivacyRows` reproduces it: with the fix taken
+out, it fails at "Menu in Pointer Mode's list left This Site" on code
+that was unchanged from main. Why This Site differs from Settings was not
+found; both close on Menu with an `onExitCommand` around their navigation
+stack (`PanelContainer` and `SettingsView`). Fixed: the list
+(`ChoiceList`) handles Menu itself and goes back. A page of its own for
+This Site's Privacy & Security rows had the same problem even with its
+own handler, so those rows unfold in place instead.
+
 ### The app quit when a page's video went full screen (2026-11-08)
 
 The TV's crash report at 06:34:45 (build `7e2ff19`): an Objective-C

@@ -318,6 +318,16 @@
         }
       }
     },
+    "%lld Changed" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Değişti"
+          }
+        }
+      }
+    },
     "%lld On" : {
       "localizations" : {
         "tr" : {
@@ -786,6 +796,16 @@
         }
       }
     },
+    "Answers the site's cookie banner for you." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitenin çerez uyarısını sizin yerinize yanıtlar."
+          }
+        }
+      }
+    },
     "Any website" : {
       "localizations" : {
         "tr" : {
@@ -868,6 +888,7 @@
       }
     },
     "Autoplay > Block pauses audio and video the site starts by itself; what you click still plays. Pop-ups > Block stops every new window, even after a click. With JavaScript off, many sites stop working." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -927,6 +948,16 @@
         }
       }
     },
+    "Block Ads" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reklam Engeli"
+          }
+        }
+      }
+    },
     "Block Ads & Trackers" : {
       "localizations" : {
         "tr" : {
@@ -963,6 +994,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tüm Çerezleri Engelle tek bir siteye değil, her siteye ve gizli sekmelere uygulanır: hiçbir site çerez kaydedemez, bu yüzden oturum açma ve kaydedilen seçimler çalışmaz. Önceden kaydedilmiş çerezler, siz temizleyene kadar gönderilmeye devam eder."
+          }
+        }
+      }
+    },
+    "Block pauses audio and video the site starts by itself; what you click still plays." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engelle, sitenin kendiliğinden başlattığı sesi ve videoyu durdurur; tıkladığınız oynar."
+          }
+        }
+      }
+    },
+    "Block stops every new window, even after a click." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engelle, tıklamadan sonra bile her yeni pencereyi durdurur."
           }
         }
       }
@@ -1532,6 +1583,7 @@
       }
     },
     "Content" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -1603,6 +1655,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Çerez Bildirimleri"
+          }
+        }
+      }
+    },
+    "Cookie banners, tracking parameters, JavaScript, Strict Security and Referrer." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çerez uyarıları, izleme parametreleri, JavaScript, Sıkı Güvenlik ve Yönlendiren."
           }
         }
       }
@@ -1893,6 +1955,7 @@
       }
     },
     "Default follows Settings. Fit to Width zooms the page until its content fills the screen and keeps that zoom. Text Size makes the text larger without zooming the page. Pointer Mode is the mode this site's pages open in." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -2456,6 +2519,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yardım"
+          }
+        }
+      }
+    },
+    "Hidden" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizlenmiş"
           }
         }
       }
@@ -3872,6 +3945,16 @@
         }
       }
     },
+    "Privacy & Security" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizlilik ve Güvenlik"
+          }
+        }
+      }
+    },
     "Private" : {
       "localizations" : {
         "tr" : {
@@ -4506,6 +4589,16 @@
         }
       }
     },
+    "Select the zoom to set it back to Default (%@). Default follows Settings." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yakınlaştırmayı seçince Varsayılan’a (%@) döner. Varsayılan, Ayarlar’ı izler."
+          }
+        }
+      }
+    },
     "Send Enter" : {
       "localizations" : {
         "tr" : {
@@ -4572,6 +4665,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Başlangıç Sayfasında Göster"
+          }
+        }
+      }
+    },
+    "Shown" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gösteriliyor"
           }
         }
       }
@@ -4790,6 +4893,7 @@
       }
     },
     "Strict Security turns off WebAssembly, WebGL, web audio, gamepads and other features attackers use, so games, maps and some players stop working. Referrer is what the site and the servers its pages load from are told about the page: Origin Only sends just the site's address, None sends nothing." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -4920,6 +5024,16 @@
         }
       }
     },
+    "Takes tracking codes out of the site's addresses." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitenin adreslerindeki izleme kodlarını çıkarır."
+          }
+        }
+      }
+    },
     "Takes utm_, fbclid, gclid and other tracking parameters out of this site's addresses before they load. Turn it off if the site's links stop working." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -5018,6 +5132,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Açık listeler için %lld derlenmiş liste gerekiyor; her biri bellek kullanımını ve derleme süresini artırır."
+          }
+        }
+      }
+    },
+    "The mode this site's pages open in." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sitenin sayfalarının açıldığı mod."
           }
         }
       }
@@ -5432,6 +5556,16 @@
         }
       }
     },
+    "Turns off features attackers use; games, maps and some players stop working." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saldırganların kullandığı özellikleri kapatır; oyunlar, haritalar ve bazı oynatıcılar çalışmaz."
+          }
+        }
+      }
+    },
     "Type a site such as example.com." : {
       "localizations" : {
         "tr" : {
@@ -5613,6 +5747,16 @@
         }
       }
     },
+    "What servers are told about the page: Origin Only sends the site's address, None nothing." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sunuculara sayfa hakkında söylenen: Yalnızca Kaynak sitenin adresini gönderir, Yok hiçbir şey göndermez."
+          }
+        }
+      }
+    },
     "What the remote's arrows do on a page: step the pointer, or jump the page." : {
       "localizations" : {
         "tr" : {
@@ -5689,6 +5833,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uygulama açıkken, menüdeki Telefon Kumandası’ndaki kodu okutan telefonlar imleci hareket ettirebilir, yazı yazabilir, sekmeleri ve favorileri açabilir. Gizli sekmeler telefonda hiçbir zaman gösterilmez."
+          }
+        }
+      }
+    },
+    "With JavaScript off, many sites stop working." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JavaScript kapalıyken birçok site çalışmaz."
           }
         }
       }

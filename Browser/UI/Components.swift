@@ -210,14 +210,15 @@ struct ChromeButton: View {
 
     private var label: some View {
         ChromeButtonLabel(
-            title: title, systemImage: systemImage, tint: tint, isOn: isOn == true, isEnabled: isEnabled)
+            title: Text(title), systemImage: systemImage, tint: tint, isOn: isOn == true, isEnabled: isEnabled)
     }
 }
 
 /// The glass turns light when focused, so the label turns dark with it. On the accent fill of
-/// a switch that is on, the label is white, or black on a light accent.
-private struct ChromeButtonLabel: View {
-    let title: LocalizedStringKey
+/// a switch that is on, the label is white, or black on a light accent. This Site's quick row
+/// draws its buttons with it too.
+struct ChromeButtonLabel: View {
+    let title: Text
     let systemImage: String
     let tint: Color
     let isOn: Bool
@@ -231,7 +232,7 @@ private struct ChromeButtonLabel: View {
                 .font(.system(size: 38, weight: .semibold))
                 .foregroundStyle(isFocused ? Color.black : (isOn ? onAccent : tint))
                 .frame(height: 46)
-            Text(title)
+            title
                 .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(isFocused ? Color.black : (isOn ? onAccent : Color.white.opacity(0.85)))
                 .lineLimit(1)

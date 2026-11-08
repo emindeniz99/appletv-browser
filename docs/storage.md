@@ -17,7 +17,7 @@ So the app splits its data by whether losing it is acceptable (owner,
 | --- | --- |
 | Settings | `UserDefaults` |
 | Bookmarks and favourites, up to 1,500 typical ones | `UserDefaults`, 328 KB share |
-| Per-site zoom, 200 sites (This Site > Page Zoom and Fit to Width write here too) | `UserDefaults`, 8 KB share |
+| Per-site zoom, 200 sites (This Site's zoom buttons and Fit to Width write here too) | `UserDefaults`, 8 KB share |
 | This Site's other choices (Request As, Dark Pages, Pointer Mode, Autoplay, Pop-ups, JavaScript, Strict Security, Referrer), 200 sites | `UserDefaults` key `settings.sitePreferences`, 8 KB share |
 | Fallback tabs: the selected tab and the 20 opened most recently, address and title only | `UserDefaults` key `tabs.fallback`, 8 KB share |
 | Installed userscripts and extensions: name, version, where from, digests, the two switches | `UserDefaults` keys `userscripts.installed` and `extensions.installed`, one 5 KB share for both |
