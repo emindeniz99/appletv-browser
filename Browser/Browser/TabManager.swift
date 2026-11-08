@@ -51,7 +51,7 @@ final class TabManager {
         didSet { for tab in tabs { tab.delegate = tabDelegate } }
     }
 
-    init(defaults: UserDefaults = .standard, store: BrowserStore = .shared) {
+    init(defaults: UserDefaults = ProfileStorage.current.defaults, store: BrowserStore = .shared) {
         self.defaults = defaults
         self.store = store
         defaults.removeObject(forKey: Self.removedSessionKey)
@@ -158,7 +158,8 @@ final class TabManager {
     func newTab(url: URL? = nil, select: Bool = true, after anchor: BrowserTab? = nil, isPrivate: Bool = false)
         -> BrowserTab
     {
-        let tab = BrowserTab(opened: nextOpened, url: url, isPrivate: isPrivate)
+        // Every Guest tab is private (docs/design/profiles.md, Guest).
+        let tab = BrowserTab(opened: nextOpened, url: url, isPrivate: isPrivate || ProfileContext.current.isGuest)
         nextOpened += 1
         tab.delegate = tabDelegate
         if let anchor, let index = tabs.firstIndex(where: { $0 === anchor }) {
@@ -226,6 +227,23 @@ final class TabManager {
         playingBehind.removeAll()
         endPrivateSessionIfUnused()
         newTab(url: nil, select: true)
+    }
+
+    /// A profile switch: every tab goes, private ones included, without a new one and without a
+    /// place in Recently Closed; the private store and the private session end with them. Private
+    /// tabs never carry from one person to another (docs/design/profiles.md, Switching).
+    func closeForProfileSwitch() {
+        pendingSave?.cancel()
+        for tab in tabs {
+            tab.stop()
+            tab.webView?.removeFromSuperview()
+        }
+        tabs.removeAll()
+        liveEngines.removeAll()
+        playingBehind.removeAll()
+        recentlyClosed.removeAll()
+        WebsiteData.discardPrivateStore()
+        PrivateSession.end()
     }
 
     /// Reopens the most recently closed tab (or a specific one) next to the current tab.

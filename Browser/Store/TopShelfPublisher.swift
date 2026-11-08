@@ -35,6 +35,14 @@ final class TopShelfPublisher {
         }
     }
 
+    /// Guest, or a profile with a PIN: nothing of it reaches the Top Shelf; what the last other
+    /// profile published stays.
+    func stop() {
+        observation?.cancel()
+        observation = nil
+        publishTask?.cancel()
+    }
+
     private func publish(_ items: [ShelfFavorites.Item]) {
         publishTask?.cancel()
         publishTask = Task { [weak self] in

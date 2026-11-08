@@ -95,9 +95,18 @@ public struct CookieBackupGate: Sendable {
 }
 
 public enum CookieBackup {
-    /// The most the backup takes in the Keychain. A few dozen signed-in sites fit easily; past
-    /// this the cookies that expire soonest are left out.
+    /// The most the default profile's backup takes in the Keychain. A few dozen signed-in sites
+    /// fit easily; past this the cookies that expire soonest are left out.
     public static let maxBytes = 256 * 1024
+    /// The most each other profile's backup takes, so four more profiles add 512 KB to the
+    /// Keychain, not 1 MB (docs/design/profiles.md, Keychain).
+    public static let otherProfileMaxBytes = 128 * 1024
+
+    /// The cap of profile `id`'s backup.
+    public static func cap(forProfile id: String) -> Int {
+        id == Profile.defaultID ? maxBytes : otherProfileMaxBytes
+    }
+
     /// Each Keychain item holds at most this much of the backup.
     public static let chunkBytes = 16 * 1024
     /// Browsers store cookies up to 4 KB of name and value; anything larger is not a login.
@@ -109,6 +118,19 @@ public enum CookieBackup {
     /// belongs to a deleted copy of the app, whose logins must not come back.
     public static let installMarkerKey = "install.marker"
 
+    /// The Keychain services whose items a first launch after an install deletes: every
+    /// profile's cookie copy (`<bundle id>.cookie-backup` and `<bundle id>.cookie-backup.<id>`)
+    /// and every PIN (`<bundle id>.profile-pin`). They belong to profiles of a deleted copy of
+    /// the app, whose list went with its defaults. Nothing else matches: the phone remote's
+    /// pairing stays, whatever its service is called.
+    public static func servicesFromEarlierInstall(_ services: [String], bundleID: String) -> Set<String> {
+        // Every profile's service is this one followed by `.<id>`; this one alone is the copy of
+        // builds before profiles.
+        let cookies = ProfilePaths.oldCookieBackupService(bundleID: bundleID)
+        let pin = ProfilePaths.pinService(bundleID: bundleID)
+        return Set(services.filter { $0 == cookies || $0.hasPrefix(cookies + ".") || $0 == pin })
+    }
+
     /// What the launch restore works from. With the marker set, the Keychain items as they are.
     /// Without it (a fresh install), nothing: the app deletes the items (`wipe`), then sets the
     /// marker.
@@ -117,7 +139,9 @@ public enum CookieBackup {
     }
 
     /// The cookies to back up: unexpired ones, longest-lived first, within `maxBytes` as encoded.
-    public static func selection(_ cookies: [BackedUpCookie], now: Date) -> [BackedUpCookie] {
+    public static func selection(_ cookies: [BackedUpCookie], now: Date, maxBytes: Int = CookieBackup.maxBytes)
+        -> [BackedUpCookie]
+    {
         let encoder = JSONEncoder()
         var kept: [BackedUpCookie] = []
         var bytes = 2

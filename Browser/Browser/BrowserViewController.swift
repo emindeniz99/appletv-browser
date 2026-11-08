@@ -133,6 +133,8 @@ final class BrowserViewController: UIViewController {
     private var touchPointer = TouchPointer()
     private var scrollVelocity: CGPoint = .zero
     private var displayLink: CADisplayLink?
+    /// Every `observe` running, cancelled when the browser leaves its profile.
+    private var observations: [Task<Void, Never>] = []
     private var hoverNeedsCheck = false
     private var lastHoverCheck: CFTimeInterval = 0
     /// The focus guard in `tick`: when it last looked, and how long focus has been lost.
@@ -382,7 +384,8 @@ final class BrowserViewController: UIViewController {
         super.viewDidAppear(animated)
         if !BrowserWebView.isEngineAvailable {
             presentEngineUnavailableAlert()
-        } else if settings.showHints {
+        } else if settings.showHints, !ProfileContext.current.isGuest {
+            // Guest's settings start from the defaults every time: it would open on the guide.
             settings.showHints = false
             presentPanel(ControlsGuideView(dismiss: { [weak self] in self?.dismiss(animated: true) }))
         }
@@ -483,16 +486,27 @@ final class BrowserViewController: UIViewController {
     /// the room, and drop the least valuable data there: the fallback tabs, a copy of what the store
     /// holds, go down to the selected tab.
     private func defaultsPassedSizeLimit() {
+        // The probe's own warnings are its measurement, not a reason to cut the owner's tabs.
+        guard !DefaultsLimitProbe.isRunning else { return }
         Diagnostics.log(.storage, "UserDefaults passed 512 KB: \(DefaultsSize.summary()); fallback tabs cut to one")
         tabManager.shrinkFallback()
     }
 
     /// Calls `onChange` on the main actor each time `value` changes, once the change is complete
     /// (Observation coalesces a burst of writes into one call). With `skipFirst` the current value
-    /// is not reported. The browser lives as long as the app, so these observations never end.
+    /// is not reported. They end when the browser leaves its profile (`leaveProfile`).
     @discardableResult
     private func observe<Value: Equatable & Sendable>(
         _ value: @escaping @MainActor @Sendable () -> Value, skipFirst: Bool = false,
+        onChange: @escaping (Value) -> Void
+    ) -> Task<Void, Never> {
+        let task = observation(value, skipFirst: skipFirst, onChange: onChange)
+        observations.append(task)
+        return task
+    }
+
+    private func observation<Value: Equatable & Sendable>(
+        _ value: @escaping @MainActor @Sendable () -> Value, skipFirst: Bool,
         onChange: @escaping (Value) -> Void
     ) -> Task<Void, Never> {
         Task {
@@ -522,6 +536,53 @@ final class BrowserViewController: UIViewController {
         }
     }
 
+    // MARK: Profiles
+
+    /// The picker over the page (the menu's avatar), or over a profile that locked again. The
+    /// page goes on under it until a card is chosen, so Menu can still back out.
+    func presentProfilePicker(_ mode: ProfilePickerMode, animated: Bool = true) {
+        presentPanel(
+            ProfilePickerView(
+                mode: mode,
+                onChoose: { id in ProfileActions.open(id) },
+                onCancel: { [weak self] in self?.dismiss(animated: true) }),
+            animated: animated)
+    }
+
+    /// Leaving the profile for another (`ProfileSwitch`), steps 2 to 5 of the switch in
+    /// docs/design/profiles.md: the native player closes with its position saved, the session
+    /// (with each live tab's session storage), the bookmarks and the cookie copy are written,
+    /// then every tab goes, private ones included, and nothing of this browser keeps running.
+    /// The caller replaces the root view controller afterwards.
+    func leaveProfile() async {
+        cancelGrab()
+        if let player = nativePlayer {
+            if player.controller.presentingViewController != nil {
+                await withCheckedContinuation { continuation in
+                    dismiss(animated: false) { continuation.resume() }
+                }
+            }
+            player.end()
+        }
+        if presentedViewController != nil {
+            await withCheckedContinuation { continuation in
+                dismiss(animated: false) { continuation.resume() }
+            }
+        }
+        for tab in tabManager.tabs where tab.webView != nil && !tab.isPrivate { await tab.refreshSessionStorage() }
+        tabManager.saveSession()
+        library.saveNow()
+        await CookieVault.backUpNow()
+        for task in observations { task.cancel() }
+        observations = []
+        tabObservation?.cancel()
+        displayLink?.invalidate()
+        displayLink = nil
+        tabManager.closeForProfileSwitch()
+        _ = mediaCenter.update(tab: nil, webKitState: nil, isAppActive: true, isNativePlayerShown: false)
+        removePrivacyCover()
+    }
+
     /// Covers the whole scene with a black window when private content is on screen
     /// (`PrivacyCover`), so the app switcher's card never shows it. A window of its own, above
     /// the highest one, and not a view in the browser's window: the native player, presented
@@ -533,7 +594,8 @@ final class BrowserViewController: UIViewController {
             shownTabIsPrivate: currentTab?.isPrivate == true,
             playerTabIsPrivate: nativePlayer != nil && isNativePlayerPrivate,
             hasScreenOverPage: presentedViewController.map { $0 !== nativePlayer?.controller } ?? false,
-            hasPrivateTabs: tabManager.tabs.contains(where: \.isPrivate))
+            hasPrivateTabs: tabManager.tabs.contains(where: \.isPrivate),
+            profileIsLocked: Profiles.shared.active?.hasPIN == true)
         guard privacyCover == nil, PrivacyCover.isNeeded(screen) else { return }
         let levels = scene.windows.map(\.windowLevel.rawValue)
         let cover = UIWindow(windowScene: scene)
@@ -1782,7 +1844,8 @@ final class BrowserViewController: UIViewController {
             isDarkPages: settings.isDarkPages(for: tab.url, isPrivate: tab.isPrivate),
             siteColor: tab.isPrivate ? nil : tab.siteColor,
             recentTabs: recentMenuTabs(),
-            site: siteSwitchState(for: tab)
+            site: siteSwitchState(for: tab),
+            profile: Profiles.shared.active
         )
     }
 
@@ -1976,6 +2039,10 @@ final class BrowserViewController: UIViewController {
                 ))
         case .toggleBookmark:
             guard let url = tab.url else { return }
+            guard !ProfileContext.current.isGuest else {
+                toast.show(String(localized: "favorite.guest.footer", defaultValue: "Guest can't save favorites."))
+                return
+            }
             switch library.toggleBookmark(title: tab.displayTitle, url: url) {
             case .added:
                 toast.show(String(localized: "★ Added to Favorites"))
@@ -2127,6 +2194,8 @@ final class BrowserViewController: UIViewController {
             if let target = tabManager.tabs.first(where: { $0.id == id }) { tabManager.select(target) }
         case .phoneRemote:
             PhoneRemote.shared.present(from: self)
+        case .profiles:
+            presentProfilePicker(.overPage(active: ProfileContext.current.id))
         case .siteRequestAs, .sitePopups, .siteAutoplay, .siteJavaScript, .siteFullScreen:
             stepSiteSwitch(action, in: tab)
         case .tabHistory:

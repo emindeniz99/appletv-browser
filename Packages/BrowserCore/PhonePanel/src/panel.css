@@ -356,6 +356,27 @@ input[type=range] { width: 100%; accent-color: var(--accent); min-height: 32px; 
 .toast.warn { color: var(--warn); }
 @keyframes toast { 0% { opacity: 0; transform: translateY(8px); } 8%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 
+/* ---- Profiles and the PIN pad ------------------------------------------------------------------ */
+.avatar { display: inline-grid; place-items: center; flex: none; border-radius: 50%; color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+.avatar svg.lucide { width: 58%; height: 58%; stroke-width: 2.4; }
+.chip { flex: none; display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 50%;
+  background: none; cursor: pointer; transition: transform 120ms ease; }
+.chip[data-pressed] { transform: scale(0.9); }
+.chip[data-focus-visible] { outline: 3px solid var(--accent); outline-offset: 1px; }
+.item.profile { width: 100%; cursor: pointer; transition: transform 120ms ease; }
+.item.profile[data-pressed] { transform: scale(0.98); background: var(--glass-press); }
+.item.profile[data-focus-visible] { outline: 3px solid var(--accent); outline-offset: 2px; }
+.item.profile .check { color: var(--accent); margin-right: 8px; }
+.pin { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.pin > p { margin: 0; }
+.pin-dots { display: flex; gap: 22px; padding: 6px 0; }
+.pin-dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--text); transition: background-color 120ms; }
+.pin-dot.on { background: var(--text); }
+.pin-message { min-height: 1.3em; color: var(--warn); font-weight: 600; text-align: center; }
+.pin-keys { display: grid; grid-template-columns: repeat(3, 64px); gap: 14px 26px; justify-content: center; }
+.pin-key { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
 /* Short screens (an iPhone SE, Safari's bars showing): the same parts, tighter. */
 @media (max-height: 700px) {
   .app { gap: 8px; padding-top: calc(4px + env(safe-area-inset-top)); }

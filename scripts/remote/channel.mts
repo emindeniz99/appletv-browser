@@ -24,7 +24,7 @@ export type Message = { t: string; [field: string]: any };
 /** What the TV publishes (RemoteState and RemoteScreen in BrowserRemote); optionals are left out
  *  when empty. */
 export interface Tab { id: string; title: string; url: string; active: boolean }
-export interface ScreenControl { l: string; v?: string; k: string; f?: boolean; d?: boolean; s?: boolean }
+export interface ScreenControl { l: string; v?: string; h?: string; k: string; f?: boolean; d?: boolean; s?: boolean; x?: boolean }
 export interface Screen { id: number; sections: { title?: string; controls: ScreenControl[] }[] }
 export interface SiteSetting { key: string; value?: string; fallback?: string; enabled: boolean; choices?: string[] }
 export interface State extends Message {
@@ -35,6 +35,9 @@ export interface State extends Message {
   media?: { title?: string; playing: boolean; time: number; duration?: number; rate: number; native: boolean };
   site?: { name?: string; isPrivate: boolean; zoom: number; settings: SiteSetting[]; actions: Record<string, boolean> };
   screen?: Screen;
+  profile?: { id: string; name: string; symbol?: string; color?: string; guest?: boolean };
+  profiles?: { id: string; name: string; symbol?: string; color?: string; guest?: boolean }[];
+  pin?: { profile: string; digits: number; step: 'current' | 'new' | 'confirm'; msg?: 'wrong' | 'mismatch' | 'wait' };
 }
 
 export interface RawResponse {

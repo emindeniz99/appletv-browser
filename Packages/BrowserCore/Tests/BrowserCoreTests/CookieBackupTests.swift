@@ -165,3 +165,69 @@ import Testing
         #expect(!runsNow)
     }
 }
+
+/// Each profile keeps its own cookie copy (docs/design/profiles.md, Keychain): the default
+/// profile's as before, the others smaller, and a reinstall deletes every one of them.
+@Suite struct ProfileCookieBackupTests {
+    private let now = Date(timeIntervalSinceReferenceDate: 784_000_000)
+
+    @Test("The default profile keeps 256 KB and every other profile 128 KB, so five profiles stay under 1 MB")
+    func caps() {
+        #expect(CookieBackup.cap(forProfile: Profile.defaultID) == 256 * 1024)
+        #expect(CookieBackup.cap(forProfile: "0a1b2c3d") == 128 * 1024)
+        let total =
+            CookieBackup.cap(forProfile: Profile.defaultID) + ProfileList.maxOthers * CookieBackup.otherProfileMaxBytes
+        #expect(total <= 1024 * 1024)
+    }
+
+    @Test("Another profile's backup is held to its own cap, the longest-lived cookies first")
+    func otherProfileCap() throws {
+        let cookies = (0..<100).map {
+            BackedUpCookie(
+                name: "c\($0)", value: String(repeating: "v", count: 3_000), domain: "example.com", path: "/",
+                expires: now.addingTimeInterval(Double($0 + 1) * 86_400))
+        }
+        let cap = CookieBackup.cap(forProfile: "0a1b2c3d")
+        let kept = CookieBackup.selection(cookies, now: now, maxBytes: cap)
+        #expect(try JSONEncoder().encode(kept).count <= cap)
+        #expect(kept.count < CookieBackup.selection(cookies, now: now).count, "smaller than the default's")
+        #expect(kept.first?.name == "c99")
+    }
+
+    @Test("A reinstall deletes every profile's cookie copy and every PIN")
+    func reinstallFindsEveryProfile() {
+        let bundle = "local.appletvbrowser"
+        let services = [
+            "local.appletvbrowser.cookie-backup",
+            "local.appletvbrowser.cookie-backup.0a1b2c3d",
+            "local.appletvbrowser.cookie-backup.ffffffff",
+            "local.appletvbrowser.profile-pin",
+        ]
+        let found = CookieBackup.servicesFromEarlierInstall(services, bundleID: bundle)
+        #expect(found == Set(services))
+        // The names come from ProfilePaths, the same place CookieVault and ProfilePIN take them.
+        #expect(found.contains(ProfilePaths(id: "0a1b2c3d").cookieBackupService(bundleID: bundle)))
+        #expect(found.contains(ProfilePaths.pinService(bundleID: bundle)))
+    }
+
+    @Test("A reinstall never deletes the phone remote's pairing or anything else that only looks alike")
+    func reinstallLeavesOthersAlone() {
+        for bundle in ["local.appletvbrowser", "com.example.browser"] {
+            let unrelated = [
+                // PairingKeychain in Browser/Remote/PhoneRemote.swift: the paired phones' credentials.
+                "local.appletvbrowser.phone-remote",
+                "\(bundle).phone-remote",
+                "\(bundle).cookie-backups",
+                "\(bundle).cookie-backup-old",
+                "\(bundle).profile-pin.extra",
+                "\(bundle).profile-pins",
+                "x\(bundle).cookie-backup",
+                "other.app.cookie-backup",
+                "other.app.profile-pin",
+                bundle,
+                "",
+            ]
+            #expect(CookieBackup.servicesFromEarlierInstall(unrelated, bundleID: bundle).isEmpty, "\(bundle)")
+        }
+    }
+}

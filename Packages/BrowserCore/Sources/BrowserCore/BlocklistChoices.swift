@@ -2,36 +2,23 @@
 //  BlocklistChoices.swift
 //  BrowserCore
 //
-//  What the app keeps about the block lists in UserDefaults: which lists the user switched away
-//  from their default, the HTTP validators of lists fetched on the device, and how long each
-//  group took to compile here. All of it fits `DefaultsBudget.blocklistState`.
+//  What the app keeps about the block lists in UserDefaults, in two parts. Which lists the user
+//  switched away from their default is a profile's choice (`BlocklistChoices`, in the profile's
+//  suite, within `DefaultsBudget.blocklistChoices`). The HTTP validators of lists fetched on the
+//  device, how long each group took to compile here, and the lists waiting for a conversion
+//  describe the device (`BlocklistState`, in the standard suite, within
+//  `DefaultsBudget.blocklistState`): every profile uses the same fetched lists.
 //
 
 import Foundation
 
+/// One profile's block list choices.
 public struct BlocklistChoices: Codable, Equatable, Sendable {
     /// Lists switched away from their default: id to on or off.
     public private(set) var overrides: [String: Bool]
-    /// Lists fetched on the device.
-    public var fetchStates: [String: ListFetchState]
-    /// The last compile time of each group on this device, in seconds.
-    public var compileSeconds: [String: Double]
-    /// Lists fetched with new text that no group converted on this device has taken in yet.
-    /// Optional only so choices saved before it existed still decode.
-    private var pending: Set<String>?
 
-    public var unconvertedLists: Set<String> {
-        get { pending ?? [] }
-        set { pending = newValue.isEmpty ? nil : newValue }
-    }
-
-    public init(
-        overrides: [String: Bool] = [:], fetchStates: [String: ListFetchState] = [:],
-        compileSeconds: [String: Double] = [:]
-    ) {
+    public init(overrides: [String: Bool] = [:]) {
         self.overrides = overrides
-        self.fetchStates = fetchStates
-        self.compileSeconds = compileSeconds
     }
 
     public func isEnabled(_ list: Blocklist) -> Bool {
@@ -42,16 +29,44 @@ public struct BlocklistChoices: Codable, Equatable, Sendable {
         overrides[list.id] = enabled == list.isDefault ? nil : enabled
     }
 
-    /// The choices as they fit the share: past it, the fetch states of lists that are off go
-    /// first, then the oldest others (they only cost a full download next time), then the
-    /// compile times. The user's on and off choices always stay; 120 of them take about 3 KB.
+    /// Whether the choices fit their share. Nothing is ever trimmed from them: a lost choice
+    /// would silently turn a list back on or off, so a change that does not fit is refused.
+    /// Every list of today's two catalogs switched away from its default takes about 3 KB.
+    public func fits(_ share: DefaultsBudget.Share = DefaultsBudget.blocklistChoices) -> Bool {
+        guard let size = try? JSONEncoder().encode(self).count else { return false }
+        return size <= share.maxBytes && overrides.count <= share.maxItems
+    }
+}
+
+/// The device's block list state, shared by every profile.
+public struct BlocklistState: Codable, Equatable, Sendable {
+    /// Lists fetched on the device.
+    public var fetchStates: [String: ListFetchState]
+    /// The last compile time of each group on this device, in seconds.
+    public var compileSeconds: [String: Double]
+    /// Lists fetched with new text that no group converted on this device has taken in yet.
+    private var pending: Set<String>?
+
+    public var unconvertedLists: Set<String> {
+        get { pending ?? [] }
+        set { pending = newValue.isEmpty ? nil : newValue }
+    }
+
+    public init(fetchStates: [String: ListFetchState] = [:], compileSeconds: [String: Double] = [:]) {
+        self.fetchStates = fetchStates
+        self.compileSeconds = compileSeconds
+    }
+
+    /// The state as it fits the share: past it, the fetch states of lists that no profile has on
+    /// go first, then the oldest others (they only cost a full download next time), then the
+    /// compile times.
     public func fitted(to share: DefaultsBudget.Share = DefaultsBudget.blocklistState, enabled: Set<String>)
-        -> BlocklistChoices
+        -> BlocklistState
     {
         var result = self
         func fits() -> Bool {
             guard let size = try? JSONEncoder().encode(result).count else { return false }
-            return size <= share.maxBytes && result.overrides.count + result.fetchStates.count <= share.maxItems
+            return size <= share.maxBytes && result.fetchStates.count <= share.maxItems
         }
         let byAge = result.fetchStates.keys.sorted { a, b in
             let (enabledA, enabledB) = (enabled.contains(a), enabled.contains(b))

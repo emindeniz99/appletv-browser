@@ -35,19 +35,23 @@ struct PageScript: Equatable {
 
 @MainActor
 enum PageAddOns {
-    /// The site rules (`SiteStyleRules`), kept in UserDefaults within their share.
-    static var siteRules: SiteStyleRules = {
-        guard let data = UserDefaults.standard.data(forKey: siteRulesKey),
-            let rules = try? JSONDecoder().decode(SiteStyleRules.self, from: data)
-        else { return SiteStyleRules() }
-        return rules
-    }()
-    {
+    /// The site rules (`SiteStyleRules`), kept in the profile's UserDefaults within their share.
+    static var siteRules = storedSiteRules() {
         didSet {
-            UserDefaults.standard.set(try? JSONEncoder().encode(siteRules), forKey: siteRulesKey)
+            ProfileStorage.current.defaults.set(try? JSONEncoder().encode(siteRules), forKey: siteRulesKey)
             NotificationCenter.default.post(name: .addOnsDidChange, object: nil)
         }
     }
+
+    private static func storedSiteRules() -> SiteStyleRules {
+        guard let data = ProfileStorage.current.defaults.data(forKey: siteRulesKey),
+            let rules = try? JSONDecoder().decode(SiteStyleRules.self, from: data)
+        else { return SiteStyleRules() }
+        return rules
+    }
+
+    /// Another profile is active: its own rules.
+    static func reloadForProfile() { siteRules = storedSiteRules() }
 
     private static let siteRulesKey = "addOns.siteRules"
 

@@ -860,6 +860,23 @@ the TV was off for every step.
     Off is no longer shown as destructive. Checked in the simulators; the
     keyboard not in the Home Screen copy.
 
+- Profiles (owner, 2026-11-08; [`design/profiles.md`](design/profiles.md),
+  branch `feat/profiles`): every profile keeps its own sign-ins and site
+  storage (a WebKit store with its own cookie file), history, tabs,
+  bookmarks, settings (input settings included), per-site choices, block
+  list choices (compiled lists shared by profiles with the same choices),
+  userscripts and extensions, behind one storage seam (`ProfileStorage`)
+  and one layout for every profile; the picker at launch and from the
+  menu's avatar; Settings > Profiles; a 4-digit PIN per profile (PBKDF2 in
+  the Keychain, waits after 5 wrong PINs, Lock After); Guest, always
+  private; a per-profile cookie copy; and the phone remote showing the
+  profile, switching it and typing a PIN. Verified in the tvOS 27.2
+  simulator: the package tests, `ProfileTests` (data kept apart across a
+  kill and relaunch on a fresh install, the picker, Settings, the PIN lock,
+  Guest), the phone remote's e2e checks. Not yet on the Apple TV: the
+  per-suite UserDefaults limit (`-WBDefaultsLimitProbe YES`), the lock
+  after the TV sleeps, and a switch with real sites.
+
 ## Known limits
 
 These are choices or platform limits, not planned work:
@@ -1088,22 +1105,8 @@ Apple TV and pushed before the next starts. Open bugs in
     covers the tvOS browsers and, at the owner's request, Android TV, Fire
     TV, smart-TV and console browsers; its candidates are listed under
     Later. The owner picks.
-9. **Profiles** (owner, 2026-11-08: "many people use the TV"). The
-    browser's own profiles, not tvOS's users ("Runs as Current User" needs
-    an explicit App ID and has no lock). Owner's answers: each profile
-    keeps everything apart (cookies and logins, history, bookmarks,
-    settings, tabs); a PIN is optional, per profile; a PIN is a lock, not
-    encryption; paired phones undecided. Proposed: a profile picker at
-    launch and in the menu, a PIN typed with the remote or from the phone,
-    and a Guest profile that is always private. First a feasibility check:
-    a separate website data store per profile in tvOS 27's WebKit (through
-    the runtime bridge), then a design, then the build.
-    *Feasibility and design (2026-11-08):* separate stores work when each
-    has its own cookie file, in the simulator and on the Apple TV across a
-    relaunch ([research](research/2026-11-08-profiles-feasibility.md)).
-    Design and the owner's answers (input settings and block-list choices
-    per profile too): [`design/profiles.md`](design/profiles.md). Being
-    built, all steps (branch `feat/profiles`).
+9. **Profiles**: done (see Done, Profiles). Left: the two Apple TV
+    checks below the Done entry.
 10. **Edge scrolling from the phone's touchpad** (owner, 2026-11-08: "like
     the remote"). With the Siri Remote, a finger resting while the pointer
     is at a screen edge keeps the page scrolling (Move Pointer,

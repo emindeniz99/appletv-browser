@@ -44,8 +44,22 @@ public enum RemoteCommand: Sendable, Equatable {
     case siteAction(SiteAction)
     /// Presses control `index` of the listed screen `screen` (`ctl`, `RemoteScreen`).
     case control(screen: Int, index: Int)
+    /// A key of the PIN pad on the TV (`pin`), only while one is up.
+    case pin(PinKey)
+    /// Switches to profile `id` (`profile`): at once, or after its PIN on the TV's pad.
+    case profile(String)
     /// A test agent's request (`AgentRequest`); only with agent access.
     case agent(AgentRequest)
+
+    /// The PIN pad's keys: one digit (0–9), delete the last one, or cancel the pad.
+    public enum PinKey: Sendable, Equatable {
+        case digit(Int)
+        case delete
+        case cancel
+    }
+
+    /// The longest profile id the TV makes is 8 characters ("default", "guest", 8 hex digits).
+    public static let maxProfileID = 16
 
     /// The Siri Remote's buttons, as the phone has them. Menu is Play/Pause, which opens the
     /// browser's menu; Home is the start page, not the TV's Home Screen. Tab History is the
@@ -145,6 +159,26 @@ public enum RemoteCommand: Sendable, Equatable {
                 guard let value = value as? String, setting.accepts(value) else { return nil }
                 self = .siteSetting(setting, value: value)
             }
+        case "pin":
+            // Exactly one key per message: a digit, `delete: true` or `cancel: true`.
+            let digit = message["digit"]
+            let keys = [digit != nil, message["delete"] != nil, message["cancel"] != nil].filter { $0 }.count
+            guard keys == 1 else { return nil }
+            if digit != nil {
+                guard let digit = Self.integer(digit), (0...9).contains(digit) else { return nil }
+                self = .pin(.digit(digit))
+            } else if Self.isTrue(message["delete"]) {
+                self = .pin(.delete)
+            } else if Self.isTrue(message["cancel"]) {
+                self = .pin(.cancel)
+            } else {
+                return nil
+            }
+        case "profile":
+            guard let id = message["id"] as? String, (1...Self.maxProfileID).contains(id.count),
+                id.unicodeScalars.allSatisfy({ $0.isASCII && CharacterSet.alphanumerics.contains($0) })
+            else { return nil }
+            self = .profile(id)
         case "ctl":
             guard let screen = Self.integer(message["id"]), let index = Self.integer(message["i"]),
                 (0..<RemoteScreen.maxControls).contains(index)
@@ -184,6 +218,12 @@ public enum RemoteCommand: Sendable, Equatable {
     private static func integer(_ value: Any?) -> Int? {
         guard let number = Self.number(value), number == number.rounded(), abs(number) < 1e9 else { return nil }
         return Int(number)
+    }
+
+    /// A JSON `true`, not a number that happens to be 1.
+    private static func isTrue(_ value: Any?) -> Bool {
+        guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else { return false }
+        return number.boolValue
     }
 
     private static func clamp(_ value: Double, _ limit: Double) -> Double { max(-limit, min(limit, value)) }

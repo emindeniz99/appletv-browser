@@ -75,6 +75,8 @@ TRAP_RULES = [
     ("force-unwrap", r"(?:[\w)\]])!(?=[.,)\]\s;]|$)", "traps on nil"),
     ("focus-request", r"\.requestFocusUpdate\(to:",
      "UIKit aborts when the environment is in no window; use BrowserViewController.requestFocus(into:)"),
+    ("view-window", r"\.view\.window\?\.(?:addGestureRecognizer|addSubview|insertSubview)\(",
+     "the browser's view is out of its window while the native player is full screen; use SceneDelegate.window"),
 ]
 
 FUNC_RE = re.compile(r"^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|private|fileprivate|internal|static|final|override|"

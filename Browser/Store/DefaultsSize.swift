@@ -7,12 +7,25 @@
 //  warning means something else grew; the log line names the largest keys.
 //
 
+import BrowserCore
 import Foundation
 
+@MainActor
 enum DefaultsSize {
-    /// "412 KB in 14 keys; largest: library.bookmarks 330 KB, ...", as binary plists measure.
-    static func summary(_ defaults: UserDefaults = .standard) -> String {
-        let domain = Bundle.main.bundleIdentifier.flatMap(defaults.persistentDomain(forName:)) ?? [:]
+    /// Each suite the app keeps (the device's standard one, then each profile's by its number): "412 KB
+    /// in 14 keys; largest: library.bookmarks 330 KB, ...", as binary plists measure. The
+    /// warning does not say which suite passed the limit.
+    static func summary() -> String {
+        var lines = ["device: " + summary(of: ProfileStorage.bundleID)]
+        for profile in Profiles.shared.list.profiles {
+            let suite = ProfilePaths(id: profile.id).suiteName(bundleID: ProfileStorage.bundleID)
+            lines.append("profile \(Profiles.shared.number(of: profile.id)): " + summary(of: suite))
+        }
+        return lines.joined(separator: "; ")
+    }
+
+    private static func summary(of suite: String) -> String {
+        let domain = UserDefaults.standard.persistentDomain(forName: suite) ?? [:]
         let sizes = domain.map { key, value in
             (
                 key,

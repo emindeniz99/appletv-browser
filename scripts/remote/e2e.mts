@@ -16,7 +16,11 @@
 // never leaves the app) and the screen list (a tap presses a control). Last, it relaunches the app
 // with agent access (`-WBAgentAccess YES`, wb.mts), checks `ui`, `key` and `press`, which the first
 // launch must have refused, and uses them to open a private tab whose title the phone must never
-// receive.
+// receive. In a simulator it then checks profiles from the phone: a test profile (`-WBProfile`)
+// gets a PIN typed on the phone's pad, the phone switches profiles and stays connected, a wrong
+// PIN and a cancel leave the profile as it was, the right one switches, Guest opens, and a profile
+// locked after the app was away sends none of its tabs until its PIN comes from the phone. The
+// test profile is deleted again at the end. Moving focus in Settings needs `axe` (docs/testing.md).
 // Runs on the Bun in mise.toml (global WebSocket). Exit status 0 when every check passed.
 
 import { execFileSync } from 'node:child_process';
@@ -590,6 +594,196 @@ await sleep(1000);
 check('the private test tab is closed again', agent.state?.tabs.length === tabsBefore
   && !(agent.state?.tabs || []).some((tab) => tab.url.includes('/secret')), `${agent.state?.tabs.length} tabs`);
 agent.close();
+
+// ---- Profiles from the phone (a simulator only: it adds and deletes a profile) ----------------
+
+if (sim) {
+  const testProfile = 'e2e0e2e0';
+  const testName = `Test ${testProfile}`;
+  const appArgs = ['-WBAgentAccess', 'YES', '-WBProfile', testProfile, '-WBProfileLockSeconds', '2'];
+  launch(appArgs);
+  await sleep(1000);
+  port = await findPort(tvHost, 20000, token);
+  check('the TV serves the panel in a test profile', !!port);
+  if (!port) process.exit(1);
+  let p = new Phone();
+  await p.open();
+  const askOn = async (message: Record<string, unknown>): Promise<Message> => {
+    const answer = p.next((m) => m.t === 'ui', 15000);
+    p.send(message);
+    return (await answer) || { t: 'ui', text: '', error: 'no answer' };
+  };
+  const listed = () => (p.state?.screen?.sections || []).flatMap((section) => section.controls);
+  const axe = (...keys: string[]) => execFileSync('axe', ['key', ...keys, '--udid', sim], { stdio: 'ignore' });
+  // Edit Profile for `id`, from the picker over the page: the menu's avatar, focus on the card
+  // (axe arrows), a long press, Edit Profile. Settings > Profiles would be the other way in, but
+  // its row closed Settings in the simulator on 2026-11-08 instead of opening Edit Profile.
+  async function openEdit(id: string): Promise<boolean> {
+    await askOn({ t: 'key', key: 'playpause' });
+    await askOn({ t: 'press', id: 'menu.profiles' });
+    await sleep(1500);
+    for (let i = 0; i < 8 && !(await askOn({ t: 'ui' })).text.includes(`focus: [profiles.card.${id}]`); i++) {
+      axe('79');
+      await sleep(300);
+    }
+    axe('40', '--duration', '1.2');
+    await sleep(1500);
+    axe('40');
+    for (let i = 0; i < 10; i++) {
+      await sleep(500);
+      if ((await askOn({ t: 'ui' })).text.includes('[profiles.edit.')) return true;
+    }
+    return false;
+  }
+  const notices = () => p.messages.filter((m) => m.t === 'notice').length;
+  // A profile's first launch (and every Guest session) opens on the Siri Remote guide; close it.
+  async function closeGuide() {
+    for (let i = 0; i < 10; i++) {
+      const seen = await askOn({ t: 'ui' });
+      if (seen.text.includes('Start Browsing')) {
+        await askOn({ t: 'press', label: 'Start Browsing' });
+        return;
+      }
+      await sleep(500);
+    }
+  }
+  const typePIN = (pin: string) => { for (const digit of pin) p.send({ t: 'pin', digit: Number(digit) }); };
+
+  let s = await p.until((x) => x.profile?.id === testProfile);
+  await closeGuide();
+  const ids = (p.state?.profiles || []).map((entry) => entry.id);
+  const keys = new Set((p.state?.profiles || []).flatMap((entry) => Object.keys(entry)));
+  check('the state names the active profile and lists the profiles, Guest last, by name and picture only',
+    !!s && s.profile?.name === testName && ids.includes('default') && ids.includes(testProfile) && ids.at(-1) === 'guest'
+      && p.state?.profiles?.at(-1)?.guest === true && [...keys].every((k) => ['id', 'name', 'symbol', 'color', 'guest'].includes(k)),
+    JSON.stringify(p.state?.profiles));
+
+  // A PIN for the test profile, typed on the phone's pad: Edit Profile > Set PIN, then the four
+  // digits twice.
+  const edit = await openEdit(testProfile);
+  const setPIN = edit && !!(await askOn({ t: 'press', id: 'profiles.edit.setPIN' })).result;
+  s = await p.until((x) => x.pin?.step === 'new' && x.pin.digits === 0, 10000);
+  check('Set PIN on the TV shows its pad on the phone, with no digits', !!s && setPIN,
+    `edit ${edit}, set ${setPIN}, ${JSON.stringify(p.state?.pin)}`);
+  p.send({ t: 'pin', digit: 1 });
+  p.send({ t: 'pin', digit: 2 });
+  s = await p.until((x) => x.pin?.digits === 2);
+  check('each digit from the phone fills a dot, and the state carries only the count',
+    !!s && Object.keys(s.pin || {}).every((k) => ['profile', 'digits', 'step', 'msg'].includes(k)), JSON.stringify(p.state?.pin));
+  p.send({ t: 'pin', delete: true });
+  s = await p.until((x) => x.pin?.digits === 1);
+  check('delete from the phone takes the last digit off', !!s, JSON.stringify(p.state?.pin));
+  typePIN('234');
+  s = await p.until((x) => x.pin?.step === 'confirm' && x.pin.digits === 0);
+  typePIN('1234');
+  s = await p.until((x) => !x.pin);
+  check('the new PIN, typed twice on the phone, is set', !!s, JSON.stringify(p.state?.pin));
+  await askOn({ t: 'key', key: 'menu' });
+  await sleep(800);
+  await askOn({ t: 'key', key: 'menu' });
+  await sleep(800);
+
+  // Switching from the phone: the phone stays connected and gets the new profile.
+  p.send({ t: 'profile', id: 'default' });
+  s = await p.until((x) => x.profile?.id === 'default', 15000);
+  check('a profile without a PIN opens at once from the phone, which stays connected through the switch',
+    !!s && p.closed === null && !p.state?.pin, JSON.stringify(p.state?.profile));
+
+  let before = notices();
+  p.send({ t: 'profile', id: testProfile });
+  s = await p.until((x) => x.pin?.step === 'current' && x.pin.profile === testName && x.pin.digits === 0);
+  check('a profile with a PIN puts the TV\'s pad on the phone, and the TV stays on its profile',
+    !!s && p.state?.profile?.id === 'default' && notices() === before, JSON.stringify(p.state?.pin));
+  typePIN('0000');
+  s = await p.until((x) => x.pin?.msg === 'wrong' && x.pin.digits === 0);
+  check('a wrong PIN says so and switches nothing', !!s && p.state?.profile?.id === 'default', JSON.stringify(p.state?.pin));
+  p.send({ t: 'pin', cancel: true });
+  s = await p.until((x) => !x.pin);
+  p.send({ t: 'pin', digit: 1 });
+  await sleep(800);
+  check('cancel closes the pad; a key with no pad up does nothing', !!s && !p.state?.pin && p.state?.profile?.id === 'default');
+  p.send({ t: 'profile', id: testProfile });
+  await p.until((x) => x.pin?.step === 'current');
+  typePIN('1234');
+  s = await p.until((x) => x.profile?.id === testProfile && !x.pin, 15000);
+  check('the right PIN from the phone switches to the profile', !!s && p.closed === null, JSON.stringify(p.state?.profile));
+  before = notices();
+  p.send({ t: 'profile', id: 'guest' });
+  s = await p.until((x) => x.profile?.guest === true, 15000);
+  check('Guest opens from the phone, named by the TV', !!s && !!s.profile?.name && notices() === before,
+    JSON.stringify(p.state?.profile));
+  await closeGuide();
+  p.send({ t: 'profile', id: 'nope0000' });
+  const gone = await p.next((m) => m.t === 'notice' && m.code === 'profile-gone', 4000);
+  check('a profile the TV does not have is answered as gone', !!gone);
+
+  // A profile locked after the app was away (-WBProfileLockSeconds 2) sends nothing of its pages;
+  // Back from the phone cannot close the picker; its PIN from the phone opens it again.
+  p.send({ t: 'profile', id: testProfile });
+  await p.until((x) => x.pin?.step === 'current');
+  typePIN('1234');
+  await p.until((x) => x.profile?.id === testProfile && !x.pin, 15000);
+  p.send({ t: 'open', text: pageURL + '?locked', newTab: false });
+  s = await p.until((x) => x.page?.url.endsWith('?locked'), 15000);
+  execFileSync('xcrun', ['simctl', 'launch', sim, 'com.apple.TVSettings'], { stdio: 'ignore' });
+  await sleep(4000);
+  execFileSync('xcrun', ['simctl', 'launch', sim, bundle], { stdio: 'ignore' });
+  await sleep(1500);
+  p.close();
+  p = new Phone();
+  await p.open();
+  s = await p.until((x) => x.profile?.id === testProfile && !!x.screen);
+  const lockedState = JSON.stringify(p.state);
+  check('a locked profile sends none of its pages or tabs, only the picker', !!s && p.state?.tabs.length === 0
+    && !p.state?.page && !lockedState.includes('?locked') && listed().some((c) => c.l.includes(testName)),
+    lockedState.slice(0, 200));
+  const refused = p.next((m) => m.t === 'notice' && m.code === 'locked', 4000);
+  p.send({ t: 'btn', b: 'back' });
+  p.send({ t: 'btn', b: 'home' });
+  check('Back and Home from the phone cannot close the locked picker', !!(await refused) && p.state?.tabs.length === 0);
+  p.send({ t: 'profile', id: testProfile });
+  await p.until((x) => x.pin?.step === 'current');
+  typePIN('1234');
+  s = await p.until((x) => !x.pin && x.page?.url.endsWith('?locked'), 15000);
+  check('its PIN from the phone unlocks it, and its page comes back', !!s, JSON.stringify(p.state?.page));
+
+  // Delete the test profile again, from the default one: Edit Profile > Delete Profile > Delete.
+  p.send({ t: 'profile', id: 'default' });
+  await p.until((x) => x.profile?.id === 'default', 15000);
+  await sleep(1500);
+  const deleting = await openEdit(testProfile);
+  let pressed: Message = { t: 'ui', text: '' };
+  let alert = false;
+  if (deleting) {
+    pressed = await askOn({ t: 'press', id: 'profiles.edit.delete.destructive' });
+    await sleep(1000);
+    // The alert's Delete: a SwiftUI alert button's own identifier never reaches UIKit's alert,
+    // so the TV marks it destructive by the action's style (AgentSnapshot.alertDestructive).
+    alert = listed().some((c) => c.l === 'Delete' && c.x === true);
+    // `accessibilityActivate` does not run a UIKit alert action (agent press: "could not
+    // activate"), so the remote's own keys press it: focus starts on Cancel, Delete is right of it.
+    // The simulator dropped the first Select on the alert now and then (2026-11-08); press again
+    // while the alert is still up.
+    axe('79');
+    for (let i = 0; i < 4; i++) {
+      await sleep(800);
+      axe('40');
+      await sleep(1500);
+      pressed = await askOn({ t: 'ui' });
+      if (!pressed.text.split('\n')[0].includes('AlertController')) break;
+    }
+  }
+  s = await p.until((x) => !(x.profiles || []).some((entry) => entry.id === testProfile), 15000);
+  check('the test profile is deleted again, from an alert whose Delete the phone sees as destructive', !!s && alert,
+    `edit ${deleting}, alert x ${alert}, ${pressed.text.split('\n')[0]}, ${JSON.stringify(p.state?.profiles?.map((entry) => entry.id))}`);
+  for (let i = 0; i < 3 && !(await askOn({ t: 'ui' })).text.startsWith('screen: BrowserViewController\n'); i++) {
+    await askOn({ t: 'key', key: 'menu' });
+    await sleep(800);
+  }
+  p.close();
+} else {
+  console.log('SKIP  profiles from the phone: simulator only (the checks add and delete a profile)');
+}
 
 // The simulators share the Mac's loopback and the remote has only three ports: a test app left
 // running holds one of them for every other simulator.

@@ -116,6 +116,15 @@ enum UserscriptHost {
     /// GM functions a script called that the browser lacks, logged once per launch.
     private static var reportedUnsupported: Set<String> = []
 
+    /// Leaving a profile: what its scripts kept in memory for private tabs, and the questions
+    /// still open, go with it.
+    static func endProfile() {
+        privateValues = [:]
+        privateAnswers = [:]
+        for task in asking.values { task.cancel() }
+        asking = [:]
+    }
+
     /// Everything kept in memory for a script that was deleted.
     static func forget(_ id: String) {
         privateValues[UserscriptLibrary.owner(id)] = nil

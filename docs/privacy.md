@@ -145,7 +145,8 @@ Updates shows the sheet for the new one.
 | This Site's other choices per site (Request As, Dark Pages, Minimum Font Size, Text Size, Bolder Text, Hide Sticky Bars, Pointer Mode, Autoplay, Pop-ups, JavaScript, Strict Security, Referrer); the menu's Dark button writes here too | `UserDefaults`, at most 200 sites, 8 KB | Reset This Site, Remove in Settings > Website Settings, Clear History and Reset Everything |
 | Which block lists are on, and the ETag, version and last fetch of each list fetched on the TV | `UserDefaults`, at most 8 KB | turning a list back to its default |
 | Compiled block lists, refreshed catalogs (and later the lists themselves) | `Caches/ContentRuleLists`, `Caches/Blocklists` | tvOS may empty Caches; the app compiles again from its bundled lists |
-| A copy of the persistent cookies of normal tabs | the Keychain, this device only, at most 256 KB ([`storage.md`](storage.md#keychain-copy-of-the-cookies)) | Clear Cookies & Website Data; deleting the app (the next install's first launch deletes it before anything is restored) |
+| A copy of the persistent cookies of normal tabs, one per profile | the Keychain, this device only, at most 256 KB for the default profile and 128 KB for each other one ([`storage.md`](storage.md#keychain-copy-of-the-cookies)) | Clear Cookies & Website Data (the active profile's copy); deleting the profile; deleting the app (the next install's first launch deletes every profile's copy before anything is restored) |
+| A profile's PIN, as a salted PBKDF2 hash, with the count and time of wrong PINs | the Keychain, this device only ([`storage.md`](storage.md#the-pin-verifier)) | Remove PIN; deleting the profile; deleting the app (the next install's first launch) |
 | A log of engine, page and video failures and launches; pages as scheme, host and path, private tabs as "(private tab)" | `Caches/Diagnostics`, at most 256 KB ([`storage.md`](storage.md#diagnostics-log)) | Clear Log in Settings > About; tvOS may empty Caches |
 | Site icons | `Caches/Favicons`, one PNG per site, hashed file names, at most 200 | Clear Cookies & Website Data |
 | Favourites' large icons, and the site's colour and short name from its manifest | the icons in `Caches/FavoriteIcons` (one PNG per distinct icon, named by its hash); the colour, the name and the icon's file name in the bookmark | removing the bookmark (its icon file goes at the next save); tvOS may empty Caches |
@@ -208,14 +209,67 @@ browser supports it. In the simulator (2026-11-07) the test server saw
 
 Deleting the app removes its container, `UserDefaults` included. Keychain
 items can outlive it (the simulator kept the cookie copy through a delete),
-so the first launch after an install deletes the app's Keychain items before
-the cookie restore runs, and only then sets `install.marker` in
-`UserDefaults`. A reinstall starts signed out. Nothing but the cookie copy
-goes to the Keychain.
+so the first launch after an install deletes every profile's cookie copy
+and every PIN before the cookie restore runs, and only then sets
+`install.marker` in `UserDefaults`. A reinstall starts signed out, with
+no PIN. Besides the cookie copies and the PINs, only the phone remote's
+pairing goes to the Keychain ([Phone remote](#phone-remote)), and the
+reinstall leaves that alone.
 
 Clear Cookies & Website Data also resets the ephemeral sessions and deletes
 what older Webby builds left: the shared session's cookies and cache, its
 `HSTS.plist` host list, and Webby's `BrowserCache` folder.
+
+## Profiles and Guest
+
+Each profile's sign-ins, site storage, history, bookmarks, tabs, settings,
+per-site choices, block list choices, userscripts and extensions are its
+own ([`storage.md`](storage.md#profiles)): every profile's WebKit store has
+its own cookie file, since a store without one shares WebKit's default
+cookies with every other store (measured, research note). A UI test
+(`ProfileTests.testProfilesKeepSiteDataApart`) writes a cookie,
+localStorage and IndexedDB in one profile and checks that another profile
+and the default one see none of it, and that the first sees all of it after
+a kill and relaunch.
+
+- Switching profiles closes every tab, private ones included, drops the
+  private store and empties Recently Closed and `PrivateSession`: private
+  tabs never carry from one person to another.
+- The diagnostics log names a profile by its place in the list ("Switched
+  to profile 3", "Profile 2 locked after 1830 s away"), never by its name.
+- A profile with a PIN is covered in the app switcher whatever is on screen
+  (`PrivacyCover`), and its pages stay behind the picker until the right
+  PIN after Lock After.
+- **Guest** writes nothing: its settings are the app's defaults in memory,
+  its store is in memory, and every tab is private, with the non-persistent
+  data store private tabs use. It has no favourites, no history, no
+  userscripts or extensions of its own, and pairs no phone. Leaving Guest,
+  or the app ending, drops all of it; a launch never opens Guest again by
+  itself. `ProfileTests.testGuestLeavesNothing` checks that a site's data
+  from one Guest session is gone in the next and never reaches the default
+  profile.
+
+## Profile PINs
+
+A PIN is a lock, not encryption (owner, 2026-11-08). It keeps one member
+of the household out of another's profile. It does not protect the data
+from someone with the device and a Mac: the profile's sites, history and
+settings are stored as they are without a PIN
+([`design/profiles.md`](design/profiles.md#room-for-encryption-later)).
+
+- Four digits, typed on the app's own pad, not the system's text entry,
+  so nothing offers to remember or dictate them. The pad shows dots, never
+  the digits; VoiceOver hears "2 of 4 digits entered".
+- The digits are never logged, written to disk or sent anywhere. The
+  Keychain keeps a random 16-byte salt and a PBKDF2-SHA256 hash with
+  100,000 rounds, this device only, so it never reaches iCloud or a
+  backup ([`storage.md`](storage.md#the-pin-verifier)). Four digits are
+  still only 10,000 guesses for someone who can read that item.
+- The count of wrong PINs is in the Keychain item too, so killing the app
+  does not reset it. After 5 wrong PINs the pad waits 30 seconds, then
+  twice as long after each further one, up to 15 minutes.
+- A forgotten PIN has no reset: deleting the profile, with its data, is
+  the way past it.
 
 ## Block All Cookies
 
@@ -414,15 +468,23 @@ What a paired phone is told:
   panels are open, the start page's favorites and Continue Watching. Never
   a field's value, never a private tab's title, address or site on any
   screen, and while a private tab is on screen only the browser's own
-  controls (those with an accessibility identifier).
+  controls (those with an accessibility identifier);
+- the active profile and the profiles to switch to, by name and picture
+  (Guest by the TV's word for it), never which ones have a PIN; while the
+  TV shows its PIN pad, whose PIN it asks for and how many digits are
+  typed, never the digits. While a profile is locked behind its PIN,
+  nothing of its pages, tabs or favorites.
 
 What it can do: move the pointer, click, scroll, type into the TV's open
 prompt, open an address or search, switch, open and close normal tabs,
 open favorites, play, pause, skip and seek, press Back, Menu, Home and
 Select, change the page's zoom and This Site's choices, and press any
 control on a screen without the pointer, Settings' included, as the Siri
-Remote can. It cannot read a page, cookies, or what a field holds, and
-cannot select or close a private tab. Its Back never leaves the app.
+Remote can. It drives whichever profile is active and can switch
+profiles, typing a PIN on the TV's pad when one is asked for, with the
+same attempt count and waits. It cannot read a page, cookies, or what a
+field holds, and cannot select or close a private tab. Its Back never
+leaves the app.
 
 To list a screen's controls the app runs its accessibility runtime while
 the phone remote is on ([`remote.md`](remote.md#the-accessibility-runtime));

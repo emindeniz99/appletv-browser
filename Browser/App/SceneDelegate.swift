@@ -16,23 +16,33 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     ) {
         guard let windowScene = scene as? UIWindowScene else { return }
         let window = UIWindow(windowScene: windowScene)
-        window.rootViewController = BrowserViewController()
-        window.makeKeyAndVisible()
         self.window = window
-        open(connectionOptions.urlContexts)
-        if let browser { SiriRouter.browserDidLoad(browser) }
+        // A link that came with the launch waits for the profile (`ProfileSwitch.pendingTarget`).
+        if let url = connectionOptions.urlContexts.first?.url {
+            ProfileSwitch.pendingTarget = ShelfLink.target(of: url)
+        }
+        switch Profiles.shared.launchChoice() {
+        case .open(let id):
+            ProfileSwitch.show(id, in: window)
+        case .picker(let focus):
+            window.rootViewController = ProfilePickerHost.atLaunch(focus: focus)
+        }
+        window.makeKeyAndVisible()
         // Siri's list of favourite names, after an install or update that changed none of them.
         BrowserShortcuts.updateAppShortcutParameters()
         // `-WBOpenURL <address>` opens a page at launch, for UI tests: XCUITest on tvOS has no
         // way to open a URL in the app.
         if let address = UserDefaults.standard.string(forKey: "WBOpenURL"), let url = URL(string: address) {
-            browser?.open(url)
+            if let browser { browser.open(url) } else { ProfileSwitch.pendingTarget = url }
         }
         // Userscripts' update check, once a day, a little after launch so it does not compete
         // with the first page.
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(20))
-            guard let count = await UserscriptLibrary.shared.checkForUpdatesIfDue(), count > 0 else { return }
+            // Only once a profile is open: the picker may still be up.
+            guard self?.browser != nil, !ProfileContext.current.isGuest,
+                let count = await UserscriptLibrary.shared.checkForUpdatesIfDue(), count > 0
+            else { return }
             self?.browser?.toast.show(String(localized: "Userscript updates: \(count). See Settings > Userscripts."))
         }
     }
@@ -49,26 +59,70 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {
+        // A profile that locked again has the picker over its pages by now (`lockIfAwayLong`).
         browser?.removePrivacyCover()
     }
 
     var browser: BrowserViewController? { window?.rootViewController as? BrowserViewController }
 
+    /// The app's one window, whatever its root (the browser, or the picker at launch).
+    static var window: UIWindow? {
+        UIApplication.shared.connectedScenes.lazy.compactMap { ($0.delegate as? SceneDelegate)?.window }.first
+    }
+
     func sceneWillEnterForeground(_ scene: UIScene) {
         Diagnostics.runInFront(build: SettingsView.version)
+        lockIfAwayLong()
+    }
+
+    /// When the app went to the background, by the wall clock and by the system's uptime, which
+    /// stops while the TV sleeps (`ProfileLock`).
+    private var leftFront: (wall: Date, uptime: TimeInterval)?
+
+    /// A profile with a PIN locks again after Lock After away, or after the TV slept with Ask at
+    /// Launch on: the picker comes up over its pages, its own card focused, before the privacy
+    /// cover goes.
+    private func lockIfAwayLong() {
+        guard let leftFront, let browser, let profile = Profiles.shared.active, !ProfileLockState.isLocked else {
+            return
+        }
+        self.leftFront = nil
+        let awayWall = Date().timeIntervalSince(leftFront.wall)
+        let awayUptime = ProcessInfo.processInfo.systemUptime - leftFront.uptime
+        let locks =
+            ProfileLock.locksOnReturn(
+                hasPIN: profile.hasPIN, lockAfter: Profiles.shared.lockAfter, askAtLaunch: Profiles.shared.askAtLaunch,
+                awayWall: awayWall, awayUptime: awayUptime)
+            || (profile.hasPIN && TestMode.profileLockSeconds.map { awayWall >= $0 } == true)
+        guard locks else { return }
+        ProfileLockState.isLocked = true
+        Diagnostics.log(
+            .storage, "Profile \(Profiles.shared.number(of: profile.id)) locked after \(Int(awayWall)) s away")
+        if browser.presentedViewController != nil {
+            browser.dismiss(animated: false) {
+                browser.presentProfilePicker(.locked(active: profile.id), animated: false)
+            }
+        } else {
+            browser.presentProfilePicker(.locked(active: profile.id), animated: false)
+        }
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {
+        leftFront = (Date(), ProcessInfo.processInfo.systemUptime)
         LibraryStore.shared.saveNow()
         (window?.rootViewController as? BrowserViewController)?.tabManager.saveSession()
         Diagnostics.runLeftFront()
     }
 
+    /// Opens in the active profile; with the picker up (at launch, or locked), it waits for the
+    /// profile chosen next, and never opens a profile with a PIN without it.
     private func open(_ contexts: Set<UIOpenURLContext>) {
-        guard let url = contexts.first?.url,
-            let target = ShelfLink.target(of: url),
-            let browser = window?.rootViewController as? BrowserViewController
-        else { return }
+        guard let url = contexts.first?.url, let target = ShelfLink.target(of: url) else { return }
+        guard let browser = window?.rootViewController as? BrowserViewController, !ProfileLockState.isLocked
+        else {
+            ProfileSwitch.pendingTarget = target
+            return
+        }
         browser.open(target)
     }
 }
