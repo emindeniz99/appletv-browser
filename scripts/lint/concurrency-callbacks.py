@@ -77,6 +77,10 @@ TRAP_RULES = [
      "UIKit aborts when the environment is in no window; use BrowserViewController.requestFocus(into:)"),
     ("view-window", r"\.view\.window\?\.(?:addGestureRecognizer|addSubview|insertSubview)\(",
      "the browser's view is out of its window while the native player is full screen; use SceneDelegate.window"),
+    # Reading the window through the browser's view fails the same way: agent access answered
+    # "no window" under the native player (docs/BUGS.md, 2026-11-08).
+    ("view-window", r"\bbrowser\??\.view\.window\b",
+     "the browser's view is out of its window while the native player is full screen; use SceneDelegate.window"),
 ]
 
 FUNC_RE = re.compile(r"^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|private|fileprivate|internal|static|final|override|"

@@ -99,3 +99,8 @@ Browser/Profiles/DefaultsLimitProbe.swift | assume-isolated | ) { _ in MainActor
 # Guest's in-memory defaults: init(suiteName:) fails only for the app's own bundle id or
 # NSGlobalDomain, and this suite name is neither.
 Browser/Profiles/ProfileStorage.swift | force-unwrap | super.init(suiteName: "local.appletvbrowser.volatile")!
+
+# --- view-window: the browser's view's window ---
+
+# Only a fallback for when no scene has a SceneDelegate window; the scene's window comes first.
+Browser/Remote/PhoneScreen.swift | view-window | (SceneDelegate.window ?? browser.view.window)?.addGestureRecognizer(watcher)
