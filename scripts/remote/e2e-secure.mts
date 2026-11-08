@@ -244,6 +244,34 @@ async function pressMenu(page: Page, transport: string) {
   await watcher.until((s) => !menuOpen(s));
 }
 
+/** The trackpad's scroll strip (one-handed scrolling): a drag that starts on it sends scrolls and
+ *  never a pointer move, while the same drag on the pad moves the pointer. A page on the TV puts
+ *  the trackpad up (the start page shows the screen list instead). The panel's sends are counted
+ *  by wrapping tvRemote.send; the mouse stands in for a finger (the pad and the strip take both). */
+async function checkScrollStrip(page: Page) {
+  watcher.send({ t: 'open', text: `${loaderOrigin}/` });
+  const pad = await page.until("document.getElementById('scrollStrip') && document.getElementById('surface')", 10000);
+  if (pad === null) return check('the trackpad shows over a page, with its scroll strip', false, 'no #surface or #scrollStrip');
+  const drag = (selector: string, dx: number) => `
+    const sent = []; const original = tvRemote.send; tvRemote.send = (m) => { sent.push(m.t); return original.call(tvRemote, m); };
+    const el = document.querySelector('${selector}'); const r = el.getBoundingClientRect();
+    const x = r.left + ${dx}, y = r.top + r.height / 2;
+    el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: x, clientY: y, buttons: 1 }));
+    for (let i = 1; i <= 5; i++) {
+      window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: y - 20 * i, buttons: 1 }));
+      await new Promise((done) => setTimeout(done, 40));
+    }
+    window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    await new Promise((done) => setTimeout(done, 1000));
+    tvRemote.send = original;
+    return sent;`;
+  const onStrip: string[] = await page.run(drag('#scrollStrip', 22));
+  check('a drag on the trackpad\'s scroll strip scrolls and never moves the pointer',
+    onStrip.includes('s') && !onStrip.includes('m') && !onStrip.includes('c'), JSON.stringify(onStrip));
+  const onPad: string[] = await page.run(drag('#surface', 40));
+  check('the same drag on the pad itself moves the pointer', onPad.includes('m') && !onPad.includes('s'), JSON.stringify(onPad));
+}
+
 // 1. The public copy, over WebTransport.
 {
   const mark = tvLog().length;
@@ -345,6 +373,7 @@ async function pressMenu(page: Page, transport: string) {
     check('it says it is not protected against the network',
       /not protected/i.test(await page.run("return (document.getElementById('unprotected') || {}).textContent || '';")));
     await pressMenu(page, 'WebSocket');
+    await checkScrollStrip(page);
 
     // 5b. Add to Home Screen: the page holds a transfer address (this page's address with a one-time
     //     transfer secret from the TV) for its button to share or open in a new tab; its own address
