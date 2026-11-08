@@ -85,6 +85,36 @@
         }
       }
     },
+    "%@ asks for a client certificate, which this browser cannot send." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bir istemci sertifikası istiyor; bu tarayıcı bunu gönderemez."
+          }
+        }
+      }
+    },
+    "%@ asks you to sign in. Reload the page to do it." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ giriş yapmanızı istiyor. Giriş yapmak için sayfayı yenileyin."
+          }
+        }
+      }
+    },
+    "%@ did not open: its certificate failed the check." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ açılmadı: sertifikası denetimden geçmedi."
+          }
+        }
+      }
+    },
     "%@ does not match the checksum the script names." : {
       "localizations" : {
         "tr" : {
@@ -692,6 +722,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bir betik yalnızca onu buradan ya da adresinden yükledikten sonra çalışır. Yazılan ya da telefon kumandasından gönderilen bir .user.js adresi önce ne yaptığını gösterir. Tarayıcı günde bir kez yeni sürümlere bakar; bir güncelleme yalnızca Güncellemeleri Denetle'den yüklenir."
+          }
+        }
+      }
+    },
+    "A secure connection to %@ could not be set up." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ile güvenli bağlantı kurulamadı."
           }
         }
       }
@@ -2644,6 +2684,16 @@
         }
       }
     },
+    "Go Back" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geri Dön"
+          }
+        }
+      }
+    },
     "Go back a page. On the start page, return to your page" : {
       "localizations" : {
         "tr" : {
@@ -3756,6 +3806,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Güvenli değil"
+          }
+        }
+      }
+    },
+    "Not secure: the password is sent unencrypted." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güvenli değil: parola şifrelenmeden gönderilir."
           }
         }
       }
@@ -5745,6 +5805,46 @@
         }
       }
     },
+    "The certificate of %@ has expired, or the date on this Apple TV is wrong." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sertifikasının süresi dolmuş ya da bu Apple TV'nin tarihi yanlış."
+          }
+        }
+      }
+    },
+    "The certificate of %@ is not trusted. It may be self-signed or made for another site." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sertifikasına güvenilmiyor. Kendinden imzalı olabilir ya da başka bir site için yapılmış olabilir."
+          }
+        }
+      }
+    },
+    "The certificate of %@ is not valid yet, or the date on this Apple TV is wrong." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sertifikası henüz geçerli değil ya da bu Apple TV'nin tarihi yanlış."
+          }
+        }
+      }
+    },
+    "The certificate of %@ was not issued by an authority this Apple TV trusts." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sertifikasını bu Apple TV'nin güvendiği bir kuruluş vermemiş."
+          }
+        }
+      }
+    },
     "The device sites are told this is. They send a page made for it." : {
       "localizations" : {
         "tr" : {
@@ -5791,6 +5891,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu sitenin sayfalarının açıldığı mod."
+          }
+        }
+      }
+    },
+    "The page did not open, so nothing you send can reach someone posing as the site." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfa açılmadı; böylece gönderdiğiniz hiçbir şey kendini site gibi gösteren birine ulaşamaz."
           }
         }
       }
@@ -5851,6 +5961,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Betik kaydedilemedi."
+          }
+        }
+      }
+    },
+    "The site says: “%@”" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Site diyor ki: “%@”"
+          }
+        }
+      }
+    },
+    "The user name or password was not accepted." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kullanıcı adı ya da parola kabul edilmedi."
           }
         }
       }
@@ -5921,6 +6051,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "İnce yazıları kalınlaştırır, soluk yazıları koyulaştırır."
+          }
+        }
+      }
+    },
+    "This Connection Is Not Secure" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Bağlantı Güvenli Değil"
           }
         }
       }
@@ -6331,6 +6471,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Telefonunuzu bu tarayıcı için izleme paneli ve klavye olarak kullanın."
+          }
+        }
+      }
+    },
+    "User Name" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kullanıcı Adı"
           }
         }
       }
