@@ -1,0 +1,1164 @@
+<!doctype html>
+<!--
+  Tab History on the TV: clickable design mockup (2026-11-08). Not the product: fake trees only,
+  nothing loads. Three directions for a Tab History that starts on the current page and reaches
+  every page in a few presses (docs/engine.md "Tab History", docs/design/README.md). The trees
+  follow NavigationTree in BrowserCore: nodes with an address, a title, when they were first
+  opened and the last ten re-opens; `path` is WebKit's Back and Forward list.
+  React 19.3.1 and htm 3.1.1 load as ES modules from jsDelivr, so the file needs no build step.
+  The keyboard is the Siri Remote: arrows move focus, Enter is Select, Escape or Backspace is
+  Back, Space is Play/Pause. URL options: ?dir=a|b|c&data=linear|branches|deep|private&nomock
+  and &keys=LLUS (L R U D, S Select, M Back, P Play/Pause; H holds Left for a second).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<title>Tab History Mockup</title>
+<style>
+:root {
+  color-scheme: dark;
+  --page: #050608;
+  --bg: #0c0e15;
+  --text: #f5f6fa;
+  --text2: rgba(235, 235, 245, 0.68);
+  --text3: rgba(235, 235, 245, 0.42);
+  --glass: rgba(255, 255, 255, 0.075);
+  --glass-2: rgba(255, 255, 255, 0.13);
+  --glass-line: rgba(255, 255, 255, 0.16);
+  --focus-bg: rgba(255, 255, 255, 0.24);
+  --focus-line: rgba(255, 255, 255, 0.62);
+  --accent: #0a84ff;
+  --accent-soft: rgba(10, 132, 255, 0.22);
+  --private: #9b5cff;
+  --line: rgba(255, 255, 255, 0.22);
+  --mock: #8b6cff;
+  --blur: blur(30px) saturate(170%);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--page); color: var(--text); overflow: hidden;
+  font-family: -apple-system, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+
+/* ---- Mock bar: the mockup's own controls, not part of the design ------------------------- */
+.mockbar { margin: 8px 8px 0; padding: 6px 10px; border: 1.5px dashed var(--mock); border-radius: 14px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 13px; color: var(--text2);
+  background: rgba(139, 108, 255, 0.07); }
+.mockbar .tag { color: var(--mock); font-weight: 700; letter-spacing: 0.06em; }
+.mockbar .seg { display: flex; gap: 3px; background: rgba(255,255,255,0.05); padding: 3px; border-radius: 10px; }
+.mockbar .seg button { border: 0; background: transparent; padding: 5px 10px; border-radius: 8px; cursor: pointer; color: var(--text2); font-size: 13px; }
+.mockbar .seg button[aria-pressed="true"] { background: var(--mock); color: #fff; }
+.mockbar .tool { border: 1px solid rgba(139,108,255,0.5); background: transparent; color: var(--mock); border-radius: 8px; padding: 4px 10px; cursor: pointer; font-size: 13px; }
+.mockbar .count b { color: var(--text); font-variant-numeric: tabular-nums; }
+.mockbar .why { flex-basis: 100%; font-size: 12.5px; }
+.mockbar .why b { color: var(--mock); }
+.mockbar kbd { font: inherit; font-size: 11.5px; border: 1px solid var(--glass-line); border-radius: 5px; padding: 0 5px; color: var(--text); }
+.mocktab { position: fixed; left: 0; top: 40%; z-index: 9; border: 1.5px dashed var(--mock); border-left: 0; border-radius: 0 10px 10px 0;
+  background: rgba(20,16,40,0.9); color: var(--mock); writing-mode: vertical-rl; padding: 10px 4px; cursor: pointer; font-size: 12px; }
+
+/* ---- The TV ------------------------------------------------------------------------------ */
+.stage { display: flex; justify-content: center; padding: 8px; }
+.tvbox { position: relative; overflow: hidden; border-radius: 10px; box-shadow: 0 0 0 1px #222, 0 20px 60px rgba(0,0,0,0.6); }
+.tv { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; overflow: hidden; background: var(--bg); }
+.tv .under { position: absolute; inset: 0; background:
+  radial-gradient(900px 600px at 15% 10%, rgba(40, 90, 200, 0.35), transparent 70%),
+  radial-gradient(800px 700px at 90% 90%, rgba(120, 40, 140, 0.28), transparent 70%),
+  linear-gradient(180deg, #11141d, #090a0f); }
+.tv.private .under { background:
+  radial-gradient(900px 600px at 15% 10%, rgba(120, 60, 220, 0.45), transparent 70%),
+  radial-gradient(800px 700px at 90% 90%, rgba(80, 30, 160, 0.35), transparent 70%),
+  linear-gradient(180deg, #160f24, #0b0812); }
+.tv.private { --accent: var(--private); --accent-soft: rgba(155, 92, 255, 0.25); }
+.panel { position: absolute; inset: 0; }
+
+.header { position: absolute; left: 90px; right: 90px; top: 52px; height: 80px; display: flex; align-items: center; gap: 24px; }
+.header h1, .header .sub { white-space: nowrap; flex: none; }
+.header h1 { font-size: 56px; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+.header .sub { font-size: 27px; color: var(--text2); }
+.header .spacer { flex: 1; }
+.pill { display: inline-flex; align-items: center; gap: 10px; padding: 8px 20px; border-radius: 999px; font-size: 25px; background: var(--glass); border: 1px solid var(--glass-line); color: var(--text2); white-space: nowrap; }
+.pill.private { background: var(--private); border-color: transparent; color: #fff; font-weight: 600; }
+
+/* Glass surfaces with a specular edge, close to the app's Liquid Glass */
+.glass { background: var(--glass); border: 1px solid var(--glass-line); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12); }
+
+/* ---- Site marks (generic, no logos) ------------------------------------------------------- */
+.fav { display: inline-grid; place-items: center; border-radius: 22%; font-weight: 700; flex: none; color: #fff; }
+.fav.serif { font-family: "Times New Roman", Georgia, serif; font-weight: 400; }
+.thumb { position: relative; overflow: hidden; border-radius: 14px; }
+.thumb .bar { position: absolute; left: 8%; height: 5%; border-radius: 4px; background: rgba(255,255,255,0.32); }
+.thumb .mark { position: absolute; right: 8%; bottom: 10%; }
+.thumb .play { position: absolute; left: 50%; top: 45%; transform: translate(-50%,-50%); width: 22%; aspect-ratio: 1.4; border-radius: 22%; background: rgba(255,255,255,0.92); display: grid; place-items: center; }
+.thumb .play::after { content: ""; border-left: 18px solid #d11; border-top: 11px solid transparent; border-bottom: 11px solid transparent; margin-left: 5px; }
+
+/* ---- Hint bar (part of the design: says what each button does now) ---------------------- */
+.hints { position: absolute; left: 90px; right: 90px; bottom: 44px; height: 70px; display: flex; align-items: center; gap: 34px; font-size: 25px; color: var(--text2); white-space: nowrap; }
+.hints .h { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.hints .h.main { flex: 1 1 auto; overflow: hidden; }
+.hints .h.main span { overflow: hidden; text-overflow: ellipsis; }
+.hints .h.main b { color: var(--text); font-weight: 600; }
+.key { display: inline-grid; place-items: center; min-width: 46px; height: 46px; padding: 0 10px; border-radius: 23px; background: var(--glass-2); border: 1px solid var(--glass-line); color: var(--text); font-size: 21px; font-weight: 600; flex: none; }
+.key.round { width: 46px; padding: 0; }
+.key.round::after { content: ""; width: 18px; height: 18px; border-radius: 50%; background: var(--text); }
+
+.toast { position: absolute; right: 90px; top: 60px; padding: 18px 30px; border-radius: 999px; font-size: 27px; z-index: 30;
+  background: rgba(40, 44, 58, 0.82); border: 1px solid var(--glass-line); backdrop-filter: var(--blur); box-shadow: 0 20px 50px rgba(0,0,0,0.5); animation: toast 2.6s ease forwards; }
+@keyframes toast { 0% { opacity: 0; transform: translateY(-14px); } 10%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+.bump-x { animation: bumpx 0.26s ease; }
+.bump-y { animation: bumpy 0.26s ease; }
+@keyframes bumpx { 30% { translate: -10px 0; } 60% { translate: 7px 0; } }
+@keyframes bumpy { 30% { translate: 0 -10px; } 60% { translate: 0 7px; } }
+
+/* ---- Detail block (A caption, B panel, C preview) ---------------------------------------- */
+.detail .dtitle { font-size: 40px; font-weight: 600; line-height: 1.18; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.detail .durl { font-size: 24px; color: var(--text3); margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.detail .dmeta { font-size: 25px; color: var(--text2); margin-top: 10px; display: flex; gap: 6px 14px; align-items: center; flex-wrap: wrap; }
+.nw { white-space: nowrap; }
+.rel { display: inline-flex; align-items: center; gap: 8px; padding: 4px 14px; border-radius: 999px; font-size: 22px; font-weight: 600; background: var(--glass-2); color: var(--text); white-space: nowrap; }
+.rel.current { background: var(--accent); color: #fff; }
+.rel.branch { background: rgba(255, 190, 70, 0.2); color: #ffd27a; }
+.rel.forward { background: rgba(255,255,255,0.1); color: var(--text2); }
+
+/* ---- A: Timeline -------------------------------------------------------------------------- */
+.trackline { position: absolute; left: 90px; right: 90px; top: 162px; height: 56px; display: flex; align-items: center; gap: 18px; font-size: 27px; color: var(--text2); white-space: nowrap; }
+.trackline b { color: var(--text); font-weight: 600; }
+.trackline .alt { display: inline-flex; gap: 10px; align-items: center; padding: 6px 18px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); max-width: 560px; overflow: hidden; text-overflow: ellipsis; font-size: 24px; }
+.trackline .alt span { overflow: hidden; text-overflow: ellipsis; }
+.strip { position: absolute; left: 0; top: 226px; height: 430px; width: 100%; }
+.strip .rail { position: absolute; top: 0; left: 0; height: 100%; transition: transform 0.32s cubic-bezier(.2,.8,.2,1); }
+.runbar { position: absolute; top: 0; height: 40px; border-top: 2px solid var(--line); font-size: 22px; color: var(--text3); padding-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.runbar b { color: var(--text2); font-weight: 600; }
+.card { position: absolute; top: 84px; width: 380px; border-radius: 26px; padding: 14px; cursor: pointer; transition: transform 0.25s ease, background 0.25s ease, box-shadow 0.25s ease, opacity 0.25s; background: #191c26; border: 1px solid var(--glass-line); }
+.card .thumb { height: 196px; }
+.card .ctitle { font-size: 27px; font-weight: 600; line-height: 1.2; margin: 14px 4px 0; height: 65px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card .cmeta { font-size: 21px; color: var(--text3); margin: 6px 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .badge { position: absolute; top: 24px; left: 24px; }
+.card .badge .rel:not(.current), .card .forkb { background: rgba(10, 12, 20, 0.72); color: #fff; }
+.card .forkb.branch { color: #ffd27a; }
+.card .forkb { position: absolute; top: 24px; right: 24px; }
+.card .deckb { position: absolute; top: 166px; left: 24px; background: rgba(0,0,0,0.55); color: #fff; }
+.card.fwd { opacity: 0.78; }
+.card.focused { transform: translateY(-12px) scale(1.14); background: linear-gradient(180deg, #4b4f5d, #3a3d49); border-color: var(--focus-line); z-index: 5; opacity: 1;
+  box-shadow: 0 40px 70px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.5); }
+.card.current:not(.focused) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent); }
+.deck { position: absolute; top: 84px; width: 380px; height: 335px; border-radius: 26px; border: 1px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.12); }
+.caption { position: absolute; left: 90px; right: 90px; top: 664px; height: 150px; text-align: center; }
+.caption .dmeta { justify-content: center; }
+.minimap { position: absolute; left: 90px; right: 90px; top: 828px; height: 104px; border-radius: 24px; }
+.minimap .lbl { position: absolute; left: 22px; top: 12px; font-size: 20px; color: var(--text3); }
+
+/* ---- B: Tree map -------------------------------------------------------------------------- */
+.map { position: absolute; left: 0; right: 0; top: 140px; height: 580px; overflow: hidden; }
+.world { position: absolute; left: 0; top: 0; transition: transform 0.32s cubic-bezier(.2,.8,.2,1); }
+.tnode { position: absolute; width: 150px; margin-left: -75px; margin-top: -36px; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+.tnode .dot { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: #1c1f2a; border: 3px solid rgba(255,255,255,0.28); transition: transform 0.22s ease, box-shadow 0.22s ease; position: relative; }
+.tnode .dot .fav { border-radius: 50%; }
+.tnode.onpath .dot { border-color: rgba(10,132,255,0.75); }
+.tv.private .tnode.onpath .dot { border-color: rgba(155,92,255,0.8); }
+.tnode.current .dot { border: 6px solid var(--accent); box-shadow: 0 0 0 6px var(--accent-soft); }
+.tnode.focused .dot { transform: scale(1.32); border-color: #fff; box-shadow: 0 0 0 8px rgba(255,255,255,0.18), 0 22px 40px rgba(0,0,0,0.6); z-index: 4; }
+.tnode .tl { margin-top: 10px; width: 150px; text-align: center; font-size: 22px; line-height: 1.2; color: var(--text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tnode.tpill .tl { width: 200px; }
+.tnode.focused .tl { opacity: 0; }
+.tnode.current .tl, .tnode.fork .tl { color: var(--text2); }
+.tnode .now { position: absolute; top: -44px; }
+.tnode.tpill .dot { width: 120px; border-radius: 36px; font-size: 26px; font-weight: 700; color: var(--text2); background: #191b25; border-style: dashed; }
+.tnode.tpill.focused .dot { color: var(--text); }
+.daymark { position: absolute; top: 0; width: 2px; border-left: 2px dashed rgba(255,255,255,0.14); }
+.daylabel { position: absolute; top: 4px; font-size: 22px; color: var(--text3); padding-left: 12px; white-space: nowrap; }
+.mapdetail { position: absolute; left: 90px; right: 90px; top: 732px; height: 186px; border-radius: 28px; padding: 24px 34px; display: flex; gap: 30px; align-items: center; }
+.mapdetail .detail { flex: 1; min-width: 0; }
+
+/* ---- C: Smart list ------------------------------------------------------------------------ */
+.search { width: 560px; flex: none; height: 70px; border-radius: 35px; display: flex; align-items: center; gap: 16px; padding: 0 28px; font-size: 27px; color: var(--text3); transition: transform 0.2s, background 0.2s; }
+.search.focused { background: #fff; color: #333; transform: scale(1.05); }
+.search .q { color: var(--text); font-weight: 600; }
+.search.focused .q { color: #000; }
+.modes { position: absolute; left: 90px; top: 162px; display: flex; gap: 10px; padding: 6px; border-radius: 40px; }
+.modes button { border: 0; background: transparent; font-size: 27px; padding: 10px 30px; border-radius: 32px; color: var(--text2); cursor: pointer; transition: transform 0.2s; }
+.modes button.sel { background: var(--glass-2); color: var(--text); font-weight: 600; }
+.modes.zone button.sel { background: #fff; color: #000; transform: scale(1.08); }
+.list { position: absolute; left: 70px; width: 1200px; top: 250px; height: 680px; overflow: hidden; padding: 0 20px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 90%, transparent); mask-image: linear-gradient(to bottom, #000 90%, transparent); }
+.list .inner { position: absolute; left: 20px; right: 20px; top: 0; transition: transform 0.3s cubic-bezier(.2,.8,.2,1); }
+.sec { position: absolute; left: 0; right: 0; height: 64px; padding-top: 22px; font-size: 24px; font-weight: 600; color: var(--text3); letter-spacing: 0.02em; }
+.row { position: absolute; left: 0; right: 0; height: 88px; border-radius: 20px; display: flex; align-items: center; gap: 22px; padding: 0 22px; cursor: pointer; transition: transform 0.2s ease, background 0.2s ease; }
+.row .tag { width: 86px; flex: none; display: flex; justify-content: center; }
+.row .tt { flex: 1; min-width: 0; }
+.row .t1 { font-size: 29px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .t2 { font-size: 22px; color: var(--text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
+.row .tm { font-size: 23px; color: var(--text3); white-space: nowrap; flex: none; }
+.row.pinned { background: var(--accent-soft); }
+.row.focused { background: #f2f3f7; color: #0b0b10; transform: scale(1.035); box-shadow: 0 24px 48px rgba(0,0,0,0.5); z-index: 3; }
+.row.focused .t2, .row.focused .tm { color: rgba(10,10,20,0.6); }
+.row.focused .rel { background: rgba(0,0,0,0.08); color: #111; }
+.row.focused .rel.current { background: var(--accent); color: #fff; }
+.row.focused .rel.branch { background: #ffe2a6; color: #6a4300; }
+.row.child { margin-left: 70px; }
+.row.group .t1 b { font-weight: 700; }
+.row .chev { font-size: 30px; color: var(--text3); width: 30px; text-align: center; flex: none; }
+.row.focused .chev { color: #333; }
+.chips .lbl { flex: none; display: inline-flex; align-items: center; gap: 8px; margin-right: 14px; }
+.chips { position: absolute; left: 108px; right: 0; height: 76px; display: flex; align-items: center; gap: 14px; font-size: 23px; color: var(--text3); }
+.chip { padding: 10px 22px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); color: var(--text2); white-space: nowrap; max-width: 420px; overflow: hidden; text-overflow: ellipsis; cursor: pointer; transition: transform 0.2s; }
+.chip.focused { background: #f2f3f7; color: #111; transform: scale(1.08); box-shadow: 0 16px 30px rgba(0,0,0,0.45); }
+mark { background: rgba(255, 214, 10, 0.4); color: inherit; border-radius: 4px; padding: 0 2px; }
+.row.focused mark { background: #ffd60a; }
+.preview { position: absolute; left: 1330px; right: 90px; top: 250px; height: 640px; border-radius: 30px; padding: 26px; }
+.preview .thumb { height: 230px; }
+.preview .detail .dtitle { font-size: 34px; -webkit-line-clamp: 3; margin-top: 20px; }
+.preview .crumbs { margin-top: 18px; font-size: 22px; color: var(--text3); line-height: 1.4; }
+.preview .crumbs b { color: var(--text2); font-weight: 500; }
+.empty { position: absolute; left: 0; top: 40px; font-size: 30px; color: var(--text2); }
+
+/* ---- After Select: the page, to show what Back and Forward hold now ---------------------- */
+.pageview { position: absolute; inset: 0; }
+.pageview .site { position: absolute; inset: 0; opacity: 0.55; }
+.pageview .capsule { position: absolute; left: 50%; top: 40px; transform: translateX(-50%); padding: 14px 30px; border-radius: 999px; font-size: 26px; background: rgba(30,32,44,0.8); border: 1px solid var(--glass-line); white-space: nowrap; max-width: 1200px; overflow: hidden; text-overflow: ellipsis; }
+.pageview .card2 { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 1180px; border-radius: 34px; padding: 40px 50px; }
+.pageview h2 { margin: 0 0 6px; font-size: 44px; }
+.pageview .lists { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 30px; margin-top: 26px; font-size: 24px; color: var(--text2); }
+.pageview .lists ol { margin: 8px 0 0; padding-left: 30px; }
+.pageview .lists li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 3px 0; }
+.pageview .again { margin-top: 30px; display: inline-flex; align-items: center; gap: 14px; padding: 16px 34px; border-radius: 999px; background: #f2f3f7; color: #111; font-size: 28px; font-weight: 600; border: 0; cursor: pointer; transform: scale(1.04); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="module">
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'https://cdn.jsdelivr.net/npm/react@19.3.1/+esm';
+import { createRoot } from 'https://cdn.jsdelivr.net/npm/react-dom@19.3.1/client/+esm';
+import htm from 'https://cdn.jsdelivr.net/npm/htm@3.1.1/+esm';
+const html = htm.bind(React.createElement);
+
+// ================================================================================================
+// Time: the mockup's "now" is Sunday 8 November 2026, 21:50.
+// ================================================================================================
+const NOW = new Date(2026, 10, 8, 21, 50).getTime();
+const MIN = 60000;
+const at = (day, h, m) => new Date(2026, 10, 8 + day, h, m).getTime();
+const two = (n) => String(n).padStart(2, '0');
+const hm = (t) => { const d = new Date(t); return `${two(d.getHours())}:${two(d.getMinutes())}`; };
+const dayIndex = (t) => Math.floor((new Date(t).setHours(0, 0, 0, 0) - new Date(NOW).setHours(0, 0, 0, 0)) / 86400000);
+const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/** "Just now", "2 min ago", "20:05" today, "Yesterday 21:40", "Fri 18:05", "3 Nov". */
+function when(t) {
+  const diff = NOW - t;
+  if (diff < MIN) return 'Just now';
+  if (diff < 60 * MIN) return `${Math.round(diff / MIN)} min ago`;
+  const d = dayIndex(t);
+  if (d === 0) return hm(t);
+  if (d === -1) return `Yesterday ${hm(t)}`;
+  if (d > -7) return `${WEEKDAY[new Date(t).getDay()]} ${hm(t)}`;
+  return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+const dayName = (t) => { const d = dayIndex(t); return d === 0 ? 'Today' : d === -1 ? 'Yesterday' : WEEKDAY[new Date(t).getDay()]; };
+
+// ================================================================================================
+// The tree, as NavigationTree has it: nodes { id, parent, url, title, opened, revisits },
+// `path` is WebKit's Back and Forward list (node ids, oldest first), `currentIndex` its current.
+// ================================================================================================
+const lastVisited = (n) => (n.revisits.length ? n.revisits[n.revisits.length - 1] : n.opened);
+const nodeOf = (t, id) => t.nodes.find((n) => n.id === id);
+const childrenOf = (t, id) => t.nodes.filter((n) => n.parent === id).sort((a, b) => a.opened - b.opened);
+const hostOf = (url) => new URL(url).hostname.replace(/^www\./, '');
+const currentId = (t) => t.path[t.currentIndex];
+const titleOf = (n) => n.title || hostOf(n.url);
+
+/** Where a node is for Back and Forward. */
+function relation(t, id) {
+  const k = t.path.indexOf(id), c = t.currentIndex;
+  if (k < 0) return { kind: 'branch' };
+  if (k === c) return { kind: 'current' };
+  return k < c ? { kind: 'back', n: c - k } : { kind: 'forward', n: k - c };
+}
+function RelChip({ t, id }) {
+  const r = relation(t, id);
+  if (r.kind === 'current') return html`<span className="rel current">Now</span>`;
+  if (r.kind === 'back') return html`<span className="rel">‹ ${r.n}</span>`;
+  if (r.kind === 'forward') return html`<span className="rel forward">${r.n} ›</span>`;
+  return html`<span className="rel branch"><${BranchIcon} /></span>`;
+}
+function BranchIcon({ size = '0.95em' }) {
+  return html`<svg width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" style=${{ flex: 'none' }}>
+    <circle cx="6" cy="5" r="2.4" /><circle cx="6" cy="19" r="2.4" /><circle cx="18" cy="7" r="2.4" /><path d="M6 7.4v9.2M18 9.4c0 4-6 3.6-11 7.4" /></svg>`;
+}
+const relWords = (t, id) => {
+  const r = relation(t, id);
+  return r.kind === 'current' ? 'This page' : r.kind === 'back' ? `${r.n} back` : r.kind === 'forward' ? `${r.n} forward` : 'Another path';
+};
+const plural = (n, w, pl = w + 's') => `${n} ${n === 1 ? w : pl}`;
+
+/** What Select does on this node, in the words the hint bar shows. */
+function selectEffect(t, id) {
+  const r = relation(t, id), fwd = t.path.length - 1 - t.currentIndex, c = t.currentIndex;
+  switch (r.kind) {
+    case 'current': return { verb: 'Stay here', note: 'closes Tab History' };
+    case 'back': return { verb: `Go back ${plural(r.n, 'page')}`, note: `Forward then holds ${plural(fwd + r.n, 'page')}` };
+    case 'forward': return { verb: `Go forward ${plural(r.n, 'page')}`, note: `Back then holds ${plural(c + r.n, 'page')}` };
+    default: return { verb: 'Open again after this page', note: fwd ? `Back returns here; ${fwd === 1 ? 'the Forward page moves' : `the ${fwd} Forward pages move`} to a branch` : 'Back returns here' };
+  }
+}
+
+/** Choosing a node (NavigationTree.choose): on the list it moves along it; elsewhere it loads
+ *  again after the current page, which drops WebKit's Forward list (the tree keeps it). */
+function choose(t, id) {
+  const k = t.path.indexOf(id);
+  const next = structuredClone(t);
+  const n = nodeOf(next, id);
+  if (k === t.currentIndex) return next;
+  n.revisits = [...n.revisits, NOW].slice(-10);
+  if (k >= 0) { next.currentIndex = k; return next; }
+  next.path = next.path.slice(0, t.currentIndex + 1).concat(id);
+  next.currentIndex = t.currentIndex + 1;
+  return next;
+}
+
+/** The tree as tracks: the first is WebKit's list; every other is a branch, the chain of pages
+ *  that follows a child off the earlier tracks, taking the most recently visited child each step. */
+function buildTracks(t) {
+  const assigned = new Set(t.path);
+  const tracks = [{ ids: t.path.slice(), parent: null, main: true }];
+  const grow = (first) => {
+    const ids = [first.id]; assigned.add(first.id);
+    let cur = first.id;
+    for (;;) {
+      const next = childrenOf(t, cur).filter((c) => !assigned.has(c.id)).sort((a, b) => lastVisited(b) - lastVisited(a))[0];
+      if (!next) break;
+      ids.push(next.id); assigned.add(next.id); cur = next.id;
+    }
+    return ids;
+  };
+  for (let i = 0; i < tracks.length; i++) {
+    for (const id of tracks[i].ids) {
+      for (const c of childrenOf(t, id)) if (!assigned.has(c.id)) tracks.push({ ids: grow(c), parent: id });
+    }
+  }
+  for (const n of t.nodes) if (!assigned.has(n.id) && n.parent == null) tracks.push({ ids: grow(n), parent: null });
+  return tracks;
+}
+
+/** Columns and lanes for the map. WebKit's list is lane 0; branches stack above it (Up = other
+ *  paths), each as close to its fork as it fits. With `collapse`, a straight run of five or more
+ *  plain pages (no fork, not the current page, not a track's ends) folds into one pill. */
+function layoutTree(t, { collapse = false, expanded = new Set() } = {}) {
+  const tracks = buildTracks(t);
+  const forks = new Set(tracks.map((tr) => tr.parent).filter((p) => p != null));
+  const cur = currentId(t);
+  const itemOfNode = new Map();
+  const items = [];
+  const lanesUsed = new Map(); // lane -> [[from, to]]
+  const fits = (lane, a, b) => (lanesUsed.get(lane) || []).every(([x, y]) => b < x || a > y);
+  const take = (lane, a, b) => { if (!lanesUsed.has(lane)) lanesUsed.set(lane, []); lanesUsed.get(lane).push([a, b]); };
+  tracks.forEach((tr, ti) => {
+    const parentItem = tr.parent != null ? itemOfNode.get(tr.parent) : null;
+    const start = parentItem ? parentItem.col + 1 : 0;
+    // fold runs into pills
+    const units = [];
+    const keep = (id, i) => !collapse || i === 0 || i === tr.ids.length - 1 || id === cur || forks.has(id);
+    let run = [];
+    const flush = () => {
+      if (run.length >= 5 && !expanded.has(run[0])) units.push({ kind: 'pill', ids: run.slice() });
+      else run.forEach((id) => units.push({ kind: 'node', ids: [id] }));
+      run = [];
+    };
+    tr.ids.forEach((id, i) => { if (keep(id, i)) { flush(); units.push({ kind: 'node', ids: [id] }); } else run.push(id); });
+    flush();
+    const end = start + units.length - 1;
+    let lane = 0;
+    if (!tr.main) {
+      const base = parentItem ? parentItem.lane : 0;
+      for (let d = 1; d < 40; d++) { const l = Math.min(base, 0) - d; if (fits(l, start - 1, end)) { lane = l; break; } }
+    }
+    take(lane, tr.main ? 0 : start - 1, end);
+    units.forEach((u, i) => {
+      const item = { ...u, key: (u.kind === 'pill' ? 'p:' : 'n:') + u.ids[0], col: start + i, lane, track: ti, idx: i, parentKey: i === 0 && parentItem ? parentItem.key : null };
+      items.push(item);
+      u.ids.forEach((id) => itemOfNode.set(id, item));
+    });
+  });
+  return { tracks, items, itemOfNode, forks };
+}
+
+// ================================================================================================
+// Fake trees. Hosts are example.com-style, plus Wikipedia and YouTube.
+// ================================================================================================
+function builder(start) {
+  const t = { nodes: [], path: [], currentIndex: 0 };
+  let clock = start, next = 0;
+  return {
+    t,
+    at(ms) { clock = ms; },
+    open(parent, url, title, m = 2) { clock += m * MIN; const id = next++; t.nodes.push({ id, parent, url, title, opened: clock, revisits: [] }); return id; },
+    back(id, m = 1) { clock += m * MIN; const n = nodeOf(t, id); n.revisits = [...n.revisits, clock].slice(-10); },
+    done(path, current) { t.path = path; t.currentIndex = current; return t; },
+  };
+}
+
+function linearTree() {
+  const b = builder(at(0, 21, 10));
+  const s = b.open(null, 'https://search.example.com/?q=harbour+tram+line', 'harbour tram line — Search');
+  const a1 = b.open(s, 'https://news.example.com/city/harbour-tram-approved', 'City council approves new tram line through the old harbour district after a four-hour debate');
+  const a2 = b.open(a1, 'https://news.example.com/city/harbour-tram-map', 'Map: every stop on the planned harbour line', 6);
+  const a3 = b.open(a2, 'https://transit.example.org/harbour-line', 'Harbour Line — Project overview', 6);
+  const a4 = b.open(a3, 'https://transit.example.org/harbour-line/consultation', 'Public consultation: timetable and documents', 5);
+  const a5 = b.open(a4, 'https://www.youtube.com/watch?v=hl-flythrough', 'Harbour Line — route flythrough (4K)', 7);
+  const a6 = b.open(a5, 'https://transit.example.org/harbour-line/faq', 'Consultation FAQ', 6);
+  const a7 = b.open(a6, 'https://transit.example.org/harbour-line/contact', 'Contact the project team', 2);
+  b.at(at(0, 21, 47)); b.back(a6, 0); b.back(a5, 1);
+  return b.done([s, a1, a2, a3, a4, a5, a6, a7], 5);
+}
+
+function branchesTree() {
+  const b = builder(at(-1, 19, 8));
+  const g = b.open(null, 'https://shop.example.com/lists/weekly', 'Weekly groceries — Your list (14 items)');
+  b.at(at(0, 20, 3));
+  const s = b.open(g, 'https://search.example.com/?q=lentil+soup+recipe', 'lentil soup recipe — Search');
+  const r1 = b.open(s, 'https://recipes.example.com/red-lentil-soup-lemon', 'Red lentil soup with lemon and cumin — ready in 30 minutes, freezes well', 1);
+  const r2 = b.open(r1, 'https://recipes.example.com/red-lentil-soup-lemon/reviews', 'Red lentil soup with lemon — Reviews (212)', 4);
+  b.back(r1, 3); b.back(s, 1);
+  const c1 = b.open(s, 'https://cooking.example.net/smoky-lentil-tomato-soup', 'Smoky lentil & tomato soup', 1);
+  const c2 = b.open(c1, 'https://cooking.example.net/guides/smoked-paprika', 'Smoked paprika: a buyer’s guide', 2);
+  b.back(c1, 2);
+  const c3 = b.open(c1, 'https://cooking.example.net/smoky-lentil-tomato-soup/print', 'Smoky lentil & tomato soup — Print', 0);
+  b.back(c1, 8); b.back(s, 1);
+  const y1 = b.open(s, 'https://www.youtube.com/watch?v=lentil20', 'One-pot lentil soup in 20 minutes', 1);
+  const y2 = b.open(y1, 'https://www.youtube.com/@weeknightkitchen', 'Weeknight Kitchen', 11);
+  const y3 = b.open(y2, 'https://www.youtube.com/@weeknightkitchen/videos', 'Weeknight Kitchen — Videos', 2);
+  const y4 = b.open(y3, 'https://www.youtube.com/watch?v=tomato-no-cream', 'Creamy tomato soup, no cream', 4);
+  b.at(at(0, 21, 47)); b.back(y3, 0);
+  void r2; void c2; void c3;
+  return b.done([g, s, y1, y2, y3, y4], 4);
+}
+
+function deepTree() {
+  const b = builder(at(-1, 21, 0));
+  const D = 'https://docs.example.dev/framework/';
+  const docs = ['Getting started — Example Framework', 'Installation', 'Project structure', 'Routing', 'Routing: nested routes',
+    'Data loading', 'Data loading: caching and revalidation', 'Forms and actions', 'Error boundaries', 'Testing your routes',
+    'Deployment overview', 'Deploying to a container', 'Environment variables', 'Changelog — v4.2'];
+  const path = [];
+  let prev = null;
+  docs.forEach((title, i) => {
+    const id = b.open(prev, D + title.toLowerCase().replace(/[^a-z0-9]+/g, '-'), title, 5);
+    path.push(id); prev = id;
+    if (title === 'Routing') { b.open(id, D + 'routing/redirects', 'Routing: redirects and rewrites', 3); b.back(id, 2); }
+    if (title === 'Data loading') {
+      const l = b.open(id, D + 'api/loader', 'API reference: loader()', 3);
+      b.open(l, D + 'api/use-fetcher', 'API reference: useFetcher() — submitting and loading data without navigation', 4);
+      b.back(l, 2); b.back(id, 1);
+    }
+  });
+  b.at(at(0, 20, 28));
+  const s = b.open(prev, 'https://search.example.com/?q=hagia+sophia+history', 'hagia sophia history — Search', 0);
+  path.push(s); prev = s;
+  const W = 'https://en.wikipedia.org/wiki/';
+  const wiki = ['Byzantine Empire', 'Justinian I', 'Theodora (wife of Justinian I)', 'Nika riots', 'Hippodrome of Constantinople',
+    'Chariot racing', 'Circus Maximus', 'Roman roads', 'Via Appia', 'Milestone', 'Tabula Peutingeriana', 'Cartography',
+    'Mercator projection', 'Gerardus Mercator', 'Flanders', 'Ghent', 'Ghent Altarpiece', 'Jan van Eyck', 'Oil painting',
+    'Linseed oil', 'Flax', 'Linen'];
+  wiki.forEach((name) => {
+    const id = b.open(prev, W + name.replace(/ /g, '_'), `${name} — Wikipedia`, 2);
+    path.push(id); prev = id;
+    if (name === 'Justinian I') {
+      const a = b.open(id, W + 'Code_of_Justinian', 'Code of Justinian — Wikipedia', 2);
+      const c = b.open(a, W + 'Roman_law', 'Roman law — Wikipedia', 3);
+      const d = b.open(c, W + 'Corpus_Juris_Civilis', 'Corpus Juris Civilis — Wikipedia', 3);
+      b.open(d, W + 'Digest_(Roman_law)', 'Digest (Roman law) — Wikipedia', 2);
+      b.back(id, 2);
+    }
+    if (name === 'Chariot racing') {
+      const a = b.open(id, W + 'Blues_and_Greens', 'Blues and Greens — Wikipedia', 2);
+      b.open(a, W + 'Porphyrius_the_Charioteer', 'Porphyrius the Charioteer — Wikipedia', 3);
+      b.back(id, 2);
+    }
+    if (name === 'Jan van Eyck') {
+      const a = b.open(id, W + 'Arnolfini_Portrait', 'Arnolfini Portrait — Wikipedia', 2);
+      b.open(a, W + 'Convex_mirror', 'Convex mirror — Wikipedia', 2);
+      b.back(id, 1);
+    }
+  });
+  const byz = path[15];
+  nodeOf(b.t, byz).revisits = [at(0, 20, 52), at(0, 21, 4)];
+  b.at(at(0, 21, 47)); b.back(path[path.length - 2], 0); b.back(path[path.length - 3], 0); b.back(path[path.length - 4], 1);
+  return b.done(path, path.length - 4);
+}
+
+function privateTree() {
+  const b = builder(at(0, 21, 18));
+  const s = b.open(null, 'https://search.example.com/?q=gift+7+year+old+space', 'gift for a 7 year old who likes space — Search');
+  const t1 = b.open(s, 'https://toys.example.com/glow-planet-set', 'Glow-in-the-dark planet set with a ceiling map', 1);
+  b.open(t1, 'https://toys.example.com/glow-planet-set/reviews', 'Glow-in-the-dark planet set — Reviews (87)', 3);
+  b.back(t1, 2); b.back(s, 1);
+  const k1 = b.open(s, 'https://books.example.org/big-book-of-space', 'The Big Book of Space — Illustrated', 1);
+  const k2 = b.open(k1, 'https://books.example.org/delivery', 'Delivery options', 5);
+  return b.done([s, k1, k2], 2);
+}
+
+const DATA = {
+  linear: { label: 'Linear', make: linearTree, private: false },
+  branches: { label: 'Branches', make: branchesTree, private: false },
+  deep: { label: 'Deep (48)', make: deepTree, private: false },
+  private: { label: 'Private', make: privateTree, private: true },
+};
+
+// ================================================================================================
+// Site marks: a colour, a letter, a generic thumbnail. Not logos.
+// ================================================================================================
+function siteStyle(host) {
+  if (host.endsWith('youtube.com')) return { bg: '#c4161c', bg2: '#5a0a0d', glyph: '▶', video: true };
+  if (host.endsWith('wikipedia.org')) return { bg: '#e9e9ec', bg2: '#9a9aa2', glyph: 'W', fg: '#111', serif: true };
+  let h = 0; for (const c of host) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return { bg: `hsl(${h} 52% 44%)`, bg2: `hsl(${(h + 40) % 360} 55% 22%)`, glyph: host.split('.')[0][0].toUpperCase() };
+}
+function Fav({ url, size = 44 }) {
+  const s = siteStyle(hostOf(url));
+  return html`<span className=${'fav' + (s.serif ? ' serif' : '')} style=${{ width: size, height: size, background: s.bg, color: s.fg || '#fff', fontSize: size * 0.56 }}>${s.glyph}</span>`;
+}
+function Thumb({ url, style }) {
+  const s = siteStyle(hostOf(url));
+  let h = 0; for (const c of url) h = (h * 17 + c.charCodeAt(0)) % 97;
+  const bars = [0, 1, 2, 3].map((i) => ({ top: `${18 + i * 14}%`, width: `${40 + ((h * (i + 3)) % 45)}%` }));
+  return html`<div className="thumb" style=${{ ...style, background: `linear-gradient(140deg, ${s.bg}, ${s.bg2})` }}>
+    ${s.video ? html`<div className="play"></div>` : bars.map((b, i) => html`<div key=${i} className="bar" style=${b}></div>`)}
+    ${s.video ? null : html`<span className="mark"><${Fav} url=${url} size=${44} /></span>`}
+  </div>`;
+}
+
+function Detail({ t, id, className = '' }) {
+  const n = nodeOf(t, id);
+  const visits = n.revisits.length + 1;
+  return html`<div className=${'detail ' + className}>
+    <div className="dtitle">${titleOf(n)}</div>
+    <div className="durl">${n.url}</div>
+    <div className="dmeta"><${RelChip} t=${t} id=${id} /><span className="nw">${relWords(t, id)}</span>
+      <span className="nw">· Opened ${when(n.opened)}</span>${visits > 1 ? html`<span className="nw">· ${plural(visits, 'visit')}, last ${when(lastVisited(n)).replace('Just now', 'just now')}</span>` : null}</div>
+  </div>`;
+}
+
+function Hints({ t, id, extra, isPrivate, selectOverride }) {
+  const e = selectOverride || (id != null ? selectEffect(t, id) : { verb: '', note: '' });
+  return html`<div className="hints">
+    <div className="h main"><span className="key round"></span><span><b>${e.verb}</b>${e.note ? html` — ${e.note}` : null}</span></div>
+    ${extra}
+    <div className="h"><span className="key">▶︎❙❙</span><span>${isPrivate ? 'New Private Tab' : 'Open in New Tab'}</span></div>
+    <div className="h"><span className="key">‹</span><span>Close</span></div>
+  </div>`;
+}
+
+function Header({ t, isPrivate, right }) {
+  const branches = buildTracks(t).length - 1;
+  return html`<div className="header">
+    <h1>Tab History</h1>
+    <span className="sub">${plural(t.nodes.length, 'page')}${branches ? ` · ${plural(branches, 'branch', 'branches')}` : ''}</span>
+    ${isPrivate ? html`<span className="pill private" title="A private tab keeps its tree in memory only">Private · not saved</span>` : null}
+    <span className="spacer"></span>
+    ${right}
+  </div>
+`;
+}
+
+// Bump: a short shake where focus cannot move.
+function useBump() {
+  const [b, setB] = useState(null);
+  const bump = useCallback((axis) => { setB(axis); setTimeout(() => setB(null), 270); }, []);
+  return [b ? `bump-${b}` : '', bump];
+}
+
+// ================================================================================================
+// A. Timeline: WebKit's list as a row of cards, the current page in the middle. Left and Right
+// are Back and Forward; Up and Down switch to another path at the nearest fork behind focus.
+// ================================================================================================
+const CW = 380, CG = 40;
+function Timeline({ t, isPrivate, keys, onChoose, onNewTab }) {
+  const tracks = useMemo(() => buildTracks(t), [t]);
+  const full = useMemo(() => layoutTree(t), [t]);
+  const [line, setLine] = useState(() => t.path.slice());
+  const [focus, setFocus] = useState(t.currentIndex);
+  const [glide, setGlide] = useState(false);
+  const [bumpCls, bump] = useBump();
+  const repeat = useRef(0), glideTimer = useRef(0);
+
+  const conts = (i) => {
+    const id = line[i], k = t.path.indexOf(id), res = [];
+    if (k >= 0 && k < t.path.length - 1) res.push({ seq: t.path.slice(k + 1), main: true });
+    for (const tr of tracks) if (tr.parent === id) res.push({ seq: tr.ids });
+    return res.sort((a, b) => nodeOf(t, a.seq[0]).opened - nodeOf(t, b.seq[0]).opened);
+  };
+  const forkFor = (j) => { for (let i = Math.min(j, line.length - 1); i >= 0; i--) if (conts(i).length >= 2) return i; return -1; };
+  const fork = forkFor(focus);
+  const opts = fork >= 0 ? conts(fork) : [];
+  const optIndex = fork >= 0 ? opts.findIndex((o) => o.seq[0] === line[fork + 1]) : -1;
+  const host = (i) => hostOf(nodeOf(t, line[i]).url);
+
+  const switchPath = (dir) => {
+    if (fork < 0) return bump('y');
+    const ni = optIndex + dir;
+    if (ni < 0 || ni >= opts.length) return bump('y');
+    const seq = opts[ni].seq;
+    setLine(line.slice(0, fork + 1).concat(seq));
+    setFocus(fork + Math.min(Math.max(1, focus - fork), seq.length));
+  };
+  const move = (dir, isRepeat) => {
+    if (!isRepeat) repeat.current = 0; else repeat.current++;
+    let j = focus + dir;
+    if (j < 0 || j >= line.length) return bump('x');
+    if (repeat.current >= 2) {
+      // held: glide a site at a time
+      const h = host(focus);
+      while (j + dir >= 0 && j + dir < line.length && host(j) === h) j += dir;
+      if (host(j) !== h) { const h2 = host(j); while (j + dir >= 0 && j + dir < line.length && host(j + dir) === h2) j += dir; }
+      setGlide(true); clearTimeout(glideTimer.current); glideTimer.current = setTimeout(() => setGlide(false), 700);
+    }
+    setFocus(j);
+  };
+  keys.current = (k, opt = {}) => {
+    if (k === 'left') return move(-1, opt.repeat);
+    if (k === 'right') return move(1, opt.repeat);
+    if (k === 'up') return switchPath(-1);
+    if (k === 'down') return switchPath(1);
+    if (k === 'select') return onChoose(line[focus]);
+    if (k === 'play') return onNewTab(line[focus]);
+  };
+
+  // runs of one site, for the bars over the cards
+  const runs = [];
+  line.forEach((id, i) => { if (i === 0 || host(i) !== host(i - 1)) runs.push({ a: i, b: i, host: host(i) }); else runs[runs.length - 1].b = i; });
+  const onMain = line.every((id, i) => t.path[i] === id) || line.length === 0;
+  const diverge = line.findIndex((id, i) => t.path[i] !== id);
+  const fid = line[focus];
+  const xOf = (i) => i * (CW + CG);
+  const shift = 960 - (xOf(focus) + CW / 2);
+  const onLine = new Set(line);
+
+  // mini map: the whole tree, unfolded
+  const cols = Math.max(...full.items.map((i) => i.col)) + 1;
+  const lanes = full.items.map((i) => i.lane);
+  const minL = Math.min(...lanes), maxL = Math.max(...lanes);
+  const mw = 1740 - 260, dx = Math.min(44, mw / Math.max(cols - 1, 1)), dy = Math.min(22, 70 / Math.max(maxL - minL, 1));
+  const mx = (c) => Math.max(230, 870 - ((cols - 1) * dx) / 2) + c * dx, my = (l) => 52 + (l - (minL + maxL) / 2) * dy;
+  const iOf = (id) => full.itemOfNode.get(id);
+
+  return html`<div className="panel">
+    <${Header} t=${t} isPrivate=${isPrivate} />
+    <div className="trackline">
+      <span>${onMain ? html`<b>Back and Forward</b>` : html`<b>Another path</b><span> from “${titleOf(nodeOf(t, line[diverge - 1]))}”</span>`}</span>
+      ${fork >= 0 && optIndex > 0 ? html`<span className="alt">▲ <span>${titleOf(nodeOf(t, opts[optIndex - 1].seq[0]))}</span></span>` : null}
+      ${fork >= 0 && optIndex < opts.length - 1 ? html`<span className="alt">▼ <span>${titleOf(nodeOf(t, opts[optIndex + 1].seq[0]))}</span></span>` : null}
+      ${glide ? html`<span className="alt" style=${{ background: 'var(--accent)', color: '#fff' }}>Gliding a site at a time</span>` : null}
+    </div>
+    <div className="strip">
+      <div className="rail" style=${{ transform: `translateX(${shift}px)` }}>
+        ${runs.map((r) => {
+          const w = xOf(r.b) - xOf(r.a) + CW, pad = Math.max(0, Math.min(-shift + 90 - xOf(r.a), w - 360));
+          return html`<div key=${'r' + r.a} className="runbar" style=${{ left: xOf(r.a), width: w, paddingLeft: pad }}><b>${r.host}</b>${r.b > r.a ? ` · ${r.b - r.a + 1} pages` : ''}</div>`;
+        })}
+        ${fork >= 0 && opts.length > 1 && fork + 1 < line.length ? html`
+          ${optIndex > 0 ? html`<div className="deck" style=${{ left: xOf(fork + 1), transform: 'translateY(-26px) scale(0.92)' }}></div>` : null}
+          ${optIndex < opts.length - 1 ? html`<div className="deck" style=${{ left: xOf(fork + 1), transform: 'translateY(26px) scale(0.92)' }}></div>` : null}` : null}
+        ${line.map((id, i) => {
+          const n = nodeOf(t, id), r = relation(t, id), nf = conts(i).length;
+          const cls = ['card', i === focus ? 'focused ' + bumpCls : '', r.kind === 'current' ? 'current' : '', r.kind === 'forward' ? 'fwd' : ''].join(' ');
+          return html`<div key=${id} className=${cls} style=${{ left: xOf(i) }}
+              onClick=${() => (i === focus ? onChoose(id) : setFocus(i))}>
+            <${Thumb} url=${n.url} />
+            <span className="badge"><${RelChip} t=${t} id=${id} /></span>
+            ${nf >= 2 ? html`<span className="forkb rel branch"><${BranchIcon} /> ${nf} paths</span>` : null}
+            ${fork >= 0 && i === fork + 1 && opts.length > 1 ? html`<span className="deckb rel">${optIndex > 0 ? `▲${optIndex}` : ''}${optIndex > 0 && optIndex < opts.length - 1 ? ' ' : ''}${optIndex < opts.length - 1 ? `▼${opts.length - 1 - optIndex}` : ''}</span>` : null}
+            <div className="ctitle">${titleOf(n)}</div>
+            <div className="cmeta">${when(lastVisited(n))}</div>
+          </div>`;
+        })}
+      </div>
+    </div>
+    <div className="caption"><${Detail} t=${t} id=${fid} /></div>
+    <div className="minimap glass">
+      <span className="lbl">Map</span>
+      <svg width="1740" height="104" style=${{ position: 'absolute', left: 0, top: 0 }}>
+        ${full.items.filter((it) => it.parentKey).map((it) => {
+          const p = full.items.find((x) => x.key === it.parentKey);
+          return html`<path key=${'c' + it.key} d=${`M${mx(p.col)},${my(p.lane)} C${mx(p.col) + dx / 2},${my(p.lane)} ${mx(it.col) - dx / 2},${my(it.lane)} ${mx(it.col)},${my(it.lane)}`} stroke="rgba(255,255,255,0.22)" strokeWidth="3" fill="none" />`;
+        })}
+        ${full.tracks.map((tr, ti) => {
+          const a = iOf(tr.ids[0]), b = iOf(tr.ids[tr.ids.length - 1]);
+          return html`<line key=${'t' + ti} x1=${mx(a.col)} y1=${my(a.lane)} x2=${mx(b.col)} y2=${my(b.lane)} stroke=${tr.main ? 'var(--accent)' : 'rgba(255,255,255,0.22)'} strokeOpacity=${tr.main ? 0.55 : 1} strokeWidth="3" />`;
+        })}
+        ${full.items.map((it) => {
+          const id = it.ids[0], isF = id === fid, isC = id === currentId(t);
+          return html`<circle key=${it.key} cx=${mx(it.col)} cy=${my(it.lane)} r=${isF ? 10 : isC ? 8 : 5}
+            fill=${isC ? 'var(--accent)' : onLine.has(id) ? '#fff' : 'rgba(255,255,255,0.35)'} stroke=${isF ? '#fff' : 'none'} strokeWidth="3" fillOpacity=${onLine.has(id) || isC ? 1 : 0.8} />`;
+        })}
+      </svg>
+    </div>
+    <${Hints} t=${t} id=${fid} isPrivate=${isPrivate}
+      extra=${html`<div className="h"><span className="key">▲▼</span><span>${fork >= 0 ? 'Other paths' : 'No other paths'}</span></div>`} />
+  </div>`;
+}
+
+// ================================================================================================
+// B. Tree map: the whole tree as a subway map. Left and Right follow a line, Up and Down jump to
+// the nearest line above or below. Long straight runs fold into a pill; Select opens it.
+// ================================================================================================
+const DX = 156, DY = 150;
+function TreeMap({ t, isPrivate, keys, onChoose, onNewTab }) {
+  const [expanded, setExpanded] = useState(() => new Set());
+  const L = useMemo(() => layoutTree(t, { collapse: true, expanded }), [t, expanded]);
+  const [focusKey, setFocusKey] = useState(() => 'n:' + currentId(t));
+  const [bumpCls, bump] = useBump();
+  const byKey = useMemo(() => new Map(L.items.map((i) => [i.key, i])), [L]);
+  const f = byKey.get(focusKey) || L.itemOfNode.get(currentId(t));
+
+  const trackItems = (ti) => L.items.filter((i) => i.track === ti);
+  const go = (it, axis) => (it ? setFocusKey(it.key) : bump(axis));
+  const vertical = (dir) => {
+    const cands = L.items.filter((i) => (dir < 0 ? i.lane < f.lane : i.lane > f.lane));
+    if (!cands.length) return bump('y');
+    cands.sort((a, b) => (Math.abs(a.lane - f.lane) * 2 + Math.abs(a.col - f.col)) - (Math.abs(b.lane - f.lane) * 2 + Math.abs(b.col - f.col)));
+    go(cands[0]);
+  };
+  const select = () => {
+    if (f.kind === 'pill') {
+      const nx = new Set(expanded); nx.add(f.ids[0]); setExpanded(nx);
+      setFocusKey('n:' + f.ids[f.ids.length - 1]);
+      return;
+    }
+    onChoose(f.ids[0]);
+  };
+  keys.current = (k) => {
+    if (k === 'left') return go(f.idx > 0 ? trackItems(f.track)[f.idx - 1] : f.parentKey ? byKey.get(f.parentKey) : null, 'x');
+    if (k === 'right') return go(trackItems(f.track)[f.idx + 1], 'x');
+    if (k === 'up') return vertical(-1);
+    if (k === 'down') return vertical(1);
+    if (k === 'select') return select();
+    if (k === 'play') return f.kind === 'pill' ? bump('x') : onNewTab(f.ids[0]);
+  };
+
+  const lanes = L.items.map((i) => i.lane);
+  const minL = Math.min(...lanes), maxL = Math.max(...lanes);
+  const H = 580, x = (c) => 200 + c * DX;
+  const span = maxL - minL, dy = span ? Math.max(112, Math.min(DY, (H - 170) / span)) : DY;
+  const yCenter = span * dy <= H - 170 ? (minL + maxL) / 2 : f.lane;
+  const y = (l) => (l - yCenter) * dy;
+  const camX = 960 - x(f.col), camY = H / 2 - 16;
+  const cur = currentId(t);
+  const mainItems = trackItems(0);
+  const curItem = L.itemOfNode.get(cur);
+  // day changes along WebKit's list
+  const dayMarks = [];
+  mainItems.forEach((it, i) => {
+    const d = dayName(nodeOf(t, it.ids[0]).opened);
+    const prev = mainItems[i - 1];
+    if (i === 0 || d !== dayName(nodeOf(t, prev.ids[prev.ids.length - 1]).opened)) dayMarks.push({ col: it.col, d });
+  });
+  const fid = f.kind === 'node' ? f.ids[0] : null;
+
+  return html`<div className="panel">
+    <${Header} t=${t} isPrivate=${isPrivate} />
+    <div className="map">
+      <div className="world" style=${{ transform: `translate(${camX}px, ${camY}px)` }}>
+        ${dayMarks.map((m) => html`<div key=${'d' + m.col}>
+          <div className="daymark" style=${{ left: x(m.col) - DX / 2, top: -camY + 10, height: H }}></div>
+          <div className="daylabel" style=${{ left: x(m.col) - DX / 2, top: -camY + 10 }}>${m.d}</div></div>`)}
+        <svg width="12000" height="2400" style=${{ position: 'absolute', left: 0, top: -1200, overflow: 'visible' }}>
+          <g transform="translate(0,1200)">
+            ${L.items.filter((it) => it.parentKey).map((it) => {
+              const p = byKey.get(it.parentKey);
+              return html`<path key=${'c' + it.key} d=${`M${x(p.col)},${y(p.lane)} C${x(p.col) + DX * 0.6},${y(p.lane)} ${x(it.col) - DX * 0.6},${y(it.lane)} ${x(it.col)},${y(it.lane)}`} stroke="rgba(255,255,255,0.3)" strokeWidth="6" fill="none" />`;
+            })}
+            ${L.tracks.map((tr, ti) => {
+              const its = trackItems(ti); const a = its[0], b = its[its.length - 1];
+              if (!tr.main) return html`<line key=${'t' + ti} x1=${x(a.col)} y1=${y(a.lane)} x2=${x(b.col)} y2=${y(b.lane)} stroke="rgba(255,255,255,0.3)" strokeWidth="6" />`;
+              return html`<g key="main">
+                <line x1=${x(a.col)} y1=${y(0)} x2=${x(curItem.col)} y2=${y(0)} stroke="var(--accent)" strokeWidth="8" />
+                <line x1=${x(curItem.col)} y1=${y(0)} x2=${x(b.col)} y2=${y(0)} stroke="var(--accent)" strokeWidth="8" strokeDasharray="4 14" strokeLinecap="round" />
+              </g>`;
+            })}
+          </g>
+        </svg>
+        ${L.items.map((it) => {
+          const id = it.ids[0], n = nodeOf(t, id), isF = it.key === f.key;
+          const cls = ['tnode', it.kind === 'pill' ? 'tpill' : '', isF ? 'focused' : '', id === cur && it.kind === 'node' ? 'current' : '',
+            it.track === 0 ? 'onpath' : '', L.forks.has(id) ? 'fork' : ''].join(' ');
+          return html`<div key=${it.key} className=${cls} style=${{ left: x(it.col), top: y(it.lane) }}
+              onClick=${() => (isF ? select() : setFocusKey(it.key))}>
+            ${id === cur && it.kind === 'node' ? html`<span className="now rel current">Now</span>` : null}
+            <div className=${'dot ' + (isF ? bumpCls : '')}>${it.kind === 'pill' ? `··· ${it.ids.length}` : html`<${Fav} url=${n.url} size=${it.track === 0 ? 40 : 34} />`}</div>
+            <div className="tl">${it.kind === 'pill' ? `${hostOf(n.url)}` : titleOf(n).replace(/ — Wikipedia$/, '')}</div>
+          </div>`;
+        })}
+      </div>
+    </div>
+    <div className="mapdetail glass">
+      ${fid != null ? html`<${Thumb} url=${nodeOf(t, fid).url} style=${{ width: 220, height: 138, flex: 'none' }} />
+        <${Detail} t=${t} id=${fid} />` : html`<div className="detail">
+          <div className="dtitle">${plural(f.ids.length, 'page')} on ${hostOf(nodeOf(t, f.ids[0]).url)}</div>
+          <div className="durl">${titleOf(nodeOf(t, f.ids[0]))}  →  ${titleOf(nodeOf(t, f.ids[f.ids.length - 1]))}</div>
+          <div className="dmeta">${when(nodeOf(t, f.ids[0]).opened)} to ${when(nodeOf(t, f.ids[f.ids.length - 1]).opened)}</div></div>`}
+    </div>
+    <${Hints} t=${t} id=${fid} isPrivate=${isPrivate}
+      selectOverride=${f.kind === 'pill' ? { verb: `Show these ${f.ids.length} pages`, note: 'the run unfolds in place' } : null}
+      extra=${html`<div className="h"><span className="key">▲▼</span><span>Other lines</span></div>`} />
+  </div>`;
+}
+
+// ================================================================================================
+// C. Smart list: newest first, the current page pinned on top. Runs on one site fold into a
+// group; Back & Forward shows the old order upside down with the branches as chips under their
+// fork; typing (or Siri dictation) filters.
+// ================================================================================================
+const ROW = 96, SEC = 64, CHIPS = 80;
+function bucket(t) {
+  const diff = NOW - t, d = dayIndex(t);
+  if (diff < 60 * MIN) return 'Last hour';
+  if (d === 0) return 'Earlier today';
+  if (d === -1) return 'Yesterday';
+  return 'Earlier';
+}
+function SmartList({ t, isPrivate, keys, onChoose, onNewTab, query, setQuery }) {
+  const [mode, setMode] = useState('recent');
+  const [zone, setZone] = useState('list');
+  const [open, setOpen] = useState(() => new Set());
+  const [focus, setFocus] = useState(0);
+  const [chip, setChip] = useState(0);
+  const [bumpCls, bump] = useBump();
+  const cur = currentId(t);
+  const tracks = useMemo(() => buildTracks(t), [t]);
+
+  // Build the rows for the mode: { type: 'sec'|'row'|'group'|'chips', ... }
+  const rows = useMemo(() => {
+    const out = [];
+    const byRecent = (a, b) => lastVisited(b) - lastVisited(a);
+    const q = query.trim().toLowerCase();
+    if (q) {
+      const hits = t.nodes.filter((n) => (titleOf(n) + ' ' + hostOf(n.url)).toLowerCase().includes(q)).sort(byRecent);
+      out.push({ type: 'sec', label: hits.length ? `${plural(hits.length, 'page')} match “${query}”` : `Nothing matches “${query}”` });
+      hits.forEach((n) => out.push({ type: 'row', id: n.id }));
+      return out;
+    }
+    const pushRun = (ids, sec) => {
+      // fold runs of four or more on one site
+      let i = 0;
+      while (i < ids.length) {
+        let j = i; const h = hostOf(nodeOf(t, ids[i]).url);
+        while (j + 1 < ids.length && hostOf(nodeOf(t, ids[j + 1]).url) === h) j++;
+        const run = ids.slice(i, j + 1);
+        if (run.length >= 4) {
+          const key = sec + ':' + run[0];
+          out.push({ type: 'group', key, ids: run, host: h });
+          if (open.has(key)) run.forEach((id) => out.push({ type: 'row', id, child: true, group: key }));
+        } else run.forEach((id) => out.push({ type: 'row', id }));
+        i = j + 1;
+      }
+    };
+    if (mode === 'recent') {
+      out.push({ type: 'row', id: cur, pinned: true });
+      const rest = t.nodes.filter((n) => n.id !== cur).sort(byRecent);
+      let sec = null, acc = [];
+      rest.forEach((n) => { const b = bucket(lastVisited(n)); if (b !== sec) { if (acc.length) pushRun(acc, sec); acc = []; sec = b; out.push({ type: 'sec', label: b }); } acc.push(n.id); });
+      if (acc.length) pushRun(acc, sec);
+    } else if (mode === 'site') {
+      const hosts = new Map();
+      t.nodes.forEach((n) => { const h = hostOf(n.url); if (!hosts.has(h)) hosts.set(h, []); hosts.get(h).push(n); });
+      const list = [...hosts.entries()].sort((a, b) => Math.max(...b[1].map(lastVisited)) - Math.max(...a[1].map(lastVisited)));
+      list.forEach(([h, ns]) => {
+        ns.sort(byRecent);
+        if (ns.length === 1) { out.push({ type: 'row', id: ns[0].id }); return; }
+        const key = 'site:' + h;
+        const isOpen = open.has(key) !== ns.some((n) => n.id === cur); // the current page's site starts open
+        out.push({ type: 'group', key, ids: ns.map((n) => n.id), host: h, openState: isOpen });
+        if (isOpen) ns.forEach((n) => out.push({ type: 'row', id: n.id, child: true, group: key }));
+      });
+    } else {
+      // Back & Forward, newest at the top: Up is Forward, Down is Back.
+      const p = t.path.slice().reverse();
+      p.forEach((id) => {
+        out.push({ type: 'row', id, pinned: id === cur });
+        const branches = tracks.filter((tr) => tr.parent === id);
+        if (branches.length) out.push({ type: 'chips', from: id, firsts: branches.map((tr) => ({ id: tr.ids[0], n: tr.ids.length })) });
+      });
+    }
+    return out;
+  }, [t, mode, open, query, tracks, cur]);
+
+  const focusable = rows.map((r, i) => (r.type === 'sec' ? -1 : i)).filter((i) => i >= 0);
+  // start on the current page whenever the rows change shape
+  const startKey = mode + '|' + query;
+  const lastStart = useRef(null);
+  useEffect(() => {
+    if (lastStart.current === startKey) return;
+    lastStart.current = startKey;
+    const i = rows.findIndex((r) => r.type === 'row' && r.id === cur);
+    const site = rows.findIndex((r) => r.type === 'group' && r.ids.includes(cur));
+    setFocus(query ? (focusable[0] ?? 0) : i >= 0 ? i : site >= 0 ? site : focusable[0] ?? 0);
+    setChip(0);
+  });
+  const fi = Math.min(focus, rows.length - 1);
+  const fr = rows[fi] || {};
+  const isOpen = (r) => (r.openState !== undefined ? r.openState : open.has(r.key));
+  const toggle = (r) => { const nx = new Set(open); nx.has(r.key) ? nx.delete(r.key) : nx.add(r.key); setOpen(nx); };
+
+  const vmove = (dir) => {
+    const pos = focusable.indexOf(fi);
+    const next = focusable[pos + dir];
+    if (next === undefined) { if (dir < 0) { setZone('modes'); return; } return bump('y'); }
+    setFocus(next); setChip(0);
+  };
+  const MODES = [['recent', 'Recent'], ['line', 'Back & Forward'], ['site', 'By Site']];
+  const mi = MODES.findIndex((m) => m[0] === mode);
+  keys.current = (k, opt = {}) => {
+    if (k === 'char') { setQuery((q) => q + opt.ch); setZone('list'); return; }
+    if (k === 'backspace' && query) { setQuery((q) => q.slice(0, -1)); return; }
+    if (k === 'menu' && query) { setQuery(''); return true; }
+    if (zone === 'search') {
+      if (k === 'down') return setZone('modes');
+      if (k === 'select') return null;
+      return bump('x');
+    }
+    if (zone === 'modes') {
+      if (k === 'left' || k === 'right') { const n = mi + (k === 'left' ? -1 : 1); if (n < 0 || n >= MODES.length) return bump('x'); setMode(MODES[n][0]); return; }
+      if (k === 'down' || k === 'select') return setZone('list');
+      if (k === 'up') return setZone('search');
+      return;
+    }
+    if (k === 'up') return vmove(-1);
+    if (k === 'down') return vmove(1);
+    if (fr.type === 'chips') {
+      if (k === 'left') return chip > 0 ? setChip(chip - 1) : bump('x');
+      if (k === 'right') return chip < fr.firsts.length - 1 ? setChip(chip + 1) : bump('x');
+      if (k === 'select') return onChoose(fr.firsts[chip].id);
+      if (k === 'play') return onNewTab(fr.firsts[chip].id);
+    }
+    if (fr.type === 'group') {
+      if (k === 'right') return isOpen(fr) ? bump('x') : toggle(fr);
+      if (k === 'left') return isOpen(fr) ? toggle(fr) : bump('x');
+      if (k === 'select') return toggle(fr);
+      if (k === 'play') return bump('x');
+    }
+    if (fr.type === 'row') {
+      if (k === 'left' && fr.child) { setFocus(rows.findIndex((r) => r.key === fr.group)); return; }
+      if (k === 'left' || k === 'right') return bump('x');
+      if (k === 'select') return onChoose(fr.id);
+      if (k === 'play') return onNewTab(fr.id);
+    }
+  };
+
+  // positions
+  let yy = 0;
+  const pos = rows.map((r) => { const top = yy; yy += r.type === 'sec' ? SEC : r.type === 'chips' ? CHIPS : ROW; return top; });
+  const H = 680;
+  const offset = Math.max(0, Math.min((pos[fi] || 0) - H * 0.4, yy - H + 90));
+  const hl = (s) => {
+    const q = query.trim(); if (!q) return s;
+    const i = s.toLowerCase().indexOf(q.toLowerCase()); if (i < 0) return s;
+    return html`${s.slice(0, i)}<mark>${s.slice(i, i + q.length)}</mark>${s.slice(i + q.length)}`;
+  };
+  const previewId = fr.type === 'row' ? fr.id : fr.type === 'chips' ? fr.firsts[chip].id : null;
+  const crumbs = (id) => { const out = []; let n = nodeOf(t, id); while (n && n.parent != null && out.length < 4) { n = nodeOf(t, n.parent); if (n) out.unshift(n); } return out; };
+  const inList = zone === 'list';
+  const click = (i, fn) => () => { setZone('list'); if (i === fi) fn(); else { setFocus(i); setChip(0); } };
+
+  return html`<div className="panel">
+    <${Header} t=${t} isPrivate=${isPrivate} right=${html`
+      <div className=${'search glass' + (zone === 'search' ? ' focused' : '')} onClick=${() => setZone('search')}>
+        <span>⌕</span>${query ? html`<span className="q">${query}</span>` : html`<span>Type, or hold 🎙 to dictate</span>`}</div>`} />
+    <div className=${'modes glass' + (zone === 'modes' ? ' zone' : '')}>
+      ${MODES.map(([m, label]) => html`<button key=${m} className=${m === mode ? 'sel' : ''} onClick=${() => { setMode(m); setZone('list'); }}>${label}</button>`)}
+    </div>
+    <div className="list">
+      <div className="inner" style=${{ transform: `translateY(${-offset}px)` }}>
+        ${rows.map((r, i) => {
+          const isF = inList && i === fi;
+          if (r.type === 'sec') return html`<div key=${'s' + i} className="sec" style=${{ top: pos[i] }}>${r.label}</div>`;
+          if (r.type === 'chips') return html`<div key=${'c' + r.from} className="chips" style=${{ top: pos[i] }}>
+              <span className="lbl"><${BranchIcon} /> Also from here</span>
+              ${r.firsts.map((c, ci) => html`<span key=${c.id} className=${'chip' + (isF && ci === chip ? ' focused ' + bumpCls : '')}
+                onClick=${() => { setZone('list'); if (isF && ci === chip) onChoose(c.id); else { setFocus(i); setChip(ci); } }}>
+                ${titleOf(nodeOf(t, c.id))}${c.n > 1 ? ` +${c.n - 1}` : ''}</span>`)}
+            </div>`;
+          if (r.type === 'group') {
+            const first = nodeOf(t, r.ids[0]), last = nodeOf(t, r.ids[r.ids.length - 1]);
+            return html`<div key=${r.key} className=${'row group' + (isF ? ' focused ' + bumpCls : '')} style=${{ top: pos[i] }} onClick=${click(i, () => toggle(r))}>
+              <span className="tag"><${Fav} url=${first.url} size=${50} /></span>
+              <div className="tt"><div className="t1"><b>${r.host}</b> · ${plural(r.ids.length, 'page')}</div>
+                <div className="t2">${titleOf(first)}  …  ${titleOf(last)}</div></div>
+              <span className="tm">${when(lastVisited(first))}</span>
+              <span className="chev">${isOpen(r) ? '⌄' : '›'}</span>
+            </div>`;
+          }
+          const n = nodeOf(t, r.id);
+          return html`<div key=${'r' + r.id + (r.group || '')} className=${['row', r.pinned ? 'pinned' : '', r.child ? 'child' : '', isF ? 'focused ' + bumpCls : ''].join(' ')}
+              style=${{ top: pos[i] }} onClick=${click(i, () => onChoose(r.id))}>
+            <span className="tag"><${RelChip} t=${t} id=${r.id} /></span>
+            <${Fav} url=${n.url} size=${50} />
+            <div className="tt"><div className="t1">${hl(titleOf(n))}</div><div className="t2">${hl(hostOf(n.url))}${n.revisits.length ? ` · ${plural(n.revisits.length + 1, 'visit')}` : ''}</div></div>
+            <span className="tm">${when(lastVisited(n))}</span>
+          </div>`;
+        })}
+        ${rows.length === 0 ? html`<div className="empty">Pages this tab opens will appear here.</div>` : null}
+      </div>
+    </div>
+    <div className="preview glass">
+      ${previewId != null ? html`
+        <${Thumb} url=${nodeOf(t, previewId).url} />
+        <${Detail} t=${t} id=${previewId} />
+        ${crumbs(previewId).length ? html`<div className="crumbs">Opened from: ${crumbs(previewId).map((c, i) => html`<span key=${c.id}>${i ? ' › ' : ''}<b>${titleOf(c)}</b></span>`)}</div>` : null}`
+      : fr.type === 'group' ? html`<${Thumb} url=${nodeOf(t, fr.ids[0]).url} />
+        <div className="detail"><div className="dtitle" style=${{ marginTop: 20 }}>${plural(fr.ids.length, 'page')} on ${fr.host}</div>
+        <div className="dmeta">${isOpen(fr) ? 'Left folds them' : 'Right or Select shows them'}</div></div>` : null}
+    </div>
+    <${Hints} t=${t} id=${previewId} isPrivate=${isPrivate}
+      selectOverride=${!inList ? { verb: zone === 'search' ? 'Search' : 'Show this list', note: zone === 'search' ? 'type, or hold the Siri button' : '' } : fr.type === 'group' ? { verb: isOpen(fr) ? 'Fold' : `Show ${plural(fr.ids.length, 'page')}`, note: '' } : null}
+      extra=${html`<div className="h"><span className="key">abc</span><span>Search</span></div>`} />
+  </div>`;
+}
+
+// ================================================================================================
+// After Select: the page, with what Back and Forward now hold.
+// ================================================================================================
+function PageView({ t, keys, reopen, last }) {
+  const n = nodeOf(t, currentId(t));
+  keys.current = (k) => { if (k === 'select' || k === 'menu') reopen(); };
+  const back = t.path.slice(0, t.currentIndex).reverse().map((id) => titleOf(nodeOf(t, id)));
+  const fwd = t.path.slice(t.currentIndex + 1).map((id) => titleOf(nodeOf(t, id)));
+  const list = (xs) => html`<ol>${xs.slice(0, 5).map((x, i) => html`<li key=${i}>${x}</li>`)}${xs.length > 5 ? html`<li style=${{ listStyle: 'none' }}>… ${xs.length - 5} more</li>` : null}</ol>`;
+  return html`<div className="pageview">
+    <div className="site"><${Thumb} url=${n.url} style=${{ position: 'absolute', inset: 0, borderRadius: 0 }} /></div>
+    <div className="capsule">${hostOf(n.url)}</div>
+    <div className="card2 glass" style=${{ background: 'rgba(16,18,28,0.82)' }}>
+      <div style=${{ fontSize: 24, color: 'var(--text3)' }}>${last}</div>
+      <h2>${titleOf(n)}</h2>
+      <div className="lists">
+        <div><b>Back</b> (${back.length}) ${back.length ? list(back) : html`<div>nothing</div>`}</div>
+        <div><b>Forward</b> (${fwd.length}) ${fwd.length ? list(fwd) : html`<div>nothing</div>`}</div>
+      </div>
+      <button className="again" onClick=${reopen}>Open Tab History again</button>
+    </div>
+  </div>`;
+}
+
+// ================================================================================================
+// The app: the mock bar, the scaled TV, the keyboard as the remote.
+// ================================================================================================
+const DIRS = {
+  a: { label: 'A · Timeline', why: 'Back and Forward made visible: Left and Right step through the cards, Up and Down take another path at the fork behind you, a held arrow glides a site at a time.' },
+  b: { label: 'B · Tree map', why: 'The whole tree at once, git-graph style: Left and Right follow a line, Up and Down jump between lines, long straight runs fold into a pill.' },
+  c: { label: 'C · Smart list', why: 'Newest first with the current page pinned on top, site runs folded, three orders (Recent, Back & Forward, By Site), and search by typing or Siri dictation.' },
+};
+const params = new URLSearchParams(location.search);
+
+function App() {
+  const [dir, setDir] = useState(DIRS[params.get('dir')] ? params.get('dir') : 'a');
+  const [dataKey, setDataKey] = useState(DATA[params.get('data')] ? params.get('data') : 'branches');
+  const [trees, setTrees] = useState(() => Object.fromEntries(Object.entries(DATA).map(([k, v]) => [k, v.make()])));
+  const [screen, setScreen] = useState('history');
+  const [presses, setPresses] = useState(0);
+  const [nonce, setNonce] = useState(0);
+  const [toast, setToast] = useState(null);
+  const [last, setLast] = useState('');
+  const [mock, setMock] = useState(!params.has('nomock'));
+  const [query, setQuery] = useState('');
+  const [scale, setScale] = useState(0.5);
+  const barRef = useRef(null);
+  const keys = useRef(null);
+  const t = trees[dataKey];
+  const isPrivate = DATA[dataKey].private;
+
+  const fit = useCallback(() => {
+    const bh = mock && barRef.current ? barRef.current.offsetHeight + 8 : 0;
+    setScale(Math.min((innerWidth - 16) / 1920, (innerHeight - bh - 16) / 1080));
+  }, [mock]);
+  useEffect(() => { fit(); addEventListener('resize', fit); return () => removeEventListener('resize', fit); }, [fit]);
+  useEffect(() => { fit(); });
+
+  const reopen = () => { setScreen('history'); setPresses(0); setNonce((n) => n + 1); setQuery(''); };
+  const pick = (k) => { setDir(k); reopen(); };
+  const pickData = (k) => { setDataKey(k); reopen(); };
+  const reset = () => { setTrees(Object.fromEntries(Object.entries(DATA).map(([k, v]) => [k, v.make()]))); reopen(); };
+  const showToast = (s) => { setToast({ s, n: Date.now() }); };
+  const onChoose = (id) => {
+    const e = selectEffect(t, id);
+    if (relation(t, id).kind === 'current') { setLast('Stayed on this page'); }
+    else setLast(`${e.verb} (${plural(presses + 1, 'press', 'presses')} in Tab History)`);
+    setTrees({ ...trees, [dataKey]: choose(t, id) });
+    setScreen('page');
+  };
+  const onNewTab = (id) => showToast(`Opened “${titleOf(nodeOf(t, id))}” in a new ${isPrivate ? 'private ' : ''}tab`);
+
+  const live = useRef({});
+  live.current = { screen, query };
+  const press = useCallback((k, opt = {}) => {
+    const { screen, query } = live.current;
+    if (!opt.repeat && k !== 'char' && k !== 'backspace') setPresses((p) => p + 1);
+    const handled = keys.current ? keys.current(k, opt) : undefined;
+    if ((k === 'menu' || (k === 'backspace' && !query)) && handled !== true && screen === 'history') {
+      setLast('Closed Tab History'); setScreen('page');
+    }
+  }, []);
+
+  useEffect(() => {
+    const map = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Enter: 'select', Escape: 'menu', Backspace: 'backspace', ' ': 'play' };
+    const onKey = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (map[e.key]) { e.preventDefault(); press(map[e.key], { repeat: e.repeat }); return; }
+      if (e.key.length === 1 && /[\p{L}\p{N}\- ]/u.test(e.key) && dir === 'c' && screen === 'history') { e.preventDefault(); press('char', { ch: e.key }); }
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [press, dir, screen]);
+
+  // ?keys=LLUS: replay presses after load (for screenshots). H holds Left for a second.
+  useEffect(() => {
+    const seq = params.get('keys'); if (!seq) return;
+    const code = { L: 'left', R: 'right', U: 'up', D: 'down', S: 'select', M: 'menu', P: 'play' };
+    let i = 0, timer;
+    const step = () => {
+      if (i >= seq.length) return;
+      const c = seq[i++];
+      if (c === 'H') { press('left'); for (let r = 1; r <= 8; r++) setTimeout(() => press('left', { repeat: true }), r * 90); timer = setTimeout(step, 1100); return; }
+      if (c === '/') { const end = seq.indexOf('/', i); for (const ch of seq.slice(i, end)) press('char', { ch }); i = end + 1; }
+      else if (code[c]) press(code[c]);
+      timer = setTimeout(step, 380);
+    };
+    timer = setTimeout(step, 600);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const View = dir === 'a' ? Timeline : dir === 'b' ? TreeMap : SmartList;
+  return html`<div>
+    ${mock ? html`<div className="mockbar" ref=${barRef} aria-label="Mockup controls (not part of the design)">
+      <span className="tag">MOCK</span>
+      <div className="seg">${Object.entries(DIRS).map(([k, d]) => html`<button key=${k} aria-pressed=${dir === k} onClick=${() => pick(k)}>${d.label}</button>`)}</div>
+      <div className="seg">${Object.entries(DATA).map(([k, d]) => html`<button key=${k} aria-pressed=${dataKey === k} onClick=${() => pickData(k)}>${d.label}</button>`)}</div>
+      <span className="count">Presses since open: <b>${presses}</b></span>
+      <button className="tool" onClick=${reset}>Reset trees</button>
+      <button className="tool" onClick=${reopen}>Reopen</button>
+      <button className="tool" title="Hide the mock bar" onClick=${() => setMock(false)}>⤒</button>
+      <div className="why"><b>${DIRS[dir].label}:</b> ${DIRS[dir].why} Remote: <kbd>← → ↑ ↓</kbd> move, <kbd>Enter</kbd> Select, <kbd>Esc</kbd>/<kbd>⌫</kbd> Back, <kbd>Space</kbd> Play/Pause${dir === 'c' ? html`, letters search` : ''}. Click a focused item to select it.</div>
+    </div>` : html`<button className="mocktab" onClick=${() => setMock(true)}>Mock</button>`}
+    <div className="stage">
+      <div className="tvbox" style=${{ width: 1920 * scale, height: 1080 * scale }}>
+        <div className=${'tv' + (isPrivate ? ' private' : '')} style=${{ transform: `scale(${scale})` }}>
+          <div className="under"></div>
+          ${screen === 'history'
+            ? html`<${View} key=${dir + dataKey + nonce} t=${t} isPrivate=${isPrivate} keys=${keys} onChoose=${onChoose} onNewTab=${onNewTab} query=${query} setQuery=${setQuery} />`
+            : html`<${PageView} t=${t} keys=${keys} reopen=${reopen} last=${last} />`}
+          ${toast ? html`<div key=${toast.n} className="toast">${toast.s}</div>` : null}
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+createRoot(document.getElementById('root')).render(html`<${App} />`);
+</script>
+</body>
+</html>

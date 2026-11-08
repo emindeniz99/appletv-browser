@@ -106,3 +106,91 @@ some screens of B scroll on small phones. Not checked on a real iPhone.
 6. The prompt card mirrors what is typed under "On the TV:" before it is
    sent. The protocol fills the TV's field only on Fill; live typing would be
    a new command.
+
+## Tab History on the TV, 2026-11-08
+
+[`2026-11-08-tab-history-mockup.html`](2026-11-08-tab-history-mockup.html):
+three layouts for Tab History ([`engine.md`'s Tab History](../engine.md#tab-history)),
+after the owner's note that the current list starts with the first page at
+the top, so picking the page you want takes too many presses. Fake trees
+shaped like `NavigationTree`, no network apart from React 19.3.1 and htm
+3.1.1 from jsDelivr. Open it in a desktop browser; the TV is a 1920 × 1080
+canvas scaled to the window.
+
+The keyboard stands in for the Siri Remote: arrows move focus, Enter is
+Select, Escape or Backspace is Back, Space is Play/Pause. Clicking an item
+focuses it and a second click selects it. The dashed purple bar is the
+mockup's own control: it picks the layout and the tree (Linear, Branches,
+Deep with 48 pages, Private), counts the presses since Tab History opened,
+and resets the trees. After Select the mockup shows the page with what Back
+and Forward now hold, so you can see what a choice did to Forward.
+`?dir=b&data=deep&nomock&keys=LLU` opens a given state and replays presses.
+
+Every layout opens on the current page, says on the hint bar what Select
+will do ("Go back 3 pages, Forward then holds 5"), opens the focused page in
+a new tab on Play/Pause, and marks a private tab ("Private · not saved").
+
+### The three directions
+
+- **A, Timeline.** WebKit's Back and Forward list as a row of page cards,
+  the current page in the middle. Left goes back a page, Right forward.
+  Up and Down take another path at the nearest fork behind focus: the cards
+  after the fork swap for that branch, and a stack of ghost cards and the
+  titles above the row say which paths are left. A held arrow glides a whole
+  site at a time, and a map of the whole tree sits under the row. Closest to
+  how Back and Forward already feel.
+- **B, Tree map.** The whole tree as a subway map: WebKit's list is the
+  blue line (dotted past the current page), branches sit above it where
+  they forked, and Yesterday and Today are marked. Left and Right follow a
+  line, Up and Down jump to the nearest line above or below. A straight run
+  of five plain pages folds into a pill ("··· 11"); Select opens it. Best
+  for seeing where you have been, at the cost of small labels from the
+  couch.
+- **C, Smart list.** A list with the current page pinned on top and the
+  rest newest first, under Last hour, Earlier today and Yesterday. Four or
+  more pages in a row on one site fold into a group (Right opens it).
+  Two more orders sit in the bar: Back & Forward (Forward at the top, Back
+  below, each branch as a chip under the page it left from) and By Site.
+  Typing a letter, or Siri dictation, filters the list. Best for a long
+  history and for finding a page by name.
+
+Presses to reach a page on another branch, in the Branches tree (from
+"Weeknight Kitchen — Videos" to "Red lentil soup with lemon"): A takes four
+(Left, Left, Up, Up), B three (Left, Left, Up), C eight Downs in Recent or
+three letters typed ("red").
+
+### Recommendation
+
+A, with two parts of the others: C's type-to-filter (letters or dictation
+narrow the row to matching pages) and B's folding of long runs in A's map.
+A matches the remote: Left and Right already mean Back and Forward, the
+first press always moves to the page next to the one you are on, and
+the big cards stay readable from the couch. Its weak spot is a long
+straight history, where the held-arrow glide and the filter carry the load.
+
+### What was checked
+
+Rendered in headless Chrome at 1920 × 1080 and at 1280 × 800 and
+1100 × 760 with the mock bar, every layout with every tree, a press
+sequence for each (moving, changing branch, opening a pill, Select, the
+search), and played with the keyboard in the app's browser pane. Not seen on
+a TV or with a Siri Remote.
+
+### Open questions for the owner
+
+1. Which direction, or which parts of each?
+2. Choosing a page on another branch loads it after the current page, as
+   `NavigationTree.choose` does today: Back then returns to the current
+   page and the Forward pages move to a branch. Should it go back to the
+   fork first and load from there, so Back and Forward match the tree?
+3. A's cards would look best with a snapshot of each page. The tree keeps
+   none; the mockup draws the site's colour and letter instead. Keep
+   snapshots (memory, the 64 KB limit, private tabs), or stay with icons?
+4. tvOS sends no key repeat for a held clickpad edge, so A's glide needs a
+   timer on the press, or a fast swipe instead. Worth building?
+5. In A, Up and Down switch at the nearest fork behind focus, which can sit
+   far back on a long list. Should they act only on a fork's own card?
+6. Play/Pause opens the page in a new tab. Behind the current tab, or
+   switch to it? (Play/Pause is free in panels today, remote-controls.md.)
+7. The phone's screen list mirrors the TV's rows. B has no rows; should the
+   phone show C's list for every layout?
