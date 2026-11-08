@@ -45,7 +45,7 @@ TV before we depend on it.
 | Ad blocking | `WKContentRuleListStore` (compiled rules) | current | not listed for tvOS in Apple's docs; present and blocking in the 27.2 simulator and on the Apple TV | **pick**, in use: three groups of up to 150,000 rules, compiled once per content digest |
 | | Injected JavaScript blocker | old | works anywhere | not built; without the store there is no blocking |
 | Top Shelf | `TVTopShelfContentProvider` extension | current | needs an App Group, so an explicit App ID | **later** (owner, 2026-11-06); only Webby has one |
-| Phone remote | Nebula Remote on Network.framework | current | unauthenticated, cleartext | not taken; only with a pairing code (open decision below) |
+| Phone remote | Our own, on Network.framework | current | Nebula Remote is unauthenticated and cleartext; ours is paired and encrypted ([`remote.md`](remote.md)) | **pick**, in use; the phone panel is being rewritten |
 | Tests | Swift Testing (`@Test`) | new | runs in the tvOS 27.2 simulator; not yet tried on the TV | **pick**; page scripts' rules tested in JavaScriptCore |
 | Diagnostics | A capped log file in Caches, read with `devicectl` | current | Caches can be purged, which a log may lose | **pick** (step 7, [`storage.md`](storage.md#diagnostics-log)) |
 | Strings | String Catalog | new | | **pick**: English and Turkish (step 7) |
@@ -64,9 +64,9 @@ Each source must pass a line-by-line audit before anything comes over.
 | --- | --- |
 | Tabs, history, favorites, start page, find in page, reader view, PiP, private mode | Webby (have) |
 | Favorites home grid, themes, 7 search engines | Nebula (taken in step 5: the grid on the start page, 6 of its 10 accent colours, Yahoo and Startpage) |
-| Native video player with scrubbing and WebVTT subtitles | Nebula (code may be copied) |
+| Native video player with scrubbing and WebVTT subtitles | ours, behaviour modelled on Nebula's (ideas only; Nebula has no licence) |
 | Cursor and scroll modes, user-agent switch, font size | Webby (have); Nebula for refinements |
-| Private tabs on a non-persistent data store | ours in nebula-browser `3d45067` (ported in step 2, per tab since step 3) |
+| Private tabs on a non-persistent data store | ours, from our own earlier tvOS browser work (ported in step 2, per tab since step 3) |
 | Privacy fixes: no capture hook, cookie-timeout guard, Clear Cookies clears the copy, https defaults | ours, from `tvos-browser`: https defaults in step 3; the Keychain cookie copy with a 3 s launch guard, deleted by Clear Cookies, in step 7; this app injects no request-capture hook |
 | Privacy fixes for Webby: no Google suggestions or favicons by default, AutoFill bound to the site | ours, from the Webby audit (done in step 3) |
 | Content blocker | Webby (after audit) |
@@ -81,8 +81,9 @@ Each source must pass a line-by-line audit before anything comes over.
 
 - ~~Register an explicit App ID?~~ Decided 2026-11-06: stay on the wildcard
   team profile. iCloud sync and Top Shelf wait until we change that.
-- Take Nebula Remote with a pairing code, or leave it out? It is not in the
-  app; the Siri Remote and the iPhone's Remote app cover input today.
+- ~~Take Nebula Remote with a pairing code, or leave it out?~~ The app has
+  its own phone remote, paired and encrypted ([`remote.md`](remote.md)); its
+  phone panel is being rewritten.
 
 ## Sources
 

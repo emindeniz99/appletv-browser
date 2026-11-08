@@ -74,6 +74,17 @@ Python mise installed. The other scripts use the standard library only:
   `crashes.sh` and `install.sh` run it and need nothing installed.
 - `scripts/typing/field_writes.py` runs inside lldb's own Python.
 
+### Work folder
+
+`WB_WORK_ROOT` is where the scripts put large build and download folders:
+the block list builder and its downloads (`blocklists/`), the vendoring
+script's temporary checkout (`vendor-tmp/`), and a `DerivedData/` that
+`scripts/device/crashes.sh` searches for dSYMs (the folder itself and each
+folder in it). It defaults to `build/` in the checkout, which git ignores.
+Put it on an external disk if the internal one is tight, for example
+`export WB_WORK_ROOT=/Volumes/<disk>/appletv-browser`. Nothing in the
+repository sets it.
+
 ## Block lists
 
 The app bundles its ad and tracker block lists, built from their sources
@@ -96,9 +107,9 @@ scripts/blocklists/build.sh
    `blocklist-manifest.json` (addresses, fetch time, SHA-256 of each list
    and group, rule counts) to `Browser/Resources/Blocklists/`.
 
-With `/Volumes/<disk>/tools` mounted, the build and the downloads live
-there; otherwise under `build/`. `BLOCKLIST_WORK` moves them. A run takes
-about 30 seconds once the builder is built.
+The build and the downloads live in `$WB_WORK_ROOT/blocklists`
+([Work folder](#work-folder)); `BLOCKLIST_WORK` moves them on their own. A
+run takes about 30 seconds once the builder is built.
 
 Git ignores the output: three JSON files of 1 to 10 MB each would bloat the
 history at every refresh. The Browser target's "Check Block Lists" build
@@ -345,6 +356,31 @@ matches the crashed binary. The build line comes from the record
 any crash since the previous install as a warning, so whoever installs next
 sees it even if the last tester did not look. A crash found this way goes to
 [`BUGS.md`](BUGS.md), and becomes a test before its fix.
+
+## Launch flags in Release builds
+
+These testing flags are compiled into every build, Release included, so
+the owner's TV (which runs Release builds) can be tested with agent access:
+
+| Flag | What it does |
+| --- | --- |
+| `-WBPhoneRemoteSecret <secret>` | pairs the phone remote with a test secret for this launch, and turns the remote on |
+| `-WBAgentAccess YES` | with that secret: agent access (`ui`, `press`, `key`), which reads every label on screen, private tabs included ([`remote.md`](remote.md#threat-model)) |
+| `-WBTestPrivate YES` | outside pages open in private tabs; userscripts and `-WBPageProbe` run in private tabs |
+| `-WBPageProbe <expression>`, `-WBPageProbeDelay <seconds>` | evaluates the expression in each loaded page and logs the result |
+| `-WBFrameProbe YES` | logs what every frame does with media ([`privacy.md`](privacy.md)) |
+| `-WBInspectable YES` | lets Safari's Develop menu inspect the pages (always on in Debug) |
+| `-WBLocalOnly YES` | pages and requests reach only loopback hosts (the monkey test) |
+| `-WBOpenURL <address>` | opens the address at launch (UI tests) |
+| `-WBScriptMediaPause YES` | pauses media with a script instead of WebKit's suspension |
+| `-WBBlocklistExpiry <seconds>` | overrides how old block lists may get before a refresh |
+
+Only a launch argument sets them. Nothing in the app's UI or the phone
+remote writes these keys, and on a TV a launch argument comes only from a
+Mac that can launch the app there: Xcode or `devicectl` with the TV paired
+as a device. A normal launch from the Home screen has none, and the next
+one ends them. A build handed to anyone else should compile them out
+(the roadmap's "Before the repository goes public").
 
 ## Diagnosing a site
 

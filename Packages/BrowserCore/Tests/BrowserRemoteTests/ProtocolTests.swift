@@ -101,12 +101,12 @@ import Testing
     var gate: RemoteGate {
         RemoteGate(
             allowedHosts: RemoteGate.hosts(
-                addresses: ["192.0.2.208", "127.0.0.1"], localName: "Room.local", port: 47_801),
+                addresses: ["192.168.1.20", "127.0.0.1"], localName: "AppleTV.local", port: 47_801),
             token: token)
     }
 
     private func request(
-        _ method: String = "GET", _ target: String = "/", host: String? = "192.0.2.208:47801",
+        _ method: String = "GET", _ target: String = "/", host: String? = "192.168.1.20:47801",
         _ headers: [String: String] = [:]
     ) -> HTTPRequest {
         var all = headers
@@ -114,7 +114,7 @@ import Testing
         return HTTPRequest(method: method, target: target, headers: all)
     }
 
-    private func upgrade(protocols: String?, origin: String? = "http://192.0.2.208:47801") -> HTTPRequest {
+    private func upgrade(protocols: String?, origin: String? = "http://192.168.1.20:47801") -> HTTPRequest {
         var headers = [
             "Upgrade": "websocket", "Connection": "keep-alive, Upgrade", "Sec-WebSocket-Version": "13",
             "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
@@ -128,14 +128,14 @@ import Testing
     func servesFiles() {
         #expect(gate.decide(request()) == .serve(.index))
         #expect(gate.decide(request("GET", "/nacl.js")) == .serve(.nacl))
-        #expect(gate.decide(request("GET", "/app.js", host: "room.local:47801")) == .serve(.script))
+        #expect(gate.decide(request("GET", "/app.js", host: "appletv.local:47801")) == .serve(.script))
         #expect(gate.decide(request("GET", "/?anything")) == .serve(.index))
     }
 
     @Test("A wrong Host is refused: another name (DNS rebinding), another port, or none")
     func refusesWrongHost() {
         for host in [
-            "evil.example:47801", "192.0.2.208", "192.0.2.208:80", "192.0.2.209:47801", "localhost:47801",
+            "evil.example:47801", "192.168.1.20", "192.168.1.20:80", "192.168.1.21:47801", "localhost:47801",
         ] {
             #expect(gate.decide(request(host: host)) == .refuse(status: 421, authFailure: false), "\(host)")
         }

@@ -7,8 +7,8 @@
 # blocklist-manifest.json.
 #
 # Usage: scripts/blocklists/build.sh
-# The build and downloads go to /Volumes/<disk>/tools when that disk is mounted, else to build/
-# in the repo. BLOCKLIST_WORK overrides the folder.
+# The build and downloads go to $WB_WORK_ROOT/blocklists (default build/blocklists in the repo;
+# docs/testing.md). BLOCKLIST_WORK overrides the folder.
 
 set -euo pipefail
 
@@ -16,12 +16,7 @@ set -euo pipefail
 CONVERTER_LABEL="SafariConverterLib v4.3.1 (1cfdcaf), Safari 26"
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-if [[ -d /Volumes/<disk>/tools ]]; then
-    DEFAULT_ROOT="/Volumes/<disk>/tools"
-else
-    DEFAULT_ROOT="${REPO}/build"
-fi
-WORK="${BLOCKLIST_WORK:-${DEFAULT_ROOT}/blocklists}"
+WORK="${BLOCKLIST_WORK:-${WB_WORK_ROOT:-${REPO}/build}/blocklists}"
 OUTPUT="${REPO}/Browser/Resources/Blocklists"
 
 echo "Building blocklist-builder"

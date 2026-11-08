@@ -53,6 +53,13 @@ import Testing
     func blocksOthers(string: String) throws {
         #expect(!NavigationPolicy.allows(try #require(URL(string: string))))
     }
+
+    /// The browser shows no local files: a page, a link or a typed address must not open the
+    /// app's own container (its settings, site data or caches) as a page.
+    @Test("Local files are refused", arguments: ["file:///etc/hosts", "FILE:///private/var/mobile/a.html", "file:a"])
+    func blocksFiles(string: String) throws {
+        #expect(!NavigationPolicy.allows(try #require(URL(string: string))))
+    }
 }
 
 /// Cancelled and interrupted loads happen on almost every page (redirects, a new click, blocked trackers).

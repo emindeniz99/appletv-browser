@@ -123,9 +123,10 @@ shows. It wraps one `WKWebView` and gives `BrowserTab` a small Swift API:
 - Navigation policy: every navigation reaches `BrowserTab` as a
   `NavigationKind` plus a `NavigationTarget`: the main frame, a subframe, or
   a new window (WebKit gave no target frame). Schemes the TV cannot open
-  (tel:, mailto:, app links) are cancelled. A new-window navigation leaves
-  the tab's address and user agent alone; WebKit then asks for a web view,
-  and that request opens a new tab.
+  (tel:, mailto:, app links) are cancelled, and so is `file:`: the browser
+  shows no local files. A new-window navigation leaves the tab's address
+  and user agent alone; WebKit then asks for a web view, and that request
+  opens a new tab.
 - A web content process that ends (often memory on Apple TV) is logged to
   Diagnostics. The tab on screen reloads its page once; a second crash
   within 30 s leaves it stopped, with "This page stopped working. Click to
@@ -683,7 +684,7 @@ private API, normal tabs use the default store and a `storage` line says so.
 The cookie backup and Clear Cookies & Website Data use the same store.
 
 Private tabs use one shared `nonPersistentDataStore`
-(`Browser/Engine/WebsiteData.swift`, after nebula-browser `3d45067`):
+(`Browser/Engine/WebsiteData.swift`, from our own earlier tvOS browser work):
 
 - The store goes on the configuration before the web view exists, and every
   private web view shares it, so a sign-in carries from one private tab to the
@@ -1460,7 +1461,7 @@ video is full screen. Element full screen is on ([Page full
 screen](#page-full-screen)), but a page's video plays best in AVKit, with
 the TV's subtitles, speeds and resume. So the browser plays videos in its
 own AVPlayerViewController
-(`Browser/Video/NativeVideoPlayer.swift`, after Nebula's native player):
+(`Browser/Video/NativeVideoPlayer.swift`, behaviour modelled on Nebula's native player):
 
 - `PageScripts.videoBridge` runs in every frame. It replaces
   `webkitEnterFullscreen` with a message to the browser carrying the video's
