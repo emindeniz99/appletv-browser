@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Serves WB's local test pages (docs/test-pages.md) to a simulator or an Apple TV.
 
-Usage, from anywhere: /usr/bin/python3 scripts/test-server.py [--port 8000]
+Usage, from anywhere: /usr/bin/python3 scripts/test-server.py [--port 8000] [--https-port 8001]
 
 It listens on every interface and prints the addresses to type on the TV. Each request is
 logged with its Cookie and Referer headers, which is how the privacy and cookie checks read
@@ -73,6 +73,7 @@ def index(handler, query):
         f'<li><a href="{path}">{html.escape(title)}</a></li>'
         for path, title in [
             ("/video", "Video: MP4 with a WebVTT track"),
+            ("/watchdog", "A playing video whose script restarts it whenever it pauses (the native player must keep it paused)"),
             ("/frame-video", "Video in a same-origin frame"),
             ("/blob-video", "Video from a blob: URL"),
             ("/fullscreen", "Custom players whose button and double click call requestFullscreen on a container"),
@@ -89,6 +90,7 @@ def index(handler, query):
             ("/hotlink", "A video in another site's frame whose host wants the frame's origin as Referer (?kind=mp4, ?kind=txt)"),
             ("/signin","Sign-in form with position: fixed fields (30-day cookie)"),
             ("/signin-race", "Sign-in form whose page starts a slow load to another host"),
+            ("/auth/basic", "HTTP Basic sign-in (user wb, password test; /auth/digest: the same with Digest)"),
             ("/forms", "Forms: what Enter submits"),
             ("/popups", "Pop-ups: a flood without clicks, and one per click"),
             ("/dialogs", "alert, confirm and prompt (also ?kind=confirm, ?kind=prompt, ?frame=1, ?delay=5)"),
@@ -1967,6 +1969,57 @@ def cookie_probe(handler, query):
     )
 
 
+# What pages and sign-ins reported, for UI tests that cannot see the page while something covers it:
+# GET /test-state returns it as JSON, /test-state?reset=1 empties it.
+STATE = {}
+
+
+@route("/watchdog")
+def watchdog(handler, query):
+    # A page whose player has a watchdog: whenever its video pauses, the script plays it again
+    # 300 ms later, as some sites' players do. Every second it reports the video's state to
+    # /watchdog/report, which /test-state shows as "watchdog". Under the native player the video
+    # must stay paused (docs/BUGS.md): before the fix it played on under AVKit, decoding twice.
+    return page(
+        "Watchdog video",
+        "<video id=v playsinline muted autoplay width=640 src=/test.mp4?watchdog=1></video>"
+        "<p id=s></p><script>var v = document.getElementById('v'), restarts = 0, blocked = 0;"
+        "v.addEventListener('pause', function() { setTimeout(function() {"
+        " v.play().then(function() { restarts++; }, function() { blocked++; }); }, 300); });"
+        "setInterval(function() { var q = 'paused=' + v.paused + '&t=' + v.currentTime.toFixed(1) +"
+        " '&restarts=' + restarts + '&blocked=' + blocked; document.getElementById('s').textContent = q;"
+        " fetch('/watchdog/report?' + q); }, 1000);</script>",
+    )
+
+
+# Test credentials for the sign-in pages; nothing real.
+AUTH_USER, AUTH_PASSWORD = "wb", "test"
+AUTH_REALM = "WB test area"
+
+
+def auth_page(kind, user):
+    STATE[f"auth-{kind}"] = user
+    return page(f"Signed in with {kind.title()}", f"<p class=result>Signed in as {html.escape(user)} ({kind}).</p>")
+
+
+def digest_ok(header, method):
+    """Checks an RFC 2617 Digest answer (MD5, qop=auth or none) against the test credentials."""
+    import hashlib
+
+    pairs = re.findall(r'(\w+)=(?:"([^"]*)"|([^\s,]*))', header[len("Digest "):])
+    fields = {name: quoted or bare for name, quoted, bare in pairs}
+    if fields.get("username") != AUTH_USER or fields.get("realm") != AUTH_REALM:
+        return False
+    md5 = lambda text: hashlib.md5(text.encode()).hexdigest()
+    ha1 = md5(f"{AUTH_USER}:{AUTH_REALM}:{AUTH_PASSWORD}")
+    ha2 = md5(f"{method}:{fields.get('uri', '')}")
+    if fields.get("qop") == "auth":
+        expected = md5(f"{ha1}:{fields.get('nonce')}:{fields.get('nc')}:{fields.get('cnonce')}:auth:{ha2}")
+    else:
+        expected = md5(f"{ha1}:{fields.get('nonce')}:{ha2}")
+    return fields.get("response") == expected
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -2006,6 +2059,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.sign_in(parse_qs(url.query).get("user", [""])[0])
         if url.path == "/beacon":
             return self.send(204, "")
+        if url.path == "/watchdog/report":
+            STATE["watchdog"] = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": round(time.time(), 1)}
+            return self.send(204, "")
+        if url.path == "/test-state":
+            if "reset" in parse_qs(url.query):
+                STATE.clear()
+            return self.send(200, json.dumps(STATE), "application/json")
+        if url.path in ("/auth/basic", "/auth/digest"):
+            return self.send_protected(url.path.rsplit("/", 1)[1])
         if url.path == "/broken.mp4":
             # Says it is an MP4 but holds no video, so AVPlayer fails to open it.
             return self.send(200, b"not a video " * 4096, "video/mp4")
@@ -2122,6 +2184,28 @@ class Handler(BaseHTTPRequestHandler):
         cookie = f"{SESSION_COOKIE}={user}; Max-Age={THIRTY_DAYS}; Path=/; HttpOnly; SameSite=Lax"
         self.send(303, "", headers=[("Location", "/signin"), ("Set-Cookie", cookie)])
 
+    def send_protected(self, kind):
+        """A page behind HTTP Basic or Digest authentication; 401 with the challenge otherwise."""
+        header = self.headers.get("Authorization") or ""
+        if kind == "basic" and header.startswith("Basic "):
+            import base64
+
+            try:
+                user, _, password = base64.b64decode(header[6:]).decode().partition(":")
+            except ValueError:
+                user, password = "", ""
+            if (user, password) == (AUTH_USER, AUTH_PASSWORD):
+                return self.send(200, auth_page(kind, user))
+        if kind == "digest" and header.startswith("Digest ") and digest_ok(header, self.command):
+            return self.send(200, auth_page(kind, AUTH_USER))
+        if kind == "basic":
+            challenge = f'Basic realm="{AUTH_REALM}"'
+        else:
+            challenge = f'Digest realm="{AUTH_REALM}", qop="auth", algorithm=MD5, nonce="{os.urandom(8).hex()}", opaque="wb"'
+        STATE[f"auth-{kind}-refused"] = STATE.get(f"auth-{kind}-refused", 0) + 1
+        body = page("Sign-in required", "<p>The server's own 401 page: no user name and password were accepted.</p>")
+        self.send(401, body, headers=[("WWW-Authenticate", challenge)])
+
     def send_hls(self, name):
         path = os.path.join(HLS, name)
         if not re.fullmatch(r"[A-Za-z0-9_.-]+", name) or not os.path.isfile(path):
@@ -2198,12 +2282,59 @@ def addresses(port):
     return [f"http://{name}:{port}/" for name in sorted(names)]
 
 
+def make_certificate():
+    """A self-signed certificate for the HTTPS port, made once with the system's openssl. No
+    browser trusts it, which is the point: the HTTPS port is the certificate error test page."""
+    cert, key = os.path.join(ASSETS, "self-signed.pem"), os.path.join(ASSETS, "self-signed.key")
+    if os.path.exists(cert) and os.path.exists(key):
+        return cert, key
+    os.makedirs(ASSETS, exist_ok=True)
+    command = [
+        "/usr/bin/openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "3650",
+        "-subj", "/CN=WB self-signed test", "-keyout", key, "-out", cert,
+    ]
+    try:
+        subprocess.run(command, check=True, capture_output=True)
+        return cert, key
+    except (OSError, subprocess.CalledProcessError) as error:
+        print(f"No self-signed certificate ({error}); no HTTPS port.", file=sys.stderr)
+        return None
+
+
+def serve_https(port):
+    """The same pages over HTTPS with the self-signed certificate, on a thread of its own."""
+    import ssl
+    import threading
+
+    files = make_certificate()
+    if not files:
+        return
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(*files)
+    try:
+        server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+    except OSError as error:
+        print(f"No HTTPS port {port}: {error}", file=sys.stderr)
+        return
+    # The handshake runs in the request's thread, so a browser that refuses the certificate
+    # does not hold up the next connection.
+    server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    print(f"Self-signed HTTPS (certificate error page) at https://127.0.0.1:{port}/", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument(
+        "--https-port", type=int, default=None,
+        help="the self-signed HTTPS port (default: --port + 1; 0 turns it off)")
     args = parser.parse_args()
     make_video()
     make_hls()
+    https_port = args.port + 1 if args.https_port is None else args.https_port
+    if https_port:
+        serve_https(https_port)
     server = ThreadingHTTPServer(("0.0.0.0", args.port), Handler)
     print("Serving WB test pages at " + ", ".join(addresses(args.port)), flush=True)
     try:

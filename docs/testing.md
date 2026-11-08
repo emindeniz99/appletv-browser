@@ -899,6 +899,30 @@ What the harness cannot do (simulator, 2026-11-07):
 - A Play/Pause right after a screen change was dropped now and then; the
   tests press once more only when the menu is not on screen at all.
 
+## Native player, sign-in and certificates
+
+`BrowserUITests/PlayerAndSignIn` covers three things a screen cannot show
+while the native player or an alert covers the page, so each reads the
+test server's `/test-state` (what the pages reported and who signed in):
+the `/watchdog` page stays paused under the native player and is at the
+player's position after it; agent access reads the screen with the player
+up; `/auth/basic` and `/auth/digest` ask for a user name and password (a
+wrong one asks again); the server's self-signed HTTPS port shows the
+certificate screen. The server serves HTTPS one port above its HTTP one
+(`--https-port` moves it), with a certificate it makes once with
+`/usr/bin/openssl` into `build/test-pages/`. About 2 minutes:
+
+```bash
+/usr/bin/python3 scripts/test-server.py --port 8200     # and HTTPS on 8201
+xcodebuild test -project Browser.xcodeproj -scheme Browser \
+  -destination 'platform=tvOS Simulator,id=<sim-udid>' \
+  -only-testing:BrowserUITests/PlayerAndSignIn
+```
+
+The watchdog test opens the player from the menu's Play Video: a held
+Play/Pause over a playing page opens the menu instead
+(`testHoldPlayPauseOpensMenuWhileMediaPlays`).
+
 ## Menu buttons flashing white
 
 A glitch that lasts a frame or two never shows in a screenshot or the
