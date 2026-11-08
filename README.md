@@ -155,3 +155,5 @@ xcrun devicectl device copy from --device <apple-tv-udid> \
   it before giving the app to anyone).
 - [`docs/webby-guide.md`](docs/webby-guide.md): Webby's original guide to how
   the app works.
+- [`LICENSE`](LICENSE): MIT for this repository's own code (Webby's notice
+  kept); a built app is GPL-3.0 as a whole because of three bundled parts.
