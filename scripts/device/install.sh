@@ -91,7 +91,16 @@ if [ "$agent" = 1 ]; then
     # wb.mjs makes the secret, launches with it and writes the connection file; nothing prints it.
     node "$root/scripts/remote/wb.mjs" launch --device "$udid" --host "$WB_ATV_IP"
 else
-    xcrun devicectl device process launch --device "$udid" --terminate-existing "$bundle" >/dev/null
+    # A sleeping TV refuses to start an app ("System is asleep - foreground app launch
+    # forbidden"); the build is installed all the same and starts when someone opens it.
+    if ! launch=$(xcrun devicectl device process launch --device "$udid" --terminate-existing "$bundle" 2>&1); then
+        if grep -q 'System is asleep' <<<"$launch"; then
+            echo "installed: $commit ($branch); the TV is asleep, so the app was not started"
+            exit 0
+        fi
+        printf '%s\n' "$launch" >&2
+        exit 1
+    fi
 fi
 sleep 4
 running=$(pids | wc -l | tr -d ' ')
