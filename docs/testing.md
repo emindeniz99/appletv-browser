@@ -139,10 +139,11 @@ directory; the xcconfig maps it through `WORKSPACE_DIR`, and without that
 all eight package targets missed in a second worktree. Builds from the Xcode
 app do not use the cache, and nothing in `Browser.xcodeproj` changes.
 
-The folder is capped: past `COMPILATION_CACHE_LIMIT_SIZE` (3 GB) the cache
-starts a new generation that keeps the previous one as its upstream, and the
-script then deletes older generations (`xcrun llvm-cas --cas
-$WB_WORK_ROOT/xcode-cas/builtin --prune`), so it stays under about 6 GB.
+The folder is capped: past `COMPILATION_CACHE_LIMIT_SIZE` (10 GB, raised from
+3 GB at the owner's request on 2026-11-08) the cache starts a new generation
+that keeps the previous one as its upstream, and the script then deletes older
+generations (`xcrun llvm-cas --cas $WB_WORK_ROOT/xcode-cas/builtin --prune`),
+so it stays under about 20 GB on the work disk.
 A cap far below one build's size defeats the cache: with 300 MB it started
 a new generation on every build and reverting a change missed.
 
