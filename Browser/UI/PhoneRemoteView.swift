@@ -52,9 +52,10 @@ struct PhoneRemoteView: View {
                         HStack(spacing: 30) {
                             Button("Done", action: dismiss)
                                 .accessibilityIdentifier("phoneRemote.done")
-                            // `.destructive`: the phone's screen list marks these (AgentSnapshot).
+                            // Turn Off deletes nothing, so it is not marked destructive (owner,
+                            // 2026-11-08); Forget All's `.destructive` makes the phone show it red.
                             Button("Turn Off") { remote.setOn(false) }
-                                .accessibilityIdentifier("phoneRemote.turnOff.destructive")
+                                .accessibilityIdentifier("phoneRemote.turnOff")
                             Button("Forget All Phones", role: .destructive) { remote.forgetAllPhones() }
                                 .accessibilityIdentifier("phoneRemote.forgetAll.destructive")
                         }
