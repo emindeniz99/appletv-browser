@@ -1198,6 +1198,9 @@ C24, C10, C11, C1, C2, C31, C36, C4, C13 with C14, and C38.
   C47 PDFs; C48 diagnostics extras; C49 Reader knobs; C50 Send Feedback;
   C51 document the URL scheme; C52 remote visualizer; C53 WebGPU test; C54
   passkeys spike.
+- From the most installed Android TV browsers on Google Play (added
+  2026-11-08): C55 block automatic redirects that follow no click; C56
+  hidden bookmarks behind a PIN; C57 fingerprinting protection (research).
 
 ### Moved here by the owner
 
