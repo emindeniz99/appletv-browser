@@ -3,18 +3,96 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from 'react-aria-components';
-import { Check, ChevronLeft, Circle, House, Menu, MousePointer2 } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronsUpDown, ChevronUp, Circle, House, Menu, MousePointer2 } from 'lucide-react';
 import { flush, queue } from './motion';
 import { send, useStore } from './store';
 import { t } from './strings';
-import type { Screen } from './types';
+import type { Control, Screen } from './types';
 import { HoldButton } from './ui';
 
+/** The strip on the trackpad's right edge (the mockup's directions A and B): one finger dragged
+ *  along it scrolls the page, so the pad works one-handed (owner, 2026-11-08). A drag that starts
+ *  on it never moves the pointer: its events stop here, and the pad also ignores a touch that
+ *  starts inside it. */
+function ScrollStrip({ strip, offline }: { strip: React.RefObject<HTMLDivElement | null>; offline: boolean }) {
+  const [active, setActive] = useState(false);
+  const offlineRef = useRef(offline);
+  offlineRef.current = offline;
+  useEffect(() => {
+    const el = strip.current;
+    if (!el) return;
+    let last: number | null = null;
+    const start = (y: number) => {
+      if (offlineRef.current) return;
+      last = y;
+      setActive(true);
+    };
+    const move = (y: number) => {
+      if (last == null) return;
+      queue('s', 0, (last - y) * 2);
+      last = y;
+    };
+    // The last of the drag goes out as the finger lifts, not a frame later.
+    const end = () => {
+      if (last != null) flush();
+      last = null;
+      setActive(false);
+    };
+    const touchStart = (event: TouchEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      start(event.touches[0]?.clientY ?? 0);
+    };
+    const touchMove = (event: TouchEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const y = event.touches[0]?.clientY;
+      if (y != null) move(y);
+    };
+    const touchEnd = (event: TouchEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.touches.length) end();
+    };
+    const mouseDown = (event: MouseEvent) => {
+      event.stopPropagation();
+      start(event.clientY);
+    };
+    const mouseMove = (event: MouseEvent) => {
+      if (last != null && event.buttons) move(event.clientY);
+    };
+    const options = { passive: false };
+    el.addEventListener('touchstart', touchStart, options);
+    el.addEventListener('touchmove', touchMove, options);
+    el.addEventListener('touchend', touchEnd, options);
+    el.addEventListener('touchcancel', touchEnd, options);
+    el.addEventListener('mousedown', mouseDown);
+    addEventListener('mousemove', mouseMove);
+    addEventListener('mouseup', end);
+    return () => {
+      el.removeEventListener('touchstart', touchStart);
+      el.removeEventListener('touchmove', touchMove);
+      el.removeEventListener('touchend', touchEnd);
+      el.removeEventListener('touchcancel', touchEnd);
+      el.removeEventListener('mousedown', mouseDown);
+      removeEventListener('mousemove', mouseMove);
+      removeEventListener('mouseup', end);
+    };
+  }, [strip]);
+  return (
+    <div ref={strip} id="scrollStrip" className={`strip${active ? ' on' : ''}`} aria-hidden="true">
+      <ChevronUp /><ChevronsUpDown /><ChevronDown />
+    </div>
+  );
+}
+
 /** One finger moves; a tap (under 200 ms and 10 px) clicks; a second tap within 300 ms is the
- *  second click of a double click; two fingers scroll. A Mac's mouse drags, clicks and wheels. */
+ *  second click of a double click; two fingers scroll, and so does one finger on the strip at the
+ *  right edge. A Mac's mouse drags, clicks and wheels. */
 function Trackpad({ speed, offline }: { speed: number; offline: boolean }) {
   const surface = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
   const [used, setUsed] = useState(false);
   const [scrolling, setScrolling] = useState(false);
   const speedRef = useRef(speed);
@@ -74,33 +152,40 @@ function Trackpad({ speed, offline }: { speed: number; offline: boolean }) {
       const g = gesture;
       gesture = null;
       setScrolling(false);
-      if (!g || g.moved || g.fingers !== 1 || Date.now() - g.start >= 200) return;
+      // The last of a move or scroll goes out as the finger lifts, not a frame later.
       flush();
+      if (!g || g.moved || g.fingers !== 1 || Date.now() - g.start >= 200) return;
       const now = Date.now();
       const double = now - lastTap < 300;
       lastTap = double ? 0 : now;
       send({ t: double ? 'd' : 'c' });
       ripple(g.origin, double);
     };
+    // targetTouches: the fingers that started on the pad itself, so a thumb on the strip is
+    // never counted as a second finger here.
+    const onStrip = (target: EventTarget | null) => !!strip.current && strip.current.contains(target as Node);
     const touchStart = (event: TouchEvent) => {
       event.preventDefault();
-      if (!gesture) begin(center(event.touches), event.touches.length);
-      else track(center(event.touches), event.touches.length);
+      if (!gesture && onStrip(event.target)) return;
+      if (!gesture) begin(center(event.targetTouches), event.targetTouches.length);
+      else track(center(event.targetTouches), event.targetTouches.length);
     };
     const touchMove = (event: TouchEvent) => {
       event.preventDefault();
-      track(center(event.touches), event.touches.length);
+      track(center(event.targetTouches), event.targetTouches.length);
     };
     const touchEnd = (event: TouchEvent) => {
       event.preventDefault();
-      if (event.touches.length === 0) end();
-      else track(center(event.touches), event.touches.length);
+      if (event.targetTouches.length === 0) end();
+      else track(center(event.targetTouches), event.targetTouches.length);
     };
     const touchCancel = () => {
       gesture = null;
       setScrolling(false);
     };
-    const mouseDown = (event: MouseEvent) => begin({ x: event.clientX, y: event.clientY }, 1);
+    const mouseDown = (event: MouseEvent) => {
+      if (!onStrip(event.target)) begin({ x: event.clientX, y: event.clientY }, 1);
+    };
     const mouseMove = (event: MouseEvent) => {
       if (gesture && event.buttons) track({ x: event.clientX, y: event.clientY }, 1);
     };
@@ -146,44 +231,59 @@ function Trackpad({ speed, offline }: { speed: number; offline: boolean }) {
     >
       <div className="hint" id="padHint"><MousePointer2 aria-hidden /><span>{t('padHint')}</span></div>
       <div className="layer" ref={layer} />
+      <ScrollStrip strip={strip} offline={offline} />
     </div>
   );
 }
 
 /** The TV's controls on a screen without the pointer; a tap presses one, named by the list's id
- *  and its place in it, so a tap on a list the TV has since replaced presses nothing. */
+ *  and its place in it, so a tap on a list the TV has since replaced presses nothing. A row shows
+ *  its title, the line under it on the TV (`h`) and its value; the TV's focus is a tint, a selected
+ *  choice a check. Buttons the TV marks destructive (`x`) come last in their section, in red. */
 function ScreenList({ screen }: { screen: Screen }) {
   let place = 0;
+  const sections = screen.sections.map((section) => ({
+    title: section.title,
+    controls: section.controls.map((control) => ({ control, index: place++ })),
+  }));
+  const row = ({ control, index }: { control: Control; index: number }) => {
+    const value = control.k === 'toggle' ? (control.v === '1' ? t('on') : control.v === '0' ? t('off') : control.v)
+      : control.v;
+    const label = control.l || (control.k === 'field' ? t('field') : '');
+    return (
+      <Button
+        key={index}
+        className={`ctl${control.f ? ' focused' : ''}${control.x ? ' destructive' : ''}${control.k === 'field' ? ' field-row' : ''}`}
+        isDisabled={!!control.d}
+        aria-current={control.f ? 'true' : undefined}
+        aria-pressed={control.k === 'toggle' ? control.v === '1' : undefined}
+        onPress={() => send({ t: 'ctl', id: screen.id, i: index })}
+      >
+        <span className="text">
+          <span className={`label${control.k === 'field' && !control.l ? ' faint' : ''}`}>{label}</span>
+          {control.h && <span className="desc small">{control.h}</span>}
+        </span>
+        {value ? <span className="value small">{value}</span> : control.s ? <Check className="check" aria-label={t('selected')} /> : null}
+      </Button>
+    );
+  };
   return (
-    <div className="screenlist scroll" id="screen">
-      <p className="small muted hint-line">{t('screenHint')}</p>
-      {screen.sections.map((section, s) => (
-        <div key={s} className="section">
-          {section.title && <h3 className="section-h">{section.title}</h3>}
-          <div className="list">
-            {section.controls.map((control) => {
-              const index = place++;
-              const value = control.k === 'toggle' ? (control.v === '1' ? t('on') : control.v === '0' ? t('off') : control.v)
-                : control.v;
-              return (
-                <Button
-                  key={index}
-                  className={`btn ctl${control.f ? ' focused' : ''}`}
-                  isDisabled={!!control.d}
-                  aria-current={control.f ? 'true' : undefined}
-                  onPress={() => send({ t: 'ctl', id: screen.id, i: index })}
-                >
-                  <span className={`label${control.k === 'field' && !control.l ? ' faint' : ''}`}>
-                    {control.l || (control.k === 'field' ? t('field') : '')}
-                  </span>
-                  {value ? <span className="value small muted">{value}</span> : control.s ? <Check aria-hidden /> : null}
-                </Button>
-              );
-            })}
-          </div>
-        </div>
-      ))}
-      {place === 0 && <p className="muted">{t('screenEmpty')}</p>}
+    <div className="screenlist" id="screen">
+      <p className="small hint-line">{t('screenHint')}</p>
+      <div className="screenlist-body scroll">
+        {sections.map((section, s) => {
+          const plain = section.controls.filter(({ control }) => !control.x);
+          const destructive = section.controls.filter(({ control }) => control.x);
+          return (
+            <div key={s} className="section">
+              {section.title && <h3 className="section-h">{section.title}</h3>}
+              {plain.length > 0 && <div className="list">{plain.map(row)}</div>}
+              {destructive.length > 0 && <div className="list danger-group">{destructive.map(row)}</div>}
+            </div>
+          );
+        })}
+        {place === 0 && <p className="muted">{t('screenEmpty')}</p>}
+      </div>
     </div>
   );
 }
@@ -197,15 +297,15 @@ export function Keys({ onHistory }: { onHistory: () => void }) {
   };
   const key = (id: string, label: string, icon: React.ReactNode, b: string) => (
     <div className="k">
-      <Button id={id} className="btn round" aria-label={label} onPress={() => press(b)}>{icon}</Button>
+      <Button id={id} className="btn round key" aria-label={label} onPress={() => press(b)}>{icon}</Button>
       <span className="lbl" aria-hidden="true">{label}</span>
     </div>
   );
   return (
     <div className="keys">
       <div className="k">
-        <HoldButton id="keyBack" className="round" aria-label={t('back')} holdHint={t('holdForHistory')}
-          onTap={() => press('back')} onHold={onHistory}><ChevronLeft aria-hidden /><span className="hold-dot" aria-hidden="true" /></HoldButton>
+        <HoldButton id="keyBack" className="round key" aria-label={t('back')} holdHint={t('holdForHistory')}
+          onTap={() => press('back')} onHold={onHistory}><ChevronLeft aria-hidden /></HoldButton>
         <span className="lbl" aria-hidden="true">{t('back')}</span>
       </div>
       {key('keyMenu', t('menu'), <Menu aria-hidden />, 'menu')}

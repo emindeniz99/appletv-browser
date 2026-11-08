@@ -287,7 +287,7 @@ export function MediaMode() {
     <div className="media-wrap">
       <div className="card glass media" id="media">
         <div className="row between">
-          <b className="ellipsis title">{media.title || t('video')}</b>
+          <b className="title">{media.title || t('video')}</b>
           <span className="small muted nowrap">{media.native ? t('player') : t('inPage')}</span>
         </div>
         {live ? <span className="live">● {t('live')}</span> : (
@@ -308,13 +308,13 @@ export function MediaMode() {
           </div>
         )}
         <div className="row media-keys">
-          <Button className="btn round" aria-label={t('back10')} isDisabled={live}
+          <Button className="btn round key" aria-label={t('back10')} isDisabled={live}
             onPress={() => send({ t: 'media', op: 'skip', by: -10 })}><RotateCcw aria-hidden /></Button>
           <HoldButton className="round primary big-play" holdMs={600} aria-label={t('playPause')} holdHint={t('holdForMenu')}
             onTap={() => send({ t: 'media', op: 'toggle' })} onHold={() => send({ t: 'btn', b: 'menuhold' })}>
             {media.playing ? <Pause aria-hidden /> : <Play aria-hidden />}
           </HoldButton>
-          <Button className="btn round" aria-label={t('forward10')} isDisabled={live}
+          <Button className="btn round key" aria-label={t('forward10')} isDisabled={live}
             onPress={() => send({ t: 'media', op: 'skip', by: 10 })}><RotateCw aria-hidden /></Button>
         </div>
         <p className="tiny muted centered">{t('holdMenuHint')}</p>

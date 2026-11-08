@@ -55,7 +55,7 @@ const en = {
   mediaMode: 'Media',
   // Pointer
   trackpad: 'Trackpad',
-  padHint: 'Drag to move · tap to click · two fingers to scroll',
+  padHint: 'Drag to move · tap to click · two fingers or the right edge to scroll',
   back: 'Back',
   menu: 'Menu',
   home: 'Home',
@@ -64,6 +64,7 @@ const en = {
   screenHint: 'On the TV now. Tap one to press it.',
   screenEmpty: 'Nothing to press on this screen.',
   field: 'Text field',
+  selected: 'Selected',
   // Scroll
   scrollSurface: 'Scroll surface',
   scrollHint: 'Swipe up or down anywhere to scroll the page on the TV',
@@ -214,7 +215,7 @@ const tr: Record<Key, string> = {
   tabsMode: 'Sekmeler',
   mediaMode: 'Medya',
   trackpad: 'İzleme dörtgeni',
-  padHint: 'Taşımak için sürükleyin · tıklamak için dokunun · kaydırmak için iki parmak',
+  padHint: 'Taşımak için sürükleyin · tıklamak için dokunun · kaydırmak için iki parmak ya da sağ kenar',
   back: 'Geri',
   menu: 'Menü',
   home: 'Ana Sayfa',
@@ -223,6 +224,7 @@ const tr: Record<Key, string> = {
   screenHint: 'Şu an TV’de. Basmak için birine dokunun.',
   screenEmpty: 'Bu ekranda basılacak bir şey yok.',
   field: 'Metin alanı',
+  selected: 'Seçili',
   scrollSurface: 'Kaydırma alanı',
   scrollHint: 'TV’deki sayfayı kaydırmak için herhangi bir yerde yukarı veya aşağı kaydırın',
   pageUp: 'Sayfa Yukarı',
