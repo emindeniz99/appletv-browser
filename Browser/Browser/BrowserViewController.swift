@@ -1853,8 +1853,8 @@ final class BrowserViewController: UIViewController {
     /// The menu, a panel or the search screen covers the page: its media is suspended while they
     /// show, and plays on, from where it was, when they close (`BrowserTab.suspendMedia`). A text
     /// prompt, an alert and the native player do not count: the first two are the page's own,
-    /// the player pauses the page itself. Checked on every frame, so every way a screen closes is
-    /// covered.
+    /// the player suspends the page itself (`.nativePlayer`). Checked on every frame, so every
+    /// way a screen closes is covered.
     private func followCoveringScreen() {
         let covers = coveringScreen?.presentingViewController != nil
         guard covers != isPageCovered else { return }
@@ -2446,6 +2446,10 @@ final class BrowserViewController: UIViewController {
             // The video sits where no script of ours reaches (a frame from another origin).
             tab.pauseMedia()
         }
+        // Paused is not enough: some players restart a paused video within a second, which
+        // played and decoded it under AVKit, sound doubled (BUGS.md, 2026-11-08). Suspended, the
+        // page cannot start it until the player closes. Paused first, so it stays paused then.
+        tab.suspendMedia(true, for: .nativePlayer)
 
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .moviePlayback)
@@ -2476,6 +2480,8 @@ final class BrowserViewController: UIViewController {
         }
         player.onFinish = { [weak self, weak tab] ending in
             self?.nativePlayer = nil
+            // Before the hand-back below, which must reach a page that can move its video.
+            tab?.suspendMedia(false, for: .nativePlayer)
             self?.updateMedia()
             if pageGoesFullscreen { tab?.webView?.exitFullscreen() }
             if let resumeKey { Self.rememberPosition(ending, forKey: resumeKey, page: pageURL, title: title) }

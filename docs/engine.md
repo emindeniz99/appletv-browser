@@ -2050,13 +2050,15 @@ own AVPlayerViewController
   to 1.5 s for a source. These clicks do not count as the user's for
   pop-ups or full-screen requests. On the TV, `/lazy-video?kind=overlay`
   played after the overlay click and `?kind=preload` after the priming.
-- The browser pauses the page video and starts the native player at the
-  page's time; it plays unless the page's own button asked for a paused
-  video. AVKit's transport bar gives play, pause, skip and scrubbing with
-  the Siri Remote.
+- The browser pauses the page video, suspends the page's media so the page
+  cannot start it again under the player (Page media, "Suspended, not
+  paused"), and starts the native player at the page's time; it plays
+  unless the page's own button asked for a paused video. AVKit's
+  transport bar gives play, pause, skip and scrubbing with the Siri
+  Remote.
 - When the player closes (or Picture in Picture ends without coming back),
-  the page video moves to the native position. For a video in a subframe
-  this runs in that frame through
+  the page's media is resumed and the page video moves to the native
+  position. For a video in a subframe this runs in that frame through
   `evaluateJavaScript:inFrame:inContentWorld:completionHandler:`.
 - The page gets no `webkitbeginfullscreen` or `webkitendfullscreen`. In
   tvOS 27.2, on the Apple TV and in the simulator, a `webkitendfullscreen`
@@ -2520,9 +2522,18 @@ under the menu, a panel or the search screen, have their media suspended
 the page cannot start it again, and it plays on from there when the tab is
 shown or the screen closes. Before, a background tab's media was paused
 and stayed paused, and the menu left the page playing under it. A text
-prompt, an alert and the native player do not suspend (the player pauses
-the page's video itself). Suspensions come in pairs: the tab keeps its
-reasons (background, covered) and resumes when none is left. A WebKit
+prompt and an alert do not suspend. The native player pauses the page's
+video and then suspends the page's media until it closes (Picture in
+Picture included): some players have a watchdog that plays a paused video
+again within a second, which played and decoded it under AVKit with the
+sound doubled (BUGS.md, 2026-11-08). The pause comes first, so the video
+stays paused when the player closes and is moved to the player's position
+as before; the suspension ends before that move. Suspensions come in pairs:
+the tab keeps its reasons (background, covered, native player) and resumes
+when none is left, so a menu opened and closed during Picture in Picture
+does not wake the page. Keep Playing is not affected: the player's tab
+reports nothing playing while suspended, so it is never kept playing
+behind, and other tabs keep their own reasons. A WebKit
 without the call, or a launch with `-WBScriptMediaPause YES`, pauses a
 background tab as before and leaves the menu alone. In the simulator
 (2026-11-07), `/audio?autoplay=1`: under the menu for 7 s its reports

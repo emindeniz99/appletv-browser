@@ -492,10 +492,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         webView?.pauseAllMedia()
     }
 
-    /// Why the page's media is suspended: its tab is in the background, or the menu or a panel
-    /// covers it. The media plays on when no reason remains.
+    /// Why the page's media is suspended: its tab is in the background, the menu or a panel
+    /// covers it, or the native player shows one of its videos (a page's watchdog would play the
+    /// paused video again under the player). The media plays on when no reason remains.
     enum MediaSuspension: Hashable {
-        case background, covered
+        case background, covered, nativePlayer
     }
 
     @ObservationIgnored private var mediaSuspensions = Set<MediaSuspension>()
