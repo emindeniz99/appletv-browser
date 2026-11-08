@@ -113,6 +113,7 @@ def index(handler, query):
             ("/tracking-links", "Links with tracking parameters, and one through Google's /url redirect"),
             ("/userscripts", "Userscripts: a sample to install, what it may reach, and its stored count"),
             ("/extension", "Extensions: a sample extension to install, its content script, background page and storage"),
+            ("/ext-extras", "Extension extras: ports, network rules, a popup and an options page"),
             ("/audio", "An audio-only page that reports its playback every 2 s (background audio, Now Playing)"),
             ("/theme-color?c=%230a5c36", "A theme-color for the menu's header (?c=, ?late=1 sets it after 2 s, ?bg= the page colour)"),
             ("/manifest", "A web app manifest with a 512-pixel icon, a short name and a theme colour (favourite icons)"),
@@ -335,6 +336,17 @@ def fullscreen(handler, query):
         )
 
     players = player(1, "document.getElementById('p1')") + player(2, "document.getElementById('stage')")
+    # ?anyclick=1: a click anywhere outside the buttons asks for player 1's full screen, so a UI
+    # test can ask from where the pointer starts (the middle of the screen); the title says what
+    # is full screen, which the menu's header shows.
+    anyclick = (
+        "document.addEventListener('click', function(e) { if (!document.fullscreenElement && "
+        "!(e.target.closest && e.target.closest('button'))) { full(1, document.getElementById('p1')); } });"
+        "document.addEventListener('fullscreenchange', function() { var e = document.fullscreenElement;"
+        "document.title = 'Full screen: ' + (e ? e.id : 'none'); });"
+        if query.get("anyclick", [""])[0] == "1"
+        else ""
+    )
     return page(
         "Full-screen requests",
         f"<div id=stage>{players}</div>"
@@ -352,7 +364,7 @@ def fullscreen(handler, query):
         "beacon('dblclick&player=2'); full(2, document.getElementById('stage')); });"
         "document.addEventListener('fullscreenchange', function() { var e = document.fullscreenElement;"
         "beacon('change&element=' + (e ? e.id : 'none')); });"
-        "</script>"
+        f"{anyclick}</script>"
         "<p>Expect: each Full button, and a double click on either player, opens the native player with "
         "that player's video (the log shows <code>/test.mp4?player=N</code> from the player). With element "
         "full screen the page goes full screen under the player (<code>fs=change&amp;element=p1</code>) and "
@@ -363,23 +375,38 @@ def fullscreen(handler, query):
 @route("/page-fullscreen")
 def page_fullscreen(handler, query):
     # A box with no video that asks for full screen, with buttons to click while it is full
-    # screen. Every step goes to the server log (/beacon?pfs=...).
+    # screen. Every step goes to the server log (/beacon?pfs=...). With ?long=1 the box holds
+    # more text than the screen and scrolls on its own while full screen (pfs=scroll&top=...).
+    long = query.get("long", [""])[0] == "1"
+    # ?anyclick=1: a click anywhere outside the buttons asks for the box's full screen, and the
+    # title says what is full screen (UI tests).
+    anyclick = (
+        "document.addEventListener('click', function(e) { if (!document.fullscreenElement && "
+        "!(e.target.closest && e.target.closest('button'))) { go(); } });"
+        "document.addEventListener('fullscreenchange', function() { var e = document.fullscreenElement;"
+        "document.title = 'Full screen: ' + (e ? e.id : 'none'); });"
+        if query.get("anyclick", [""])[0] == "1"
+        else ""
+    )
+    lines = "".join(f"<p>Line {n} of the long box.</p>" for n in range(1, 61)) if long else ""
     return page(
         "Page full screen",
-        '<div id=box style="background:#234; color:#fff; padding:40px; width:700px">'
+        '<div id=box style="background:#234; color:#fff; padding:40px; width:700px; overflow:auto">'
         "<p>A box that goes full screen.</p>"
         '<button id=enter onclick="go()">Full Screen</button> '
         '<button id=inside onclick="hit()">Click me</button> '
         '<button id=leave onclick="document.exitFullscreen()">Exit Full Screen</button>'
-        "<p id=count>clicks: 0</p></div>"
-        "<script>var clicks = 0; function beacon(q) { fetch('/beacon?pfs=' + q); }"
+        f"<p id=count>clicks: 0</p>{lines}</div>"
+        "<script>var clicks = 0, lastTop = 0; function beacon(q) { fetch('/beacon?pfs=' + q); }"
+        "document.getElementById('box').addEventListener('scroll', function() { var t = Math.round(this.scrollTop);"
+        "if (Math.abs(t - lastTop) >= 100) { lastTop = t; beacon('scroll&top=' + t); } });"
         "function go() { beacon('request'); document.getElementById('box').requestFullscreen().then("
         "function() { beacon('resolved'); }, function(e) { beacon('rejected&e=' + encodeURIComponent(e)); }); }"
         "function hit() { clicks++; document.getElementById('count').textContent = 'clicks: ' + clicks;"
         "beacon('click&n=' + clicks + '&full=' + !!document.fullscreenElement); }"
         "document.addEventListener('fullscreenchange', function() { var e = document.fullscreenElement;"
         "beacon('change&element=' + (e ? e.id : 'none')); });"
-        "beacon('enabled-' + document.fullscreenEnabled);</script>"
+        f"beacon('enabled-' + document.fullscreenEnabled);{anyclick}</script>"
         "<p>Expect: Full Screen fills the screen with the box (<code>pfs=change&amp;element=box</code>); "
         "the pointer clicks Click me there (<code>pfs=click&amp;full=true</code>); Menu, or Exit Full "
         "Screen, brings the page back (<code>element=none</code>).</p>",
@@ -1632,6 +1659,164 @@ def sample_extension(crx):
     return data
 
 
+EXTRAS_EXTENSION = {
+    "manifest.json": json.dumps({
+        "manifest_version": 3,
+        "name": "WB Extras Extension",
+        "version": "1.0",
+        "description": "Ports, network rules, a popup and an options page",
+        "background": {"service_worker": "background.js"},
+        "content_scripts": [{"matches": ["http://*/ext-extras*"], "js": ["content.js"], "run_at": "document_end"}],
+        "permissions": ["storage", "tabs", "declarativeNetRequest"],
+        "host_permissions": ["<all_urls>"],
+        "action": {"default_popup": "popup.html"},
+        "options_ui": {"page": "options.html"},
+        "web_accessible_resources": [{"resources": ["redirected.js"], "matches": ["<all_urls>"]}],
+        "declarative_net_request": {"rule_resources": [{"id": "static", "enabled": True, "path": "rules.json"}]},
+    }),
+    "rules.json": json.dumps([
+        {"id": 1, "action": {"type": "block"},
+         "condition": {"urlFilter": "/ext-extras/blocked.js", "resourceTypes": ["script"]}},
+        {"id": 2, "action": {"type": "block"},
+         "condition": {"urlFilter": "/ext-extras/allow-", "resourceTypes": ["script"]}},
+        {"id": 3, "priority": 2, "action": {"type": "allow"},
+         "condition": {"urlFilter": "/ext-extras/allow-test.js|", "resourceTypes": ["script"]}},
+        {"id": 4, "action": {"type": "redirect", "redirect": {"transform": {"path": "/ext-extras/redirect-target.js"}}},
+         "condition": {"urlFilter": "/ext-extras/redirect-me.js", "resourceTypes": ["script"]}},
+        {"id": 5, "action": {"type": "redirect", "redirect": {"extensionPath": "/redirected.js"}},
+         "condition": {"urlFilter": "/ext-extras/redirect-ext.js", "resourceTypes": ["script"]}},
+        {"id": 6, "action": {"type": "modifyHeaders",
+                             "requestHeaders": [{"header": "X-WB-Extras", "operation": "set", "value": "1"}]},
+         "condition": {"urlFilter": "/ext-extras/headers", "resourceTypes": ["xmlhttprequest"]}},
+        {"id": 7, "action": {"type": "block"},
+         "condition": {"urlFilter": "/ext-extras/", "requestMethods": ["post"]}},
+    ]),
+    "redirected.js": "fetch('/beacon?ext=extras-js-redirected-ext-ran');",
+    "content.js": """
+var report = function (q) { fetch('/beacon?ext=extras-' + q); };
+chrome.storage.local.set({ server: location.origin });
+var port = chrome.runtime.connect({ name: 'extras' });
+port.onMessage.addListener(function (m) {
+  report('port-' + m.reply);
+  if (m.reply === 'pong') { port.postMessage({ kind: 'bye' }); }
+});
+port.onDisconnect.addListener(function () { report('port-disconnected'); });
+port.postMessage({ kind: 'ping' });
+// A port left open: the background hears it close when this page goes.
+chrome.runtime.connect({ name: 'stay' });
+chrome.runtime.onConnect.addListener(function (p) {
+  report('tabs-connect-' + p.name);
+  p.postMessage({ hi: 1 });
+});
+chrome.storage.local.get({ option: 'unset' }, function (items) {
+  report('option-' + items.option);
+  var box = document.getElementById('ext-box');
+  if (box) { box.textContent = 'WB Extras ran. Option: ' + items.option; }
+});
+fetch('/ext-extras/headers').then(function (r) { return r.text(); }).then(function (t) { report('headers-' + t); });
+""",
+    "background.js": """
+var beacon = function (base, q) { fetch(new URL('/beacon?ext=extras-' + q, base)).catch(function () {}); };
+chrome.runtime.onInstalled.addListener(function () {
+  chrome.declarativeNetRequest.updateDynamicRules({ addRules: [{ id: 100, action: { type: 'block' },
+    condition: { urlFilter: '/ext-extras/dynamic-blocked.js', resourceTypes: ['script'] } }] });
+});
+chrome.runtime.onConnect.addListener(function (port) {
+  var base = port.sender.url;
+  if (port.name === 'stay') {
+    port.onDisconnect.addListener(function () { beacon(base, 'background-saw-disconnect-stay'); });
+    return;
+  }
+  port.onMessage.addListener(function (m) {
+    if (m.kind === 'ping') {
+      port.postMessage({ reply: 'pong' });
+      var back = chrome.tabs.connect(port.sender.tab.id, { name: 'from-bg' });
+      back.onMessage.addListener(function (r) { beacon(base, 'background-got-tab-port-' + r.hi); back.disconnect(); });
+    }
+    if (m.kind === 'bye') { port.postMessage({ reply: 'closing' }); port.disconnect(); }
+  });
+});
+chrome.runtime.onMessage.addListener(function (m, sender, respond) {
+  if (m.kind === 'options-saved') {
+    chrome.declarativeNetRequest.getDynamicRules(function (rules) { respond('ack-dynamic-' + rules.length); });
+    return true;
+  }
+});
+""",
+    "options.html": """<!doctype html><html><head><meta charset=utf-8><title>WB Extras Options</title>
+<style>body { font: 32px -apple-system, sans-serif; margin: 0; }
+button { position: absolute; left: 10%; top: 10%; width: 80%; height: 80%; font-size: 48px; }</style></head>
+<body><button id=save>Save Option</button><script src=options.js></script></body></html>""",
+    "options.js": """
+var saves = 0;
+var beacon = function (q) {
+  chrome.storage.local.get({ server: '' }, function (items) {
+    if (items.server) { fetch(items.server + '/beacon?ext=extras-' + q).catch(function () {}); }
+  });
+};
+beacon('options-opened');
+document.getElementById('save').addEventListener('click', function () {
+  saves += 1;
+  chrome.storage.local.set({ option: 'saved' + saves }, function () {
+    document.getElementById('save').textContent = 'Saved ' + saves;
+    chrome.runtime.sendMessage({ kind: 'options-saved' }, function (answer) { beacon('options-sendmessage-' + answer); });
+  });
+});
+""",
+    "popup.html": """<!doctype html><html><head><meta charset=utf-8><title>WB Extras Popup</title>
+<style>body { font: 36px -apple-system, sans-serif; padding: 40px; }</style></head>
+<body><p id=tab>Looking for the tab…</p><script src=popup.js></script></body></html>""",
+    "popup.js": """
+chrome.tabs.query({ active: true, currentWindow: true }, function (tabs) {
+  var tab = tabs[0];
+  document.getElementById('tab').textContent = tab ? 'Active tab: ' + tab.title : 'No active tab';
+  chrome.storage.local.get({ server: '' }, function (items) {
+    if (items.server) { fetch(items.server + '/beacon?ext=extras-popup-tab-' + (tab ? tab.id : 'none')).catch(function () {}); }
+  });
+});
+""",
+}
+
+
+def extras_extension(crx):
+    import io
+    import struct
+    import zipfile
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, text in EXTRAS_EXTENSION.items():
+            archive.writestr(name, text)
+    data = buffer.getvalue()
+    if crx:
+        data = b"Cr24" + struct.pack("<II", 3, 0) + data
+    return data
+
+
+@route("/ext-extras")
+def extras_page(handler, query):
+    scripts = "".join(
+        f'<script src="/ext-extras/{name}.js"></script>'
+        for name in ["blocked", "allow-test", "redirect-me", "redirect-ext", "dynamic-blocked"]
+    )
+    return page(
+        "Extension extras",
+        "<p id=ext-box style='border:4px solid #c00; padding:16px'>No extension ran here.</p>"
+        '<p><a href="/extension/extras.crx">Install WB Extras Extension (.crx)</a></p>'
+        + scripts
+        + "<p>Expect after installing and loading twice: the box says the option; the log shows "
+        "<code>ext=extras-port-pong</code>, <code>ext=extras-port-closing</code>, "
+        "<code>ext=extras-port-disconnected</code>, <code>ext=extras-tabs-connect-from-bg</code>, "
+        "<code>ext=extras-background-got-tab-port-1</code>, <code>ext=extras-js-allow-test-ran</code>, "
+        "and after a reload <code>ext=extras-background-saw-disconnect-stay</code>; never "
+        "<code>extras-js-blocked-ran</code>, nor from the second load <code>extras-js-dynamic-blocked-ran</code>. "
+        "Its redirect and header rules are not supported: <code>extras-js-redirect-me-ran</code>, "
+        "<code>extras-js-redirect-ext-ran</code> and <code>extras-headers-none</code> show, and the diagnostics log "
+        "reads \"3 network rules not supported here\". "
+        "Settings &gt; Extensions &gt; Options, Select on the button: <code>ext=extras-options-sendmessage-ack-dynamic-1</code>, "
+        "and the next load reads <code>ext=extras-option-saved1</code>. Popup: <code>ext=extras-popup-tab-N</code>.</p>",
+    )
+
+
 @route("/extension")
 def extension_page(handler, query):
     body = (
@@ -1863,6 +2048,15 @@ class Handler(BaseHTTPRequestHandler):
         if url.path in ("/extension/sample.crx", "/extension/sample.zip"):
             kind = "application/x-chrome-extension" if url.path.endswith(".crx") else "application/zip"
             return self.send(200, sample_extension(url.path.endswith(".crx")), kind)
+        if url.path == "/extension/extras.crx":
+            return self.send(200, extras_extension(True), "application/x-chrome-extension")
+        if url.path == "/ext-extras/headers":
+            return self.send(200, self.headers.get("X-WB-Extras", "none"), "text/plain")
+        if url.path.startswith("/ext-extras/") and url.path.endswith(".js"):
+            name = os.path.basename(url.path)[:-3]
+            if not re.fullmatch(r"[a-z-]+", name):
+                return self.send(404, "", "text/plain")
+            return self.send(200, f"fetch('/beacon?ext=extras-js-{name}-ran');", "text/javascript")
         if url.path == "/extension/darkreader.crx" and os.environ.get("WB_DARKREADER_ZIP"):
             # Dark Reader's release zip, unchanged, behind an empty CRX3 header so that opening the
             # address shows the install sheet (a .zip installs from Settings only).

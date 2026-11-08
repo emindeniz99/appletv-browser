@@ -14,10 +14,10 @@
 
 import ContentBlockerConverter
 
-enum Badfilter {
+public enum Badfilter {
     /// `lines` without their `$badfilter` rules and the rules those cancel. Lines the converter
     /// cannot parse stay, for it to count as errors.
-    static func apply(_ lines: [String], version: SafariVersion) -> [String] {
+    public static func apply(_ lines: [String], version: SafariVersion) -> [String] {
         var negating: [String: [NetworkRule]] = [:]
         var dropped = Set<Int>()
         for (index, line) in lines.enumerated() where line.contains("badfilter") {

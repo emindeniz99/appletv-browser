@@ -118,6 +118,18 @@ Updates shows the sheet for the new one.
   with a non-persistent data store. Its cross-origin requests go through the
   app only within its host permissions, without cookies. Tabs can load only
   what an extension lists as web-accessible.
+- An extension's popup and options page open only from Settings >
+  Extensions (or its own `openOptionsPage`), in a panel with a web view of
+  their own, a non-persistent data store and the background's API. Nothing
+  about a site is logged for them; a link to a website leaves the panel and
+  opens in a tab.
+- An extension's network rules (`declarativeNetRequest`) apply in the tabs
+  it runs in: a private tab only when the extension is on in private tabs.
+  They are compiled and matched on the TV, like the block lists, and never
+  report which rule matched. Redirect and header rules are not supported.
+- Ports between a page's content scripts and the extension's background or
+  pages close when the page goes, so nothing of a closed page stays
+  reachable through them.
 - AdGuard Popup Blocker, when on, sends one `GET` of the page you are on (with
   `no-cache` headers) when its lists change, and its notice's settings button
   opens AdGuard's options page in a tab.
@@ -417,11 +429,13 @@ connected phone.
 What stays on the TV: each paired phone's own credential, in the
 Keychain on this device only (the code's secret is one-time and only in
 memory: [`remote.md`](remote.md#the-one-time-code)), and the list Settings >
-Phone Remote shows, in `UserDefaults`: for each phone a short name the
-phone sends, made from its user agent ("iPhone · Safari": the kind of
-device and browser, no model, version or owner), when it was paired and
-last seen, and whether it last used the secure transport or the home
-network. No phone address or other identifier is kept. Removing a phone
+Phone Remote shows, in `UserDefaults`: for each phone its name (what the
+phone suggests from its user agent, "iPhone · Safari", or what the user
+types on the phone or the TV), its system and browser version from the
+user agent, whether it is the Home Screen copy, the private IPv4 address
+it was last seen at on the home network, when it was paired and last
+seen, and whether it last used the secure transport or the home network.
+No other identifier (no MAC address, no model) is known or kept. Removing a phone
 there disconnects only that phone; Forget All Phones disconnects every
 phone and replaces the code. The diagnostics log records the server
 starting and stopping, a phone paired (with the transport) or removed,

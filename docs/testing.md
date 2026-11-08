@@ -36,7 +36,12 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run wb -- …`, `e2e -- …`, `e2e-secure -- …`, `monkey -- …`, `vectors` | the TypeScript scripts below, on the pinned Bun |
 | `mise run atv -- …` | the pyatv helper, through uv |
 | `mise run menu-flash -- <sim-udid>` | records the menu while focus moves and fails on buttons that flash white ([Menu buttons flashing white](#menu-buttons-flashing-white)) |
+| `mise run owner-hold -- start\|stop\|claim …` | the owner's hold on the TV, and taking it over once they left ([Sharing the TV with the owner](#sharing-the-tv-with-the-owner)) |
+| `mise run test:scripts` | the scripts' own tests: the owner-hold rule (unittest, pinned Python) and the reference rule reader (`bun test`) |
 | `mise run inspect -- …` | the Web Inspector client |
+| `mise run rule-compare`, `mise run test:scripts` | the conversion against uBO's and AdGuard's reading, and the reference reader's tests ([Comparing the conversion](#comparing-the-conversion-with-ubos-and-adguards-reading)) |
+| `mise run smoke -- --sim <udid>` | the site smoke corpus in your own simulator ([Site smoke corpus](#site-smoke-corpus)) |
+| `mise run gate -- <branch> [--install]` | merges a branch into main only after lint, a Release device build and the package tests pass ([Merging a branch](#merging-a-branch)) |
 
 Tasks run from the repository root, so relative paths in their arguments
 start there.
@@ -47,7 +52,13 @@ built-in modules, the global `WebSocket` and `fetch`, and the vendored
 `nacl.js`. `.mts` keeps them explicit ES modules, so Node 24 runs them too
 (`node scripts/remote/vectors.mts` printed the same bytes). Run them through
 `mise run` or `mise exec`: the shebang's `bun` is whichever comes first on
-`PATH`, which can be an older one from Homebrew.
+`PATH`, which can be an older one from Homebrew. That is not always enough:
+from a non-interactive `zsh -c` (a background job's shell), `mise exec`
+kept `/opt/homebrew/bin` ahead of the pinned Bun, so `lint:ts` ran Bun
+1.3.14, which has no `bun check`, and failed after 70 ms with no message
+(2026-11-08). A script that runs tasks from such a shell puts
+`$(mise where bun)/bin` first on `PATH` itself, as `scripts/merge-gate.sh`
+does.
 
 The only dependency is type declarations for `bun check`, which has no Bun
 or Node types built in: `scripts/package.json` lists `@types/bun`,
@@ -63,7 +74,9 @@ and writes exact versions. Keep `trustedDependencies` empty.
 **Python.** `scripts/touch/atv.py` declares pyatv in a PEP 723 header with
 `exclude-newer = "7 days"`, and `scripts/touch/atv.py.lock` holds its 31
 packages with hashes; `mise run atv` runs it with `--locked`, so a stale
-lock fails. `UV_PYTHON_DOWNLOADS=never` (in `mise.toml`) keeps uv on the
+lock fails. `scripts/device/owner-hold.py` declares the same header, and
+its lock is a link to `atv.py.lock`, so both run the same audited packages.
+`UV_PYTHON_DOWNLOADS=never` (in `mise.toml`) keeps uv on the
 Python mise installed. The other scripts use the standard library only:
 
 - `scripts/lint/concurrency-callbacks.py` and
@@ -89,6 +102,22 @@ repository's: `[env] WB_WORK_ROOT = "/Volumes/<disk>/appletv-browser"` in
 `~/.config/mise/config.toml` (or a `mise.local.toml` next to `mise.toml`).
 mise applies it to `mise run` tasks, for example `mise run blocklists`;
 a script started without mise falls back to `build/`.
+
+### Merging a branch
+
+`scripts/merge-gate.sh` (`mise run gate -- <branch>`) is how a branch
+reaches main. In a scratch worktree (`$WB_WORK_ROOT/merge-worktree`) it
+makes a real merge commit of the branch onto `origin/main`, copies in what
+git ignores but a build needs (`Config/Local.xcconfig`, `mise.local.toml`,
+the bundled block lists), and runs `mise run lint`, a Release build for the
+Apple TV and the package tests. It pushes and fast-forwards this checkout
+only if all three pass; `--install` then puts the merged build on the TV.
+Your checkout and its uncommitted work are never touched.
+
+On conflicts it stops and names the files. Resolve them in the worktree,
+commit, and run it again with `--continue`, which starts at the lint. The
+logs are in `$WB_WORK_ROOT/merge-logs`. It takes 5 to 10 minutes, so run it
+in the background.
 
 ## Block lists
 
@@ -121,6 +150,130 @@ history at every refresh. The Browser target's "Check Block Lists" build
 phase stops the build with an error naming the script while the manifest is
 missing, and prints a note once it is older than 14 days. The build never
 fetches anything itself.
+
+### Comparing the conversion with uBO's and AdGuard's reading
+
+`mise run rule-compare` (`scripts/blocklists/compare.mts`) checks that each
+rule of the built groups reaches WebKit and the page meaning what it means
+in uBlock Origin or AdGuard. The scriptlet bug of 2026-11-08 changed what 149
+of 776 shipped rules did without any test noticing ([`BUGS.md`](BUGS.md));
+this is the check that would have caught it. Run it after `mise run
+blocklists`, and after any change to the converter, `ConverterInput` or
+`Badfilter`:
+
+```bash
+mise run rule-compare                  # the groups in $WB_WORK_ROOT/blocklists/lists
+mise run rule-compare -- --update      # accept the current differences as the baseline
+mise run rule-compare -- --lists <dir> --work <dir> --no-build
+```
+
+Two readings of each `group-<name>.txt` (the exact text the converter gets):
+
+- **The pipeline's**, from `rule-dump` (`scripts/blocklists/RuleDump`, built
+  with the builder's package): what `ConverterInput` and `Badfilter` drop or
+  route, the converter's rewrite and parse, whether the group's conversion
+  wrote the rule to the advanced rules, and what the engine reads back from
+  that text, down to a scriptlet's name and arguments and whether AdGuard's
+  library has that name. It also writes the group's JSON.
+- **The reference**, `scripts/blocklists/reference.mts`, which uses no
+  converter code: uBO's argument rules (`arglist-parser.js`,
+  `static-filtering-parser.js`), AdGuard's (AGTree's scriptlet body parser
+  and `removeQuotesAndUnescape`), the rule syntax and modifiers from both
+  projects' documentation, and which selector operators WebKit, Extended CSS
+  and only uBO have. `mise run test:scripts` holds it to cases from those
+  parsers, the 2026-11-08 bug's rule first.
+
+A third check asks WebKit itself: `selector-check.swift` runs every hiding
+selector of the JSON through `document.querySelector` in an offscreen
+WKWebView on the Mac. WebKit drops a `css-display-none` rule whose selector
+list does not parse, and the converter joins up to 250 selectors into one
+rule, so one bad selector loses the rest; the summary counts those rules
+per group.
+
+Each disagreement gets a cause and a kind: `changed` (the rule means
+something else on the page), `misread` (the pipeline runs a rule its own
+syntax rejects), `dropped` (the reference reads it, the pipeline loses it)
+and `expected` (a documented loss: HTML filtering, raw JavaScript,
+modifiers WebKit cannot express, scriptlet names AdGuard's library lacks).
+The run prints a table per group, network rules by kind, and writes every
+rule behind each cause to `<work>/findings.jsonl` (default
+`$WB_WORK_ROOT/rule-compare`). That file holds rule text with site names;
+keep it out of the repository.
+
+`scripts/blocklists/rule-compare-baseline.json` keeps every cause's count
+and, for `changed` and `misread`, a SHA-256 prefix of each rule (never the
+text). A run fails on a cause the baseline lacks and on a `changed` or
+`misread` rule it did not accept; counts that move with new lists only
+print. Accept a difference with `--update` and say why in the commit. The
+first run on the 2026-11-08 lists takes about 25 s (the dump about 13 s for
+all six groups). With the old backslash bug put back in the vendored parser
+it failed with 18 uBO and 5 AdGuard rules whose arguments differ.
+
+What it found on the 2026-11-08 lists, and what is left in the baseline:
+
+| Cause | Rules | Status |
+| --- | ---: | --- |
+| Hiding selectors WebKit rejects in the JSON, and valid selectors lost with them | 344, 520 | fixed (`b519419`, [`BUGS.md`](BUGS.md)) |
+| Scriptlet exception written with another alias than its rule (`#@#+js(set, …)` for `+js(set-constant, …)`): the engine matches exceptions by text, so it turns nothing off | 8 | open |
+| Rule mixing page-level options and content types (`@@…$script,xhr,ghide`, `$xhr,popup`): the converter keeps only the page-level part | 12 | open |
+| uBO scriptlet rule with a regex domain: the rewrite takes the first `(` of the line, so the name is garbage and the rule is skipped | 5 | open, known |
+| `$denyallow` with uBO's `from=`, and uBO's `$top`: dropped as unsupported | 29 | open |
+| uBO domain with a path (`site/path##…`): kept as a hostname with a slash, matches nothing | 6 | open |
+| Non-ASCII URL pattern: dropped (the converter wants punycode) | 5 | open |
+| uBO `*` mixed with negated domains (`*,~a.example##…`): dropped | 2 | open, known |
+| Scriptlet arguments that differ from uBO's or AdGuard's reading | 0 | the check above |
+
+### Site smoke corpus
+
+`mise run smoke` (`scripts/smoke/sites.mts`) opens the mainstream sites in
+`scripts/smoke/sites.json` (news, video, shopping, reference; keep it to
+well-known sites) in your own simulator, each in a fresh launch of the
+installed app, once with blocking on and once off (`-settings.blockAds NO`),
+so a wall the site puts up itself is told apart from one a rule causes:
+
+```bash
+xcrun simctl install <sim-udid> <path/to/Browser.app>   # a build with the bundled lists
+mise run smoke -- --sim <sim-udid>                       # both passes, against the baseline
+mise run smoke -- --sim <sim-udid> --pass on --only bbc  # one site, blocking on
+mise run smoke -- --sim <sim-udid> --update              # write the baseline
+```
+
+A first launch waits for "Block lists ready" (the compile and the advanced
+rules engine), then each site launches with `-WBOpenURL`, `-WBPageProbe` and
+`-WBPageProbeDelay 8`. The probe reports the page's `readyState` and text
+length, whether a 600-point scroll moved it (or it fits the screen), a scroll
+lock (`overflow: hidden` or a fixed body on a page taller than the screen), a
+blur on the page or on a fixed layer, and how much of the screen the largest
+fixed layer covers. The diagnostics log adds the scriptlets and CSS each
+page got (`Advanced rules for …`), every rule the advanced rule guard
+stopped, and web content process ends. A site counts as loaded with more than
+200 characters of text, and as covered when a fixed layer takes more than
+half the screen. The run prints one line per site and pass, then the sites
+that are worse with blocking on than off, and writes
+`$WB_WORK_ROOT/site-smoke/<time>/results.json`.
+
+`scripts/smoke/sites-baseline.json` keeps each site's verdicts and the
+guard's reasons per pass, nothing of the page. A run fails when a site is
+worse than the baseline (no longer loads or scrolls, newly locked, blurred
+or covered) or the guard stops a rule the baseline does not list. Sites
+change by the day: rerun a site that fails once before calling it a
+regression.
+
+First run, 2026-11-08 (simulator `WebBrowser-Testbed-Cmp`, Apple TV 4K
+(2nd generation), tvOS 27.2, Release, the lists of that day with the hiding
+rule fix): 16 of the 20 sites loaded, scrolled and were neither locked,
+blurred nor covered, with blocking on and off alike; each got 4 to 36
+scriptlets with blocking on (YouTube 73 over its redirects). The guard
+stopped no rule and no web content process ended. The four others are the
+same with blocking off, so the sites' own: IMDb and weather.com scroll an
+inner element, not the window, so the probe's scroll does not move them;
+YouTube's signed-out home has under 200 characters of text, and Amazon
+showed a check page of 30 elements in both passes. eBay once showed a short
+page with blocking on and a full-screen layer with it off; three runs of
+both passes after that were fine, so it is in the baseline as fine. A second
+full run against the baseline passed, with Amazon loading in both passes
+this time: such pages come and go. A full run of both passes took about 13
+minutes.
 
 ## A dedicated simulator
 
@@ -263,7 +416,9 @@ xcrun devicectl device process launch --device <udid> --terminate-existing \
   local.appletvbrowser
 
 # screenshot (on a 3440 x 1440 ultrawide it comes out cropped at the right
-# and bottom while the monitor shows everything; XCUIScreen crops the same)
+# and bottom while the monitor shows everything; XCUIScreen crops the same);
+# WB_ATV_UDID=<udid> scripts/device/screenshot.sh tv.png also writes a
+# 960-pixel-wide tv-small.png, cheap to read; by hand:
 xcrun devicectl device capture screenshot --device <udid> --destination tv.png
 
 # the diagnostics log: scripts/device/log.sh prints it, optionally from a
@@ -320,6 +475,76 @@ the diagnostics log cover every check that needs no remote press. The rest
 need the Siri Remote; [`device-checklist.md`](device-checklist.md) marks
 which.
 
+## Sharing the TV with the owner
+
+When the owner says they are using the TV, the coordinator runs
+`mise run owner-hold -- start` (with `WB_ATV_IP` and `WB_ATV_CREDS` set, as
+for `atv.py`). It takes the `appletv` lock with the token `owner-hold` and
+the reason "owner is using the TV", and starts a background watcher that
+renews it (ttl 600 s, every 60 s) and records the TV's state every 10 s in
+`~/Library/Caches/appletv-browser/owner-hold.json` (log: `owner-hold.log`
+next to it). `mise run owner-hold -- stop` stops the watcher and releases
+the lock. When the owner holds nothing, nothing watches the TV and agents
+take the lock as before. If an agent holds the TV when the owner asks,
+`start` waits for that agent to release it (owner, 2026-11-08: "I'll wait
+for the agent"), so keep a TV run short. Music playing under the screen
+saver counts as away (owner, same day).
+
+An agent that wants the TV while the owner holds it asks:
+
+```bash
+DEVLOCK_TOKEN=<your-token> mise run owner-hold -- claim "<who>: <what>" 1800
+```
+
+If the owner has done nothing for 3 minutes, it stops the watcher, releases
+the owner's lock, takes the lock under your token and exits 0. Run your TV
+steps directly then (`devlock run appletv` would wait for your own slot)
+and `devlock release appletv` when done. Otherwise it exits 1 with
+`owner active N s ago`. It also refuses while the watcher has had no
+reading for over 60 s. Without an owner hold, `claim` is a plain
+`devlock acquire`. There is no queue: ask again later.
+
+The rule (`scripts/device/owner_rule.py`, tested by `mise run test:scripts`):
+
+- **Awake** means the owner may be there, whatever is on screen.
+- **The screen saver** starting means no input for at least 2 minutes (the
+  shortest Start After setting tvOS offers), so a claim succeeds once it has
+  run for 1 more minute.
+- **A paused video** left on screen counts as away (the owner's decision,
+  2026-11-08): tvOS starts the screen saver over it as over any still
+  screen. A playing video keeps the TV awake, so it stays the owner's.
+- **Asleep** straight from awake counts as activity at that moment; asleep
+  after the screen saver keeps the screen saver's time.
+
+What the signals did on the owner's TV (tvOS 27.2, 2026-11-08):
+
+- The attention state (Companion's `FetchAttentionState`, through pyatv) is
+  `Screensaver` while the aerial runs and `Awake` otherwise; tvOS also
+  pushes each change (`TVSystemStatus` 2 and 3). Connecting and asking did
+  not wake the TV from the screen saver, and a connection asking every 15 s
+  did not hold it off: launching the app woke the TV at 14:50:53 and the
+  screen saver started at 14:52:58. Whether a new connection restarts the
+  TV's inactivity timer was not settled: the one run that suggested it (3.5
+  minutes from a press to the screen saver) may have been the owner, who
+  was using the TV at times that afternoon.
+- With a video playing, the watcher read `Awake` for the whole 3.5-minute
+  check and `claim` answered `owner active 0 s ago`.
+- The TV keeps one Companion connection per pairing: a second one from this
+  Mac (an `atv.py` run) closed the first. The watcher runs only during an
+  owner hold, when no agent uses `atv.py`.
+- pyatv's playing state, front app and title need the MRP-over-AirPlay
+  pairing, which this setup does not have: with only Companion paired,
+  `metadata.app` is not supported and `playing()` says `Idle` with no title.
+- `devicectl device capture screenshot` works during the screen saver (it
+  captures the aerial) and takes about 1 s. Screenshots of a page with no
+  press between them still differed, and the aerial changes between any
+  two, so comparing screenshots was dropped. A screenshot also shows
+  whatever the owner is watching; the watcher takes none.
+- The diagnostics log's `input` category records only unusual input (a lost
+  arrow release, focus handed back), not ordinary presses, so it cannot
+  tell when the owner last pressed a button.
+- Installing a build wakes the TV from the screen saver (the launch does).
+
 ## After every device run: crashes
 
 Read the TV's crash reports of the app after every run on it, under the
@@ -371,6 +596,7 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | --- | --- |
 | `-WBPhoneRemoteSecret <secret>` | turns the remote on for this launch with a test phone whose credential is that secret; the launch reads and writes no stored pairing |
 | `-WBPhoneRemoteTransferSeconds <n>` | with that secret: how long a transfer secret for Add to Home Screen lasts (ten minutes otherwise) |
+| `-WBPhoneRemoteAutoApprove allow,deny,…` | with that secret: answers each "Allow a new phone?" five seconds after it opens, in order (the checks have no Siri Remote) |
 | `-WBPhoneRemoteCode <secret>` | with that secret: the first code's secret for this launch (random otherwise); it enrols one phone, listed until the launch ends, and is then replaced like any code |
 | `-WBAgentAccess YES` | with that secret: agent access (`ui`, `press`, `key`) for the test phone, which reads every label on screen, private tabs included ([`remote.md`](remote.md#threat-model)) |
 | `-WBRemoteLoaderURL <address>` | the phone remote's public loader for this launch, in place of the build's: the Shared choice's code opens it, and the secure transport accepts sessions only from its origin |
@@ -467,7 +693,7 @@ and writes the connection file; in a simulator, `wb -- launch` does both:
 
 ```bash
 WB_ATV_UDID=<udid> WB_ATV_IP=<tv-ip> scripts/device/install.sh --agent
-mise run wb -- launch --sim <sim-udid>   # simulator
+WB_AGENT_REMOTE=<your-file> mise run wb -- launch --sim <sim-udid>   # simulator: needs a file of its own (the default is the TV's)
 mise run wb -- launch --device <udid> --host <tv-ip>   # relaunch, no install
 mise run wb -- launch --device <udid> --host <tv-ip> -- -WBTestPrivate YES   # with launch arguments
 
@@ -602,7 +828,10 @@ switches in a private tab not reaching a normal one; Tab History's branch
 on `/branch?step=a` and Select held on the menu's Back; a held Play/Pause
 over playing `/audio?autoplay=1` opening the menu; and the context slot showing
 Play Video on `/video` (which then opens the player), Send Enter with a
-field active (`/forms?focus=B`), and nothing on `/find`. For the phone
+field active (`/forms?focus=B`), and nothing on `/find`; a page's own
+full-screen request (`/fullscreen?anyclick=1`) opening the native player,
+and with Site's Player leaving the page full screen, with the menu opening
+focused over it and after Menu left it. For the phone
 remote: This Network, and `testRemoveOnePairedPhone`, which pairs two
 real phones over the WebSocket (`BrowserUITests/PhoneClient.swift`, with
 BrowserRemote's own sealing), each with the code it reads off the Phone
@@ -616,7 +845,10 @@ credential and the old code open nothing. `testTypedCodeAsksTheTV`
 checks the short code under the QR code is the QR code's, types it from a
 phone, sees "Allow a new phone?" name the phone with focus on Deny, moves
 to Allow and presses Select, and checks the phone paired with the number
-the TV showed, and that the used typed code then opens nothing.
+the TV showed, and that the used typed code then opens nothing; before
+that, a paired phone's Select, Back and Home leave the question open.
+`testRenamePairedPhone` pairs a phone, renames it from its row (Rename,
+then typing on the keyboard) and checks the row takes the new name.
 
 Start the test server on port 8200, then run the class in your simulator
 (about 4 minutes; the scheme tests the Release build):
@@ -1098,14 +1330,19 @@ script reads off a simulator screenshot (agent access opens the screen,
 enrols over the WebSocket with that code, runs the same panel and says it
 is not protected; and the
 public copy opens again from its service worker with its server gone.
-On the TV's own page it also checks Add to Home Screen (the address holds
-only the transfer secret; a new WKWebView with that address and empty
-storage pairs as a phone of its own; Done clears the address; the same
-link later pairs nobody), and the typed code: a "Not paired" TV page
-takes the short code (made from the QR code read off the screen), shows
-the number, the TV's question shows the same one, Allow (pressed through
-agent access) pairs the page, the same code typed again is used, and Deny
-on the next one refuses with "The TV did not allow this phone." A
+On the TV's own page it also checks Add to Home Screen (the page gets a
+transfer address ready and its own address never changes; the transfer
+address holds no credential; opened in a tab it only says "Share → Add to
+Home Screen" and pairs nothing; a new WKWebView that reports itself
+standalone, `wk-page --standalone`, pairs with it as a phone of its own
+with empty storage; the same address later pairs nobody), and the typed
+code: a "Not paired" TV page takes the short code (made from the QR code
+read off the screen) and shows the number; the TV's question shows the
+same one; a paired phone (the watcher) does not list its buttons, its
+agent press on Allow is refused and its Select gets `busy`, and the
+question stays; the launch's `-WBPhoneRemoteAutoApprove allow,deny`
+answers Allow (the page pairs), the same code typed again is used, and
+Deny on the next one refuses with "The TV did not allow this phone." A
 second connection, the scripts' WebSocket client as the test phone,
 watches the TV's state to see each press land. 30 checks; on 2026-11-08
 they passed in the simulator.

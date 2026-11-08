@@ -16,8 +16,8 @@ public enum DefaultsBudget {
     /// The whole budget for the app's defaults, far below the 512 KB warning.
     public static let total = 400 * 1024
     /// Left for the settings themselves (about 1 KB today) and keys the system writes. It was
-    /// 16 KB until 2 KB of it went to `pairedPhones`.
-    public static let settingsRoom = 14 * 1024
+    /// 16 KB until 3 KB of it went to `pairedPhones`.
+    public static let settingsRoom = 13 * 1024
 
     /// Bookmarks, newest first. A typical one (a 35-character title, an 80-character URL) takes
     /// about 225 bytes, so 1,500 fit.
@@ -59,10 +59,10 @@ public enum DefaultsBudget {
     public static let siteRules = Share(maxItems: 60, maxBytes: 3 * 1024, maxItemBytes: 512)
 
     /// The phones paired with the phone remote (`PairedPhoneList`): a name of at most 40
-    /// characters, two times and the transport, about 90 bytes for a name like "iPhone · Safari"
-    /// and 230 at most. Their credentials are in the Keychain. As many as the server pairs
-    /// (`RemoteKeys.maxPhones`).
-    public static let pairedPhones = Share(maxItems: 8, maxBytes: 2 * 1024, maxItemBytes: 256)
+    /// characters, the system and browser (24 each), the Home Screen flag, an IPv4 address, two
+    /// times and the transport: about 170 bytes for "iPhone · Safari" on "iOS 27.2", 330 at most.
+    /// Their credentials are in the Keychain. As many as the server pairs (`RemoteKeys.maxPhones`).
+    public static let pairedPhones = Share(maxItems: 8, maxBytes: 3 * 1024, maxItemBytes: 384)
 
     /// Every share; with `settingsRoom` they add up to at most `total`.
     public static let shares = [

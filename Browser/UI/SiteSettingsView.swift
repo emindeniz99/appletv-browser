@@ -310,6 +310,13 @@ struct SiteSettingsForm: View {
             )
             .disabled(!model.canChoose)
             .accessibilityIdentifier("site.tabSwitch")
+            ChoiceRow(
+                "Full-Screen Player", selection: preference(\.fullScreen), choices: fullScreenChoices,
+                about:
+                    "What this site's full-screen button opens. Site's Player keeps the site's own controls; a video's own full-screen request still opens the Native Player, the only video full screen on Apple TV."
+            )
+            .disabled(!model.canChoose)
+            .accessibilityIdentifier("site.fullScreen")
         }
     }
 
@@ -317,6 +324,12 @@ struct SiteSettingsForm: View {
         let fallback = inherited.tabSwitch(settings: settings.tabSwitchMedia)
         return [(String(localized: "Default (\(fallback.localizedName))"), nil)]
             + TabSwitchMedia.allCases.map { ($0.localizedName, Optional($0)) }
+    }
+
+    private var fullScreenChoices: [(String, FullScreenPlayer?)] {
+        let fallback = inherited.fullScreen(settings: settings.fullScreenPlayer)
+        return [(String(localized: "Default (\(fallback.localizedName))"), nil)]
+            + FullScreenPlayer.allCases.map { ($0.localizedName, Optional($0)) }
     }
 
     private var pointerChoices: [(String, SitePointerMode?)] {
@@ -647,6 +660,7 @@ struct WebsiteSettingsView: View {
         case .strict: String(localized: "Strict Security")
         case .referrer: String(localized: "Referrer")
         case .tabSwitch: String(localized: "When You Switch Tabs")
+        case .fullScreen: String(localized: "Full-Screen Player")
         case .blockingOff: String(localized: "Blocking Off")
         case .bannersOff: String(localized: "Cookie Banners")
         case .parametersKept: String(localized: "Tracking Parameters")

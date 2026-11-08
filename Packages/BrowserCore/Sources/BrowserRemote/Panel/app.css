@@ -86,3 +86,8 @@ nav button.active { color: var(--accent); }
 .setting input[type=checkbox] { width: 26px; height: 26px; accent-color: var(--accent); }
 .setting.off { opacity: 0.4; }
 .card h3.group { font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin: 8px 0 0; font-weight: 600; }
+/* A long page title ends in an ellipsis: in the status line, and in the media card, where it gives
+   way to "In the page", which stays on one line. */
+#status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#mediaTitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#mediaWhere { flex: none; white-space: nowrap; }

@@ -3,11 +3,14 @@
 //  Browser
 //
 //  Answers what extensions' shims post: from content scripts (in each extension's own content
-//  world, in tabs) and from background pages (hidden web views, `ExtensionBackground`). It keeps
-//  the tabs' numbers and the frames each content script said hello from, routes
-//  `runtime.sendMessage` to the background and `tabs.sendMessage` back to the frames, keeps
-//  `storage.local`/`sync` in the store in Caches and `session` in memory, and makes the
-//  background's cross-origin requests that its host permissions cover. Rules in docs/engine.md.
+//  world, in tabs), from background pages (hidden web views, `ExtensionBackground`) and from the
+//  extension's popup and options pages (`ExtensionPageController`). It keeps the tabs' numbers and
+//  the frames each content script said hello from, routes `runtime.sendMessage` to the background
+//  and the open pages and `tabs.sendMessage` back to the frames, joins the two ends of each
+//  `runtime.connect`/`tabs.connect` port (`ExtensionPorts`), keeps `storage.local`/`sync` in the
+//  store in Caches and `session` in memory, makes the background's cross-origin requests that its
+//  host permissions cover, and hands declarativeNetRequest calls to `ExtensionRules`. Rules in
+//  docs/engine.md.
 //
 
 import BrowserCore
@@ -51,11 +54,22 @@ enum ExtensionHost {
         return id
     }
 
-    /// A new document: the frames of the old one are gone.
+    /// A new document: the frames of the old one are gone, and so are their ports.
     static func pageCommitted(_ view: BrowserWebView) {
         guard let entry = tabs.first(where: { $0.value.view === view }) else { return }
-        for key in frames.keys { frames[key]?[entry.key] = nil }
-        nextFrame[entry.key] = nil
+        framesGone(inTab: entry.key)
+    }
+
+    /// The tab's web view went away.
+    static func tabClosed(_ tab: Int) {
+        framesGone(inTab: tab)
+        tabs[tab] = nil
+    }
+
+    private static func framesGone(inTab tab: Int) {
+        for key in frames.keys { frames[key]?[tab] = nil }
+        nextFrame[tab] = nil
+        for id in ports.keys { closePorts(id) { $0.isIn(tab: tab) } }
     }
 
     private static func tabInfo(_ id: Int, view: BrowserWebView) -> [String: Any] {
@@ -91,26 +105,99 @@ enum ExtensionHost {
             frames[id, default: [:]][tab] = tabFrames
         }
         let frame = tabFrames[message.frame]!
+        let endpoint = ExtensionEndpoint.frame(tab: tab, document: message.frame)
+        let sender: [String: Any] = [
+            "id": id, "url": message.url?.absoluteString ?? "", "origin": origin(of: message.url),
+            "frameId": frame.frameId, "documentId": message.frame, "tab": tabInfo(tab, view: view),
+        ]
         switch message.kind {
         case .hello, .ready, .reload:
             break
         case .storage(let area, let action, let items, let keys):
             answer(storage(id, area: area, action: action, items: items, keys: keys, isPrivate: view.isPrivate))
         case .sendMessage(let text):
-            let sender: [String: Any] = [
-                "id": id, "url": message.url?.absoluteString ?? "", "origin": origin(of: message.url),
-                "frameId": frame.frameId, "documentId": message.frame, "tab": tabInfo(tab, view: view),
-            ]
-            Task {
-                switch await background(for: loaded).send(text: text, sender: sender) {
-                case .answered(let reply): answer(reply.map { ["text": $0] } ?? [:])
-                case .failed: answer(["error": "Could not establish connection. Receiving end does not exist."])
-                }
-            }
+            Task { answer(await sendRuntimeMessage(loaded, text: text, sender: sender, from: endpoint)) }
         case .respond(let reply, let text):
             pendingTabMessages[reply]?.answer(text)
-        case .tabs, .fetch:
+        case .connect(let port, let name, _, _):
+            // A content script reaches the background (`tabs.connect` is not given to it).
+            connect(
+                loaded, port: port, name: name, from: endpoint, to: receiver(for: loaded, from: endpoint),
+                sender: sender)
+        case .portMessage(let port, let text):
+            portMessage(id, port: port, text: text, from: endpoint)
+        case .portDisconnect(let port, let noListener):
+            portDisconnect(id, port: port, from: endpoint, noListener: noListener)
+        case .tabs, .fetch, .netRules, .openOptionsPage:
             answer(["error": "This API is only in the background page"])
+        }
+    }
+
+    /// Who a `runtime.sendMessage` reaches.
+    private enum Receiver: Sendable {
+        case background(ExtensionBackground)
+        case page(ExtensionPageController)
+
+        /// `sender` is the message's `sender` object as JSON, so each receiver reads its own copy.
+        func send(_ text: String, sender: String) async -> ExtensionAnswers.Result {
+            let object = (try? JSONSerialization.jsonObject(with: Data(sender.utf8))) as? [String: Any] ?? [:]
+            switch self {
+            case .background(let background): return await background.send(text: text, sender: object)
+            case .page(let page): return await page.send(text: text, sender: object)
+            }
+        }
+    }
+
+    /// `runtime.sendMessage`: the background (unless it sent it) and every open page of the
+    /// extension but the sender; the first answer with a value wins, as in Chrome.
+    private static func sendRuntimeMessage(
+        _ loaded: ExtensionLibrary.Loaded, text: String, sender: [String: Any], from origin: ExtensionEndpoint
+    ) async -> [String: Any] {
+        let id = loaded.record.id
+        var receivers: [Receiver] = []
+        if origin != .background, loaded.manifest.background != .none {
+            receivers.append(.background(background(for: loaded)))
+        }
+        for page in ExtensionPageController.open.values
+        where page.extensionID == id && ExtensionEndpoint.page(page.number) != origin {
+            receivers.append(.page(page))
+        }
+        guard !receivers.isEmpty else { return ["error": noReceiver] }
+        let senderJSON =
+            (try? JSONSerialization.data(withJSONObject: sender)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+        let reply: String?? = await withCheckedContinuation { continuation in
+            let race = FirstAnswer(waiting: receivers.count, continuation)
+            for receiver in receivers { Task { race.finish(await receiver.send(text, sender: senderJSON)) } }
+        }
+        guard let reply else { return ["error": noReceiver] }
+        return reply.map { ["text": $0] } ?? [:]
+    }
+
+    /// The first answer with a value, else an empty answer once every receiver has answered
+    /// (`.some(nil)`), else nil when none could.
+    private final class FirstAnswer {
+        private var waiting: Int
+        private var answered = false
+        private var continuation: CheckedContinuation<String??, Never>?
+
+        init(waiting: Int, _ continuation: CheckedContinuation<String??, Never>) {
+            self.waiting = waiting
+            self.continuation = continuation
+        }
+
+        func finish(_ result: ExtensionAnswers.Result) {
+            waiting -= 1
+            if case .answered(let text) = result {
+                answered = true
+                if let text {
+                    continuation?.resume(returning: .some(text))
+                    continuation = nil
+                    return
+                }
+            }
+            guard waiting <= 0 else { return }
+            continuation?.resume(returning: answered ? .some(nil) : nil)
+            continuation = nil
         }
     }
 
@@ -225,11 +312,131 @@ enum ExtensionHost {
 
     static func stopBackground(_ id: String) {
         backgrounds.removeValue(forKey: id)?.stop()
+        closePorts(id) { $0 == .background }
     }
 
-    /// Called by a background page that has been idle long enough.
+    /// Called by a background page that has been idle long enough, or whose process ended.
     static func backgroundDidStop(_ background: ExtensionBackground) {
-        if backgrounds[background.id] === background { backgrounds[background.id] = nil }
+        guard backgrounds[background.id] === background else { return }
+        backgrounds[background.id] = nil
+        closePorts(background.id) { $0 == .background }
+    }
+
+    // MARK: Ports
+
+    private static var ports: [String: ExtensionPorts] = [:]
+    static let noReceiver = "Could not establish connection. Receiving end does not exist."
+
+    /// Where `runtime.connect` from `origin` goes: the background, or from the background the
+    /// newest open page of the extension.
+    private static func receiver(for loaded: ExtensionLibrary.Loaded, from origin: ExtensionEndpoint)
+        -> ExtensionEndpoint?
+    {
+        if origin != .background, loaded.manifest.background != .none { return .background }
+        let pages = ExtensionPageController.open.values.filter {
+            $0.extensionID == loaded.record.id && ExtensionEndpoint.page($0.number) != origin
+        }
+        return pages.max { $0.number < $1.number }.map { .page($0.number) }
+    }
+
+    /// The top frame of tab `tab` (or frame `frameId`) where the extension's content scripts run.
+    private static func frameEndpoint(_ id: String, tab: Int, frameId: Int?) -> ExtensionEndpoint? {
+        let target = frameId ?? 0
+        guard let token = frames[id]?[tab]?.first(where: { $0.value.frameId == target })?.key else { return nil }
+        return .frame(tab: tab, document: token)
+    }
+
+    private static func connect(
+        _ loaded: ExtensionLibrary.Loaded, port: String, name: String, from opener: ExtensionEndpoint,
+        to receiver: ExtensionEndpoint?, sender: [String: Any]
+    ) {
+        let id = loaded.record.id
+        guard let receiver, ports[id, default: ExtensionPorts()].open(port, from: opener, to: receiver) else {
+            deliver(id, to: opener, kind: "portDisconnect", payload: ["port": port, "error": noReceiver])
+            return
+        }
+        if receiver == .background {
+            let background = background(for: loaded)
+            background.touch()
+            guard background.isRunning else {
+                _ = ports[id]?.close(port, from: receiver)
+                deliver(id, to: opener, kind: "portDisconnect", payload: ["port": port, "error": noReceiver])
+                return
+            }
+        }
+        deliver(id, to: receiver, kind: "connect", payload: ["port": port, "name": name, "sender": sender])
+    }
+
+    private static func portMessage(_ id: String, port: String, text: String, from sender: ExtensionEndpoint) {
+        guard let peer = ports[id]?.peer(of: port, from: sender) else { return }
+        if peer == .background || sender == .background { backgrounds[id]?.touch() }
+        deliver(id, to: peer, kind: "portMessage", payload: ["port": port, "text": text])
+    }
+
+    private static func portDisconnect(_ id: String, port: String, from sender: ExtensionEndpoint, noListener: Bool) {
+        guard let peer = ports[id]?.close(port, from: sender) else { return }
+        var payload: [String: Any] = ["port": port]
+        if noListener { payload["error"] = noReceiver }
+        deliver(id, to: peer, kind: "portDisconnect", payload: payload)
+    }
+
+    /// Closes the extension's ports with an end `isGone` names and tells the ends still there.
+    private static func closePorts(_ id: String, where isGone: (ExtensionEndpoint) -> Bool) {
+        guard let notices = ports[id]?.remove(where: isGone), !notices.isEmpty else { return }
+        for notice in notices {
+            deliver(id, to: notice.notify, kind: "portDisconnect", payload: ["port": notice.port])
+        }
+    }
+
+    /// Runs the shim's reply function with `kind` at `endpoint`. An end that has gone closes its
+    /// ports.
+    private static func deliver(_ id: String, to endpoint: ExtensionEndpoint, kind: String, payload: [String: Any]) {
+        let script = ExtensionRuntime.deliver(
+            ExtensionLibrary.shared.replyName(id), kind: kind, id: 0, payload: payload)
+        switch endpoint {
+        case .background:
+            guard let background = backgrounds[id], background.isRunning else {
+                return closePorts(id) { $0 == .background }
+            }
+            background.evaluate(script)
+        case .page(let number):
+            guard let page = ExtensionPageController.open[number] else { return closePorts(id) { $0 == endpoint } }
+            page.evaluate(script)
+        case .frame(let tab, let document):
+            guard let view = tabs[tab]?.view, let frame = frames[id]?[tab]?[document] else {
+                return closePorts(id) { $0 == endpoint }
+            }
+            Task {
+                if await view.evaluate(script + "'ok'", in: frame.info, worldNamed: ExtensionLibrary.worldName(id))
+                    == nil
+                {
+                    closePorts(id) { $0 == endpoint }
+                }
+            }
+        }
+    }
+
+    // MARK: Extension pages
+
+    /// What a popup or options page posts.
+    static func handlePage(_ body: Any, from page: ExtensionPageController) {
+        guard let message = ExtensionMessage(body: body), let loaded = ExtensionLibrary.shared.load(page.extensionID)
+        else { return }
+        let id = page.extensionID
+        let reply = ExtensionLibrary.shared.replyName(id)
+        func answer(_ payload: [String: Any]) {
+            page.evaluate(ExtensionRuntime.deliver(reply, kind: "reply", id: message.id, payload: payload))
+        }
+        if case .ready = message.kind { return page.didBecomeReady() }
+        if case .respond(let number, let text) = message.kind { return page.answer(number, text: text) }
+        handlePrivileged(
+            message, loaded: loaded, from: .page(page.number),
+            sender: ["id": id, "url": ExtensionRuntime.url(id: id, path: page.path)], answer: answer)
+    }
+
+    /// A popup or options page closed: its ports close.
+    static func pageDidClose(_ page: ExtensionPageController) {
+        closePorts(page.extensionID) { $0 == .page(page.number) }
     }
 
     /// A `tabs.sendMessage` waiting for the frames' answers.
@@ -271,14 +478,48 @@ enum ExtensionHost {
         switch message.kind {
         case .ready:
             background.didBecomeReady(installed: library.pendingInstallEvents.remove(id) != nil)
-        case .hello, .reload:
+        case .respond(let reply, let text):
+            background.answer(reply, text: text)
+        default:
+            handlePrivileged(
+                message, loaded: loaded, from: .background,
+                sender: ["id": id, "url": ExtensionRuntime.url(id: id, path: "")],
+                answer: answer)
+        }
+    }
+
+    /// What the background or an extension page asks: the same API in both.
+    private static func handlePrivileged(
+        _ message: ExtensionMessage, loaded: ExtensionLibrary.Loaded, from endpoint: ExtensionEndpoint,
+        sender: [String: Any], answer: @escaping ([String: Any]) -> Void
+    ) {
+        let id = loaded.record.id
+        let library = ExtensionLibrary.shared
+        switch message.kind {
+        case .hello, .reload, .ready, .respond:
             break
         case .storage(let area, let action, let items, let keys):
             answer(storage(id, area: area, action: action, items: items, keys: keys, isPrivate: false))
-        case .sendMessage:
-            answer(["error": "Could not establish connection. Receiving end does not exist."])
-        case .respond(let reply, let text):
-            background.answer(reply, text: text)
+        case .sendMessage(let text):
+            Task { answer(await sendRuntimeMessage(loaded, text: text, sender: sender, from: endpoint)) }
+        case .connect(let port, let name, let tabId, let frameId):
+            let target =
+                tabId.map { frameEndpoint(id, tab: $0, frameId: frameId) } ?? receiver(for: loaded, from: endpoint)
+            connect(loaded, port: port, name: name, from: endpoint, to: target, sender: sender)
+        case .portMessage(let port, let text):
+            portMessage(id, port: port, text: text, from: endpoint)
+        case .portDisconnect(let port, let noListener):
+            portDisconnect(id, port: port, from: endpoint, noListener: noListener)
+        case .netRules(let action, let rules, let removeIds, let enable, let disable):
+            Task {
+                answer(
+                    await ExtensionRules.handle(
+                        loaded, action: action, rules: rules, removeIds: removeIds, enable: enable, disable: disable))
+            }
+        case .openOptionsPage:
+            answer(
+                ExtensionPageController.present(extensionID: id, kind: .options)
+                    ? [:] : ["error": "Could not open the options page."])
         case .tabs(let action, let query, let tabId, let text, let frameId, let documentId):
             switch action {
             case "query":
@@ -296,13 +537,13 @@ enum ExtensionHost {
                 answer(["tab": tabInfo(tabId, view: view)])
             case "sendMessage":
                 guard let tabId, let text, let view = tabs[tabId]?.view else {
-                    return answer(["error": "Could not establish connection. Receiving end does not exist."])
+                    return answer(["error": noReceiver])
                 }
                 let targets = (frames[id]?[tabId] ?? [:]).filter { token, frame in
                     (frameId == nil || frame.frameId == frameId) && (documentId == nil || token == documentId)
                 }
                 guard !targets.isEmpty else {
-                    return answer(["error": "Could not establish connection. Receiving end does not exist."])
+                    return answer(["error": noReceiver])
                 }
                 let number = nextTabMessage
                 nextTabMessage += 1
@@ -311,7 +552,6 @@ enum ExtensionHost {
                     answer(text.map { ["text": $0] } ?? [:])
                 }
                 pendingTabMessages[number] = pending
-                let sender: [String: Any] = ["id": id, "url": ExtensionRuntime.url(id: id, path: "")]
                 let script = ExtensionRuntime.deliver(
                     library.replyName(id), kind: "message", id: number, payload: ["text": text, "sender": sender])
                 for frame in targets.values {

@@ -7,6 +7,23 @@ entry with the commit that fixed it. Planned features live in
 
 ## Open
 
+### A scriptlet exception written with another alias turns nothing off (2026-11-08)
+
+Found by the rule comparison ([`testing.md`](testing.md#comparing-the-conversion-with-ubos-and-adguards-reading)),
+not on a page. uBO and AdGuard match a scriptlet exception to its rule by the
+scriptlet and its arguments, whatever name either uses. The engine matches
+them by text (`RuleFactory.filterOutExceptions`, keyed on the rule's
+content), and the converter keeps each rule's own alias: an exception
+written `site.example#@#+js(set, Object.prototype.x, undefined)` becomes
+`//scriptlet("ubo-set", …)`, while the rule it should turn off, written
+`+js(set-constant, …)`, becomes `//scriptlet("ubo-set-constant", …)`, so the
+scriptlet still runs on that site. 8 exceptions in `ads` on the 2026-11-08
+lists, on 7 sites (`set`/`set-constant`, `aopr`, `acis`, `google-ima` and
+`prevent-fetch` aliases). Open: the
+fix is to match exceptions by the library's canonical name (the comparison's
+`canonical()` does that) where the engine applies them, or to write every
+uBO alias as its canonical name in the rewrite.
+
 ### Control Center shows nothing for a page's audio (2026-11-08)
 
 On the owner's TV a live radio stream played in a page, kept playing in
@@ -152,6 +169,27 @@ line gives; then check whether WebKit's
 `WKWebView` kept out of the "visible and active" state while Control
 Center is up change WebKit's own player, rather than publishing a second
 one.
+
+TV run of the native-player switch (main `24aca9d`, private tab, `/video`,
+hold Play/Pause, then hold the TV button): with `-WBNativeSessionActive
+YES` and without it, the video played in the native player with
+subtitles and Control Center showed no Now Playing card. Both runs logged
+`Native player audio session: AVAudioSessionCategoryPlayback,
+AVAudioSessionModeMoviePlayback, options 0`, so the session was
+non-mixable either way and activating it early changes nothing. (The first
+switch-on run showed the player paused at 00:00; a clean rerun played, so
+that pause is not attributed to the switch.) The next test is the one the
+audit left: a bare tvOS app with only an `AVPlayerViewController`,
+installed on the same TV, to learn whether any app of ours gets a card.
+
+### "Not protected" banner sits under the status bar (2026-11-08)
+
+On the owner's iPhone (Safari, iOS 27.2), the yellow "Not protected"
+banner at the top of the phone remote's page runs under the status bar;
+the iOS simulator did not show it. The owner chose to leave it for the
+React rewrite of the page (ROADMAP, phone remote), which lays the page
+out again; recheck it there on the iPhone, with `viewport-fit=cover` and
+`env(safe-area-inset-top)` in mind.
 
 ### The film site's source A stays at 00:00 in the page on the TV (2026-11-08)
 
@@ -306,6 +344,120 @@ that showed both and fails on more than two light buttons in a frame or a
 white button with no label: before the fix, 43 frames with a row lit and
 115 blank buttons; after it, none in three runs. Not checked on the TV.
 
+### A list turned on in Settings never took effect, and nothing said so (2026-11-08)
+
+The owner turned on Fanboy's Annoyances (catalog list `adguard-122`) on
+the TV (main `aa29d66`). The log showed the fetch, `Block list adguard-122:
+new text, 2131 KB in 0.4 s` at 11:58:13 UTC, and then nothing about block
+lists while the app stayed in front and played video: no `Converted block
+list group …` line, no new `Block lists ready`, and no error in Settings.
+
+Cause: a minute earlier the owner had also turned on Web Annoyances
+Ultralist (`adguard-201`), whose fetch the log showed as `fetch failed`.
+Its address in AdGuard's catalog is a file of 33 lines with no rule in it,
+only eight `!#include filters/<name>.txt` lines. The app took that for an
+error page (`looksLikeFilterList` wanted at least one rule), and would have
+refused the includes anyway (`FilterListText.includeURL` allowed no folder
+in the name; uBlock Origin allows any file below the list's folder). Both
+lists are annoyances, so they share a group. Converting the group fetched
+the Ultralist again, found it "not a filter list", and returned nil with no
+log line, so Fanboy's Annoyances, in the same group, never converted
+either. The over-limit exit first suspected was not it: with Fanboy's
+Annoyances the annoyances group is 31,769 rules.
+
+Reproduced in a simulator (Release build of main, both lists turned on in
+the choices): `Block list adguard-201: fetch failed in 0.6 s`, then only
+the bundled annoyances group compiled, as on the TV. With Fanboy's
+Annoyances alone the group converted in 1.1 s and compiled in 3.2 s.
+
+Fixed in the commit that adds `BlocklistConversionTests`:
+
+- a list of only `!#include` lines counts as a filter list, and an include
+  may name a file in a folder below the list's (never `..`, an absolute
+  path or a `%`);
+- every way a conversion stops is a `ConversionFailure` that the log
+  writes with the group, the step and the numbers, and Settings > Ad
+  Blocking shows under the compiled lists; `convert` throws instead of
+  returning nil, so a new exit cannot be silent;
+- the log also names the groups a refresh converts and why, the start of
+  each conversion, a fetch failure's reason, and the app leaving the front
+  in the middle of a conversion.
+
+Checked in the same simulator with the fix, in the state the TV was in
+(Ultralist's fetch failed and backed off, Fanboy's Annoyances waiting):
+`Block list groups to convert: annoyances (no JSON made from exactly its
+lists; new text in adguard-122)`, `Converting block list group annoyances:
+lists adguard-4, fanboy-cookiemonster, adguard-122, adguard-201,
+ublock-unbreak; 6188 KB of filters`, converted to 34,864 rules in 1.4 s,
+compiled in 4.0 s, `Block lists ready: 369607 rules`. With an HTML page
+put in place of the Ultralist's cached text, the log said `Block list group
+annoyances was not converted (reading the lists): adguard-201 is not a
+filter list (42 bytes); it keeps its last good JSON` and Settings > Ad Blocking
+showed the same line under the compiled lists. Not yet seen on the TV.
+
+Still true after the fix: one list that cannot be read holds back its whole
+group, the other new lists in it included. Settings and the log now say
+which list and why.
+
+### During and after page full screen, the menu opened with nothing focused (2026-11-08)
+
+Found checking Site's Player in the simulator (tvOS 27.2): once a page had
+gone full screen, the menu, This Site and every other screen opened over
+the page (during the full screen, or after Menu brought the page back)
+showed with no button focused, the focus guard logged `Focus was on a
+covered view; handed back to …` to no effect, arrows did nothing, and Menu
+sent the app to the background. `/page-fullscreen` shows it without any
+video, so it was there before Site's Player; with Native Player the
+player's own presentation moved focus off the page and hid it.
+
+Cause, read with `UIFocusDebugger` and lldb: while WebKit's full-screen
+window was key, UIKit had the browser's window remember its focused item,
+the page's surface (`_rememberedFocusedItem`, nil before full screen), and
+the window kept it after it was key again, since focus never left the
+surface. Every later focus update from the window was sent there, so a
+screen presented over the page left focus on the surface under it; the
+guard's request from that screen was refused because it did not hold
+focus ("This environment does not contain the currently focused item").
+Making the surface refuse focus under a presented screen did not help (the
+debugger still called it focusable) and broke focus after Find and the
+search screen. Hiding the surface for one focus update did: focus moved
+into the menu and the window forgot the item.
+
+Fixed (`98415a8`): each time the browser's window takes the key status
+back from WebKit's (going full screen, during it, and coming back),
+`BrowserViewController.takeFocusBack` hides the surface for one focus
+update, then hands focus to the screen on top. UI test
+`testSitesPlayerKeepsThePageFullScreen` opens the menu during and after
+full screen; it failed on the menu during full screen before the fix.
+
+### One hiding rule WebKit could not parse took up to 249 others with it (2026-11-08)
+
+Found by the rule comparison (`mise run rule-compare`,
+[`testing.md`](testing.md#comparing-the-conversion-with-ubos-and-adguards-reading)),
+not on a page. The converter sends an element hiding rule (`##`) to WebKit's
+JSON unless it sees an Extended CSS operator at the top of the selector, and
+it joins up to 250 hiding selectors of the same sites into one JSON rule.
+WebKit drops a `css-display-none` rule whose selector list does not parse,
+with every selector in it (WebCore's `ContentExtensionParser.cpp`: "Skip
+rules with invalid selectors"). On the 2026-11-08 lists 344 selectors WebKit
+rejects went into the JSON: uBO-only operators (`:remove-attr()`, `:others()`,
+`:remove-class()`, `:matches-path()`, `:shadow()`, `:watch-attr()`), uBO's
+HTML filters (`##^script:has-text(…)`), Extended CSS operators nested in
+`:has()`, a `:has()` inside a `:has()`, and EasyList's `##selector { style }`
+rules. WebKit skipped 313 JSON rules (229 in `ads`, 14 to 24 in each other
+group), and 520 valid selectors of other rules went with them.
+
+Cause: ours, in what reaches the converter. Fixed in `b519419`
+(`ConverterInput.hidingRule`): before conversion, a hiding rule with an
+Extended CSS operator anywhere, or a nested `:has()`, gets the Extended CSS
+marker (`#?#`); `##selector { style }` becomes a CSS rule (`#$#`, or `#$?#`
+for `remove: true`), as uBO reads it; a rule with an operator only uBO has,
+or uBO's HTML filtering, is dropped, since neither WebKit nor Extended CSS
+can apply it. The comparison then finds no JSON rule WebKit skips in any
+group. `SafariListConverterTests` takes such rules through the converter and
+fails without the change. The EasyList style rules (39 `#$#`, 3 `#$?#` with
+`remove: true`) now apply as uBO applies them.
+
 ### A scriptlet emptied every inline script with an "x" in it (2026-11-08)
 
 On a site (simulator, lists ready, Web Inspector), the page stayed blurred
@@ -357,6 +509,23 @@ and leaves the page scroll-locked or blurred, on that site, and reloads the
 page once without it. With the old parser it would have caught this one:
 on `/rule-guard` the same kind of rule emptied 10 of 11 scripts and was
 stopped.
+
+### Dark Reader's popup stayed on "Loading, please wait" (2026-11-08)
+
+Found when extensions' popups became reachable (Settings > Extensions >
+Popup): Dark Reader 4.9.135's popup never drew its panel in the
+simulator, though `runtime.sendMessage` to its background answered.
+
+Cause: `fontSettings` is one of the namespaces whose calls do nothing,
+and the shim answered every call but `getAll` with `undefined`. The popup
+calls `chrome.fontSettings.getFontList(list => list.map(…))`, so the
+callback threw and the promise its start waits for never settled.
+
+Fix: a list getter (a name ending in `getAll` or `List`) of such a
+namespace answers an empty list (`be0d6de`). Test:
+`ExtensionPortShimTests.emptyLists`.
+Checked in the simulator: the popup shows Dark Reader's panel with the
+page's host.
 
 ### Pages loaded ads for 8 minutes after a new build (2026-11-08)
 

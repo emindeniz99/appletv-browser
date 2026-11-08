@@ -4,9 +4,9 @@
 //
 //  Serves `wbext://<extension id>/<path>` from the installed extensions' files. A tab's web view
 //  gets the shared `pages` handler, which serves only what an extension lists in
-//  `web_accessible_resources` (for MV3, only to the pages its entry names); a background page
-//  gets one for its own extension, which serves all of that extension's files and nothing of
-//  any other's.
+//  `web_accessible_resources` (for MV3, only to the pages its entry names); a background page,
+//  popup or options page gets one for its own extension, which serves all of that extension's
+//  files and nothing of any other's.
 //
 
 import BrowserCore
@@ -21,7 +21,7 @@ final class ExtensionSchemeHandler: NSObject, WebKitURLSchemeHandler {
     /// The handler every tab gets.
     static let pages = ExtensionSchemeHandler(background: nil)
 
-    /// The extension whose background page this serves, or nil for tabs.
+    /// The extension whose background, popup or options page this serves, or nil for tabs.
     let background: String?
 
     init(background: String?) {

@@ -267,6 +267,22 @@
         }
       }
     },
+    "%@ was not converted (%@): %@. It keeps blocking with the lists it had." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ was not converted (%2$@): %3$@. It keeps blocking with the lists it had."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ dönüştürülemedi (%2$@): %3$@. Elindeki listelerle engellemeyi sürdürür."
+          }
+        }
+      }
+    },
     "%@ — Not Secure" : {
       "localizations" : {
         "tr" : {
@@ -463,6 +479,26 @@
         }
       }
     },
+    "%lld rules" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld kural"
+          }
+        }
+      }
+    },
+    "%lld rules, %lld not supported here" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld rules, %2$lld not supported here"
+          }
+        }
+      }
+    },
     "%lld scripts, %lld style sheets, %@%@" : {
       "localizations" : {
         "en" : {
@@ -505,6 +541,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : ", sayfanın betikleri arasında"
+          }
+        }
+      }
+    },
+    ", in Settings > Extensions" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", Ayarlar > Eklentiler'de"
           }
         }
       }
@@ -575,6 +621,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bir liste WebKit’in %@ kural sınırından büyük; sınırı aşan kurallar dışarıda kalır."
+          }
+        }
+      }
+    },
+    "A name for the list, at most 40 characters." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listede görünecek ad, en çok 40 karakter."
           }
         }
       }
@@ -2426,7 +2482,18 @@
         }
       }
     },
+    "For extensions that are mostly content scripts. The browser provides storage, messages and ports, translations, network rules and a little of tabs; an extension's popup and options page open here, as there is no toolbar." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çoğunlukla içerik betiklerinden oluşan eklentiler için. Tarayıcı depolama, mesajlaşma ve bağlantı noktaları, çeviriler, ağ kuralları ve sekmelerin bir kısmını sağlar; araç çubuğu olmadığından eklentinin açılır penceresi ve seçenekler sayfası burada açılır."
+          }
+        }
+      }
+    },
     "For extensions that are mostly content scripts. The browser provides storage, messages, translations and a little of tabs; it shows no toolbar button or options page." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -2493,6 +2560,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tam Ekran"
+          }
+        }
+      }
+    },
+    "Full-Screen Player" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tam Ekran Oynatıcı"
           }
         }
       }
@@ -2818,6 +2895,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ana Sayfa (boş = Başlangıç Sayfası)"
+          }
+        }
+      }
+    },
+    "Home Screen" : {
+      "comment" : "A paired phone's page added to its Home Screen",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ana Ekran"
           }
         }
       }
@@ -3235,6 +3323,16 @@
         }
       }
     },
+    "Menu closes" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menü kapatır"
+          }
+        }
+      }
+    },
     "Minimum Font Size" : {
       "localizations" : {
         "tr" : {
@@ -3246,11 +3344,22 @@
       }
     },
     "Missing parts stop with an error that names them; what works may still depend on them. A background page runs hidden while it is needed and stops after five minutes without use." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eksik parçalar adlarını veren bir hatayla durur; çalışan kısımlar yine de onlara bağlı olabilir. Arka plan sayfası gerektiği sürece gizlice çalışır ve beş dakika kullanılmazsa durur."
+          }
+        }
+      }
+    },
+    "Missing parts stop with an error that names them; what works may still depend on them. A background page runs hidden while it is needed and stops after five minutes without use. Network rules apply in every tab the extension runs in, whatever Block Ads & Trackers says." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eksik parçalar adlarını veren bir hatayla durur; çalışan kısımlar yine de onlara bağlı olabilir. Arka plan sayfası gerektiği sürece gizlice çalışır ve beş dakika kullanılmazsa durur. Ağ kuralları, Reklam ve İzleyicileri Engelle ayarı ne olursa olsun, eklentinin çalıştığı her sekmede uygulanır."
           }
         }
       }
@@ -3327,12 +3436,33 @@
         }
       }
     },
+    "Name" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ad"
+          }
+        }
+      }
+    },
     "Namespace" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ad Alanı"
+          }
+        }
+      }
+    },
+    "Native Player" : {
+      "comment" : "Full-screen player setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yerleşik Oynatıcı"
           }
         }
       }
@@ -3354,6 +3484,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yeniden Kurulmalı"
+          }
+        }
+      }
+    },
+    "Network Rules" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ağ Kuralları"
           }
         }
       }
@@ -3831,6 +3971,16 @@
         }
       }
     },
+    "Options" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seçenekler"
+          }
+        }
+      }
+    },
     "Or type %@" : {
       "localizations" : {
         "tr" : {
@@ -3919,6 +4069,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sayfa ve çerçeveleri"
+          }
+        }
+      }
+    },
+    "Pages" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfalar"
           }
         }
       }
@@ -4184,6 +4344,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Açılır Pencereler"
+          }
+        }
+      }
+    },
+    "Popup" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açılır Pencere"
           }
         }
       }
@@ -4512,6 +4682,26 @@
         }
       }
     },
+    "Rename" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeniden Adlandır"
+          }
+        }
+      }
+    },
+    "Rename Phone" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefonu Yeniden Adlandır"
+          }
+        }
+      }
+    },
     "Reopen Closed Tab" : {
       "localizations" : {
         "tr" : {
@@ -4703,6 +4893,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Her ağda güvenlidir: telefon bu Apple TV ile konuştuğunu doğrular."
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydet"
           }
         }
       }
@@ -5072,6 +5272,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Site Stilleri ve Gizli Öğeler"
+          }
+        }
+      }
+    },
+    "Site's Player" : {
+      "comment" : "Full-screen player setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitenin Oynatıcısı"
           }
         }
       }
@@ -6124,6 +6335,16 @@
         }
       }
     },
+    "What a site's full-screen button opens. Site's Player keeps the site's own controls; a video's own full-screen request still opens the Native Player, the only video full screen on Apple TV." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir sitenin tam ekran düğmesinin ne açacağı. Sitenin Oynatıcısı sitenin kendi kontrollerini korur; bir videonun kendi tam ekran isteği yine Yerleşik Oynatıcı'yı açar, Apple TV'deki tek video tam ekranı odur."
+          }
+        }
+      }
+    },
     "What do you want to search for?" : {
       "localizations" : {
         "tr" : {
@@ -6161,6 +6382,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu sayfanın kullanıcı betiklerinin menülerinde sunduğu komutlar. Bir komut bir sekme açabilir."
+          }
+        }
+      }
+    },
+    "What this site's full-screen button opens. Site's Player keeps the site's own controls; a video's own full-screen request still opens the Native Player, the only video full screen on Apple TV." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sitenin tam ekran düğmesinin ne açacağı. Sitenin Oynatıcısı sitenin kendi kontrollerini korur; bir videonun kendi tam ekran isteği yine Yerleşik Oynatıcı'yı açar, Apple TV'deki tek video tam ekranı odur."
           }
         }
       }

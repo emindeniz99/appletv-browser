@@ -3,7 +3,7 @@
 //  Browser
 //
 //  The extension install sheet, and Settings > Extensions: installed extensions with their
-//  switches, size, digest and Delete, and installing one from an address.
+//  switches, popup and options pages, size, digest and Delete, and installing one from an address.
 //
 
 import BrowserCore
@@ -92,6 +92,26 @@ struct ExtensionInstallView: View {
 
             Section {
                 LabeledContent("Background", value: backgroundText(manifest.background))
+                if prepared.networkRules.total > 0 {
+                    LabeledContent(
+                        "Network Rules",
+                        value: prepared.networkRules.skipped == 0
+                            ? String(localized: "\(prepared.networkRules.total) rules")
+                            : String(
+                                localized:
+                                    "\(prepared.networkRules.total) rules, \(prepared.networkRules.skipped) not supported here"
+                            )
+                    )
+                    .foregroundStyle(prepared.networkRules.skipped == 0 ? .primary : Color.orange)
+                }
+                if manifest.popupPage != nil || manifest.optionsPage != nil {
+                    LabeledContent(
+                        "Pages",
+                        value: [
+                            manifest.popupPage.map { _ in String(localized: "Popup") },
+                            manifest.optionsPage.map { _ in String(localized: "Options") },
+                        ].compactMap { $0 }.joined(separator: ", ") + String(localized: ", in Settings > Extensions"))
+                }
                 ForEach(manifest.hostPermissions, id: \.self) { host in
                     Text(host == "<all_urls>" ? String(localized: "Can read and send requests to every website") : host)
                         .foregroundStyle(host == "<all_urls>" ? .orange : .primary)
@@ -110,7 +130,7 @@ struct ExtensionInstallView: View {
                 Text("Permissions")
             } footer: {
                 Text(
-                    "Missing parts stop with an error that names them; what works may still depend on them. A background page runs hidden while it is needed and stops after five minutes without use."
+                    "Missing parts stop with an error that names them; what works may still depend on them. A background page runs hidden while it is needed and stops after five minutes without use. Network rules apply in every tab the extension runs in, whatever Block Ads & Trackers says."
                 )
             }
 
@@ -189,6 +209,7 @@ struct ExtensionsView: View {
                             }
                         }
                     }
+                    ExtensionPageButtons(library: library, id: item.id)
                 }
                 TextField("Address of a .crx, .xpi or .zip file", text: $address)
                     .textContentType(.URL)
@@ -202,7 +223,7 @@ struct ExtensionsView: View {
                 }
             } footer: {
                 Text(
-                    "For extensions that are mostly content scripts. The browser provides storage, messages, translations and a little of tabs; it shows no toolbar button or options page."
+                    "For extensions that are mostly content scripts. The browser provides storage, messages and ports, translations, network rules and a little of tabs; an extension's popup and options page open here, as there is no toolbar."
                 )
             }
         }
@@ -251,6 +272,11 @@ private struct ExtensionDetailView: View {
                         .foregroundStyle(.orange)
                     }
                 }
+                if item.isEnabled,
+                    library.load(id).map({ $0.manifest.popupPage != nil || $0.manifest.optionsPage != nil }) == true
+                {
+                    Section("Pages") { ExtensionPageButtons(library: library, id: id) }
+                }
                 Section("About") {
                     LabeledContent("Version", value: item.version)
                     LabeledContent("From", value: item.sourceURL)
@@ -273,6 +299,32 @@ private struct ExtensionDetailView: View {
                 }
             }
             .navigationTitle(item.name)
+        }
+    }
+}
+
+/// An extension's Options and Popup, each opening its page in a panel (`ExtensionPageController`).
+/// Nothing when it has neither, is off, or cannot be loaded.
+private struct ExtensionPageButtons: View {
+    let library: ExtensionLibrary
+    let id: String
+
+    var body: some View {
+        if let item = library.extensions.first(where: { $0.id == id }), item.isEnabled,
+            !library.broken.contains(id), let manifest = library.load(id)?.manifest,
+            manifest.optionsPage != nil || manifest.popupPage != nil
+        {
+            HStack(spacing: 40) {
+                if manifest.optionsPage != nil {
+                    Button("Options") { ExtensionPageController.present(extensionID: id, kind: .options) }
+                        .accessibilityIdentifier("extensions.options")
+                }
+                if manifest.popupPage != nil {
+                    Button("Popup") { ExtensionPageController.present(extensionID: id, kind: .popup) }
+                        .accessibilityIdentifier("extensions.popup")
+                }
+            }
+            .padding(.leading, 40)
         }
     }
 }

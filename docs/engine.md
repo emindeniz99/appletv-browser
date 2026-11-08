@@ -560,8 +560,9 @@ gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
   Request As (shows the agent the site gets; each press steps to the next
   of Apple TV, iPhone, iPad, Desktop and Default, skipping the one Default
   already gives, `SiteSwitches`), Pop-ups (Default, No Pop-ups, All
-  Pop-ups), Autoplay, JavaScript (dimmed where WebKit cannot turn it off)
-  and More…, which opens This Site. All are dimmed on a page without a
+  Pop-ups), Autoplay, JavaScript (dimmed where WebKit cannot turn it off),
+  Site's Player (lit while the site's own full-screen request keeps the
+  site's player; [Video](#video)) and More…, which opens This Site. All are dimmed on a page without a
   site. A change that needs a reload (blocking, the agent, JavaScript)
   reloads the page when the menu closes. The zoom buttons stay in PAGE, so
   they are not repeated here.
@@ -987,6 +988,26 @@ publisher does not vouch for (uBlock Origin's own lists and AdGuard's
 lists of full trust are vouched for). Conversion runs on a thread with a
 64 MB stack, since the engine's tries recurse once per character.
 
+`ConverterInput.hidingRule` also routes the hiding rules WebKit cannot
+parse. WebKit drops a JSON hiding rule whose selector list does not parse,
+and the converter joins up to 250 selectors of the same sites into one, so
+one bad selector took the others with it: 520 valid selectors on the
+2026-11-08 lists ([`BUGS.md`](BUGS.md)). A rule with an Extended CSS
+operator anywhere in its selector (`div:has(span:matches-css-before(…))`)
+or a `:has()` inside a `:has()` gets the Extended CSS marker and becomes an
+advanced rule; EasyList's `##selector { style }` becomes a CSS rule, as uBO
+reads it; a rule with an operator only uBO has (`:remove-attr()`,
+`:others()`, `:matches-path()` and others) or uBO's HTML filtering
+(`##^script…`) is dropped, since neither WebKit nor Extended CSS can apply
+it.
+
+What the whole pipeline makes of each rule is checked against uBO's and
+AdGuard's own reading by `mise run rule-compare`
+([`testing.md`](testing.md#comparing-the-conversion-with-ubos-and-adguards-reading)):
+scriptlet names and arguments, cosmetic selectors, domains and network
+options, and every JSON hiding selector against WebKit's own parser. Its
+baseline lists the differences still open.
+
 Three WebKit rules decide the grouping (`BlocklistGrouping` in
 BrowserCore):
 
@@ -1019,9 +1040,11 @@ names `hosts` itself.
 
 uBlock's lists use its preprocessor. The builder and the app read it the
 same way (`FilterListText`): `!#include` pulls in a file from the same
-folder on the same server, at most two levels deep, and a list whose
-include fails is not used at all; `!#if` keeps the branches that are on
-when only `env_safari` is true.
+folder or one below it on the same server (never `..`, an absolute path or
+a `%`), at most two levels deep, and a list whose include fails is not used
+at all; `!#if` keeps the branches that are on when only `env_safari` is
+true. A list may be nothing but includes: Web Annoyances Ultralist is
+eight `!#include filters/….txt` lines.
 Without the includes, uBlock filters had 6,072 rules instead of 23,539.
 
 ### Compiling once
@@ -1185,6 +1208,18 @@ JSON and advanced rules go to `Caches/Blocklists/groups` under the group's
 identifier, the list compiles under its new name, live web views add it
 before they drop the old one, and only then does the old name leave the
 store. Any failure keeps the last good JSON, and the bundled one below it.
+One list that cannot be read holds back its whole group, the other new
+lists in it included, so every way a conversion stops is a
+`ConversionFailure` (`GroupConversion`): the log gets `Block list group
+<name> was not converted (<step>): <reason>; it keeps its last good JSON`,
+and Settings > Ad Blocking shows the same reason under the compiled lists
+until the group converts. The log also says which groups a refresh picked
+and why (`Block list groups to convert: annoyances (no JSON made from
+exactly its lists; new text in adguard-122)`), when each conversion starts
+(`Converting block list group annoyances: lists …; 4568 KB of filters`),
+and when the app leaves the front in the middle of one, so a stall reads
+as a start with no end. A failed fetch names its reason (`HTTP 404`,
+`URL error -1001 (…)`, `not a filter list (41 bytes)`).
 The index of converted groups is named after the converter's output format
 (`SafariListConverter.outputFormat`), so an app with another converter does
 not use groups an older one made.
@@ -1438,6 +1473,7 @@ names its world and is never moved to another:
 | Any other userscript, or `@inject-into content` | `wb-userscript-<id>` | `__wbUS_<launch token>_<id>`, that world only |
 | Extension content scripts | `wb-extension-<id>` (or the page for MV3 `world: "MAIN"`) | `__wbExt_<launch token>_<id>`, that world only |
 | Extension background page | its own hidden web view | `__wbExtBg`, its page only |
+| Extension popup and options page | its own web view in a panel | `__wbExtPage`, its main frame only |
 
 The browser's own isolated scripts (click, fill, the sign-in form's origin
 binding, Send Enter, the cookie banner, stream and media scripts) live in
@@ -1658,26 +1694,31 @@ For extensions that are mostly content scripts. Install from a `.crx` or
   `match_about_blank` is ignored.
 - **The shim** (`ExtensionRuntime.shim`), on `chrome` (and `browser` for a
   Firefox build): `runtime.id`, `getURL`, `getManifest`, `sendMessage` (to
-  the background), `onMessage`, `lastError`, `onInstalled` (`install` once),
-  `onStartup` (once a launch); `storage.local` and `storage.sync` (both on
-  the TV, in the store in Caches, separate areas) with `get` and its
-  defaults object, `set`, `remove`, `clear`, `getBytesInUse` and
-  `onChanged` everywhere the extension runs; `storage.session` in memory;
-  `i18n.getMessage`, `getUILanguage`; in the background, `tabs.query`
-  (`active`, `currentWindow`, `url`), `tabs.get`, `tabs.sendMessage` (to
-  every frame of the tab that has the extension, or `frameId` or
-  `documentId`; the first answer wins) and `alarms` (timers in the page);
-  `extension.getURL`. Calls take a callback or return a promise.
-  `browserAction`, `action`, `pageAction`, `commands`, `contextMenus`,
-  `menus`, `permissions` and `fontSettings` calls do nothing (callbacks get
-  nothing, `permissions.contains` true). Forty other namespaces
-  (`webRequest`, `declarativeNetRequest`, `notifications`, `cookies`,
-  `scripting`, `windows`…) throw "… is not supported by this browser"; the
-  other `tabs` methods (`create`, `executeScript`…) fail through `lastError`
-  or a rejected promise. Unknown names stay undefined, so feature detection
-  works. `runtime.connect` (ports) is not supported. The install sheet lists
-  the permissions as works, does nothing or not supported, and the
-  namespaces the code calls that would throw.
+  the background and the open popup or options page; the first answer with
+  a value wins), `onMessage`, `connect` and `onConnect` (below),
+  `lastError`, `onInstalled` (`install` once), `onStartup` (once a launch);
+  `storage.local` and `storage.sync` (both on the TV, in the store in
+  Caches, separate areas) with `get` and its defaults object, `set`,
+  `remove`, `clear`, `getBytesInUse` and `onChanged` everywhere the
+  extension runs; `storage.session` in memory; `i18n.getMessage`,
+  `getUILanguage`; in the background and the extension's own pages,
+  `tabs.query` (`active`, `currentWindow`, `url`), `tabs.get`,
+  `tabs.sendMessage` (to every frame of the tab that has the extension, or
+  `frameId` or `documentId`; the first answer wins), `tabs.connect`,
+  `alarms` (timers in the page), `declarativeNetRequest` (below) and
+  `runtime.openOptionsPage`; `extension.getURL`. Calls take a callback or
+  return a promise. `browserAction`, `action`, `pageAction`, `commands`,
+  `contextMenus`, `menus`, `permissions` and `fontSettings` calls do nothing
+  (callbacks get nothing, `permissions.contains` true). Thirty-nine other
+  namespaces (`webRequest`, `notifications`, `cookies`, `scripting`,
+  `windows`…) throw "… is not supported by this browser", as does
+  `declarativeNetRequest` in a content script (Chrome does not give it one);
+  the other `tabs` methods (`create`, `executeScript`…) fail through
+  `lastError` or a rejected promise. Unknown names stay undefined, so
+  feature detection works. The install sheet lists the permissions as works,
+  does nothing or not supported, the namespaces the code calls that would
+  throw, the network rules (how many, how many not supported here) and the
+  pages.
 - **Background page** (`ExtensionBackground`): a hidden, one-point,
   transparent web view in the window (WebKit throttles one outside a
   window) with a non-persistent data store. It loads `wbext://<id>/` plus
@@ -1700,14 +1741,108 @@ For extensions that are mostly content scripts. Install from a `.crx` or
   frame is frame 0 and each other frame that says hello gets the next
   number; `documentId` is a random token per frame. The numbers last until
   the page commits a new document.
+- **Ports** (`ExtensionPorts`, `ExtensionHost`). `runtime.connect` from a
+  content script reaches the background's `onConnect` (starting it); from
+  the background it reaches the newest open popup or options page, and from
+  a page the background. `tabs.connect(tabId, {name, frameId})` reaches that
+  tab's top frame, or `frameId`; Chrome connects to every frame when no
+  `frameId` is given, here only the top one gets it. Each side keeps its
+  own port object under one id; the app passes `postMessage` to the other
+  end only if the poster is one of the port's two ends, so one frame cannot
+  write into another's port. `disconnect()` fires `onDisconnect` on the
+  other end. A port also closes, with `onDisconnect` on the end still
+  there, when a tab commits a new document or closes (its frames' ports),
+  when the background stops (five idle minutes; a port message counts as
+  use, an idle open port does not, as for Chrome's MV3 workers) and when a
+  page's panel closes. With no `onConnect` listener at the other end, or no
+  other end, the opener's `onDisconnect` runs with `lastError` "Could not
+  establish connection. Receiving end does not exist." An extension may
+  hold 500 open ports.
+- **Network rules** (`DeclarativeNetRequest`, `ExtensionRules`). The
+  manifest's enabled `declarative_net_request` rulesets, the rules
+  `updateDynamicRules` stored and those `updateSessionRules` set in this
+  run become one WebKit content rule list per extension, in a store of its
+  own in Caches (`ExtensionRuleLists`), named after the extension and a
+  digest of its JSON so an unchanged list is looked up, not compiled. Every
+  tab where the extension runs attaches it (a private tab only when the
+  extension is on in private tabs), whatever Block Ads & Trackers or This
+  Site's blocking switch says. WebKit decides by order and Chrome by
+  priority, so rules are sorted by `priority`, and within one priority by
+  Chrome's precedence (allow, allowAllRequests, block, upgradeScheme), the
+  strongest last:
+  - `block` is `block`, `upgradeScheme` is `make-https`, `allow` is
+    `ignore-previous-rules`, which cancels the extension's earlier rules
+    only, never the block lists or another extension's.
+  - `allowAllRequests` becomes an `ignore-previous-rules` for every load of
+    pages on the sites it names (`requestDomains`, or a `||site^`
+    `urlFilter`); WebKit cannot allow everything one frame loads, so other
+    forms are skipped.
+  - `urlFilter`: `||` is the start of a domain or subdomain, `|` an end of
+    the address, `*` anything, `^` a separator or the end;
+    `isUrlFilterCaseSensitive` is read (default false). `regexFilter` runs
+    as written when WebKit's regular expressions can: no `|`, `{n}`, `\d`
+    and other shorthand classes, `(?` groups or back-references; else
+    skipped (`isRegexSupported` answers the same).
+  - `requestDomains` anchor the address on those domains; an excluded
+    request domain adds an `ignore-previous-rules` for it after the rule,
+    which also exempts that domain from the extension's weaker rules.
+    `initiatorDomains` become `if-domain` and `excludedInitiatorDomains`
+    `unless-domain`, both matched against the page's domain (WebKit reads
+    the top document, Chrome the frame that made the request).
+    `domainType` is WebKit's `load-type`.
+  - `resourceTypes` map to WebKit's (`xmlhttprequest` is `fetch`,
+    `object` and `other` are `other`); `main_frame` is a document in the
+    top frame and `sub_frame` one in a child frame. Without
+    `resourceTypes` every type but `main_frame` is covered, as in Chrome.
+  - Skipped, with the reason: `redirect` and `modifyHeaders` rules;
+    `requestMethods`, `tabIds` and `responseHeaders` conditions; rules past
+    30,000 static, 5,000 dynamic or session, or 1,000 regex rules. WebKit
+    has `redirect` and `modify-headers` actions, and a list made through
+    `WKContentRuleListStore` with them compiles, but WebKit does not apply
+    them there: in the simulator (tvOS 27.2, 2026-11-08) a script whose
+    rule redirected it (by `transform` and by `extensionPath`) loaded
+    unchanged, and a `set` request header never reached the server, while
+    the same list's block rules worked. They seem to be applied only for
+    WebKit's own extension host, which tvOS lacks. The diagnostics log names how many of
+    an extension's rules were skipped and why, once per extension and set
+    of rules.
+  - The API (background and pages): `updateDynamicRules` and
+    `getDynamicRules`, `updateSessionRules` and `getSessionRules` (removals
+    first; an id used twice refuses the update, as in Chrome),
+    `updateEnabledRulesets`, `getEnabledRulesets`,
+    `getAvailableStaticRuleCount`, `isRegexSupported`,
+    `setExtensionActionOptions` (does nothing); an update answers once the
+    new list is attached. `getMatchedRules`, `testMatchOutcome` and
+    `onRuleMatchedDebug` (the `declarativeNetRequestFeedback` permission)
+    are not provided.
+- **Popup and options pages** (`ExtensionPageController`). Settings >
+  Extensions has Options and Popup under each extension that has them (and
+  on its own page). Each opens the page (`options_ui.page` or
+  `options_page`; `action`, `browser_action` or `page_action`
+  `default_popup`) in a panel over Settings: a web view on
+  `wbext://<id>/<page>` with all the extension's files, a non-persistent
+  data store, the shim with the background's API, and a handler that takes
+  posts only from that page's main frame on the extension's own origin.
+  `runtime.openOptionsPage` opens the same panel. The remote drives it as
+  it drives pages: swipes and arrows move a pointer, Select clicks (a text
+  field asks for text, a menu shows its choices, through the same scripts
+  as pages), moving past the top or bottom scrolls, Menu closes. A link to a
+  website closes the panel and opens in a tab. A popup gets a panel of at
+  most 1100 by 860 points, an options page nearly the whole screen. A page
+  that keeps its settings in `localStorage` instead of `chrome.storage`
+  loses them when the panel closes.
 
 Proved with Dark Reader 4.9.135, the unchanged Chrome MV2 release: in the
 simulator and on the Apple TV it installed (850 KB, 2 content scripts, a
 background page, `alarms`/`storage`/`tabs` working, `fontSettings` doing
-nothing) and turned `/article` and the test pages dark. Not provided for it: its popup and
-options pages (there is no toolbar), its keyboard shortcuts and context
-menu, and re-injection into tabs open before the install
-(`tabs.executeScript`): those tabs darken on their next load. What it
+nothing) and turned `/article` and the test pages dark. Its popup opens
+from Settings > Extensions with the page's host, and choosing Light there
+with the pointer turned the open `/article` light at once (simulator,
+2026-11-08; the popup reaches its background by `runtime.sendMessage`; it
+has no options page). Not provided for it: its
+keyboard shortcuts and context menu, and re-injection into tabs open
+before the install (`tabs.executeScript`): those tabs darken on their next
+load. What it
 stores lives in the store in Caches.
 
 ### Hide an Element
@@ -1858,6 +1993,36 @@ own AVPlayerViewController
   asks for the container of both players, each opened the player's own
   video. Each video gets an id in a WeakMap
   so the browser can find it again.
+- **Full-Screen Player** (owner, 2026-11-08): Settings > Browsing, and per
+  site in This Site > Page and THIS SITE's Site's Player button, choose what
+  a page's `requestFullscreen` does: Native Player (the default, as above)
+  or Site's Player, where the element only goes full screen in WebKit and
+  the site's own controls stay (no native player over it). The owner hit
+  the native player with every double click on a player that goes full
+  screen on `dblclick`. The script posts every request with the API that
+  asked (`via`: `element` for `requestFullscreen` and its webkit names,
+  `video` for `webkitEnterFullscreen`; `PageFunctions.fullscreenRequests`),
+  and the tab decides from the page's site (`FullScreenPlayer`,
+  `BrowserSettings.fullScreenPlayer(for:isPrivate:)`), so a change applies
+  at once, needs no reload and covers the site's frames from other origins
+  too. A video's own `webkitEnterFullscreen` opens the native player in
+  both modes: WebKit's own video full screen fails on tvOS (above), so
+  there is nothing to leave it to; the rows' "about" line says so. Play
+  Video and a held Play/Pause open the native player in both modes too; over
+  a page that is full screen with the site's player, closing it leaves the
+  page full screen. A private tab's choice is kept in memory for private
+  tabs only, like every This Site choice. In the simulator (tvOS 27.2,
+  `/fullscreen`): with Native Player, player 1's Full button and a double
+  click on it opened the native player; with Site's Player (set from THIS
+  SITE), the same button made `p1` full screen with the page's own Play and
+  Full buttons and WebKit's ×, a double click on player 2 made `stage` full
+  screen, the log said `Page full screen left to the site's player`, the
+  pointer clicked Play there (the video played), and Menu brought the page
+  back (`element=none`). Play Video from the menu over that full screen
+  opened the native player, and closing it left the page full screen.
+  `testPageFullScreenOpensTheNativePlayer` and
+  `testSitesPlayerKeepsThePageFullScreen` check both modes
+  (`/fullscreen?anyclick=1`).
 - Three ways in: the page's full-screen button (either kind of request), Play Video in the
   menu's context slot (shown when the page has a video or a captured stream), and
   holding Play/Pause (the video under the pointer, else the one the user
@@ -2139,6 +2304,17 @@ when the element holds a video and the native player opens over it
 (simulator, tvOS 27.2); with that one key, Back reached nothing and tvOS
 sent the app to the background. The display link makes the browser's
 window key again whenever it loses it during full screen.
+
+WebKit's window taking the key status had one more effect: the browser's
+window remembered the page's surface as its focused item and sent every
+later focus update there, so the menu or a panel opened during or after
+full screen showed with nothing focused, and Menu then left the app. Each
+time the browser's window takes the key status back, the surface is hidden
+for one focus update, which makes the window forget it
+(`takeFocusBack`; [`BUGS.md`](BUGS.md)). Scrolling works
+in a full-screen element that scrolls: on `/page-fullscreen?long=1` (a box
+taller than the screen) the arrows scrolled it to its last line
+(`pfs=scroll&top=…` up to 2894), simulator, 2026-11-08.
 
 In the simulator (2026-11-07), on `/page-fullscreen`: Full Screen filled
 the screen with the box (`pfs=change&element=box`), WebKit's × showed at

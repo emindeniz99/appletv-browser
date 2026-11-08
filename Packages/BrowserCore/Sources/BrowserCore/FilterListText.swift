@@ -126,14 +126,18 @@ public enum FilterListText {
         return value
     }
 
-    /// The address of `!#include name` in the list at `base`: a file in the same folder on the
-    /// same server, as uBlock Origin allows. Nil for anything else (a path, `..`, another host).
+    /// The address of `!#include name` in the list at `base`: a file in the same folder or one
+    /// below it, on the same server, as uBlock Origin allows (Web Annoyances Ultralist is only
+    /// `!#include filters/<name>.txt` lines). Nil for anything else: `..`, an absolute path or
+    /// address, another host, an empty or `.` segment, or a `%` that could spell one.
     public static func includeURL(_ name: String, base: URL) -> URL? {
-        guard !name.isEmpty, !name.contains("/"), !name.contains("\\"), !name.contains(".."), !name.contains("?"),
-            !name.contains("#"), !name.contains(":")
+        let segments = name.split(separator: "/", omittingEmptySubsequences: false)
+        guard !name.isEmpty, !name.contains("\\"), !name.contains(".."), !name.contains("?"), !name.contains("#"),
+            !name.contains(":"), !name.contains("%"), !segments.contains(where: { $0.isEmpty || $0 == "." })
         else { return nil }
-        let url = base.deletingLastPathComponent().appendingPathComponent(name)
-        guard url.host == base.host, url.scheme == base.scheme else { return nil }
+        let folder = base.deletingLastPathComponent()
+        let url = folder.appendingPathComponent(name)
+        guard url.host == base.host, url.scheme == base.scheme, url.path.hasPrefix(folder.path) else { return nil }
         return url
     }
 

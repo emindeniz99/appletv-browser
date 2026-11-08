@@ -4,7 +4,10 @@
 // docs/research/2026-11-08-webtransport-remote.md).
 //
 //   swiftc -O -o <dir>/wk-page scripts/remote/wk-page.swift
-//   <dir>/wk-page <url>
+//   <dir>/wk-page <url> [--standalone]
+//
+// `--standalone` makes the page believe it runs from the Home Screen (`navigator.standalone`), as
+// the Home Screen copy of the loader does.
 //
 // Then each line on stdin is the body of an async JavaScript function, run in the page; each
 // answer is one JSON line on stdout: {"value": …} or {"error": "…"}. The page's storage lives only
@@ -27,7 +30,7 @@ final class Delegate: NSObject, WKNavigationDelegate {
 
 setvbuf(stdout, nil, _IOLBF, 0)
 guard CommandLine.arguments.count > 1, let url = URL(string: CommandLine.arguments[1]) else {
-    FileHandle.standardError.write(Data("usage: wk-page <url>\n".utf8))
+    FileHandle.standardError.write(Data("usage: wk-page <url> [--standalone]\n".utf8))
     exit(2)
 }
 
@@ -42,7 +45,10 @@ configuration.userContentController.addUserScript(
         source: """
             Object.defineProperty(document, 'hidden', { get: () => false });
             Object.defineProperty(document, 'visibilityState', { get: () => 'visible' });
-            """, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
+            """
+                + (CommandLine.arguments.contains("--standalone")
+                    ? "Object.defineProperty(navigator, 'standalone', { get: () => true });" : ""),
+        injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .page))
 let webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 400, height: 800), configuration: configuration)
 let delegate = Delegate()
 webView.navigationDelegate = delegate

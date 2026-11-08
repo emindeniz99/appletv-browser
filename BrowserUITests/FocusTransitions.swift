@@ -384,6 +384,48 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, on: Self.surface, "the page after the native player closed")
     }
 
+    /// A site's own full-screen request with Native Player, the default: the native player opens
+    /// over the page and takes focus; Menu brings the page back.
+    @MainActor
+    func testPageFullScreenOpensTheNativePlayer() {
+        let app = launch(page: "/fullscreen?anyclick=1")
+        // The page asks for player 1's full screen on a click anywhere but its buttons.
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, notOn: Self.surface, "the native player for the page's request", timeout: 10)
+        Thread.sleep(forTimeInterval: 1)
+        pressMenu(app, until: [Self.surface])
+        openMenu(app)
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after the menu")
+    }
+
+    /// Site's Player (owner, 2026-11-08): the same request leaves the page full screen with the
+    /// site's own controls, and no native player opens, so focus stays on the page. Menu leaves
+    /// full screen. After that the menu must still open with focus in it: the browser's window
+    /// remembered the page's surface while WebKit's full-screen window was key, and focus went
+    /// back there under every screen opened later, so the menu showed with nothing focused and
+    /// Menu sent the app to the background (BUGS.md).
+    @MainActor
+    func testSitesPlayerKeepsThePageFullScreen() {
+        let app = launch(page: "/fullscreen?anyclick=1", arguments: ["-settings.fullScreenPlayer", "site"])
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 3)
+        expectFocus(app, on: Self.surface, "the full-screen page with the site's player, not the native player")
+        openMenu(app)
+        XCTAssertTrue(
+            app.staticTexts["Full screen: p1"].waitForExistence(timeout: 3),
+            "the page did not go full screen with its own player")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the full-screen page after the menu")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after Menu left full screen")
+        openMenu(app)
+        XCTAssertTrue(
+            app.staticTexts["Full screen: none"].waitForExistence(timeout: 3), "Menu did not leave full screen")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after the menu")
+    }
+
     /// Holding Select on a page with nothing to drag walks pointer, Clicks Only, Scroll mode and
     /// back to the pointer; Play/Pause still opens the menu at once. The hold fires at 0.55 s and
     /// its toast fades 1.6 s later, while an accessibility query takes about a second; a longer
@@ -526,7 +568,7 @@ nonisolated final class FocusTransitions: XCTestCase {
                 "THIS SITE",
                 [
                     "menu.toggleSiteBlocking", "menu.toggleDarkPages", "menu.siteRequestAs", "menu.sitePopups",
-                    "menu.siteAutoplay", "menu.siteJavaScript", "menu.siteMore",
+                    "menu.siteAutoplay", "menu.siteJavaScript", "menu.siteFullScreen", "menu.siteMore",
                 ]
             ),
         ]
@@ -690,6 +732,11 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertTrue(rows.matching(NSPredicate(format: "label BEGINSWITH 'Hall iPad'")).firstMatch.exists)
 
         XCUIRemote.shared.press(.select)
+        // The row offers Rename and Remove; Remove asks again.
+        let removeChoice = app.buttons["settings.pairedPhone.remove"].firstMatch
+        XCTAssertTrue(removeChoice.waitForExistence(timeout: 5), "the row offers Remove")
+        focusInDialog(app, "settings.pairedPhone.remove")
+        XCUIRemote.shared.press(.select)
         let remove = app.alerts.buttons["Remove"].firstMatch
         XCTAssertTrue(remove.waitForExistence(timeout: 5), "Remove asks first")
         moveFocus(app, to: remove)
@@ -709,16 +756,61 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertNil(again, "the old code still pairs a phone")
     }
 
-    /// The typed code (owner, 2026-11-08): the Phone Remote screen shows the QR code's short code
-    /// under it; a phone that types it waits, the TV asks "Allow a new phone?" with the number the
-    /// phone shows, with focus on Deny so a stray Select refuses, and only Allow pairs the phone.
+    /// A paired phone can be renamed on the TV (owner, 2026-11-08: tell the phones apart): the row
+    /// offers Rename, the name typed replaces the phone's own, and the row shows its details.
     @MainActor
-    func testTypedCodeAsksTheTV() async throws {
+    func testRenamePairedPhone() async throws {
         let code = RemotePairing.generate()
         let app = launch(
             page: nil,
             arguments: [
                 "-WBPhoneRemoteSecret", Base64URL.encode(RemotePairing.generate().secret), "-WBPhoneRemoteCode",
+                Base64URL.encode(code.secret),
+            ])
+        var phone: RemotePairing?
+        for _ in 0..<20 where phone == nil {
+            phone = await PhoneClient.enrol(code, name: "iPhone · Safari")
+            if phone == nil { try await Task.sleep(for: .milliseconds(500)) }
+        }
+        XCTAssertNotNil(phone, "no phone could pair with the code")
+        openMenu(app)
+        choose(app, "menu.settings")
+        let row = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'iPhone · Safari'")
+        XCTAssertTrue(pressDown(app, until: row, presses: 70), "focus did not reach the phone's row")
+        XCUIRemote.shared.press(.select)
+        let rename = app.buttons["settings.pairedPhone.rename"].firstMatch
+        XCTAssertTrue(rename.waitForExistence(timeout: 5), "the row offers Rename")
+        focusInDialog(app, "settings.pairedPhone.rename")
+        XCUIRemote.shared.press(.select)
+        let field = app.textFields["settings.pairedPhone.name"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Rename asks for a name")
+        moveFocus(app, to: field)
+        XCUIRemote.shared.press(.select)
+        try await Task.sleep(for: .seconds(1))
+        app.typeText("Living Room iPhone")
+        XCUIRemote.shared.press(.menu)
+        let save = app.buttons["settings.pairedPhone.save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        moveFocus(app, to: save)
+        XCUIRemote.shared.press(.select)
+        let renamed = app.buttons.matching(identifier: "settings.pairedPhone")
+            .matching(NSPredicate(format: "label BEGINSWITH 'Living Room iPhone'")).firstMatch
+        XCTAssertTrue(renamed.waitForExistence(timeout: 5), "the row did not take the new name")
+    }
+
+    /// The typed code (owner, 2026-11-08): the Phone Remote screen shows the QR code's short code
+    /// under it; a phone that types it waits, the TV asks "Allow a new phone?" with the number the
+    /// phone shows, with focus on Deny so a stray Select refuses, and only Allow pairs the phone.
+    /// Only the Siri Remote answers it: an already paired phone's Select, Back and Home change
+    /// nothing while it is open.
+    @MainActor
+    func testTypedCodeAsksTheTV() async throws {
+        let code = RemotePairing.generate()
+        let pairedPhone = RemotePairing.generate()
+        let app = launch(
+            page: nil,
+            arguments: [
+                "-WBPhoneRemoteSecret", Base64URL.encode(pairedPhone.secret), "-WBPhoneRemoteCode",
                 Base64URL.encode(code.secret),
             ])
         openMenu(app)
@@ -730,15 +822,23 @@ nonisolated final class FocusTransitions: XCTestCase {
 
         let request = await PhoneClient.requestApproval(ShortCode.pairing(short), name: "Typed iPhone")
         let (phone, match) = try XCTUnwrap(request, "the typed code did not ask the TV")
-        let deny = app.buttons["phoneApproval.deny"]
+        let deny = app.buttons["tvOnly.approval.deny"]
         XCTAssertTrue(deny.waitForExistence(timeout: 10), "the TV did not ask")
         let question = app.staticTexts.matching(
             NSPredicate(format: "label CONTAINS 'Typed iPhone wants to use this browser'")
         ).firstMatch
         XCTAssertTrue(question.exists, "the question names the phone")
         let onTV = question.label.split(separator: " ").last.map { String($0.dropLast()) }
-        expectFocus(app, on: "phoneApproval.deny", "Deny, first")
-        moveFocus(app, to: app.buttons["phoneApproval.allow"])
+        expectFocus(app, on: "tvOnly.approval.deny", "Deny, first")
+        // A phone that is already paired presses Select, Back and Home: the question stays.
+        let paired = await PhoneClient.connect(pairedPhone)
+        XCTAssertNotNil(paired, "the paired phone did not connect")
+        for button in ["select", "back", "home"] { await paired?.send(["t": "btn", "b": button]) }
+        try await Task.sleep(for: .seconds(1.5))
+        paired?.close()
+        XCTAssertTrue(deny.exists && app.buttons["tvOnly.approval.allow"].exists, "a phone's press answered the TV")
+        expectFocus(app, on: "tvOnly.approval.deny", "Deny, after the phone's presses")
+        moveFocus(app, to: app.buttons["tvOnly.approval.allow"])
         XCUIRemote.shared.press(.select)
         let credential = await phone.enrolled(timeout: 10)
         XCTAssertNotNil(credential, "Allow did not pair the phone")
@@ -1126,6 +1226,18 @@ nonisolated final class FocusTransitions: XCTestCase {
             Thread.sleep(forTimeInterval: 0.4)
         }
         return match.exists
+    }
+
+    /// Moves focus to `identifier` in a confirmation dialog, whose buttons sit in a list that the
+    /// frame-based `moveFocus` misjudges: Down, then Up, until it has focus.
+    @MainActor
+    private func focusInDialog(_ app: XCUIApplication, _ identifier: String) {
+        let label = app.buttons[identifier].firstMatch.label
+        let focused = NSPredicate(
+            format: "hasFocus == true AND (identifier == %@ OR label == %@)", identifier, label)
+        if press(.down, app, until: focused) || press(.up, app, until: focused) { return }
+        print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END")
+        XCTFail("could not move focus to \(identifier) (\(label)) in the dialog")
     }
 
     /// Moves focus to the element with `identifier` and selects it.

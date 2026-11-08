@@ -14,6 +14,52 @@ import BrowserCore
 import Foundation
 import UIKit
 
+/// `runtime.sendMessage` calls waiting for a page's listeners (the background's, or an extension
+/// page's): each gets a number, the page's `respond` names it, and one never answered fails after
+/// 30 s.
+@MainActor
+final class ExtensionAnswers {
+    /// The answer to one `runtime.sendMessage`.
+    enum Result {
+        case answered(String?)
+        case failed
+    }
+
+    private var pending: [Int: CheckedContinuation<Result, Never>] = [:]
+    private var next = 1
+
+    var isEmpty: Bool { pending.isEmpty }
+
+    /// Delivers `text` to the listeners through `evaluate` and waits for their answer.
+    func send(text: String, sender: [String: Any], extensionID: String, evaluate: (String) -> Void) async -> Result {
+        let number = next
+        next += 1
+        let script = ExtensionRuntime.deliver(
+            ExtensionLibrary.shared.replyName(extensionID), kind: "message", id: number,
+            payload: ["text": text, "sender": sender])
+        return await withCheckedContinuation { continuation in
+            pending[number] = continuation
+            evaluate(script)
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(30))
+                self?.pending.removeValue(forKey: number)?.resume(returning: .failed)
+            }
+        }
+    }
+
+    /// A listener answered call `reply`.
+    func answer(_ reply: Int, text: String?) {
+        pending.removeValue(forKey: reply)?.resume(returning: .answered(text))
+    }
+
+    /// The page went away: every waiting call fails.
+    func failAll() {
+        let waiting = pending
+        pending = [:]
+        for continuation in waiting.values { continuation.resume(returning: .failed) }
+    }
+}
+
 @MainActor
 final class ExtensionBackground: NSObject, WebKitScriptMessageHandler, WebKitNavigationDelegate {
     let id: String
@@ -26,14 +72,7 @@ final class ExtensionBackground: NSObject, WebKitScriptMessageHandler, WebKitNav
     private var lastActivity = Date()
     private var idleTimer: Timer?
 
-    /// The answer to one `runtime.sendMessage`.
-    enum SendResult {
-        case answered(String?)
-        case failed
-    }
-
-    private var pendingSends: [Int: CheckedContinuation<SendResult, Never>] = [:]
-    private var nextSend = 1
+    private let answers = ExtensionAnswers()
     /// How long a background page may sit without a message before it stops.
     static let idleLimit: TimeInterval = 300
     static let handlerName = "__wbExtBg"
@@ -108,7 +147,7 @@ final class ExtensionBackground: NSObject, WebKitScriptMessageHandler, WebKitNav
     }
 
     private func checkIdle() {
-        guard Date().timeIntervalSince(lastActivity) > Self.idleLimit, pendingSends.isEmpty else { return }
+        guard Date().timeIntervalSince(lastActivity) > Self.idleLimit, answers.isEmpty else { return }
         Diagnostics.log(.engine, "Extension \(name): background page stopped after \(Int(Self.idleLimit)) s idle")
         stop()
         ExtensionHost.backgroundDidStop(self)
@@ -125,8 +164,7 @@ final class ExtensionBackground: NSObject, WebKitScriptMessageHandler, WebKitNav
         engineView = nil
         isReady = false
         queue = []
-        for continuation in pendingSends.values { continuation.resume(returning: .failed) }
-        pendingSends = [:]
+        answers.failAll()
     }
 
     /// Runs `script` in the page, or once it is ready.
@@ -160,28 +198,19 @@ final class ExtensionBackground: NSObject, WebKitScriptMessageHandler, WebKitNav
     }
 
     /// `runtime.sendMessage` from a content script: the background's listeners and their answer.
-    func send(text: String, sender: [String: Any]) async -> SendResult {
+    func send(text: String, sender: [String: Any]) async -> ExtensionAnswers.Result {
         guard engine != nil else { return .failed }
         touch()
-        let number = nextSend
-        nextSend += 1
-        let script = ExtensionRuntime.deliver(
-            ExtensionLibrary.shared.replyName(id), kind: "message", id: number,
-            payload: ["text": text, "sender": sender])
-        return await withCheckedContinuation { continuation in
-            pendingSends[number] = continuation
-            evaluate(script)
-            Task { [weak self] in
-                try? await Task.sleep(for: .seconds(30))
-                self?.pendingSends.removeValue(forKey: number)?.resume(returning: .failed)
-            }
-        }
+        return await answers.send(text: text, sender: sender, extensionID: id) { evaluate($0) }
     }
 
     /// A listener answered `send` number `reply`.
     func answer(_ reply: Int, text: String?) {
-        pendingSends.removeValue(forKey: reply)?.resume(returning: .answered(text))
+        answers.answer(reply, text: text)
     }
+
+    /// Whether the page is loaded or loading.
+    var isRunning: Bool { engine != nil }
 
     // MARK: WebKit
 

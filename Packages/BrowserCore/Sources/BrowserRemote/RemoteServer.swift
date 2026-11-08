@@ -61,7 +61,9 @@ public final class RemoteServer: @unchecked Sendable {
         case phonesChanged(Set<String>)
         /// A phone enrolled and got `credential`; the app keeps it, with the name the phone sent
         /// (`RemoteKeys.name`), so the phone stays paired.
-        case enrolled(id: String, credential: RemotePairing, name: String, transport: RemoteTransport)
+        case enrolled(id: String, credential: RemotePairing, transport: RemoteTransport, details: PhoneDetails)
+        /// The phone gave itself a name after pairing (`{"t":"name"}`).
+        case phoneNamed(id: String, name: String)
         /// A code (or transfer secret) is used up; `newCode` is the code to show from now on (a new
         /// one when the code on screen was used, the same otherwise).
         case codeUsed(usedCode: RemotePairing, newCode: RemotePairing)
@@ -71,7 +73,7 @@ public final class RemoteServer: @unchecked Sendable {
         /// The request is over (allowed, denied, timed out, or the phone left): the question goes.
         case approvalEnded(id: String)
         /// A phone opened or closed a session over `transport`.
-        case phoneSeen(id: String, transport: RemoteTransport)
+        case phoneSeen(id: String, transport: RemoteTransport, address: String?)
         /// A `.local` name that resolves to this device, found after the start; a phone reaches the
         /// TV by it even when the address changes.
         case nameFound(String)
@@ -139,7 +141,7 @@ public final class RemoteServer: @unchecked Sendable {
 
     private struct Pending {
         let link: PhoneLink
-        let name: String
+        let details: PhoneDetails
         let phoneKey: String?
         let deadline: Double
     }
@@ -163,6 +165,8 @@ public final class RemoteServer: @unchecked Sendable {
         var id: Int { get }
         /// Whose token opened the session; nil until it is known.
         var holder: RemoteKeys.Holder? { get set }
+        /// The phone's address as the TV sees it.
+        var address: String { get }
         /// The session was opened with a typed short code: its enrolment waits for the TV.
         var isShort: Bool { get set }
         var transport: RemoteTransport { get }
@@ -522,7 +526,7 @@ public final class RemoteServer: @unchecked Sendable {
             onEvent(.approvalEnded(id: request))
         }
         guard case .phone(let id) = link.holder else { return }
-        onEvent(.phoneSeen(id: id, transport: link.transport))
+        onEvent(.phoneSeen(id: id, transport: link.transport, address: PhoneDetails.lanAddress(link.address)))
         onEvent(.phonesChanged(connectedPhones))
     }
 
@@ -654,7 +658,7 @@ public final class RemoteServer: @unchecked Sendable {
     /// A session was opened with a phone's credential: it is seen now.
     private func opened(_ link: PhoneLink) {
         guard case .phone(let id) = link.holder else { return }
-        onEvent(.phoneSeen(id: id, transport: link.transport))
+        onEvent(.phoneSeen(id: id, transport: link.transport, address: PhoneDetails.lanAddress(link.address)))
         onEvent(.phonesChanged(connectedPhones))
     }
 
@@ -722,13 +726,19 @@ public final class RemoteServer: @unchecked Sendable {
             if kind != "k" { onEvent(.refused("message while waiting for the TV")) }
         case .code, .graceCode, .transfer:
             switch kind {
-            case "enrol": return enrol(link, name: RemoteKeys.name(object["name"]), phoneKey: object["pk"] as? String)
+            case "enrol":
+                return enrol(
+                    link, details: PhoneDetails(object, address: link.address), phoneKey: object["pk"] as? String)
             case "k": return
             default: return onEvent(.refused("message before enrolment"))
             }
         case .phone(let id):
             if kind == "bundle" { return reply(bundle, to: link) }
             if kind == "transfer" { return transfer(for: id, to: link) }
+            if kind == "name" {
+                let name = RemoteKeys.name(object["name"])
+                return name.isEmpty ? () : onEvent(.phoneNamed(id: id, name: name))
+            }
             let agentAccess = agentPhone == id
             guard let command = RemoteCommand(object, agentAccess: agentAccess) else {
                 let isAgent = kind.map(AgentRequest.kinds.contains) ?? false
@@ -751,7 +761,7 @@ public final class RemoteServer: @unchecked Sendable {
     /// session still holding it ends with `closeUsed`. A session opened with the QR code or a
     /// transfer secret then gets its credential; one opened with a typed short code waits for the
     /// TV to allow it (`approve`). Past `RemoteKeys.maxPhones` the session ends with `closeFull`.
-    private func enrol(_ link: PhoneLink, name: String, phoneKey: String?) {
+    private func enrol(_ link: PhoneLink, details: PhoneDetails, phoneKey: String?) {
         // A grace or transfer that ended has closed the sessions that held it.
         endGrace(at: now)
         guard let holder = link.holder, Self.enrols(holder), keys.pairing(for: holder) != nil else { return }
@@ -775,13 +785,13 @@ public final class RemoteServer: @unchecked Sendable {
             close(client, code: Self.closeUsed)
         }
         onEvent(.codeUsed(usedCode: used, newCode: code))
-        guard link.isShort else { return finishEnrolment(link, name: name, phoneKey: phoneKey) }
+        guard link.isShort else { return finishEnrolment(link, details: details, phoneKey: phoneKey) }
         let id = Base64URL.encode(RemoteChannel.randomBytes(9))
         let match = String(format: "%02d", Int.random(in: 0..<100))
         link.holder = .pending(id)
-        pending[id] = Pending(link: link, name: name, phoneKey: phoneKey, deadline: now + approvalTimeout)
+        pending[id] = Pending(link: link, details: details, phoneKey: phoneKey, deadline: now + approvalTimeout)
         reply(["t": "pending", "match": match], to: link)
-        onEvent(.approvalRequested(id: id, name: name, match: match))
+        onEvent(.approvalRequested(id: id, name: details.name, match: match))
     }
 
     /// The TV's answer to a typed-code request: Allow gives the phone its credential, Deny ends
@@ -794,7 +804,7 @@ public final class RemoteServer: @unchecked Sendable {
                 onEvent(.refused("typed-code request denied"))
                 return close(request.link, code: Self.closeDenied)
             }
-            finishEnrolment(request.link, name: request.name, phoneKey: request.phoneKey)
+            finishEnrolment(request.link, details: request.details, phoneKey: request.phoneKey)
         }
     }
 
@@ -802,7 +812,7 @@ public final class RemoteServer: @unchecked Sendable {
     /// phone's public key (`pk`, the TV's own page) the credential goes back sealed to it, and the
     /// WebSocket then closes so the phone reconnects with its credential: nothing more travels
     /// under the code's key, which a typed code makes guessable.
-    private func finishEnrolment(_ link: PhoneLink, name: String, phoneKey: String?) {
+    private func finishEnrolment(_ link: PhoneLink, details: PhoneDetails, phoneKey: String?) {
         guard let (id, credential) = keys.addPhone() else {
             onEvent(.refused("enrolment with every place taken"))
             return close(link, code: Self.closeFull)
@@ -811,7 +821,7 @@ public final class RemoteServer: @unchecked Sendable {
         link.holder = .phone(id)
         link.isShort = false
         reply(sealed ?? LoaderProtocol.enrolled(credential), to: link)
-        onEvent(.enrolled(id: id, credential: credential, name: name, transport: link.transport))
+        onEvent(.enrolled(id: id, credential: credential, transport: link.transport, details: details))
         onEvent(.phonesChanged(connectedPhones))
         if sealed != nil, let client = link as? Client { close(client, code: 1000) }
     }

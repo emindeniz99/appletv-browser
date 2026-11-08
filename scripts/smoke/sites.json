@@ -1,0 +1,25 @@
+{
+  "note": "Mainstream sites the smoke run opens with blocking on (and off, to tell the site's own walls from ours). docs/testing.md, Site smoke corpus. Keep to well-known news, video, shopping and reference sites.",
+  "sites": [
+    "https://www.bbc.com/news",
+    "https://www.theguardian.com/international",
+    "https://edition.cnn.com/",
+    "https://www.reuters.com/",
+    "https://www.nytimes.com/",
+    "https://www.espn.com/",
+    "https://www.hurriyet.com.tr/",
+    "https://en.wikipedia.org/wiki/Apple_TV",
+    "https://www.imdb.com/",
+    "https://stackoverflow.com/questions",
+    "https://www.w3schools.com/",
+    "https://github.com/explore",
+    "https://www.youtube.com/",
+    "https://vimeo.com/watch",
+    "https://www.twitch.tv/directory",
+    "https://www.amazon.com/",
+    "https://www.ebay.com/",
+    "https://www.flickr.com/explore",
+    "https://weather.com/",
+    "https://www.reddit.com/"
+  ]
+}

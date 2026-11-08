@@ -1,0 +1,291 @@
+From 59a50f67b86223eaaea971b2fa23cee0f2d41019 Mon Sep 17 00:00:00 2001
+Date: Sun, 8 Nov 2026 15:01:33 +0300
+Subject: [PATCH] Fix backslashes and commas in scriptlet arguments
+
+ScriptletParser removed the first of two backslashes in a quoted
+argument, so `/\\x/` (a literal backslash and "x") reached the scriptlet
+as `/\x/` (any "x"). AGTree's removeQuotesAndUnescape removes a
+backslash only before the argument's own quote; the parser now does
+the same.
+
+The uBO `+js()` rewrite split arguments on ", " and wrapped each piece
+in double quotes, so `\,` stayed `\,` and an unquoted argument with a
+`"` broke the rule. It now splits them as uBO's arglist-parser.js does
+(unescaped commas, `\,` is a comma, quoted arguments lose only the
+backslash before their own quote) and quotes each one for
+ScriptletParser.
+
+testScriptletUboRuleCommas expected uBO to keep unescaped commas inside
+`function(e){u(n(e,1,a))}`; uBO splits there, so the case now uses `\,`.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../Rules/RuleConverter.swift                 | 114 ++++++++++++++++--
+ .../Rules/ScriptletParser.swift               |   5 +-
+ .../Rules/RuleConverterTests.swift            |  48 +++++++-
+ .../Rules/ScriptletParserTests.swift          |  37 ++++++
+ 4 files changed, 190 insertions(+), 14 deletions(-)
+
+diff --git a/Sources/ContentBlockerConverter/Rules/RuleConverter.swift b/Sources/ContentBlockerConverter/Rules/RuleConverter.swift
+index 6bf0d32..41a3495 100644
+--- a/Sources/ContentBlockerConverter/Rules/RuleConverter.swift
++++ b/Sources/ContentBlockerConverter/Rules/RuleConverter.swift
+@@ -139,25 +139,115 @@ public enum RuleConverter {
+             return nil
+         }
+ 
+-        var parsedArgs = arguments.components(separatedBy: ", ")
+-        if parsedArgs.count == 1 {
+-            // Most probably this is not correct separator, in this case we use ','
+-            parsedArgs = arguments.components(separatedBy: ",")
++        // uBO arguments are split the way uBO splits them and then quoted
++        // for `ScriptletParser`, so that backslashes, commas and quotes
++        // reach the scriptlet unchanged.
++        var parsedArgs = parseUboScriptletArguments(arguments)
++        guard !parsedArgs.isEmpty, !parsedArgs[0].isEmpty else {
++            return nil
+         }
++        parsedArgs[0] = "ubo-" + parsedArgs[0]
++
++        let argsString = parsedArgs.map(quoteScriptletArgument).joined(separator: ", ")
+ 
+-        var args: [String] = []
+-        for i in (0..<parsedArgs.count) {
+-            var arg = parsedArgs[i]
+-            if i == 0 {
+-                arg = "ubo-" + arg
++        return replacePlaceholders(str: template, domains: domains, args: argsString)
++    }
++
++    /// Splits uBO scriptlet arguments the way uBO's `arglist-parser.js` does.
++    ///
++    /// - Arguments are separated by unescaped commas and trimmed.
++    /// - `\,` is a comma inside an argument.
++    /// - An argument may be enclosed in `'`, `"` or `` ` ``. Then a comma
++    ///   needs no escape, and a backslash before that quote is removed.
++    /// - Every other backslash is a part of the argument.
++    ///
++    /// - Parameters:
++    ///   - text: Arguments string, i.e. `a, b` for `example.org##+js(a, b)`.
++    /// - Returns: The arguments, the scriptlet name first.
++    private static func parseUboScriptletArguments(_ text: String) -> [String] {
++        let chars = Array(text)
++
++        // Returns true if the character at `position` follows an odd number
++        // of backslashes.
++        func isEscaped(_ position: Int, in characters: [Character]) -> Bool {
++            var count = 0
++            var index = position - 1
++            while index >= 0, characters[index] == "\\" {
++                count += 1
++                index -= 1
+             }
++            return count % 2 == 1
++        }
+ 
+-            args.append(wrapInDoubleQuotes(str: arg))
++        // Removes the backslash that escapes `character`.
++        func unescape(_ slice: ArraySlice<Character>, _ character: Character) -> String {
++            var result: [Character] = []
++            for current in slice {
++                if current == character, isEscaped(result.count, in: result) {
++                    result.removeLast()
++                }
++                result.append(current)
++            }
++            return String(result)
+         }
+ 
+-        let argsString = args.joined(separator: ", ")
++        var result: [String] = []
++        var index = 0
++        while true {
++            while index < chars.count, chars[index] == " " {
++                index += 1
++            }
+ 
+-        return replacePlaceholders(str: template, domains: domains, args: argsString)
++            // A quoted argument counts only if its closing quote is followed
++            // by a separator or the end of the string.
++            if index < chars.count, let quote = "'\"`".first(where: { $0 == chars[index] }) {
++                var end = index + 1
++                while end < chars.count, !(chars[end] == quote && !isEscaped(end, in: chars)) {
++                    end += 1
++                }
++                var after = end + 1
++                while after < chars.count, chars[after] == " " {
++                    after += 1
++                }
++                if end < chars.count, after >= chars.count || chars[after] == "," {
++                    result.append(unescape(chars[(index + 1)..<end], quote))
++                    if after >= chars.count {
++                        return result
++                    }
++                    index = after + 1
++                    continue
++                }
++            }
++
++            var end = index
++            while end < chars.count, !(chars[end] == "," && !isEscaped(end, in: chars)) {
++                end += 1
++            }
++            let argument = unescape(chars[index..<end], ",")
++            result.append(argument.trimmingCharacters(in: .whitespaces))
++            if end >= chars.count {
++                return result
++            }
++            index = end + 1
++        }
++    }
++
++    /// Quotes a scriptlet argument for `ScriptletParser`.
++    ///
++    /// Uses double quotes, or single quotes when the argument has double
++    /// quotes and no single ones, and escapes each quote of that kind.
++    /// `ScriptletParser` removes exactly these backslashes.
++    private static func quoteScriptletArgument(_ value: String) -> String {
++        let quote: Character = value.contains("\"") && !value.contains("'") ? "'" : "\""
++        var result = String(quote)
++        for character in value {
++            if character == quote {
++                result.append("\\")
++            }
++            result.append(character)
++        }
++        result.append(quote)
++        return result
+     }
+ 
+     /// Returns true if the rule most probably is a ABP snippet rule.
+diff --git a/Sources/ContentBlockerConverter/Rules/ScriptletParser.swift b/Sources/ContentBlockerConverter/Rules/ScriptletParser.swift
+index e16a7fe..3608368 100644
+--- a/Sources/ContentBlockerConverter/Rules/ScriptletParser.swift
++++ b/Sources/ContentBlockerConverter/Rules/ScriptletParser.swift
+@@ -88,7 +88,10 @@ public enum ScriptletParser {
+                     )
+                 }
+ 
+-                if next == quoteChar || next == UInt8(ascii: "\\") {
++                // Only the argument's own quote is unescaped, as AGTree's
++                // `QuoteUtils.removeQuotesAndUnescape` does. `\\` stays two
++                // backslashes: in `/\\x/` it matches a literal backslash.
++                if next == quoteChar {
+                     current.append(next)
+                 } else {
+                     // Keep the backslash and the following char literally
+diff --git a/Tests/ContentBlockerConverterTests/Rules/RuleConverterTests.swift b/Tests/ContentBlockerConverterTests/Rules/RuleConverterTests.swift
+index 5007ca2..39d44fd 100644
+--- a/Tests/ContentBlockerConverterTests/Rules/RuleConverterTests.swift
++++ b/Tests/ContentBlockerConverterTests/Rules/RuleConverterTests.swift
+@@ -39,7 +39,9 @@ final class RuleConverterTests: XCTestCase {
+     }
+ 
+     func testScriptletUboRuleCommas() {
+-        var rule = "si.com##+js(aeld, scroll, function(e){u(n(e,1,a))})"
++        // uBO separates arguments at every unescaped comma, `\,` is a comma
++        // inside an argument.
++        var rule = #"si.com##+js(aeld, scroll, function(e){u(n(e\,1\,a))})"#
+         var exp = #"si.com#%#//scriptlet("ubo-aeld", "scroll", "function(e){u(n(e,1,a))}")"#
+ 
+         var res = RuleConverter.convertRule(ruleText: rule)
+@@ -58,6 +60,50 @@ final class RuleConverterTests: XCTestCase {
+         XCTAssertEqual(res[0], exp)
+     }
+ 
++    func testScriptletUboRuleEscapes() {
++        let testCases: [(rule: String, expected: String)] = [
++            // A backslash that escapes nothing is a part of the argument.
++            (
++                #"example.org##+js(set-constant, a, \/path\/)"#,
++                #"example.org#%#//scriptlet("ubo-set-constant", "a", "\/path\/")"#
++            ),
++            (
++                #"example.org##+js(rmnt, script, /\\x/)"#,
++                #"example.org#%#//scriptlet("ubo-rmnt", "script", "/\\x/")"#
++            ),
++            // `\,` is a comma (uBlock filters).
++            (
++                #"9gag.com##+js(rmnt, script, void 0||window\,)"#,
++                #"9gag.com#%#//scriptlet("ubo-rmnt", "script", "void 0||window,")"#
++            ),
++            // A double quote inside an argument (uBlock filters - Quick fixes).
++            (
++                #"www.youtube.com##+js(rmnt, script, window\,"fetch")"#,
++                #"www.youtube.com#%#//scriptlet("ubo-rmnt", "script", 'window,"fetch"')"#
++            ),
++            // A quoted argument keeps its commas and backslashes (uBlock filters).
++            (
++                #"wsj.com##+js(rmnt, script, admiral, excludes, '/,\\"|self\.__next|pageProps/')"#,
++                #"wsj.com#%#//scriptlet("ubo-rmnt", "script", "admiral", "excludes", '/,\\"|self\.__next|pageProps/')"#
++            ),
++            // A quoted argument loses only the backslash before its own quote.
++            (
++                #"example.org##+js(rpnt, script, 'it\'s', "a, b")"#,
++                #"example.org#%#//scriptlet("ubo-rpnt", "script", "it's", "a, b")"#
++            ),
++            // Both kinds of quotes inside an argument.
++            (
++                #"example.org##+js(rpnt, script, it's "q", z)"#,
++                #"example.org#%#//scriptlet("ubo-rpnt", "script", "it's \"q\"", "z")"#
++            ),
++        ]
++
++        for testCase in testCases {
++            let res = RuleConverter.convertRule(ruleText: testCase.rule)
++            XCTAssertEqual(res, [testCase.expected], "Rule: \(testCase.rule)")
++        }
++    }
++
+     func testScriptletUboRuleException() {
+         let rule = "example.org#@#+js(setTimeout-defuser.js, [native code], 8000)"
+         let exp =
+diff --git a/Tests/ContentBlockerConverterTests/Rules/ScriptletParserTests.swift b/Tests/ContentBlockerConverterTests/Rules/ScriptletParserTests.swift
+index b83159a..cc20a0a 100644
+--- a/Tests/ContentBlockerConverterTests/Rules/ScriptletParserTests.swift
++++ b/Tests/ContentBlockerConverterTests/Rules/ScriptletParserTests.swift
+@@ -124,4 +124,41 @@ final class ScriptletParserTests: XCTestCase {
+         // No arguments
+         XCTAssertThrowsError(try ScriptletParser.parse(cosmeticRuleContent: "//scriptlet()"))
+     }
++
++    func testParseBackslashes() throws {
++        // A double backslash stays two backslashes: `/\\x/` matches a literal
++        // backslash followed by "x", while `/\x/` matches any "x".
++        var result = try ScriptletParser.parse(
++            cosmeticRuleContent: #"//scriptlet('remove-node-text', 'script', '/_0x|\\x/')"#
++        )
++        XCTAssertEqual(result.name, "remove-node-text")
++        XCTAssertEqual(result.args, ["script", #"/_0x|\\x/"#])
++
++        // Rule from AdGuard Base filter: the pattern matches JSON that is
++        // escaped inside a string, so its `\\"` must reach the scriptlet.
++        result = try ScriptletParser.parse(
++            cosmeticRuleContent:
++                #"//scriptlet('trusted-replace-node-text', 'script', 'banner_image', '/"htlAds\\":\[\\".{1,5}\\".*?\]/', '"htlAds\":[]')"#
++        )
++        XCTAssertEqual(result.name, "trusted-replace-node-text")
++        XCTAssertEqual(
++            result.args,
++            [
++                "script",
++                "banner_image",
++                #"/"htlAds\\":\[\\".{1,5}\\".*?\]/"#,
++                #""htlAds\":[]"#,
++            ]
++        )
++
++        // Only the argument's own quote is unescaped.
++        result = try ScriptletParser.parse(
++            cosmeticRuleContent: #"//scriptlet("set-constant", "a", "say \"hi\" \' \/")"#
++        )
++        XCTAssertEqual(result.args, ["a", #"say "hi" \' \/"#])
++
++        // An escaped backslash before the closing quote.
++        result = try ScriptletParser.parse(cosmeticRuleContent: #"//scriptlet('name', 'a\\')"#)
++        XCTAssertEqual(result.args, [#"a\\"#])
++    }
+ }
+-- 
+2.54.0 (Apple Git-157)
+

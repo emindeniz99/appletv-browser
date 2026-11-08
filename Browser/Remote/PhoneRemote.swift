@@ -183,6 +183,11 @@ final class PhoneRemote {
 
     /// Revokes one phone: it is disconnected and must scan the code again; the others stay. The
     /// code is replaced too, so a copy of it the removed phone kept cannot pair it again.
+    /// Gives a phone a name of the user's own (Settings > Phone Remote > Rename).
+    func renamePhone(_ id: String, to name: String) {
+        if phoneList.rename(id, to: name) { saveList() }
+    }
+
     func removePhone(_ id: String) {
         credentials[id] = nil
         phoneList.remove(id)
@@ -396,17 +401,23 @@ final class PhoneRemote {
             if let question = approvalQuestions.removeValue(forKey: id), question.presentingViewController != nil {
                 question.dismiss(animated: true)
             }
-        case .enrolled(let id, let credential, let name, let transport):
+        case .enrolled(let id, let credential, let transport, let details):
             credentials[id] = credential
-            phoneList.add(PairedPhone(id: id, name: name, paired: Date(), transport: .init(transport)))
+            phoneList.add(
+                PairedPhone(
+                    id: id, name: details.name, paired: Date(), transport: .init(transport), os: details.os,
+                    browser: details.browser, homeScreen: details.homeScreen, address: details.address))
             saveCredentials()
             Diagnostics.log(
                 .remote,
                 "Phone paired over the \(transport == .secure ? "secure transport" : "home network") (\(phoneList.phones.count) paired)"
             )
-        case .phoneSeen(let id, let transport):
-            phoneList.seen(id, at: Date(), over: .init(transport))
+        case .phoneSeen(let id, let transport, let address):
+            phoneList.seen(id, at: Date(), over: .init(transport), from: address)
             saveList()
+        case .phoneNamed(let id, let name):
+            // Names are never logged.
+            if phoneList.rename(id, to: name) { saveList() }
         case .refused(let reason):
             Diagnostics.log(.remote, "Refused: \(reason)")
         case .note(let text):
@@ -446,24 +457,46 @@ final class PhoneRemote {
     private func askApproval(id: String, name: String, match: String) {
         guard let browser else { return server?.approve(id, allow: false) ?? () }
         Diagnostics.log(.remote, "A phone typed the code and waits for approval")
-        let host = UIHostingController(
-            rootView: PhoneApprovalView(name: name, match: match) { [weak self] allow in
-                guard let self, let question = self.approvalQuestions.removeValue(forKey: id) else { return }
-                question.dismiss(animated: true)
-                self.server?.approve(id, allow: allow)
-                Diagnostics.log(.remote, allow ? "Typed-code phone allowed" : "Typed-code phone denied")
-            })
+        let answer: (Bool) -> Void = { [weak self] allow in
+            guard let self, let question = self.approvalQuestions.removeValue(forKey: id) else { return }
+            question.dismiss(animated: true)
+            self.server?.approve(id, allow: allow)
+            Diagnostics.log(.remote, allow ? "Typed-code phone allowed" : "Typed-code phone denied")
+        }
+        let host = UIHostingController(rootView: PhoneApprovalView(name: name, match: match, answer: answer))
         host.modalPresentationStyle = .overFullScreen
         host.modalTransitionStyle = .crossDissolve
         host.view.backgroundColor = .clear
         approvalQuestions[id] = host
         PhoneScreen.top(of: browser).present(host, animated: true)
+        // A test launch can answer for the user: the end-to-end checks have no Siri Remote.
+        if testPairing != nil, !autoAnswers.isEmpty {
+            let allow = autoAnswers.removeFirst()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { answer(allow) }
+        }
     }
+
+    /// `-WBPhoneRemoteAutoApprove allow,deny,…` in a test launch: the answers to give, in order,
+    /// five seconds after each question (scripts/remote/e2e-secure.mts).
+    @ObservationIgnored private lazy var autoAnswers: [Bool] =
+        (Self.argument("-WBPhoneRemoteAutoApprove") ?? "").split(separator: ",").map { $0 == "allow" }
 
     // MARK: Commands
 
     private func perform(_ command: RemoteCommand, from client: Int) {
         guard let browser else { return }
+        // While the TV asks "Allow a new phone?", a phone changes nothing on screen: only the Siri
+        // Remote answers. Reading the screen (agent access) still works.
+        if !approvalQuestions.isEmpty {
+            switch command {
+            case .keepAlive, .agent(.ui):
+                break
+            case .agent(let request):
+                return answer(request, in: browser, client: client)
+            default:
+                return notice("busy", to: client)
+            }
+        }
         switch command {
         case .move(let dx, let dy):
             guard canTakePointer(browser) else { return }
@@ -585,6 +618,9 @@ final class PhoneRemote {
                 if let error { message["error"] = error }
                 self.server?.send(message, to: client)
             }
+        }
+        if !approvalQuestions.isEmpty, request != .ui(all: true), request != .ui(all: false) {
+            return reply(nil, "the TV asks a question that only the Siri Remote answers", false)
         }
         switch request {
         case .ui(let all):

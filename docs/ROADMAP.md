@@ -492,6 +492,34 @@ the TV was off for every step.
     with Allow and Deny); the Release build for tvOS builds. Not checked
     on an iPhone (what Add to Home Screen saves as the start address) or
     the Apple TV.
+- Pairing follow-ups (branch `fix/remote-pairing-followups`, 2026-11-08;
+  [`remote.md`](remote.md#add-to-home-screen), `c0fce89`):
+  - Add to Home Screen no longer touches the page's address or shows a
+    sheet (owner, from his iPhone): the button shares a separate transfer
+    address (`navigator.share` on the public page) or opens it in a new
+    tab (the TV's own page); in a tab that address only says "Share → Add
+    to Home Screen", and the Home Screen copy pairs with it.
+  - The public page's fallback link to the TV's own page carries no
+    credential: the phone pairs there with the typed code.
+  - "Allow a new phone?" is answered with the Siri Remote only: no phone
+    lists its buttons, agent access cannot press them, and phones'
+    commands are refused while it is open.
+  - The phone page's "Not protected" banner is opaque and readable, and
+    the media card's "In the page" and the status line stay on one line
+    (a long title ends in an ellipsis); seen in Safari in the iOS 27.2
+    simulator, light and dark.
+  - Paired phones can be told apart: a name asked once on the phone and
+    renamable on the TV, the system and browser version from the user
+    agent, Home Screen or tab, the last home-network address, first
+    paired, last seen and the transport; 3 KB of the defaults budget (the
+    settings room went to 13 KB). No MAC address or model: a web page
+    cannot know them.
+  - 144 BrowserRemote tests (898 in the package); UI tests for the phone
+    remote (the list, rename, the typed code with a paired phone's
+    presses refused, This Network); `scripts/remote/e2e.mts` 65/65 and
+    `e2e-secure.mts` 31/31 in the simulator; the Release build for tvOS
+    builds. Not checked on an iPhone (whether its share sheet offers Add
+    to Home Screen for a shared address) or the Apple TV.
 - Polish (2026-11-07; details in [`engine.md`](engine.md#cookie-banners),
   privacy in [`privacy.md`](privacy.md)):
   - Cookie banners answered by DuckDuckGo's autoconsent 17.2.0 in the
@@ -736,8 +764,50 @@ the TV was off for every step.
   before). The guard stops, per site, a remove-node-text rule that empties
   more than 30% of the inline scripts or a hiding rule that leaves a page
   scroll-locked or blurred, and reloads once; simulator, `/rule-guard`.
-  Comparing the output with uBO's and AdGuard's, and a smoke corpus of
-  sites, are a later task.
+- Rule comparison and site smoke corpus (2026-11-08, branch
+  `feat/rule-compare`; `c5a8192`, `b519419`, `c75f85c`; details in
+  [`testing.md`](testing.md#comparing-the-conversion-with-ubos-and-adguards-reading)).
+  `mise run rule-compare` holds what the pipeline makes of every rule of
+  the built groups (scriptlet names and arguments, selectors, domains,
+  network options, and the JSON's selectors against WebKit's own parser)
+  against a reference reader written from uBO's and AdGuard's parsers, and
+  fails on a difference its baseline does not accept; with the old
+  backslash bug put back it failed on 23 rules. It found that 344 hiding
+  selectors WebKit rejects made WebKit skip 313 JSON rules and 520 valid
+  selectors with them (fixed, [`BUGS.md`](BUGS.md)), and that 8 scriptlet
+  exceptions written with another alias turn nothing off (open).
+  `mise run smoke` opens 20 mainstream sites in a simulator with blocking
+  on and off and checks each loads, scrolls and is not locked, blurred or
+  covered, with the scriptlets it got and any guard firing.
+- Extension extras, step 3d (2026-11-08, branch `feat/extension-extras`;
+  `be0d6de`, `75c9410`; details in
+  [`engine.md`](engine.md#extensions)): `runtime.connect`/`onConnect` and
+  `tabs.connect` ports between content scripts, the background and the
+  extension's pages, closed with `onDisconnect` when a page goes, its tab
+  closes, the background stops or a panel closes; `runtime.sendMessage`
+  to and from the popup and options pages; declarativeNetRequest static
+  rulesets, dynamic and session rules as one WebKit content rule list per
+  extension (block, allow, allowAllRequests for whole sites,
+  upgradeScheme; redirect and modifyHeaders compile in WebKit but are not
+  applied there, so they are skipped and logged); popup and options pages
+  in a panel from Settings > Extensions, driven with the pointer.
+  Simulator (tvOS 27.2): the WB Extras test extension's ports, block,
+  allow-over-block, dynamic and persisted rules, options page (Save, then
+  read back by the content script) and popup (`tabs.query`) all worked;
+  Dark Reader 4.9.135 still darkens `/article`, and its popup, which hung
+  before a fix to the shim (BUGS.md), now opens and switched the page to
+  Light. Not checked on the Apple TV.
+- Full-Screen Player (owner, 2026-11-08, branch `feat/site-fullscreen`, `59d731e`):
+  Settings > Browsing, This Site > Page and THIS SITE's Site's Player
+  button choose what a site's own `requestFullscreen` opens: Native Player
+  (the default) or Site's Player, which leaves the page full screen with the
+  site's controls, so a player that goes full screen on a double click no
+  longer opens the native player. A video's `webkitEnterFullscreen`, Play
+  Video and a held Play/Pause still open it (`FullScreenPlayer`;
+  [`engine.md`](engine.md#video)). Found on the way and fixed: after a page
+  had been full screen, the menu opened with nothing focused and Menu left
+  the app (`98415a8`; [`BUGS.md`](BUGS.md)). Simulator only; not checked on the Apple
+  TV.
 
 ## Known limits
 
@@ -842,10 +912,10 @@ Apple TV and pushed before the next starts. Open bugs in
    `.zip`; `chrome.runtime`, `storage`, `i18n`, a little of `tabs`,
    `alarms`; a hidden background page), proved with Dark Reader 4.9.135;
    Hide an Element in This Site. Known limits: no `@resource`, menu
-   commands or `GM_openInTab`; no `runtime.connect` ports,
-   `tabs.executeScript`, `webRequest`, `declarativeNetRequest`, popups or
-   options pages; background pages stop after five idle minutes; CRX
-   signatures are not checked; Dark Reader runs with its default settings.
+   commands or `GM_openInTab`; no `tabs.executeScript` or `webRequest`;
+   declarativeNetRequest without redirect and header rules (3d);
+   background pages stop after five idle minutes; CRX signatures are not
+   checked.
    Running in full screen (entering and leaving it) was not built.
 3a. **Merged (2026-11-07).** Userscripts round 2 (the gaps above plus a
    30-script Greasy Fork compatibility table, measured in the simulator;
@@ -928,7 +998,8 @@ Apple TV and pushed before the next starts. Open bugs in
    - install.sh refuses to restart the app while the owner is using the TV
      (last input within ten minutes), unless forced.
    - Extension extras: `runtime.connect` ports, declarativeNetRequest (to
-     `WKContentRuleList`), popup and options pages.
+     `WKContentRuleList`), popup and options pages. *Built (branch
+     `feat/extension-extras`, 2026-11-08); see Done.*
    - The 30-script userscript compatibility table measured on the Apple TV
      ([`userscript-compat.md`](userscript-compat.md) has the simulator run).
 4. **Siri.** App Intents so Siri opens the app with a search or an
@@ -961,6 +1032,40 @@ Apple TV and pushed before the next starts. Open bugs in
 8. **Comparison.** An agent compares the app with every other
     implementation in [`SOURCES.md`](SOURCES.md) (strengths, gaps, new
     repositories and commits), and the owner picks the next round from it.
+9. **The phone remote in React** (owner, 2026-11-08). First a clickable
+   mockup with three directions (`docs/design/`), tried on the owner's
+   iPhone; then the panel rebuilt in React 19 and TypeScript, bundled by
+   `bun build` into one JS and one CSS file and delivered by the loader.
+   React Aria Components for behaviour and accessibility (sheets, dialogs,
+   menus, text fields), Lucide icons, the glass look in plain CSS
+   (`backdrop-filter: blur() saturate()`; SVG displacement through
+   `backdrop-filter: url()` draws nothing in Safari), and a small store
+   around the TV connection read with `useSyncExternalStore`. No Next.js,
+   Vite, Tailwind or styled kit. Fixes the banner under the status bar
+   (BUGS.md) on the way.
+10. **"Open on TV" Shortcut.** A shared Shortcut that sends the page open
+    on the iPhone to the TV's browser through the phone remote's secure
+    channel.
+11. **Answer Age Prompts** (owner said yes, 2026-11-08; waits for the
+    Fanboy test below). Research the same day: no maintained tool clicks
+    age prompts; Fanboy's age-gate list (in Fanboy's Annoyances, catalog
+    `adguard-122`) sets a site's "already confirmed" cookie or hides the
+    prompt, site by site. First turn Fanboy's Annoyances on and try a gated
+    site; if that is not enough, build an opt-in per-site switch in THIS
+    SITE: a full-screen layer with an age number and an age word (several
+    languages, Turkish included), exactly one "yes" button and no "no"
+    word, never a link to another host, at most one click per prompt, plus
+    a remembered button per site. Never acts on a prompt asking for ID, a
+    selfie, the camera, a card or an age-assurance service; birth-date
+    forms only behind a separate switch, off by default. Tests on local
+    `/age-gate` pages, including "I am NOT 18" traps.
+12. **Userscripts on the TV.** Run the 30 popular userscripts of the
+    compatibility list ([`userscript-compat.md`](userscript-compat.md)) on
+    the Apple TV, not only in the simulator.
+
+Need an explicit App ID (the app signs with a wildcard profile): Top Shelf
+and iCloud sync (Later, below), and saved passwords from iCloud Keychain on
+sign-in pages (device checklist 18: Associated Domains).
 
 Postponed by the owner (2026-11-07), to come back to after the steps above:
 
@@ -1023,6 +1128,10 @@ arguments without uBO's comma and backslash rules. The report needs a
 rule from a public list as the example (not the site's), the six cases of
 `ScriptletArgumentTests` and the 149-of-776 count. Once upstream fixes
 them, drop our patch and update the vendored copy.
+Drafted 2026-11-08, not posted: the issue text and a patch with tests are
+in [`research/2026-11-08-adguard-scriptlet-issue-draft.md`](research/2026-11-08-adguard-scriptlet-issue-draft.md)
+and the `.diff` next to it. The owner opens it later (their decision, same
+day); recheck upstream `master` first, the draft was made against `1cfdcaf`.
 
 **Phone remote without trusting the home network** (owner, 2026-11-08;
 the risk is in [`remote.md`](remote.md), "Accepted for a home LAN"). The
