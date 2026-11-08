@@ -96,7 +96,7 @@ import Testing
         #expect(LoaderProtocol.closing(4401)["code"] as? Int == 4401)
     }
 
-    @Test("The loader's source reads what the TV writes: path, version, fragment fields, messages, 4401, 4429")
+    @Test("The loader's source reads what the TV writes: path, version, fragment fields, messages, 4401, 4410, 4429")
     func loaderSpeaksTheProtocol() throws {
         let source = try Self.read("Loader/src/loader.ts")
         #expect(source.contains("const PATH = '\(LoaderProtocol.path)';"))
@@ -111,6 +111,10 @@ import Testing
         #expect(source.contains("m.secret"))
         #expect(
             source.contains("=== \(RemoteServer.closeForgotten)") && source.contains("=== \(RemoteServer.closeFull)"))
+        // A used code and an expired one each get their own message.
+        #expect(
+            source.contains("=== \(RemoteServer.closeUsed)") && source.contains("'used'")
+                && source.contains("'expired'"))
         #expect(
             source.contains("`tvremote.v${VERSION}`")
                 && RemotePairing.protocolName == "tvremote.v\(PairingLink.version)")

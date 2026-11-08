@@ -414,8 +414,9 @@ the phone remote is on ([`remote.md`](remote.md#the-accessibility-runtime));
 it reads only the app's own views and sends nothing anywhere but to a
 connected phone.
 
-What stays on the TV: the code's secret and each paired phone's own
-credential, in the Keychain on this device only, and the list Settings >
+What stays on the TV: each paired phone's own credential, in the
+Keychain on this device only (the code's secret is one-time and only in
+memory: [`remote.md`](remote.md#the-one-time-code)), and the list Settings >
 Phone Remote shows, in `UserDefaults`: for each phone a short name the
 phone sends, made from its user agent ("iPhone · Safari": the kind of
 device and browser, no model, version or owner), when it was paired and

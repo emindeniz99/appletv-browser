@@ -134,6 +134,9 @@ check('a wrong token gets a socket that closes at once with 4401, so a removed p
   check('enrolling gives the phone a credential of its own', credential?.length === 32
     && b64url(credential) !== b64url(code) && b64url(credential) !== b64url(secret));
   enrolling.close();
+  const reused = await closeCode(tvHost, port, pairingKeys(code).token);
+  check('the code is one-time: once a phone paired with it, it is refused as used (4410)', reused === 4410,
+    `closed with ${reused}`);
   if (credential) {
     const own = new Channel({ host: tvHost, port, ...pairingKeys(credential) });
     await own.open();

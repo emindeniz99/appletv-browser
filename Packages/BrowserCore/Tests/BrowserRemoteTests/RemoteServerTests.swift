@@ -205,8 +205,15 @@ private final class Received: Sendable {
 
     private func enrolledIDs(_ received: Received) -> [String] {
         received.events.withLock { events in
-            events.compactMap { if case .enrolled(let id, _, _, _) = $0 { id } else { nil } }
+            events.compactMap { if case .enrolled(let id, _, _, _, _) = $0 { id } else { nil } }
         }
+    }
+
+    /// The code the TV shows now: the one the last enrolment made, else the first.
+    private func latestCode(_ received: Received) -> RemotePairing {
+        received.events.withLock { events in
+            events.compactMap { if case .enrolled(_, _, _, _, let code) = $0 { code } else { nil } }.last
+        } ?? code
     }
 
     /// Waits until an event satisfies `predicate`, or 3 s.
@@ -435,9 +442,11 @@ private final class Received: Sendable {
         #expect(received.commands.withLock { $0 }.isEmpty, "a command before enrolment reached the app")
         #expect(received.events.withLock { $0 }.contains(.refused("message before enrolment")))
         let id = try #require(enrolledIDs(received).first)
+        let next = latestCode(received)
+        #expect(next != code, "the enrolment made a new code")
         #expect(
             received.events.withLock { $0 }.contains(
-                .enrolled(id: id, credential: credential, name: "iPhone · Safari", transport: .home)))
+                .enrolled(id: id, credential: credential, name: "iPhone · Safari", transport: .home, newCode: next)))
         #expect(await waitForEvent(received) { $0 == .phonesChanged([id]) })
 
         // The same socket goes on as the phone: it gets the panel now.
@@ -453,14 +462,61 @@ private final class Received: Sendable {
         #expect(await waitForEvent(received) { $0 == .phoneSeen(id: id, transport: .home) })
     }
 
+    @Test(
+        "The code is one-time: the enrolment that uses it makes a new one, and the old one is refused as used (4410)"
+    )
+    func oneTimeCode() async throws {
+        let (server, port, received) = try await start()
+        defer { server.stop() }
+        // A second phone holding the same code has a session open before the first one enrols.
+        let (waiting, _, waitingHello) = try await connect(port: port, with: code)
+        #expect(waitingHello["enrol"] as? Bool == true)
+        _ = try await enrol(port: port, name: "First")
+        let close = try #require(await waiting.nextFrame())
+        #expect(close.opcode == 8 && close.payload == [0x11, 0x3A], "4410 to the session with the used code")
+        let next = latestCode(received)
+        #expect(next != code)
+        // A photo of the old code: refused as used, and that counts as a failed pairing.
+        try await expectClosed(port: port, token: code.token, code: 4410, "the used code")
+        #expect(received.events.withLock { $0 }.contains(.refused("WebSocket with a used code")))
+        // The new code pairs the second phone, and is then used up in turn.
+        _ = try await enrol(port: port, name: "Second", code: next)
+        #expect(latestCode(received) != next && enrolledIDs(received).count == 2)
+        try await expectClosed(port: port, token: next.token, code: 4410, "the second code")
+    }
+
+    @Test("An unused code that expires is replaced: it then opens nothing, and phones stay paired")
+    func expiredCode() async throws {
+        let (server, port, _) = try await start()
+        defer { server.stop() }
+        let (enrolling, _, _) = try await connect(port: port, with: code)
+        let fresh = RemotePairing.generate()
+        server.replaceCode(with: fresh)
+        let close = try #require(await enrolling.nextFrame())
+        #expect(close.opcode == 8 && close.payload == [0x11, 0x31], "4401: the code was replaced, not used")
+        try await expectClosed(port: port, token: code.token, code: 4401, "the expired code")
+        _ = try await pair(port: port)
+        _ = try await enrol(port: port, code: fresh)
+    }
+
+    /// Enrols with the code the TV shows now; also returns that code, which keys the socket.
+    private func enrolWithLatest(port: UInt16, _ received: Received, name: String) async throws
+        -> (credential: RemotePairing, client: RawClient, code: RemotePairing)
+    {
+        let used = latestCode(received)
+        let (credential, client, _) = try await enrol(port: port, name: name, code: used)
+        return (credential, client, used)
+    }
+
     @Test("Removing one phone closes it with 4401 and revokes its credential and the old code; the other stays")
     func removeOne() async throws {
         let (server, port, received) = try await start()
         defer { server.stop() }
-        let (first, firstSocket, _) = try await enrol(port: port, name: "First")
-        let (second, secondSocket, _) = try await enrol(port: port, name: "Second")
+        let (first, firstSocket, _) = try await enrolWithLatest(port: port, received, name: "First")
+        let (second, secondSocket, secondCode) = try await enrolWithLatest(port: port, received, name: "Second")
         let ids = enrolledIDs(received)
         try #require(ids.count == 2)
+        let shown = latestCode(received)
         let newCode = RemotePairing.generate()
         server.removePhone(ids[0], newCode: newCode)
         let close = try #require(await firstSocket.nextFrame())
@@ -468,9 +524,10 @@ private final class Received: Sendable {
         #expect(await waitForEvent(received) { $0 == .phonesChanged([ids[1]]) })
         server.broadcast(["t": "state"])
         let state = try #require(await secondSocket.nextFrame())
-        #expect(state.opcode == 2 && open(state.payload, key: code.key)?["t"] as? String == "state")
+        #expect(state.opcode == 2 && open(state.payload, key: secondCode.key)?["t"] as? String == "state")
         try await expectClosed(port: port, token: first.token, code: 4401, "the removed phone's credential")
-        try await expectClosed(port: port, token: code.token, code: 4401, "the code it may have kept")
+        try await expectClosed(port: port, token: shown.token, code: 4401, "the code on screen, which it may have seen")
+        try await expectClosed(port: port, token: code.token, code: 4410, "the code it used")
         _ = try await pair(port: port, with: second)
         _ = try await pair(port: port, with: pairing)
         // The new code enrols.
@@ -483,6 +540,7 @@ private final class Received: Sendable {
         defer { server.stop() }
         let (enrolled, socket, _) = try await enrol(port: port)
         let (testPhone, _) = try await pair(port: port)
+        let shown = latestCode(received)
         let newCode = RemotePairing.generate()
         server.forgetAll(newCode: newCode, keeping: [])
         for client in [socket, testPhone] {
@@ -490,9 +548,10 @@ private final class Received: Sendable {
             #expect(close.opcode == 8 && close.payload == [0x11, 0x31])
         }
         #expect(await waitForEvent(received) { $0 == .phonesChanged([]) })
-        for (token, what) in [(enrolled.token, "an enrolled phone"), (pairing.token, "p"), (code.token, "old code")] {
+        for (token, what) in [(enrolled.token, "an enrolled phone"), (pairing.token, "p"), (shown.token, "old code")] {
             try await expectClosed(port: port, token: token, code: 4401, "\(what)")
         }
+        try await expectClosed(port: port, token: code.token, code: 4410, "a used code stays used")
         _ = try await enrol(port: port, code: newCode)
     }
 

@@ -430,6 +430,29 @@ the TV was off for every step.
     removal of a phone that uses the secure transport end to end (the
     package tests cover the WebSocket; the secure session shares the
     revoke path).
+- One-time pairing code (branch `feat/remote-one-time-code`, owner's
+  request of 2026-11-08: "the pairing code should always change";
+  [`remote.md`](remote.md#the-one-time-code), `a52b4c7`):
+  - A phone's enrolment uses the code up: the TV makes a new one and the
+    Phone Remote screen shows it at once. A second phone with the old code
+    (a photo of the QR code) gets 4410 and reads "This code was already
+    used. Scan the code on the TV again."; the last 8 used codes are
+    remembered in memory to tell them apart. Remove and Forget All Phones
+    still replace the code.
+  - Lifetime: the code lives in memory only (new at every launch; the old
+    Keychain item is deleted) and is replaced two minutes after the Phone
+    Remote screen closes. It does not change while on screen.
+  - A refused secure session (4401, 4410, 4429) now also closes its QUIC
+    connection two seconds later, so it does not hold one of the four
+    places for the 60 s idle timeout.
+  - 119 BrowserRemote tests (842 in the package); the paired-phones UI
+    test now reads each code off the Phone Remote screen (a screenshot and
+    a QR detector), so the second phone needs the new code and the old one
+    is refused; `scripts/remote/e2e.mts` 61/61 and `e2e-secure.mts` 20/20
+    in the simulator (it reads the new code off a simulator screenshot
+    with `scripts/remote/qr-read.swift`). Not checked on the Apple TV; the
+    two-minute expiry is tested through the server's replacement, not by
+    waiting in the app.
 
 - Polish (2026-11-07; details in [`engine.md`](engine.md#cookie-banners),
   privacy in [`privacy.md`](privacy.md)):
@@ -654,6 +677,19 @@ the TV was off for every step.
   - Tab History: each tab's history as a tree with times, from LIBRARY or
     a held Select on the menu's Back or Forward
     ([`engine.md`](engine.md#tab-history)).
+- No gap in blocking while block lists compile (2026-11-08, owner: keep the
+  old lists until the new ones are ready; [`BUGS.md`](BUGS.md), details in
+  [`engine.md`](engine.md#compiling-once)): a launch attaches each group's
+  last compiled list from the store before compiling its new JSON, a
+  relaunch in the middle finds them again, the smallest groups compile
+  first when there is nothing to keep, the update runs in a background
+  task, and the log's compile times leave out suspended time and give the
+  peak footprint. Simulator: old lists attached within a second (nothing
+  for 7 s before); first install blocks after 2 s (10 s before). The 482 s
+  "ads" compile on the TV was the app suspended in the background. WebKit
+  compiles one list at a time per process, so compiling in parallel or in
+  chunks gains nothing (Mac: 14.6 s for all six at once, 16.1 s one by
+  one).
 
 ## Known limits
 
@@ -694,9 +730,12 @@ These are choices or platform limits, not planned work:
 - With a single site's cookies backed up, signing out of that site and
   then losing the app within 5 s looks like a purge, and the next launch
   signs back in.
-- After an install or a purge of Caches, the block lists compile for about
-  28 s (six groups) and pages load unblocked meanwhile; the advanced rules
-  follow 5 s later. A page loaded before they are ready gets none.
+- After a purge of Caches or a first install, the block lists compile for
+  about 28 s (six groups); the smallest groups come first, so a page loaded
+  in the first second or two is unblocked and later ones are blocked by
+  what has compiled so far. The advanced rules follow 5 s after the last
+  group; a page loaded before they are ready gets none. After an update the
+  previous lists block meanwhile.
 - Sites' localStorage and IndexedDB live in Caches on the TV, the only place
   WebKit writes them there, so a purge takes them.
 - HTML filtering and raw JavaScript rules are not applied, and subframes

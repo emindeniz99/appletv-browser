@@ -43,6 +43,9 @@ public final class RemoteServer: @unchecked Sendable {
     public static let closeForgotten: UInt16 = 4401
     /// The close code for an enrolment refused because `RemoteKeys.maxPhones` are paired.
     public static let closeFull: UInt16 = 4429
+    /// The close code for a code a phone already enrolled with: the loader says to scan the TV's
+    /// new code.
+    public static let closeUsed: UInt16 = 4410
 
     public enum Event: Sendable, Equatable {
         /// Listening on this port, or nil when no port could be opened.
@@ -51,7 +54,9 @@ public final class RemoteServer: @unchecked Sendable {
         case phonesChanged(Set<String>)
         /// A phone enrolled with the code's secret and got `credential`; the app keeps it, with
         /// the name the phone sent (`RemoteKeys.name`), so the phone stays paired.
-        case enrolled(id: String, credential: RemotePairing, name: String, transport: RemoteTransport)
+        /// The code it used is replaced by `newCode`, which the app shows from now on.
+        case enrolled(
+            id: String, credential: RemotePairing, name: String, transport: RemoteTransport, newCode: RemotePairing)
         /// A phone opened or closed a session over `transport`.
         case phoneSeen(id: String, transport: RemoteTransport)
         /// A `.local` name that resolves to this device, found after the start; a phone reaches the
@@ -308,7 +313,17 @@ public final class RemoteServer: @unchecked Sendable {
     /// and every other session closes with `closeForgotten`.
     public func forgetAll(newCode: RemotePairing, keeping: Set<String> = []) {
         queue.async { [self] in
-            keys = RemoteKeys(code: newCode, phones: keys.phones.filter { keeping.contains($0.key) })
+            keys = RemoteKeys(
+                code: newCode, phones: keys.phones.filter { keeping.contains($0.key) }, usedCodes: keys.usedCodes)
+            revokeLost()
+        }
+    }
+
+    /// A new code that no phone has seen (the one on screen expired); phones stay paired, and an
+    /// enrolment still open with the old code closes with `closeForgotten`.
+    public func replaceCode(with newCode: RemotePairing) {
+        queue.async { [self] in
+            keys.replaceCode(with: newCode)
             revokeLost()
         }
     }
@@ -319,7 +334,7 @@ public final class RemoteServer: @unchecked Sendable {
         func lost(_ holder: RemoteKeys.Holder?) -> Bool {
             switch holder {
             case nil: false
-            case .code: true
+            case .code, .usedCode: true
             case .phone(let id): keys.phones[id] == nil
             }
         }
@@ -522,13 +537,10 @@ public final class RemoteServer: @unchecked Sendable {
             refuse(client, status, "\(status) for \(request.method) \(request.path)")
         case .forgotten(let key):
             // A removed phone's loader learns it at once and forgets its credential.
-            _ = failures.allow(client.address, at: time)
-            onEvent(.refused("WebSocket with an unknown token"))
-            client.connection.send(
-                content: Data(WebSocket.handshakeResponse(key: key, protocolName: RemotePairing.protocolName)),
-                completion: .contentProcessed { _ in })
-            client.channel = RemoteChannel(key: RemoteChannel.randomBytes(32))
-            close(client, code: Self.closeForgotten)
+            closeAtOnce(client, key: key, code: Self.closeForgotten, "WebSocket with an unknown token", at: time)
+        case .used(let key):
+            // A photo of a code that already paired a phone: the loader says to scan the new one.
+            closeAtOnce(client, key: key, code: Self.closeUsed, "WebSocket with a used code", at: time)
         case .upgrade(let key, let holder):
             guard webSocketCount < Self.maxSockets, let pairing = keys.pairing(for: holder) else {
                 return refuse(client, 503, "too many phones")
@@ -549,6 +561,17 @@ public final class RemoteServer: @unchecked Sendable {
             opened(client)
             readFrames(client)
         }
+    }
+
+    /// Opens the WebSocket and closes it at once with `code`, before any message; a failed pairing.
+    private func closeAtOnce(_ client: Client, key: String, code: UInt16, _ reason: String, at time: Double) {
+        _ = failures.allow(client.address, at: time)
+        onEvent(.refused(reason))
+        client.connection.send(
+            content: Data(WebSocket.handshakeResponse(key: key, protocolName: RemotePairing.protocolName)),
+            completion: .contentProcessed { _ in })
+        client.channel = RemoteChannel(key: RemoteChannel.randomBytes(32))
+        close(client, code: code)
     }
 
     /// A session was opened with a phone's credential: it is seen now.
@@ -616,7 +639,7 @@ public final class RemoteServer: @unchecked Sendable {
     private func receive(_ object: [String: Any], from link: PhoneLink) {
         let kind = object["t"] as? String
         switch link.holder {
-        case nil:
+        case nil, .usedCode:
             return
         case .code:
             switch kind {
@@ -636,16 +659,21 @@ public final class RemoteServer: @unchecked Sendable {
         }
     }
 
-    /// Gives the session's phone a credential of its own, and goes on as that phone. Past
-    /// `RemoteKeys.maxPhones` the session ends with `closeFull`.
+    /// Gives the session's phone a credential of its own, and goes on as that phone. The code is
+    /// used up: the TV makes a new one, and every other session still holding the old one ends
+    /// with `closeUsed`. Past `RemoteKeys.maxPhones` the session ends with `closeFull`.
     private func enrol(_ link: PhoneLink, name: String) {
-        guard let (id, credential) = keys.enrol() else {
+        guard let (id, credential, newCode) = keys.enrol() else {
             onEvent(.refused("enrolment with every place taken"))
             return close(link, code: Self.closeFull)
         }
         link.holder = .phone(id)
         reply(LoaderProtocol.enrolled(credential), to: link)
-        onEvent(.enrolled(id: id, credential: credential, name: name, transport: link.transport))
+        for client in clients.values where client.channel != nil && client.holder == .code {
+            close(client, code: Self.closeUsed)
+        }
+        for client in secureClients.values where client.holder == .code { close(client, code: Self.closeUsed) }
+        onEvent(.enrolled(id: id, credential: credential, name: name, transport: link.transport, newCode: newCode))
         onEvent(.phonesChanged(connectedPhones))
     }
 
@@ -866,6 +894,11 @@ public final class RemoteServer: @unchecked Sendable {
             onEvent(.refused("secure session with a wrong token"))
             return close(client, code: Self.closeForgotten)
         }
+        guard holder != .usedCode else {
+            _ = failures.allow(client.address, at: time)
+            onEvent(.refused("secure session with a used code"))
+            return close(client, code: Self.closeUsed)
+        }
         client.holder = holder
         client.lastMessage = time
         send(LoaderProtocol.hello(certificates: identity?.certificates ?? [], enrol: holder == .code), to: client)
@@ -877,18 +910,21 @@ public final class RemoteServer: @unchecked Sendable {
         client.stream?.send(StreamMessages.encode(message))
     }
 
-    /// Ends a secure session with `code` (WT_CLOSE_SESSION). For 4401 the loader is first told on
-    /// the stream that its pairing is gone, and the session ends half a second later: WebKit drops
-    /// a stream's unread bytes when its session closes.
+    /// Ends a secure session with `code` (WT_CLOSE_SESSION). For 4401, 4410 and 4429 the loader is
+    /// first told on the stream why, and the session ends half a second later: WebKit drops a
+    /// stream's unread bytes when its session closes. The QUIC connection of such a refused session
+    /// is closed a little after that, so it does not hold one of the four places until the browser
+    /// or the 60 s idle timeout lets it go (a photo of a used code once filled them in a test).
     private func close(_ client: SecureClient, code: UInt16) {
         guard !client.isClosing else { return }
         let connection = client.connection
         let sessionID = client.sessionID
-        if code == Self.closeForgotten || code == Self.closeFull, let stream = client.stream {
+        if [Self.closeForgotten, Self.closeFull, Self.closeUsed].contains(code), let stream = client.stream {
             stream.send(StreamMessages.encode(LoaderProtocol.closing(Int(code))), fin: true)
             queue.asyncAfter(deadline: .now() + 0.5) {
                 connection.h3.closeSession(sessionID, code: UInt32(code), reason: "")
             }
+            queue.asyncAfter(deadline: .now() + 2) { connection.close() }
         } else {
             connection.h3.closeSession(sessionID, code: UInt32(code), reason: "")
         }

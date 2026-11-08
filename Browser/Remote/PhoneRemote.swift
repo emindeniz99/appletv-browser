@@ -5,11 +5,12 @@
 //  The phone remote (docs/remote.md): runs BrowserRemote's server while Settings > Phone Remote is
 //  on and the app is in front, turns the phone's commands into the same pointer, click and scroll
 //  calls the Siri Remote makes, and tells the phone what it may know (RemoteState: never a private
-//  tab, never a field's value). The code's secret and each paired phone's credential live in the
-//  Keychain (`RemoteKeys`); the list Settings shows (name, paired, last seen, transport) in
-//  UserDefaults (`PairedPhoneList`). Removing a phone revokes only it; Forget All Phones revokes
-//  them all. Both make a new code. The Page tab is `PhonePage`; the list of a screen's controls,
-//  and the remote's buttons on those screens, are `PhoneScreen`.
+//  tab, never a field's value). Each paired phone's credential lives in the Keychain
+//  (`RemoteKeys`), the list Settings shows (name, paired, last seen, transport) in UserDefaults
+//  (`PairedPhoneList`). The code is one-time and lives in memory only: a phone's enrolment
+//  replaces it, and so do Remove, Forget All Phones, a new launch, and two minutes after the
+//  Phone Remote screen closes. The Page tab is `PhonePage`; the list of a screen's controls, and
+//  the remote's buttons on those screens, are `PhoneScreen`.
 //
 //  The server has two transports for the same loader and panel: the TV's own HTTP page and
 //  WebSocket, and WebTransport pinned to the TV's certificate (`RemoteCertificates`) for the public
@@ -79,8 +80,15 @@ final class PhoneRemote {
     @ObservationIgnored private let settings = BrowserSettings.shared
     @ObservationIgnored private weak var browser: BrowserViewController?
     @ObservationIgnored private var server: RemoteServer?
-    /// The code's secret: it only enrols a phone.
+    /// The code's secret: it enrols one phone, then the TV makes a new one. Never stored.
     @ObservationIgnored private var code: RemotePairing
+    /// Codes phones enrolled with during this run, so one scanned again is refused as used.
+    @ObservationIgnored private var usedCodes: [RemotePairing] = []
+    /// Replaces an unused code once the Phone Remote screen has been closed for a while.
+    @ObservationIgnored private var codeExpiry: Task<Void, Never>?
+    /// How long a code stays valid after the Phone Remote screen closes: long enough for a phone
+    /// that scanned it just before.
+    static let unusedCodeGrace: Duration = .seconds(120)
     /// Each paired phone's credential, by id; the test phone's too in a test launch.
     @ObservationIgnored private var credentials: [String: RemotePairing]
     /// A test launch's phone (`-WBPhoneRemoteSecret`): not stored, not listed.
@@ -114,7 +122,8 @@ final class PhoneRemote {
                 ?? RemotePairing.generate()
             credentials = [Self.testPhone: testPairing]
         } else {
-            code = PairingKeychain.load() ?? PairingKeychain.makeNew()
+            code = RemotePairing.generate()
+            PairingKeychain.deleteStoredCode()
             credentials = PairingKeychain.loadPhones()
             phoneList = PairedPhoneList.decoded(UserDefaults.standard.data(forKey: Self.listKey))
                 .matching(Set(credentials.keys), now: Date())
@@ -175,7 +184,7 @@ final class PhoneRemote {
     func removePhone(_ id: String) {
         credentials[id] = nil
         phoneList.remove(id)
-        code = newCode()
+        code = RemotePairing.generate()
         saveCredentials()
         server?.removePhone(id, newCode: code)
         refreshAddress(port: currentPort)
@@ -186,16 +195,32 @@ final class PhoneRemote {
     func forgetAllPhones() {
         credentials = testPairing.map { [Self.testPhone: $0] } ?? [:]
         phoneList = PairedPhoneList()
-        code = newCode()
+        code = RemotePairing.generate()
         saveCredentials()
         server?.forgetAll(newCode: code, keeping: testPairing == nil ? [] : [Self.testPhone])
         refreshAddress(port: currentPort)
         Diagnostics.log(.remote, "Paired phones forgotten")
     }
 
-    /// A new code, stored unless this is a test launch.
-    private func newCode() -> RemotePairing {
-        testPairing == nil ? PairingKeychain.makeNew() : RemotePairing.generate()
+    /// The Phone Remote screen shows the code: it stays valid while it is on screen.
+    func codeShown() {
+        codeExpiry?.cancel()
+        codeExpiry = nil
+    }
+
+    /// The Phone Remote screen closed: an unused code is replaced after `unusedCodeGrace`, so a
+    /// photo of it is of no use later.
+    func codeHidden() {
+        codeExpiry?.cancel()
+        codeExpiry = Task { [weak self] in
+            try? await Task.sleep(for: Self.unusedCodeGrace)
+            guard !Task.isCancelled, let self else { return }
+            self.codeExpiry = nil
+            self.code = RemotePairing.generate()
+            self.server?.replaceCode(with: self.code)
+            self.refreshAddress(port: self.currentPort)
+            Diagnostics.log(.remote, "Unused code replaced")
+        }
     }
 
     /// The credentials and the list, written unless this is a test launch.
@@ -264,7 +289,8 @@ final class PhoneRemote {
             }
         }
         let server = RemoteServer(
-            keys: RemoteKeys(code: code, phones: credentials), agentPhone: agentAccess ? Self.testPhone : nil,
+            keys: RemoteKeys(code: code, phones: credentials, usedCodes: usedCodes),
+            agentPhone: agentAccess ? Self.testPhone : nil,
             secure: secure,
             onCommand: { command, client in
                 MainActor.assumeIsolated { PhoneRemote.shared.perform(command, from: client) }
@@ -328,7 +354,11 @@ final class PhoneRemote {
             certificates = hashes
             secureFailed = port == nil
             refreshAddress(port: currentPort)
-        case .enrolled(let id, let credential, let name, let transport):
+        case .enrolled(let id, let credential, let name, let transport, let newCode):
+            // The code is used up: the screen shows the new one at once.
+            usedCodes = Array((usedCodes + [code]).suffix(RemoteKeys.maxUsedCodes))
+            code = newCode
+            refreshAddress(port: currentPort)
             credentials[id] = credential
             phoneList.add(PairedPhone(id: id, name: name, paired: Date(), transport: .init(transport)))
             saveCredentials()
@@ -681,9 +711,9 @@ extension PairedPhone.Transport {
     }
 }
 
-/// The code's secret and the paired phones' credentials in the Keychain, so a phone stays paired
-/// across launches: two items, "pairing" (the code's 32 bytes) and "phones" (a JSON object of
-/// base64url credentials by phone id). Both "after first unlock, this device only".
+/// The paired phones' credentials in the Keychain, so a phone stays paired across launches: the
+/// item "phones", a JSON object of base64url credentials by phone id, "after first unlock, this
+/// device only". The code is never stored; builds before the one-time code kept it in "pairing".
 private enum PairingKeychain {
     private static let service = "local.appletvbrowser.phone-remote"
 
@@ -710,15 +740,13 @@ private enum PairingKeychain {
         if status != errSecSuccess { Diagnostics.log(.remote, "Could not store the \(account) item (\(status))") }
     }
 
-    static func load() -> RemotePairing? {
-        read("pairing").flatMap { RemotePairing(secret: Array($0)) }
-    }
-
-    /// A new code's secret, stored in place of the old one.
-    static func makeNew() -> RemotePairing {
-        let pairing = RemotePairing.generate()
-        write(Data(pairing.secret), "pairing")
-        return pairing
+    /// Removes the code an earlier build kept, which would still be a secret on the device.
+    static func deleteStoredCode() {
+        let match: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+            kSecAttrAccount as String: "pairing",
+        ]
+        SecItemDelete(match as CFDictionary)
     }
 
     static func loadPhones() -> [String: RemotePairing] {

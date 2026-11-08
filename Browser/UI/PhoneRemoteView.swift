@@ -5,7 +5,8 @@
 //  Phone Remote in the menu: turns the remote on or off and, while it runs, shows the QR code
 //  that pairs a phone, and This Network, which picks the page the code opens (docs/remote.md).
 //  The code holds the pairing secret, so only the address without it is written out under the
-//  code.
+//  code. The code is one-time: when a phone pairs with it, the TV makes a new one and this screen
+//  shows it at once (`PhoneRemote.pairingURL` changes).
 //
 
 import BrowserCore
@@ -49,6 +50,7 @@ struct PhoneRemoteView: View {
                         }
                         HStack(spacing: 30) {
                             Button("Done", action: dismiss)
+                                .accessibilityIdentifier("phoneRemote.done")
                             Button("Turn Off") { remote.setOn(false) }
                             Button("Forget All Phones", role: .destructive) { remote.forgetAllPhones() }
                         }
@@ -74,6 +76,9 @@ struct PhoneRemoteView: View {
             .padding(.top, 20)
             Spacer()
         }
+        // The code is one-time and valid while it is on screen, then two minutes more.
+        .onAppear { remote.codeShown() }
+        .onDisappear { remote.codeHidden() }
     }
 
     /// This Network: two choices, each with its one line about it.

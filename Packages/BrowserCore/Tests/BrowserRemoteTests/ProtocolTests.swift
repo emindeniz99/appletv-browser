@@ -234,6 +234,11 @@ import Testing
         #expect(gate.decide(upgrade(protocols: offer(code.token))) == .upgrade(key: key, holder: .code))
         // A removed phone's token: a socket that closes with 4401, so its loader forgets it.
         #expect(gate.decide(upgrade(protocols: offer("AAAAAAAAAAAAAAAAAAAAAAAA"))) == .forgotten(key: key))
+        // A code a phone already enrolled with: a socket that closes with 4410.
+        var used = RemoteKeys(code: code)
+        _ = used.enrol()
+        let usedGate = RemoteGate(allowedHosts: gate.allowedHosts, keys: used)
+        #expect(usedGate.decide(upgrade(protocols: offer(code.token))) == .used(key: key))
         #expect(gate.decide(upgrade(protocols: nil)) == .refuse(status: 401, authFailure: true))
         #expect(gate.decide(upgrade(protocols: RemotePairing.protocolName)) == .refuse(status: 401, authFailure: true))
         // A v1 loader: a protocol this TV no longer speaks.

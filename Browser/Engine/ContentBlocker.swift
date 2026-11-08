@@ -5,8 +5,9 @@
 //  Ad and tracker blocking with WebKit content rule lists. The block lists come in a few
 //  compiled lists ("groups", see BlocklistGrouping in BrowserCore), each named after its group
 //  and a digest of its JSON. A launch looks each name up in the store and compiles only on a
-//  miss, so an unchanged list costs nothing; a changed one compiles under its new name, live
-//  web views take it, and only then does the old name leave the store. Every web view attaches
+//  miss, so an unchanged list costs nothing; a changed one compiles under its new name while the
+//  list the last run used stays attached (it is still in the store), live web views take the new
+//  one, and only then does the old name leave the store. Every web view attaches
 //  every compiled group while "Block Ads & Trackers" is on, normal and private alike, except on a
 //  site the user turned blocking off for (in a private tab, for private tabs only and until the
 //  last one closes). Blocked loads never leave the TV.
@@ -17,6 +18,7 @@
 
 import BrowserCore
 import Foundation
+import UIKit
 
 extension Notification.Name {
     /// Posted when a compiled list arrives or goes, the setting changes, or a site's blocking
@@ -33,10 +35,12 @@ private struct MainThreadValue<Value>: @unchecked Sendable {
 
 enum ContentBlocker {
 
-    /// A group as compiled in this run.
+    /// A group's list attached in this run.
     struct CompiledGroup {
         var group: BlocklistGroup
-        var source: GroupSource
+        var identifier: String
+        /// Nil for the list a previous run compiled, kept attached until the group's new list is in.
+        var source: GroupSource?
         var list: WebKitContentRuleList
         /// Seconds the compile took in this run; nil when the store already had it.
         var compileSeconds: Double?
@@ -69,8 +73,8 @@ enum ContentBlocker {
     /// The compiled groups in the order web views attach them.
     private(set) static var compiled: [CompiledGroup] = []
 
-    /// The lists to attach right now: empty while the first compile runs, when blocking is off,
-    /// and when the store is missing.
+    /// The lists to attach right now: empty when blocking is off, when the store is missing, and
+    /// while the first compile after an install or a purge of Caches runs.
     static var activeRuleLists: [WebKitContentRuleList] { isEnabled ? compiled.map(\.list) : [] }
 
     // MARK: Sites with blocking off
@@ -154,13 +158,25 @@ enum ContentBlocker {
 
     // MARK: Compiling
 
-    /// The update running now; the next one waits for it, so two never compile at once.
+    /// The update running now; the next one waits for it, so two never compile at once. WebKit
+    /// runs every compile of the process on one queue anyway: six lists given at once, even to
+    /// six store objects, took as long as one after another (14.6 against 16.1 s on a Mac).
     private static var running: Task<[Outcome], Never>?
 
-    /// Brings the compiled groups to `plan`. For each group the first candidate the store has, or
-    /// that compiles, is used; `json` reads a candidate's JSON (off the main thread). A group
-    /// whose candidates all fail keeps what it had. Live web views take each group as it is
-    /// ready, and the store's old lists of ours go at the end.
+    private static var backgroundTask = UIBackgroundTaskIdentifier.invalid
+
+    private static func endBackgroundTask() {
+        guard backgroundTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTask)
+        backgroundTask = .invalid
+    }
+
+    /// Brings the compiled groups to `plan`. A group with nothing attached first gets the list the
+    /// last run compiled for it, if the store has one; then for each group the first candidate
+    /// the store has, or that compiles, is used, groups with nothing attached and small ones
+    /// first (`BlocklistPlan.compileOrder`); `json` reads a candidate's JSON (off the main
+    /// thread). A group whose candidates all fail keeps what it had. Live web views take each
+    /// group as it is ready, and the store's old lists of ours go at the end.
     @discardableResult
     static func update(
         to plan: [BlocklistPlan.Entry], json: @escaping @Sendable (GroupSource) async throws -> String
@@ -180,19 +196,29 @@ enum ContentBlocker {
         guard let store else {
             return plan.map { Outcome(group: $0.group, failure: .didNotCompile) }
         }
+        // tvOS suspends the app soon after it leaves the front, and a compile stops with it; ask
+        // for the time to go on in the background. When that time is up the app is suspended
+        // (the handler ends the task, or tvOS would end the app), and the compile goes on when
+        // the app is back in front.
+        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Block list compile") {
+            ContentBlocker.endBackgroundTask()
+        }
+        defer { endBackgroundTask() }
         let footprintBefore = memoryFootprint()
-        var outcomes: [Outcome] = []
-        for entry in plan {
+        await attachPreviousLists(for: plan)
+        var outcomes: [String: Outcome] = [:]
+        let attached = Set(compiled.map(\.group.name))
+        for entry in BlocklistPlan.compileOrder(plan, attached: attached) {
             if let current = compiled.first(where: { $0.group.name == entry.group.name }),
-                let candidate = entry.candidates.first, current.source.identifier == candidate.identifier
+                let source = current.source, let candidate = entry.candidates.first,
+                current.identifier == candidate.identifier
             {
-                outcomes.append(
-                    Outcome(
-                        group: entry.group, source: current.source, compileSeconds: current.compileSeconds))
+                outcomes[entry.group.name] = Outcome(
+                    group: entry.group, source: source, compileSeconds: current.compileSeconds)
                 continue
             }
             guard !entry.candidates.isEmpty else {
-                outcomes.append(Outcome(group: entry.group, failure: .notConverted))
+                outcomes[entry.group.name] = Outcome(group: entry.group, failure: .notConverted)
                 continue
             }
             var outcome = Outcome(group: entry.group, failure: .didNotCompile)
@@ -200,12 +226,13 @@ enum ContentBlocker {
                 guard let (list, seconds) = await load(candidate, store: store, json: json) else { continue }
                 install(
                     CompiledGroup(
-                        group: entry.group, source: candidate, list: list, compileSeconds: seconds))
+                        group: entry.group, identifier: candidate.identifier, source: candidate, list: list,
+                        compileSeconds: seconds))
                 outcome = Outcome(
                     group: entry.group, source: candidate, compileSeconds: seconds)
                 break
             }
-            outcomes.append(outcome)
+            outcomes[entry.group.name] = outcome
         }
         // Groups no longer wanted go; the rest keep the plan's order.
         let wanted = plan.map(\.group.name)
@@ -215,12 +242,44 @@ enum ContentBlocker {
             NotificationCenter.default.post(name: .contentBlockerDidChange, object: nil)
         }
         await removeStale()
-        let rules = compiled.map(\.source.rules).reduce(0, +)
+        let rules = compiled.compactMap(\.source?.rules).reduce(0, +)
+        let previous = compiled.filter { $0.source == nil }.count
         Diagnostics.log(
             .memory,
-            "Block lists ready: \(rules) rules in \(compiled.count) lists; app footprint \(memoryFootprint()) MB, "
-                + "\(footprintBefore) MB before")
-        return outcomes
+            "Block lists ready: \(rules) rules in \(compiled.count - previous) lists"
+                + (previous > 0 ? ", \(previous) kept from before" : "")
+                + "; app footprint \(memoryFootprint()) MB, \(footprintBefore) MB before")
+        return plan.compactMap { outcomes[$0.group.name] }
+    }
+
+    /// Attaches, for each wanted group with nothing attached and no candidate in the store, the
+    /// list the last run compiled for it (`BlocklistPlan.previousLists`), before anything
+    /// compiles. On a first install there is none, and the groups compile smallest first.
+    private static func attachPreviousLists(for plan: [BlocklistPlan.Entry]) async {
+        guard let cache else { return }
+        let identifiers: [String] = await withCheckedContinuation { continuation in
+            cache.getAvailableContentRuleListIdentifiers { continuation.resume(returning: $0 ?? []) }
+        }
+        let store = identifiers.map { identifier in
+            (identifier: identifier, modified: storeURL.flatMap { modified(storeFile: identifier, in: $0) })
+        }
+        let previous = BlocklistPlan.previousLists(
+            for: plan, attached: Set(compiled.map(\.group.name)), store: store)
+        for entry in plan {
+            guard let identifier = previous[entry.group.name], let list = await lookUp(identifier, in: cache) else {
+                continue
+            }
+            install(CompiledGroup(group: entry.group, identifier: identifier, list: list))
+            Diagnostics.log(
+                .engine,
+                "Block list \(entry.group.name): the previous list \(identifier) blocks until the new one is in")
+        }
+    }
+
+    /// The date of a compiled list's file in the store, to tell an older list of a group from a newer one.
+    nonisolated private static func modified(storeFile identifier: String, in folder: URL) -> Date? {
+        let url = folder.appendingPathComponent(RuleListIdentifier.compiledFilePrefix + identifier)
+        return (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
     }
 
     /// The app's physical footprint in MB, as jetsam counts it.
@@ -254,14 +313,19 @@ enum ContentBlocker {
         }
         let clock = ContinuousClock()
         let start = clock.now
+        let footprintBefore = memoryFootprint()
+        let sampler = sample(from: footprintBefore)
         // WebKit calls back on the main thread, where this runs.
         let result: (WebKitContentRuleList?, NSError?) = await withCheckedContinuation { continuation in
             store.compileContentRuleList(forIdentifier: identifier, encodedContentRuleList: text) { list, error in
                 continuation.resume(returning: MainThreadValue((list, error as NSError?)))
             }
         }.value
+        sampler.cancel()
+        let sampled = await sampler.value
+        let peak = max(sampled.peak, memoryFootprint())
         let elapsed = clock.now - start
-        let seconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
+        let seconds = Self.seconds(elapsed - sampled.suspended)
         guard let list = result.0 else {
             let error = result.1
             Diagnostics.log(
@@ -272,8 +336,33 @@ enum ContentBlocker {
         }
         Diagnostics.log(
             .engine,
-            "Block list \(source.group): compiled \(source.rules) rules in \(String(format: "%.1f", seconds)) s")
+            "Block list \(source.group): compiled \(source.rules) rules in \(String(format: "%.1f", seconds)) s"
+                + (sampled.suspended > .zero
+                    ? " running (\(String(format: "%.1f", Self.seconds(elapsed))) s in all, the app was suspended for the rest)"
+                    : "")
+                + "; app footprint \(footprintBefore) MB before, \(peak) MB at most")
         return (list, seconds)
+    }
+
+    private static func seconds(_ duration: Duration) -> Double {
+        Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
+    }
+
+    /// Samples the app's footprint every 100 ms until cancelled, and returns the highest seen and
+    /// the time the app was suspended meanwhile (`SuspendedTime`).
+    static func sample(from start: Int) -> Task<(peak: Int, suspended: Duration), Never> {
+        Task {
+            var peak = start
+            var suspended = SuspendedTime()
+            while !Task.isCancelled {
+                suspended.tick(at: .now)
+                peak = max(peak, memoryFootprint())
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            // The gap before a cancel that came after a suspension.
+            suspended.tick(at: .now)
+            return (peak, suspended.total)
+        }
     }
 
     private static func lookUp(_ identifier: String, in cache: WebKitContentRuleListCache) async
@@ -303,7 +392,7 @@ enum ContentBlocker {
         let identifiers: [String] = await withCheckedContinuation { continuation in
             cache.getAvailableContentRuleListIdentifiers { continuation.resume(returning: $0 ?? []) }
         }
-        let keep = Set(compiled.map(\.source.identifier))
+        let keep = Set(compiled.map(\.identifier))
         for identifier in RuleListIdentifier.stale(identifiers, keeping: keep) {
             let error: NSError? = await withCheckedContinuation { continuation in
                 cache.removeContentRuleList(forIdentifier: identifier) {

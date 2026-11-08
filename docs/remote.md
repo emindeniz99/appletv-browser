@@ -41,9 +41,9 @@ QUIC, with the TV's own certificate.
 
 ## Pairing
 
-1. The TV keeps a 32-byte random secret for the code in the Keychain
-   (this device only). It only enrols a phone (step 5); it opens nothing
-   else.
+1. The TV makes a 32-byte random secret for the code, in memory only. It
+   enrols one phone (step 5) and opens nothing else; then it is used up
+   (The one-time code, below).
 2. The QR code opens the loader (below) with everything in the fragment,
    which a browser never sends to a server, so none of it is in any
    request or log (`PairingLink`):
@@ -65,7 +65,7 @@ QUIC, with the TV's own certificate.
    a phone stays paired.
 3. The loader stores the pairing in its own origin's `localStorage`
    (`tvremote.v1.pairings`, one entry per TV address and HTTP port; the
-   key kept v1's name so pairings made before v2 still enrol) and removes
+   key kept v1's name, so a v1 pairing is read and tried) and removes
    the fragment from the address bar, so a shared or bookmarked address
    does not carry it. Opened without a fragment, it uses the pairing it
    used last.
@@ -87,7 +87,8 @@ QUIC, with the TV's own certificate.
    phone connects with its credential, over either transport: the key and
    token come from it the same way, so a credential made over one
    transport works over the other. Until it enrols, a session gets no
-   panel and no state, and its commands are refused.
+   panel and no state, and its commands are refused. The enrolment uses
+   the code up: the TV makes a new one at once.
 6. A phone that scans the code again while it is enrolled keeps its
    credential (so the TV lists it once) and holds the new code only until
    the TV next accepts the credential; if the TV refuses the credential
@@ -116,6 +117,40 @@ loader forgets the pairing and asks to scan the code.
 A phone that lost its storage, or whose `enrolled` answer never arrived,
 enrols again and is listed twice; remove the stale row. The name is not
 editable on the TV.
+
+### The one-time code
+
+The code always changes (owner, 2026-11-08). When a phone enrols with it,
+the TV makes a new code and the Phone Remote screen shows the new QR code
+at once; the enrolled phone keeps its credential. Every other session
+still open with the used code (a second phone that scanned the same code)
+ends with 4410, and a later one with that code (a photo of the old QR
+code) gets 4410 at once: the loader forgets it and says "This code was
+already used. Scan the code on the TV again." The TV remembers the last 8
+used codes for this run of the app, in memory, to tell them from unknown
+tokens; an older one, or one from an earlier run, gets 4401 like any
+unknown token, and a phone that never enrolled then reads "This code is no
+longer valid. Scan the code on the TV again." Both count as a failed
+pairing, so they share the lockout. Remove and Forget All Phones replace
+the code too.
+
+An unused code also has a lifetime (decided here):
+
+- It lives in memory only, so every launch starts with a new one. Builds
+  before this one kept the code in the Keychain (item "pairing"); the app
+  deletes that item at launch.
+- When the Phone Remote screen closes, the code stays valid for two more
+  minutes and is then replaced (`PhoneRemote.unusedCodeGrace`); opening the
+  screen again in time keeps it. The grace is for a phone that scanned the
+  code just before Done was pressed: its page may take a few seconds to
+  load and connect. A photo of the code is then of no use once the screen
+  has been closed for two minutes.
+- It does not change while it is on screen. Whoever can see the screen can
+  scan it anyway, and a code that changed on a timer could change while a
+  phone's camera is reading it. So no 10-minute replacement on screen.
+
+The code is shown nowhere else (Settings has no QR code), so "on screen"
+means the Phone Remote screen.
 
 ### The TV's `.local` name
 
@@ -205,7 +240,8 @@ gets one object from the loader, `window.tvRemote`: `send(message)`,
 `status`, `close()` and `secure`. Messages that arrive before the panel
 listens are kept for it. The loader reconnects (jittered backoff, 0.5 s
 doubling to 10 s), drops the connection while the page is hidden, and
-forgets the pairing on 4401 (and on 4429, with its own message).
+forgets the pairing on 4401, and on 4410 and 4429, each with its own
+message.
 
 ### Protocol v2
 
@@ -222,11 +258,16 @@ never got a credential and that Remove could not revoke. A v2 TV refuses
 v1 outright (401 on the WebSocket, 4401 on the secure transport), and a v1
 loader then asks to scan again, which opens the TV's current copy. In the
 other direction the change is safe: the v2 loader reads v1 codes and v1
-pairings stored on a phone, and enrols with their secret while the code is
-unchanged, so a phone paired before v2 does not scan again. No public copy
+pairings stored on a phone and tries to enrol with their secret. Since
+the [one-time code](#the-one-time-code) the TV makes a new code at every
+launch, so in practice such a phone is told the code is no longer valid
+and scans once more. No public copy
 of the v1 loader was ever published (the build names none), so only TV
 copies open on a phone ran v1. The loader grew by 1.3 KB (enrolment, the
-device name, the 4429 message).
+device name, the 4429 message), and by 0.3 KB more for the one-time code's
+messages (4410, and the code no longer valid). The one-time code needed
+no protocol change: a v2 loader already forgets a refused code, and 4410
+only picks the message.
 
 The loader's CSP, in a `<meta>` tag so the public host needs no headers:
 `default-src 'none'`, the inline script and style by SHA-256, `blob:` for
@@ -244,7 +285,7 @@ the host replaces it for the next visit. Only the page is cached.
 | Request | Answer |
 | --- | --- |
 | `GET /`, `/nacl.js` | The loader and the box it needs on the TV's copy: the same for everyone, no secrets in them. `Cache-Control: no-store`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and for the loader the CSP above. |
-| `GET /ws` with `Sec-WebSocket-Protocol: tvremote.v2, tvremote.token.<token>` | The WebSocket. The token travels as a protocol name because a browser cannot add other headers to a WebSocket, and a query string would put it in the address. A token the TV knows (the code's or a phone's) opens it; any other gets the socket and a close with 4401 at once, no hello, and counts as a failed pairing, so a removed phone's loader forgets its credential instead of retrying. No token, two tokens or a v1 protocol: 401. |
+| `GET /ws` with `Sec-WebSocket-Protocol: tvremote.v2, tvremote.token.<token>` | The WebSocket. The token travels as a protocol name because a browser cannot add other headers to a WebSocket, and a query string would put it in the address. A token the TV knows (the code's or a phone's) opens it; any other gets the socket and a close with 4401 at once, no hello, and counts as a failed pairing, so a removed phone's loader forgets its credential instead of retrying; a used code gets 4410 the same way. No token, two tokens or a v1 protocol: 401. |
 | anything else | 404, or 405 for any method but GET. |
 
 Every WebSocket message, both ways, is a binary frame: a fresh random
@@ -284,8 +325,8 @@ big-endian length, then a JSON object. The phone's first message is
 know, or a v1 `auth`, counts as a failed pairing; the TV answers
 `{"t":"close","code":4401}`, ends the stream, and closes the session half
 a second later (WebKit drops unread stream bytes when a session closes),
-and the loader forgets the pairing. A refused enrolment ends the same way
-with 4429. With a known token the TV answers
+and the loader forgets the pairing. A used code ends the same way with
+4410, and a refused enrolment with 4429. With a known token the TV answers
 `{"t":"hello","v":2,"certs":[in use, next]}`, with `"enrol": true` for the
 code's, and the loader stores those hashes. After that the messages are
 the commands and the state below, with no `ch` or `n`: TLS already ties
@@ -619,7 +660,7 @@ otherwise.
 | Floods | 8 TCP connections, 4 WebSockets; 4 QUIC connections, 4 secure sessions; 30 requests per address (3 a second refill); 240 messages per phone (120 a second refill); 8 KB headers, 16 KB messages; 10 s to send a request or the token. |
 | A phone that should no longer have access | Remove it in Settings > Phone Remote: its credential is revoked, its sessions close with 4401, and the code is replaced, so a copy of the code it kept cannot enrol it again. The other phones stay paired. Forget All Phones revokes every credential and replaces the code. |
 | A lost or shared phone | Same as above. Its credential is in that origin's `localStorage`; the code's secret is not kept once the phone has enrolled. |
-| Someone who scanned the code (it was on screen) | They can enrol a phone until the code is replaced, and that phone is listed in Settings, where it can be removed. At most 8 phones are paired. |
+| Someone who scanned or photographed the code (it was on screen) | The code enrols one phone, then a new one replaces it; a photo of a used code gets 4410. An unused code is replaced two minutes after the Phone Remote screen closes, and at every launch. A phone that did enrol is listed in Settings, where it can be removed. At most 8 phones are paired. |
 | A paired phone reading what is on screen | Since round 2 the pairing reads the labels of the controls on screens without the pointer (the screen list) and can press any of them, Settings' too, as the Siri Remote can. It never gets a field's value, a private tab's title, address or site, or, while a private tab is on screen, a control without an identifier (`RemoteScreen.listing`). History and bookmarks show when those panels are open. |
 | Agent requests (`ui`, `press`, `key`) from a paired phone | Refused: they need a launch with `-WBAgentAccess YES` and a test secret, which only a Mac that can launch the app on the TV (a paired Xcode device) can give. The next normal launch ends it. |
 | Someone who learns an agent launch's secret | They can read every label on screen, private tabs included, and press any control, settings too. The secret is made per launch by `wb.mts`, kept in a mode 0600 file outside the repo, never printed or logged; it travels to the TV as a launch argument over the paired device connection. |
@@ -627,9 +668,10 @@ otherwise.
 What the phone learns is in [`privacy.md`](privacy.md#phone-remote): never
 a private tab, never what a field holds.
 
-Out of scope: an attacker who already has the secret (it is the
-credential), and someone who can photograph the QR code while it is on
-screen.
+Out of scope: an attacker who already has a phone's credential, and
+someone who scans or photographs the QR code and uses it before the
+owner's phone does (the owner's phone then reads "already used", and the
+stranger's phone is in the list to remove).
 
 Accepted for a home LAN (the Home choice), with what limits them:
 

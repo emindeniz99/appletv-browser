@@ -9,6 +9,10 @@
 //  drops every credential and makes a new code. Both kinds are 32 random bytes and give a token
 //  and a key the same way (`RemotePairing`), so the loader does not care which one it holds.
 //
+//  The code is one-time (owner, 2026-11-08): the enrolment that uses it replaces it, and the last
+//  few used codes are remembered (in memory) so a phone holding one, a photo of an old QR code,
+//  is told the code was used rather than that the TV forgot it.
+//
 
 import Foundation
 
@@ -17,15 +21,20 @@ public struct RemoteKeys: Sendable {
     public static let maxPhones = 8
     /// The longest phone name kept, in characters.
     public static let maxNameLength = 40
+    /// How many used codes are remembered.
+    public static let maxUsedCodes = 8
 
     /// The code's secret: it enrols a phone and does nothing else.
     public private(set) var code: RemotePairing
     /// Each enrolled phone's credential, by its id.
     public private(set) var phones: [String: RemotePairing]
+    /// Codes a phone enrolled with, newest last; they open nothing.
+    public private(set) var usedCodes: [RemotePairing]
 
-    public init(code: RemotePairing, phones: [String: RemotePairing] = [:]) {
+    public init(code: RemotePairing, phones: [String: RemotePairing] = [:], usedCodes: [RemotePairing] = []) {
         self.code = code
         self.phones = phones
+        self.usedCodes = Array(usedCodes.suffix(Self.maxUsedCodes))
     }
 
     /// Who a session's token belongs to.
@@ -33,6 +42,8 @@ public struct RemoteKeys: Sendable {
         /// The code's secret: the session may only enrol.
         case code
         case phone(String)
+        /// A code a phone already enrolled with: the session is refused, saying so.
+        case usedCode
     }
 
     /// The holder of `token`, compared in constant time with every token there is, so the time
@@ -40,6 +51,7 @@ public struct RemoteKeys: Sendable {
     public func holder(of token: String) -> Holder? {
         let sent = Array(token.utf8)
         var found: Holder?
+        for used in usedCodes where SecretBox.equalInConstantTime(sent, Array(used.token.utf8)) { found = .usedCode }
         if SecretBox.equalInConstantTime(sent, Array(code.token.utf8)) { found = .code }
         for (id, phone) in phones.sorted(by: { $0.key < $1.key })
         where SecretBox.equalInConstantTime(sent, Array(phone.token.utf8)) {
@@ -53,17 +65,21 @@ public struct RemoteKeys: Sendable {
         switch holder {
         case .code: code
         case .phone(let id): phones[id]
+        case .usedCode: nil
         }
     }
 
-    /// A new phone with a random id and credential; nil when `maxPhones` are paired.
-    public mutating func enrol() -> (id: String, credential: RemotePairing)? {
+    /// A new phone with a random id and credential, and a new code in place of the one it used,
+    /// which is remembered as used; nil when `maxPhones` are paired (the code stays).
+    public mutating func enrol() -> (id: String, credential: RemotePairing, newCode: RemotePairing)? {
         guard phones.count < Self.maxPhones else { return nil }
         var id: String
         repeat { id = Base64URL.encode(RemoteChannel.randomBytes(9)) } while phones[id] != nil
         let credential = RemotePairing.generate()
         phones[id] = credential
-        return (id, credential)
+        usedCodes = Array((usedCodes + [code]).suffix(Self.maxUsedCodes))
+        code = RemotePairing.generate()
+        return (id, credential, code)
     }
 
     /// Revokes one phone.
