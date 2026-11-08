@@ -99,6 +99,7 @@ struct UserscriptsView: View {
                         } label: {
                             DestructiveLabel("Delete", systemImage: "trash")
                         }
+                        .accessibilityIdentifier("siteRules.delete.destructive")
                     }
                 }
                 NavigationLink("Add CSS for a Site") {
@@ -193,6 +194,7 @@ struct UserscriptDetailView: View {
                         } label: {
                             DestructiveLabel("Delete Script", systemImage: "trash")
                         }
+                        .accessibilityIdentifier("userscript.delete.destructive")
                     } footer: {
                         Text("Deleting it also deletes what it stored.")
                     }

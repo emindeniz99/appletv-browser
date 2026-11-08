@@ -1,0 +1,106 @@
+// What the loader hands the panel (`window.tvRemote`) and what the TV sends (docs/remote.md,
+// Protocol). The TV's side is RemoteState.swift and RemoteScreen.swift.
+
+export type Message = { t?: string; [field: string]: unknown };
+export type Status = 'connecting' | 'open' | 'offline' | 'forgotten';
+
+/** The Home Screen offer: the loader keeps a fresh one-time transfer address ready (it asks the TV
+ *  again before the secret runs out) and calls `onchange` when it has a new one. */
+export interface HomeOffer {
+  address: string;
+  onchange: (() => void) | null;
+}
+
+/** The connection the loader keeps (it reconnects, drops it while the page is hidden, and forgets
+ *  the pairing when the TV refuses it). */
+export interface TVRemote {
+  send(message: Message): boolean;
+  onmessage: ((message: Message) => void) | null;
+  onstatus: ((status: Status) => void) | null;
+  status: Status;
+  close(): void;
+  /** WebTransport pinned to the TV's certificate, rather than the TV's own WebSocket. */
+  secure: boolean;
+  /** This phone: the name the loader proposes, whether it paired in this page load (the panel
+   *  then asks for a name once), and whether it runs from the Home Screen. */
+  phone: { name: string; justPaired: boolean; standalone: boolean };
+  /** Null from the Home Screen (it is the copy already). */
+  home: HomeOffer | null;
+}
+
+export interface Page {
+  title: string;
+  url: string;
+}
+
+export interface Tab {
+  id: string;
+  title: string;
+  url: string;
+  active: boolean;
+}
+
+export interface Favorite {
+  id: string;
+  title: string;
+  url: string;
+}
+
+export interface Prompt {
+  title?: string | null;
+  secure: boolean;
+}
+
+export interface Media {
+  title?: string | null;
+  playing: boolean;
+  time: number;
+  duration?: number | null;
+  rate: number;
+  native: boolean;
+}
+
+export interface Setting {
+  key: string;
+  value?: string | null;
+  fallback?: string | null;
+  enabled: boolean;
+  choices?: string[] | null;
+}
+
+export interface Site {
+  name?: string | null;
+  isPrivate: boolean;
+  zoom: number;
+  settings: Setting[];
+  actions: Record<string, boolean>;
+}
+
+export interface Control {
+  /** Label, value, kind (button, toggle, field, link, adjustable), focused, disabled, selected. */
+  l: string;
+  v?: string;
+  /** The line under the row's title on the TV (its accessibility hint). */
+  h?: string;
+  k: string;
+  f?: boolean;
+  d?: boolean;
+  s?: boolean;
+  /** The TV marks the button destructive (it deletes something or turns the remote off). */
+  x?: boolean;
+}
+
+export interface Screen {
+  id: number;
+  sections: { title?: string; controls: Control[] }[];
+}
+
+export interface State {
+  page?: Page | null;
+  tabs?: Tab[];
+  favorites?: Favorite[];
+  prompt?: Prompt | null;
+  media?: Media | null;
+  site?: Site | null;
+  screen?: Screen | null;
+}

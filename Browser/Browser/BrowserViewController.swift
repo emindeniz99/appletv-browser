@@ -975,7 +975,7 @@ final class BrowserViewController: UIViewController {
     /// The menu's context slot still offers Play Video.
     @objc private func handlePlayPauseHold(_ gesture: UILongPressGestureRecognizer) {
         guard gesture.state == .began, presentedViewController == nil else { return }
-        if let playing = mediaTab, playing.playsAudio || playing.media.keepsScreenAwake {
+        if isMediaPlaying {
             cancelGrab()
             menuKeepsMediaPlaying = true
             presentMenu()
@@ -985,6 +985,23 @@ final class BrowserViewController: UIViewController {
         cancelGrab()
         let point = mode == .cursor ? pagePoint(for: cursor.hotspot, in: webView) : nil
         playPageVideo(in: tab, at: point)
+    }
+
+    /// The phone's held Play/Pause (`RemoteCommand.Button.menuHold`): the menu, with page media
+    /// playing on under it, as the remote's held Play/Pause over playing media. With nothing
+    /// playing it is the menu a tap opens; unlike the remote's hold it starts no video, since the
+    /// phone has Now Playing for that.
+    func openMenuKeepingMedia() {
+        guard presentedViewController == nil else { return }
+        cancelGrab()
+        menuKeepsMediaPlaying = isMediaPlaying
+        presentMenu()
+    }
+
+    /// Media plays in the page on screen or a tab behind it (Keep Playing).
+    private var isMediaPlaying: Bool {
+        guard let playing = mediaTab else { return false }
+        return playing.playsAudio || playing.media.keepsScreenAwake
     }
 
     // Every press in a set is handled, not only the first: quick taps on the clickpad can arrive
@@ -2181,8 +2198,8 @@ final class BrowserViewController: UIViewController {
         case .siteRequestAs, .sitePopups, .siteAutoplay, .siteJavaScript, .siteFullScreen:
             stepSiteSwitch(action, in: tab)
         case .tabHistory:
-            // The menu's Tab History, a held Select on its Back or Forward, and the entry point for
-            // the phone's held Back (a `RemoteCommand` for it is left to the phone work).
+            // The menu's Tab History, a held Select on its Back or Forward, and the phone's held
+            // Back (`RemoteCommand.Button.tabHistory`, `PhoneRemote.press`).
             presentPanel(
                 TabHistoryView(
                     tree: tab.navigationTree, isPrivate: tab.isPrivate,

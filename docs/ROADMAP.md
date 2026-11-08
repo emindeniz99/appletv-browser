@@ -401,12 +401,8 @@ the TV was off for every step.
     their Apple TV and their iPhone on 2026-11-08.
   - Remains: host the public loader (GitHub Pages of this repository is
     the likely place) and set `PHONE_REMOTE_LOADER_URL`; the local
-    network prompt for the QUIC listener on a TV that never answered it;
-    the panel rewrite in
-    React and TypeScript, built with Bun's bundler (`bun build`, one JS and
-    one CSS file, no Vite or plugins; Vite or another bundler only if a
-    plugin we need exists only there; owner, 2026-11-08), delivered as one
-    bundle through the loader.
+    network prompt for the QUIC listener on a TV that never answered it.
+    The panel rewrite in React is done (below, the phone remote in React).
 - Paired phones, one at a time (branch `feat/remote-devices`, owner's
   request of 2026-11-08: "list the devices; I don't want to forget all of
   them at once"; [`remote.md`](remote.md#paired-phones), `e210fa0`):
@@ -820,6 +816,43 @@ the TV was off for every step.
   had been full screen, the menu opened with nothing focused and Menu left
   the app (`98415a8`; [`BUGS.md`](BUGS.md)). Simulator only; not checked on the Apple
   TV.
+- The phone remote in React (owner, 2026-11-08, branch
+  `feat/react-remote`, `abf8991`; [`remote.md`](remote.md#the-panel)): the
+  panel rebuilt in React 19 and TypeScript from the owner's mix of the
+  three mockup directions ([`design/`](design/README.md)): C's mode bar
+  (Pointer, Scroll, Type, Tabs, Media), A's round Back, Menu, Home and
+  Select, B's page title and site in the status pill, This Site as a sheet
+  from its aA. React Aria Components, Lucide icons, glass in plain CSS,
+  light and dark, solid under Reduce Transparency, laid out inside the
+  safe areas (the "Not protected" banner no longer sits under the status
+  bar, [`BUGS.md`](BUGS.md)), English and Turkish. Bundled by `bun build`
+  into one JS and one CSS file and sent by the loader as before; the
+  loader's pairing screens got the same look, and it hands the panel what
+  it shows above itself. Two small protocol additions: `btn` `history`
+  (held Back opens Tab History, `517ad6b`) and `menuhold` (held
+  play/pause opens the menu with the media playing, `84cd7a7`). Found on
+  the way and fixed: Tab History showed a private tab's earlier pages to
+  the phone (`a7faa1d`, [`BUGS.md`](BUGS.md)).
+  - Checked on 2026-11-08 in Safari on an iOS 27.2 iPhone 17 simulator
+    against the app in a tvOS 27.2 simulator, light and dark: QR and
+    typed-code pairing with the number, Name this phone, the trackpad's
+    move, click and double click, the four keys, held Back, the screen
+    list over the menu, scrolling, Page Up and Down, zoom and Fit, the
+    TV's text and password prompts, Open and Open in New Tab, favorites,
+    tabs, Now Playing's buttons and seek, This Site's pickers, switches and
+    confirmations, a private tab, pointer speed, Rename, Add to Home
+    Screen's sheet, and the pages in Turkish. `e2e.mts` 65/65,
+    `e2e-secure.mts` 33/33, the BrowserRemote package tests, lint and a
+    Release simulator build pass.
+  - Not checked: on the owner's iPhone and Apple TV; two-finger scroll
+    (the simulator tools send one finger); held play/pause over media
+    with sound (the test clip is silent, and the TV suspends silent media
+    under the menu for the remote's hold too).
+  - Open: a Tab History list on the phone (needs the tab's back and
+    forward entries in `state`), Reload and live typing (no commands for
+    them), the phone's Menu closing This Site or Settings as the remote's
+    does, a "Forget this TV" on the phone, and the iOS keyboard pushing the
+    page up in Type.
 
 ## Known limits
 
@@ -1044,18 +1077,7 @@ Apple TV and pushed before the next starts. Open bugs in
 8. **Comparison.** An agent compares the app with every other
     implementation in [`SOURCES.md`](SOURCES.md) (strengths, gaps, new
     repositories and commits), and the owner picks the next round from it.
-9. **The phone remote in React** (owner, 2026-11-08). First a clickable
-   mockup with three directions (`docs/design/`), tried on the owner's
-   iPhone; then the panel rebuilt in React 19 and TypeScript, bundled by
-   `bun build` into one JS and one CSS file and delivered by the loader.
-   React Aria Components for behaviour and accessibility (sheets, dialogs,
-   menus, text fields), Lucide icons, the glass look in plain CSS
-   (`backdrop-filter: blur() saturate()`; SVG displacement through
-   `backdrop-filter: url()` draws nothing in Safari), and a small store
-   around the TV connection read with `useSyncExternalStore`. No Next.js,
-   Vite, Tailwind or styled kit. Fixes the banner under the status bar
-   (BUGS.md) on the way.
-10. **Profiles** (owner, 2026-11-08: "many people use the TV"). The
+9. **Profiles** (owner, 2026-11-08: "many people use the TV"). The
     browser's own profiles, not tvOS's users ("Runs as Current User" needs
     an explicit App ID and has no lock). Owner's answers: each profile
     keeps everything apart (cookies and logins, history, bookmarks,
@@ -1065,11 +1087,12 @@ Apple TV and pushed before the next starts. Open bugs in
     and a Guest profile that is always private. First a feasibility check:
     a separate website data store per profile in tvOS 27's WebKit (through
     the runtime bridge), then a design, then the build.
-    *Feasibility and design (2026-11-08):* separate stores work in the
-    simulator when each has its own cookie file
-    ([research](research/2026-11-08-profiles-feasibility.md)); two Apple TV
-    checks remain before the build. Design and open questions:
-    [`design/profiles.md`](design/profiles.md).
+    *Feasibility and design (2026-11-08):* separate stores work when each
+    has its own cookie file, in the simulator and on the Apple TV across a
+    relaunch ([research](research/2026-11-08-profiles-feasibility.md)).
+    Design and the owner's answers (input settings and block-list choices
+    per profile too): [`design/profiles.md`](design/profiles.md). Being
+    built, all steps (branch `feat/profiles`).
 
 Need an explicit App ID (the app signs with a wildcard profile): Top Shelf
 and iCloud sync (Later, below), and saved passwords from iCloud Keychain on

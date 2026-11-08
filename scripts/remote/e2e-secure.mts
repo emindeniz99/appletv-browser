@@ -244,6 +244,34 @@ async function pressMenu(page: Page, transport: string) {
   await watcher.until((s) => !menuOpen(s));
 }
 
+/** The trackpad's scroll strip (one-handed scrolling): a drag that starts on it sends scrolls and
+ *  never a pointer move, while the same drag on the pad moves the pointer. A page on the TV puts
+ *  the trackpad up (the start page shows the screen list instead). The panel's sends are counted
+ *  by wrapping tvRemote.send; the mouse stands in for a finger (the pad and the strip take both). */
+async function checkScrollStrip(page: Page) {
+  watcher.send({ t: 'open', text: `${loaderOrigin}/` });
+  const pad = await page.until("document.getElementById('scrollStrip') && document.getElementById('surface')", 10000);
+  if (pad === null) return check('the trackpad shows over a page, with its scroll strip', false, 'no #surface or #scrollStrip');
+  const drag = (selector: string, dx: number) => `
+    const sent = []; const original = tvRemote.send; tvRemote.send = (m) => { sent.push(m.t); return original.call(tvRemote, m); };
+    const el = document.querySelector('${selector}'); const r = el.getBoundingClientRect();
+    const x = r.left + ${dx}, y = r.top + r.height / 2;
+    el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: x, clientY: y, buttons: 1 }));
+    for (let i = 1; i <= 5; i++) {
+      window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: y - 20 * i, buttons: 1 }));
+      await new Promise((done) => setTimeout(done, 40));
+    }
+    window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    await new Promise((done) => setTimeout(done, 1000));
+    tvRemote.send = original;
+    return sent;`;
+  const onStrip: string[] = await page.run(drag('#scrollStrip', 22));
+  check('a drag on the trackpad\'s scroll strip scrolls and never moves the pointer',
+    onStrip.includes('s') && !onStrip.includes('m') && !onStrip.includes('c'), JSON.stringify(onStrip));
+  const onPad: string[] = await page.run(drag('#surface', 40));
+  check('the same drag on the pad itself moves the pointer', onPad.includes('m') && !onPad.includes('s'), JSON.stringify(onPad));
+}
+
 // 1. The public copy, over WebTransport.
 {
   const mark = tvLog().length;
@@ -261,10 +289,12 @@ async function pressMenu(page: Page, transport: string) {
       entry?.enrolled === true && !!entry.secret && entry.secret !== b64url(code) && !entry.code);
     check('the TV paired it over the secure transport', await logged(mark, 'Phone paired over the secure transport'),
       since(mark).join(' | '));
-    const shown = await page.until("/^(Connected|On the TV)/.test(document.getElementById('status').textContent)", 5000);
+    const shown = await page.until("(document.getElementById('status') || {dataset: {}}).dataset.conn === 'open'", 5000);
     check('the panel shows that it is connected', shown !== null,
-      await page.run("return document.getElementById('status').textContent;"));
+      await page.run("return (document.getElementById('status') || {}).textContent || 'no status pill';"));
     check('the panel is not marked unprotected', (await page.run("return !document.getElementById('unprotected');")) === true);
+    check('right after pairing, the panel asks once for a name for this phone',
+      (await page.until("document.getElementById('name')", 3000)) !== null);
     await pressMenu(page, 'secure transport');
     // Opened again: the credential connects, and the TV does not pair the phone a second time.
     const again = tvLog().length;
@@ -273,6 +303,8 @@ async function pressMenu(page: Page, transport: string) {
     const reopened = await page.until(`${isOpen} && document.documentElement.dataset.transport === 'secure'`);
     check('opened again, it connects with its own credential and is not paired twice',
       reopened !== null && !since(again).some((line) => line.includes('Phone paired')), since(again).join(' | '));
+    await page.until("document.getElementById('status')", 3000);
+    check('opened again, it does not ask for a name again', (await page.run("return !document.getElementById('name');")) === true);
   }
   page.close();
 }
@@ -341,13 +373,20 @@ async function pressMenu(page: Page, transport: string) {
     check('it says it is not protected against the network',
       /not protected/i.test(await page.run("return (document.getElementById('unprotected') || {}).textContent || '';")));
     await pressMenu(page, 'WebSocket');
+    await checkScrollStrip(page);
 
     // 5b. Add to Home Screen: the page holds a transfer address (this page's address with a one-time
     //     transfer secret from the TV) for its button to share or open in a new tab; its own address
     //     never changes. In a tab that address only says what to do; the Home Screen copy (its own
     //     storage, here a new WKWebView that reports itself standalone) pairs with it.
-    const ready = await page.until("document.querySelector('#home a') && document.querySelector('#home a').href.includes('x=')", 5000);
-    const homeURL = String(await page.run("return document.querySelector('#home a').href;"));
+    // The panel's Add to Home Screen chip opens a sheet whose link carries the address. The chip
+    // waits while the panel asks for this phone's name, so that is answered Not now first.
+    await page.until("document.getElementById('name')", 3000);
+    await page.run("const skip = document.querySelector('#name button[type=button]'); if (skip) skip.click(); return true;");
+    await page.until("document.querySelector('#home button')", 5000);
+    await page.run("document.querySelector('#home button').click(); return true;");
+    const ready = await page.until("document.getElementById('homeLink') && document.getElementById('homeLink').href.includes('x=')", 5000);
+    const homeURL = String(await page.run("return (document.getElementById('homeLink') || {}).href || '';"));
     check('Add to Home Screen gets a transfer address ready, and this tab\'s address stays as it was',
       ready !== null && (await page.run('return location.hash;')) === '', homeURL.replace(/x=[^&]+/, 'x=…'));
     check('the transfer address holds no credential, only the transfer secret',

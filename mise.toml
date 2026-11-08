@@ -34,21 +34,29 @@ description = "Glass patterns that flash focusable buttons white (scripts/lint/g
 run = "python -I scripts/lint/glass-focus.py"
 
 [tasks."lint:ts"]
-description = "Type-check the Bun scripts; installs only their type declarations, from bun.lock"
+description = "Type-check the Bun scripts, the loader and the phone panel; installs their packages from bun.lock"
 run = [
   "bun install --cwd scripts --frozen-lockfile --silent",
+  "bun install --cwd Packages/BrowserCore/PhonePanel --frozen-lockfile --silent",
   "bun check -p scripts",
   "bun check -p Packages/BrowserCore/Loader",
   "bun check -p Packages/BrowserCore/Loader/tsconfig.sw.json",
+  "bun check -p Packages/BrowserCore/PhonePanel",
 ]
 
 [tasks."lint:loader"]
-description = "The committed loader files match a fresh build of Packages/BrowserCore/Loader/src"
-run = "bun scripts/remote/loader.mts --check"
+description = "The committed loader and panel files match a fresh build of Packages/BrowserCore/Loader/src and PhonePanel"
+run = [
+  "bun install --cwd Packages/BrowserCore/PhonePanel --frozen-lockfile --silent",
+  "bun scripts/remote/loader.mts --check",
+]
 
 [tasks.loader]
-description = "Build the phone remote's loader (docs/remote.md) into the TV's Panel and the public site"
-run = "bun scripts/remote/loader.mts"
+description = "Build the phone remote's loader and its React panel (docs/remote.md) into the TV's Panel and the public site"
+run = [
+  "bun install --cwd Packages/BrowserCore/PhonePanel --frozen-lockfile --silent",
+  "bun scripts/remote/loader.mts",
+]
 
 [tasks.test-server]
 description = "The local test pages (docs/test-pages.md), on the system Python"

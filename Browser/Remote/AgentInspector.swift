@@ -172,7 +172,7 @@ enum AgentInspector {
             elements.append(
                 AgentSnapshot.Element(
                     identifier: identifier, label: label,
-                    value: object.accessibilityValue, traits: mapped,
+                    value: object.accessibilityValue, hint: object.accessibilityHint, traits: mapped,
                     frame: AgentSnapshot.Frame(
                         x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)))
             objects.append(object)

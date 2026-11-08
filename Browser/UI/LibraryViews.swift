@@ -58,7 +58,7 @@ struct TabSwitcherView: View {
                 } label: {
                     DestructiveLabel("Close All", systemImage: "xmark")
                 }
-                .accessibilityIdentifier("tabs.closeAll")
+                .accessibilityIdentifier("tabs.closeAll.destructive")
             }
         } content: {
             ScrollView {
@@ -292,6 +292,7 @@ struct HistoryView: View {
                 } label: {
                     DestructiveLabel("Clear History", systemImage: "trash")
                 }
+                .accessibilityIdentifier("history.clear.destructive")
             }
         } content: {
             if entries.isEmpty {
@@ -329,6 +330,7 @@ struct HistoryView: View {
         .onChange(of: library.historyRevision) { reload() }
         .alert("Clear all browsing history?", isPresented: $confirmClear) {
             Button("Clear", role: .destructive) { onClear() }
+                .accessibilityIdentifier("history.clearConfirm.destructive")
             Button("Cancel", role: .cancel) {}
         }
     }

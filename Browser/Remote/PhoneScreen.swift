@@ -122,15 +122,11 @@ final class PhoneScreen {
         return browser.isStartPageVisible || browser.currentTab?.webView == nil
     }
 
-    /// What would tell the phone about a private tab: its title, address, host and site. A tab
-    /// still on the start page has no page to hide ("Start Page" would hide the start page's own
-    /// labels).
+    /// What would tell the phone about a private tab: its page's and its history's titles,
+    /// addresses, hosts and sites (`PrivateTabs.revealingTexts`).
     static func privateTexts(_ browser: BrowserViewController) -> [String] {
-        browser.tabManager.tabs.filter { $0.isPrivate && $0.url != nil }.flatMap { tab -> [String] in
-            [
-                tab.displayTitle, tab.url?.absoluteString, tab.url?.host(), URLResolver.displayHost(tab.url),
-                BlockingOffSites.site(of: tab.url),
-            ].compactMap { $0 }
+        browser.tabManager.tabs.filter(\.isPrivate).flatMap { tab in
+            PrivateTabs.revealingTexts(title: tab.displayTitle, url: tab.url, history: tab.navigationTree)
         }
     }
 

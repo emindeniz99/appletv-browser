@@ -834,12 +834,12 @@ Referrer, page scripts, the content rule lists, the zoom script), and
 none goes through a persisted WebKit object or a process-wide switch.
 
 What the panel reads, dims and writes lives in `SiteSettingsModel`
-(`Browser/Store`), which the phone remote's Page tab uses too
-([`remote.md`](remote.md#the-page-tab)): the phone changes a choice
+(`Browser/Store`), which the phone remote's This Site sheet uses too
+([`remote.md`](remote.md#this-site-on-the-phone)): the phone changes a choice
 through the same writes, and the page reloads at once for a change that
-needs it, as the panel does when it closes. The Page tab lists its rows
+needs it, as the panel does when it closes. The phone lists its rows
 itself (`PhonePage`, `RemoteCommand.SiteSetting` and the panel's
-`app.js`), in This Site's order with its section headings, the reading
+`PhonePanel/src/Sheets.tsx`), in This Site's order with its section headings, the reading
 rows included; Strict Security and Referrer are not on the phone yet.
 
 On the Apple TV (tvOS 27.2, 2026-11-07, with the choices passed as a

@@ -777,9 +777,9 @@ nonisolated final class FocusTransitions: XCTestCase {
 
         XCUIRemote.shared.press(.select)
         // The row offers Rename and Remove; Remove asks again.
-        let removeChoice = app.buttons["settings.pairedPhone.remove"].firstMatch
+        let removeChoice = app.buttons["settings.pairedPhone.remove.destructive"].firstMatch
         XCTAssertTrue(removeChoice.waitForExistence(timeout: 5), "the row offers Remove")
-        focusInDialog(app, "settings.pairedPhone.remove")
+        focusInDialog(app, "settings.pairedPhone.remove.destructive")
         XCUIRemote.shared.press(.select)
         let remove = app.alerts.buttons["Remove"].firstMatch
         XCTAssertTrue(remove.waitForExistence(timeout: 5), "Remove asks first")
