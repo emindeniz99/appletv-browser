@@ -81,9 +81,12 @@ the block list builder and its downloads (`blocklists/`), the vendoring
 script's temporary checkout (`vendor-tmp/`), and a `DerivedData/` that
 `scripts/device/crashes.sh` searches for dSYMs (the folder itself and each
 folder in it). It defaults to `build/` in the checkout, which git ignores.
-Put it on an external disk if the internal one is tight, for example
-`export WB_WORK_ROOT=/Volumes/<disk>/appletv-browser`. Nothing in the
-repository sets it.
+Put it on an external disk if the internal one is tight. The value is
+specific to one machine, so it belongs in your own mise config, not the
+repository's: `[env] WB_WORK_ROOT = "/Volumes/<disk>/appletv-browser"` in
+`~/.config/mise/config.toml` (or a `mise.local.toml` next to `mise.toml`).
+mise applies it to `mise run` tasks, for example `mise run blocklists`;
+a script started without mise falls back to `build/`.
 
 ## Block lists
 

@@ -17,3 +17,6 @@ Browser/Resources/Blocklists/
 
 # Type declarations for bun check (scripts/package.json); the scripts need none to run
 node_modules/
+
+# A contributor's own mise settings (docs/testing.md, Work folder)
+mise.local.toml
