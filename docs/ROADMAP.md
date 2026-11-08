@@ -269,6 +269,21 @@ Not possible on tvOS: on-device page translation (Apple's
 
 FilterLists.com as a third catalog waits until people ask for it.
 
+Decided on 2026-11-08, for later (owner):
+
+- **Double press Play/Pause opens the menu while media plays.** On the
+  Apple TV a press over playing page media never reaches the app (it
+  becomes a MediaRemote command for WebKit's player), so the old "hold"
+  cannot work there: [`bugs/2026-11-08-held-play-pause-missed.md`](bugs/2026-11-08-held-play-pause-missed.md).
+  Catch the commands in the page through `navigator.mediaSession`
+  handlers; two within about half a second open the menu.
+- **Open on TV Shortcut distribution.** For now each person builds the
+  Shortcut from the recipe the panel shows (no iCloud link configured,
+  `OPEN_ON_TV_SHORTCUT_URL` empty, nothing signed or shared). An iCloud
+  link or a signed `.shortcut` file stays possible later; check first
+  what name the import screen shows. See
+  [`design/open-on-tv.md`](design/open-on-tv.md#installing-the-shortcut).
+
 ## Before the repository goes public
 
 Owner, 2026-11-08: the repository goes public within weeks. Before that:
