@@ -4,7 +4,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { known, t } from './strings';
-import type { Message, State, Status, TVRemote } from './types';
+import type { Message, ShareStatus, State, Status, TVRemote } from './types';
 
 export interface Notice {
   id: number;
@@ -19,6 +19,8 @@ export interface Snapshot {
   stateAt: number;
   notice: Notice | null;
   homeAddress: string;
+  /** Open on TV's link: its site and how it went (the loader sends it). */
+  share: { host: string; status: ShareStatus };
 }
 
 const remote = (window as unknown as { tvRemote: TVRemote }).tvRemote;
@@ -29,6 +31,7 @@ let snapshot: Snapshot = {
   stateAt: 0,
   notice: null,
   homeAddress: remote.home?.address ?? '',
+  share: { host: remote.share?.host ?? '', status: remote.share?.status ?? 'idle' },
 };
 const listeners = new Set<() => void>();
 
@@ -71,6 +74,7 @@ remote.onmessage = (message) => {
   }
 };
 if (remote.home) remote.home.onchange = () => update({ homeAddress: remote.home?.address ?? '' });
+if (remote.share) remote.share.onchange = () => update({ share: { host: remote.share.host, status: remote.share.status } });
 
 // The TV closes a phone that has been silent for 45 s.
 setInterval(() => send({ t: 'k' }), 15000);

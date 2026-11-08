@@ -13,6 +13,9 @@
 //    already used is answered with 4410.
 // 4. Ask the TV for the panel and run it, with one transport object (`window.tvRemote`).
 //
+// Open on TV (docs/design/open-on-tv.md): an iOS Shortcut opens this page with a link in the
+// fragment and a key this browser made for it; the link goes to the TV over the paired session.
+//
 // Two more ways in. A phone that cannot scan types the short code shown under the QR code: the
 // TV asks "Allow a new phone?" with a number this page shows, and only Allow pairs it. And a
 // paired page offers "Add to Home Screen": the TV gives it a one-time transfer secret (ten
@@ -89,6 +92,12 @@ const STRINGS: Record<string, Record<string, string>> = {
     homeOnly: 'This tab only carries the one-time pass for the Home Screen copy. It pairs nothing here.',
     homeNetwork: "TV's own page · not protected",
     secureNetwork: 'Protected connection',
+    shareSending: 'Sending to TV · %s',
+    sharePair: 'Pair this phone and %s goes to the TV.',
+    shareNotSetUp: "Open on TV isn't set up in this browser. Pair this phone, then in the remote: This phone > Add Open on TV Shortcut.",
+    shareNotYours: "This link didn't come from your Shortcut. Nothing was sent.",
+    shareOld: 'This link is old. Nothing was sent. Share it again.',
+    shareBad: "This link can't be sent to the TV.",
   },
   tr: {
     connecting: 'TV’ye bağlanıyor…',
@@ -115,6 +124,12 @@ const STRINGS: Record<string, Record<string, string>> = {
     homeOnly: 'Bu sekme yalnızca Ana Ekran kopyası için tek kullanımlık geçişi taşır. Burada hiçbir şeyi eşleştirmez.',
     homeNetwork: 'TV’nin kendi sayfası · korumasız',
     secureNetwork: 'Korumalı bağlantı',
+    shareSending: 'TV’ye gönderiliyor · %s',
+    sharePair: 'Bu telefonu eşleştirin, %s TV’ye gitsin.',
+    shareNotSetUp: 'Open on TV bu tarayıcıda kurulu değil. Telefonu eşleştirin, sonra kumandada: Bu telefon > Open on TV Kestirmesini Ekle.',
+    shareNotYours: 'Bu bağlantı Kestirmenizden gelmedi. Hiçbir şey gönderilmedi.',
+    shareOld: 'Bu bağlantı eski. Hiçbir şey gönderilmedi. Yeniden paylaşın.',
+    shareBad: 'Bu bağlantı TV’ye gönderilemez.',
   },
 };
 const lang = (navigator.language || 'en').toLowerCase().startsWith('tr') ? 'tr' : 'en';
@@ -438,6 +453,10 @@ class Transport {
   phone = { name: '', justPaired: false, standalone: false };
   /** For the panel: the Home Screen transfer address, kept fresh; null from the Home Screen. */
   home: HomeOffer | null = null;
+  /** For the panel: the link Open on TV is sending, and how it went. */
+  share: ShareOffer = share;
+  /** For the panel: This phone's Add Open on TV Shortcut and its choices; set with the panel. */
+  shortcut: ShortcutSetup | null = null;
   onstatus: ((status: Status) => void) | null = null;
   private handler: ((message: Message) => void) | null = null;
   private waiting: Message[] = [];
@@ -525,7 +544,10 @@ class Transport {
 
   private set(status: Status): void {
     this.status = status;
-    if (!this.everOpen && status === 'connecting') show(null, t(this.failures >= 4 ? 'unreachable' : 'connecting'));
+    if (!this.everOpen && status === 'connecting') {
+      show(null, share.status === 'waiting' ? t('shareSending').replace('%s', share.host)
+        : t(this.failures >= 4 ? 'unreachable' : 'connecting'));
+    }
     this.onstatus?.(status);
   }
 }
@@ -550,6 +572,7 @@ function run(bundle: Message, transport: Transport): void {
   // and Add to Home Screen above itself, with what the loader knows of this phone.
   transport.phone = { name: deviceName(), justPaired, standalone: standalone() };
   transport.home = offerHomeScreen(transport);
+  transport.shortcut = shortcutSetup(bundle.shortcut);
   (window as unknown as { tvRemote: Transport }).tvRemote = transport;
   const script = document.createElement('script');
   script.src = URL.createObjectURL(new Blob([bundle.js], { type: 'text/javascript' }));
@@ -638,6 +661,261 @@ function transferAddress(pairing: Pairing, secret: string): string {
   return `${location.origin}${location.pathname}#v=${VERSION}&a=${p.host}&w=${p.web}${secure}&x=${secret}`;
 }
 
+// ---- Open on TV ---------------------------------------------------------------------------------
+// docs/design/open-on-tv.md. The Shortcut opens `<this page>#k=<key>&t=<time>&open=<base64 of the
+// link>`. The key is one this browser made when This phone > Add Open on TV Shortcut gave it to the
+// Shortcut, so a link that any other page puts in this address is refused; `t` is when the
+// Shortcut ran, so an address replayed from Safari's history (which keeps fragments) sends
+// nothing. A link that passes waits in this origin's storage for three minutes, because pairing
+// may happen in another tab, and goes to the TV once, as `open` with `share: true`, when the
+// session is paired and not locked to a profile's PIN (the TV refuses that with `locked` too).
+
+const SHARE_KEYS = 'tvremote.v1.shareKeys';
+const PENDING = 'tvremote.v1.pendingOpen';
+const SHARE_TARGET = 'tvremote.v1.shareTarget';
+/** Keys kept per browser: one per Shortcut added here, the newest first. */
+const MAX_KEYS = 4;
+/** How old `t` may be, and how far ahead of this phone's clock. */
+const LINK_AGE = 120_000;
+const LINK_AHEAD = 30_000;
+/** How long a link waits to be sent. */
+const PENDING_LIFE = 180_000;
+
+type ShareStatus = 'idle' | 'waiting' | 'locked' | 'sending' | 'opened' | 'rejected' | 'timeout' | 'invalid'
+  | 'busy' | 'expired' | 'notSetUp' | 'notYours' | 'old' | 'bad';
+
+interface ShareOffer {
+  host: string;
+  status: ShareStatus;
+  onchange: (() => void) | null;
+}
+
+interface ShortcutSetup {
+  /** The Shortcut's iCloud link from the TV's build; null when it names none. */
+  link: string | null;
+  /** Keys this browser holds. */
+  readonly keys: number;
+  /** Shared links open in a new tab (`new`, the default) or in the tab on screen (`tab`). */
+  readonly target: 'new' | 'tab';
+  /** Makes a key and returns the setup text for the Shortcut's Import Question. */
+  add(): string;
+  forget(): void;
+  setTarget(target: 'new' | 'tab'): void;
+}
+
+const share: ShareOffer = { host: '', status: 'idle', onchange: null };
+/** The session that sends the link, and what its last state said about a profile's PIN (`unknown`
+ *  until a state came on this connection). */
+let shareSession: Transport | null = null;
+let sessionLock: 'unknown' | 'locked' | 'unlocked' = 'unknown';
+/** What was sent and is waiting for the TV's answer. */
+let sentLink: PendingLink | null = null;
+let expiry = 0;
+
+interface PendingLink {
+  url: string;
+  at: number;
+}
+
+const refusals: ShareStatus[] = ['notSetUp', 'notYours', 'old', 'bad'];
+
+function setShare(status: ShareStatus, host = share.host): void {
+  share.status = status;
+  share.host = host;
+  share.onchange?.();
+}
+
+function storedJSON(key: string): unknown {
+  try {
+    return JSON.parse(localStorage.getItem(key) || 'null');
+  } catch {
+    return null;
+  }
+}
+
+function storeJSON(key: string, value: unknown): void {
+  try {
+    if (value == null) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(value));
+  } catch {}
+}
+
+function shareKeys(): string[] {
+  const keys = storedJSON(SHARE_KEYS);
+  return Array.isArray(keys) ? keys.filter((k): k is string => typeof k === 'string' && fromBase64url(k)?.length === 32) : [];
+}
+
+const shareTarget = (): 'new' | 'tab' => (storedJSON(SHARE_TARGET) === 'tab' ? 'tab' : 'new');
+
+/** Equal strings, with every character compared whatever the first difference. */
+function sameText(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return difference === 0;
+}
+
+function decoded(text: string): string {
+  try {
+    return text.includes('%') ? decodeURIComponent(text) : text;
+  } catch {
+    return text;
+  }
+}
+
+/** The link in `open`: Base64 in either alphabet, padding optional, of UTF-8 text that is an http
+ *  or https address of at most 2,048 characters. */
+function linkIn(text: string): string | null {
+  const clean = decoded(text).replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, '');
+  if (!clean || !/^[A-Za-z0-9+/]+$/.test(clean)) return null;
+  try {
+    const padded = clean + '='.repeat((4 - (clean.length % 4)) % 4);
+    const url = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(padded), (c) => c.charCodeAt(0)));
+    if (url.length > 2048) return null;
+    const parsed = new URL(url);
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.hostname ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+const hostOf = (url: string): string => {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return '';
+  }
+};
+
+/** The fragment's fields, split by hand: `URLSearchParams` would turn the `+` of Base64 and of the
+ *  time's offset into spaces. */
+function rawFields(hash: string): Map<string, string> {
+  const fields = new Map<string, string>();
+  for (const part of hash.replace(/^#/, '').split('&')) {
+    const at = part.indexOf('=');
+    if (at > 0) fields.set(part.slice(0, at), part.slice(at + 1));
+  }
+  return fields;
+}
+
+/** The link in a fragment from the Shortcut, or why it is refused; null when there is none. */
+function checkShare(fields: Map<string, string>): { url: string } | ShareStatus {
+  const keys = shareKeys();
+  if (!keys.length) return 'notSetUp';
+  const k = fields.get('k') || '';
+  // Every key is compared in full, so the time taken says nothing about which one is close.
+  if (!keys.reduce((found, key) => sameText(key, k) || found, false)) return 'notYours';
+  const at = Date.parse(decoded(fields.get('t') || ''));
+  if (!Number.isFinite(at) || Date.now() - at > LINK_AGE || at - Date.now() > LINK_AHEAD) return 'old';
+  const url = linkIn(fields.get('open') || '');
+  return url ? { url } : 'bad';
+}
+
+function pendingLink(): PendingLink | null {
+  const p = storedJSON(PENDING) as PendingLink | null;
+  if (p && typeof p.url === 'string' && typeof p.at === 'number' && Date.now() - p.at < PENDING_LIFE && p.at <= Date.now() + 1000) {
+    return p;
+  }
+  storeJSON(PENDING, null);
+  return null;
+}
+
+/** Reads a link from the Shortcut in `hash` (cleared from the address at once), keeps it, and sends
+ *  it when it can. */
+function readShare(hash: string): void {
+  const fields = rawFields(hash);
+  if (!fields.has('open')) return;
+  clearFragment();
+  const result = checkShare(fields);
+  if (typeof result === 'string') return setShare(result, '');
+  storeJSON(PENDING, { url: result.url, at: Date.now() } satisfies PendingLink);
+  setShare('waiting', hostOf(result.url));
+  clearTimeout(expiry);
+  expiry = setTimeout(() => {
+    if ((share.status === 'waiting' || share.status === 'locked') && !pendingLink()) setShare('expired');
+  }, PENDING_LIFE + 500);
+  sendShare();
+}
+
+/** Sends the waiting link once the session is paired and its last state was not locked; while it
+ *  is locked, says so and waits. */
+function sendShare(): void {
+  if (!shareSession || !paired) return;
+  const link = pendingLink();
+  if (!link) return;
+  if (sessionLock === 'locked') {
+    if (share.status !== 'locked') setShare('locked', hostOf(link.url));
+    return;
+  }
+  if (sessionLock !== 'unlocked') return;
+  // Taken out before it goes, so two tabs never both send it.
+  storeJSON(PENDING, null);
+  if (!shareSession.send({ t: 'open', text: link.url, newTab: shareTarget() !== 'tab', share: true })) {
+    storeJSON(PENDING, link);
+    return;
+  }
+  sentLink = link;
+  setShare('sending', hostOf(link.url));
+}
+
+/** The loader's part of the TV's messages for Open on TV: a state says whether the session is
+ *  locked; a notice answers the link sent. True when the panel need not see the message. */
+function shareMessage(m: Message): boolean {
+  if (m.t === 'state') {
+    sessionLock = m.phoneLocked ? 'locked' : 'unlocked';
+    sendShare();
+    return false;
+  }
+  if (m.t !== 'notice' || share.status !== 'sending' || typeof m.code !== 'string') return false;
+  const answers: Record<string, ShareStatus> = {
+    opened: 'opened', 'share-rejected': 'rejected', 'share-timeout': 'timeout', 'share-invalid': 'invalid', busy: 'busy',
+  };
+  if (m.code === 'locked' && sentLink) {
+    // The TV locked the session meanwhile: the link waits for the PIN again.
+    storeJSON(PENDING, sentLink);
+    sessionLock = 'locked';
+    setShare('locked');
+  } else if (answers[m.code]) {
+    setShare(answers[m.code]);
+  } else {
+    return false;
+  }
+  sentLink = null;
+  return true;
+}
+
+function shortcutSetup(link: unknown): ShortcutSetup {
+  return {
+    link: typeof link === 'string' && /^https:\/\/[^\s]+$/.test(link) ? link : null,
+    get keys() {
+      return shareKeys().length;
+    },
+    get target() {
+      return shareTarget();
+    },
+    add() {
+      const key = base64url(crypto.getRandomValues(new Uint8Array(32)));
+      storeJSON(SHARE_KEYS, [key, ...shareKeys()].slice(0, MAX_KEYS));
+      return `${location.origin}${location.pathname}#k=${key}`;
+    },
+    forget() {
+      storeJSON(SHARE_KEYS, null);
+    },
+    setTarget(target) {
+      storeJSON(SHARE_TARGET, target === 'tab' ? 'tab' : null);
+    },
+  };
+}
+
+// A link shared while this tab is open: Safari brings this tab back and changes only its fragment.
+// A QR code scanned meanwhile does the same with pairing fields; the page then starts again with
+// them (a waiting link is in storage).
+addEventListener('hashchange', () => {
+  const params = new URLSearchParams(location.hash.slice(1));
+  if (params.has('s') || params.has('x')) return location.reload();
+  readShare(location.hash);
+});
+
 // ---- Not paired: a typed code -------------------------------------------------------------------
 
 /** The TV this page can reach without a QR code: the TV itself for its own copy (it alone serves
@@ -667,6 +945,9 @@ async function sha512(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
 async function showUnpaired(error?: string): Promise<void> {
   show(t('unpairedTitle'), t('unpairedText'));
   const hero = document.querySelector('#boot .hero');
+  // Pairing here sends the waiting link (docs/design/open-on-tv.md, Pairing in place).
+  const waiting = pendingLink();
+  if (waiting && hero) hero.append(el('p', 'small', t('sharePair').replace('%s', hostOf(waiting.url))));
   if (error && hero) {
     const banner = el('p', 'banner error', error);
     banner.setAttribute('role', 'alert');
@@ -735,9 +1016,13 @@ async function connectTo(pairing: Pairing): Promise<void> {
     const p = current(pairing);
     if (!p.enrolled || p.code || p.typed) patch(p, { enrolled: true, code: undefined, typed: undefined });
     paired = current(pairing);
+    // A new session may be locked to a profile's PIN: its first state says.
+    shareSession = transport;
+    sessionLock = 'unknown';
     if (!ran) transport?.send({ t: 'bundle' });
   };
   const control = (m: Message): boolean => {
+    if (shareMessage(m)) return true;
     if (m.t === 'pending') {
       showPending(String(m.match ?? ''));
       return true;
@@ -763,6 +1048,8 @@ async function connectTo(pairing: Pairing): Promise<void> {
     patch(pairing, { secret, enrolled: true, code: undefined, typed: undefined });
     justPaired = true;
     paired = current(pairing);
+    shareSession = transport;
+    sessionLock = 'unknown';
     if (!ran) transport?.send({ t: 'bundle' });
     return true;
   };
@@ -803,9 +1090,12 @@ async function start(): Promise<void> {
   // The public copy opens offline after its first visit. The TV's copy is on plain HTTP, where
   // browsers have no service workers.
   if (isSecureContext && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  const hash = location.hash;
   const pairing = readPairing();
   if (pairing === 'transfer') return show(t('homeSteps'), t('homeOnly'));
-  if (!pairing) return showUnpaired();
+  readShare(hash);
+  const refused = refusals.includes(share.status) ? t(`share${share.status[0].toUpperCase()}${share.status.slice(1)}`) : undefined;
+  if (!pairing) return showUnpaired(refused);
   return connectTo(pairing);
 }
 

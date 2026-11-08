@@ -10,13 +10,14 @@ import { flush, savedSpeed, saveSpeed } from './motion';
 import { MediaMode, ScrollMode, TabsMode, TypeMode } from './Modes';
 import { PointerMode } from './Pointer';
 import { Avatar, LockScreen, PinSheet, ProfilesSheet } from './Profiles';
+import { ShareBanner, ShortcutSheet } from './Share';
 import { HomeSheet, NameCard, PhoneSheet, SiteSheet } from './Sheets';
 import { send, toast, transport, useStore } from './store';
 import { t } from './strings';
 import { host, Toast } from './ui';
 
 type Mode = 'pointer' | 'scroll' | 'type' | 'tabs' | 'media';
-type SheetName = 'site' | 'phone' | 'home' | 'profiles' | null;
+type SheetName = 'site' | 'phone' | 'home' | 'profiles' | 'shortcut' | null;
 
 /** "Not protected" was closed on this phone (owner, 2026-11-08: "seeing it once is enough"). It
  *  comes back when it matters again: the phone paired anew (a new pairing, or the TV forgot it), or
@@ -133,6 +134,7 @@ export function App() {
     return (
       <div className="app">
         <Toast />
+        <div className="top"><ShareBanner /></div>
         <LockScreen />
       </div>
     );
@@ -153,6 +155,7 @@ export function App() {
             </Button>
           </div>
         )}
+        <ShareBanner />
         {askName && <NameCard onDone={() => setAskName(false)} />}
       </div>
       <Tabs className="modes" selectedKey={mode} onSelectionChange={(key: TabKey) => setMode(key as Mode)}>
@@ -173,8 +176,9 @@ export function App() {
       <PhoneSheet isOpen={sheet === 'phone'} onClose={() => setSheet(null)} speed={speed}
         setSpeed={(value) => { setSpeed(value); saveSpeed(value); }}
         onRename={() => { setSheet(null); setAskName(true); }}
-        onHome={() => setSheet('home')} />
+        onHome={() => setSheet('home')} onShortcut={() => setSheet('shortcut')} />
       <HomeSheet isOpen={sheet === 'home'} onClose={() => setSheet(null)} />
+      <ShortcutSheet isOpen={sheet === 'shortcut'} onClose={() => setSheet(null)} />
       <ProfilesSheet isOpen={sheet === 'profiles'} onClose={() => setSheet(null)} />
       <PinSheet />
     </div>

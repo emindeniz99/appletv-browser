@@ -9,9 +9,10 @@ setup, so the page sends only links that come from the Shortcut (owner,
 2026-11-08). A Shortcut that signs a request to the TV itself (option B)
 stays here as a later alternative.
 
-Status: the TV's part is built on `feat/open-on-tv` ([The TV](#the-tv)).
-The loader and the panel wait until the profiles branch, which edits the
-panel, has landed.
+Status: built. The TV's part came with `feat/open-on-tv` ([The TV](#the-tv)),
+the loader's and the panel's with `feat/open-on-tv-phone`. Left: the owner
+makes the Shortcut and names its iCloud link in the build, and checks it on
+the iPhone ([Effort](#effort)).
 
 ## What the user does
 
@@ -199,16 +200,33 @@ on TV Shortcut again, then delete the old Shortcut on the phone.
 
 ## The panel
 
-`Packages/BrowserCore/PhonePanel` (after the profiles branch lands):
+`Packages/BrowserCore/PhonePanel/src/Share.tsx`:
 
-- A sheet or banner for `tvRemote.share`, with the states in the tables
-  above. English and Turkish strings in `src/strings.ts`, and the new
-  notice codes (`opened`, `share-rejected`, `share-timeout`,
-  `share-invalid`) in `PanelStringsTests`' list.
+- A banner at the top for `tvRemote.share` (`#share`, its status in
+  `data-status`), with the lines in the tables above; it shows on the lock
+  screen too, and closes with its ×. English and Turkish strings in
+  `src/strings.ts`, and the notice codes (`opened`, `share-rejected`,
+  `share-timeout`, `share-invalid`) in `PanelStringsTests`' list.
 - This phone > **Add Open on TV Shortcut** ([Installing](#installing-the-shortcut)).
-- This phone > **Shared links open in**: A New Tab or The Tab on Screen.
-- This phone > **Forget Shortcut Keys**: deletes this browser's keys, so
-  every Shortcut added from it stops working here.
+- This phone > **Replace the Tab on Screen**, a switch, off by default:
+  on, shared links load in the tab on screen instead of a new tab
+  (`tvremote.v1.shareTarget`, per browser).
+- This phone > **Forget Shortcut Keys**, after a question: deletes this
+  browser's keys, so every Shortcut added from it stops working here.
+
+### A phone locked to a profile's PIN
+
+With profiles, a phone session to a profile with a PIN starts locked
+([`remote.md`](../remote.md#profiles)), and the TV answers every command
+from it but a PIN key with `locked`, a share included. So the loader sends
+nothing until the session's state says it is not locked
+(`phoneLocked`). Until then the link waits (its three minutes still run),
+and the lock screen shows the banner "Unlock this phone to send
+example.com to the TV". Typing the PIN on the phone unlocks the session;
+its next state sends the link. If the TV locks the session again between
+the state and the send, its `locked` answer puts the link back to wait. A
+link that waited too long says "Not sent. Share it again." Nothing about
+the link reaches the TV before the PIN is typed.
 
 ## The TV
 
@@ -237,9 +255,11 @@ BrowserCore, `PhoneRemote` and `SharePromptView` in the app.
 - Diagnostics log: one line per share with its outcome (opened, asked,
   accepted once, accepted for a day, rejected, removed, timed out, busy).
   Never the link, the host, the phone's name or its address.
-- To come with the panel: the Shortcut's iCloud link from a build setting
-  like the public loader's (`OPEN_ON_TV_SHORTCUT_URL`, `Info.plist` key
-  `WBOpenOnTVShortcutURL`), sent in the hello or the bundle.
+- The Shortcut's iCloud link comes from a build setting like the public
+  loader's (`OPEN_ON_TV_SHORTCUT_URL` in `Config/App.xcconfig`,
+  `Info.plist` key `WBOpenOnTVShortcutURL`, or `-WBOpenOnTVShortcutURL` for
+  a launch) and reaches the panel in the bundle (`shortcut`), only when it
+  is an `https` address (`ShortcutLink`).
 
 ### Ask Before Opening Shared Links
 
@@ -412,13 +432,12 @@ history copy useless for replay.
 | Part | Where | Status |
 | --- | --- | --- |
 | `share` on `open`, URL check, the answer notices, private-tab handling, Ask Before Opening Shared Links with its prompt, queue and `sharesUntil`, the paired-phone row, log lines, Swift tests | TV, BrowserCore | built on `feat/open-on-tv` |
-| The Shortcut's iCloud link setting and its delivery to the panel | TV | with the panel |
-| Reading `#k`, `#t`, `#open`, `hashchange`, the waiting link, sending, the screens, pairing in place | loader | after the profiles branch lands |
-| The result sheet, This phone's three entries, strings, `PanelStringsTests` | panel | after the profiles branch lands |
-| The Shortcut and its iCloud link | owner, Shortcuts app | after the loader part, to test |
-| Checks: `e2e-secure.mts` loads the page with a fragment and expects `opened`; on the iPhone, the Share sheet from Safari, YouTube and another app, Private Browsing, the back link, a QR scan while a link waits, a default browser other than Safari | tests, owner | the owner runs the iPhone checks after the build |
-
-The loader and the panel together are about a day for an agent.
+| The Shortcut's iCloud link setting and its delivery to the panel | TV | built on `feat/open-on-tv-phone` |
+| Reading `#k`, `#t`, `#open`, `hashchange`, the waiting link, sending, the PIN lock, pairing in place | loader | built on `feat/open-on-tv-phone` |
+| The banner, This phone's three entries, the Shortcut sheet, strings, `PanelStringsTests` | panel | built on `feat/open-on-tv-phone` |
+| The Shortcut and its iCloud link in `OPEN_ON_TV_SHORTCUT_URL` | owner, Shortcuts app | to do |
+| `e2e-secure.mts`: a link opens in a new tab and the fragment is gone (quick tier too); a link without the key, with another key, with an old time, or not an address sends nothing; The Tab on Screen; Forget Shortcut Keys; a link shared while the phone is locked waits on the lock screen and opens once after the PIN | tests | built |
+| On the iPhone: the Share sheet from Safari, YouTube and another app, Private Browsing, the back link, a QR scan while a link waits, a default browser other than Safari, the clipboard on the TV's HTTP page | owner | after the build |
 
 ## Rejected for now: B, a Shortcut that signs a request to the TV
 

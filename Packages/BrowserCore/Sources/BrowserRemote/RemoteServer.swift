@@ -247,7 +247,8 @@ public final class RemoteServer: @unchecked Sendable {
         onEvent: @escaping @Sendable (Event) -> Void = { _ in },
         transferLifetime: Double = RemoteKeys.transferLifetime,
         approvalTimeout: Double = RemoteServer.approvalTimeout,
-        typedGuessBudget: Double = RemoteServer.typedGuessBudget
+        typedGuessBudget: Double = RemoteServer.typedGuessBudget,
+        shortcutLink: String? = nil
     ) {
         self.transferLifetime = transferLifetime
         self.approvalTimeout = approvalTimeout
@@ -262,7 +263,8 @@ public final class RemoteServer: @unchecked Sendable {
         self.agentPhone = agentPhone
         self.secure = secure
         bundle = LoaderProtocol.bundle(
-            markup: files[.markup] ?? [], style: files[.style] ?? [], script: files[.script] ?? [])
+            markup: files[.markup] ?? [], style: files[.style] ?? [], script: files[.script] ?? [],
+            shortcut: shortcutLink)
     }
 
     /// The panel's files from this package's bundle.

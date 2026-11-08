@@ -322,11 +322,12 @@ Moved here by the owner on 2026-11-08, after the phone remote in React:
   the iPhone to the TV's browser: it opens the phone remote's page with the
   link and a key in the fragment, and the paired page sends it to the TV
   over its session. Design and the owner's decisions:
-  [`design/open-on-tv.md`](design/open-on-tv.md). The TV's part (`open`
-  with `share`, its notices, Ask Before Opening Shared Links) is built on
-  `feat/open-on-tv`; the loader and the panel wait for the profiles
-  branch, then the owner builds the Shortcut and checks it on the
-  iPhone.
+  [`design/open-on-tv.md`](design/open-on-tv.md). Built: the TV's part
+  (`open` with `share`, its notices, Ask Before Opening Shared Links) and
+  the phone's (the loader's key and time checks, the waiting link, the
+  banner, This phone > Add Open on TV Shortcut). Left: the owner makes the
+  Shortcut, puts its iCloud link in `OPEN_ON_TV_SHORTCUT_URL`, and checks
+  it on the iPhone.
 - **Userscripts on the TV.** Run the 30 popular userscripts of the
   compatibility list ([`userscript-compat.md`](userscript-compat.md)) on
   the Apple TV, not only in the simulator.

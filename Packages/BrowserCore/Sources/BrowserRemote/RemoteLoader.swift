@@ -193,12 +193,29 @@ public enum LoaderProtocol {
         ["t": "close", "code": code]
     }
 
-    /// The panel the loader runs, asked for with `{"t":"bundle"}` over either transport.
-    public static func bundle(markup: [UInt8], style: [UInt8], script: [UInt8]) -> [String: any Sendable] {
-        [
+    /// The panel the loader runs, asked for with `{"t":"bundle"}` over either transport, with the
+    /// Open on TV Shortcut's iCloud link when the build names one (`shortcut`, not a secret: the
+    /// Shortcut holds none until a phone adds it).
+    public static func bundle(
+        markup: [UInt8], style: [UInt8], script: [UInt8], shortcut: String? = nil
+    ) -> [String: any Sendable] {
+        var bundle: [String: any Sendable] = [
             "t": "bundle", "v": 1, "html": String(decoding: markup, as: UTF8.self),
             "css": String(decoding: style, as: UTF8.self), "js": String(decoding: script, as: UTF8.self),
         ]
+        if let shortcut = ShortcutLink.of(shortcut) { bundle["shortcut"] = shortcut }
+        return bundle
+    }
+}
+
+/// The Open on TV Shortcut's iCloud link, as the build names it (docs/design/open-on-tv.md): only an
+/// `https` address, so the panel never opens anything else from it.
+public enum ShortcutLink {
+    public static func of(_ text: String?) -> String? {
+        guard let text = text?.trimmingCharacters(in: .whitespaces), !text.isEmpty, text.count <= 512,
+            let url = URL(string: text), url.scheme?.lowercased() == "https", url.host() != nil
+        else { return nil }
+        return text
     }
 }
 

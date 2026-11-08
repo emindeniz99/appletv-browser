@@ -50,7 +50,8 @@ import Testing
         let codes: Set = [
             "no-prompt", "tab-gone", "favorite-gone", "no-media", "busy", "no-page", "no-site", "dimmed",
             "screen-changed", "disabled", "not-pressed", "nothing-focused", "clear-unsupported", "cleared",
-            "reset", "home-set", "locked", "profile-gone",
+            "reset", "home-set", "opened", ShareNotice.rejected, ShareNotice.timeout, ShareNotice.invalid, "locked",
+            "profile-gone",
         ]
         #expect(codes.subtracting(english).isEmpty, "\(codes.subtracting(english).sorted())")
     }

@@ -336,6 +336,84 @@ async function checkScrollStrip(page: Page) {
   check('the same drag on the pad itself moves the pointer', onPad.includes('m') && !onPad.includes('s'), JSON.stringify(onPad));
 }
 
+/** Open on TV (docs/design/open-on-tv.md), as the iOS Shortcut does it: Safari brings the paired
+ *  tab back with `#k=<key>&t=<time>&open=<base64 of the link>` in its fragment, which a script
+ *  setting `location.hash` reproduces (a `hashchange`, no reload). The key comes from This phone >
+ *  Add Open on TV Shortcut (`tvRemote.shortcut.add()`, as its button calls it). The quick tier
+ *  checks the link that opens; the full one also the refusals and The Tab on Screen. */
+async function checkOpenOnTV(page: Page) {
+  // The TV closes a socket after 45 s without a message, and the watcher sends no keepalive.
+  watcher.close();
+  watcher.state = null;
+  await watcher.open();
+  await watcher.until(() => true);
+  // Read through a function: the assignment above would otherwise narrow `watcher.state` to null.
+  const seen = (): State | null => watcher.state;
+  const setup: string = await page.run('return window.tvRemote.shortcut.add();');
+  const key = /^[^#]+#k=([A-Za-z0-9_-]{43})$/.exec(setup)?.[1];
+  check('Add Open on TV Shortcut gives the setup text: this page\'s address and a new key, nothing else',
+    !!key && setup.startsWith(`${loaderOrigin}/#k=`), setup.replace(/k=.*/, 'k=…'));
+  // The Shortcut's Format Date writes the zone as an offset, so the + must survive the fragment.
+  const now = (offsetMs = 0) => new Date(Date.now() + offsetMs).toISOString().replace('Z', '+00:00');
+  const fragmentFor = (url: string, fields: { k?: string | null; t?: string } = {}) => {
+    const k = fields.k === undefined ? key : fields.k;
+    return `${k ? `k=${k}&` : ''}t=${fields.t ?? now()}&open=${Buffer.from(url).toString('base64')}`;
+  };
+  const share = (fragment: string) => page.run(`location.hash = ${JSON.stringify(fragment)}; return true;`);
+  const status = "(document.getElementById('share') || { dataset: {} }).dataset.status";
+
+  const before = seen()?.tabs?.length ?? 0;
+  const target = `${loaderOrigin}/?shared+${Date.now()}`;
+  await share(fragmentFor(target));
+  const opened = await watcher.until((s) => s.page?.url === target && (s.tabs?.length ?? 0) === before + 1);
+  const shown = await page.until(`${status} === 'opened'`, 8000);
+  check('a link from the Shortcut opens on the TV in a new tab, and the panel says it opened', !!opened && shown !== null,
+    `${seen()?.page?.url} · ${seen()?.tabs?.length} tabs (${before} before) · ${await page.run(`return ${status};`)}`);
+  check('the fragment, with the key and the link, is gone from the address bar', (await page.run('return location.hash;')) === '');
+  const sharedTab = seen()?.tabs?.find((tab) => tab.active);
+  if (opened && sharedTab) {
+    watcher.send({ t: 'tab', op: 'close', id: sharedTab.id });
+    await watcher.until((s) => (s.tabs?.length ?? 0) === before);
+  }
+  if (quick) return;
+
+  // Refusals: nothing reaches the TV, and the panel says why.
+  const refused = async (name: string, fragment: string, expected: string) => {
+    const url = seen()?.page?.url;
+    const tabs = seen()?.tabs?.length;
+    await share(fragment);
+    const said = await page.until(`${status} === '${expected}'`, 5000);
+    await sleep(1500);
+    check(name, said !== null && seen()?.page?.url === url && seen()?.tabs?.length === tabs,
+      `${await page.run(`return ${status};`)} · ${seen()?.page?.url}`);
+  };
+  await refused('a link without the key (a web page linking to this address) sends nothing',
+    fragmentFor(`${loaderOrigin}/?no-key`, { k: null }), 'notYours');
+  await refused('a link with another key sends nothing',
+    fragmentFor(`${loaderOrigin}/?other-key`, { k: b64url(new Uint8Array(randomBytes(32))) }), 'notYours');
+  await refused('an address replayed from history (its time more than two minutes old) sends nothing',
+    fragmentFor(`${loaderOrigin}/?old`, { t: now(-5 * 60_000) }), 'old');
+  await refused('a link that is not an http or https address sends nothing',
+    `k=${key}&t=${now()}&open=${Buffer.from('javascript:alert(1)').toString('base64')}`, 'bad');
+
+  // The Tab on Screen: the same tab, no new one. A page goes on screen first: with none (a fresh
+  // simulator shows the start page) the link would need a new tab anyway.
+  const base = `${loaderOrigin}/?base`;
+  watcher.send({ t: 'open', text: base, newTab: true });
+  await watcher.until((s) => s.page?.url === base);
+  await page.run("window.tvRemote.shortcut.setTarget('tab'); return true;");
+  const tabs = seen()?.tabs?.length ?? 0;
+  const replaced = `${loaderOrigin}/?replaced`;
+  await share(fragmentFor(replaced));
+  const same = await watcher.until((s) => s.page?.url === replaced);
+  check('with The Tab on Screen on, the link loads in the tab on screen', !!same && seen()?.tabs?.length === tabs,
+    `${seen()?.tabs?.length} tabs (${tabs} before)`);
+  await page.run("window.tvRemote.shortcut.setTarget('new'); return true;");
+  await page.run('window.tvRemote.shortcut.forget(); return true;');
+  await refused('after Forget Shortcut Keys, a link with the old key sends nothing',
+    fragmentFor(`${loaderOrigin}/?forgotten`), 'notSetUp');
+}
+
 /** Profiles in the panel: the active profile's picture at the pill's left opens Profiles; a tap
  *  on Guest switches the TV (the watcher sees it) and the panel follows, and the default profile
  *  comes back the same way. The PIN sheet is drawn from the state alone, so the page is handed a
@@ -414,6 +492,7 @@ timing.section('secure transport');
       (await page.until("document.getElementById('name')", 3000)) !== null);
     await pressMenu(page, 'secure transport');
     await checkProfiles(page);
+    await checkOpenOnTV(page);
     // Opened again: the credential connects, and the TV does not pair the phone a second time.
     const again = tvLog().length;
     await page.reload();
@@ -673,6 +752,15 @@ timing.section('PIN lock');
   const lockScreen = await page.until(`${isOpen} && document.getElementById('lockScreen') && document.querySelectorAll('#lockScreen .pin-key').length === 11`, 20000);
   check('the panel opens on its lock screen, with the pad', lockScreen !== null,
     lockScreen === null ? await page.run(bootText).catch(String) : '');
+  // Open on TV while locked (docs/design/open-on-tv.md): the link waits for the PIN, the lock
+  // screen says so, and nothing reaches the TV until this phone is unlocked.
+  const shareKey = /#k=([A-Za-z0-9_-]{43})$/.exec(await page.run('return window.tvRemote.shortcut.add();'))?.[1];
+  const sharedWhileLocked = `${loaderOrigin}/?while-locked`;
+  await page.run(`location.hash = ${JSON.stringify(`k=${shareKey}&t=${new Date().toISOString()}&open=${
+    Buffer.from(sharedWhileLocked).toString('base64')}`)}; return true;`);
+  const waits = await page.until("(document.getElementById('share') || { dataset: {} }).dataset.status === 'locked' && document.getElementById('lockScreen')", 5000);
+  check('a link shared while the phone is locked waits, and the lock screen says to unlock', waits !== null,
+    await page.run("return (document.getElementById('share') || {}).textContent || 'no banner';"));
   await page.run(`for (const d of ['1', '2', '3', '4']) {
       [...document.querySelectorAll('#lockScreen .pin-key')].find((b) => b.getAttribute('aria-label') === d).click();
       await new Promise((done) => setTimeout(done, 150));
@@ -682,6 +770,12 @@ timing.section('PIN lock');
   check('the other session is still locked meanwhile', phone.state?.phoneLocked === true);
   for (const digit of [1, 2, 3, 4]) phone.send({ t: 'pin', digit });
   const open = await phone.until((s) => !s.phoneLocked && s.tabs.length > 0, 10000);
+  const arrived = await phone.until((s) => s.tabs.some((tab) => tab.url === sharedWhileLocked), 10000);
+  check('once the PIN is typed on the phone, the waiting link opens on the TV, once',
+    !!arrived && arrived.tabs.filter((tab) => tab.url === sharedWhileLocked).length === 1
+      && (await page.until("(document.getElementById('share') || { dataset: {} }).dataset.status === 'opened'", 5000)) !== null,
+    JSON.stringify(phone.state?.tabs.map((tab) => tab.url)));
+  await page.run('window.tvRemote.shortcut.forget(); return true;');
   const before = open?.tabs.length ?? 0;
   await page.run("tvRemote.send({ t: 'tab', op: 'new' }); return true;");
   const more = await phone.until((s) => s.tabs.length > before, 10000);
