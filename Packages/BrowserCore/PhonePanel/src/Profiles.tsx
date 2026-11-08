@@ -94,38 +94,60 @@ function message(pin: PinPad): string {
   }
 }
 
-/** Open while the TV shows its PIN pad. Closing it cancels the pad on the TV, as Menu does there. */
-export function PinSheet() {
-  const { state } = useStore();
-  const pin = state?.pin;
-  const waiting = pin?.msg === 'wait';
+/** The dots and keys; each key sends one `pin` message. `cancel` is the button under the keys. */
+function PinPadBody({ pin, cancel, hint }: { pin: PinPad; cancel: string; hint: string }) {
+  const waiting = pin.msg === 'wait';
   const key = (digit: number) => (
     <Button key={digit} className="btn round key pin-key" aria-label={String(digit)} isDisabled={waiting}
       onPress={() => send({ t: 'pin', digit })}>{digit}</Button>
   );
-  const progress = t('pinProgress', String(pin?.digits ?? 0));
+  const progress = t('pinProgress', String(pin.digits));
+  return (
+    <div className="pin">
+      <p className="centered">{prompt(pin)}</p>
+      <div className="pin-dots" role="img" aria-label={progress} aria-live="polite">
+        {Array.from({ length: LENGTH }, (_, index) => (
+          <span key={index} className={`pin-dot${index < pin.digits ? ' on' : ''}`} />
+        ))}
+      </div>
+      <p className="pin-message small" role="status">{message(pin)}</p>
+      <div className="pin-keys">
+        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key)}
+        <span aria-hidden="true" />
+        {key(0)}
+        <Button className="btn round key pin-key" aria-label={t('pinDelete')} isDisabled={!pin.digits}
+          onPress={() => send({ t: 'pin', delete: true })}><Delete aria-hidden /></Button>
+      </div>
+      <Button className="btn wide" onPress={() => send({ t: 'pin', cancel: true })}>{cancel}</Button>
+      <p className="tiny muted centered">{hint}</p>
+    </div>
+  );
+}
+
+/** Open while the TV shows its PIN pad. Closing it cancels the pad on the TV, as Menu does there. */
+export function PinSheet() {
+  const { state } = useStore();
+  // A locked phone types on its own pad, on the lock screen.
+  const pin = state?.phoneLocked ? null : state?.pin;
   return (
     <Sheet title={pin?.profile ?? ''} isOpen={!!pin} onClose={() => send({ t: 'pin', cancel: true })} id="pinSheet">
-      {pin && (
-        <div className="pin">
-          <p className="centered">{prompt(pin)}</p>
-          <div className="pin-dots" role="img" aria-label={progress} aria-live="polite">
-            {Array.from({ length: LENGTH }, (_, index) => (
-              <span key={index} className={`pin-dot${index < pin.digits ? ' on' : ''}`} />
-            ))}
-          </div>
-          <p className="pin-message small" role="status">{message(pin)}</p>
-          <div className="pin-keys">
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key)}
-            <span aria-hidden="true" />
-            {key(0)}
-            <Button className="btn round key pin-key" aria-label={t('pinDelete')} isDisabled={!pin.digits}
-              onPress={() => send({ t: 'pin', delete: true })}><Delete aria-hidden /></Button>
-          </div>
-          <Button className="btn wide" onPress={() => send({ t: 'pin', cancel: true })}>{t('cancel')}</Button>
-          <p className="tiny muted centered">{t('pinHint')}</p>
-        </div>
-      )}
+      {pin && <PinPadBody pin={pin} cancel={t('cancel')} hint={t('pinHint')} />}
     </Sheet>
+  );
+}
+
+/** This phone's session waits for the profile's PIN (docs/remote.md, Profiles): the TV sends
+ *  nothing of the profile until it is typed here, and every other command answers `locked`. */
+export function LockScreen() {
+  const { state } = useStore();
+  const pin = state?.pin;
+  const profile = state?.profile;
+  return (
+    <div className="lock" id="lockScreen">
+      {profile && <Avatar profile={profile} size={64} />}
+      <h1 className="lock-title">{t('phoneLocked')}</h1>
+      <p className="small muted centered">{t('phoneLockedText', profile?.name ?? '')}</p>
+      {pin && <PinPadBody pin={pin} cancel={t('pinClear')} hint={t('phoneLockedHint')} />}
+    </div>
   );
 }

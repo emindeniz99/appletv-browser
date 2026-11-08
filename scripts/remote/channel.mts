@@ -38,6 +38,8 @@ export interface State extends Message {
   profile?: { id: string; name: string; symbol?: string; color?: string; guest?: boolean };
   profiles?: { id: string; name: string; symbol?: string; color?: string; guest?: boolean }[];
   pin?: { profile: string; digits: number; step: 'current' | 'new' | 'confirm'; msg?: 'wrong' | 'mismatch' | 'wait' };
+  /** This session waits for the active profile's PIN (`SessionLocks`). */
+  phoneLocked?: boolean;
 }
 
 export interface RawResponse {

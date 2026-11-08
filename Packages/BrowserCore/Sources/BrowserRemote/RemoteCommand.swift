@@ -46,6 +46,9 @@ public enum RemoteCommand: Sendable, Equatable {
     case control(screen: Int, index: Int)
     /// A key of the PIN pad on the TV (`pin`), only while one is up.
     case pin(PinKey)
+    /// A PIN key from a session that is locked (`SessionLocks`): it goes to that session's own
+    /// pad, never the TV's. Only the server makes it; no message parses to it.
+    case sessionPIN(PinKey)
     /// Switches to profile `id` (`profile`): at once, or after its PIN on the TV's pad.
     case profile(String)
     /// A test agent's request (`AgentRequest`); only with agent access.

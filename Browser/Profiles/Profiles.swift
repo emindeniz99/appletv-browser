@@ -66,6 +66,15 @@ final class Profiles {
                 Diagnostics.log(.storage, "-WBProfile could not make its profile (\(problem)); opening the last one")
             }
         }
+        if let forced = TestMode.profile, ProfileList.isValidID(forced), list.profile(forced) != nil,
+            let pin = TestMode.profilePIN
+        {
+            if pin == "none" {
+                ProfilePIN.remove(for: forced)
+            } else if PINVerifier.isValid(pin) {
+                _ = ProfilePIN.set(pin, for: forced)
+            }
+        }
         return ProfileLaunch.choice(
             list: list, last: device.string(forKey: Keys.last), askAtLaunch: askAtLaunch, forced: TestMode.profile)
     }
@@ -112,6 +121,8 @@ final class Profiles {
     func setHasPIN(_ hasPIN: Bool, for id: String) {
         list.setHasPIN(hasPIN, for: id)
         save()
+        // The open profile's phones: a new PIN locks every session, a removed one frees them.
+        if id == activeID { PhoneRemote.shared.updateSessionLocks(relock: hasPIN) }
     }
 
     /// Deletes profile `id`, which is not the active one (the caller switches away first), in

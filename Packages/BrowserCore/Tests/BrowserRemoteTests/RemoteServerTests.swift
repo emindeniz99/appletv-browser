@@ -83,6 +83,8 @@ private final class RawClient: @unchecked Sendable {
 /// What the server handed the app.
 private final class Received: Sendable {
     let commands = Mutex<[RemoteCommand]>([])
+    /// The session each command came from, in the same order.
+    let clients = Mutex<[Int]>([])
     let events = Mutex<[RemoteServer.Event]>([])
 }
 
@@ -104,7 +106,10 @@ private final class Received: Sendable {
             files: files,
             allowedHosts: { ["127.0.0.1:\($0)"] },
             deliver: { block in DispatchQueue.global().async(execute: block) },
-            onCommand: { command, _ in received.commands.withLock { $0.append(command) } },
+            onCommand: { command, client in
+                received.commands.withLock { $0.append(command) }
+                received.clients.withLock { $0.append(client) }
+            },
             onEvent: { event in received.events.withLock { $0.append(event) } }, transferLifetime: transferLifetime,
             approvalTimeout: approvalTimeout, typedGuessBudget: typedGuessBudget)
         server.start()
@@ -302,6 +307,68 @@ private final class Received: Sendable {
             client.send(upgradeRequest(port: port, token: token))
             #expect(await client.response().hasPrefix("HTTP/1.1 429"))
         }
+    }
+
+    /// The next `state` on `client`, or nil after a few frames or when the socket closed.
+    private func nextState(_ client: RawClient) async -> [String: Any]? {
+        for _ in 0..<10 {
+            guard let next = await client.nextFrame(), next.opcode == 2 else { return nil }
+            if let message = open(next.payload), message["t"] as? String == "state" { return message }
+        }
+        return nil
+    }
+
+    @Test("A session to a profile with a PIN stays locked until its own PIN; another session stays locked meanwhile")
+    func sessionLocks() async throws {
+        let (server, port, received) = try await start()
+        defer { server.stop() }
+        server.setSessionLocks(required: true, relock: true)
+        let (first, firstChallenge) = try await pair(port: port)
+        let (second, secondChallenge) = try await pair(port: port)
+
+        // Locked: a tab command is refused with `locked` and never reaches the app.
+        first.send(frame(["t": "tab", "op": "new"], challenge: firstChallenge, counter: 1))
+        let refused = try #require(await nextMessage(first, key: pairing.key))
+        #expect(refused["t"] as? String == "notice" && refused["code"] as? String == "locked")
+        #expect(received.commands.withLock { $0 }.isEmpty, "a locked session's command reached the app")
+
+        // A PIN key reaches the app as this session's own, never the TV pad's.
+        first.send(frame(["t": "pin", "digit": 7], challenge: firstChallenge, counter: 2))
+        let keys = await waitFor(received, count: 1)
+        #expect(keys == [.sessionPIN(.digit(7))])
+        let firstID = try #require(received.clients.withLock { $0.first })
+
+        // The app found the PIN right for the first session only.
+        server.unlockSession(firstID)
+        first.send(frame(["t": "tab", "op": "new"], challenge: firstChallenge, counter: 3))
+        second.send(frame(["t": "tab", "op": "new"], challenge: secondChallenge, counter: 1))
+        let after = await waitFor(received, count: 2)
+        #expect(after.last == .newTab, "the unlocked session's command reaches the app")
+        let secondRefused = try #require(await nextMessage(second, key: pairing.key))
+        #expect(secondRefused["code"] as? String == "locked", "the other session stays locked")
+        #expect(received.clients.withLock { $0 }.filter { $0 != firstID }.isEmpty, "nothing from the locked session")
+
+        // The state: the profile's to the unlocked session, the locked one to the other.
+        server.broadcast(["t": "state", "tabs": ["secret"]], locked: ["t": "state", "phoneLocked": true])
+        let full = try #require(await nextState(first))
+        let locked = try #require(await nextState(second))
+        #expect(full["tabs"] != nil && full["phoneLocked"] == nil)
+        #expect(locked["phoneLocked"] as? Bool == true && locked["tabs"] == nil, "a locked session got the profile")
+        // A plain broadcast (a notice to all) never reaches a locked session either.
+        server.broadcast(["t": "state", "tabs": ["secret"]])
+        #expect(await nextState(first) != nil)
+
+        // Lock After, the TV's sleep or a switch to another profile with a PIN: locked again.
+        server.setSessionLocks(required: true, relock: true)
+        first.send(frame(["t": "tab", "op": "new"], challenge: firstChallenge, counter: 4))
+        let relocked = try #require(await nextMessage(first, key: pairing.key))
+        #expect(relocked["code"] as? String == "locked")
+
+        // A profile without a PIN: every session controls it.
+        server.setSessionLocks(required: false, relock: false)
+        second.send(frame(["t": "tab", "op": "new"], challenge: secondChallenge, counter: 2))
+        let free = await waitFor(received, count: 3)
+        #expect(free.count == 3 && free.last == .newTab)
     }
 
     @Test("Sealed commands arrive in order; moves between hops are added up; replays are dropped")

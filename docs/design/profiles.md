@@ -42,7 +42,11 @@ explicit App ID and has no lock.
   feature code reads `ProfileStorage.current` (or the `.shared` objects,
   which come from `ProfileContext`). Encryption later changes that object.
 - **Paired phones: option A** (owner's answer 2): a phone drives whichever
-  profile is active.
+  profile is active, but each phone session to a profile with a PIN
+  starts locked and must type the PIN on the phone (owner, 2026-11-08,
+  after a family member's phone could drive an unlocked profile;
+  [`remote.md`](../remote.md#profiles)). Option C, a phone trusted for one
+  profile, stays a later step.
 - **Lock After and sleep.** A profile with a PIN locks when the app comes
   back after Lock After (30 minutes by default) or, with Ask at Launch on,
   after the TV slept, which the app tells by the wall clock running on while

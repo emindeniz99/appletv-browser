@@ -741,6 +741,36 @@ a listed control (the picker's cards) and Select; anything else answers
 would close the picker and leave the pages open without the PIN, so they
 are refused too.
 
+**Each phone session is locked to a profile with a PIN** (owner,
+2026-11-08: a paired phone is not the profile's owner). While the active
+profile has a PIN, every phone session starts locked, even with the TV
+itself unlocked and in use (`SessionLocks` in BrowserRemote, kept by the
+server per session):
+
+- A locked session gets only `{"phoneLocked": true, "profile": …,
+  "pin": {"profile": "Kids", "digits": n, "step": "current", "msg": …}}`:
+  no page, tabs, favorites, prompt, Now Playing, This Site, screen list
+  or list of profiles. A plain broadcast never reaches it.
+- Every command but a PIN key and the keepalive answers `locked` (pointer
+  strokes are dropped without a notice), agent access included; the test
+  phone of a launch with `-WBPhoneRemoteSessionUnlocked YES` skips the
+  lock.
+- Its `pin` keys go to that session's own pad on the TV (the server turns
+  them into `sessionPIN`), never the TV's pad. The fourth digit checks the
+  PIN with the same attempt count and waits as the TV's pad (`ProfilePIN`,
+  the Keychain); the right PIN unlocks that session only. Other sessions,
+  of the same phone or another, stay locked until they type it. The
+  digits never leave the TV.
+- Switching to a profile with a PIN, a new PIN on the open profile, Lock
+  After and the TV's sleep lock every session again. The phone that
+  switched by typing the profile's PIN on the TV's pad itself stays
+  unlocked. A profile without a PIN, and Guest, need no unlocking. A new
+  session (the panel reopened, the app back from the background) starts
+  locked.
+- The panel shows a lock screen with the profile's picture and the pad
+  instead of its modes. "This phone unlocks Kids" without the PIN
+  (option C) is a later step.
+
 ## Shared links
 
 Open on TV ([`design/open-on-tv.md`](design/open-on-tv.md)): an iOS
@@ -1073,6 +1103,7 @@ otherwise.
 
 | Threat | Defence |
 | --- | --- |
+| Another member of the household's paired phone controls a profile with a PIN while its owner uses it on the TV | every session to a profile with a PIN starts locked and gets nothing of it until that phone types the PIN (`SessionLocks`); switching, Lock After and sleep lock again |
 | Someone guessing the typed code | 2.75 × 10^10 codes, the per-address lockout and a TV-wide budget of failed pairings: at most about 80 guesses in a code's life, and a right guess still waits for Allow on the TV ([The typed code](#the-typed-code)). |
 | A recording of a typed-code pairing on the TV's own page | The code can be guessed offline from the token, but the credential went sealed to the page's X25519 key and the session closed right after. |
 | A shared link to the page | It holds no secret, or at most a used or expired transfer secret ([Add to Home Screen](#add-to-home-screen)). |

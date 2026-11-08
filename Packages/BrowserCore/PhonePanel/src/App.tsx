@@ -9,7 +9,7 @@ import { ALargeSmall, ChevronRight, ChevronsUpDown, CirclePlay, Keyboard, Layers
 import { flush, savedSpeed, saveSpeed } from './motion';
 import { MediaMode, ScrollMode, TabsMode, TypeMode } from './Modes';
 import { PointerMode } from './Pointer';
-import { Avatar, PinSheet, ProfilesSheet } from './Profiles';
+import { Avatar, LockScreen, PinSheet, ProfilesSheet } from './Profiles';
 import { HomeSheet, NameCard, PhoneSheet, SiteSheet } from './Sheets';
 import { send, toast, transport, useStore } from './store';
 import { t } from './strings';
@@ -127,6 +127,16 @@ export function App() {
     ['tabs', t('tabsMode'), <Layers aria-hidden />, false],
     ['media', t('mediaMode'), <CirclePlay aria-hidden />, playing],
   ];
+
+  // A session to a profile with a PIN shows only the lock screen until the PIN is typed here.
+  if (state?.phoneLocked) {
+    return (
+      <div className="app">
+        <Toast />
+        <LockScreen />
+      </div>
+    );
+  }
 
   return (
     <div className="app">

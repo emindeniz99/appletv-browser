@@ -190,6 +190,8 @@ public struct RemoteState: Codable, Sendable, Equatable {
     /// This Network's choice on the TV, `home` or `shared` (`PhoneRemoteNetwork`): the panel shows
     /// its dismissed "Not protected" banner again when the TV goes back to Home from Shared.
     public var network: String? = nil
+    /// This phone's session waits for the active profile's PIN (`SessionLocks`); absent otherwise.
+    public var phoneLocked: Bool? = nil
 
     /// A tab as the browser knows it.
     public struct TabInput: Sendable {
