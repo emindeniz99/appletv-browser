@@ -14,8 +14,8 @@
 //  Private web views share one non-persistent store, which exists only in memory and is
 //  dropped when the last private tab closes.
 //
-//  The private store follows nebula-browser commit 3d45067 ("add private tabs with a
-//  non-persistent data store"), rewritten here in Swift.
+//  The private store comes from our own earlier tvOS browser work (private tabs on a
+//  non-persistent data store), rewritten here in Swift.
 //
 
 import BrowserCore

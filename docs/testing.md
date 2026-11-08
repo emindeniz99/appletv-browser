@@ -11,10 +11,79 @@ TV itself. What to check lives in [`test-pages.md`](test-pages.md) and
 | Tool | What for | Install |
 | --- | --- | --- |
 | Xcode (version in `.xcode-version`) | build, simulator, `devicectl`, `xcstringstool`, `swift-format` | Mac App Store or `xcodes install` |
+| [mise](https://mise.jdx.dev) | Bun, uv and Python at the versions the repository pins, and the `mise run` tasks | `brew install mise`, then `mise trust && mise install` in the checkout |
 | tvOS simulator runtime | the simulator | Xcode > Settings > Components |
 | [axe](https://github.com/cameroncooke/AXe) | remote presses, screenshots and the accessibility tree in the simulator | `brew install cameroncooke/axe/axe` |
 | ffmpeg | renders the test video on the server's first run | `brew install ffmpeg` |
-| `/usr/bin/python3` | the test server (standard library only) | ships with macOS |
+| `/usr/bin/python3` | the test server and the crash report reader (standard library only) | ships with macOS |
+| devlock | the shared `native-tests`, `xcode-build` and `appletv` locks | on the owner's Mac |
+
+## Toolchain
+
+`mise.toml` pins Bun and uv, `.python-version` pins Python (3.14.10) and
+`.xcode-version` pins Xcode. Every pin is a release at least seven days old
+on the day it was set. mise's release-age filter does not apply to exact
+versions, so check the release date before raising one.
+
+The common commands are mise tasks (`mise tasks` lists them):
+
+| Task | What it runs |
+| --- | --- |
+| `mise run test` | the BrowserCore package tests, under `devlock run native-tests … -- timeout 1200 swift test`; arguments after `--` go to `swift test` (`--scratch-path <dir>`) |
+| `mise run lint` | `swift-format lint --strict`, the concurrency lint and `bun check`; exits non-zero on any finding |
+| `mise run test-server` | the test server, on `/usr/bin/python3` |
+| `mise run wb -- …`, `e2e -- …`, `monkey -- …`, `vectors` | the TypeScript scripts below, on the pinned Bun |
+| `mise run atv -- …` | the pyatv helper, through uv |
+| `mise run inspect -- …` | the Web Inspector client |
+
+Tasks run from the repository root, so relative paths in their arguments
+start there.
+
+**TypeScript scripts.** `scripts/remote/*.mts` and `scripts/monkey/run.mts`
+are TypeScript run by Bun. At run time they depend on nothing: Node's
+built-in modules, the global `WebSocket` and `fetch`, and the vendored
+`nacl.js`. `.mts` keeps them explicit ES modules, so Node 24 runs them too
+(`node scripts/remote/vectors.mts` printed the same bytes). Run them through
+`mise run` or `mise exec`: the shebang's `bun` is whichever comes first on
+`PATH`, which can be an older one from Homebrew.
+
+The only dependency is type declarations for `bun check`, which has no Bun
+or Node types built in: `scripts/package.json` lists `@types/bun`,
+`bun-types`, `@types/node` and `undici-types` at exact versions, and
+`scripts/bun.lock` holds them. They are `.d.ts` files only, with no install
+scripts. `mise run lint` installs them with `--frozen-lockfile` into
+`scripts/node_modules` (ignored by git); nothing else needs them.
+`scripts/bunfig.toml` refuses a package younger than seven days
+(`minimumReleaseAge = 604800`, in seconds; it refused a three-day-old
+`undici-types` when tried), never runs lifecycle scripts (`ignoreScripts`)
+and writes exact versions. Keep `trustedDependencies` empty.
+
+**Python.** `scripts/touch/atv.py` declares pyatv in a PEP 723 header with
+`exclude-newer = "7 days"`, and `scripts/touch/atv.py.lock` holds its 31
+packages with hashes; `mise run atv` runs it with `--locked`, so a stale
+lock fails. `UV_PYTHON_DOWNLOADS=never` (in `mise.toml`) keeps uv on the
+Python mise installed. The other scripts use the standard library only:
+
+- `scripts/lint/concurrency-callbacks.py` and
+  `scripts/inspect/web-inspector.py` run on the pinned Python through their
+  tasks, with `-I`; both still run on `/usr/bin/python3` (3.9).
+- `scripts/test-server.py` stays on `/usr/bin/python3`: Homebrew's 3.15
+  once did not accept the simulator's connections (The test server, below),
+  and the system Python is the one checked with the Apple TV.
+- `scripts/device/crash_report.py` stays on `/usr/bin/python3 -I`:
+  `crashes.sh` and `install.sh` run it and need nothing installed.
+- `scripts/typing/field_writes.py` runs inside lldb's own Python.
+
+### Work folder
+
+`WB_WORK_ROOT` is where the scripts put large build and download folders:
+the block list builder and its downloads (`blocklists/`), the vendoring
+script's temporary checkout (`vendor-tmp/`), and a `DerivedData/` that
+`scripts/device/crashes.sh` searches for dSYMs (the folder itself and each
+folder in it). It defaults to `build/` in the checkout, which git ignores.
+Put it on an external disk if the internal one is tight, for example
+`export WB_WORK_ROOT=/Volumes/<disk>/appletv-browser`. Nothing in the
+repository sets it.
 
 ## Block lists
 
@@ -38,9 +107,9 @@ scripts/blocklists/build.sh
    `blocklist-manifest.json` (addresses, fetch time, SHA-256 of each list
    and group, rule counts) to `Browser/Resources/Blocklists/`.
 
-With `/Volumes/<disk>/tools` mounted, the build and the downloads live
-there; otherwise under `build/`. `BLOCKLIST_WORK` moves them. A run takes
-about 30 seconds once the builder is built.
+The build and the downloads live in `$WB_WORK_ROOT/blocklists`
+([Work folder](#work-folder)); `BLOCKLIST_WORK` moves them on their own. A
+run takes about 30 seconds once the builder is built.
 
 Git ignores the output: three JSON files of 1 to 10 MB each would bloat the
 history at every refresh. The Browser target's "Check Block Lists" build
@@ -288,6 +357,31 @@ any crash since the previous install as a warning, so whoever installs next
 sees it even if the last tester did not look. A crash found this way goes to
 [`BUGS.md`](BUGS.md), and becomes a test before its fix.
 
+## Launch flags in Release builds
+
+These testing flags are compiled into every build, Release included, so
+the owner's TV (which runs Release builds) can be tested with agent access:
+
+| Flag | What it does |
+| --- | --- |
+| `-WBPhoneRemoteSecret <secret>` | pairs the phone remote with a test secret for this launch, and turns the remote on |
+| `-WBAgentAccess YES` | with that secret: agent access (`ui`, `press`, `key`), which reads every label on screen, private tabs included ([`remote.md`](remote.md#threat-model)) |
+| `-WBTestPrivate YES` | outside pages open in private tabs; userscripts and `-WBPageProbe` run in private tabs |
+| `-WBPageProbe <expression>`, `-WBPageProbeDelay <seconds>` | evaluates the expression in each loaded page and logs the result |
+| `-WBFrameProbe YES` | logs what every frame does with media ([`privacy.md`](privacy.md)) |
+| `-WBInspectable YES` | lets Safari's Develop menu inspect the pages (always on in Debug) |
+| `-WBLocalOnly YES` | pages and requests reach only loopback hosts (the monkey test) |
+| `-WBOpenURL <address>` | opens the address at launch (UI tests) |
+| `-WBScriptMediaPause YES` | pauses media with a script instead of WebKit's suspension |
+| `-WBBlocklistExpiry <seconds>` | overrides how old block lists may get before a refresh |
+
+Only a launch argument sets them. Nothing in the app's UI or the phone
+remote writes these keys, and on a TV a launch argument comes only from a
+Mac that can launch the app there: Xcode or `devicectl` with the TV paired
+as a device. A normal launch from the Home screen has none, and the next
+one ends them. A build handed to anyone else should compile them out
+(the roadmap's "Before the repository goes public").
+
 ## Diagnosing a site
 
 For a site whose player or page does not work. Three tools, all for the
@@ -329,9 +423,9 @@ Without Safari, `scripts/inspect/web-inspector.py` talks to the same
 inspector from the command line:
 
 ```bash
-/usr/bin/python3 -I scripts/inspect/web-inspector.py <sim-udid> <part-of-the-page-address> frames
-/usr/bin/python3 -I scripts/inspect/web-inspector.py <sim-udid> film-page eval probe.js --frame embed.example
-/usr/bin/python3 -I scripts/inspect/web-inspector.py <sim-udid> film-page net 20
+mise run inspect -- <sim-udid> <part-of-the-page-address> frames
+mise run inspect -- <sim-udid> film-page eval probe.js --frame embed.example
+mise run inspect -- <sim-udid> film-page net 20
 ```
 
 `eval` evaluates a file's JavaScript (an expression; WebKit's inspector
@@ -350,29 +444,29 @@ What went wrong on a film site, found with these:
 
 ## Reading the screen as text
 
-Read the screen with `scripts/remote/wb.mjs ui` rather than a screenshot,
-and press controls by identifier with `wb.mjs press` rather than counting
+Read the screen with `mise run wb -- ui` (`scripts/remote/wb.mts`) rather
+than a screenshot, and press controls by identifier with `wb -- press` rather than counting
 arrow presses. Take a screenshot only for what text cannot show: layout,
 colours, the page's own content (it is not in the list; the page's title
 and address are), video. How it works and what it exposes:
 [`remote.md`](remote.md#agent-access).
 
 On the Apple TV, `install.sh --agent` launches the build with agent access
-and writes the connection file; in a simulator, `wb.mjs launch` does both:
+and writes the connection file; in a simulator, `wb -- launch` does both:
 
 ```bash
 WB_ATV_UDID=<udid> WB_ATV_IP=<tv-ip> scripts/device/install.sh --agent
-node scripts/remote/wb.mjs launch --sim <sim-udid>   # simulator
-node scripts/remote/wb.mjs launch --device <udid> --host <tv-ip>   # relaunch, no install
-node scripts/remote/wb.mjs launch --device <udid> --host <tv-ip> -- -WBTestPrivate YES   # with launch arguments
+mise run wb -- launch --sim <sim-udid>   # simulator
+mise run wb -- launch --device <udid> --host <tv-ip>   # relaunch, no install
+mise run wb -- launch --device <udid> --host <tv-ip> -- -WBTestPrivate YES   # with launch arguments
 
-node scripts/remote/wb.mjs ui            # what is on screen
-node scripts/remote/wb.mjs ui --all      # also plain text and images
-node scripts/remote/wb.mjs key playpause # the menu
-node scripts/remote/wb.mjs press menu.settings   # by identifier
-node scripts/remote/wb.mjs press "All Tabs"      # or by label
-node scripts/remote/wb.mjs press tabs.card --nth 1
-node scripts/remote/wb.mjs key menu      # closes the panel on top
+mise run wb -- ui            # what is on screen
+mise run wb -- ui --all      # also plain text and images
+mise run wb -- key playpause # the menu
+mise run wb -- press menu.settings   # by identifier
+mise run wb -- press "All Tabs"      # or by label
+mise run wb -- press tabs.card --nth 1
+mise run wb -- key menu      # closes the panel on top
 ```
 
 `ui` prints, for example:
@@ -600,7 +694,7 @@ per web view; it is WebKit's own debug report, not a crash.
 `BrowserUITests/Monkey` sends random, weighted Siri Remote input for a set
 time: arrows, Select, Menu, Play/Pause (single, double and held), held
 Select, typing a test page's address into the search screen, and pauses.
-`scripts/monkey/run.mjs` runs it and, at the same time, acts as a phone on
+`scripts/monkey/run.mts` (`mise run monkey`) runs it and, at the same time, acts as a phone on
 the remote's channel: pointer moves, scrolls, clicks and double clicks,
 opening test pages (in this tab or a new one), typing into the TV's prompt,
 new, switched and closed tabs, favourites, media play, pause, skip and
@@ -617,10 +711,10 @@ xcodebuild build-for-testing -project Browser.xcodeproj -scheme Browser -configu
 xcrun simctl install <sim-udid> <dd>/Build/Products/Debug-appletvsimulator/Browser.app
 
 # a 10-minute run with a random seed (printed)
-node scripts/monkey/run.mjs --sim <sim-udid> --derived-data <dd>
+mise run monkey -- --sim <sim-udid> --derived-data <dd>
 
 # replay: the same seed, stopping the presses where the failing run stopped
-node scripts/monkey/run.mjs --sim <sim-udid> --derived-data <dd> --seed 4242 --seconds 900 --steps 1312
+mise run monkey -- --sim <sim-udid> --derived-data <dd> --seed 4242 --seconds 900 --steps 1312
 ```
 
 Options: `--seconds` (default 600), `--seed`, `--steps`, `--port` (the test
@@ -649,7 +743,7 @@ failed.
 
 XCUITest ends a test method when an element it acts on is gone, which
 happens when a phone command closes the screen between the check and the
-press. That is the harness, not the app: `run.mjs` starts the test again at
+press. That is the harness, not the app: `run.mts` starts the test again at
 the next step (`WB_MONKEY_FIRST`, which skips the seed's draws for the steps
 already sent) and counts it as `harnessRestarts`. Any other failure ends
 the run.
@@ -685,7 +779,7 @@ Guard rails:
 - Simulator only. A UI test puts an Apple TV in Automation Mode, and the
   monkey would change the owner's settings and tabs.
 - On a Mac shared with other agents, hold `native-tests` for the whole run
-  (`devlock run native-tests "<what>" <ttl> -- timeout <ttl> node scripts/monkey/run.mjs ...`).
+  (`devlock run native-tests "<what>" <ttl> -- timeout <ttl> mise run monkey -- ...`).
   For an hour, run four quarters with seeds `S`, `S+1`, `S+2` and `S+3`, and
   let others' tests through in between.
 
@@ -703,12 +797,16 @@ counts as an app bug.
 way the Remote app on an iPhone does.
 
 ```bash
-python3.14 -m venv ~/.venvs/wb-pyatv
-~/.venvs/wb-pyatv/bin/pip install --require-hashes --only-binary=:all: -r scripts/touch/requirements.txt
 export WB_ATV_IP=<apple-tv-lan-ip>
-~/.venvs/wb-pyatv/bin/python -I scripts/touch/atv.py pair     # once; type the PIN the TV shows
-~/.venvs/wb-pyatv/bin/python -I scripts/touch/atv.py steps "swipe:450:500:540:500:300,wait:0.5,click"
+mise run atv -- pair     # once; type the PIN the TV shows
+mise run atv -- steps "swipe:450:500:540:500:300,wait:0.5,click"
 ```
+
+`mise run atv` is `uv run --locked --script scripts/touch/atv.py`: the
+script declares its dependencies in its own header (PEP 723), and uv
+installs exactly what `scripts/touch/atv.py.lock` holds, with hashes and
+wheels only, into a cached environment of its own. Nothing to set up by
+hand.
 
 `key:<button>` presses a remote button the same way (`up`, `down`, `left`,
 `right`, `select`, `menu`, `home`, `play_pause`; add `:hold` to hold for a
@@ -755,10 +853,13 @@ What to know before using it (audit of 2026-11-07, pyatv 0.18.0):
 
 - The source on PyPI matches the GitHub tag. It sends nothing anywhere but
   the TV, and nothing on the Companion path listens on a port.
-- The requirements file pins 31 packages with hashes for macOS arm64 and
-  Python 3.14. Five sit above pyatv's own pins to clear known advisories.
-  Several are compiled wheels (cryptography, protobuf, miniaudio and
-  others).
+- The lock pins 31 packages with hashes, wheels only (`no-build`). It holds
+  the audited versions, except zeroconf 0.153.0 and typing-inspection
+  0.4.4, one release below the audit's: 0.154.0 and 0.4.5 came out within
+  the seven-day window (2026-11-06 and 2026-11-04), and OSV lists no
+  advisory for the older two. Several are compiled wheels (cryptography,
+  protobuf, miniaudio and others); miniaudio 1.71 has none for Python 3.15,
+  so the script needs 3.14 (`requires-python`).
 - The pairing file holds the long-term private key in plain text. It
   defaults to `~/.config/wb-browser/pyatv.conf` (`WB_ATV_CREDS` moves it);
   keep it out of every repo. Unpair under the TV's Settings > Remotes and
@@ -790,7 +891,7 @@ back to an older text; `expect:` then reads the field. With the search
 screen open (Play/Pause for the menu, then select on the address bar):
 
 ```bash
-WB_TYPE_MS=30 ~/.venvs/wb-pyatv/bin/python -I scripts/touch/atv.py steps \
+WB_TYPE_MS=30 mise run atv -- steps \
   "text:,keys:hızlı yazınca ışık ĞÜŞİÖÇ https://example.com/a?q=1,expect:hızlı yazınca ışık ĞÜŞİÖÇ https://example.com/a?q=1"
 ```
 
@@ -809,7 +910,7 @@ you type (Apple's Search app sends none); one text update per key, or two,
 is the bug.
 
 ```bash
-~/.venvs/wb-pyatv/bin/python -I scripts/touch/atv.py steps "listen:300"
+mise run atv -- steps "listen:300"
 ```
 
 Before you compare runs, check which commit is on the TV: a branch name is
@@ -841,7 +942,7 @@ you click one).
 
 ## Phone remote
 
-`scripts/remote/e2e.mjs` acts as a phone against the running app. It
+`scripts/remote/e2e.mts` (`mise run e2e`) acts as a phone against the running app. It
 launches the installed app with `-WBPhoneRemoteSecret <random secret>`,
 which turns the remote on with that secret for one launch (not stored),
 then serves a test page from the Mac, opens it on the TV and checks the
@@ -860,16 +961,16 @@ refuses agent requests, then relaunches with agent access, checks `ui`,
 `key` and `press` (Reading the screen as text), and uses them to open a
 private tab on a page with a random title that no state message may
 contain, over the page, the menu or the tab grid; then it closes that tab.
-Node 22 or later. 53 checks; on 2026-11-07 they passed in the simulator
+53 checks; on 2026-11-07 they passed in the simulator
 and on the Apple TV.
 
 ```bash
 # simulator: install the build first
 xcrun simctl install <sim-udid> <path/to/Browser.app>
-node scripts/remote/e2e.mjs --sim <sim-udid>
+mise run e2e -- --sim <sim-udid>
 
 # Apple TV (the Mac and the TV on the same network)
-node scripts/remote/e2e.mjs --device <tv-udid> --host <tv-ip>
+mise run e2e -- --device <tv-udid> --host <tv-ip>
 ```
 
 Things that misled checks on 2026-11-07:
@@ -889,10 +990,12 @@ Things that misled checks on 2026-11-07:
   simulator app at the end. `lsof -nP -iTCP:47801-47803 -sTCP:LISTEN`
   shows who holds them.
 - A TV whose display sleeps puts the app in the background, which stops
-  the server; wake it (`scripts/touch/atv.py steps key:menu`) and relaunch.
+  the server; wake it (`mise run atv -- steps key:menu`) and relaunch.
 - The built-in browser pane of the Claude app cannot open LAN addresses;
   `open "http://<tv-ip>:47801/#s=…"` pairs the Mac's default browser.
 
-`node scripts/remote/vectors.cjs` regenerates the interop vectors the Swift
-tests hold, from the vendored `nacl.js`.
+`mise run vectors` (`scripts/remote/vectors.mts`) prints the interop vectors
+the Swift tests hold, from the vendored `nacl.js`; its output is
+`Packages/BrowserCore/Tests/BrowserRemoteTests/Resources/interop-vectors.json`
+byte for byte.
 

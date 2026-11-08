@@ -19,6 +19,22 @@ source. Human-facing setup is in [`CONTRIBUTING.md`](CONTRIBUTING.md).
    Remote input), [`testing.md`](docs/testing.md) (commands, device,
    simulator, diagnosing a site), [`crash-audit.md`](docs/crash-audit.md).
 
+## Toolchain
+
+Xcode is pinned in `.xcode-version`; everything else in `mise.toml` (Bun, uv)
+and `.python-version`. Once per checkout: `mise trust && mise install`.
+`mise tasks` lists the commands; the common ones:
+
+- `mise run lint`: swift-format, the concurrency lint and `bun check`.
+- `mise run test`: the package tests, through `devlock run native-tests`.
+- `mise run wb -- …`: agent access (read the screen, press, move, click).
+- `mise run test-server`, `mise run e2e`, `mise run monkey`, `mise run atv`.
+
+Run scripts through `mise run` or `mise exec`, not a bare `bun`: another Bun
+earlier on `PATH` would win. The scripts are TypeScript (`.mts`) with no
+runtime dependencies; the only packages are type declarations for
+`bun check`. Details: [`docs/testing.md`](docs/testing.md#toolchain).
+
 ## How to work
 
 - **Fix the class, not only the bug.** With each fix, add what would have

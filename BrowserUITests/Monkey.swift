@@ -8,17 +8,17 @@
 //  is printed as a `WB-MONKEY <step>` line; a failure also prints the last 50 as
 //  `WB-MONKEY-LAST` lines.
 //
-//  scripts/monkey/run.mjs is the usual way in: it launches the app with the sanitizer and
+//  scripts/monkey/run.mts is the usual way in: it launches the app with the sanitizer and
 //  runtime-check environment, sends phone-remote commands alongside, and watches for crash
 //  reports and web content process storms. Environment (TEST_RUNNER_ prefix through xcodebuild):
 //
 //      WB_MONKEY_SECONDS   how long to run (default 600)
 //      WB_MONKEY_SEED      the generator's seed (default: random, printed)
 //      WB_MONKEY_STEPS     stop after this many inputs (for replaying up to a failure)
-//      WB_MONKEY_FIRST     the first step's number (default 1): run.mjs restarts the test where
+//      WB_MONKEY_FIRST     the first step's number (default 1): run.mts restarts the test where
 //                          XCUITest interrupted it, and the seed's sequence goes on from there
 //      WB_MONKEY_HANG      seconds one input may take before it counts as a hang (default 20)
-//      WB_MONKEY_ATTACH    1: drive the app already running (run.mjs launched it); otherwise
+//      WB_MONKEY_ATTACH    1: drive the app already running (run.mts launched it); otherwise
 //                          launch it here with WB_LAUNCH_ARGS and WB_APP_ENV
 //      WB_SERVER           the test server (default http://127.0.0.1:8200)
 //
@@ -157,7 +157,7 @@ nonisolated final class Monkey: XCTestCase {
             }
             Thread.sleep(forTimeInterval: pause)
 
-            // A crash ends the process: fail here, run.mjs adds the crash report.
+            // A crash ends the process: fail here, run.mts adds the crash report.
             switch app.state {
             case .runningForeground: break
             case .notRunning, .unknown:

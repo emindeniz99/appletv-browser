@@ -9,9 +9,9 @@
 //  WebVTT subtitles are drawn over the video in the user's system caption style, with a
 //  Subtitles menu in the transport bar.
 //
-//  Rewritten in Swift after nebula-browser (alan-maldonado/appletv-nebula-browser, at
-//  30809e0): _Project/Browser/BrowserNativeVideoPlayerViewController.m and
-//  BrowserVideoPlaybackCoordinator.m. Nebula draws its own transport bar; this one keeps AVKit's.
+//  Behaviour modelled on Nebula's native player (alan-maldonado/appletv-nebula-browser, which
+//  has no licence, so no code of it is used): play a page's video in a native player and hand
+//  the position back. Nebula draws its own transport bar; this one keeps AVKit's.
 //
 
 import AVKit

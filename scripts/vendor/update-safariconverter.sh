@@ -5,7 +5,8 @@
 # Usage: scripts/vendor/update-safariconverter.sh [<tag-or-commit>]
 #        (default: the newest v* release tag)
 #
-# 1. Fetches that revision into a temporary folder (on /Volumes/<disk> when mounted).
+# 1. Fetches that revision into a temporary folder under $WB_WORK_ROOT/vendor-tmp (default
+#    build/vendor-tmp in the repo; docs/testing.md).
 # 2. Replaces Sources/ContentBlockerConverter and Sources/FilterEngine and LICENSE with
 #    upstream's, keeping our ContentBlockerConverterVersion.swift.
 # 3. Writes that file's three versions the way upstream's GenerateVersion plugin would: the
@@ -48,11 +49,7 @@ if [[ -z "${REF}" ]]; then
     REF="$(git ls-remote --tags --refs "${UPSTREAM}" 'v*' | awk '{print $2}' | sed 's#refs/tags/##' | sort -V | tail -1)"
 fi
 
-if [[ -d /Volumes/<disk>/tools ]]; then
-    TMP_ROOT="/Volumes/<disk>/tools/vendor-tmp"
-else
-    TMP_ROOT="${REPO}/build/vendor-tmp"
-fi
+TMP_ROOT="${WB_WORK_ROOT:-${REPO}/build}/vendor-tmp"
 mkdir -p "${TMP_ROOT}"
 WORK="$(mktemp -d "${TMP_ROOT}/safariconverter.XXXXXX")"
 trap 'rm -rf "${WORK}"' EXIT

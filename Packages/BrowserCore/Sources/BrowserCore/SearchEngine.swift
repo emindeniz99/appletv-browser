@@ -2,9 +2,9 @@
 //  SearchEngine.swift
 //  BrowserCore
 //
-//  Yahoo and Startpage, and their query URLs, come from nebula-browser
-//  (alan-maldonado/appletv-nebula-browser, at 30809e0): _Project/Browser/BrowserPreferencesStore.m,
-//  BrowserSearchEngines(). Google stays the default.
+//  Yahoo and Startpage joined the list because Nebula offers them
+//  (alan-maldonado/appletv-nebula-browser at 0185dba); their query URLs are the engines' own
+//  public search addresses. Google stays the default.
 //
 
 import Foundation
