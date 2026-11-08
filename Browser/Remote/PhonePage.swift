@@ -4,8 +4,8 @@
 //
 //  The phone remote's Page tab (docs/remote.md): the zoom of the page on screen, and This Site's
 //  choices for its site, read and written through the same `SiteSettingsModel` the This Site
-//  panel uses, so the phone dims what This Site dims (a private tab writes nothing per site) and
-//  writes what it writes. Nothing changes unless the phone sends a command for it.
+//  panel uses, so the phone dims what This Site dims and writes what it writes (in a private tab,
+//  to `PrivateSession` only). Nothing changes unless the phone sends a command for it.
 //
 
 import BrowserCore
@@ -115,8 +115,8 @@ enum PhonePage {
         }
     }
 
-    /// Zoom Out, Zoom In and the zoom level's reset, as in the menu (kept for the site, except in
-    /// a private tab).
+    /// Zoom Out, Zoom In and the zoom level's reset, as in the menu (kept for the site; in a
+    /// private tab for private tabs only, in memory).
     static func zoom(_ zoom: RemoteCommand.Zoom, in browser: BrowserViewController) -> String? {
         guard let tab = browser.currentTab, !browser.isStartPageVisible, tab.webView != nil else { return "no-page" }
         switch zoom {

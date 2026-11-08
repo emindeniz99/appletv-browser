@@ -183,12 +183,16 @@ public struct SitePreferenceList: Codable, Equatable, Sendable {
     /// What applies to the page at `url`: each field from the most specific record that covers
     /// the page's site and sets it (news.example.com's own choice, else example.com's). Empty for
     /// a page with no site. `skipping` leaves one record out: what the page would get without
-    /// that site's own choice, which is what its Default means.
-    public func resolved(for url: URL?, skipping: String? = nil) -> SitePreferences {
+    /// that site's own choice, which is what its Default means. `replacing` stands in for the
+    /// stored records of the same sites (private tabs' records, `PrivateSiteChoices`).
+    public func resolved(
+        for url: URL?, skipping: String? = nil, replacing overrides: [String: SitePreferences] = [:]
+    ) -> SitePreferences {
         guard let site = BlockingOffSites.site(of: url) else { return SitePreferences(site: "") }
         var result = SitePreferences(site: site)
         let skipped = skipping?.lowercased()
-        let covering = entries.filter { $0.covers(site) && $0.site != skipped }
+        let records = entries.filter { overrides[$0.site] == nil } + overrides.values
+        let covering = records.filter { $0.covers(site) && $0.site != skipped }
         for entry in covering.sorted(by: { $0.site.count > $1.site.count }) {
             result.requestAs = result.requestAs ?? entry.requestAs
             result.dark = result.dark ?? entry.dark

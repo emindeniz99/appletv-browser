@@ -51,17 +51,41 @@ enum PageAddOns {
 
     private static let siteRulesKey = "addOns.siteRules"
 
+    /// The site rules for `page`; in a private tab, with the elements hidden or shown again
+    /// there (`PrivateSession`).
+    static func rules(for page: URL?, isPrivate: Bool) -> [SiteStyleRule] {
+        PrivateSession.choices.rules(for: page, saved: siteRules, isPrivate: isPrivate)
+    }
+
+    /// Hide an Element: kept in UserDefaults, or from a private tab in memory for private tabs.
+    static func hide(_ rule: SiteStyleRule, isPrivate: Bool) -> SiteStyleRules.AddResult {
+        guard isPrivate else { return siteRules.add(rule) }
+        let result = PrivateSession.choices.hide(rule)
+        if result == .added { NotificationCenter.default.post(name: .addOnsDidChange, object: nil) }
+        return result
+    }
+
+    /// Show Hidden Elements Again for `page`; from a private tab for private tabs only.
+    static func showHiddenElements(for page: URL?, isPrivate: Bool) {
+        guard isPrivate else {
+            for rule in siteRules.rules(for: page) where rule.kind == .hide { siteRules.remove(id: rule.id) }
+            return
+        }
+        PrivateSession.choices.showHiddenElements(for: page, saved: siteRules)
+        NotificationCenter.default.post(name: .addOnsDidChange, object: nil)
+    }
+
     /// The reading choices for `page` (This Site's, else Settings'). Where WebKit can draw the
     /// minimum font size itself (`BrowserWebView.minimumFontSize`), the script leaves it out.
-    static func reading(for page: URL?) -> ReadingOptions {
-        BrowserSettings.shared.reading(for: page)
+    static func reading(for page: URL?, isPrivate: Bool) -> ReadingOptions {
+        BrowserSettings.shared.reading(for: page, isPrivate: isPrivate)
     }
 
     /// The scripts for a main-frame load of `page`. `log` writes the advanced-rule lookup to the
     /// diagnostics log (never for a private tab).
     static func scripts(for page: URL, isPrivate: Bool, log: Bool) -> [PageScript] {
         var scripts: [PageScript] = []
-        if ContentBlocker.isEnabled, !ContentBlocker.isBlockingOff(for: page) {
+        if ContentBlocker.isEnabled, !ContentBlocker.isBlockingOff(for: page, isPrivate: isPrivate) {
             let advanced = AdvancedBlocker.scripts(for: page, log: log && !isPrivate)
             if let source = advanced.page {
                 scripts.append(PageScript(source: source, injectionTime: 0, mainFrameOnly: true, world: .page))
@@ -70,11 +94,11 @@ enum PageAddOns {
                 scripts.append(PageScript(source: source, injectionTime: 0, mainFrameOnly: true, world: .client))
             }
         }
-        if let source = siteRules.clientScript(for: page) {
+        if let source = SiteStyleRules.clientScript(rules: rules(for: page, isPrivate: isPrivate)) {
             scripts.append(PageScript(source: source, injectionTime: 0, mainFrameOnly: true, world: .client))
         }
         // Reading (Settings and This Site): text size, bolder text and sticky bars, in the main frame.
-        var options = reading(for: page)
+        var options = reading(for: page, isPrivate: isPrivate)
         if WebKitRuntime.canSetMinimumFontSize { options.minimumFontSize = 0 }
         if !options.isStandard {
             scripts.append(

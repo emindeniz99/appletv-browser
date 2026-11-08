@@ -88,14 +88,23 @@ public struct SiteStyleRules: Codable, Equatable, Sendable {
     /// The style sheet for the page at `url`, or nil when the user has none for its site. Each
     /// hidden selector is its own rule, so one the browser cannot parse leaves the others.
     public func styleSheetRules(for url: URL?) -> [String] {
-        rules(for: url).map { rule in
+        Self.styleSheetRules(rules(for: url))
+    }
+
+    public static func styleSheetRules(_ rules: [SiteStyleRule]) -> [String] {
+        rules.map { rule in
             rule.kind == .hide ? "\(rule.text) { display: none !important; }" : rule.text
         }
     }
 
     /// The client-world script that adds the page's rules at document start, or nil.
     public func clientScript(for url: URL?) -> String? {
-        let sheet = styleSheetRules(for: url)
+        Self.clientScript(rules: rules(for: url))
+    }
+
+    /// The client-world script that adds `rules` (a page's) at document start, or nil for none.
+    public static func clientScript(rules: [SiteStyleRule]) -> String? {
+        let sheet = styleSheetRules(rules)
         guard !sheet.isEmpty else { return nil }
         let css = sheet.joined(separator: "\n")
         return """

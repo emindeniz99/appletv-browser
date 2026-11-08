@@ -1,0 +1,21 @@
+//
+//  PrivateSession.swift
+//  Browser
+//
+//  Private tabs' per-site choices (This Site, the menu's switches, the phone's Page tab), in
+//  memory only (`PrivateSiteChoices` in BrowserCore). Nothing here is written to UserDefaults,
+//  the store or the log. It ends with the last private tab (`TabManager`) or the app.
+//
+
+import BrowserCore
+import Foundation
+
+@MainActor
+enum PrivateSession {
+    static var choices = PrivateSiteChoices()
+
+    /// The last private tab closed: its choices go with its cookies and storage.
+    static func end() {
+        choices.end()
+    }
+}

@@ -39,8 +39,11 @@ So the app splits its data by whether losing it is acceptable (owner,
 | Local storage and IndexedDB of normal tabs | `Library/Caches/WebKit/WebsiteData` (the only place they survive a relaunch on the TV; see [Site storage on the Apple TV](#site-storage-on-the-apple-tv)) |
 | Compiled block lists (77 MB for the first three groups; the `hosts` group was not measured), the refreshed catalogs and lists, groups converted on the TV, and the advanced-rule engine | `Library/Caches/ContentRuleLists`, `Library/Caches/Blocklists`; the app compiles again from its bundled lists |
 
-Private tabs are written nowhere. Recently Closed lives in memory only, as
-before, and so does each tab's scroll position (`ScrollRestore`). With
+Private tabs are written nowhere. What a private tab changes in This Site
+lives in memory only (`PrivateSession`, `PrivateSiteChoices` in
+BrowserCore, which has no encoded form) and goes with the last private
+tab. Recently Closed
+lives in memory only, as before, and so does each tab's scroll position (`ScrollRestore`). With
 Settings > Privacy > Clear History On Exit on, the history and the video
 positions are deleted from the store whenever the app goes to the
 background ([`privacy.md`](privacy.md)). The Small items step's settings

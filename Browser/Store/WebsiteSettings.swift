@@ -25,15 +25,20 @@ enum WebsiteSettings {
 
     /// Reset This Site: every choice that applies to `site` goes, its parent sites' included,
     /// as turning one of the per-site switches back on does, so the site then follows Settings
-    /// everywhere. Per-site zoom is kept for exactly one host, so only that one goes.
+    /// everywhere. Per-site zoom is kept for exactly one host, so only that one goes. Normal
+    /// tabs' choices only: a private tab's Reset clears `PrivateSession` instead.
     static func reset(site: String) {
         guard let url = WebsiteSettingsIndex.url(forSite: site) else { return }
         let settings = BrowserSettings.shared
         settings.removeSitePreferences(covering: site)
-        settings.setZoom(settings.defaultZoom, for: url)
-        if ContentBlocker.isBlockingOff(for: url) { ContentBlocker.setBlocking(true, for: url) }
-        if CookieBanners.offSites.isOff(for: url) { CookieBanners.setAnswering(true, for: url) }
-        if TrackingParameterRemoval.keptSites.isOff(for: url) { TrackingParameterRemoval.setRemoving(true, for: url) }
+        settings.setZoom(settings.defaultZoom, for: url, isPrivate: false)
+        if ContentBlocker.isBlockingOff(for: url, isPrivate: false) {
+            ContentBlocker.setBlocking(true, for: url, isPrivate: false)
+        }
+        if CookieBanners.offSites.isOff(for: url) { CookieBanners.setAnswering(true, for: url, isPrivate: false) }
+        if TrackingParameterRemoval.keptSites.isOff(for: url) {
+            TrackingParameterRemoval.setRemoving(true, for: url, isPrivate: false)
+        }
         for rule in PageAddOns.siteRules.rules(for: url) { PageAddOns.siteRules.remove(id: rule.id) }
     }
 }

@@ -67,12 +67,23 @@ enum CookieBanners {
         return sites
     }()
 
-    /// Whether banners on the page at `url` are answered: the setting is on and the site is not off.
-    static func answers(on url: URL?) -> Bool {
-        BrowserSettings.shared.answerCookieBanners && !offSites.isOff(for: url)
+    /// Whether the site of `url` has its banners left alone; in a private tab, a choice made
+    /// there comes first (`PrivateSession`).
+    static func isOff(for url: URL?, isPrivate: Bool) -> Bool {
+        PrivateSession.choices.isOff(.cookieBanners, for: url, saved: offSites, isPrivate: isPrivate)
     }
 
-    static func setAnswering(_ on: Bool, for url: URL?) {
+    /// Whether banners on the page at `url` are answered: the setting is on and the site is not off.
+    static func answers(on url: URL?, isPrivate: Bool) -> Bool {
+        BrowserSettings.shared.answerCookieBanners && !isOff(for: url, isPrivate: isPrivate)
+    }
+
+    /// A normal tab's choice is written to UserDefaults; a private tab's stays in memory.
+    static func setAnswering(_ on: Bool, for url: URL?, isPrivate: Bool) {
+        if isPrivate {
+            PrivateSession.choices.set(.cookieBanners, off: !on, for: url)
+            return
+        }
         offSites.set(!on, for: url)
         UserDefaults.standard.set(try? JSONEncoder().encode(offSites), forKey: offSitesKey)
     }
@@ -90,7 +101,7 @@ enum CookieBanners {
         guard let message = CookieBannerMessage(body: body) else { return }
         switch message {
         case .initialize(let url):
-            guard answers(on: page) else { return }
+            guard answers(on: page, isPrivate: webView.isPrivate) else { return }
             let isMainFrame = frame.isMainFrame
             Task {
                 guard let rules = await rules.value else { return }

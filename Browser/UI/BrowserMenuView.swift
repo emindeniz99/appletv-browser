@@ -48,7 +48,8 @@ struct MenuState {
     var isStartPage: Bool
     var blockedCount: Int
     /// Blocking on this page's site: on, off ("Blocking on This Site"), or nil where the switch
-    /// does not apply (start page, private tab, blocking off or unsupported).
+    /// does not apply (start page, blocking off or unsupported). In a private tab it is the
+    /// private tabs' own choice.
     var siteBlocking: Bool?
     var zoom: Double
     var mode: InputMode
@@ -300,6 +301,14 @@ struct BrowserMenuView: View {
         button("Reader", "doc.plaintext", .reader, isOn: state.isReaderActive, isEnabled: !state.isStartPage)
         button("Dark", "moon.fill", .toggleDarkPages, isOn: state.isDarkPages)
         button("Mobile", "ipad", .toggleMobile, isOn: state.userAgent.isMobile)
+        // Blocking on this site in one press, the header's switch spelled out; only where it applies.
+        if let blocking = state.siteBlocking {
+            if blocking {
+                button("Pause Blocking", "shield.slash", .toggleSiteBlocking)
+            } else {
+                button("Resume Blocking", "shield.fill", .toggleSiteBlocking)
+            }
+        }
         button("Zoom Out", "minus.magnifyingglass", .zoomOut)
         button("\(Int((state.zoom * 100).rounded()))%", "textformat.size", .zoomReset)
         button("Zoom In", "plus.magnifyingglass", .zoomIn)

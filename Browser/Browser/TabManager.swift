@@ -189,7 +189,7 @@ final class TabManager {
         tab.webView?.removeFromSuperview()
         tabs.remove(at: index)
         liveEngines.remove(tab.id)
-        discardPrivateStoreIfUnused()
+        endPrivateSessionIfUnused()
         if tabs.isEmpty {
             newTab(url: nil, select: true)
             return
@@ -209,7 +209,7 @@ final class TabManager {
         }
         tabs.removeAll()
         liveEngines.removeAll()
-        discardPrivateStoreIfUnused()
+        endPrivateSessionIfUnused()
         newTab(url: nil, select: true)
     }
 
@@ -224,7 +224,7 @@ final class TabManager {
         if let blank, let index = tabs.firstIndex(where: { $0 === blank }) {
             tabs.remove(at: index)
             liveEngines.remove(blank.id)
-            discardPrivateStoreIfUnused()
+            endPrivateSessionIfUnused()
             saveSession()
         }
         return tab
@@ -241,9 +241,12 @@ final class TabManager {
         saveSession()
     }
 
-    /// After the last private tab closes, its cookies and storage go with it.
-    private func discardPrivateStoreIfUnused() {
-        if !tabs.contains(where: \.isPrivate) { WebsiteData.discardPrivateStore() }
+    /// After the last private tab closes, its cookies and storage go with it, and so do the
+    /// private tabs' per-site choices.
+    private func endPrivateSessionIfUnused() {
+        guard !tabs.contains(where: \.isPrivate) else { return }
+        WebsiteData.discardPrivateStore()
+        PrivateSession.end()
     }
 
     private func remember(_ tab: BrowserTab) {

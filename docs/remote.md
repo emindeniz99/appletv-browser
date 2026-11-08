@@ -125,9 +125,9 @@ This Site's panel binds to, so the phone dims what This Site dims and
 writes what it writes ([`engine.md`](engine.md#this-site)). A change applies
 at once: every tab takes a new agent or Dark Pages, and the page reloads
 for a change that needs a new load (JavaScript and the three switches), as
-This Site does when it closes. Over a private tab the choices are dimmed,
-as in This Site; the phone gets no site name, and no value for a choice it
-cannot change.
+This Site does when it closes. Over a private tab the choices work as in
+This Site, for private tabs only and in memory until they are closed; the
+phone gets no site name, and no value for a choice it cannot change.
 
 ## The remote's buttons
 
