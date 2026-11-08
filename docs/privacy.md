@@ -222,6 +222,12 @@ what older Webby builds left: the shared session's cookies and cache, its
 
 ## Profiles and Guest
 
+A paired phone is not a profile's owner: while the active profile has a
+PIN, each phone session starts locked and gets nothing of the profile (no
+page, tabs, titles or favorites) until the PIN is typed on that phone,
+which unlocks that session only; switching profiles, Lock After and the
+TV's sleep lock every session again ([`remote.md`](remote.md#profiles)).
+
 Each profile's sign-ins, site storage, history, bookmarks, tabs, settings,
 per-site choices, block list choices, userscripts and extensions are its
 own ([`storage.md`](storage.md#profiles)): every profile's WebKit store has

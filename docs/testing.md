@@ -621,6 +621,8 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBScriptMediaPause YES` | pauses media with a script instead of WebKit's suspension |
 | `-WBScaleZoom YES` | page zoom with CSS `zoom` on the root instead of WebKit's view scale (the fallback; [`engine.md`](engine.md#page-zoom)) |
 | `-WBProfile <id>` | opens that profile at launch, without the picker or its PIN; a missing 8-hex-digit id is made as "Test <id>"; `default` and `guest` open those |
+| `-WBProfilePIN <4 digits>` | with `-WBProfile <id>`: that profile gets this PIN at launch (e2e-secure's per-session lock); `none` removes it (e2e.mts, so an interrupted run starts clean) |
+| `-WBPhoneRemoteSessionUnlocked YES` | with `-WBPhoneRemoteSecret`: the test phone's sessions skip the per-session PIN lock ([`remote.md`](remote.md#profiles)); other phones keep it |
 | `-WBProfileLockSeconds <n>` | a profile with a PIN locks after the app was away `n` seconds, whatever Lock After says (UI tests) |
 | `-WBDefaultsLimitProbe YES` | measures whether tvOS counts the UserDefaults limit per suite: writes 2 x 300 KB, then 1 x 600 KB, to two throwaway suites only, holds off the fallback-tab cut meanwhile, deletes both suites, and logs a `storage` line starting `DEFAULTS PROBE` with the verdict ([`design/profiles.md`](design/profiles.md#as-built-2026-11-08)) |
 | `-WBBlocklistExpiry <seconds>` | overrides how old block lists may get before a refresh |
