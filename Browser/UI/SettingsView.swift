@@ -111,7 +111,64 @@ struct SettingsView: View {
         }
     }
 
-    private var form: some View {
+    /// Guest sees only its own session's choices, kept in memory: the search engine, Request
+    /// Websites As, Dark Pages and Reading. Device-wide and every profile's sections are hidden.
+    @ViewBuilder private var form: some View {
+        if ProfileContext.current.isGuest { guestForm } else { fullForm }
+    }
+
+    private var guestForm: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    ChoiceRow(
+                        "Search Engine", selection: $settings.searchEngine,
+                        choices: SearchEngine.allCases.map { ($0.name, $0) }
+                    )
+                    .accessibilityIdentifier("settings.searchEngine")
+                    ChoiceRow(
+                        "Request Websites As", selection: $settings.userAgentMode,
+                        choices: UserAgentMode.allCases.map { ($0.localizedName, $0) }
+                    )
+                    .accessibilityIdentifier("settings.userAgent")
+                    Toggle("Dark Pages", isOn: $settings.darkPages)
+                        .accessibilityIdentifier("settings.darkPages")
+                } footer: {
+                    Text(
+                        String(
+                            localized: "profiles.guest.footer",
+                            defaultValue: "Guest browsing is private. Nothing is saved when you leave."))
+                }
+                Section("Reading") {
+                    ChoiceRow(
+                        "Minimum Font Size", selection: $settings.minimumFontSize,
+                        choices: ReadingChoices.minimumFontSizes(fallback: nil).compactMap { name, value in
+                            value.map { (name, $0) }
+                        }
+                    )
+                    ChoiceRow(
+                        "Text Size", selection: $settings.textSize,
+                        choices: ReadingChoices.textSizes(fallback: nil).compactMap { name, value in
+                            value.map { (name, $0) }
+                        }
+                    )
+                    Toggle("Bolder Text", isOn: $settings.boldText)
+                    Toggle("Hide Sticky Bars", isOn: $settings.hideStickyBars)
+                }
+            }
+            .navigationTitle("Settings")
+            .onMoveCommand { direction in
+                switch direction {
+                case .left: choiceStepper.step?(-1)
+                case .right: choiceStepper.step?(1)
+                default: break
+                }
+            }
+            .environment(choiceStepper)
+        }
+    }
+
+    private var fullForm: some View {
         NavigationStack {
             Form {
                 Section {
@@ -312,6 +369,8 @@ struct SettingsView: View {
                     Button("Remote Controls Guide", action: onShowControls)
                         .accessibilityIdentifier("settings.controlsGuide")
                 }
+
+                ProfilesSection()
 
                 Section {
                     Toggle(

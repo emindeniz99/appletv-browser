@@ -33,6 +33,8 @@ public enum BrowserAction: Equatable, Hashable, Sendable {
     case selectTab(UUID)
     /// The phone remote's pairing screen.
     case phoneRemote
+    /// The profile picker over the page (the avatar in the menu's header).
+    case profiles
 
     /// A stable name for UI tests and the phone's screen list (`menu.<name>`).
     public var identifier: String {
@@ -71,7 +73,7 @@ extension BrowserAction {
         case .back, .forward, .reload, .stop, .home, .search, .newTab, .closeTab, .reopenTab, .tabs, .find,
             .scrollToTop, .scrollToBottom, .showQRCode, .clearOverlays, .toggleBookmark, .bookmarks, .history,
             .settings, .playVideo, .sendEnter, .newPrivateTab, .controls, .nextTab, .previousTab, .siteSettings,
-            .tabHistory, .selectTab, .phoneRemote:
+            .tabHistory, .selectTab, .phoneRemote, .profiles:
             .closes
         }
     }

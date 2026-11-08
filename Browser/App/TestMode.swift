@@ -20,6 +20,13 @@ enum TestMode {
     /// `guest` Guest. For tests that keep two profiles' data apart (docs/testing.md).
     static let profile = UserDefaults.standard.string(forKey: "WBProfile")
 
+    /// `-WBProfileLockSeconds <n>`: a profile with a PIN locks after the app was away this many
+    /// seconds, whatever Lock After says, so a UI test need not wait 5 minutes.
+    static let profileLockSeconds: TimeInterval? = {
+        let value = UserDefaults.standard.double(forKey: "WBProfileLockSeconds")
+        return value > 0 ? value : nil
+    }()
+
     /// `-WBLocalOnly YES`: pages, frames and userscript requests reach only this machine
     /// (loopback addresses and `localhost`). The monkey test passes it so random presses never
     /// open a real site (docs/testing.md#monkey-test).

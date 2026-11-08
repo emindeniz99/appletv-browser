@@ -27,16 +27,28 @@ enum ProfileSwitch {
         defer { isSwitching = false }
         let old = window.rootViewController as? BrowserViewController
         if let old { await old.leaveProfile() }
-        ProfileContext.activate(id)
-        let browser = BrowserViewController()
-        window.rootViewController = browser
+        show(id, in: window)
         if old != nil {
             Diagnostics.log(.storage, "Switched to profile \(Profiles.shared.number(of: id))")
         }
+    }
+
+    /// Makes `id` the active profile and its browser the window's root; nothing was open before
+    /// (a launch, or the picker at launch).
+    static func show(_ id: String, in window: UIWindow) {
+        ProfileContext.activate(id)
+        let browser = BrowserViewController()
+        window.rootViewController = browser
         SiriRouter.browserDidLoad(browser)
         if let target = pendingTarget {
             pendingTarget = nil
             browser.open(target)
+        }
+        // The probe's identifier store goes once WebKit's stores are up (a profile's store is
+        // made as its first tab loads).
+        Task {
+            try? await Task.sleep(for: .seconds(10))
+            await ProfileStorage.removeProbeIdentifierStore()
         }
     }
 }

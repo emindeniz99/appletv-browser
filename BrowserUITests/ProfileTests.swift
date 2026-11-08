@@ -56,6 +56,151 @@ nonisolated final class ProfileTests: XCTestCase {
         app.terminate()
     }
 
+    /// The menu's avatar opens the picker over the page; a card opens that profile, whose own
+    /// avatar the menu then shows; Menu on the picker goes back to the page unchanged.
+    @MainActor
+    func testPickerSwitchesProfiles() {
+        // Makes sure the alpha profile exists.
+        launch(profile: Self.alpha).terminate()
+        let app = launch(profile: "default", page: "/find")
+        openMenu(app)
+        XCTAssertTrue(app.buttons["menu.profiles"].label.contains("Me"), app.buttons["menu.profiles"].label)
+        choose(app, "menu.profiles")
+        expectFocus(app, on: "profiles.card.default", "the picker, on the open profile")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after Menu on the picker")
+
+        openMenu(app)
+        choose(app, "menu.profiles")
+        expectFocus(app, on: "profiles.card.default", "the picker again")
+        choose(app, "profiles.card.\(Self.alpha)")
+        expectFocus(app, onAnyOf: ["start.search", Self.surface], "the alpha profile's first screen", timeout: 15)
+        openMenu(app, focus: nil)
+        XCTAssertTrue(
+            app.buttons["menu.profiles"].label.contains("Test \(Self.alpha)"),
+            "the menu shows another profile: \(app.buttons["menu.profiles"].label)")
+        app.terminate()
+    }
+
+    // In a Form, XCUITest reports the cell as focused, not the button in it (FocusTransitions),
+    // so Settings' rows are found by their labels.
+
+    /// Settings > Profiles adds a profile by name, and its Edit Profile deletes it after a
+    /// confirmation; the row is gone and the default profile has no Delete.
+    @MainActor
+    func testAddAndDeleteProfileInSettings() {
+        let app = launch(profile: "default", page: "/find")
+        openMenu(app)
+        choose(app, "menu.settings")
+        let add = app.buttons["settings.addProfile"].firstMatch
+        XCTAssertTrue(
+            pressDown(
+                app, until: NSPredicate(format: "hasFocus == true AND label == 'Add Profile'"), presses: 60
+            ), "Add Profile is not in Settings")
+        XCUIRemote.shared.press(.select)
+        let field = app.textFields["profiles.edit.name"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Add Profile has no name field")
+        // Focus starts on the name field: Select opens the keyboard.
+        XCUIRemote.shared.press(.select)
+        app.typeText("Delete Me\n")
+        Thread.sleep(forTimeInterval: 1.5)
+        let save = NSPredicate(format: "hasFocus == true AND label == 'Add Profile'")
+        XCTAssertTrue(pressDown(app, until: save, presses: 20), "Add Profile's button is not reachable")
+        XCUIRemote.shared.press(.select)
+        let rows = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'settings.profile.' AND label CONTAINS 'Delete Me'"))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5), "the new profile is not listed")
+        let identifier = rows.firstMatch.identifier
+        let row = NSPredicate(format: "hasFocus == true AND label CONTAINS 'Delete Me'")
+        XCTAssertTrue(press(.up, app, until: row) || pressDown(app, until: row, presses: 12), "no row to select")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(
+            pressDown(
+                app,
+                until: NSPredicate(format: "hasFocus == true AND label CONTAINS 'Delete Profile'"),
+                presses: 30), "Edit Profile has no Delete")
+        XCUIRemote.shared.press(.select)
+        focusInDialog(app, "profiles.delete.confirm.destructive")
+        XCUIRemote.shared.press(.select)
+        let gone = NSPredicate(format: "exists == false")
+        XCTAssertEqual(
+            XCTWaiter().wait(
+                for: [XCTNSPredicateExpectation(predicate: gone, object: app.buttons[identifier])], timeout: 10),
+            .completed, "the deleted profile is still listed")
+        XCTAssertTrue(add.exists)
+        app.terminate()
+    }
+
+    /// A PIN set in Edit Profile locks the profile: after the app was away (`-WBProfileLockSeconds`)
+    /// the picker covers its pages; a wrong PIN says so and keeps them hidden, the right one
+    /// brings the page back. The PIN is removed again at the end.
+    @MainActor
+    func testPINLocksAndUnlocks() {
+        let lock = ["-WBProfileLockSeconds", "2"]
+        let app = launch(profile: Self.beta, page: "/find", arguments: lock)
+        openMenu(app)
+        choose(app, "menu.settings")
+        let row = NSPredicate(format: "hasFocus == true AND label CONTAINS 'Test \(Self.beta)'")
+        XCTAssertTrue(pressDown(app, until: row, presses: 60), "the beta profile is not in Settings")
+        XCUIRemote.shared.press(.select)
+        let setPIN = NSPredicate(format: "hasFocus == true AND label == 'Set PIN'")
+        XCTAssertTrue(pressDown(app, until: setPIN, presses: 30), "Edit Profile has no Set PIN")
+        XCUIRemote.shared.press(.select)
+        typePIN(app, "1234")
+        typePIN(app, "1234")
+        XCTAssertTrue(app.buttons["profiles.edit.changePIN"].waitForExistence(timeout: 5), "the PIN was not set")
+        XCUIRemote.shared.press(.menu)
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after Settings")
+
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 4)
+        app.activate()
+        expectFocus(app, on: "profiles.card.\(Self.beta)", "the locked picker, on the profile's own card", timeout: 10)
+        XCUIRemote.shared.press(.select)
+        typePIN(app, "0000")
+        XCTAssertTrue(app.descendants(matching: .any)["pin.message"].waitForExistence(timeout: 5), "no Wrong PIN")
+        XCTAssertFalse(app.descendants(matching: .any)[Self.surface].isHittable, "the page shows after a wrong PIN")
+        typePIN(app, "1234")
+        expectFocus(app, on: Self.surface, "the page after the right PIN", timeout: 10)
+
+        // Remove the PIN again, so other tests open the profile without it.
+        openMenu(app)
+        choose(app, "menu.settings")
+        XCTAssertTrue(pressDown(app, until: row, presses: 60))
+        XCUIRemote.shared.press(.select)
+        let remove = NSPredicate(format: "hasFocus == true AND label == 'Remove PIN'")
+        XCTAssertTrue(pressDown(app, until: remove, presses: 30), "Edit Profile has no Remove PIN")
+        XCUIRemote.shared.press(.select)
+        typePIN(app, "1234")
+        XCTAssertTrue(app.buttons["profiles.edit.setPIN"].waitForExistence(timeout: 5), "the PIN was not removed")
+        app.terminate()
+    }
+
+    /// Guest opens from the picker with private tabs only and no favourites; nothing it did is
+    /// there when Guest opens again, and the default profile sees none of it.
+    @MainActor
+    func testGuestLeavesNothing() {
+        var app = launch(profile: "guest", page: "/profile-data?set=guest")
+        expectReport(where: "Guest wrote its data") { $0["ls"] == "guest" }
+        openMenu(app, focus: nil)
+        XCTAssertTrue(
+            app.descendants(matching: .any)["Private Tab"].exists || app.staticTexts["Private"].exists,
+            "a Guest tab is not private")
+        XCTAssertFalse(app.buttons["menu.toggleBookmark"].isEnabled, "Guest can save favorites")
+        app.terminate()
+
+        app = launch(profile: "guest", page: "/profile-data")
+        let again = expectReport(where: "Guest read again") { _ in true }
+        XCTAssertFalse(again.values.contains("guest"), "Guest kept its data: \(again)")
+        app.terminate()
+
+        app = launch(profile: "default", page: "/profile-data")
+        let main = expectReport(where: "the default profile read") { _ in true }
+        XCTAssertFalse(main.values.contains("guest"), "the default profile sees Guest's data: \(main)")
+        app.terminate()
+    }
+
     // MARK: Helpers
 
     static let surface = "browser.surface"
@@ -67,6 +212,7 @@ nonisolated final class ProfileTests: XCTestCase {
     /// Launches the app afresh in `profile` (nil: as a normal launch decides), with `page` from
     /// the test server.
     @MainActor
+    @discardableResult
     func launch(profile: String?, page: String? = nil, arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"] + arguments
@@ -121,5 +267,125 @@ nonisolated final class ProfileTests: XCTestCase {
         task.resume()
         _ = XCTWaiter().wait(for: [done], timeout: 5)
         return result
+    }
+
+    /// Types `pin` on the pad on screen, key by key, as the remote would.
+    @MainActor
+    func typePIN(_ app: XCUIApplication, _ pin: String) {
+        XCTAssertTrue(app.descendants(matching: .any)["pin.pad"].waitForExistence(timeout: 5), "no PIN pad")
+        for digit in pin {
+            let key = app.buttons["pin.key.\(digit)"].firstMatch
+            moveFocus(app, to: key)
+            XCUIRemote.shared.press(.select)
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        Thread.sleep(forTimeInterval: 1)
+    }
+
+    /// Opens the menu with Play/Pause and waits for `focus` (nil: anything in the menu).
+    @MainActor
+    func openMenu(_ app: XCUIApplication, focus: String? = "menu.address") {
+        XCUIRemote.shared.press(.playPause)
+        if !app.descendants(matching: .any)["menu.address"].waitForExistence(timeout: 3) {
+            XCUIRemote.shared.press(.playPause)
+        }
+        XCTAssertTrue(app.descendants(matching: .any)["menu.address"].waitForExistence(timeout: 5), "no menu")
+        if let focus { expectFocus(app, on: focus, "the menu") }
+    }
+
+    @MainActor
+    func choose(_ app: XCUIApplication, _ identifier: String) {
+        let target = app.descendants(matching: .any)[identifier].firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 5), "\(identifier) is not on screen")
+        moveFocus(app, to: target)
+        XCUIRemote.shared.press(.select)
+    }
+
+    @MainActor
+    func moveFocus(_ app: XCUIApplication, to target: XCUIElement) {
+        for _ in 0..<24 {
+            if target.hasFocus { return }
+            let from = focusedElement(app)
+            guard from.exists else { break }
+            let a = from.frame
+            let b = target.frame
+            let button: XCUIRemote.Button =
+                b.minY >= a.maxY - 4 ? .down : b.maxY <= a.minY + 4 ? .up : b.midX > a.midX ? .right : .left
+            XCUIRemote.shared.press(button)
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        XCTAssertTrue(target.hasFocus, "could not move focus to \(target.identifier) \(target.label)")
+    }
+
+    @MainActor
+    func pressDown(_ app: XCUIApplication, until predicate: NSPredicate, presses: Int) -> Bool {
+        let match = app.descendants(matching: .any).matching(predicate).firstMatch
+        for _ in 0..<presses {
+            if match.exists { return true }
+            XCUIRemote.shared.press(.down)
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        return match.exists
+    }
+
+    /// Presses `button`, at most 12 times, until an element matching `predicate` has focus.
+    @MainActor
+    func press(_ button: XCUIRemote.Button, _ app: XCUIApplication, until predicate: NSPredicate) -> Bool {
+        let match = app.descendants(matching: .any).matching(predicate).firstMatch
+        for _ in 0..<12 {
+            if match.exists { return true }
+            XCUIRemote.shared.press(button)
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        return match.exists
+    }
+
+    /// Down, then Up, until `identifier` has focus in a confirmation dialog.
+    @MainActor
+    func focusInDialog(_ app: XCUIApplication, _ identifier: String) {
+        // An alert's button may not carry its identifier: its label counts too.
+        let label = app.buttons[identifier].firstMatch.exists ? app.buttons[identifier].firstMatch.label : "Delete"
+        let focused = NSPredicate(format: "hasFocus == true AND (identifier == %@ OR label == %@)", identifier, label)
+        let match = app.descendants(matching: .any).matching(focused).firstMatch
+        for button in [XCUIRemote.Button.down, .up] {
+            for _ in 0..<6 {
+                if match.exists { return }
+                XCUIRemote.shared.press(button)
+                Thread.sleep(forTimeInterval: 0.4)
+            }
+        }
+        XCTAssertTrue(match.exists, "could not move focus to \(identifier)")
+    }
+
+    @MainActor
+    func focusedElement(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+    }
+
+    @MainActor
+    func expectFocus(
+        _ app: XCUIApplication, on identifier: String, _ what: String, timeout: TimeInterval = 5,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        expectFocus(app, onAnyOf: [identifier], what, timeout: timeout, file: file, line: line)
+    }
+
+    @MainActor
+    func expectFocus(
+        _ app: XCUIApplication, onAnyOf identifiers: Set<String>, _ what: String, timeout: TimeInterval = 5,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let deadline = Date().addingTimeInterval(timeout)
+        var seen = "nothing"
+        repeat {
+            let element = focusedElement(app)
+            if element.exists {
+                seen = "\(element.identifier)|\(element.label)"
+                if identifiers.contains(element.identifier) { return }
+            }
+            Thread.sleep(forTimeInterval: 0.25)
+        } while Date() < deadline
+        print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END")
+        XCTFail("Focus is wrong on \(what): \(seen) holds it", file: file, line: line)
     }
 }

@@ -158,7 +158,8 @@ final class TabManager {
     func newTab(url: URL? = nil, select: Bool = true, after anchor: BrowserTab? = nil, isPrivate: Bool = false)
         -> BrowserTab
     {
-        let tab = BrowserTab(opened: nextOpened, url: url, isPrivate: isPrivate)
+        // Every Guest tab is private (docs/design/profiles.md, Guest).
+        let tab = BrowserTab(opened: nextOpened, url: url, isPrivate: isPrivate || ProfileContext.current.isGuest)
         nextOpened += 1
         tab.delegate = tabDelegate
         if let anchor, let index = tabs.firstIndex(where: { $0 === anchor }) {

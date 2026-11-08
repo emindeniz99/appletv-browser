@@ -52,6 +52,8 @@ struct MenuState {
     /// THIS SITE: the site's switches, as This Site reads them (`SiteSettingsModel`); nil on a
     /// page with no site, where the section is dimmed.
     var site: SiteSwitchState?
+    /// The active profile, for the avatar at the header's left; nil for Guest.
+    var profile: Profile?
 }
 
 /// THIS SITE's buttons in the menu, as the site's choices stand.
@@ -133,6 +135,7 @@ struct BrowserMenuView: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: 24) {
+            profileButton
             if state.isPrivate { PrivatePill() }
             HStack(alignment: .center, spacing: 24) {
                 Image(systemName: state.url?.scheme == "https" ? "lock.fill" : "globe")
@@ -169,6 +172,29 @@ struct BrowserMenuView: View {
         .frame(height: 76)
         // Up from the address bar lands here, wherever the buttons are.
         .focusSection()
+    }
+
+    /// The active profile's picture: Select opens the picker over the page.
+    private var profileButton: some View {
+        Button {
+            onAction(.profiles)
+        } label: {
+            if let profile = state.profile {
+                ProfileAvatarView(avatar: profile.avatar, size: 56)
+            } else {
+                GuestAvatarView(size: 56)
+            }
+        }
+        .buttonStyle(.plain)
+        .buttonBorderShape(.circle)
+        .accessibilityIdentifier("menu.profiles")
+        .accessibilityLabel(
+            Text(
+                String(
+                    localized: "profiles.menu.label",
+                    defaultValue:
+                        "Profile: \(state.profile?.name ?? String(localized: "profiles.guest", defaultValue: "Guest"))"
+                )))
     }
 
     /// The colour the header's title area wears, nil for the default look.
@@ -378,14 +404,15 @@ struct BrowserMenuView: View {
         [
             MenuButton(
                 "Favorite", state.isBookmarked ? "star.fill" : "star", .toggleBookmark, tint: .yellow,
-                isOn: state.isBookmarked, isEnabled: state.url != nil),
+                isOn: state.isBookmarked, isEnabled: state.url != nil && state.profile != nil),
             MenuButton("Bookmarks", "book.fill", .bookmarks),
             MenuButton("History", "clock.fill", .history),
             MenuButton(
                 "Tab History", "point.3.connected.trianglepath.dotted", .tabHistory, isEnabled: state.url != nil),
             MenuButton("Private Tab", "eye.slash.fill", .newPrivateTab, tint: .purple),
             MenuButton("QR Code", "qrcode", .showQRCode, isEnabled: PageQRCode.payload(for: state.url) != nil),
-            MenuButton("Phone Remote", "iphone", .phoneRemote),
+            // Guest pairs no phone; a phone paired before still works.
+            MenuButton("Phone Remote", "iphone", .phoneRemote, isEnabled: state.profile != nil),
             MenuButton("Settings", "gearshape.fill", .settings),
             MenuButton("Help", "questionmark.circle", .controls),
         ]

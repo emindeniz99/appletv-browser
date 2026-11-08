@@ -537,6 +537,17 @@ final class BrowserViewController: UIViewController {
 
     // MARK: Profiles
 
+    /// The picker over the page (the menu's avatar), or over a profile that locked again. The
+    /// page goes on under it until a card is chosen, so Menu can still back out.
+    func presentProfilePicker(_ mode: ProfilePickerMode, animated: Bool = true) {
+        presentPanel(
+            ProfilePickerView(
+                mode: mode,
+                onChoose: { id in ProfileActions.open(id) },
+                onCancel: { [weak self] in self?.dismiss(animated: true) }),
+            animated: animated)
+    }
+
     /// Leaving the profile for another (`ProfileSwitch`), steps 2 to 5 of the switch in
     /// docs/design/profiles.md: the native player closes with its position saved, the session
     /// (with each live tab's session storage), the bookmarks and the cookie copy are written,
@@ -582,7 +593,8 @@ final class BrowserViewController: UIViewController {
             shownTabIsPrivate: currentTab?.isPrivate == true,
             playerTabIsPrivate: nativePlayer != nil && isNativePlayerPrivate,
             hasScreenOverPage: presentedViewController.map { $0 !== nativePlayer?.controller } ?? false,
-            hasPrivateTabs: tabManager.tabs.contains(where: \.isPrivate))
+            hasPrivateTabs: tabManager.tabs.contains(where: \.isPrivate),
+            profileIsLocked: Profiles.shared.active?.hasPIN == true)
         guard privacyCover == nil, PrivacyCover.isNeeded(screen) else { return }
         let levels = scene.windows.map(\.windowLevel.rawValue)
         let cover = UIWindow(windowScene: scene)
@@ -1814,7 +1826,8 @@ final class BrowserViewController: UIViewController {
             isDarkPages: settings.isDarkPages(for: tab.url, isPrivate: tab.isPrivate),
             siteColor: tab.isPrivate ? nil : tab.siteColor,
             recentTabs: recentMenuTabs(),
-            site: siteSwitchState(for: tab)
+            site: siteSwitchState(for: tab),
+            profile: Profiles.shared.active
         )
     }
 
@@ -2008,6 +2021,10 @@ final class BrowserViewController: UIViewController {
                 ))
         case .toggleBookmark:
             guard let url = tab.url else { return }
+            guard !ProfileContext.current.isGuest else {
+                toast.show(String(localized: "favorite.guest.footer", defaultValue: "Guest can't save favorites."))
+                return
+            }
             switch library.toggleBookmark(title: tab.displayTitle, url: url) {
             case .added:
                 toast.show(String(localized: "★ Added to Favorites"))
@@ -2159,6 +2176,8 @@ final class BrowserViewController: UIViewController {
             if let target = tabManager.tabs.first(where: { $0.id == id }) { tabManager.select(target) }
         case .phoneRemote:
             PhoneRemote.shared.present(from: self)
+        case .profiles:
+            presentProfilePicker(.overPage(active: ProfileContext.current.id))
         case .siteRequestAs, .sitePopups, .siteAutoplay, .siteJavaScript, .siteFullScreen:
             stepSiteSwitch(action, in: tab)
         case .tabHistory:
