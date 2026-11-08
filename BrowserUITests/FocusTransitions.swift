@@ -536,6 +536,20 @@ nonisolated final class FocusTransitions: XCTestCase {
             "a private tab's Dark Pages reached a normal tab or outlived the app")
     }
 
+    /// While page media plays, a Play/Pause tap goes to the media on the TV, so holding it is the
+    /// way to the menu (owner, 2026-11-08): the hold opens the menu, not the native player. The
+    /// audio plays on under the menu; the test server's log shows its `audio=playing` reports.
+    @MainActor
+    func testHoldPlayPauseOpensMenuWhileMediaPlays() {
+        let app = launch(page: "/audio?autoplay=1")
+        Thread.sleep(forTimeInterval: 2)
+        XCUIRemote.shared.press(.playPause, forDuration: 1.2)
+        expectFocus(app, on: "menu.address", "the menu after holding Play/Pause over playing audio")
+        Thread.sleep(forTimeInterval: 5)
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after the menu")
+    }
+
     @MainActor
     func testContextSlotPlaysVideo() {
         let app = launch(page: "/video")

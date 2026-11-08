@@ -113,6 +113,9 @@ final class BrowserViewController: UIViewController {
     private weak var coveredTab: BrowserTab?
     /// The newest Now Playing update, so an older answer from WebKit is dropped.
     private var mediaUpdate = 0
+    /// The menu was opened by holding Play/Pause over playing media: nothing over the page
+    /// suspends its media until every screen is closed again.
+    private var menuKeepsMediaPlaying = false
     /// True while an element of the page is full screen in WebKit's own window and the browser's
     /// window sits over it, clear, so the pointer, the remote and the menu keep working.
     private var isOverPageFullscreen = false
@@ -844,11 +847,19 @@ final class BrowserViewController: UIViewController {
         }
     }
 
-    /// Holding Play/Pause plays the video under the pointer, or the page's main video.
+    /// Holding Play/Pause plays the video under the pointer, or the page's main video. While page
+    /// media plays it opens the menu instead, and the media plays on under it (owner, 2026-11-08):
+    /// tvOS gives a Play/Pause tap to the playing media, so the hold is the way to the menu then.
+    /// The menu's context slot still offers Play Video.
     @objc private func handlePlayPauseHold(_ gesture: UILongPressGestureRecognizer) {
-        guard gesture.state == .began, presentedViewController == nil, !isStartPageVisible,
-            let tab = currentTab, let webView = tab.webView
-        else { return }
+        guard gesture.state == .began, presentedViewController == nil else { return }
+        if let playing = mediaTab, playing.playsAudio || playing.media.keepsScreenAwake {
+            cancelGrab()
+            menuKeepsMediaPlaying = true
+            presentMenu()
+            return
+        }
+        guard !isStartPageVisible, let tab = currentTab, let webView = tab.webView else { return }
         cancelGrab()
         let point = mode == .cursor ? pagePoint(for: cursor.hotspot, in: webView) : nil
         playPageVideo(in: tab, at: point)
@@ -1551,7 +1562,8 @@ final class BrowserViewController: UIViewController {
         let covers = coveringScreen?.presentingViewController != nil
         guard covers != isPageCovered else { return }
         isPageCovered = covers
-        if covers, let tab = currentTab, !tab.isStartPage {
+        if !covers { menuKeepsMediaPlaying = false }
+        if covers, let tab = currentTab, !tab.isStartPage, !menuKeepsMediaPlaying {
             coveredTab = tab.suspendMedia(true, for: .covered) ? tab : nil
         } else if !covers {
             coveredTab?.suspendMedia(false, for: .covered)

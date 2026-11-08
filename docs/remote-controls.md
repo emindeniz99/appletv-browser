@@ -65,7 +65,7 @@ outside a page are worked out from the single press, not watched.
 | **Back hold** | System: goes to the Home Screen ([Apple](https://support.apple.com/102337)); the press-down Back runs first | System | System | System | System | System | System | System | System | System |
 | **Play/Pause press** | Menu (BVC:778) | Menu (BVC:778) | Menu; drops the grab (BVC:783) | Closes the menu (Menu:89) | Menu (BVC:778). Continue Watching card: removes it (CW:33); whether the menu also opens is unverified | Closes the focused card (Lib:69) | Free | Free (unverified what the system keyboard does) | AVKit: play or pause | Menu |
 | **Play/Pause double** | Menu, then closes it (free) | Same | Same | Closes the menu, then opens it again | Menu, then closes it | Closes two cards | Free | Free | AVKit | Same as Cursor |
-| **Play/Pause hold** | Plays the video under the pointer in the native player (BVC:825) | Plays the page's main video (BVC:825) | Drops, then as Cursor (BVC:825) | Unverified (SwiftUI's command) | Free (BVC:825 skips the start page) | Unverified | Free | Free | AVKit | As Cursor |
+| **Play/Pause hold** | While page media plays: opens the menu, the media playing on under it. Otherwise plays the video under the pointer in the native player (`handlePlayPauseHold`) | While media plays: the menu. Otherwise plays the page's main video | Drops, then as Cursor | Unverified (SwiftUI's command) | While a tab plays behind it (Keep Playing): the menu. Otherwise free | Unverified | Free | Free | AVKit | As Cursor |
 | **Arrow press** | Move Pointer (default): 18-point step (BVC:922). Scroll Page: jumps the page | Jumps the page: 0.6 screen up or down, half a screen sideways (BVC:922) | Moves the grab one step | Moves focus | Moves focus | Moves focus | Moves focus; Left and Right step a choice in Settings (Set:271) and This Site (Site:91) | Moves on the keyboard | AVKit: Left and Right skip back or ahead | As Cursor |
 | **Arrow hold** | Glides from 0.25 s, faster, and scrolls at the edges (BVC:960, BVC:1179) | One jump; the hold adds nothing | Glides the grab | Focus repeats (system) | Focus repeats | Focus repeats | Focus repeats | Focus repeats | AVKit: rewind or fast-forward | As Cursor |
 | **Touch swipe** | Move Pointer: moves it (BVC:1027). Clicks Only: nothing | Scrolls, with inertia (BVC:1027) | Move Pointer: drags. Clicks Only: nothing | Moves focus (system) | Moves focus | Up on a card closes it (Lib:86); else focus | Moves focus | Moves on the keyboard | AVKit: scrub | As Cursor |
@@ -92,7 +92,15 @@ Back closed the test tab and tvOS then showed the Home Screen.
 
 While a page's video plays with sound, tvOS may send Play/Pause to the
 video instead of the app ([`device-checklist.md`](device-checklist.md),
-row 16); then the menu does not open.
+row 16); then the menu does not open. On the owner's TV (2026-11-08) a
+tap paused a page's radio this way, so the menu could not be reached
+without stopping the music. Holding Play/Pause now opens the menu while
+page media plays (the shown tab's, or a tab playing behind it), and the
+menu then does not suspend the media: it plays on under the menu and the
+panels opened from it. With nothing playing the hold still plays the page's
+video; the menu's context slot offers Play Video either way. Whether
+tvOS also sends the hold's press-down to the media as a tap, pausing it,
+is unchecked on the TV (the simulator delivers every press to the app).
 
 ### Other inputs
 
