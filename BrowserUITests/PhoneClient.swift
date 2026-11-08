@@ -96,6 +96,19 @@ final class PhoneClient {
 
     func close() { task.cancel(with: .normalClosure, reason: nil) }
 
+    /// The next message of type `type` (`t`), skipping others (the TV's state updates), or nil
+    /// after `timeout` seconds without one.
+    func next(_ type: String, timeout: Double) async -> [String: Any]? {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            guard let message = await Self.receive(task, key: key, timeout: deadline.timeIntervalSinceNow) else {
+                return nil
+            }
+            if message["t"] as? String == type { return message }
+        }
+        return nil
+    }
+
     /// The next sealed message, or nil after `timeout` seconds or when the socket closed.
     private static func receive(_ task: URLSessionWebSocketTask, key: [UInt8], timeout: Double) async
         -> [String: Any]?

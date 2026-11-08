@@ -47,6 +47,11 @@ protocol BrowserTabDelegate: AnyObject {
     /// HTTPS-Only: `url` has no https; offer to open it over http once
     /// (`BrowserTab.openOverHTTPOnce`).
     func tab(_ tab: BrowserTab, refusesInsecure url: URL)
+    /// The page's host asks for a user name and password (HTTP Basic or Digest). Reply with the
+    /// credential, or nil to go on without one.
+    func tab(_ tab: BrowserTab, asksSignIn prompt: HTTPSignIn.Prompt, answer: OnceReply<URLCredential?>)
+    /// `url` failed its certificate check, so it did not open; the tab shows what it had before.
+    func tab(_ tab: BrowserTab, failedCertificateCheckOf url: URL?, problem: CertificateProblem)
 }
 
 @Observable
@@ -492,10 +497,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         webView?.pauseAllMedia()
     }
 
-    /// Why the page's media is suspended: its tab is in the background, or the menu or a panel
-    /// covers it. The media plays on when no reason remains.
+    /// Why the page's media is suspended: its tab is in the background, the menu or a panel
+    /// covers it, or the native player shows one of its videos (a page's watchdog would play the
+    /// paused video again under the player). The media plays on when no reason remains.
     enum MediaSuspension: Hashable {
-        case background, covered
+        case background, covered, nativePlayer
     }
 
     @ObservationIgnored private var mediaSuspensions = Set<MediaSuspension>()
@@ -1091,6 +1097,18 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                     localized: "\(URLResolver.displayHost(plain)) has no secure connection. Opened over HTTP."))
             return
         }
+        // A certificate WebKit refused: the page did not open. Before, a toast showed the
+        // system's text for a few seconds over a blank tab (BUGS.md, 2026-11-08).
+        if let problem = CertificateProblem(errorDomain: nsError.domain, code: nsError.code) {
+            let failed = nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL ?? pendingURL ?? url
+            Diagnostics.log(
+                .navigation,
+                "Certificate check failed on \(DiagnosticsLog.page(failed, isPrivate: isPrivate)): \(nsError.code)")
+            typedInput = nil
+            showPageAfterIntercept()
+            delegate?.tab(self, failedCertificateCheckOf: failed, problem: problem)
+            return
+        }
         Diagnostics.log(
             .navigation,
             "Load failed on \(DiagnosticsLog.page(webView.url ?? url, isPrivate: isPrivate)): \(nsError.domain) \(nsError.code)"
@@ -1149,6 +1167,15 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             return
         }
         delegate.tab(self, runs: dialog, fromHost: host, answer: answer)
+    }
+
+    func webView(_ webView: BrowserWebView, asksSignIn prompt: HTTPSignIn.Prompt, answer: OnceReply<URLCredential?>) {
+        // The host only, and not for a private tab; never the user name or password.
+        Diagnostics.log(
+            .navigation,
+            "HTTP sign-in asked\(isPrivate ? "" : " by \(prompt.host)")\(prompt.isRetry ? " again" : "")")
+        guard let delegate else { return answer.reply(nil) }
+        delegate.tab(self, asksSignIn: prompt, answer: answer)
     }
 
     /// The page's process ended. The tab on screen reloads once; a second crash soon after

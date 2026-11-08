@@ -2122,13 +2122,15 @@ own AVPlayerViewController
   to 1.5 s for a source. These clicks do not count as the user's for
   pop-ups or full-screen requests. On the TV, `/lazy-video?kind=overlay`
   played after the overlay click and `?kind=preload` after the priming.
-- The browser pauses the page video and starts the native player at the
-  page's time; it plays unless the page's own button asked for a paused
-  video. AVKit's transport bar gives play, pause, skip and scrubbing with
-  the Siri Remote.
+- The browser pauses the page video, suspends the page's media so the page
+  cannot start it again under the player (Page media, "Suspended, not
+  paused"), and starts the native player at the page's time; it plays
+  unless the page's own button asked for a paused video. AVKit's
+  transport bar gives play, pause, skip and scrubbing with the Siri
+  Remote.
 - When the player closes (or Picture in Picture ends without coming back),
-  the page video moves to the native position. For a video in a subframe
-  this runs in that frame through
+  the page's media is resumed and the page video moves to the native
+  position. For a video in a subframe this runs in that frame through
   `evaluateJavaScript:inFrame:inContentWorld:completionHandler:`.
 - The page gets no `webkitbeginfullscreen` or `webkitendfullscreen`. In
   tvOS 27.2, on the Apple TV and in the simulator, a `webkitendfullscreen`
@@ -2514,6 +2516,51 @@ link that fails keep the error toast; a tab in the background gets a toast
 instead of the question. In the simulator, `nosuchhost.invalid` typed in
 the search screen showed the question over the page.
 
+## Sign-in and certificates
+
+The navigation delegate answers WebKit's authentication challenges
+(`webView:didReceiveAuthenticationChallenge:completionHandler:`, an
+optional bridge method; `HTTPSignIn` in BrowserCore decides):
+
+- **HTTP Basic and Digest** (and the default method) from the host of the
+  page the tab is loading or shows: a Sign In alert titled with the host,
+  quoting the server's realm (control characters removed, at most 80
+  characters), with User Name and Password fields for the TV keyboard.
+  Basic over http adds that the password is sent unencrypted. A wrong
+  password asks again with "The user name or password was not accepted",
+  three times at most; then, or on Cancel, the load goes on without
+  credentials and the server's own 401 page shows.
+- **Another host's challenge** (a frame, an image, a script) goes on
+  without asking, so a third party cannot put up a prompt that looks like
+  the page's. A tab in the background, or one with a screen over it, does
+  not ask either; a reload asks again.
+- **The credential** goes to WebKit with `.forSession` persistence, for
+  that protection space. WebKit keeps it in the tab's data store's session:
+  the app's for normal tabs, the private store's, in memory, for private
+  tabs, so it ends with the last private tab. The browser writes nothing
+  and logs only `HTTP sign-in asked by <host>` (no host for a private tab).
+  There is no Keychain save: nothing in the app's storage rules needs one
+  yet.
+- **Everything else**, the certificate check (server trust) first, gets
+  WebKit's own handling.
+
+A certificate WebKit refuses ends the load with an error
+(`CertificateProblem`: untrusted, unknown authority, expired, not yet
+valid, a client certificate asked for, or a failed handshake). Unless the
+https-first fallback above applies (a bare typed host, or HTTPS-Only), the
+tab goes back to what it showed (the start page for a new tab) and "This
+Connection Is Not Secure" names the host and what failed, with Go Back
+only; a tab in the background, or under a screen, gets a toast. There is
+no way to open the page anyway: the app had no policy for a certificate
+override, and the comparison's candidate (C24) puts one behind a second
+confirmation, never in private tabs or under HTTPS-Only; that is a design
+decision for the owner, not part of this fix.
+
+In the simulator (tvOS 27.2, Release, 2026-11-08), against the test
+server's `/auth/basic`, `/auth/digest` and its self-signed HTTPS port:
+`PlayerAndSignIn` signed in with Basic, with Digest after one wrong
+password, and showed the certificate screen for `127.0.0.1`.
+
 ## Page margins
 
 Pages reach the screen's edges: the web view's scroll view uses
@@ -2592,9 +2639,18 @@ under the menu, a panel or the search screen, have their media suspended
 the page cannot start it again, and it plays on from there when the tab is
 shown or the screen closes. Before, a background tab's media was paused
 and stayed paused, and the menu left the page playing under it. A text
-prompt, an alert and the native player do not suspend (the player pauses
-the page's video itself). Suspensions come in pairs: the tab keeps its
-reasons (background, covered) and resumes when none is left. A WebKit
+prompt and an alert do not suspend. The native player pauses the page's
+video and then suspends the page's media until it closes (Picture in
+Picture included): some players have a watchdog that plays a paused video
+again within a second, which played and decoded it under AVKit with the
+sound doubled (BUGS.md, 2026-11-08). The pause comes first, so the video
+stays paused when the player closes and is moved to the player's position
+as before; the suspension ends before that move. Suspensions come in pairs:
+the tab keeps its reasons (background, covered, native player) and resumes
+when none is left, so a menu opened and closed during Picture in Picture
+does not wake the page. Keep Playing is not affected: the player's tab
+reports nothing playing while suspended, so it is never kept playing
+behind, and other tabs keep their own reasons. A WebKit
 without the call, or a launch with `-WBScriptMediaPause YES`, pauses a
 background tab as before and leaves the menu alone. In the simulator
 (2026-11-07), `/audio?autoplay=1`: under the menu for 7 s its reports

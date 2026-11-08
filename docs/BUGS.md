@@ -7,6 +7,30 @@ entry with the commit that fixed it. Planned features live in
 
 ## Open
 
+### A held Play/Pause over playing media often never reaches the app (2026-11-08)
+
+`FocusTransitions.testHoldPlayPauseOpensMenuWhileMediaPlays` fails in
+many runs in the tvOS 27.2 simulator: the menu does not open and the
+page's audio pauses, as if Play/Pause had been tapped. On one simulator
+it failed 5 of 6 runs on `a576970` (before the profiles merge) and 2 of
+8 on `03b54f4` (main after it); runs of `fix/comparison-bugs` fail and
+pass the same way. It is a regression of neither.
+
+What happens, from an `os_log` probe in `pressesBegan`, `pressesEnded`,
+`pressesCancelled` and the hold recognizer (simulator, 2026-11-08): in a
+passing run the app gets `pressesBegan` for Play/Pause, the hold
+recognizer begins 0.6 s later and cancels the press, and the menu
+opens on its end. In a failing run the app gets no Play/Pause event at
+all: tvOS gives the whole press to the Now Playing player (WebKit's, for
+the page's `<audio>`), which pauses. So nothing in the browser's own
+press handling can fix it; opening the menu on the press's end instead
+of its start did not change the failing runs.
+
+Open: whether the Apple TV routes the press the same way (the owner
+asked for this hold on 2026-11-08, so it worked there at least once),
+and what makes tvOS choose. The phone's held Play/Pause
+(`openMenuKeepingMedia`) does not depend on it.
+
 ### Possible: Safari may drop a phone's pairing after a week without a tap (2026-11-08)
 
 Possible, not observed: the owner has never lost a pairing this way.
@@ -335,6 +359,76 @@ page; if it is the memory limit, the page needs blocking of whatever grows
 (its chart and ads were not separated here), not a change to the reload.
 
 ## Fixed
+
+### A page's watchdog replayed its video under the native player (2026-11-08)
+
+Found in the comparison with other TV browsers
+([`research/2026-11-08-comparison.md`](research/2026-11-08-comparison.md),
+C10): a Nebula fork's author measured players with a resume watchdog that
+restarted the page's video within a second of the pause, so it played and
+decoded alongside the native player, with the sound doubled and stutter on
+1 GB Apple TVs.
+
+Cause: opening the native player only paused the page's video (a script's
+`pause()`, or WebKit's pause-all for a video in another origin's frame).
+Nothing stopped the page from calling `play()` again. Reproduced by
+`PlayerAndSignIn.testWatchdogStaysPausedUnderTheNativePlayer` on `/watchdog`,
+whose script plays the video 300 ms after any pause: before the fix the
+page reported `paused=false` with its time running under the player.
+
+Fixed in the commit that adds `MediaSuspension.nativePlayer`: after the
+pause, the page's media is suspended (`setAllMediaPlaybackSuspended`, as
+for the menu) until the player closes, Picture in Picture included, and
+the suspension ends just before the page's video is moved to the player's
+position. The test now finds the video paused with its time still under
+the player, and at the player's position after Menu. Keep Playing is not
+affected ([`engine.md`](engine.md#page-media)).
+
+### HTTP sign-in and certificate errors showed nothing useful (2026-11-08)
+
+Found in the comparison (C24, two user requests to another tvOS browser).
+A site behind HTTP Basic or Digest authentication showed only the
+server's 401 text, and a page with a certificate WebKit refused ended in a
+three-second toast with the system's error text over a blank tab.
+
+Cause: the navigation delegate had no
+`webView:didReceiveAuthenticationChallenge:completionHandler:`, so WebKit
+went on without credentials, and a TLS failure fell through to the
+generic error toast. Reproduced by `PlayerAndSignIn.testBasicSignIn`,
+`testDigestSignInAsksAgainAfterAWrongPassword` (no prompt) and
+`testCertificateErrorNamesTheHost` (no screen), against the test server's
+`/auth/basic`, `/auth/digest` and its self-signed HTTPS port.
+
+Fixed in the commit that adds `HTTPSignIn`: a Basic or Digest challenge
+from the page's own host asks for a user name and password with the TV
+keyboard (a challenge from another host, such as a frame or an image,
+goes on without asking); a wrong password asks again, three times at
+most. The credential goes to WebKit for the session only, in the tab's
+own data store, so a private tab's ends with the private store; the
+browser stores and logs neither. The certificate check stays WebKit's: a
+refused certificate stops the load, the tab stays on what it showed, and
+"This Connection Is Not Secure" names the host and what failed, with Go
+Back only. There is no way to open such a page anyway; the app has no
+policy for one ([`engine.md`](engine.md#sign-in-and-certificates)).
+
+### Agent access read "no window" under the native player (2026-11-08)
+
+Found while fixing the privacy cover: `AgentInspector.capture` started
+from `browser.view.window`, which is nil while the native player is full
+screen (UIKit takes the presenting view out of its window). So `wb -- ui`
+and the phone remote's screen list read nothing exactly while a video
+played. Reproduced by
+`PlayerAndSignIn.testAgentReadsTheScreenUnderTheNativePlayer`: the test
+phone's `ui` answered `screen: no window`.
+
+Fixed in the commit that makes `capture` start from the scene's window
+(`SceneDelegate.window`, as the phone's press watcher does since the
+profiles branch). The test now reads
+`BrowserViewController > AVPlayerViewController`. The concurrency lint's
+`view-window` rule, which refused attaching views and gesture recognizers
+to `.view.window?`, now also refuses reading `browser.view.window`; it
+flagged the old line, and `PhoneScreen.start()`'s fallback is in its
+allowlist.
 
 ### Any paired phone could drive a profile with a PIN while it was open (2026-11-08)
 

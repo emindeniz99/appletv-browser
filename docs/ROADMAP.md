@@ -1186,7 +1186,8 @@ C24, C10, C11, C1, C2, C31, C36, C4, C13 with C14, and C38.
   controllers; C3 pointer auto-hide; C4 trusted-click spike (synthesized
   `UITouch`); C5 link-under-pointer actions; C6 magnifier; C7 key mode per
   site; C8 dictation clean-up for addresses; C9 hints for remote gestures.
-- Video: C10 suspend page media under the native player; C11 match frame
+- Video: C10 suspend page media under the native player (fixed as a bug,
+  2026-11-08, [`BUGS.md`](BUGS.md)); C11 match frame
   rate; C12 visible ±10 s buttons; C13 subtitle delay; C14 subtitles from
   page players; C15 remembered subtitle and audio language and speed; C16
   live hand-back; C17 header checks (redirect, `Origin` on a 403); C18 Siri
@@ -1195,7 +1196,8 @@ C24, C10, C11, C1, C2, C31, C36, C4, C13 with C14, and C38.
   app; C22 say why a video stays with the site, play a stream address from
   the phone; C23 press a site's own Skip Intro.
 - Blocking, privacy, stability: C24 HTTP auth prompts and a certificate-error
-  page; C25 a blocked page that says so; C26 block third-party requests per
+  page (fixed as a bug, 2026-11-08, without "Visit This Website Anyway",
+  which stays a candidate for the owner); C25 a blocked page that says so; C26 block third-party requests per
   site; C27 defuse invisible overlays; C28 crash-reload budget; C29 release
   idle tabs; C30 history retention and a history backup.
 - Library: C31 bookmark import and export through the phone; C32 favourites
