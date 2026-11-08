@@ -765,7 +765,7 @@ final class PhoneRemote {
         case .move(let dx, let dy):
             guard canTakePointer(browser) else { return }
             if browser.mode == .scroll { browser.setMode(.cursor, announce: false) }
-            browser.moveCursor(by: CGPoint(x: dx, y: dy))
+            browser.movePointerFromPhone(by: CGPoint(x: dx, y: dy))
         case .scroll(let dx, let dy):
             guard canTakePointer(browser) else { return }
             browser.scroll(by: CGPoint(x: dx * settings.scrollSpeed, y: dy * settings.scrollSpeed), animated: false)

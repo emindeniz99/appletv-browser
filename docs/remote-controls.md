@@ -71,7 +71,7 @@ outside a page are worked out from the single press, not watched.
 | **Touch swipe** | Move Pointer: moves it (BVC:1027). Clicks Only: nothing | Scrolls what is under the anchor (the pointer's place when Scroll mode began, marked by a ring), with inertia; at its end the page (`scroll(by:)`) | Move Pointer: drags. Clicks Only: nothing | Moves focus (system) | Moves focus | Up on a card closes it (Lib:86); else focus | Moves focus | Moves on the keyboard | AVKit: scrub | As Cursor |
 | **Touch click** | The clickpad's press is Select: see Select press | | | | | | | | | |
 | **Touch tap, no click** | Nothing: 8 touch points of travel before a move | Nothing | Nothing | System | System | System | System | System | AVKit | Nothing |
-| **Touch rest** | At a screen edge, with Move Pointer, keeps the page scrolling (BVC:1179) | Nothing | As Cursor | System | System | System | System | System | AVKit | As Cursor |
+| **Touch rest** | At a screen edge, with Move Pointer, keeps the page scrolling (BVC:1179); the phone's touchpad gets the same from its pushes against an edge (`EdgePush`, [`remote.md`](remote.md)) | Nothing | As Cursor | System | System | System | System | System | AVKit | As Cursor |
 | **Siri / mic button** | System: hold for Siri | System | System | System | System | System | System | System: hold to dictate into the field | System: Siri | System |
 | **TV button** | System: TV app or Home; hold for Control Center; double for the App Switcher ([Apple](https://support.apple.com/102337)) | System | System | System | System | System | System | System | System | System |
 | **Volume, Mute, Power** | System | System | System | System | System | System | System | System | System | System |
