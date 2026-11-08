@@ -32,6 +32,8 @@ final class PageMediaCenter {
     /// log when either changes.
     private var wasPlaying = false
     private var wasHoldingScreen = false
+    /// The trial of the app's own Now Playing (`-WBAppNowPlaying YES`).
+    private let appNowPlaying = AppNowPlaying()
 
     /// Images for the native player's Now Playing come from an ephemeral session: no cookies,
     /// cache or credentials.
@@ -59,6 +61,7 @@ final class PageMediaCenter {
         }
         guard !isNativePlayerShown else { return nil }
         updateAudioSession(playing: verdict.playsAudio)
+        appNowPlaying.update(tab: tab, playsAudio: verdict.playsAudio)
         if verdict.playsAudio != wasPlaying {
             wasPlaying = verdict.playsAudio
             Diagnostics.log(.video, "Page media \(wasPlaying ? "playing" : "stopped")\(last) (WebKit: \(state))")
@@ -109,7 +112,10 @@ final class PageMediaCenter {
         let session = AVAudioSession.sharedInstance()
         do {
             if playing {
-                try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+                // `-WBExclusiveAudio YES` (a trial, BUGS.md): not mixable, which Apple names as a
+                // condition for an app to become the now playing app (WWDC22, session 110338).
+                let exclusive = UserDefaults.standard.bool(forKey: "WBExclusiveAudio")
+                try session.setCategory(.playback, mode: .default, options: exclusive ? [] : [.mixWithOthers])
                 try session.setActive(true)
             } else {
                 try session.setActive(false, options: .notifyOthersOnDeactivation)

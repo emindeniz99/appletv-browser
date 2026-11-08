@@ -41,21 +41,44 @@ for macOS only, and it adds a second player with no metadata);
 category; tvOS 27.2's WebKit does not respond to it, so it cannot even be
 logged).
 
-Proposed fix, not built: the app publishes Now Playing itself only while
-it is in front and a page plays sound, which is exactly while WebKit's
-player is `NeverVisible`, and clears it when it goes to the background,
-when WebKit's player becomes visible. Then one player is visible at a
-time. It sets the title (none in a private tab), the site, `PlaybackRate`
-1 or 0, `IsLiveStream` for a stream without a duration and
-`playbackState`, from `PageMediaSession.nowPlaying`, and its
-play, pause and toggle commands go to the element through
-`PageMediaCommand.script` as before 2026-11-07. Every closure given to
-MediaPlayer is made in a `nonisolated` function (docs/crash-audit.md).
-Risks to check on the TV: the iPhone's remote may switch between the two
-players, and the hardware Play/Pause may go to the app's command handler
-instead of straight to the element while the app is in front. Open: the
-coordinator checks on the TV whether Control Center shows the player in
-the background before the fix is built.
+On the TV (owner, 2026-11-08, radio.garden): TV button once, so the app
+went to the Home Screen and WebKit's player became visible by the rule
+above, then Control Center: still no Now Playing tile. So visibility is
+not the whole story on the device.
+
+What else stands out: before the app published anything,
+`mediaremoted` in the simulator logged `activePlayerPath changed from
+<(null)>` only when the app's own player appeared; WebKit's player sits
+under its GPU process (`com.apple.WebKit.GPU`, its own pid) with the app
+as parent. Apple names two conditions for an app to become the now
+playing app (WWDC22, session 110338): a remote command handler, and an
+audio session that is not mixable. The app's own session has been
+mixable since the source A change above, and the app registers no
+command.
+
+A trial to compare on the TV, built and off by default:
+
+- `-WBAppNowPlaying YES` (`AppNowPlaying`): while the shown tab, or the
+  tab playing behind it, has a page element that played sound, the app
+  publishes `MPNowPlayingInfoCenter` itself, in front and in the
+  background: the title and site (in a private tab "Private Tab" only),
+  position, rate 1 or 0, a live stream when there is no duration, and
+  `playbackState`; play, pause and toggle commands go to the element
+  through `PageMediaCommand.script`. It clears when the page has no such
+  element. Every closure given to MediaPlayer is made in a `nonisolated`
+  function (docs/crash-audit.md). The log says `App Now Playing:
+  published, playing` (or paused) and `App Now Playing: cleared`.
+- `-WBExclusiveAudio YES`: the app's audio session without
+  `mixWithOthers`. This undoes the source A precaution, so it is a
+  separate switch.
+
+In the simulator with both on, `/audio?autoplay=1`: `mediaremoted` made
+the app's own player (`local.appletvbrowser`, the app's pid) the active
+player path with `playbackState = Playing`, and TVSystemUIService and
+PineBoard asked it for its queue. Whether Control Center then shows a
+tile, and whether the hardware Play/Pause still pauses the page in front
+(the app's command handler may now take it), only the TV can say. Try
+`-WBAppNowPlaying YES` alone first, then with `-WBExclusiveAudio YES`.
 
 ### The film site's source A stays at 00:00 in the page on the TV (2026-11-08)
 
