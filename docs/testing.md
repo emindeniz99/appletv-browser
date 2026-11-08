@@ -370,6 +370,7 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | --- | --- |
 | `-WBPhoneRemoteSecret <secret>` | turns the remote on for this launch with a test phone whose credential is that secret; the launch reads and writes no stored pairing |
 | `-WBPhoneRemoteTransferSeconds <n>` | with that secret: how long a transfer secret for Add to Home Screen lasts (ten minutes otherwise) |
+| `-WBPhoneRemoteAutoApprove allow,deny,…` | with that secret: answers each "Allow a new phone?" five seconds after it opens, in order (the checks have no Siri Remote) |
 | `-WBPhoneRemoteCode <secret>` | with that secret: the first code's secret for this launch (random otherwise); it enrols one phone, listed until the launch ends, and is then replaced like any code |
 | `-WBAgentAccess YES` | with that secret: agent access (`ui`, `press`, `key`) for the test phone, which reads every label on screen, private tabs included ([`remote.md`](remote.md#threat-model)) |
 | `-WBRemoteLoaderURL <address>` | the phone remote's public loader for this launch, in place of the build's: the Shared choice's code opens it, and the secure transport accepts sessions only from its origin |
@@ -609,7 +610,10 @@ credential and the old code open nothing. `testTypedCodeAsksTheTV`
 checks the short code under the QR code is the QR code's, types it from a
 phone, sees "Allow a new phone?" name the phone with focus on Deny, moves
 to Allow and presses Select, and checks the phone paired with the number
-the TV showed, and that the used typed code then opens nothing.
+the TV showed, and that the used typed code then opens nothing; before
+that, a paired phone's Select, Back and Home leave the question open.
+`testRenamePairedPhone` pairs a phone, renames it from its row (Rename,
+then typing on the keyboard) and checks the row takes the new name.
 
 Start the test server on port 8200, then run the class in your simulator
 (about 4 minutes; the scheme tests the Release build):
@@ -1066,14 +1070,19 @@ script reads off a simulator screenshot (agent access opens the screen,
 enrols over the WebSocket with that code, runs the same panel and says it
 is not protected; and the
 public copy opens again from its service worker with its server gone.
-On the TV's own page it also checks Add to Home Screen (the address holds
-only the transfer secret; a new WKWebView with that address and empty
-storage pairs as a phone of its own; Done clears the address; the same
-link later pairs nobody), and the typed code: a "Not paired" TV page
-takes the short code (made from the QR code read off the screen), shows
-the number, the TV's question shows the same one, Allow (pressed through
-agent access) pairs the page, the same code typed again is used, and Deny
-on the next one refuses with "The TV did not allow this phone." A
+On the TV's own page it also checks Add to Home Screen (the page gets a
+transfer address ready and its own address never changes; the transfer
+address holds no credential; opened in a tab it only says "Share → Add to
+Home Screen" and pairs nothing; a new WKWebView that reports itself
+standalone, `wk-page --standalone`, pairs with it as a phone of its own
+with empty storage; the same address later pairs nobody), and the typed
+code: a "Not paired" TV page takes the short code (made from the QR code
+read off the screen) and shows the number; the TV's question shows the
+same one; a paired phone (the watcher) does not list its buttons, its
+agent press on Allow is refused and its Select gets `busy`, and the
+question stays; the launch's `-WBPhoneRemoteAutoApprove allow,deny`
+answers Allow (the page pairs), the same code typed again is used, and
+Deny on the next one refuses with "The TV did not allow this phone." A
 second connection, the scripts' WebSocket client as the test phone,
 watches the TV's state to see each press land. 30 checks; on 2026-11-08
 they passed in the simulator.

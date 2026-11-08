@@ -413,11 +413,13 @@ connected phone.
 What stays on the TV: each paired phone's own credential, in the
 Keychain on this device only (the code's secret is one-time and only in
 memory: [`remote.md`](remote.md#the-one-time-code)), and the list Settings >
-Phone Remote shows, in `UserDefaults`: for each phone a short name the
-phone sends, made from its user agent ("iPhone · Safari": the kind of
-device and browser, no model, version or owner), when it was paired and
-last seen, and whether it last used the secure transport or the home
-network. No phone address or other identifier is kept. Removing a phone
+Phone Remote shows, in `UserDefaults`: for each phone its name (what the
+phone suggests from its user agent, "iPhone · Safari", or what the user
+types on the phone or the TV), its system and browser version from the
+user agent, whether it is the Home Screen copy, the private IPv4 address
+it was last seen at on the home network, when it was paired and last
+seen, and whether it last used the secure transport or the home network.
+No other identifier (no MAC address, no model) is known or kept. Removing a phone
 there disconnects only that phone; Forget All Phones disconnects every
 phone and replaces the code. The diagnostics log records the server
 starting and stopping, a phone paired (with the transport) or removed,

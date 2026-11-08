@@ -102,10 +102,38 @@ QUIC, with the TV's own certificate.
 
 ### Paired phones
 
-Settings > Phone Remote lists the paired phones, newest first: the name,
-Connected (green) or when it was last seen, the transport it used last
-(Protected connection, or Home network) and when it was paired. Pressing a
-phone asks "Remove <name>?"; Remove revokes that phone only: its sessions
+Settings > Phone Remote lists the paired phones, newest first, so they
+can be told apart (owner, 2026-11-08). Each row shows:
+
+- the name: what the phone was named when it paired, or a name given on
+  the TV;
+- what the phone says it is, from its user agent: the system ("iOS 27.2",
+  "Android 15") and the browser ("Safari"), and "Home Screen" for the
+  Home Screen copy of the page;
+- the home-network address it was last seen at (a private IPv4 address:
+  10/8, 172.16/12, 192.168/16 or 169.254/16; any other is not kept);
+- Connected (green), or when it was last seen, the transport it used last
+  (Protected connection, or Home network), and when it was paired.
+
+Right after pairing, the phone's page asks once, above the panel, "Name
+this phone", prefilled with "iPhone · Safari" and the like; Save sends it
+(`{"t":"name","name"}`, only from a paired phone), Not now keeps the
+prefilled name. On the TV, pressing a row offers Rename and Remove. Rename
+asks for a name (empty keeps the old one). Names are at most 40
+characters, the system and browser at most 24 each (letters, digits,
+spaces, dots and dashes only, so a record stays small), and the whole list
+fits a 3 KB share of the defaults budget ([`storage.md`](storage.md)).
+Names and addresses are never written to the diagnostics log.
+
+What a web page cannot learn, so the list cannot show it: the phone's MAC
+address (a browser never exposes it, and iPhones use a private Wi-Fi
+address for each network anyway) and its exact model (the user agent
+says only "iPhone"). Safari on iOS 26 and later also reports a frozen
+system version in the user agent ("iPhone OS 18_7" in the iOS 27.2
+simulator), so the loader takes Safari's own `Version/` instead; other
+browsers on iOS may report the frozen one.
+
+Remove asks "Remove <name>?" and revokes that phone only: its sessions
 close with 4401, its credential opens nothing, and the code is replaced,
 so a copy of the old code the removed phone kept cannot enrol it again.
 The other phones stay paired and connected. Forget All Phones (in
@@ -115,8 +143,7 @@ next time it connects: the TV answers its credential with 4401, and the
 loader forgets the pairing and asks to scan the code.
 
 A phone that lost its storage, or whose `enrolled` answer never arrived,
-enrols again and is listed twice; remove the stale row. The name is not
-editable on the TV.
+enrols again and is listed twice; remove the stale row.
 
 ### The one-time code
 
@@ -193,11 +220,18 @@ Deny, or no answer within 60 s (`RemoteServer.approvalTimeout`), ends the
 session with 4403 and the page says "The TV did not allow this phone." One
 request waits at a time; another gets 4403. The QR code needs no approval:
 scanning the screen already shows the phone is in the room (owner,
-2026-11-08). The question is a SwiftUI view (`PhoneApprovalView`), not an
-alert, so agent access can press it; Deny comes first and has focus at the
-start, so a stray Select refuses, and Menu denies too. A phone already
-paired could press Allow from its screen list, as it can press anything
-the Siri Remote can.
+2026-11-08). The question (`PhoneApprovalView`) is answered with the Siri
+Remote only. Deny comes first and has focus at the start, so a stray
+Select refuses, and Menu denies too. Its buttons' identifiers start with
+`tvOnly.` (`AgentSnapshot.tvOnlyPrefix`), so no phone's screen list shows
+them (`RemoteScreen.listing`) and agent access refuses to press them; and
+while it is open the app refuses every phone command but the keepalive
+(a `busy` notice; agent access may still read the screen), so a paired
+phone's Select, Back or Home cannot answer or close it (owner,
+2026-11-08). A test launch can answer it by itself
+(`-WBPhoneRemoteAutoApprove allow,deny`, one answer per question, five
+seconds after it opens), since the end-to-end checks have no Siri
+Remote.
 
 Where the page can take a typed code: the TV's own page always (the TV is
 the page's origin; the page knows it is the TV's copy because only the TV
@@ -239,26 +273,49 @@ works).
 A paired page that is not running from the Home Screen shows a small "Add
 to Home Screen" button above the panel. iOS gives a Home Screen copy its
 own storage, apart from Safari's, so the copy must pair on its own, and
-iOS starts it at the address the page had when it was added: with no web
-app manifest (the loader has none, and a test keeps it that way) there is
-no other `start_url`, and the address keeps its fragment. Not checked on
-an iPhone yet.
+iOS starts it at the address it was added from: with no web app manifest
+(the loader has none, and a test keeps it that way) there is no other
+`start_url`, and the address keeps its fragment. Not checked on an iPhone
+yet.
 
-The address must never hold a phone's credential (a shared link would hand
-it over; owner, 2026-11-08). So the button asks the TV for a transfer
-secret (`{"t":"transfer"}`, answered with `{"t":"transfer","secret","ttl"}`;
-`RemoteKeys.issueTransfer`): 32 random bytes, one-time, valid for ten
-minutes, one per phone. The page puts only that in its address (`x=`,
+No address of the page ever holds a phone's credential (a shared link
+would hand it over), and the page's own address is never changed (owner,
+2026-11-08). The copy is added from a separate **transfer address**: the
+page's address with a transfer secret from the TV in its fragment (`x=`,
 with the TV's address and, for the public page, its port and certificate
-hashes) and shows "Now tap Share, then Add to Home Screen" with the Share
-symbol. Done, or the ten minutes, take it out of the address again. The
-Home Screen copy reads it, clears its own address and enrols with it like
-a code, without approval (a paired phone asked for it), as a phone of its
-own ("iPhone · Home Screen"). The secret is then used: a link copied
-later, or the Home Screen copy's saved start address, opens nothing
-(4410), and an unused one expires (4401). Removing the phone that asked
-drops its open transfer secret. The plain page and the browser's own Share
-never carry a secret.
+hashes). The secret (`{"t":"transfer"}`, answered with
+`{"t":"transfer","secret","ttl"}`; `RemoteKeys.issueTransfer`) is 32
+random bytes, one-time, valid for ten minutes, one per phone; the page
+asks for one as soon as the panel runs and again when it runs out, so the
+button can act within the tap (sharing and opening a window need the
+tap's user activation, which a round trip to the TV could lose).
+
+- On the public HTTPS page the button calls `navigator.share({ url:
+  <transfer address> })`. Whether iOS's share sheet then offers Add to Home
+  Screen for a shared address, and not only for the page on screen, is
+  not known yet; so the page also shows "or open it in a new tab".
+- On the TV's own HTTP page there is no `navigator.share` (it needs a
+  secure context), so the button opens the transfer address in a new tab.
+- In a tab the transfer address shows one line, "Share → Add to Home
+  Screen", keeps its fragment and pairs nothing. Added to the Home Screen
+  and launched from there (`navigator.standalone`), it reads the secret,
+  clears its own address and enrols with it like a code, without approval
+  (a paired phone asked for it), as a phone of its own ("iPhone · Home
+  Screen").
+- The secret is then used: the same address added again, or shared later,
+  opens nothing (4410), and an unused one expires (4401). Removing the
+  phone that asked drops its open transfer secret.
+- If the user turns off "Open as Web App" when adding it, the Home Screen
+  icon opens a Safari tab, which only shows the line; add it again with
+  that on.
+
+The fallback link of the public page, "Open the TV's own page (not
+protected) and type the code shown on the TV" (when the browser cannot
+open a protected connection), carries no secret either: there the phone
+pairs anew with the typed code, which the TV approves. It used to carry
+the phone's credential in its fragment; a typed code was the simplest
+safe way, because that page has no session to ask for a transfer secret
+with.
 
 ### The TV's `.local` name
 
@@ -451,7 +508,8 @@ Phone to TV (`t`), over either transport:
 
 | `t` | Fields | Does |
 | --- | --- | --- |
-| `enrol` | `name` (at most 40 characters kept; control characters become spaces), `pk` on the TV's own page | only from a session opened with a code, a typed code or a transfer secret: answered with `enrolled` and the phone's credential (Pairing, step 5), sealed to `pk` when there is one; a typed code first gets `pending` and waits for Allow ([The typed code](#the-typed-code)) |
+| `enrol` | `name` (at most 40 characters kept; control characters become spaces), `os`, `browser`, `home` (the Home Screen copy), `pk` on the TV's own page | only from a session opened with a code, a typed code or a transfer secret: answered with `enrolled` and the phone's credential (Pairing, step 5), sealed to `pk` when there is one; a typed code first gets `pending` and waits for Allow ([The typed code](#the-typed-code)) |
+| `name` | `name` (at most 40 characters) | only from a paired phone: the name the TV lists it by ([Paired phones](#paired-phones)) |
 | `transfer` | | only from a paired phone: a one-time transfer secret for its Home Screen copy ([Add to Home Screen](#add-to-home-screen)) |
 | `bundle` | | the panel's three files, as `{"t":"bundle","v":1,"html","css","js"}` |
 | `m` | `dx`, `dy` (points, clamped to ±500) | moves the pointer, as a swipe on the Siri Remote does |
