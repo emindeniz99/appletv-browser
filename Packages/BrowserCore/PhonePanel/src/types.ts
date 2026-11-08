@@ -127,4 +127,6 @@ export interface State {
   pin?: PinPad | null;
   /** This Network on the TV: `home` or `shared`. */
   network?: string;
+  /** This phone's session waits for the active profile's PIN; nothing of the profile is sent. */
+  phoneLocked?: boolean;
 }
