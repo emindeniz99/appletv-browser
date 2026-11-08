@@ -10,6 +10,9 @@
 //   node scripts/remote/wb.mjs ui [--all]                            what is on screen
 //   node scripts/remote/wb.mjs press <identifier|label> [--nth N]    focus and activate it
 //   node scripts/remote/wb.mjs key playpause|menu                    open the menu / close a panel
+//   node scripts/remote/wb.mjs move X Y                              put the page's pointer there
+//   node scripts/remote/wb.mjs click [X Y]                           click the page (at X Y first)
+//                                    (screen points, 1920 x 1080, as `ui` prints the pointer)
 //
 // The connection file (host, port, secret) is WB_AGENT_REMOTE, by default
 // ~/.config/wb-browser/agent-remote.json, mode 0600. It is never printed and never belongs in a
@@ -44,7 +47,7 @@ function fail(message, status = 2) {
 
 function usage() {
   fail('usage: wb.mjs launch --sim <udid> | launch --device <udid> --host <tv-ip> | ui [--all] | '
-    + 'press <identifier|label> [--nth N] | key playpause|menu');
+    + 'press <identifier|label> [--nth N] | key playpause|menu | move X Y | click [X Y]');
 }
 
 // ---- launch ----------------------------------------------------------------------------------
@@ -168,6 +171,33 @@ if (command === 'launch') {
   channel.close();
   print(reply);
   process.exitCode = reply.error ? 1 : 0;
+} else if (command === 'move' || command === 'click') {
+  // The page's pointer, in screen points (1920 x 1080). A move message moves it by that many
+  // points (at most 500), so step toward the target and read the position back until it is there.
+  const target = rest.length >= 2 ? rest.slice(0, 2).map(Number) : null;
+  if ((command === 'move' && !target) || (target && !target.every(Number.isFinite))) usage();
+  const channel = await connect();
+  let reply = await ask(channel, { t: 'ui' });
+  for (let step = 0; target && step < 12; step += 1) {
+    const at = /pointer (-?\d+),(-?\d+)/.exec(reply.text);
+    if (!at) {
+      channel.close();
+      fail('No pointer on this screen (the menu or a panel is open).', 1);
+    }
+    const dx = target[0] - Number(at[1]);
+    const dy = target[1] - Number(at[2]);
+    if (Math.abs(dx) <= 3 && Math.abs(dy) <= 3) break;
+    channel.send({ t: 'm', dx: Math.max(-500, Math.min(500, dx)), dy: Math.max(-500, Math.min(500, dy)) });
+    await new Promise((done) => setTimeout(done, 150));
+    reply = await ask(channel, { t: 'ui' });
+  }
+  if (command === 'click') {
+    channel.send({ t: 'c' });
+    await new Promise((done) => setTimeout(done, 1000));
+    reply = await ask(channel, { t: 'ui' });
+  }
+  channel.close();
+  print(reply);
 } else {
   usage();
 }
