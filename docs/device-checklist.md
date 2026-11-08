@@ -329,6 +329,11 @@ Checked by the owner with the Siri Remote (2026-11-08, same TV):
 - 40: a code typed on the phone, approved on the TV, paired it; with
   `aa29d66`, Add to Home Screen through Share worked on the iPhone. The
   banner under the status bar is an open bug (BUGS.md).
+- Fanboy's Annoyances after the include-only fix (`49d44fe`): turned on,
+  it converted, and the site whose age prompt it covers opened with no
+  prompt in a private tab.
+- Per-site Full-Screen Player (`68bdf23`): the site's own full screen
+  worked on a real site ("seems to work"; not every path tried).
 
 Still open: 8 (a real purge needs the TV's storage filled), and the parts
 marked "in part" above. 18 waits for an explicit App ID.
