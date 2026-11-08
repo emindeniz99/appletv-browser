@@ -1014,6 +1014,16 @@ Both need an explicit App ID; the app signs with a wildcard profile
 - iCloud sync of favorites and history. The store's models already avoid
   unique attributes and give every property a default, as CloudKit needs.
 
+**Report the two scriptlet escape bugs to AdGuard's SafariConverterLib**
+(owner, 2026-11-08). Both are fixed only in our vendored copy
+([`BUGS.md`](BUGS.md#a-scriptlet-emptied-every-inline-script-with-an-x-in-it-2026-11-08),
+[`Vendor/SafariConverterLib/README.md`](../Vendor/SafariConverterLib/README.md)):
+`ScriptletParser` turns `\\` into `\`, and the uBO `+js()` rewrite copies
+arguments without uBO's comma and backslash rules. The report needs a
+rule from a public list as the example (not the site's), the six cases of
+`ScriptletArgumentTests` and the 149-of-776 count. Once upstream fixes
+them, drop our patch and update the vendored copy.
+
 **Phone remote without trusting the home network** (owner, 2026-11-08;
 the risk is in [`remote.md`](remote.md), "Accepted for a home LAN"). The
 panel arrives over plain HTTP, so an attacker on the same LAN at pairing
