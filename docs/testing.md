@@ -188,7 +188,8 @@ Your checkout and its uncommitted work are never touched.
 With `--e2e` it also builds Release for the simulator (into
 `$WB_WORK_ROOT/DerivedData/merge-sim`), creates a simulator `MergeGate-e2e`,
 runs the phone remote's quick tier (`mise run e2e:quick`, about a minute)
-and deletes the simulator, before it pushes. Use it for a branch that
+and deletes the simulator, before it pushes (not for a docs-only merge,
+which skips the builds). Use it for a branch that
 touches the remote, the panel, the loader or profiles; it adds the
 simulator build (a few minutes the first time, less once its DerivedData
 exists). It is not on by default: most branches do not touch the remote,
