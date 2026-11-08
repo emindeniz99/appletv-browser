@@ -338,7 +338,9 @@ async function checkProfiles(page: Page) {
     tvRemote.send = original;
     return sent;`);
   check('a pin in the state opens the PIN sheet with four dots, and a key sends that one digit',
-    sheet !== null && filled === 2 && JSON.stringify(sent) === JSON.stringify([{ t: 'pin', digit: 7 }]),
+    // Compared field by field: the key order of a message is not part of the protocol.
+    sheet !== null && filled === 2 && sent.length === 1 && Object.keys(sent[0] as object).length === 2
+      && (sent[0] as { t?: unknown }).t === 'pin' && (sent[0] as { digit?: unknown }).digit === 7,
     `${filled} filled, sent ${JSON.stringify(sent)}`);
   await page.run("tvRemote.onmessage({ t: 'state', tabs: [], favorites: [], profiles: [] }); return true;");
   check('a state without pin closes the PIN sheet', (await page.until(closed('pinSheet'), 5000)) !== null);
