@@ -1,6 +1,7 @@
-// The phone side of the remote's channel (docs/remote.md): the key and token from a pairing
-// secret, finding the TV's port, and a WebSocket whose messages are sealed with the same nacl.js
-// the panel loads. Shared by e2e.mts, wb.mts and the monkey. Runs on Bun (global WebSocket).
+// The phone side of the remote's channel (docs/remote.md): the key and token from a secret (the
+// code's, or a phone's own credential), finding the TV's port, enrolling with the code, and a
+// WebSocket whose messages are sealed with the same nacl.js the panel loads. Shared by e2e.mts,
+// e2e-secure.mts, wb.mts and the monkey. Runs on Bun (global WebSocket).
 
 import { request, type IncomingHttpHeaders, type OutgoingHttpHeaders } from 'node:http';
 import { createRequire } from 'node:module';
@@ -46,11 +47,13 @@ export const nacl: Nacl = createRequire(import.meta.url)(
   join(here, '../../Packages/BrowserCore/Sources/BrowserRemote/Panel/nacl.js'));
 
 export const ports = [47801, 47802, 47803];
+/** The WebSocket protocol of loader protocol v2. */
+export const PROTOCOL = 'tvremote.v2';
 export const b64url = (bytes: Uint8Array): string => Buffer.from(bytes).toString('base64url');
 export const utf8 = (text: string): Uint8Array => new Uint8Array(Buffer.from(text, 'utf8'));
 export const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** The key and token both sides derive from the 32-byte pairing secret. */
+/** The key and token both sides derive from a 32-byte secret. */
 export function pairingKeys(secret: Uint8Array): { key: Uint8Array; token: string } {
   const derive = (label: string) => nacl.hash(new Uint8Array([...utf8(label), ...secret]));
   return { key: derive('tvremote/v1/key').slice(0, 32), token: b64url(derive('tvremote/v1/token').slice(0, 18)) };
@@ -87,15 +90,44 @@ export async function findPort(host: string, ms = 20000, token: string | null = 
   return null;
 }
 
-/** Whether the WebSocket on `port` opens with `token`. */
+/** Whether the WebSocket on `port` says hello to `token`. An unknown token gets a socket too, which
+ *  the TV closes with 4401 before any message. */
 function accepts(host: string, port: number, token: string): Promise<boolean> {
   return new Promise((resolve) => {
-    const ws = new WebSocket(`ws://${host}:${port}/ws`, ['tvremote.v1', `tvremote.token.${token}`]);
-    const done = (ok: boolean) => { clearTimeout(timer); ws.onopen = ws.onclose = ws.onerror = null; ws.close(); resolve(ok); };
+    const ws = new WebSocket(`ws://${host}:${port}/ws`, [PROTOCOL, `tvremote.token.${token}`]);
+    const done = (ok: boolean) => { clearTimeout(timer); ws.onmessage = ws.onclose = ws.onerror = null; ws.close(); resolve(ok); };
     const timer = setTimeout(() => done(false), 3000);
-    ws.onopen = () => done(true);
+    ws.onmessage = () => done(true);
     ws.onclose = ws.onerror = () => done(false);
   });
+}
+
+/** The close code a socket opened with `token` ends with, or null when it says hello instead. */
+export function closeCode(host: string, port: number, token: string, protocol = PROTOCOL): Promise<number | null> {
+  return new Promise((resolve) => {
+    const ws = new WebSocket(`ws://${host}:${port}/ws`, [protocol, `tvremote.token.${token}`]);
+    const timer = setTimeout(() => { ws.close(); resolve(null); }, 3000);
+    ws.onmessage = () => { clearTimeout(timer); ws.onclose = null; ws.close(); resolve(null); };
+    ws.onclose = (event) => { clearTimeout(timer); resolve(event.code); };
+    ws.onerror = () => {};
+  });
+}
+
+/** Enrols a phone named `name` with the code's secret: its own credential (32 bytes), or null. */
+export async function enrol(host: string, port: number, code: Uint8Array, name: string): Promise<Uint8Array | null> {
+  const channel = new Channel({ host, port, ...pairingKeys(code) });
+  try {
+    await channel.open();
+  } catch {
+    return null;
+  }
+  const hello = channel.hello;
+  const answer = channel.next((m) => m.t === 'enrolled');
+  if (hello?.enrol === true) channel.send({ t: 'enrol', name });
+  const enrolled = hello?.enrol === true ? await answer : null;
+  channel.close();
+  const secret = typeof enrolled?.secret === 'string' ? new Uint8Array(Buffer.from(enrolled.secret, 'base64url')) : null;
+  return secret?.length === 32 ? secret : null;
 }
 
 export interface ChannelOptions {
@@ -115,6 +147,8 @@ export class Channel {
   closed: number | null = null;
   listeners: ((message: Message) => void)[] = [];
   challenge?: string;
+  /** The TV's first message; `enrol` is set when the secret was the code's. */
+  hello?: Message;
   ws!: WebSocket;
 
   constructor({ host, port, key, token }: ChannelOptions) {
@@ -126,7 +160,7 @@ export class Channel {
 
   open(): Promise<this> {
     return new Promise((resolve, reject) => {
-      const ws = new WebSocket(`ws://${this.host}:${this.port}/ws`, ['tvremote.v1', `tvremote.token.${this.token}`]);
+      const ws = new WebSocket(`ws://${this.host}:${this.port}/ws`, [PROTOCOL, `tvremote.token.${this.token}`]);
       ws.binaryType = 'arraybuffer';
       this.ws = ws;
       ws.onmessage = (event) => {
@@ -134,7 +168,7 @@ export class Channel {
         const plain = nacl.secretbox.open(bytes.subarray(24), bytes.subarray(0, 24), this.key);
         if (!plain) return;
         const message: Message = JSON.parse(Buffer.from(plain).toString('utf8'));
-        if (message.t === 'hello') { this.challenge = message.ch; resolve(this); }
+        if (message.t === 'hello') { this.challenge = message.ch; this.hello = message; resolve(this); }
         this.receive(message);
         for (const listener of this.listeners) listener(message);
       };

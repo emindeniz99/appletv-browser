@@ -5,19 +5,24 @@
 //  The phone remote (docs/remote.md): runs BrowserRemote's server while Settings > Phone Remote is
 //  on and the app is in front, turns the phone's commands into the same pointer, click and scroll
 //  calls the Siri Remote makes, and tells the phone what it may know (RemoteState: never a private
-//  tab, never a field's value). The pairing secret lives in the Keychain; Forget Paired Phones
-//  replaces it. The Page tab is `PhonePage`; the list of a screen's controls, and the remote's
-//  buttons on those screens, are `PhoneScreen`.
+//  tab, never a field's value). The code's secret and each paired phone's credential live in the
+//  Keychain (`RemoteKeys`); the list Settings shows (name, paired, last seen, transport) in
+//  UserDefaults (`PairedPhoneList`). Removing a phone revokes only it; Forget All Phones revokes
+//  them all. Both make a new code. The Page tab is `PhonePage`; the list of a screen's controls,
+//  and the remote's buttons on those screens, are `PhoneScreen`.
 //
 //  The server has two transports for the same loader and panel: the TV's own HTTP page and
 //  WebSocket, and WebTransport pinned to the TV's certificate (`RemoteCertificates`) for the public
 //  copy of the loader. This Network (`PhoneRemoteNetwork`) only picks which one the code opens.
 //
-//  Testing: `-WBPhoneRemoteSecret <base64url of 32 bytes>` turns the remote on for that launch
-//  with that secret, not stored (scripts/remote/e2e.mts, docs/testing.md). With it, and only with
-//  it, `-WBAgentAccess YES` also accepts agent access's `ui`, `press` and `key` (`AgentInspector`,
-//  scripts/remote/wb.mts). `-WBRemoteLoaderURL <address>` replaces the build's public loader for
-//  that launch, for a test copy (a local page or a quick tunnel; scripts/remote/e2e-secure.mts).
+//  Testing: `-WBPhoneRemoteSecret <base64url of 32 bytes>` turns the remote on for that launch,
+//  with that secret as the credential of an unlisted test phone (scripts/remote/e2e.mts,
+//  docs/testing.md). With it, and only with it, `-WBAgentAccess YES` also accepts agent access's
+//  `ui`, `press` and `key` from that phone (`AgentInspector`, scripts/remote/wb.mts), and
+//  `-WBPhoneRemoteCode <base64url>` sets the code's secret (random otherwise). Such a launch reads
+//  and writes no stored pairing: the phones it pairs are listed until it ends. `-WBRemoteLoaderURL
+//  <address>` replaces the build's public loader for that launch, for a test copy (a local page or
+//  a quick tunnel; scripts/remote/e2e-secure.mts).
 //
 
 import AVKit
@@ -39,6 +44,11 @@ final class PhoneRemote {
     private(set) var secureFailed = false
     /// Phones connected now.
     private(set) var phones = 0
+    /// The phones paired with this TV, newest first (Settings > Phone Remote).
+    var pairedPhones: [PairedPhone] { phoneList.phones }
+    /// The ids of the paired phones connected now.
+    private(set) var connectedPhones: Set<String> = []
+    private var phoneList = PairedPhoneList()
     /// No port could be opened.
     private(set) var failed = false
 
@@ -69,10 +79,17 @@ final class PhoneRemote {
     @ObservationIgnored private let settings = BrowserSettings.shared
     @ObservationIgnored private weak var browser: BrowserViewController?
     @ObservationIgnored private var server: RemoteServer?
-    @ObservationIgnored private var pairing: RemotePairing
+    /// The code's secret: it only enrols a phone.
+    @ObservationIgnored private var code: RemotePairing
+    /// Each paired phone's credential, by id; the test phone's too in a test launch.
+    @ObservationIgnored private var credentials: [String: RemotePairing]
+    /// A test launch's phone (`-WBPhoneRemoteSecret`): not stored, not listed.
     @ObservationIgnored private let testPairing: RemotePairing?
-    /// Agent access for this launch: needs the test secret, so the Keychain pairing never has it.
+    /// Agent access for this launch: needs the test secret, so a phone that scanned the code
+    /// never has it.
     @ObservationIgnored private let agentAccess: Bool
+    private static let testPhone = "test"
+    private static let listKey = "remote.pairedPhones"
     @ObservationIgnored private var isInFront = true
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var sent: RemoteState?
@@ -91,9 +108,24 @@ final class PhoneRemote {
         } else {
             testPairing = nil
         }
-        pairing = testPairing ?? PairingKeychain.load() ?? PairingKeychain.makeNew()
+        if let testPairing {
+            code =
+                Self.argument("-WBPhoneRemoteCode").flatMap(Base64URL.decode).flatMap { RemotePairing(secret: $0) }
+                ?? RemotePairing.generate()
+            credentials = [Self.testPhone: testPairing]
+        } else {
+            code = PairingKeychain.load() ?? PairingKeychain.makeNew()
+            credentials = PairingKeychain.loadPhones()
+            phoneList = PairedPhoneList.decoded(UserDefaults.standard.data(forKey: Self.listKey))
+                .matching(Set(credentials.keys), now: Date())
+        }
         agentAccess = testPairing != nil && Self.isAgentAccessRequested
         screen.onChange = { [weak self] in self?.schedulePublish() }
+    }
+
+    private static func argument(_ name: String) -> String? {
+        let arguments = ProcessInfo.processInfo.arguments
+        return arguments.firstIndex(of: name).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
     }
 
     /// Whether this launch should start the accessibility runtime before the first view: the
@@ -138,12 +170,44 @@ final class PhoneRemote {
         update()
     }
 
-    /// Makes a new secret: every phone paired so far is disconnected and must scan the new code.
-    func forgetPairedPhones() {
-        pairing = testPairing ?? PairingKeychain.makeNew()
-        server?.replacePairing(with: pairing)
+    /// Revokes one phone: it is disconnected and must scan the code again; the others stay. The
+    /// code is replaced too, so a copy of it the removed phone kept cannot pair it again.
+    func removePhone(_ id: String) {
+        credentials[id] = nil
+        phoneList.remove(id)
+        code = newCode()
+        saveCredentials()
+        server?.removePhone(id, newCode: code)
+        refreshAddress(port: currentPort)
+        Diagnostics.log(.remote, "Phone removed (\(phoneList.phones.count) paired)")
+    }
+
+    /// Makes a new code and revokes every phone: each is disconnected and must scan the new code.
+    func forgetAllPhones() {
+        credentials = testPairing.map { [Self.testPhone: $0] } ?? [:]
+        phoneList = PairedPhoneList()
+        code = newCode()
+        saveCredentials()
+        server?.forgetAll(newCode: code, keeping: testPairing == nil ? [] : [Self.testPhone])
         refreshAddress(port: currentPort)
         Diagnostics.log(.remote, "Paired phones forgotten")
+    }
+
+    /// A new code, stored unless this is a test launch.
+    private func newCode() -> RemotePairing {
+        testPairing == nil ? PairingKeychain.makeNew() : RemotePairing.generate()
+    }
+
+    /// The credentials and the list, written unless this is a test launch.
+    private func saveCredentials() {
+        guard testPairing == nil else { return }
+        PairingKeychain.savePhones(credentials)
+        saveList()
+    }
+
+    private func saveList() {
+        guard testPairing == nil else { return }
+        UserDefaults.standard.set(phoneList.encoded(), forKey: Self.listKey)
     }
 
     /// Shows the Phone Remote panel: the switch, and the code while the server runs.
@@ -200,7 +264,8 @@ final class PhoneRemote {
             }
         }
         let server = RemoteServer(
-            pairing: pairing, agentAccess: agentAccess, secure: secure,
+            keys: RemoteKeys(code: code, phones: credentials), agentPhone: agentAccess ? Self.testPhone : nil,
+            secure: secure,
             onCommand: { command, client in
                 MainActor.assumeIsolated { PhoneRemote.shared.perform(command, from: client) }
             },
@@ -230,6 +295,7 @@ final class PhoneRemote {
         pairingURL = nil
         address = nil
         phones = 0
+        connectedPhones = []
         sent = nil
         Diagnostics.log(.remote, "Server stopped")
     }
@@ -246,10 +312,12 @@ final class PhoneRemote {
             Diagnostics.log(.remote, "Device name found")
             localName = name
             refreshAddress(port: currentPort)
-        case .phonesChanged(let count):
+        case .phonesChanged(let ids):
+            let count = ids.count
             // An agent connects for every command; a toast each time would land in its screenshots.
             if count > phones, !agentAccess { browser?.toast.show(String(localized: "Phone remote connected")) }
             phones = count
+            connectedPhones = ids
             if count > 0, let browser, !screen.isStarted { screen.start(browser) }
             if count == 0 { screen.stop() }
             // A new phone needs the whole state at once.
@@ -260,6 +328,17 @@ final class PhoneRemote {
             certificates = hashes
             secureFailed = port == nil
             refreshAddress(port: currentPort)
+        case .enrolled(let id, let credential, let name, let transport):
+            credentials[id] = credential
+            phoneList.add(PairedPhone(id: id, name: name, paired: Date(), transport: .init(transport)))
+            saveCredentials()
+            Diagnostics.log(
+                .remote,
+                "Phone paired over the \(transport == .secure ? "secure transport" : "home network") (\(phoneList.phones.count) paired)"
+            )
+        case .phoneSeen(let id, let transport):
+            phoneList.seen(id, at: Date(), over: .init(transport))
+            saveList()
         case .refused(let reason):
             Diagnostics.log(.remote, "Refused: \(reason)")
         case .note(let text):
@@ -276,7 +355,7 @@ final class PhoneRemote {
             return
         }
         let link = PairingLink(
-            host: host, webPort: port, securePort: securePort, certificates: certificates, secret: pairing.secret)
+            host: host, webPort: port, securePort: securePort, certificates: certificates, secret: code.secret)
         if network == .shared, let loader = Self.loaderURL {
             let ready = securePort != nil && !certificates.isEmpty
             pairingURL = ready ? link.hosted(at: loader) : nil
@@ -594,36 +673,60 @@ enum PhoneRemoteScripts {
     }
 }
 
-/// The pairing secret in the Keychain, so a phone stays paired across launches.
+extension PairedPhone.Transport {
+    init(_ transport: RemoteTransport) {
+        self = transport == .secure ? .secure : .home
+    }
+}
+
+/// The code's secret and the paired phones' credentials in the Keychain, so a phone stays paired
+/// across launches: two items, "pairing" (the code's 32 bytes) and "phones" (a JSON object of
+/// base64url credentials by phone id). Both "after first unlock, this device only".
 private enum PairingKeychain {
     private static let service = "local.appletvbrowser.phone-remote"
-    private static let account = "pairing"
 
-    static func load() -> RemotePairing? {
+    private static func read(_ account: String) -> Data? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
             kSecAttrAccount as String: account, kSecReturnData as String: true,
         ]
         var result: AnyObject?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else {
-            return nil
-        }
-        return RemotePairing(secret: Array(data))
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess else { return nil }
+        return result as? Data
     }
 
-    /// A new secret, stored in place of the old one.
-    static func makeNew() -> RemotePairing {
-        let pairing = RemotePairing.generate()
+    private static func write(_ data: Data, _ account: String) {
         let match: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
             kSecAttrAccount as String: account,
         ]
         SecItemDelete(match as CFDictionary)
         var add = match
-        add[kSecValueData as String] = Data(pairing.secret)
+        add[kSecValueData as String] = data
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         let status = SecItemAdd(add as CFDictionary, nil)
-        if status != errSecSuccess { Diagnostics.log(.remote, "Could not store the pairing secret (\(status))") }
+        if status != errSecSuccess { Diagnostics.log(.remote, "Could not store the \(account) item (\(status))") }
+    }
+
+    static func load() -> RemotePairing? {
+        read("pairing").flatMap { RemotePairing(secret: Array($0)) }
+    }
+
+    /// A new code's secret, stored in place of the old one.
+    static func makeNew() -> RemotePairing {
+        let pairing = RemotePairing.generate()
+        write(Data(pairing.secret), "pairing")
         return pairing
+    }
+
+    static func loadPhones() -> [String: RemotePairing] {
+        guard let data = read("phones"), let stored = try? JSONDecoder().decode([String: String].self, from: data)
+        else { return [:] }
+        return stored.compactMapValues { Base64URL.decode($0).flatMap { RemotePairing(secret: $0) } }
+    }
+
+    static func savePhones(_ phones: [String: RemotePairing]) {
+        let stored = phones.mapValues { Base64URL.encode($0.secret) }
+        write((try? JSONEncoder().encode(stored)) ?? Data("{}".utf8), "phones")
     }
 }

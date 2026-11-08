@@ -5,17 +5,23 @@
 //  The loader (docs/remote.md): one small page, the same file on a public HTTPS host and on the
 //  TV's own HTTP server, that connects to the TV and runs the panel the TV sends it. This file
 //  holds what the TV needs to know about it: the pairing link the QR code carries, which loader
-//  origins a secure session may come from, the CSP the TV serves its copy with, and protocol v1's
-//  messages and stream framing.
+//  origins a secure session may come from, the CSP the TV serves its copy with, and the loader
+//  protocol's messages and stream framing.
+//
+//  Protocol v2 (2026-11-08) differs from v1 in one thing: the code's secret only enrols. A session
+//  opened with it gets `"enrol": true` in its hello, the loader answers `enrol` with a short name
+//  for the phone, and the TV answers `enrolled` with the phone's own credential, which the loader
+//  keeps in place of the code's secret. The framing, the derivation of the token and key, the
+//  bundle and every command are v1's.
 //
 
 import CryptoKit
 import Foundation
 
 /// The pairing link in the QR code. Its fragment, which a browser never sends to a server, holds
-/// everything the loader needs: `v=1&a=<host>&w=<http port>[&p=<udp port>&c=<hash>,<hash>]&s=<secret>`.
+/// everything the loader needs: `v=2&a=<host>&w=<http port>[&p=<udp port>&c=<hash>,<hash>]&s=<secret>`.
 public struct PairingLink: Sendable, Equatable {
-    public static let version = 1
+    public static let version = 2
 
     /// The TV's `.local` name or IPv4 address.
     public var host: String
@@ -119,26 +125,35 @@ public enum LoaderPage {
     }
 }
 
-/// Protocol v1 of the secure transport (WebTransport at `path`), and the messages both transports
-/// share besides the commands and the state.
+/// The loader protocol (v2): the secure transport (WebTransport at `path`), and the messages both
+/// transports share besides the commands and the state.
 public enum LoaderProtocol {
+    public static let version = PairingLink.version
+    /// The endpoint keeps v1's name: what it serves did not change.
     public static let path = "/tvremote/v1"
     /// How long a session may take to send `auth`.
     public static let authTimeout = 10.0
     /// The most a phone's message may hold on the secure transport, as on the WebSocket.
     public static let maxIncoming = 16 * 1024
 
-    /// The phone's first message on a secure session: `{"t":"auth","v":1,"token":<token>}`.
-    public static func isAuth(_ object: [String: Any], token: String) -> Bool {
-        guard object["t"] as? String == "auth", (object["v"] as? NSNumber)?.intValue == 1,
-            let sent = object["token"] as? String
-        else { return false }
-        return SecretBox.equalInConstantTime(Array(sent.utf8), Array(token.utf8))
+    /// The token in the phone's first message on a secure session,
+    /// `{"t":"auth","v":2,"token":<token>}`; nil for anything else, a v1 loader's too.
+    public static func authToken(_ object: [String: Any]) -> String? {
+        guard object["t"] as? String == "auth", (object["v"] as? NSNumber)?.intValue == version else { return nil }
+        return object["token"] as? String
     }
 
-    /// The TV's answer to `auth`: the certificates the phone should pin from now on.
-    public static func hello(certificates: [String]) -> [String: any Sendable] {
-        ["t": "hello", "v": 1, "certs": certificates]
+    /// The TV's answer to `auth`: the certificates the phone should pin from now on, and `enrol`
+    /// when the token was the code's.
+    public static func hello(certificates: [String], enrol: Bool) -> [String: any Sendable] {
+        var hello: [String: any Sendable] = ["t": "hello", "v": version, "certs": certificates]
+        if enrol { hello["enrol"] = true }
+        return hello
+    }
+
+    /// The TV's answer to `enrol`: the phone's own credential, which replaces the code's secret.
+    public static func enrolled(_ credential: RemotePairing) -> [String: any Sendable] {
+        ["t": "enrolled", "secret": Base64URL.encode(credential.secret)]
     }
 
     /// Sent to every open secure session when the next certificate is made, before the TV uses it.
@@ -147,7 +162,8 @@ public enum LoaderProtocol {
     }
 
     /// The last message of a secure session the TV ends: 4401 when the pairing is unknown or was
-    /// forgotten (the loader then forgets it too), as the WebSocket's close code says.
+    /// forgotten (the loader then forgets it too), 4429 when no more phones can be paired, as the
+    /// WebSocket's close code says.
     public static func closing(_ code: Int) -> [String: any Sendable] {
         ["t": "close", "code": code]
     }

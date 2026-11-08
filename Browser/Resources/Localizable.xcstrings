@@ -205,6 +205,16 @@
         }
       }
     },
+    "%@ removed. The other phones stay paired." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kaldırıldı. Diğer telefonlar eşleşmiş kalır."
+          }
+        }
+      }
+    },
     "%@ rules" : {
       "localizations" : {
         "tr" : {
@@ -1582,6 +1592,16 @@
         }
       }
     },
+    "Connected" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlı"
+          }
+        }
+      }
+    },
     "Content" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2330,12 +2350,12 @@
         }
       }
     },
-    "Forget Paired Phones" : {
+    "Forget All Phones" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eşleşmiş Telefonları Unut"
+            "value" : "Tüm Telefonları Unut"
           }
         }
       }
@@ -2716,6 +2736,17 @@
         }
       }
     },
+    "Home network" : {
+      "comment" : "How a paired phone connected last",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ev ağı"
+          }
+        }
+      }
+    },
     "How you switch between Cursor, Scroll and Drag mode." : {
       "localizations" : {
         "tr" : {
@@ -2974,6 +3005,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Son Oturum"
+          }
+        }
+      }
+    },
+    "Last seen %@" : {
+      "comment" : "When a paired phone was last connected",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son görülme %@"
           }
         }
       }
@@ -3744,6 +3786,17 @@
         }
       }
     },
+    "Paired %@" : {
+      "comment" : "When a phone was paired with the phone remote",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eşleşme %@"
+          }
+        }
+      }
+    },
     "Paired phones forgotten. Scan the new code to pair again." : {
       "localizations" : {
         "tr" : {
@@ -3790,6 +3843,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "İzinler"
+          }
+        }
+      }
+    },
+    "Phone" : {
+      "comment" : "A paired phone that sent no name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefon"
           }
         }
       }
@@ -4016,6 +4080,17 @@
         }
       }
     },
+    "Protected connection" : {
+      "comment" : "How a paired phone connected last",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Korumalı bağlantı"
+          }
+        }
+      }
+    },
     "Push the pointer to an edge to scroll that way" : {
       "localizations" : {
         "tr" : {
@@ -4144,6 +4219,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kaldır"
+          }
+        }
+      }
+    },
+    "Remove %@?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kaldırılsın mı?"
           }
         }
       }
@@ -5544,6 +5629,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu video yalnızca sayfadaki çerçevesinde oynar"
+          }
+        }
+      }
+    },
+    "To connect again, this phone must scan the code on the TV." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeniden bağlanmak için bu telefonun TV’deki kodu okutması gerekir."
           }
         }
       }

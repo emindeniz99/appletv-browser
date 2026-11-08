@@ -211,6 +211,13 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     does the same. With the audio playing, check what Control Center and
     the iPhone remote show (WebKit's player alone, the page's title).
     See [`engine.md`](engine.md#page-media).
+39. **Paired phones.** Pair the iPhone with the code (either network
+    choice) and a second phone or the Mac's browser. Settings > Phone
+    Remote lists both by name, with Connected on the open ones; remove
+    one: it says the TV forgot it, the other keeps working, and the next
+    launch still lists only the other. A phone paired before protocol v2
+    pairs again by itself, without a scan, unless the code was replaced.
+    See [`remote.md`](remote.md#paired-phones).
 
 ## Results
 

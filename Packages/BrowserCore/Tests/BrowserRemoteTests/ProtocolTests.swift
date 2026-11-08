@@ -98,13 +98,16 @@ import Testing
 }
 
 @Suite struct RemoteGateTests {
-    let token = "Y1v1t3X7Nslz8RvpZOEjCgt-"
+    let code = RemotePairing(secret: Array(repeating: 1, count: 32))!
+    let phone = RemotePairing(secret: Array(repeating: 2, count: 32))!
+    /// A phone's token, the one a paired phone opens its socket with.
+    var token: String { phone.token }
     var gate: RemoteGate {
         RemoteGate(
             allowedHosts: RemoteGate.hosts(
                 addresses: ["192.168.1.20", "127.0.0.1"], localNames: ["AppleTV.local", "Other-Name.local"],
                 port: 47_801),
-            token: token)
+            keys: RemoteKeys(code: code, phones: ["p1": phone]))
     }
 
     private func request(
@@ -163,7 +166,7 @@ import Testing
         let name = "appletv.local:47801"
         #expect(
             gate.decide(upgrade(protocols: right, origin: "http://\(name)", host: name))
-                == .upgrade(key: "dGhlIHNhbXBsZSBub25jZQ=="))
+                == .upgrade(key: "dGhlIHNhbXBsZSBub25jZQ==", holder: .phone("p1")))
         #expect(
             gate.decide(upgrade(protocols: right, origin: "http://192.168.1.20:47801", host: name))
                 == .refuse(status: 403, authFailure: false))
@@ -220,19 +223,22 @@ import Testing
             "a GET of /ws that is not an upgrade")
     }
 
-    @Test("The WebSocket opens only with the right token; a missing or wrong one counts as a failed pairing")
+    @Test(
+        "The WebSocket opens for a phone's token or the code's, knowing which; an unknown token gets the 4401 socket"
+    )
     func tokenCheck() {
-        #expect(
-            gate.decide(
-                upgrade(protocols: "\(RemotePairing.protocolName), \(RemotePairing.tokenProtocolPrefix)\(token)"))
-                == .upgrade(key: "dGhlIHNhbXBsZSBub25jZQ=="))
+        let key = "dGhlIHNhbXBsZSBub25jZQ=="
+        let offer = { (token: String) in "\(RemotePairing.protocolName), \(RemotePairing.tokenProtocolPrefix)\(token)" }
+        #expect(gate.decide(upgrade(protocols: offer(token))) == .upgrade(key: key, holder: .phone("p1")))
+        // The code's secret opens a socket that may only enrol.
+        #expect(gate.decide(upgrade(protocols: offer(code.token))) == .upgrade(key: key, holder: .code))
+        // A removed phone's token: a socket that closes with 4401, so its loader forgets it.
+        #expect(gate.decide(upgrade(protocols: offer("AAAAAAAAAAAAAAAAAAAAAAAA"))) == .forgotten(key: key))
         #expect(gate.decide(upgrade(protocols: nil)) == .refuse(status: 401, authFailure: true))
         #expect(gate.decide(upgrade(protocols: RemotePairing.protocolName)) == .refuse(status: 401, authFailure: true))
+        // A v1 loader: a protocol this TV no longer speaks.
         #expect(
-            gate.decide(
-                upgrade(
-                    protocols:
-                        "\(RemotePairing.protocolName), \(RemotePairing.tokenProtocolPrefix)AAAAAAAAAAAAAAAAAAAAAAAA"))
+            gate.decide(upgrade(protocols: "tvremote.v1, \(RemotePairing.tokenProtocolPrefix)\(token)"))
                 == .refuse(status: 401, authFailure: true))
         #expect(
             gate.decide(upgrade(protocols: "\(RemotePairing.tokenProtocolPrefix)\(token)"))

@@ -410,16 +410,24 @@ the phone remote is on ([`remote.md`](remote.md#the-accessibility-runtime));
 it reads only the app's own views and sends nothing anywhere but to a
 connected phone.
 
-What stays on the TV: the pairing secret, in the Keychain on this device
-only. Forget Paired Phones in Settings replaces it, which disconnects every
-phone. The diagnostics log records the server starting and stopping and
-refused requests (the reason only, no address or secret). On the phone, the
-panel keeps the secret in the TV page's `localStorage`.
+What stays on the TV: the code's secret and each paired phone's own
+credential, in the Keychain on this device only, and the list Settings >
+Phone Remote shows, in `UserDefaults`: for each phone a short name the
+phone sends, made from its user agent ("iPhone · Safari": the kind of
+device and browser, no model, version or owner), when it was paired and
+last seen, and whether it last used the secure transport or the home
+network. No phone address or other identifier is kept. Removing a phone
+there disconnects only that phone; Forget All Phones disconnects every
+phone and replaces the code. The diagnostics log records the server
+starting and stopping, a phone paired (with the transport) or removed,
+with the number paired, and refused requests (the reason only, no name, address or
+secret). On the phone, the loader keeps its credential in the
+`localStorage` of the page's origin.
 
 None of this list holds for agent access, a developer launch mode for test
 scripts ([`remote.md`](remote.md#agent-access)): a launch with
-`-WBAgentAccess YES` and a one-launch test secret also answers with the
-labels and values of everything on screen, private tabs included, and can
-press any control. A normal launch, and any phone paired through the
-code, never can.
+`-WBAgentAccess YES` and a one-launch test secret also answers that test
+phone with the labels and values of everything on screen, private tabs
+included, and can press any control. A normal launch, and any phone paired
+through the code, never can.
 

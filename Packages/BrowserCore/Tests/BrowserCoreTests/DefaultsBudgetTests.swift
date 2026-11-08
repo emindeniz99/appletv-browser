@@ -139,7 +139,8 @@ import Testing
         #expect(DefaultsBudget.total <= 400 * 1024)
         #expect(
             DefaultsBudget.shares.map(\.maxBytes).reduce(0, +) + DefaultsBudget.settingsRoom <= DefaultsBudget.total)
-        #expect(DefaultsBudget.settingsRoom >= 16 * 1024)
+        // The settings take about 1 KB; the room was 32 KB, then 16, then 14 for the paired phones.
+        #expect(DefaultsBudget.settingsRoom >= 14 * 1024)
     }
 
     @Test("1,500 typical bookmarks fit")

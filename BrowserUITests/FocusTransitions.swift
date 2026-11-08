@@ -13,6 +13,7 @@
 //  UI test puts the TV in Automation Mode and the remote stops working. See docs/testing.md.
 //
 
+import BrowserRemote
 import XCTest
 
 // Like RemotePresses: the class opts out of the app's default MainActor isolation, and each
@@ -482,6 +483,57 @@ nonisolated final class FocusTransitions: XCTestCase {
         moveFocus(app, to: home)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(shows(app, "http://"))
+    }
+
+    /// Settings > Phone Remote lists the paired phones, and removing one leaves the other (owner,
+    /// 2026-11-08: "I don't want to forget all of them at once"). Two real phones pair over the
+    /// WebSocket with the code's secret; after Remove, the TV refuses the removed phone's
+    /// credential and still accepts the other one's.
+    @MainActor
+    func testRemoveOnePairedPhone() async throws {
+        let code = RemotePairing.generate()
+        let testPhone = RemotePairing.generate()
+        let app = launch(
+            page: nil,
+            arguments: [
+                "-WBPhoneRemoteSecret", Base64URL.encode(testPhone.secret), "-WBPhoneRemoteCode",
+                Base64URL.encode(code.secret),
+            ])
+        var kitchen: RemotePairing?
+        for _ in 0..<20 where kitchen == nil {
+            kitchen = await PhoneClient.enrol(code, name: "Kitchen iPhone")
+            if kitchen == nil { try await Task.sleep(for: .milliseconds(500)) }
+        }
+        let first = try XCTUnwrap(kitchen, "no phone could pair with the code")
+        let hall = await PhoneClient.enrol(code, name: "Hall iPad")
+        let second = try XCTUnwrap(hall)
+
+        openMenu(app)
+        choose(app, "menu.settings")
+        let rows = app.buttons.matching(identifier: "settings.pairedPhone")
+        let kitchenRow = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Kitchen iPhone'")
+        XCTAssertTrue(pressDown(app, until: kitchenRow, presses: 70), "focus did not reach the Kitchen iPhone row")
+        XCTAssertEqual(rows.count, 2, "both phones are listed")
+        XCTAssertTrue(rows.matching(NSPredicate(format: "label BEGINSWITH 'Hall iPad'")).firstMatch.exists)
+
+        XCUIRemote.shared.press(.select)
+        let remove = app.alerts.buttons["Remove"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 5), "Remove asks first")
+        moveFocus(app, to: remove)
+        XCUIRemote.shared.press(.select)
+
+        let oneLeft = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 1"), object: rows)
+        XCTAssertEqual(XCTWaiter().wait(for: [oneLeft], timeout: 5), .completed, "one row is left")
+        XCTAssertTrue(rows.firstMatch.label.hasPrefix("Hall iPad"), "the other phone stays: \(rows.firstMatch.label)")
+        let removed = await PhoneClient.connect(first)
+        XCTAssertNil(removed, "the TV still accepts the removed phone")
+        let kept = await PhoneClient.connect(second)
+        XCTAssertNotNil(kept, "the TV refused the phone that was not removed")
+        XCTAssertNil(kept?.hello["enrol"], "the kept phone needs no new code")
+        kept?.close()
+        // The old code was replaced with the removal, so a copy of it pairs nobody.
+        let again = await PhoneClient.enrol(code, name: "Copy")
+        XCTAssertNil(again, "the old code still pairs a phone")
     }
 
     /// Every menu row has at most eight buttons and every button lies inside the screen. A ninth

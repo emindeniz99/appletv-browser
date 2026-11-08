@@ -9,11 +9,14 @@
 // a test secret and `-WBRemoteLoaderURL` naming that page. A WKWebView on the Mac (wk-page.swift,
 // the WebKit of Safari) then plays the phone:
 //
-// - the public copy opens WebTransport to the simulator, pinned to the TV's certificate hash, and
-//   runs the panel the TV sends; a press in the panel opens the TV's menu;
+// - the public copy opens WebTransport to the simulator, pinned to the TV's certificate hash,
+//   enrols with the code's secret (protocol v2) and keeps the phone's own credential, and runs the
+//   panel the TV sends; a press in the panel opens the TV's menu; after a reload it connects with
+//   that credential and does not pair again;
 // - a wrong hash, a copy on another origin, and a wrong secret get no session (the last one also
 //   makes the loader forget the pairing);
-// - the TV's own copy (the Home network choice) uses the WebSocket and says it is not protected;
+// - the TV's own copy (the Home network choice) enrols over the WebSocket and says it is not
+//   protected;
 // - the public copy opens again with its host gone (its service worker).
 //
 // A second connection, the scripts' own WebSocket client (channel.mts), watches the TV's state to
@@ -89,11 +92,13 @@ const loaderOrigin = `http://localhost:${loader.port}`;
 
 // ---- Launch ------------------------------------------------------------------------------------
 
+// The test phone's credential (the watcher below) and the code's secret, which the pages enrol with.
 const secret = new Uint8Array(randomBytes(32));
 const { key, token } = pairingKeys(secret);
+const code = new Uint8Array(randomBytes(32));
 try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
 execFileSync('xcrun', ['simctl', 'launch', sim, bundle, '-WBPhoneRemoteSecret', b64url(secret),
-  '-WBRemoteLoaderURL', `${loaderOrigin}/`], { stdio: 'ignore' });
+  '-WBPhoneRemoteCode', b64url(code), '-WBRemoteLoaderURL', `${loaderOrigin}/`], { stdio: 'ignore' });
 
 const webPort = await findPort('127.0.0.1', 20000, token);
 check('the TV serves its own copy of the loader', !!webPort, webPort ? `port ${webPort}` : 'no answer on 47801-47803');
@@ -102,10 +107,8 @@ if (!webPort) process.exit(1);
 // The watcher: the WebSocket's hello names the secure transport's port and certificates.
 class Watcher extends Channel {
   state: State | null = null;
-  hello: Message | null = null;
   constructor() { super({ host: '127.0.0.1', port: webPort!, key, token }); }
   receive(message: Message) {
-    if (message.t === 'hello') this.hello = message;
     if (message.t === 'state') this.state = message as State;
   }
   async until(predicate: (state: State) => unknown, ms = 10000): Promise<State | null> {
@@ -186,7 +189,7 @@ class Page {
 
 const fragment = (fields: Record<string, string | number>) =>
   Object.entries(fields).map(([name, value]) => `${name}=${value}`).join('&');
-const pairing = { v: 1, a: '127.0.0.1', w: webPort, p: secure.port, c: secure.certs.join(','), s: b64url(secret) };
+const pairing = { v: 2, a: '127.0.0.1', w: webPort, p: secure.port, c: secure.certs.join(','), s: b64url(code) };
 const isOpen = "document.documentElement.dataset.transport && window.tvRemote && window.tvRemote.status === 'open'";
 const bootText = "return (document.getElementById('boot') || {}).textContent || '';";
 
@@ -208,6 +211,7 @@ async function pressMenu(page: Page, transport: string) {
 
 // 1. The public copy, over WebTransport.
 {
+  const mark = tvLog().length;
   const page = new Page(`${loaderOrigin}/#${fragment(pairing)}`);
   const took = await page.until(`${isOpen} && document.documentElement.dataset.transport === 'secure'`);
   check('the public copy opens WebTransport to the TV, pinned to its certificate, and runs the panel', took !== null,
@@ -215,14 +219,25 @@ async function pressMenu(page: Page, transport: string) {
   if (took !== null) {
     check('the fragment, with the secret, is gone from the address bar', (await page.run('return location.hash;')) === '');
     const stored = await page.run("return JSON.parse(localStorage.getItem('tvremote.v1.pairings') || '{}');");
-    const entry = Object.values(stored)[0] as { certs: string[] } | undefined;
+    const entry = Object.values(stored)[0] as { certs: string[]; secret: string; enrolled?: boolean; code?: string } | undefined;
     check('the pairing is kept with the certificate hashes the TV announced',
       JSON.stringify(entry?.certs) === JSON.stringify(secure.certs), JSON.stringify(entry?.certs));
+    check("it enrolled: it keeps the phone's own credential, not the code's secret",
+      entry?.enrolled === true && !!entry.secret && entry.secret !== b64url(code) && !entry.code);
+    check('the TV paired it over the secure transport', await logged(mark, 'Phone paired over the secure transport'),
+      since(mark).join(' | '));
     const shown = await page.until("/^(Connected|On the TV)/.test(document.getElementById('status').textContent)", 5000);
     check('the panel shows that it is connected', shown !== null,
       await page.run("return document.getElementById('status').textContent;"));
     check('the panel is not marked unprotected', (await page.run("return !document.getElementById('unprotected');")) === true);
     await pressMenu(page, 'secure transport');
+    // Opened again: the credential connects, and the TV does not pair the phone a second time.
+    const again = tvLog().length;
+    await page.run('setTimeout(() => location.reload(), 0); return true;');
+    await sleep(1000);
+    const reopened = await page.until(`${isOpen} && document.documentElement.dataset.transport === 'secure'`);
+    check('opened again, it connects with its own credential and is not paired twice',
+      reopened !== null && !since(again).some((line) => line.includes('Phone paired')), since(again).join(' | '));
   }
   page.close();
 }
@@ -265,11 +280,13 @@ async function pressMenu(page: Page, transport: string) {
 
 // 5. The TV's own copy (the Home network choice), over the WebSocket.
 {
-  const local = { v: 1, a: '127.0.0.1', w: webPort, s: b64url(secret) };
+  const mark = tvLog().length;
+  const local = { v: 2, a: '127.0.0.1', w: webPort, s: b64url(code) };
   const page = new Page(`http://127.0.0.1:${webPort}/#${fragment(local)}`);
   const took = await page.until(`${isOpen} && document.documentElement.dataset.transport === 'local'`);
-  check('the TV\'s own copy connects over its WebSocket and runs the same panel', took !== null,
-    took !== null ? `${took} ms` : await page.run(bootText).catch(String));
+  check('the TV\'s own copy enrols over its WebSocket and runs the same panel',
+    took !== null && await logged(mark, 'Phone paired over the home network'),
+    took !== null ? `${took} ms; TV: ${since(mark).join(' | ')}` : await page.run(bootText).catch(String));
   if (took !== null) {
     check('it says it is not protected against the network',
       /not protected/i.test(await page.run("return (document.getElementById('unprotected') || {}).textContent || '';")));

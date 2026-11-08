@@ -4,7 +4,7 @@ import Testing
 @testable import BrowserRemote
 
 /// The loader is one page in two places (the TV and a public host) that both sides must read the
-/// same way: the QR code's fragment, the origin check, protocol v1's messages and framing.
+/// same way: the QR code's fragment, the origin check, protocol v2's messages and framing.
 @Suite struct RemoteLoaderTests {
     private static let package = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -22,18 +22,18 @@ import Testing
         let link = PairingLink(
             host: "tv.local", webPort: 47_801, securePort: 47_802, certificates: ["AAA", "BBB"], secret: secret)
         let secretText = Base64URL.encode(secret)
-        let full = "v=1&a=tv.local&w=47801&p=47802&c=AAA,BBB&s=\(secretText)"
+        let full = "v=2&a=tv.local&w=47801&p=47802&c=AAA,BBB&s=\(secretText)"
         #expect(link.fragment(secure: true) == full)
         #expect(link.hosted(at: "https://loader.example/remote/") == "https://loader.example/remote/#\(full)")
         #expect(link.hosted(at: "https://loader.example/#old") == "https://loader.example/#\(full)")
         // The TV's own copy uses the WebSocket: no port or hashes, so the code stays small.
-        #expect(link.local == "http://tv.local:47801/#v=1&a=tv.local&w=47801&s=\(secretText)")
+        #expect(link.local == "http://tv.local:47801/#v=2&a=tv.local&w=47801&s=\(secretText)")
         // Without the secure transport running, the public copy gets no hashes to pin (and says so).
         let local = PairingLink(host: "10.0.0.2", webPort: 47_801, securePort: nil, certificates: [], secret: secret)
-        #expect(local.fragment(secure: true) == "v=1&a=10.0.0.2&w=47801&s=\(secretText)")
+        #expect(local.fragment(secure: true) == "v=2&a=10.0.0.2&w=47801&s=\(secretText)")
         // A name with other characters is escaped, so it cannot add a field to the fragment.
         let odd = PairingLink(host: "tv&s=x", webPort: 1, securePort: nil, certificates: [], secret: secret)
-        #expect(odd.fragment(secure: false).hasPrefix("v=1&a=tv%26s%3Dx&w=1&"))
+        #expect(odd.fragment(secure: false).hasPrefix("v=2&a=tv%26s%3Dx&w=1&"))
     }
 
     @Test("A secure session must come from exactly a configured loader's origin")
@@ -53,16 +53,15 @@ import Testing
         }
     }
 
-    @Test("The first secure message must be protocol v1's auth with the pairing token")
+    @Test("The first secure message must be protocol v2's auth; a v1 loader's gets no token, so 4401")
     func auth() {
         let token = RemotePairing(secret: secret)?.token ?? ""
-        #expect(LoaderProtocol.isAuth(["t": "auth", "v": 1, "token": token], token: token))
-        #expect(!LoaderProtocol.isAuth(["t": "auth", "v": 1, "token": token + "x"], token: token))
-        #expect(!LoaderProtocol.isAuth(["t": "auth", "v": 2, "token": token], token: token))
-        #expect(!LoaderProtocol.isAuth(["t": "auth", "token": token], token: token))
-        #expect(!LoaderProtocol.isAuth(["t": "c", "v": 1, "token": token], token: token))
-        #expect(!LoaderProtocol.isAuth(["t": "auth", "v": 1, "token": 5], token: token))
-        #expect(!LoaderProtocol.isAuth(["t": "auth", "v": 1], token: token))
+        #expect(LoaderProtocol.authToken(["t": "auth", "v": 2, "token": token]) == token)
+        #expect(LoaderProtocol.authToken(["t": "auth", "v": 1, "token": token]) == nil)
+        #expect(LoaderProtocol.authToken(["t": "auth", "token": token]) == nil)
+        #expect(LoaderProtocol.authToken(["t": "c", "v": 2, "token": token]) == nil)
+        #expect(LoaderProtocol.authToken(["t": "auth", "v": 2, "token": 5]) == nil)
+        #expect(LoaderProtocol.authToken(["t": "auth", "v": 2]) == nil)
     }
 
     @Test("Messages are a 4-byte length and JSON; a length over 16 KB is refused before its bytes arrive")
@@ -88,22 +87,33 @@ import Testing
             markup: Array("<nav>".utf8), style: Array("a{}".utf8), script: Array("go()".utf8))
         #expect(bundle["t"] as? String == "bundle" && bundle["html"] as? String == "<nav>")
         #expect(bundle["css"] as? String == "a{}" && bundle["js"] as? String == "go()")
-        #expect(LoaderProtocol.hello(certificates: ["A", "B"])["certs"] as? [String] == ["A", "B"])
+        let hello = LoaderProtocol.hello(certificates: ["A", "B"], enrol: false)
+        #expect(hello["certs"] as? [String] == ["A", "B"] && hello["v"] as? Int == 2 && hello["enrol"] == nil)
+        #expect(LoaderProtocol.hello(certificates: [], enrol: true)["enrol"] as? Bool == true)
+        let credential = RemotePairing(secret: secret)!
+        #expect(LoaderProtocol.enrolled(credential)["secret"] as? String == Base64URL.encode(secret))
         #expect(LoaderProtocol.certificates(["B", "C"])["t"] as? String == "certs")
         #expect(LoaderProtocol.closing(4401)["code"] as? Int == 4401)
     }
 
-    @Test("The loader's source reads what the TV writes: path, version, fragment fields, messages, 4401")
+    @Test("The loader's source reads what the TV writes: path, version, fragment fields, messages, 4401, 4429")
     func loaderSpeaksTheProtocol() throws {
         let source = try Self.read("Loader/src/loader.ts")
         #expect(source.contains("const PATH = '\(LoaderProtocol.path)';"))
         #expect(source.contains("const VERSION = \(PairingLink.version);"))
         for field in ["v", "a", "w", "p", "c", "s"] { #expect(source.contains("params.get('\(field)')"), "\(field)") }
-        for kind in ["auth", "bundle"] { #expect(source.contains("t: '\(kind)'"), "\(kind)") }
-        for kind in ["hello", "certs", "close", "bundle"] {
+        for kind in ["auth", "bundle", "enrol"] { #expect(source.contains("t: '\(kind)'"), "\(kind)") }
+        for kind in ["hello", "certs", "close", "bundle", "enrolled"] {
             #expect(source.contains("message.t === '\(kind)'"), "\(kind)")
         }
-        #expect(source.contains("=== 4401"))
+        // Enrolment: the hello's flag, the name it sends, the credential it keeps.
+        #expect(source.contains("hello.enrol") && source.contains("name: deviceName()"))
+        #expect(source.contains("m.secret"))
+        #expect(
+            source.contains("=== \(RemoteServer.closeForgotten)") && source.contains("=== \(RemoteServer.closeFull)"))
+        #expect(
+            source.contains("`tvremote.v${VERSION}`")
+                && RemotePairing.protocolName == "tvremote.v\(PairingLink.version)")
         #expect(source.contains("'tvremote/v1/token'") && source.contains("'tvremote/v1/key'"))
         #expect(source.contains("serverCertificateHashes"))
     }

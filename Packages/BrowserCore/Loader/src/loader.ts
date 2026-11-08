@@ -1,4 +1,4 @@
-// The phone remote's loader, protocol v1 (docs/remote.md). One page, published on a public HTTPS
+// The phone remote's loader, protocol v2 (docs/remote.md). One page, published on a public HTTPS
 // host and served by the TV itself over HTTP; `scripts/remote/loader.mts` builds it into
 // loader.html. It always runs the same steps, only the transport differs:
 //
@@ -6,8 +6,11 @@
 //    origin's storage, and take the fragment out of the address bar.
 // 2. Connect. On the TV's own copy: the TV's WebSocket, every message sealed with nacl.secretbox,
 //    "not protected against your network". Anywhere else: WebTransport to the TV, which must show
-//    the certificate whose SHA-256 the QR code carried, and the pairing token as the first message.
-// 3. Ask the TV for the panel and run it, with one transport object (`window.tvRemote`).
+//    the certificate whose SHA-256 the QR code carried, and the token as the first message.
+// 3. The first time, enrol: the code's secret only does that. The TV's hello says `enrol`, the
+//    loader sends a short name for this phone, and keeps the credential the TV answers with in
+//    place of the code's secret. (v2's one change from v1.)
+// 4. Ask the TV for the panel and run it, with one transport object (`window.tvRemote`).
 //
 // Everything from the TV goes through textContent, except the panel's markup, which is the TV's
 // own (authenticated by the pinned certificate on the secure transport).
@@ -24,7 +27,12 @@ interface Pairing {
   port: number;
   /** Base64url SHA-256 of the certificates the TV may show (in use, next). */
   certs: string[];
+  /** What this phone connects with: the code's secret until it enrols, then its own credential. */
   secret: string;
+  /** The TV accepted `secret` as this phone's own credential. */
+  enrolled?: boolean;
+  /** A code scanned again while enrolled: tried once if the TV no longer knows the credential. */
+  code?: string;
   used: number;
 }
 
@@ -36,7 +44,7 @@ interface Nacl {
   };
 }
 
-const VERSION = 1;
+const VERSION = 2;
 const PATH = '/tvremote/v1';
 const STORE = 'tvremote.v1.pairings';
 
@@ -48,6 +56,7 @@ const STRINGS: Record<string, Record<string, string>> = {
     unpairedTitle: 'Not paired',
     unpairedText: "On the TV, open the menu, choose Phone Remote, and scan the code with your phone's camera.",
     forgotten: 'The TV forgot this phone. Scan the code on the TV again.',
+    full: 'The TV has as many phones as it can pair. Remove one in its Settings > Phone Remote, then scan the code again.',
     noSecure: "This browser can't open a protected connection to the TV.",
     openLocal: "Open the TV's own page (not protected)",
     notProtected: 'Not protected against others on this network.',
@@ -59,6 +68,7 @@ const STRINGS: Record<string, Record<string, string>> = {
     unpairedTitle: 'Eşleşmedi',
     unpairedText: 'TV’de menüyü açın, Telefon Kumandası’nı seçin ve kodu telefonunuzun kamerasıyla okutun.',
     forgotten: 'TV bu telefonu unuttu. TV’deki kodu yeniden okutun.',
+    full: 'TV eşleştirebileceği kadar telefonla eşleşmiş. TV’de Ayarlar > Telefon Kumandası’ndan birini kaldırın, sonra kodu yeniden okutun.',
     noSecure: 'Bu tarayıcı TV’ye korumalı bir bağlantı açamıyor.',
     openLocal: 'TV’nin kendi sayfasını aç (korumasız)',
     notProtected: 'Bu ağdaki başkalarına karşı korumalı değil.',
@@ -112,6 +122,23 @@ function save(p: Pairing): void {
   } catch {}
 }
 
+/** The stored pairing for `p`'s TV (it changes while a session runs), else `p`. */
+const current = (p: Pairing): Pairing => loadAll()[keyOf(p)] ?? p;
+
+/** Changes some fields of the stored pairing. */
+const patch = (p: Pairing, fields: Partial<Pairing>): void => save({ ...current(p), ...fields, used: Date.now() });
+
+/** A short name for this phone, from its user agent: "iPhone · Safari". Nothing else about it. */
+function deviceName(): string {
+  const ua = navigator.userAgent;
+  const pick = (list: [RegExp, string][]) => list.find(([re]) => re.test(ua))?.[1] ?? '';
+  const device = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? 'iPad' : pick([[/iPad/, 'iPad'],
+    [/iPhone|iPod/, 'iPhone'], [/Android/, 'Android'], [/Mac OS/, 'Mac'], [/Windows/, 'Windows'], [/Linux/, 'Linux']]);
+  const browser = pick([[/EdgiOS|Edg\//, 'Edge'], [/FxiOS|Firefox\//, 'Firefox'], [/CriOS|Chrome\//, 'Chrome'],
+    [/Safari\//, 'Safari']]);
+  return [device || 'Phone', browser].filter(Boolean).join(' · ');
+}
+
 function forget(p: Pairing): void {
   const all = loadAll();
   delete all[keyOf(p)];
@@ -127,10 +154,15 @@ function readPairing(): Pairing | null {
   const host = params.get('a') || '';
   const web = Number(params.get('w'));
   const secret = params.get('s') || '';
-  if (Number(params.get('v')) === VERSION && /^[A-Za-z0-9.-]+$/.test(host) && web > 0
+  // A v1 code holds the same fields; its secret still enrols if the TV has not replaced it.
+  if ([1, VERSION].includes(Number(params.get('v'))) && /^[A-Za-z0-9.-]+$/.test(host) && web > 0
     && fromBase64url(secret)?.length === 32) {
     const certs = (params.get('c') || '').split(',').filter((h) => fromBase64url(h)?.length === 32);
-    const fresh: Pairing = { host, web, port: Number(params.get('p')) || 0, certs, secret, used: Date.now() };
+    let fresh: Pairing = { host, web, port: Number(params.get('p')) || 0, certs, secret, used: Date.now() };
+    // Already enrolled with this TV: keep the credential (the TV lists this phone once), and the
+    // code only for the case the TV removed this phone meanwhile.
+    const old = loadAll()[keyOf(fresh)];
+    if (old?.enrolled && old.secret !== secret) fresh = { ...fresh, secret: old.secret, enrolled: true, code: secret };
     save(fresh);
     return fresh;
   }
@@ -175,15 +207,16 @@ interface Link {
   close(): void;
 }
 
-type LinkEvents = { open(): void; message(m: Message): void; closed(forgotten: boolean): void };
+/** `closed` gets the TV's close code: 4401 forgotten, 4429 no room for another phone. */
+type LinkEvents = { open(hello: Message): void; message(m: Message): void; closed(code: number): void };
 
 /** The TV's own WebSocket: sealed messages, a per-connection challenge and counters. */
 function socketLink(p: Pairing, nacl: Nacl, on: LinkEvents): Link {
-  const secret = fromBase64url(p.secret) ?? new Uint8Array();
+  const secret = fromBase64url(current(p).secret) ?? new Uint8Array();
   const derive = (label: string) => nacl.hash(concat(utf8(label), secret));
   const key = derive('tvremote/v1/key').subarray(0, 32);
   const token = base64url(derive('tvremote/v1/token').subarray(0, 18));
-  const ws = new WebSocket(`ws://${location.host}/ws`, ['tvremote.v1', `tvremote.token.${token}`]);
+  const ws = new WebSocket(`ws://${location.host}/ws`, [`tvremote.v${VERSION}`, `tvremote.token.${token}`]);
   ws.binaryType = 'arraybuffer';
   let challenge: unknown = null;
   let sent = 0;
@@ -205,7 +238,7 @@ function socketLink(p: Pairing, nacl: Nacl, on: LinkEvents): Link {
     received = message.n;
     if (message.t === 'hello') {
       challenge = message.ch;
-      on.open();
+      on.open(message);
     } else {
       on.message(message);
     }
@@ -213,7 +246,7 @@ function socketLink(p: Pairing, nacl: Nacl, on: LinkEvents): Link {
   ws.onclose = (event) => {
     if (done) return;
     done = true;
-    on.closed(event.code === 4401);
+    on.closed(event.code);
   };
   return {
     send(message) {
@@ -231,18 +264,19 @@ function socketLink(p: Pairing, nacl: Nacl, on: LinkEvents): Link {
 }
 
 /** WebTransport to the TV, pinned to its certificate; messages are length-prefixed JSON on one
- *  stream, and the first one is the pairing token. */
-function secureLink(p: Pairing, token: string, on: LinkEvents): Link {
+ *  stream, and the first one is the token. */
+function secureLink(pairing: Pairing, on: LinkEvents): Link {
+  const p = current(pairing);
   const hashes = p.certs.map((h) => ({ algorithm: 'sha-256', value: fromBase64url(h) as Uint8Array<ArrayBuffer> }));
   const wt = new WebTransport(`https://${p.host}:${p.port}${PATH}`, { serverCertificateHashes: hashes });
   let writer: WritableStreamDefaultWriter<Uint8Array> | null = null;
   let isOpen = false;
   let done = false;
-  let forgotten = false;
+  let code = 0;
   const finish = () => {
     if (done) return;
     done = true;
-    on.closed(forgotten);
+    on.closed(code);
   };
   const frame = (message: Message): Uint8Array => {
     const body = utf8(JSON.stringify(message));
@@ -255,7 +289,7 @@ function secureLink(p: Pairing, token: string, on: LinkEvents): Link {
     await wt.ready;
     const stream = await wt.createBidirectionalStream();
     writer = stream.writable.getWriter();
-    await writer.write(frame({ t: 'auth', v: VERSION, token }));
+    await writer.write(frame({ t: 'auth', v: VERSION, token: await tokenOf(p) }));
     const reader = stream.readable.getReader();
     let buffer = new Uint8Array();
     for (;;) {
@@ -270,13 +304,13 @@ function secureLink(p: Pairing, token: string, on: LinkEvents): Link {
         if (message.t === 'hello' || message.t === 'certs') {
           const sent: unknown[] = Array.isArray(message.certs) ? message.certs : [];
           const certs = sent.filter((h): h is string => typeof h === 'string' && fromBase64url(h)?.length === 32);
-          if (certs.length) save({ ...p, certs, used: Date.now() });
+          if (certs.length) patch(p, { certs });
           if (message.t === 'hello') {
             isOpen = true;
-            on.open();
+            on.open(message);
           }
         } else if (message.t === 'close') {
-          forgotten = message.code === 4401;
+          code = Number(message.code) || 0;
         } else if (isOpen) {
           on.message(message);
         }
@@ -289,7 +323,7 @@ function secureLink(p: Pairing, token: string, on: LinkEvents): Link {
     finish();
   });
   wt.closed.then((info) => {
-    if (info.closeCode === 4401) forgotten = true;
+    code ||= info.closeCode ?? 0;
   }).catch(() => {}).finally(finish);
   return {
     send(message) {
@@ -317,9 +351,11 @@ class Transport {
   private everOpen = false;
   private retry = 0;
 
-  /** `onOpen` runs after every hello; `onForgotten` when the TV no longer knows the pairing. */
+  /** `onOpen` runs after every hello, `onEnrolled` with the TV's answer to `enrol`; `onRefused`
+   *  gets a 4401 or 4429 and says whether to connect again (with the code it kept). */
   constructor(private readonly make: (on: LinkEvents) => Link, secure: boolean,
-    private readonly onOpen: () => void, private readonly onForgotten: () => void) {
+    private readonly onOpen: (hello: Message) => void, private readonly onEnrolled: (m: Message) => void,
+    private readonly onRefused: (code: number) => boolean) {
     this.secure = secure;
     document.addEventListener('visibilitychange', () => (document.hidden ? this.drop() : this.connect()));
     addEventListener('pagehide', () => this.drop());
@@ -352,26 +388,28 @@ class Transport {
     clearTimeout(this.retry);
     this.set('connecting');
     this.link = this.make({
-      open: () => {
+      open: (hello) => {
         this.failures = 0;
         this.everOpen = true;
         this.set('open');
-        this.onOpen();
+        this.onOpen(hello);
       },
       message: (message) => {
         if (message.t === 'bundle') {
           run(message, this);
+        } else if (message.t === 'enrolled') {
+          this.onEnrolled(message);
         } else if (this.handler) {
           this.handler(message);
         } else if (this.waiting.length < 100) {
           this.waiting.push(message);
         }
       },
-      closed: (forgotten) => {
+      closed: (code) => {
         this.link = null;
-        if (forgotten) {
-          this.set('forgotten');
-          return this.onForgotten();
+        if (code === 4401 || code === 4429) {
+          if (this.onRefused(code)) return this.connect();
+          return this.set('forgotten');
         }
         this.set('offline');
         if (document.hidden) return;
@@ -452,30 +490,43 @@ async function start(): Promise<void> {
   if (isSecureContext && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   const pairing = readPairing();
   if (!pairing) return show(t('unpairedTitle'), t('unpairedText'));
-  const forgotten = () => {
-    forget(pairing);
-    show(null, t('forgotten'));
-  };
-  // Until the panel runs, every hello asks for it.
-  const askForPanel = (transport: Transport | null) => {
+  let transport: Transport | null = null;
+  // The code's secret only enrols: send this phone's name, keep the credential that comes back.
+  // Every other hello means the TV took what this phone holds as its own credential.
+  const opened = (hello: Message) => {
+    if (hello.enrol) return transport?.send({ t: 'enrol', name: deviceName() });
+    const p = current(pairing);
+    if (!p.enrolled || p.code) patch(p, { enrolled: true, code: undefined });
     if (!ran) transport?.send({ t: 'bundle' });
+  };
+  const enrolled = (m: Message) => {
+    if (typeof m.secret !== 'string' || fromBase64url(m.secret)?.length !== 32) return;
+    patch(pairing, { secret: m.secret, enrolled: true, code: undefined });
+    if (!ran) transport?.send({ t: 'bundle' });
+  };
+  // A removed phone that was scanned again tries the code once; otherwise the pairing is gone.
+  const refused = (code: number) => {
+    const p = current(pairing);
+    if (code === 4401 && p.code) {
+      patch(p, { secret: p.code, enrolled: false, code: undefined });
+      return true;
+    }
+    forget(p);
+    show(null, t(code === 4429 ? 'full' : 'forgotten'));
+    return false;
   };
   // The TV's own copy talks to the TV it came from; every other copy needs the pinned certificate.
   const servedByTV = location.host.toLowerCase() === `${pairing.host.toLowerCase()}:${pairing.web}`;
   if (servedByTV) {
     const nacl = await loadNacl();
-    let transport: Transport | null = null;
-    transport = new Transport((on) => socketLink(pairing, nacl, on), false, () => askForPanel(transport), forgotten);
+    transport = new Transport((on) => socketLink(pairing, nacl, on), false, opened, enrolled, refused);
     return transport.connect();
   }
   if (!isSecureContext || typeof WebTransport !== 'function' || !pairing.port || !pairing.certs.length) {
     const fragment = `v=${VERSION}&a=${pairing.host}&w=${pairing.web}&s=${pairing.secret}`;
     return show(null, t('noSecure'), { href: `http://${pairing.host}:${pairing.web}/#${fragment}`, label: t('openLocal') });
   }
-  const token = await tokenOf(pairing);
-  let transport: Transport | null = null;
-  transport = new Transport((on) => secureLink(loadAll()[keyOf(pairing)] ?? pairing, token, on), true,
-    () => askForPanel(transport), forgotten);
+  transport = new Transport((on) => secureLink(pairing, on), true, opened, enrolled, refused);
   transport.connect();
 }
 
