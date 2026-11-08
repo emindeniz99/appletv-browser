@@ -79,8 +79,9 @@ public struct RemoteGate: Sendable {
 
     public enum Decision: Sendable, Equatable {
         case serve(PanelFile)
-        /// Open the WebSocket for `holder`; `key` is the client's Sec-WebSocket-Key.
-        case upgrade(key: String, holder: RemoteKeys.Holder)
+        /// Open the WebSocket for `holder`; `key` is the client's Sec-WebSocket-Key; `short` when the
+        /// token came from a typed short code.
+        case upgrade(key: String, holder: RemoteKeys.Holder, short: Bool = false)
         /// A token the TV does not know: open the WebSocket and close it with 4401 at once, and
         /// count a failed pairing.
         case forgotten(key: String)
@@ -118,10 +119,10 @@ public struct RemoteGate: Sendable {
         guard offered.contains(RemotePairing.protocolName) else { return .refuse(status: 401, authFailure: true) }
         let tokens = offered.filter { $0.hasPrefix(RemotePairing.tokenProtocolPrefix) }
         guard tokens.count == 1 else { return .refuse(status: 401, authFailure: true) }
-        guard let holder = keys.holder(of: String(tokens[0].dropFirst(RemotePairing.tokenProtocolPrefix.count)))
+        guard let match = keys.match(String(tokens[0].dropFirst(RemotePairing.tokenProtocolPrefix.count)))
         else { return .forgotten(key: key) }
-        if holder == .usedCode { return .used(key: key) }
-        return .upgrade(key: key, holder: holder)
+        if match.holder == .usedCode { return .used(key: key) }
+        return .upgrade(key: key, holder: match.holder, short: match.isShort)
     }
 
     private static func list(_ value: String?) -> [String] {

@@ -1,4 +1,5 @@
 import BrowserRemote
+import CryptoKit
 import Foundation
 import Network
 import Synchronization
@@ -94,7 +95,8 @@ private final class Received: Sendable {
     /// Starts a server on a free port; returns it, its port and what it received.
     private func start(
         files: [PanelFile: [UInt8]] = [.loader: Array("<p>loader</p>".utf8)], agentPhone: String? = nil,
-        keys: RemoteKeys? = nil
+        keys: RemoteKeys? = nil, transferLifetime: Double = RemoteKeys.transferLifetime,
+        approvalTimeout: Double = RemoteServer.approvalTimeout, typedGuessBudget: Double = RemoteServer.typedGuessBudget
     ) async throws -> (RemoteServer, UInt16, Received) {
         let received = Received()
         let server = RemoteServer(
@@ -103,7 +105,8 @@ private final class Received: Sendable {
             allowedHosts: { ["127.0.0.1:\($0)"] },
             deliver: { block in DispatchQueue.global().async(execute: block) },
             onCommand: { command, _ in received.commands.withLock { $0.append(command) } },
-            onEvent: { event in received.events.withLock { $0.append(event) } })
+            onEvent: { event in received.events.withLock { $0.append(event) } }, transferLifetime: transferLifetime,
+            approvalTimeout: approvalTimeout, typedGuessBudget: typedGuessBudget)
         server.start()
         for _ in 0..<300 {
             let port = received.events.withLock { events in
@@ -205,14 +208,14 @@ private final class Received: Sendable {
 
     private func enrolledIDs(_ received: Received) -> [String] {
         received.events.withLock { events in
-            events.compactMap { if case .enrolled(let id, _, _, _, _, _) = $0 { id } else { nil } }
+            events.compactMap { if case .enrolled(let id, _, _, _) = $0 { id } else { nil } }
         }
     }
 
     /// The code the TV shows now: the one the last enrolment made, else the first.
     private func latestCode(_ received: Received) -> RemotePairing {
         received.events.withLock { events in
-            events.compactMap { if case .enrolled(_, _, _, _, _, let code) = $0 { code } else { nil } }.last
+            events.compactMap { if case .codeUsed(_, let code) = $0 { code } else { nil } }.last
         } ?? code
     }
 
@@ -446,9 +449,8 @@ private final class Received: Sendable {
         #expect(next != code, "the enrolment made a new code")
         #expect(
             received.events.withLock { $0 }.contains(
-                .enrolled(
-                    id: id, credential: credential, name: "iPhone · Safari", transport: .home, usedCode: code,
-                    newCode: next)))
+                .enrolled(id: id, credential: credential, name: "iPhone · Safari", transport: .home)))
+        #expect(received.events.withLock { $0 }.contains(.codeUsed(usedCode: code, newCode: next)))
         #expect(await waitForEvent(received) { $0 == .phonesChanged([id]) })
 
         // The same socket goes on as the phone: it gets the panel now.
@@ -502,7 +504,7 @@ private final class Received: Sendable {
         #expect(await nextMessage(early, key: code.key)?["t"] as? String == "enrolled")
         #expect(
             await waitForEvent(received) {
-                if case .enrolled(_, _, _, _, let used, let shown) = $0 {
+                if case .codeUsed(let used, let shown) = $0 {
                     used == code && shown == second
                 } else {
                     false
@@ -520,6 +522,160 @@ private final class Received: Sendable {
         #expect(close.opcode == 8 && close.payload == [0x11, 0x31], "past the grace an open session closes, 4401")
         try await expectClosed(port: port, token: second.token, code: 4401, "past its grace: unknown, not used")
         _ = try await enrol(port: port, code: third)
+    }
+
+    /// The short code typed for `code`, as a secret.
+    private func typed(_ code: RemotePairing) -> RemotePairing { ShortCode.pairing(ShortCode.of(code)) }
+
+    /// Opens a session with the typed short code and asks to enrol; returns the socket, its key,
+    /// the TV's `pending` answer and the request's id.
+    private func requestWithTypedCode(
+        port: UInt16, _ received: Received, phoneKey: String? = nil
+    ) async throws -> (RawClient, RemotePairing, [String: Any], String) {
+        let short = typed(latestCode(received))
+        let (client, challenge, hello) = try await connect(port: port, with: short)
+        #expect(hello["enrol"] as? Bool == true, "a typed code is told to enrol")
+        var message: [String: Any] = ["t": "enrol", "name": "Phone · Typed"]
+        if let phoneKey { message["pk"] = phoneKey }
+        client.send(frame(message, challenge: challenge, counter: 1, key: short.key))
+        let answer = try #require(await nextMessage(client, key: short.key))
+        #expect(answer["t"] as? String == "pending")
+        let match = answer["match"] as? String ?? ""
+        #expect(match.count == 2 && match.allSatisfy(\.isNumber), "a two-digit number for the TV and the phone")
+        var request: String?
+        for _ in 0..<300 where request == nil {
+            request = received.events.withLock { events in
+                events.compactMap {
+                    if case .approvalRequested(let id, "Phone · Typed", match) = $0 { id } else { nil }
+                }.last
+            }
+            if request == nil { try await Task.sleep(for: .milliseconds(10)) }
+        }
+        return (client, short, answer, try #require(request))
+    }
+
+    @Test("A typed code waits for Allow on the TV, and is used up as soon as it asks; then the phone is paired")
+    func typedCodeAllowed() async throws {
+        let (server, port, received) = try await start()
+        defer { server.stop() }
+        let (client, short, _, request) = try await requestWithTypedCode(port: port, received)
+        #expect(enrolledIDs(received).isEmpty, "no credential before the TV allows it")
+        // The code (QR and typed alike) was used by the request: nobody else can ask with it.
+        try await expectClosed(port: port, token: code.token, code: 4410, "the QR code of the same generation")
+        try await expectClosed(port: port, token: short.token, code: 4410, "the typed code again")
+        server.approve(request, allow: true)
+        let answer = try #require(await nextMessage(client, key: short.key))
+        let credential = try #require(
+            Base64URL.decode(answer["secret"] as? String ?? "").flatMap { RemotePairing(secret: $0) })
+        let id = try #require(enrolledIDs(received).first)
+        #expect(received.events.withLock { $0 }.contains(.approvalEnded(id: request)))
+        #expect(
+            received.events.withLock { $0 }.contains(
+                .enrolled(id: id, credential: credential, name: "Phone · Typed", transport: .home)))
+        _ = try await pair(port: port, with: credential)
+    }
+
+    @Test("Deny, or no answer in time, ends a typed-code request with 4403 and pairs nobody")
+    func typedCodeDenied() async throws {
+        let (server, port, received) = try await start(approvalTimeout: 0.5)
+        defer { server.stop() }
+        let (client, _, _, request) = try await requestWithTypedCode(port: port, received)
+        server.approve(request, allow: false)
+        let close = try #require(await client.nextFrame())
+        #expect(close.opcode == 8 && close.payload == [0x11, 0x33], "4403 after Deny")
+        // The next code, typed, and nobody answers: after the timeout (0.5 s here) the same.
+        let (late, _, _, lateRequest) = try await requestWithTypedCode(port: port, received)
+        try await Task.sleep(for: .seconds(2.5))
+        let timeout = try #require(await late.nextFrame())
+        #expect(timeout.opcode == 8 && timeout.payload == [0x11, 0x33], "4403 after the timeout")
+        #expect(received.events.withLock { $0 }.contains(.approvalEnded(id: lateRequest)))
+        #expect(enrolledIDs(received).isEmpty)
+    }
+
+    @Test("Only one typed-code request waits at a time")
+    func oneRequestAtATime() async throws {
+        let (server, port, received) = try await start()
+        defer { server.stop() }
+        _ = try await requestWithTypedCode(port: port, received)
+        // A second phone with the new code typed: refused while the first waits.
+        let short = typed(latestCode(received))
+        let (client, challenge, _) = try await connect(port: port, with: short)
+        client.send(frame(["t": "enrol", "name": "Second"], challenge: challenge, counter: 1, key: short.key))
+        let close = try #require(await client.nextFrame())
+        #expect(close.opcode == 8 && close.payload == [0x11, 0x33])
+    }
+
+    @Test("With the phone's public key the credential comes back sealed to it, and the socket closes")
+    func sealedEnrolment() async throws {
+        let (server, port, received) = try await start()
+        defer { server.stop() }
+        let phone = Curve25519.KeyAgreement.PrivateKey()
+        let (client, short, _, request) = try await requestWithTypedCode(
+            port: port, received, phoneKey: Base64URL.encode(Array(phone.publicKey.rawRepresentation)))
+        server.approve(request, allow: true)
+        let answer = try #require(await nextMessage(client, key: short.key))
+        #expect(answer["secret"] == nil, "the credential never travels under the typed code's key")
+        let tvKey = try Curve25519.KeyAgreement.PublicKey(
+            rawRepresentation: try #require(Base64URL.decode(answer["pk"] as? String ?? "")))
+        let shared = try phone.sharedSecretFromKeyAgreement(with: tvKey).withUnsafeBytes { Array($0) }
+        let box = try #require(Base64URL.decode(answer["box"] as? String ?? ""))
+        let credential = try #require(
+            SecretBox.open(Array(box[24...]), nonce: Array(box[0..<24]), key: LoaderProtocol.enrolKey(shared))
+                .flatMap { RemotePairing(secret: $0) })
+        let id = try #require(enrolledIDs(received).first)
+        #expect(
+            received.events.withLock { $0 }.contains(
+                .enrolled(id: id, credential: credential, name: "Phone · Typed", transport: .home)))
+        let close = try #require(await client.nextFrame())
+        #expect(close.opcode == 8 && close.payload == [0x03, 0xE8], "1000: reconnect with the credential")
+        _ = try await pair(port: port, with: credential)
+    }
+
+    @Test("Once the TV-wide budget of failed pairings is used up, even the right typed code is refused")
+    func typedGuessBudget() async throws {
+        let (server, port, _) = try await start(typedGuessBudget: 3)
+        defer { server.stop() }
+        for attempt in 0..<3 {
+            try await expectClosed(port: port, token: "AAAAAAAAAAAAAAAAAAAAAAAA", code: 4401, "guess \(attempt)")
+        }
+        try await expectClosed(port: port, token: typed(code).token, code: 4401, "the right typed code")
+        // The QR code does not depend on it.
+        let (_, _, hello) = try await connect(port: port, with: code)
+        #expect(hello["enrol"] as? Bool == true)
+    }
+
+    @Test("A paired phone gets a one-time transfer secret: it pairs one more phone, once, and expires")
+    func transfer() async throws {
+        let (server, port, received) = try await start(transferLifetime: 0.5)
+        defer { server.stop() }
+        let (client, challenge) = try await pair(port: port)
+        client.send(frame(["t": "transfer"], challenge: challenge, counter: 1))
+        let answer = try #require(await nextMessage(client, key: pairing.key))
+        #expect(answer["t"] as? String == "transfer" && answer["ttl"] as? Int == 0)
+        let secret = try #require(
+            Base64URL.decode(answer["secret"] as? String ?? "").flatMap { RemotePairing(secret: $0) })
+        let (homeScreen, _, _) = try await enrol(port: port, name: "iPhone · Home Screen", code: secret)
+        #expect(enrolledIDs(received).count == 1, "paired at once, no approval")
+        #expect(latestCode(received) == code, "the code on screen stays")
+        try await expectClosed(port: port, token: secret.token, code: 4410, "the transfer secret again")
+        _ = try await pair(port: port, with: homeScreen)
+        // Another one, left unused past its lifetime (0.5 s here): it opens nothing.
+        client.send(frame(["t": "transfer"], challenge: challenge, counter: 2))
+        let second = try #require(await nextMessage(client, key: pairing.key))
+        let expired = try #require(
+            Base64URL.decode(second["secret"] as? String ?? "").flatMap { RemotePairing(secret: $0) })
+        try await Task.sleep(for: .seconds(2.5))
+        try await expectClosed(port: port, token: expired.token, code: 4401, "an expired transfer secret")
+    }
+
+    @Test("A session opened with a typed code or a transfer secret gets no transfer secret, nor a panel")
+    func transferOnlyForPhones() async throws {
+        let (server, port, _) = try await start()
+        defer { server.stop() }
+        let (client, challenge, _) = try await connect(port: port, with: code)
+        client.send(frame(["t": "transfer"], challenge: challenge, counter: 1, key: code.key))
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(await client.wait { buffer, _ in !buffer.isEmpty }.isEmpty)
     }
 
     @Test("An unused code that expires is replaced: it then opens nothing, and phones stay paired")

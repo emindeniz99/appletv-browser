@@ -3,6 +3,7 @@
 // WebSocket whose messages are sealed with the same nacl.js the panel loads. Shared by e2e.mts,
 // e2e-secure.mts, wb.mts and the monkey. Runs on Bun (global WebSocket).
 
+import { createHash } from 'node:crypto';
 import { request, type IncomingHttpHeaders, type OutgoingHttpHeaders } from 'node:http';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -52,6 +53,24 @@ export const PROTOCOL = 'tvremote.v2';
 export const b64url = (bytes: Uint8Array): string => Buffer.from(bytes).toString('base64url');
 export const utf8 = (text: string): Uint8Array => new Uint8Array(Buffer.from(text, 'utf8'));
 export const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The short code the TV shows under the QR code for `code` (ShortCode.of in BrowserRemote). */
+export function shortCodeOf(code: Uint8Array): string {
+  const alphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+  const digest = createHash('sha512').update(Buffer.concat([Buffer.from('tvremote/v2/short-of'), code])).digest();
+  let value = digest.readBigUInt64BE(0);
+  let text = '';
+  for (let i = 0; i < 7; i++) {
+    text += alphabet[Number(value % 31n)];
+    value /= 31n;
+  }
+  return text;
+}
+
+/** The secret a typed short code stands for (ShortCode.pairing in BrowserRemote). */
+export function typedSecret(short: string): Uint8Array {
+  return new Uint8Array(createHash('sha512').update(`tvremote/v2/short${short}`).digest().subarray(0, 32));
+}
 
 /** The key and token both sides derive from a 32-byte secret. */
 export function pairingKeys(secret: Uint8Array): { key: Uint8Array; token: string } {
