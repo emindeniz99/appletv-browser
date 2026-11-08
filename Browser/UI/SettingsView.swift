@@ -27,6 +27,10 @@ struct SettingsView: View {
     @State private var confirmClearCache = false
     /// The paired phone Remove asks about.
     @State private var removingPhone: PairedPhone?
+    /// The paired phone whose row was pressed: Rename or Remove.
+    @State private var choosingPhone: PairedPhone?
+    /// The paired phone being renamed.
+    @State private var renamingPhone: PairedPhone?
     @State private var choiceStepper = ChoiceStepper()
     /// Bytes in the diagnostics log; nil until measured.
     @State private var logBytes: Int?
@@ -85,6 +89,25 @@ struct SettingsView: View {
             Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text("To connect again, this phone must scan the code on the TV.")
+        }
+        .confirmationDialog(
+            Text(choosingPhone?.displayName ?? ""),
+            isPresented: Binding(get: { choosingPhone != nil }, set: { if !$0 { choosingPhone = nil } }),
+            presenting: choosingPhone
+        ) { phone in
+            // The next question waits until this one is gone, or SwiftUI shows neither.
+            Button("Rename") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { renamingPhone = phone }
+            }
+            .accessibilityIdentifier("settings.pairedPhone.rename")
+            Button("Remove", role: .destructive) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { removingPhone = phone }
+            }
+            .accessibilityIdentifier("settings.pairedPhone.remove")
+            Button("Cancel", role: .cancel) {}
+        }
+        .sheet(item: $renamingPhone) { phone in
+            RenamePhoneView(phone: phone) { renamingPhone = nil }
         }
     }
 
@@ -302,7 +325,7 @@ struct SettingsView: View {
                     // Each paired phone; a press asks before removing it alone.
                     ForEach(PhoneRemote.shared.pairedPhones) { phone in
                         Button {
-                            removingPhone = phone
+                            choosingPhone = phone
                         } label: {
                             PairedPhoneRow(
                                 phone: phone, isConnected: PhoneRemote.shared.connectedPhones.contains(phone.id))

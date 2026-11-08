@@ -44,6 +44,24 @@ import Testing
         #expect(listing.elements == [1, 3, 6, 7, 8, 9])
     }
 
+    @Test("The TV's \"Allow a new phone?\" question never reaches a phone: its buttons are the Siri Remote's")
+    func tvOnlyQuestion() {
+        let question = AgentSnapshot(
+            screens: ["BrowserViewController", "PhoneApprovalView"], page: nil,
+            elements: [
+                Element(label: "Allow a new phone?", traits: [.staticText], frame: Self.frame(0)),
+                Element(
+                    identifier: "tvOnly.approval.deny", label: "Deny", traits: [.button], frame: Self.frame(10),
+                    isFocused: true),
+                Element(identifier: "tvOnly.approval.allow", label: "Allow", traits: [.button], frame: Self.frame(20)),
+            ])
+        let listing = RemoteScreen.listing(of: question, hiding: [], privateOnScreen: false)
+        #expect(listing.sections.isEmpty && listing.elements.isEmpty, "\(listing)")
+        #expect(question.elements[1].isTVOnly && question.elements[2].isTVOnly && !question.elements[0].isTVOnly)
+        // Agent access still finds it by identifier; AgentInspector refuses to press what it finds.
+        #expect(question.match(.identifier("tvOnly.approval.allow")) == .found(2, of: 1))
+    }
+
     @Test("A private tab's title, address or site never reaches the phone, on any screen")
     func hidesPrivateTabs() throws {
         let listing = RemoteScreen.listing(of: menu, hiding: privateTab, privateOnScreen: false)

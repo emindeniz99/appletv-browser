@@ -12,7 +12,9 @@
 //  - never a private tab's title, address or site, on any screen (the tab grid and the menu's
 //    thumbnails show private tabs while a normal one is on screen);
 //  - while a private tab is on screen, only the browser's own controls: those with an
-//    accessibility identifier, which the app's code sets and a page cannot.
+//    accessibility identifier, which the app's code sets and a page cannot;
+//  - never a control only the Siri Remote may press (`AgentSnapshot.Element.isTVOnly`): the TV's
+//    "Allow a new phone?" question, so a paired phone cannot answer it.
 //
 
 import Foundation
@@ -96,7 +98,7 @@ public struct RemoteScreen: Codable, Sendable, Equatable {
         }
         let shown = snapshot.elements.indices.filter { index in
             let element = snapshot.elements[index]
-            guard element.isPressable || element.traits.contains(.header) else { return false }
+            guard element.isPressable || element.traits.contains(.header), !element.isTVOnly else { return false }
             if privateOnScreen, element.identifier?.isEmpty != false { return false }
             return !reveals(element.label, hidden) && !reveals(value(of: element), hidden)
         }

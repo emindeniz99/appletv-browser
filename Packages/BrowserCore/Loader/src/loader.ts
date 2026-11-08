@@ -75,7 +75,7 @@ const STRINGS: Record<string, Record<string, string>> = {
     used: 'This code was already used. Scan the code on the TV again.',
     expired: 'This code is no longer valid. Scan the code on the TV again.',
     noSecure: "This browser can't open a protected connection to the TV.",
-    openLocal: "Open the TV's own page (not protected)",
+    openLocal: "Open the TV's own page (not protected) and type the code shown on the TV",
     notProtected: 'Not protected against others on this network.',
     codeLabel: 'Or type the code shown under it on the TV:',
     codeButton: 'Pair',
@@ -85,8 +85,11 @@ const STRINGS: Record<string, Record<string, string>> = {
     approve: 'Check that the TV shows %s, then choose Allow on the TV.',
     denied: 'The TV did not allow this phone.',
     homeButton: 'Add to Home Screen',
-    homeSteps: 'Now tap Share, then Add to Home Screen.',
-    done: 'Done',
+    homeSteps: 'Share → Add to Home Screen',
+    homeNewTab: 'or open it in a new tab',
+    nameLabel: 'Name this phone',
+    nameSave: 'Save',
+    nameSkip: 'Not now',
   },
   tr: {
     connecting: 'TV’ye bağlanıyor…',
@@ -99,7 +102,7 @@ const STRINGS: Record<string, Record<string, string>> = {
     used: 'Bu kod zaten kullanıldı. TV’deki kodu yeniden okutun.',
     expired: 'Bu kod artık geçerli değil. TV’deki kodu yeniden okutun.',
     noSecure: 'Bu tarayıcı TV’ye korumalı bir bağlantı açamıyor.',
-    openLocal: 'TV’nin kendi sayfasını aç (korumasız)',
+    openLocal: 'TV’nin kendi sayfasını açın (korumasız) ve TV’de gösterilen kodu yazın',
     notProtected: 'Bu ağdaki başkalarına karşı korumalı değil.',
     codeLabel: 'Ya da TV’de onun altında gösterilen kodu yazın:',
     codeButton: 'Eşleştir',
@@ -109,8 +112,11 @@ const STRINGS: Record<string, Record<string, string>> = {
     approve: 'TV’nin %s gösterdiğini kontrol edin, sonra TV’de İzin Ver’i seçin.',
     denied: 'TV bu telefona izin vermedi.',
     homeButton: 'Ana Ekrana Ekle',
-    homeSteps: 'Şimdi Paylaş’a, sonra Ana Ekrana Ekle’ye dokunun.',
-    done: 'Bitti',
+    homeSteps: 'Paylaş → Ana Ekrana Ekle',
+    homeNewTab: 'ya da yeni sekmede açın',
+    nameLabel: 'Bu telefona bir ad verin',
+    nameSave: 'Kaydet',
+    nameSkip: 'Şimdi değil',
   },
 };
 const lang = (navigator.language || 'en').toLowerCase().startsWith('tr') ? 'tr' : 'en';
@@ -175,13 +181,24 @@ const patch = (p: Pairing, fields: Partial<Pairing>): void => save({ ...current(
 
 /** A short name for this phone, from its user agent: "iPhone · Safari". Nothing else about it. */
 function deviceName(): string {
+  const { device, browser } = whatThisIs();
+  return [device || 'Phone', standalone() ? 'Home Screen' : browser].filter(Boolean).join(' · ');
+}
+
+/** The kind of device, its system and browser, from the user agent; what the TV lists. Safari on
+ *  iOS 26 and later reports a frozen system version, so its own Version/ is used where there. */
+function whatThisIs(): { device: string; os: string; browser: string } {
   const ua = navigator.userAgent;
   const pick = (list: [RegExp, string][]) => list.find(([re]) => re.test(ua))?.[1] ?? '';
   const device = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? 'iPad' : pick([[/iPad/, 'iPad'],
     [/iPhone|iPod/, 'iPhone'], [/Android/, 'Android'], [/Mac OS/, 'Mac'], [/Windows/, 'Windows'], [/Linux/, 'Linux']]);
   const browser = pick([[/EdgiOS|Edg\//, 'Edge'], [/FxiOS|Firefox\//, 'Firefox'], [/CriOS|Chrome\//, 'Chrome'],
     [/Safari\//, 'Safari']]);
-  return [device || 'Phone', standalone() ? 'Home Screen' : browser].filter(Boolean).join(' · ');
+  const version = /Version\/(\d+(?:\.\d+)?)/.exec(ua)?.[1] ?? /OS (\d+)_(\d+)/.exec(ua)?.slice(1, 3).join('.');
+  const android = /Android (\d+(?:\.\d+)?)/.exec(ua)?.[1];
+  const os = device === 'iPhone' || device === 'iPad' ? `iOS${version ? ` ${version}` : ''}`
+    : android ? `Android ${android}` : device === 'Mac' ? 'macOS' : device;
+  return { device, os, browser };
 }
 
 function forget(p: Pairing): void {
@@ -198,8 +215,11 @@ const clearFragment = () => history.replaceState(null, '', location.pathname + l
 /** The pairing in the fragment (stored, and the fragment cleared), else the last one used. The
  *  fragment holds a code (`s`, from the QR code) or a transfer secret (`x`, from "Add to Home
  *  Screen"); both only enrol. */
-function readPairing(): Pairing | null {
+function readPairing(): Pairing | 'transfer' | null {
   const params = new URLSearchParams(location.hash.slice(1));
+  // A transfer address in a tab is only there to be added to the Home Screen: it keeps its
+  // fragment and pairs nothing. Launched from the Home Screen it pairs.
+  if (params.has('x') && !standalone()) return 'transfer';
   if (params.has('s') || params.has('x')) clearFragment();
   const host = params.get('a') || '';
   const web = Number(params.get('w'));
@@ -510,6 +530,7 @@ function run(bundle: Message, transport: Transport): void {
   document.head.append(style);
   (window as unknown as { tvRemote: Transport }).tvRemote = transport;
   offerHomeScreen(transport);
+  if (justPaired) askName(transport);
   const script = document.createElement('script');
   script.src = URL.createObjectURL(new Blob([bundle.js], { type: 'text/javascript' }));
   document.body.append(script);
@@ -537,11 +558,49 @@ async function tokenOf(p: Pairing): Promise<string> {
   return base64url(digest.subarray(0, 18));
 }
 
+// ---- Name this phone ----------------------------------------------------------------------------
+// Once, right after pairing: a name for the TV's list, prefilled with "iPhone · Safari". Optional;
+// the TV can rename it too.
+
+let justPaired = false;
+
+function askName(transport: Transport): void {
+  const bar = document.createElement('form');
+  bar.id = 'name';
+  const label = document.createElement('label');
+  label.textContent = t('nameLabel');
+  const input = document.createElement('input');
+  input.value = deviceName();
+  input.maxLength = 40;
+  input.autocomplete = 'off';
+  const save = document.createElement('button');
+  save.type = 'submit';
+  save.textContent = t('nameSave');
+  const skip = document.createElement('button');
+  skip.type = 'button';
+  skip.textContent = t('nameSkip');
+  skip.addEventListener('click', () => bar.remove());
+  bar.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const name = input.value.trim();
+    if (name) transport.send({ t: 'name', name });
+    bar.remove();
+  });
+  label.append(input);
+  bar.append(label, save, skip);
+  document.body.prepend(bar);
+}
+
 // ---- Add to Home Screen -------------------------------------------------------------------------
-// The Home Screen copy keeps its own storage, and iOS saves the page's address (with its fragment)
-// as the copy's start address: with no web app manifest, there is no other start_url. So the
-// address holds a one-time transfer secret from the TV while the user adds the page, and loses it
-// again on Done or when the secret expires. The copy pairs with it as a phone of its own.
+// The Home Screen copy keeps its own storage, and iOS starts it at the address it was added from:
+// with no web app manifest, there is no other start_url. So the copy is added from a transfer
+// address: this page's address with a one-time transfer secret from the TV in the fragment (`x=`).
+// The button shares that address (navigator.share, on the public HTTPS page) or opens it in a new
+// tab (the TV's own HTTP page has no navigator.share); this tab's address is never touched (owner,
+// 2026-11-08). In a tab the transfer address only says "Share → Add to Home Screen"; launched from
+// the Home Screen it pairs as a phone of its own. The TV's secret lasts ten minutes, so the page
+// asks for a fresh one when it runs out, and the button is ready to act within the tap (sharing
+// and opening a window need the tap's user activation, which a round trip to the TV can lose).
 
 let transferFor: ((m: Message) => void) | null = null;
 
@@ -552,44 +611,46 @@ function offerHomeScreen(transport: Transport): void {
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = t('homeButton');
+  button.disabled = true;
+  // Another way to the same address, kept while it is unsure whether iOS's share sheet offers
+  // Add to Home Screen for a shared address rather than the page on screen.
+  const tab = document.createElement('a');
+  tab.target = '_blank';
+  tab.rel = 'noopener';
+  tab.textContent = t('homeNewTab');
+  tab.hidden = true;
+  let address = '';
+  const refresh = () => {
+    transferFor = (m) => {
+      if (typeof m.secret !== 'string' || fromBase64url(m.secret)?.length !== 32) return;
+      address = transferAddress(paired!, m.secret);
+      tab.href = address;
+      button.disabled = false;
+      tab.hidden = typeof navigator.share !== 'function';
+      setTimeout(refresh, Math.max(30, (Number(m.ttl) || 600) - 30) * 1000);
+    };
+    // Not connected now (the page was hidden): ask again shortly.
+    if (!transport.send({ t: 'transfer' })) setTimeout(refresh, 5000);
+  };
   button.addEventListener('click', () => {
-    transferFor = (m) => showSteps(m, paired!);
-    transport.send({ t: 'transfer' });
+    if (!address) return;
+    if (typeof navigator.share === 'function') {
+      navigator.share({ url: address }).catch(() => {});
+    } else {
+      window.open(address, '_blank', 'noopener');
+    }
   });
-  bar.append(button);
+  bar.append(button, tab);
   document.body.prepend(bar);
+  refresh();
 }
 
-function showSteps(m: Message, pairing: Pairing): void {
-  if (typeof m.secret !== 'string' || fromBase64url(m.secret)?.length !== 32) return;
+/** This page's address with the transfer secret, the TV's address and, for the public page, its
+ *  port and certificate hashes. */
+function transferAddress(pairing: Pairing, secret: string): string {
   const p = current(pairing);
   const secure = p.port && p.certs.length ? `&p=${p.port}&c=${p.certs.join(',')}` : '';
-  history.replaceState(null, '', `${location.pathname}${location.search}#v=${VERSION}&a=${p.host}&w=${p.web}${secure}&x=${m.secret}`);
-  document.getElementById('steps')?.remove();
-  const sheet = document.createElement('div');
-  sheet.id = 'steps';
-  const text = document.createElement('p');
-  text.textContent = t('homeSteps');
-  // iOS's Share symbol: a box with an arrow out of its top.
-  const ns = 'http://www.w3.org/2000/svg';
-  const icon = document.createElementNS(ns, 'svg');
-  icon.setAttribute('viewBox', '0 0 24 24');
-  icon.setAttribute('aria-hidden', 'true');
-  const path = document.createElementNS(ns, 'path');
-  path.setAttribute('d', 'M12 3v12M8 7l4-4 4 4M6 11H5v10h14V11h-1');
-  icon.append(path);
-  const done = document.createElement('button');
-  done.type = 'button';
-  done.textContent = t('done');
-  const end = () => {
-    clearTimeout(timer);
-    clearFragment();
-    sheet.remove();
-  };
-  const timer = setTimeout(end, (Number(m.ttl) || 600) * 1000);
-  done.addEventListener('click', end);
-  sheet.append(icon, text, done);
-  document.body.append(sheet);
+  return `${location.origin}${location.pathname}#v=${VERSION}&a=${p.host}&w=${p.web}${secure}&x=${secret}`;
 }
 
 // ---- Not paired: a typed code -------------------------------------------------------------------
@@ -675,7 +736,8 @@ async function connectTo(pairing: Pairing): Promise<void> {
     if (hello.enrol) {
       keyPair = nacl?.box.keyPair() ?? null;
       const pk = keyPair ? { pk: base64url(keyPair.publicKey) } : {};
-      return transport?.send({ t: 'enrol', name: deviceName(), ...pk });
+      const { os, browser } = whatThisIs();
+      return transport?.send({ t: 'enrol', name: deviceName(), os, browser, home: standalone(), ...pk });
     }
     const p = current(pairing);
     if (!p.enrolled || p.code || p.typed) patch(p, { enrolled: true, code: undefined, typed: undefined });
@@ -706,6 +768,7 @@ async function connectTo(pairing: Pairing): Promise<void> {
     }
     if (fromBase64url(secret)?.length !== 32) return true;
     patch(pairing, { secret, enrolled: true, code: undefined, typed: undefined });
+    justPaired = true;
     paired = current(pairing);
     if (!ran) transport?.send({ t: 'bundle' });
     return true;
@@ -734,9 +797,10 @@ async function connectTo(pairing: Pairing): Promise<void> {
     transport = new Transport((on) => socketLink(pairing, box, on), false, opened, control, refused);
     return transport.connect();
   }
+  // No secure connection from this browser: offer the TV's own page, with no secret in the link (a
+  // link can be shared). There the phone pairs anew with the typed code, which the TV approves.
   if (!isSecureContext || typeof WebTransport !== 'function' || !pairing.port || !pairing.certs.length) {
-    const fragment = `v=${VERSION}&a=${pairing.host}&w=${pairing.web}&s=${pairing.secret}`;
-    return show(null, t('noSecure'), { href: `http://${pairing.host}:${pairing.web}/#${fragment}`, label: t('openLocal') });
+    return show(null, t('noSecure'), { href: `http://${pairing.host}:${pairing.web}/`, label: t('openLocal') });
   }
   transport = new Transport((on) => secureLink(pairing, on), true, opened, control, refused);
   transport.connect();
@@ -747,6 +811,7 @@ async function start(): Promise<void> {
   // browsers have no service workers.
   if (isSecureContext && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   const pairing = readPairing();
+  if (pairing === 'transfer') return show(null, t('homeSteps'));
   if (!pairing) return showUnpaired();
   return connectTo(pairing);
 }

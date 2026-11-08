@@ -23,6 +23,37 @@ import Testing
         #expect(list.phones.map(\.id) == ["a"])
     }
 
+    @Test("A phone can be renamed on the TV: trimmed, at most 40 characters, never empty")
+    func rename() {
+        var list = PairedPhoneList([phone("a"), phone("b", "iPad · Safari")])
+        let renamed = list.rename("a", to: "  Kitchen iPhone  ")
+        #expect(renamed && list.phones.map(\.name) == ["Kitchen iPhone", "iPad · Safari"], "only that phone")
+        let blank = list.rename("a", to: "   ")
+        #expect(!blank && list.phones[0].name == "Kitchen iPhone")
+        let long = list.rename("a", to: String(repeating: "x", count: 60))
+        #expect(long && list.phones[0].name.count == 40)
+        let unknown = list.rename("nobody", to: "Name")
+        #expect(!unknown)
+        // It survives the round trip through UserDefaults' data.
+        #expect(PairedPhoneList.decoded(list.encoded()).phones[0].name.count == 40)
+    }
+
+    @Test("Seen from a home-network address, it keeps the address; details round-trip with one-letter keys")
+    func detailsAndAddress() {
+        var list = PairedPhoneList([
+            PairedPhone(
+                id: "a", name: "iPhone · Safari", paired: start, transport: .home, os: "iOS 27.2", browser: "Safari",
+                homeScreen: true, address: "192.168.1.20")
+        ])
+        list.seen("a", at: start.addingTimeInterval(60), over: .secure, from: "192.168.1.21")
+        list.seen("a", at: start.addingTimeInterval(90), over: .secure)
+        #expect(list.phones[0].address == "192.168.1.21", "an unknown address does not erase the last one")
+        let text = String(decoding: list.encoded(), as: UTF8.self)
+        #expect(text.contains("\"o\":\"iOS 27.2\"") && text.contains("\"h\":true") && text.contains("\"a\":"))
+        #expect(PairedPhoneList.decoded(list.encoded()) == list)
+        #expect(list.encoded().count < 180, "\(list.encoded().count) bytes")
+    }
+
     @Test("The list follows the credentials: none without one, and one for a credential without a record")
     func matching() {
         let list = PairedPhoneList([phone("a"), phone("gone")]).matching(["a", "lost"], now: start)

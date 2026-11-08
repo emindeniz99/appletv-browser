@@ -229,6 +229,7 @@ enum AgentInspector {
         let object = capture.objects[found]
         let description = AgentSnapshot.describe(element)
         guard !element.traits.contains(.disabled) else { return (nil, "disabled: \(description)") }
+        guard !element.isTVOnly else { return (nil, "only the Siri Remote answers this: \(description)") }
 
         var activated = object.accessibilityActivate()
         if !activated, let control = object as? UIControl {

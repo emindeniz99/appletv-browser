@@ -100,7 +100,8 @@ const { key, token } = pairingKeys(secret);
 const code = new Uint8Array(randomBytes(32));
 try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
 execFileSync('xcrun', ['simctl', 'launch', sim, bundle, '-WBPhoneRemoteSecret', b64url(secret),
-  '-WBPhoneRemoteCode', b64url(code), '-WBAgentAccess', 'YES', '-WBRemoteLoaderURL', `${loaderOrigin}/`],
+  '-WBPhoneRemoteCode', b64url(code), '-WBAgentAccess', 'YES', '-WBPhoneRemoteAutoApprove', 'allow,deny',
+  '-WBRemoteLoaderURL', `${loaderOrigin}/`],
   { stdio: 'ignore' });
 
 const webPort = await findPort('127.0.0.1', 20000, token);
@@ -184,8 +185,8 @@ class Page {
   private lines: string[] = [];
   private waiting: ((line: string) => void)[] = [];
 
-  constructor(url: string) {
-    this.child = spawn(wk, [url]);
+  constructor(url: string, standalone = false) {
+    this.child = spawn(wk, standalone ? [url, '--standalone'] : [url]);
     let buffer = '';
     this.child.stdout.on('data', (chunk: Buffer) => {
       buffer += chunk.toString();
@@ -341,28 +342,35 @@ async function pressMenu(page: Page, transport: string) {
       /not protected/i.test(await page.run("return (document.getElementById('unprotected') || {}).textContent || '';")));
     await pressMenu(page, 'WebSocket');
 
-    // 5b. Add to Home Screen: the TV gives this paired page a one-time transfer secret, which goes in
-    //     the address while the user adds the page, and pairs the Home Screen copy (its own storage,
-    //     here a new WKWebView) as a phone of its own.
-    await page.run("document.querySelector('#home button').click(); return true;");
-    const shown = await page.until("/[#&]x=/.test(location.hash) && document.getElementById('steps')", 5000);
-    check('Add to Home Screen puts a one-time transfer secret in the address and shows the steps', shown !== null);
-    const homeURL = String(await page.run('return location.href;'));
-    check('the address holds no credential, only the transfer secret',
+    // 5b. Add to Home Screen: the page holds a transfer address (this page's address with a one-time
+    //     transfer secret from the TV) for its button to share or open in a new tab; its own address
+    //     never changes. In a tab that address only says what to do; the Home Screen copy (its own
+    //     storage, here a new WKWebView that reports itself standalone) pairs with it.
+    const ready = await page.until("document.querySelector('#home a') && document.querySelector('#home a').href.includes('x=')", 5000);
+    const homeURL = String(await page.run("return document.querySelector('#home a').href;"));
+    check('Add to Home Screen gets a transfer address ready, and this tab\'s address stays as it was',
+      ready !== null && (await page.run('return location.hash;')) === '', homeURL.replace(/x=[^&]+/, 'x=…'));
+    check('the transfer address holds no credential, only the transfer secret',
       !/[#&]s=/.test(homeURL) && !homeURL.includes(String(await page.run(
         "return Object.values(JSON.parse(localStorage.getItem('tvremote.v1.pairings') || '{}'))[0].secret;"))));
+    const tabMark = tvLog().length;
+    const tab = new Page(homeURL);
+    const steps = await tab.until("/Add to Home Screen/.test((document.getElementById('boot') || {}).textContent || '')", 5000);
+    await sleep(1000);
+    check('opened in a tab, the transfer address says "Share → Add to Home Screen", keeps it, and pairs nothing',
+      steps !== null && /x=/.test(String(await tab.run('return location.hash;')))
+        && !since(tabMark).some((line) => line.includes('Phone paired')));
+    tab.close();
     const homeMark = tvLog().length;
-    const home = new Page(homeURL);
+    const home = new Page(homeURL, true);
     const homeOpen = await home.until(`${isOpen} && document.documentElement.dataset.transport === 'local'`);
     check('the Home Screen copy pairs with it as a phone of its own, with empty storage, and clears its address',
       homeOpen !== null && await logged(homeMark, 'Phone paired over the home network')
         && (await home.run('return location.hash;')) === '', since(homeMark).join(' | '));
     home.close();
-    await page.run("document.querySelector('#steps button').click(); return true;");
-    check('Done takes the transfer secret out of the address again', (await page.run('return location.hash;')) === '');
-    const shared = new Page(homeURL);
+    const shared = new Page(homeURL, true);
     const sharedTold = await shared.until("/already used/.test((document.getElementById('boot') || {}).textContent || '')", 10000);
-    check('a link with the used transfer secret (shared later) pairs nobody', sharedTold !== null,
+    check('the same transfer address, added again later, pairs nobody', sharedTold !== null,
       await shared.run(bootText).catch(String));
     shared.close();
   }
@@ -381,18 +389,33 @@ async function typeCode(short: string): Promise<{ page: Page; match: string | nu
   return { page, match: /shows (\d\d)/.exec(text)?.[1] ?? null };
 }
 
-/** Answers the TV's "Allow a new phone?" with `button`, after checking it shows `match`. */
-async function answerTV(match: string | null, button: 'Allow' | 'Deny'): Promise<boolean> {
+/** Checks the TV's "Allow a new phone?" shows `match`, that a paired phone (the watcher) can neither
+ *  see its buttons in its screen list nor press them, and that it is still open after trying. The
+ *  launch's -WBPhoneRemoteAutoApprove answers it five seconds after it opened: only the Siri
+ *  Remote can, and these checks have none. */
+async function checkQuestion(match: string | null): Promise<{ asked: boolean; guarded: boolean }> {
   watcher.close();
+  watcher.state = null;
   await watcher.open();
-  const screen = watcher.next((m) => m.t === 'ui', 8000);
-  watcher.send({ t: 'ui', all: true });
-  const text = String((await screen)?.text ?? '');
+  await watcher.until(() => true);
+  const read = async () => {
+    const screen = watcher.next((m) => m.t === 'ui', 8000);
+    watcher.send({ t: 'ui', all: true });
+    return String((await screen)?.text ?? '');
+  };
+  const text = await read();
   const asked = !!match && text.includes('Allow a new phone?') && text.includes(`shows ${match}`);
+  const state = watcher.state as State | null;
+  const listed = (state?.screen?.sections || []).some((section) =>
+    section.controls.some((control) => control.l === 'Allow' || control.l === 'Deny'));
   const pressed = watcher.next((m) => m.t === 'ui', 8000);
-  watcher.send({ t: 'press', id: button === 'Allow' ? 'phoneApproval.allow' : 'phoneApproval.deny' });
-  await pressed;
-  return asked;
+  watcher.send({ t: 'press', id: 'tvOnly.approval.allow' });
+  const answer = await pressed;
+  const refused = typeof answer?.error === 'string' && !answer.result;
+  const busy = watcher.next((m) => m.t === 'notice' && m.code === 'busy', 3000);
+  watcher.send({ t: 'btn', b: 'select' });
+  const stillOpen = (await read()).includes('Allow a new phone?');
+  return { asked, guarded: !listed && refused && !!(await busy) && stillOpen };
 }
 
 // 5c. A typed code (the short code under the QR code), on the TV's own page with empty storage: the
@@ -404,8 +427,9 @@ let typedCode = '';
   const mark = tvLog().length;
   const { page, match } = await typeCode(typedCode);
   check('a typed code waits for the TV, and the page shows the number to compare', !!match, await page.run(bootText));
-  const asked = await answerTV(match, 'Allow');
+  const { asked, guarded } = await checkQuestion(match);
   check('the TV asks "Allow a new phone?" with the same number', asked);
+  check('a paired phone neither lists its buttons nor presses them (agent press refused, Select busy)', guarded);
   const took = await page.until(`${isOpen} && document.documentElement.dataset.transport === 'local'`);
   check('after Allow on the TV the typed-code phone is paired and runs the panel',
     took !== null && await logged(mark, 'Typed-code phone allowed'), since(mark).join(' | '));
@@ -429,7 +453,7 @@ let typedCode = '';
   const short = scanned ? shortCodeOf(new Uint8Array(Buffer.from(scanned, 'base64url'))) : '';
   const mark = tvLog().length;
   const { page, match } = await typeCode(short);
-  await answerTV(match, 'Deny');
+  await checkQuestion(match);
   const told = await page.until("/did not allow/.test((document.getElementById('boot') || {}).textContent || '')", 10000);
   check('Deny on the TV refuses the typed-code phone (4403), and it says so', told !== null
     && !since(mark).some((line) => line.includes('Phone paired')), await page.run(bootText));

@@ -27,7 +27,7 @@ So the app splits its data by whether losing it is acceptable (owner,
 | Sites that keep their tracking parameters, 100 sites | `UserDefaults` key `trackingParameters.keptSites`, 4 KB share |
 | Which block lists are on, each fetched list's ETag, version and last fetch, each group's compile time | `UserDefaults` key `blocking.lists`, 8 KB share |
 | A copy of the persistent cookies | the Keychain, at most 256 KB; deleted at the first launch after a reinstall |
-| The phone remote's paired phones, 8 at most: the name each sent, when it was paired and last seen, the transport it last used | `UserDefaults` key `remote.pairedPhones`, 2 KB share |
+| The phone remote's paired phones, 8 at most: the name, system and browser, Home Screen or not, the last home-network address, when it was paired and last seen, the transport it last used | `UserDefaults` key `remote.pairedPhones`, 3 KB share |
 | Each paired phone's credential for the phone remote, and the TV's certificate | the Keychain, this device only ([`remote.md`](remote.md#pairing)); the one-time code's secret is kept in memory only |
 
 | Fine to lose | Where |
@@ -189,8 +189,8 @@ far below the 512 KB warning, measured as the app encodes them:
 | Sites that keep their tracking parameters | 100 | 4 KB | 256 bytes |
 | Installed userscripts and extensions | 12 | 5 KB | 1 KB |
 | Per-site CSS and hidden elements | 60 | 3 KB | 512 bytes |
-| The phone remote's paired phones | 8 | 2 KB | 256 bytes |
-| Left for the settings | | 14 KB | |
+| The phone remote's paired phones | 8 | 3 KB | 384 bytes |
+| Left for the settings | | 13 KB | |
 
 A typical bookmark (a 35-character title, an 80-character URL) takes about
 225 bytes, so 1,500 fit. Past the share a new favourite is refused with a
@@ -215,13 +215,16 @@ off pushes out the one turned off longest ago, and past 8 KB the block list
 state drops the validators of lists that are off first, then the oldest
 (each costs one full download), while the on and off choices stay. The
 settings room went from 32 to 16 KB to make room for both shares, and to
-14 KB for the paired phones (2026-11-08); the settings take about 1 KB.
+14 KB for the paired phones and 13 KB when they gained their details
+(2026-11-08); the settings take about 1 KB.
 
 A paired phone's record (`PairedPhone` in BrowserCore: one-letter keys,
-whole seconds) takes about 90 bytes with a name like "iPhone · Safari";
-the server keeps at most 40 characters of a name, and a test checks that
-eight records with the longest name, in four-byte characters, fit the
-share. The credentials are not in it. The list follows the Keychain: a
+whole seconds, a field left out when unknown) takes about 130 bytes with
+a name like "iPhone · Safari", "iOS 27.2", "Safari" and an address; names
+are at most 40 characters, the system and browser at most 24 plain ASCII
+characters each, and a test checks that eight records with the longest
+name in four-byte characters and every other field at its longest fit
+the share. A rename that would not fit is refused. The credentials are not in it. The list follows the Keychain: a
 record without a credential is dropped at launch, and a credential without
 a record is listed with no name, so every phone that can connect can be
 removed.

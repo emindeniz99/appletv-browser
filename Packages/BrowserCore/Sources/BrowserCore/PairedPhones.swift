@@ -3,7 +3,9 @@
 //  BrowserCore
 //
 //  The phones paired with the phone remote, as Settings > Phone Remote lists them (docs/remote.md):
-//  the name the phone sent, when it was paired and last seen, and the transport it used last. Each
+//  the name (the phone's, or one given on the TV), its system and browser as its user agent says,
+//  whether it is the Home Screen copy of the page, the home-network address it was last seen at,
+//  when it was paired and last seen, and the transport it used last. Each
 //  phone's credential is in the Keychain, not here; this list lives in UserDefaults within
 //  `DefaultsBudget.pairedPhones`, with one-letter keys and whole seconds. Nothing in it names a
 //  site or the phone's owner.
@@ -21,16 +23,32 @@ public struct PairedPhone: Codable, Sendable, Equatable, Identifiable {
 
     /// The server's id for the phone (`RemoteKeys`), never shown.
     public var id: String
-    /// What the phone calls itself ("iPhone · Safari"); empty when it sent nothing.
+    /// What the phone calls itself ("iPhone · Safari"), or the name given on the TV; empty when
+    /// it sent nothing.
     public var name: String
+    /// "iOS 27.2", from the user agent; nil when unknown.
+    public var os: String?
+    /// "Safari"; nil when unknown.
+    public var browser: String?
+    /// The Home Screen copy of the page; nil means a browser tab.
+    public var homeScreen: Bool?
+    /// The private IPv4 address it was last seen at; never another kind.
+    public var address: String?
     /// Seconds since 1970.
     public var paired: Int
     public var seen: Int
     public var transport: Transport
 
-    public init(id: String, name: String, paired: Date, seen: Date? = nil, transport: Transport) {
+    public init(
+        id: String, name: String, paired: Date, seen: Date? = nil, transport: Transport, os: String? = nil,
+        browser: String? = nil, homeScreen: Bool = false, address: String? = nil
+    ) {
         self.id = id
         self.name = name
+        self.os = os.flatMap { $0.isEmpty ? nil : $0 }
+        self.browser = browser.flatMap { $0.isEmpty ? nil : $0 }
+        self.homeScreen = homeScreen ? true : nil
+        self.address = address
         self.paired = Int(paired.timeIntervalSince1970)
         self.seen = Int((seen ?? paired).timeIntervalSince1970)
         self.transport = transport
@@ -45,6 +63,10 @@ public struct PairedPhone: Codable, Sendable, Equatable, Identifiable {
         case paired = "p"
         case seen = "s"
         case transport = "t"
+        case os = "o"
+        case browser = "b"
+        case homeScreen = "h"
+        case address = "a"
     }
 }
 
@@ -62,12 +84,32 @@ public struct PairedPhoneList: Sendable, Equatable {
             [phone] + phones.filter { $0.id != phone.id }, to: DefaultsBudget.pairedPhones)
     }
 
-    /// The phone opened or closed a session over `transport` at `date`.
-    public mutating func seen(_ id: String, at date: Date, over transport: PairedPhone.Transport) {
+    /// The phone opened or closed a session over `transport` at `date`, from `address` when the TV
+    /// knows it (a private IPv4 address).
+    public mutating func seen(
+        _ id: String, at date: Date, over transport: PairedPhone.Transport, from address: String? = nil
+    ) {
         guard let index = phones.firstIndex(where: { $0.id == id }) else { return }
         phones[index].seen = Int(date.timeIntervalSince1970)
         phones[index].transport = transport
+        if let address { phones[index].address = address }
     }
+
+    /// A new name: the phone's own, or one given on the TV. At most `maxNameLength` characters; an
+    /// empty one is ignored. False when the list would no longer fit its share.
+    @discardableResult
+    public mutating func rename(_ id: String, to name: String) -> Bool {
+        let name = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxNameLength))
+        guard !name.isEmpty, let index = phones.firstIndex(where: { $0.id == id }) else { return false }
+        var renamed = phones
+        renamed[index].name = name
+        guard DefaultsBudget.fits(renamed, in: DefaultsBudget.pairedPhones) else { return false }
+        phones = renamed
+        return true
+    }
+
+    /// The longest name kept, as the server keeps a phone's own (`RemoteKeys.maxNameLength`).
+    public static let maxNameLength = 40
 
     public mutating func remove(_ id: String) {
         phones.removeAll { $0.id == id }

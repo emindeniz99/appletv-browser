@@ -116,18 +116,44 @@ import Testing
         #expect(RemoteKeys.name(5) == "" && RemoteKeys.name(nil) == "")
     }
 
-    @Test("The TV's list keeps as many phones as the server pairs, and a longest name fits its record")
+    @Test("The TV's list keeps as many phones as the server pairs, and eight longest records fit its share")
     func listMatchesTheServer() throws {
         #expect(DefaultsBudget.pairedPhones.maxItems == RemoteKeys.maxPhones)
         #expect(PairedPhone.Transport.secure.rawValue == RemoteTransport.secure.rawValue)
         #expect(PairedPhone.Transport.home.rawValue == RemoteTransport.home.rawValue)
-        // The longest name the server keeps, in four-byte characters, with an id the server makes.
+        #expect(PairedPhoneList.maxNameLength == RemoteKeys.maxNameLength)
+        // The longest of everything a phone can send, in four-byte characters where they are kept.
         let id = try #require(RemoteKeys(code: code).enrolCopy())
-        let name = RemoteKeys.name(String(repeating: "😀", count: 100))
+        let long = String(repeating: "😀", count: 100)
+        let details = PhoneDetails(
+            [
+                "name": long, "os": long + "iOS 27.2 " + long, "browser": String(repeating: "Safari", count: 9),
+                "home": true,
+            ],
+            address: "192.168.100.200")
+        #expect(details.os == "iOS 27.2" && details.browser.count == PhoneDetails.maxDetailLength)
         let phones = (0..<RemoteKeys.maxPhones).map { _ in
-            PairedPhone(id: id, name: name, paired: Date(), transport: .secure)
+            PairedPhone(
+                id: id, name: details.name, paired: Date(), transport: .secure, os: details.os,
+                browser: details.browser, homeScreen: true, address: details.address)
         }
-        #expect(PairedPhoneList(phones).phones.count == RemoteKeys.maxPhones, "eight longest records fit 2 KB")
+        #expect(PairedPhoneList(phones).phones.count == RemoteKeys.maxPhones, "eight longest records fit 3 KB")
+    }
+
+    @Test("What a phone says about itself is cleaned, and only a home-network IPv4 address is kept")
+    func details() {
+        let details = PhoneDetails(
+            ["name": "Kitchen\niPhone", "os": "iOS 27.2<script>", "browser": "Safari", "home": true],
+            address: "192.168.1.23")
+        #expect(details.name == "Kitchen iPhone" && details.os == "iOS 27.2script" && details.browser == "Safari")
+        #expect(details.homeScreen && details.address == "192.168.1.23")
+        for address in ["10.0.0.5", "172.16.0.1", "172.31.255.255", "169.254.3.4", "192.168.0.1"] {
+            #expect(PhoneDetails.lanAddress(address) == address, "\(address)")
+        }
+        for address in ["8.8.8.8", "172.32.0.1", "127.0.0.1", "fe80::1", "192.168.1", "192.168.1.300", "?"] {
+            #expect(PhoneDetails.lanAddress(address) == nil, "\(address)")
+        }
+        #expect(PhoneDetails([:], address: nil) == PhoneDetails(name: ""))
     }
 }
 

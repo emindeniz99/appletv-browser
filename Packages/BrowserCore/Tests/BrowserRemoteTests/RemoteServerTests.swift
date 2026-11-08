@@ -449,7 +449,8 @@ private final class Received: Sendable {
         #expect(next != code, "the enrolment made a new code")
         #expect(
             received.events.withLock { $0 }.contains(
-                .enrolled(id: id, credential: credential, name: "iPhone · Safari", transport: .home)))
+                .enrolled(
+                    id: id, credential: credential, transport: .home, details: PhoneDetails(name: "iPhone · Safari"))))
         #expect(received.events.withLock { $0 }.contains(.codeUsed(usedCode: code, newCode: next)))
         #expect(await waitForEvent(received) { $0 == .phonesChanged([id]) })
 
@@ -463,7 +464,7 @@ private final class Received: Sendable {
         #expect(againHello["enrol"] == nil)
         again.send(frame(["t": "c"], challenge: againChallenge, counter: 1, key: credential.key))
         #expect(await waitFor(received, count: 1) == [.click])
-        #expect(await waitForEvent(received) { $0 == .phoneSeen(id: id, transport: .home) })
+        #expect(await waitForEvent(received) { $0 == .phoneSeen(id: id, transport: .home, address: nil) })
     }
 
     @Test(
@@ -571,7 +572,8 @@ private final class Received: Sendable {
         #expect(received.events.withLock { $0 }.contains(.approvalEnded(id: request)))
         #expect(
             received.events.withLock { $0 }.contains(
-                .enrolled(id: id, credential: credential, name: "Phone · Typed", transport: .home)))
+                .enrolled(
+                    id: id, credential: credential, transport: .home, details: PhoneDetails(name: "Phone · Typed"))))
         _ = try await pair(port: port, with: credential)
     }
 
@@ -625,7 +627,8 @@ private final class Received: Sendable {
         let id = try #require(enrolledIDs(received).first)
         #expect(
             received.events.withLock { $0 }.contains(
-                .enrolled(id: id, credential: credential, name: "Phone · Typed", transport: .home)))
+                .enrolled(
+                    id: id, credential: credential, transport: .home, details: PhoneDetails(name: "Phone · Typed"))))
         let close = try #require(await client.nextFrame())
         #expect(close.opcode == 8 && close.payload == [0x03, 0xE8], "1000: reconnect with the credential")
         _ = try await pair(port: port, with: credential)
@@ -642,6 +645,22 @@ private final class Received: Sendable {
         // The QR code does not depend on it.
         let (_, _, hello) = try await connect(port: port, with: code)
         #expect(hello["enrol"] as? Bool == true)
+    }
+
+    @Test("A paired phone can name itself; a session that has not enrolled cannot")
+    func phoneNamesItself() async throws {
+        let (server, port, received) = try await start()
+        defer { server.stop() }
+        let (client, challenge) = try await pair(port: port)
+        client.send(frame(["t": "name", "name": " Kitchen\u{0}iPhone "], challenge: challenge, counter: 1))
+        #expect(await waitForEvent(received) { $0 == .phoneNamed(id: "p", name: "Kitchen iPhone") })
+        let (enrolling, codeChallenge, _) = try await connect(port: port, with: code)
+        enrolling.send(frame(["t": "name", "name": "Intruder"], challenge: codeChallenge, counter: 1, key: code.key))
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(
+            !received.events.withLock { $0 }.contains {
+                if case .phoneNamed(_, "Intruder") = $0 { true } else { false }
+            })
     }
 
     @Test("A paired phone gets a one-time transfer secret: it pairs one more phone, once, and expires")
@@ -779,11 +798,15 @@ private final class Received: Sendable {
         defer { server.stop() }
         let (client, _) = try await pair(port: port)
         #expect(await waitForEvent(received) { $0 == .phonesChanged(["p"]) })
-        let opened = received.events.withLock { $0.filter { $0 == .phoneSeen(id: "p", transport: .home) }.count }
+        let opened = received.events.withLock {
+            $0.filter { $0 == .phoneSeen(id: "p", transport: .home, address: nil) }.count
+        }
         #expect(opened == 1)
         client.close()
         #expect(await waitForEvent(received) { $0 == .phonesChanged([]) })
-        #expect(received.events.withLock { $0.filter { $0 == .phoneSeen(id: "p", transport: .home) }.count } == 2)
+        #expect(
+            received.events.withLock { $0.filter { $0 == .phoneSeen(id: "p", transport: .home, address: nil) }.count }
+                == 2)
     }
 
     @Test("The bundled panel files are all there")
