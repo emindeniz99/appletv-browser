@@ -463,6 +463,26 @@
         }
       }
     },
+    "%lld rules" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld kural"
+          }
+        }
+      }
+    },
+    "%lld rules, %lld not supported here" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld rules, %2$lld not supported here"
+          }
+        }
+      }
+    },
     "%lld scripts, %lld style sheets, %@%@" : {
       "localizations" : {
         "en" : {
@@ -505,6 +525,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : ", sayfanın betikleri arasında"
+          }
+        }
+      }
+    },
+    ", in Settings > Extensions" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", Ayarlar > Eklentiler'de"
           }
         }
       }
@@ -2426,7 +2456,18 @@
         }
       }
     },
+    "For extensions that are mostly content scripts. The browser provides storage, messages and ports, translations, network rules and a little of tabs; an extension's popup and options page open here, as there is no toolbar." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çoğunlukla içerik betiklerinden oluşan eklentiler için. Tarayıcı depolama, mesajlaşma ve bağlantı noktaları, çeviriler, ağ kuralları ve sekmelerin bir kısmını sağlar; araç çubuğu olmadığından eklentinin açılır penceresi ve seçenekler sayfası burada açılır."
+          }
+        }
+      }
+    },
     "For extensions that are mostly content scripts. The browser provides storage, messages, translations and a little of tabs; it shows no toolbar button or options page." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -3235,6 +3276,16 @@
         }
       }
     },
+    "Menu closes" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menü kapatır"
+          }
+        }
+      }
+    },
     "Minimum Font Size" : {
       "localizations" : {
         "tr" : {
@@ -3246,11 +3297,22 @@
       }
     },
     "Missing parts stop with an error that names them; what works may still depend on them. A background page runs hidden while it is needed and stops after five minutes without use." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eksik parçalar adlarını veren bir hatayla durur; çalışan kısımlar yine de onlara bağlı olabilir. Arka plan sayfası gerektiği sürece gizlice çalışır ve beş dakika kullanılmazsa durur."
+          }
+        }
+      }
+    },
+    "Missing parts stop with an error that names them; what works may still depend on them. A background page runs hidden while it is needed and stops after five minutes without use. Network rules apply in every tab the extension runs in, whatever Block Ads & Trackers says." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eksik parçalar adlarını veren bir hatayla durur; çalışan kısımlar yine de onlara bağlı olabilir. Arka plan sayfası gerektiği sürece gizlice çalışır ve beş dakika kullanılmazsa durur. Ağ kuralları, Reklam ve İzleyicileri Engelle ayarı ne olursa olsun, eklentinin çalıştığı her sekmede uygulanır."
           }
         }
       }
@@ -3354,6 +3416,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yeniden Kurulmalı"
+          }
+        }
+      }
+    },
+    "Network Rules" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ağ Kuralları"
           }
         }
       }
@@ -3831,6 +3903,16 @@
         }
       }
     },
+    "Options" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seçenekler"
+          }
+        }
+      }
+    },
     "Or type %@" : {
       "localizations" : {
         "tr" : {
@@ -3919,6 +4001,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sayfa ve çerçeveleri"
+          }
+        }
+      }
+    },
+    "Pages" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfalar"
           }
         }
       }
@@ -4184,6 +4276,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Açılır Pencereler"
+          }
+        }
+      }
+    },
+    "Popup" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açılır Pencere"
           }
         }
       }

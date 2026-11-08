@@ -108,10 +108,25 @@ public struct ExtensionMessage: Sendable {
         case tabs(action: String, query: TabsQuery, tabId: Int?, text: String?, frameId: Int?, documentId: String?)
         case fetch(url: URL, method: String, headers: [String: String], body: String?)
         case reload
+        /// `runtime.connect` (to the background, or the extension's pages from the background) or,
+        /// with a tab, `tabs.connect` (to that tab's top frame, or `frameId`).
+        case connect(port: String, name: String, tabId: Int?, frameId: Int?)
+        case portMessage(port: String, text: String)
+        /// `noListener`: the receiving end had no `onConnect` listener, so the opener gets Chrome's error.
+        case portDisconnect(port: String, noListener: Bool)
+        /// A `declarativeNetRequest` call: `rules` is a JSON array for the update actions.
+        case netRules(action: String, rules: String?, removeIds: [Int], enable: [String], disable: [String])
+        case openOptionsPage
 
         public static func == (lhs: Kind, rhs: Kind) -> Bool {
             switch (lhs, rhs) {
-            case (.hello, .hello), (.ready, .ready), (.reload, .reload): true
+            case (.hello, .hello), (.ready, .ready), (.reload, .reload), (.openOptionsPage, .openOptionsPage): true
+            case (.connect(let a, let b, let c, let d), .connect(let e, let f, let g, let h)):
+                a == e && b == f && c == g && d == h
+            case (.portMessage(let a, let b), .portMessage(let c, let d)): a == c && b == d
+            case (.portDisconnect(let a, let b), .portDisconnect(let c, let d)): a == c && b == d
+            case (.netRules(let a, let b, let c, let d, let e), .netRules(let f, let g, let h, let i, let j)):
+                a == f && b == g && c == h && d == i && e == j
             case (.storage(let a, let b, let c, let d), .storage(let e, let f, let g, let h)):
                 a == e && b == f && c == g && d == h
             case (.sendMessage(let a), .sendMessage(let b)): a == b
@@ -176,6 +191,26 @@ public struct ExtensionMessage: Sendable {
             kind = .fetch(
                 url: target, method: ((message["method"] as? String) ?? "GET").uppercased(), headers: headers,
                 body: message["body"] as? String)
+        case "connect":
+            guard let port = message["port"] as? String, !port.isEmpty, port.count <= 100 else { return nil }
+            kind = .connect(
+                port: port, name: String((message["name"] as? String ?? "").prefix(1000)),
+                tabId: (message["tabId"] as? NSNumber)?.intValue, frameId: (message["frameId"] as? NSNumber)?.intValue)
+        case "portMessage":
+            guard let port = message["port"] as? String, let text = message["text"] as? String else { return nil }
+            kind = .portMessage(port: port, text: text)
+        case "portDisconnect":
+            guard let port = message["port"] as? String else { return nil }
+            kind = .portDisconnect(port: port, noListener: message["noListener"] as? Bool ?? false)
+        case "dnr":
+            guard let action = message["action"] as? String else { return nil }
+            let strings = { (key: String) in (message[key] as? [Any])?.compactMap { $0 as? String } ?? [] }
+            kind = .netRules(
+                action: action, rules: message["rules"] as? String,
+                removeIds: (message["removeIds"] as? [Any])?.compactMap { ($0 as? NSNumber)?.intValue } ?? [],
+                enable: strings("enable"), disable: strings("disable"))
+        case "openOptionsPage":
+            kind = .openOptionsPage
         default:
             return nil
         }

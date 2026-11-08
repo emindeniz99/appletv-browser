@@ -5,7 +5,8 @@
 //  An extension's `manifest.json`, Manifest V2 or V3, read for what the browser's small
 //  extension host does with it (docs/engine.md, Extensions): content scripts, the background
 //  page or service worker, web-accessible resources, the default locale and its messages, and
-//  the permissions, which the install sheet lists and sorts into what works and what does not.
+//  the permissions, which the install sheet lists and sorts into what works and what does not;
+//  the popup and options pages, and the declarativeNetRequest rulesets.
 //
 
 import Foundation
@@ -51,6 +52,12 @@ public struct ExtensionManifest: Equatable, Sendable {
     public var hostPermissions: [String]
     /// Firefox builds (`browser_specific_settings` or `applications`) get `browser.*` as well.
     public var isFirefoxBuild: Bool
+    /// The toolbar button's popup (`action`, `browser_action` or `page_action` `default_popup`).
+    public var popupPage: String? = nil
+    /// The options page (`options_ui.page`, else `options_page`).
+    public var optionsPage: String? = nil
+    /// `declarative_net_request.rule_resources`.
+    public var rulesets: [DeclarativeNetRequest.Ruleset] = []
 
     public enum ParseError: Error, Equatable, Sendable {
         case notJSON
@@ -116,12 +123,31 @@ public struct ExtensionManifest: Equatable, Sendable {
         let isPattern = { (value: String) in value == "<all_urls>" || value.contains("://") }
         var hosts = strings(object["host_permissions"])
         if version == 2 { hosts += permissions.filter(isPattern) }
-        let manifest = ExtensionManifest(
+        var popup: String?
+        for key in ["action", "browser_action", "page_action"] {
+            if let page = (object[key] as? [String: Any])?["default_popup"] as? String, !page.isEmpty {
+                popup = normalize(page)
+                break
+            }
+        }
+        let options =
+            ((object["options_ui"] as? [String: Any])?["page"] as? String) ?? (object["options_page"] as? String)
+        var rulesets: [DeclarativeNetRequest.Ruleset] = []
+        for case let entry as [String: Any]
+            in ((object["declarative_net_request"] as? [String: Any])?["rule_resources"] as? [Any]) ?? []
+        {
+            guard let id = entry["id"] as? String, let path = entry["path"] as? String else { continue }
+            rulesets.append(.init(id: id, path: normalize(path), enabled: entry["enabled"] as? Bool ?? false))
+        }
+        var manifest = ExtensionManifest(
             manifestVersion: version, name: messages.resolve(rawName), version: extensionVersion,
             description: messages.resolve(object["description"] as? String ?? ""),
             defaultLocale: object["default_locale"] as? String, contentScripts: contentScripts, background: background,
             webAccessible: webAccessible, permissions: permissions.filter { !isPattern($0) }, hostPermissions: hosts,
             isFirefoxBuild: object["browser_specific_settings"] != nil || object["applications"] != nil)
+        manifest.popupPage = popup
+        manifest.optionsPage = options.flatMap { $0.isEmpty ? nil : normalize($0) }
+        manifest.rulesets = rulesets
         return .success(manifest)
     }
 
@@ -167,7 +193,7 @@ public struct ExtensionManifest: Equatable, Sendable {
 
     /// The `chrome.*` namespaces the host provides.
     public static let supportedNamespaces: Set<String> = [
-        "runtime", "storage", "i18n", "tabs", "alarms", "extension",
+        "runtime", "storage", "i18n", "tabs", "alarms", "extension", "declarativeNetRequest",
     ]
     /// Namespaces whose calls do nothing (a TV has no toolbar, shortcuts, context menus or font
     /// settings), so code that sets a badge or registers a shortcut keeps running.
@@ -185,7 +211,14 @@ public struct ExtensionManifest: Equatable, Sendable {
     /// Host patterns and `unlimitedStorage` and `activeTab` are not namespaces.
     public var permissionSupport: [(permission: String, support: Support)] {
         permissions.filter { !["unlimitedStorage", "activeTab", "scripting"].contains($0) }.map { permission in
-            let namespace = permission == "webRequestBlocking" ? "webRequest" : permission
+            let namespace: String =
+                switch permission {
+                case "webRequestBlocking": "webRequest"
+                case "declarativeNetRequestWithHostAccess": "declarativeNetRequest"
+                // Matched-rule feedback (`getMatchedRules`, `onRuleMatchedDebug`) is not provided.
+                case "declarativeNetRequestFeedback": "declarativeNetRequestFeedback"
+                default: permission
+                }
             return (permission, Self.support(ofNamespace: namespace))
         }
     }

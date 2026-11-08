@@ -118,6 +118,18 @@ Updates shows the sheet for the new one.
   with a non-persistent data store. Its cross-origin requests go through the
   app only within its host permissions, without cookies. Tabs can load only
   what an extension lists as web-accessible.
+- An extension's popup and options page open only from Settings >
+  Extensions (or its own `openOptionsPage`), in a panel with a web view of
+  their own, a non-persistent data store and the background's API. Nothing
+  about a site is logged for them; a link to a website leaves the panel and
+  opens in a tab.
+- An extension's network rules (`declarativeNetRequest`) apply in the tabs
+  it runs in: a private tab only when the extension is on in private tabs.
+  They are compiled and matched on the TV, like the block lists, and never
+  report which rule matched. Redirect and header rules are not supported.
+- Ports between a page's content scripts and the extension's background or
+  pages close when the page goes, so nothing of a closed page stays
+  reachable through them.
 - AdGuard Popup Blocker, when on, sends one `GET` of the page you are on (with
   `no-cache` headers) when its lists change, and its notice's settings button
   opens AdGuard's options page in a tab.

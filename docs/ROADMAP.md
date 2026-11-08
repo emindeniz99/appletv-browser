@@ -738,6 +738,24 @@ the TV was off for every step.
   scroll-locked or blurred, and reloads once; simulator, `/rule-guard`.
   Comparing the output with uBO's and AdGuard's, and a smoke corpus of
   sites, are a later task.
+- Extension extras, step 3d (2026-11-08, branch `feat/extension-extras`;
+  `be0d6de`, `75c9410`; details in
+  [`engine.md`](engine.md#extensions)): `runtime.connect`/`onConnect` and
+  `tabs.connect` ports between content scripts, the background and the
+  extension's pages, closed with `onDisconnect` when a page goes, its tab
+  closes, the background stops or a panel closes; `runtime.sendMessage`
+  to and from the popup and options pages; declarativeNetRequest static
+  rulesets, dynamic and session rules as one WebKit content rule list per
+  extension (block, allow, allowAllRequests for whole sites,
+  upgradeScheme; redirect and modifyHeaders compile in WebKit but are not
+  applied there, so they are skipped and logged); popup and options pages
+  in a panel from Settings > Extensions, driven with the pointer.
+  Simulator (tvOS 27.2): the WB Extras test extension's ports, block,
+  allow-over-block, dynamic and persisted rules, options page (Save, then
+  read back by the content script) and popup (`tabs.query`) all worked;
+  Dark Reader 4.9.135 still darkens `/article`, and its popup, which hung
+  before a fix to the shim (BUGS.md), now opens and switched the page to
+  Light. Not checked on the Apple TV.
 
 ## Known limits
 
@@ -842,10 +860,10 @@ Apple TV and pushed before the next starts. Open bugs in
    `.zip`; `chrome.runtime`, `storage`, `i18n`, a little of `tabs`,
    `alarms`; a hidden background page), proved with Dark Reader 4.9.135;
    Hide an Element in This Site. Known limits: no `@resource`, menu
-   commands or `GM_openInTab`; no `runtime.connect` ports,
-   `tabs.executeScript`, `webRequest`, `declarativeNetRequest`, popups or
-   options pages; background pages stop after five idle minutes; CRX
-   signatures are not checked; Dark Reader runs with its default settings.
+   commands or `GM_openInTab`; no `tabs.executeScript` or `webRequest`;
+   declarativeNetRequest without redirect and header rules (3d);
+   background pages stop after five idle minutes; CRX signatures are not
+   checked.
    Running in full screen (entering and leaving it) was not built.
 3a. **Merged (2026-11-07).** Userscripts round 2 (the gaps above plus a
    30-script Greasy Fork compatibility table, measured in the simulator;
@@ -928,7 +946,8 @@ Apple TV and pushed before the next starts. Open bugs in
    - install.sh refuses to restart the app while the owner is using the TV
      (last input within ten minutes), unless forced.
    - Extension extras: `runtime.connect` ports, declarativeNetRequest (to
-     `WKContentRuleList`), popup and options pages.
+     `WKContentRuleList`), popup and options pages. *Built (branch
+     `feat/extension-extras`, 2026-11-08); see Done.*
    - The 30-script userscript compatibility table measured on the Apple TV
      ([`userscript-compat.md`](userscript-compat.md) has the simulator run).
 4. **Siri.** App Intents so Siri opens the app with a search or an
