@@ -93,7 +93,6 @@ let port = await findPort(tvHost, 20000, token);
 check('the TV serves the panel', !!port, port ? `port ${port}` : 'no answer on 47801-47803');
 if (!port) process.exit(1);
 const origin = `http://${tvHost}:${port}`;
-const panelPort: number = port;
 
 const panel = await raw(port, 'GET', '/', { Host: `${tvHost}:${port}` });
 check('the loader has a CSP that allows its own script by hash, and no-store',
@@ -159,8 +158,11 @@ class Phone extends Channel {
   state: State | null = null;
   recorded: Uint8Array[] = [];
 
+  // The port of the latest launch: simulators share the Mac's loopback, so a relaunch can land on
+  // another port while another simulator's app holds the first one (2026-11-08: a phone opened on
+  // the first launch's port reached that other app and was closed with 4401).
   constructor() {
-    super({ host: tvHost, port: panelPort, key, token });
+    super({ host: tvHost, port: port!, key, token });
   }
 
   receive(message: Message) {
