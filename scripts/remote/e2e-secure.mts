@@ -13,9 +13,11 @@
 //   enrols with the code's secret (protocol v2) and keeps the phone's own credential, and runs the
 //   panel the TV sends; a press in the panel opens the TV's menu; after a reload it connects with
 //   that credential and does not pair again;
+// - the code is one-time: a second page with the same code is told it was already used;
 // - a wrong hash, a copy on another origin, and a wrong secret get no session (the last one also
 //   makes the loader forget the pairing);
-// - the TV's own copy (the Home network choice) enrols over the WebSocket and says it is not
+// - the TV's own copy (the Home network choice) enrols over the WebSocket with the new code, read
+//   off the Phone Remote screen in a screenshot (agent access opens it), and says it is not
 //   protected;
 // - the public copy opens again with its host gone (its service worker).
 //
@@ -98,7 +100,8 @@ const { key, token } = pairingKeys(secret);
 const code = new Uint8Array(randomBytes(32));
 try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
 execFileSync('xcrun', ['simctl', 'launch', sim, bundle, '-WBPhoneRemoteSecret', b64url(secret),
-  '-WBPhoneRemoteCode', b64url(code), '-WBRemoteLoaderURL', `${loaderOrigin}/`], { stdio: 'ignore' });
+  '-WBPhoneRemoteCode', b64url(code), '-WBAgentAccess', 'YES', '-WBRemoteLoaderURL', `${loaderOrigin}/`],
+  { stdio: 'ignore' });
 
 const webPort = await findPort('127.0.0.1', 20000, token);
 check('the TV serves its own copy of the loader', !!webPort, webPort ? `port ${webPort}` : 'no answer on 47801-47803');
@@ -143,6 +146,37 @@ const wk = join(work, 'wk-page');
 const wkSource = join(here, 'wk-page.swift');
 if (!existsSync(wk) || statSync(wkSource).mtimeMs > statSync(wk).mtimeMs) {
   execFileSync('xcrun', ['swiftc', '-O', '-o', wk, wkSource], { stdio: 'inherit' });
+}
+const qr = join(work, 'qr-read');
+const qrSource = join(here, 'qr-read.swift');
+if (!existsSync(qr) || statSync(qrSource).mtimeMs > statSync(qr).mtimeMs) {
+  execFileSync('xcrun', ['swiftc', '-O', '-o', qr, qrSource], { stdio: 'inherit' });
+}
+
+/** The code's secret on the TV's Phone Remote screen, read from a screenshot as a camera would:
+ *  the watcher (agent access) opens the screen, and closes it again. */
+async function codeOnScreen(): Promise<string | null> {
+  // The TV closes a socket after 45 s without a message, and the watcher sends no keepalive.
+  watcher.close();
+  await watcher.open();
+  const opened = watcher.next((m) => m.t === 'ui', 8000);
+  watcher.send({ t: 'key', key: 'playpause' });
+  await opened;
+  const pressed = watcher.next((m) => m.t === 'ui', 8000);
+  watcher.send({ t: 'press', id: 'menu.phoneRemote' });
+  await pressed;
+  let found: string | null = null;
+  for (let i = 0; i < 10 && !found; i++) {
+    const shot = join(work, 'screen.png');
+    execFileSync('xcrun', ['simctl', 'io', sim!, 'screenshot', shot], { stdio: 'ignore' });
+    const text = execFileSync(qr, [shot]).toString();
+    found = /[#&]s=([A-Za-z0-9_-]{43})/.exec(text)?.[1] ?? null;
+    if (!found) await sleep(500);
+  }
+  const closed = watcher.next((m) => m.t === 'ui', 8000);
+  watcher.send({ t: 'press', id: 'phoneRemote.done' });
+  await closed;
+  return found;
 }
 
 class Page {
@@ -266,11 +300,12 @@ async function pressMenu(page: Page, transport: string) {
   page.close();
 }
 
-// 4. A wrong secret: the TV ends the session with 4401 and the loader forgets that pairing.
+// 4. A wrong secret: the TV ends the session with 4401 and the loader forgets that pairing; never
+//    paired, it says the code is no longer valid.
 {
   const mark = tvLog().length;
   const page = new Page(`${loaderOrigin}/#${fragment({ ...pairing, s: b64url(new Uint8Array(randomBytes(32))) })}`);
-  const took = await page.until("/forgot/.test((document.getElementById('boot') || {}).textContent || '')", 10000);
+  const took = await page.until("/no longer valid/.test((document.getElementById('boot') || {}).textContent || '')", 10000);
   const left = await page.run("return Object.keys(JSON.parse(localStorage.getItem('tvremote.v1.pairings') || '{}')).length;");
   const refused = await logged(mark, 'secure session with a wrong token');
   check('a wrong secret is refused (4401), and the loader forgets that pairing', took !== null && left === 0 && refused,
@@ -278,10 +313,24 @@ async function pressMenu(page: Page, transport: string) {
   page.close();
 }
 
-// 5. The TV's own copy (the Home network choice), over the WebSocket.
+// 4b. The code is one-time (after 2 to 4, which count the TV's requests: this page's QUIC
+//     connection is closed two seconds after its refusal): a second phone with the same code (a photo of the QR code) is told so.
 {
   const mark = tvLog().length;
-  const local = { v: 2, a: '127.0.0.1', w: webPort, s: b64url(code) };
+  const page = new Page(`${loaderOrigin}/#${fragment(pairing)}`);
+  const told = await page.until("/already used/.test((document.getElementById('boot') || {}).textContent || '')", 10000);
+  const refused = await logged(mark, 'secure session with a used code');
+  check('a second phone with the used code is told it was already used (4410)', told !== null && refused,
+    `${await page.run(bootText)}; TV: ${since(mark).join(' | ')}`);
+  page.close();
+}
+
+// 5. The TV's own copy (the Home network choice), over the WebSocket.
+{
+  const scanned = await codeOnScreen();
+  check('the Phone Remote screen shows a new code after the pairing', !!scanned && scanned !== b64url(code));
+  const mark = tvLog().length;
+  const local = { v: 2, a: '127.0.0.1', w: webPort, s: scanned ?? '' };
   const page = new Page(`http://127.0.0.1:${webPort}/#${fragment(local)}`);
   const took = await page.until(`${isOpen} && document.documentElement.dataset.transport === 'local'`);
   check('the TV\'s own copy enrols over its WebSocket and runs the same panel',

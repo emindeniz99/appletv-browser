@@ -10,7 +10,10 @@
 //
 
 import BrowserRemote
+import CoreImage
 import Foundation
+import Vision
+import XCTest
 
 final class PhoneClient {
     private let task: URLSessionWebSocketTask
@@ -95,4 +98,39 @@ final class PhoneClient {
         else { return nil }
         return (try? JSONSerialization.jsonObject(with: Data(plain))) as? [String: Any]
     }
+}
+
+/// The code's secret in the QR code on screen, read from a screenshot as a phone's camera would.
+enum ScreenCode {
+    static func read() -> RemotePairing? {
+        guard let image = CIImage(image: XCUIScreen.main.screenshot().image) else { return nil }
+        let detector = CIDetector(
+            ofType: CIDetectorTypeQRCode, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh])
+        var messages = (detector?.features(in: image) ?? []).compactMap { ($0 as? CIQRCodeFeature)?.messageString }
+        if messages.isEmpty {
+            let request = VNDetectBarcodesRequest()
+            request.symbologies = [.qr]
+            try? VNImageRequestHandler(ciImage: image).perform([request])
+            messages = (request.results ?? []).compactMap(\.payloadStringValue)
+        }
+        for message in messages {
+            guard let fragment = message.split(separator: "#", maxSplits: 1).last else { continue }
+            for field in fragment.split(separator: "&") where field.hasPrefix("s=") {
+                if let secret = Base64URL.decode(String(field.dropFirst(2))) { return RemotePairing(secret: secret) }
+            }
+        }
+        return nil
+    }
+
+    /// The first code on screen other than `old`, within 10 s.
+    static func next(after old: RemotePairing) async throws -> RemotePairing {
+        for _ in 0..<20 {
+            if let code = read(), code != old { return code }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        throw Unchanged()
+    }
+
+    /// The screen kept showing the old code.
+    struct Unchanged: Error {}
 }

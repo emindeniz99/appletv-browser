@@ -28,7 +28,7 @@ So the app splits its data by whether losing it is acceptable (owner,
 | Which block lists are on, each fetched list's ETag, version and last fetch, each group's compile time | `UserDefaults` key `blocking.lists`, 8 KB share |
 | A copy of the persistent cookies | the Keychain, at most 256 KB; deleted at the first launch after a reinstall |
 | The phone remote's paired phones, 8 at most: the name each sent, when it was paired and last seen, the transport it last used | `UserDefaults` key `remote.pairedPhones`, 2 KB share |
-| The phone remote's code secret, each paired phone's credential, and the TV's certificate | the Keychain, this device only ([`remote.md`](remote.md#pairing)) |
+| Each paired phone's credential for the phone remote, and the TV's certificate | the Keychain, this device only ([`remote.md`](remote.md#pairing)); the one-time code's secret is kept in memory only |
 
 | Fine to lose | Where |
 | --- | --- |

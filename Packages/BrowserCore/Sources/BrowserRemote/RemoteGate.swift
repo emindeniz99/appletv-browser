@@ -84,6 +84,8 @@ public struct RemoteGate: Sendable {
         /// A token the TV does not know: open the WebSocket and close it with 4401 at once, and
         /// count a failed pairing.
         case forgotten(key: String)
+        /// A code a phone already enrolled with: the same, with 4410.
+        case used(key: String)
         /// `authFailure` marks a missing or wrong token, which counts against the sender's limit.
         case refuse(status: Int, authFailure: Bool)
     }
@@ -118,6 +120,7 @@ public struct RemoteGate: Sendable {
         guard tokens.count == 1 else { return .refuse(status: 401, authFailure: true) }
         guard let holder = keys.holder(of: String(tokens[0].dropFirst(RemotePairing.tokenProtocolPrefix.count)))
         else { return .forgotten(key: key) }
+        if holder == .usedCode { return .used(key: key) }
         return .upgrade(key: key, holder: holder)
     }
 
