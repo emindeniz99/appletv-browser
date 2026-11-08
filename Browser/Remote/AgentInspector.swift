@@ -80,6 +80,10 @@ enum AgentInspector {
         var snapshot = AgentSnapshot(
             screens: controllers.map { AgentSnapshot.shortTypeName(String(describing: type(of: $0))) },
             page: page(of: browser), elements: walker.elements)
+        if let alert = top as? UIAlertController {
+            snapshot.markAlertDestructive(
+                titles: Set(alert.actions.filter { $0.style == .destructive }.compactMap(\.title)))
+        }
         if let focusSystem = UIFocusSystem.focusSystem(for: window), let item = focusSystem.focusedItem {
             if let index = walker.objects.firstIndex(where: { $0 === (item as AnyObject) }) {
                 snapshot.elements[index].isFocused = true

@@ -112,6 +112,22 @@ public struct AgentSnapshot: Sendable, Equatable {
         }
     }
 
+    /// The identifier an alert's destructive button gets (`markAlertDestructive`).
+    public static let alertDestructive = "alert" + destructiveSuffix
+
+    /// An alert's buttons are UIKit's: the identifier a SwiftUI alert's button sets never reaches
+    /// them ("Delete Kids?" listed its Delete without `x`), but the alert keeps each action's
+    /// style. The app passes the titles of the alert's destructive actions; the buttons with
+    /// those labels and no identifier of their own become `alertDestructive`.
+    public mutating func markAlertDestructive(titles: Set<String>) {
+        for index in elements.indices {
+            guard elements[index].identifier == nil, elements[index].traits.contains(.button),
+                let label = elements[index].label, titles.contains(label)
+            else { continue }
+            elements[index].identifier = Self.alertDestructive
+        }
+    }
+
     public enum Trait: String, Sendable, CaseIterable, Comparable {
         case button, link, toggle
         case textField = "field"
