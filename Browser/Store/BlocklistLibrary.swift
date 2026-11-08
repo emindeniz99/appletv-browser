@@ -13,7 +13,8 @@
 //  starts over. A refresh fetches the lists past their interval, converts on the TV
 //  (SafariListConverter, AdGuard's converter) every group with new text or a new set of lists,
 //  and compiles the result under a new name; the old compiled list stays attached until the new
-//  one is ready, and any failure keeps the last good one.
+//  one is ready (after a relaunch too: ContentBlocker attaches the last run's list from the store
+//  first), and any failure keeps the last good one.
 //
 //  Small state (choices, validators, compile times) goes to UserDefaults within
 //  `DefaultsBudget.blocklistState`; the catalogs, raw lists and converted JSON go to
@@ -401,18 +402,11 @@ final class BlocklistLibrary {
             let start = clock.now
             let footprintBefore = ContentBlocker.memoryFootprint()
             // The converter runs on its own thread; the footprint is sampled here meanwhile.
-            let sampler = Task {
-                var peak = footprintBefore
-                while !Task.isCancelled {
-                    peak = max(peak, ContentBlocker.memoryFootprint())
-                    try? await Task.sleep(for: .milliseconds(100))
-                }
-                return peak
-            }
+            let sampler = ContentBlocker.sample(from: footprintBefore)
             defer { sampler.cancel() }
             let result = try await converter.convert(text)
             sampler.cancel()
-            let peak = max(await sampler.value, ContentBlocker.memoryFootprint())
+            let peak = max(await sampler.value.peak, ContentBlocker.memoryFootprint())
             Diagnostics.log(
                 .memory,
                 "Converted block list group \(group.name) (\(text.utf8.count / 1024) KB of filters, \(result.rules) rules, "
