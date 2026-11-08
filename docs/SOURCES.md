@@ -13,7 +13,7 @@ own understanding.
 | Repository | License | How we use it |
 | --- | --- | --- |
 | [jleybourne/Webby](https://github.com/jleybourne/Webby) | MIT | **Base.** We merge its updates after review. Its copyright notice stays in `LICENSE`. |
-| [alan-maldonado/appletv-nebula-browser](https://github.com/alan-maldonado/appletv-nebula-browser) | none | Ideas and behaviour only: WKWebView engine, video player, favorites grid, themes. |
+| [alan-maldonado/appletv-nebula-browser](https://github.com/alan-maldonado/appletv-nebula-browser) | none | Ideas and behaviour only: WKWebView engine, video player, favorites grid, themes, and settings (Set Current Page as Home Page, a cache clear, the "about this setting" line, Text Size from 50%). |
 | [jvanakker/tvOSBrowser](https://github.com/jvanakker/tvOSBrowser) | none | The WKWebView line Nebula grew from. |
 | [jacknjill1689/appletv-nebula-browser](https://github.com/jacknjill1689/appletv-nebula-browser) | none | A public Nebula fork with video playback changes. We don't install its prebuilt builds. |
 | [stormychel/AeroTV](https://github.com/stormychel/AeroTV) | none | A Swift port of tvOSBrowser; its remote-input handling avoids swizzling. |
