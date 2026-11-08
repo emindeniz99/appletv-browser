@@ -7,6 +7,18 @@ entry with the commit that fixed it. Planned features live in
 
 ## Open
 
+### Settings > Profiles: a profile's row closes Settings (2026-11-08)
+
+Found by the phone remote's e2e on `feat/profiles-phone` in the tvOS 27.2
+simulator: Select on a profile's row (or Add Profile) in Settings >
+Profiles closed Settings and showed the start page, instead of opening
+Edit Profile; a real Select (`axe key 40`) did the same as an agent press,
+with and without a phone connected. The launch had the phone remote's test
+secret, so the accessibility runtime was running. The picker's long press
+opens Edit Profile normally, so the e2e goes that way. Not yet checked
+without the remote, or on the TV; `ProfileTests` reach Edit Profile through
+Settings and would show it.
+
 ### A scriptlet exception written with another alias turns nothing off (2026-11-08)
 
 Found by the rule comparison ([`testing.md`](testing.md#comparing-the-conversion-with-ubos-and-adguards-reading)),
@@ -297,6 +309,20 @@ page; if it is the memory limit, the page needs blocking of whatever grows
 (its chart and ads were not separated here), not a change to the reload.
 
 ## Fixed
+
+### A paired phone could open a locked profile without its PIN (2026-11-08)
+
+Found while building the phone's profiles (step 6): after Lock After, the
+picker covers a profile's pages until its PIN, but a paired phone still
+got that profile's tabs, page and favorites in its state, and its Back
+(`PhoneScreen.back`, which closes the screen on top) or Home (which
+dismisses what is presented first) closed the picker and left the pages
+open without the PIN. Fixed on `feat/profiles-phone` (6c87bc5): while
+`ProfileLockState.isLocked`, `RemoteState.make(locked:)` drops the pages,
+tabs, favorites, prompt, Now Playing and This Site (tested in
+`ProfilesRemoteStateTests`), and `PhoneRemote` answers `locked` to every
+command but a switch, a PIN key, a listed control and Select. The e2e
+locks a profile in the simulator and checks both.
 
 ### A fresh install crashed at its first launch, and hid it (2026-11-08)
 

@@ -45,6 +45,15 @@ explicit App ID and has no lock.
   back after Lock After (30 minutes by default) or, with Ask at Launch on,
   after the TV slept, which the app tells by the wall clock running on while
   the system's uptime stood still (`ProfileLock`); not yet seen on the TV.
+- **The phone** (step 6): the state carries the active profile, the
+  profiles (id, name, symbol, colour; Guest last, never whether one has a
+  PIN) and, while the TV shows its pad, `pin` with the digit count; the
+  panel shows the picture in its status pill, a Profiles sheet and a PIN
+  sheet; `profile` switches and `pin` types one key (remote.md, Profiles).
+  A switch to a profile with a PIN from the phone puts the TV's own pad
+  over the screen. Added beyond the design: a locked profile sends the
+  phone none of its pages, and the phone's Back and Home cannot close the
+  locked picker, which would have opened the pages without the PIN.
 - **Long press** on a card offers Edit Profile; Delete is inside it, and in
   Settings > Profiles, since XCUITest cannot long-press a card.
 
