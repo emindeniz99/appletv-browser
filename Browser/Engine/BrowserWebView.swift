@@ -100,6 +100,8 @@ final class BrowserWebView: UIView {
     private var registeredHandlers: Set<String> = []
     /// The handlers added in named worlds, to remove when the view goes.
     private var namedHandlers: [(world: String, name: String)] = []
+    /// The tab's number for extensions (`ExtensionHost.tabID`), to close its ports when it goes.
+    private var extensionTab = 0
 
     /// Key paths of `WKWebView` whose changes the tab shows.
     private static let observedKeyPaths = ["title", "URL", "loading", "estimatedProgress", "canGoBack", "canGoForward"]
@@ -231,9 +233,11 @@ final class BrowserWebView: UIView {
             self, selector: #selector(applyContentBlocker), name: .contentBlockerDidChange, object: nil)
         NotificationCenter.default.addObserver(
             self, selector: #selector(applyContentBlocker), name: .addOnsDidChange, object: nil)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(applyContentBlocker), name: .extensionRulesDidChange, object: nil)
         coordinator.owner = self
         // A tab number for extensions' `tabs.query`, given now so every tab is listed.
-        _ = ExtensionHost.tabID(for: self)
+        extensionTab = ExtensionHost.tabID(for: self)
         UserscriptHost.register(self)
         engine.navigationDelegate = coordinator
         engine.uiDelegate = coordinator
@@ -273,6 +277,7 @@ final class BrowserWebView: UIView {
             }
         }
         engine.stopLoading()
+        ExtensionHost.tabClosed(extensionTab)
     }
 
     // MARK: State
@@ -535,8 +540,9 @@ final class BrowserWebView: UIView {
     }
 
     /// Attaches the compiled block lists and the page's advanced rules, or removes them, to match
-    /// the setting and the page's site. Applies to loads from now on. New lists go on before old
-    /// ones come off, so a refreshed list never leaves a gap.
+    /// the setting and the page's site, and the extensions' network rules (`ExtensionRules`),
+    /// which follow the extensions' own switches instead. Applies to loads from now on. New lists
+    /// go on before old ones come off, so a refreshed list never leaves a gap.
     @objc private func applyContentBlocker() {
         attachRuleLists()
         applyPageScripts(log: false)
@@ -545,7 +551,9 @@ final class BrowserWebView: UIView {
     private func attachRuleLists() {
         guard let ruleLists else { return }
         let wanted =
-            ContentBlocker.isBlockingOff(for: blockingPage, isPrivate: isPrivate) ? [] : ContentBlocker.activeRuleLists
+            (ContentBlocker.isBlockingOff(for: blockingPage, isPrivate: isPrivate)
+                ? [] : ContentBlocker.activeRuleLists)
+            + ExtensionRules.ruleLists(isPrivate: isPrivate)
         for list in wanted where !attachedRuleLists.contains(where: { $0 === list }) { ruleLists.add(list) }
         for list in attachedRuleLists where !wanted.contains(where: { $0 === list }) { ruleLists.remove(list) }
         attachedRuleLists = wanted

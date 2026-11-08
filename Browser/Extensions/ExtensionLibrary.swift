@@ -21,6 +21,8 @@ struct PreparedExtension {
     let manifest: ExtensionManifest
     /// The namespaces its code calls that the host does not provide.
     let missingNamespaces: [String]
+    /// Its enabled static network rules: how many, and how many WebKit cannot express.
+    let networkRules: (total: Int, skipped: Int)
     let replaces: InstalledExtension?
     var sha256: String { RuleListIdentifier.sha256(data) }
     var unpackedBytes: Int { archive.files.values.reduce(0) { $0 + $1.count } }
@@ -68,6 +70,7 @@ final class ExtensionLibrary {
     private func save() {
         defaults.set(try? JSONEncoder().encode(extensions), forKey: Self.key)
         NotificationCenter.default.post(name: .addOnsDidChange, object: nil)
+        ExtensionRules.refreshSoon()
     }
 
     /// The add-ons' share holds userscripts and extensions together.
@@ -218,6 +221,7 @@ final class ExtensionLibrary {
         broken.remove(id)
         if let url = file(for: id) { try? FileManager.default.removeItem(at: url) }
         BrowserStore.shared.removeScriptValues(owner: Self.owner(id))
+        BrowserStore.shared.removeScriptValues(owner: ExtensionRules.owner(id))
         save()
     }
 
@@ -261,9 +265,14 @@ enum ExtensionInstaller {
         let code = archive.files.filter { $0.key.hasSuffix(".js") }.values.map { String(decoding: $0, as: UTF8.self) }
             .joined(separator: "\n")
         let id = ExtensionID.make(from: url.absoluteString)
+        let rules = manifest.rulesets.filter(\.enabled).flatMap { ruleset in
+            archive.files[ruleset.path].flatMap(DeclarativeNetRequest.rules(in:)) ?? []
+        }
+        let conversion = DeclarativeNetRequest.convert(rules)
         return PreparedExtension(
             sourceURL: url, data: data, archive: archive, manifest: manifest,
             missingNamespaces: ExtensionManifest.missingNamespaces(in: code),
+            networkRules: (rules.count, conversion.skipped.count),
             replaces: ExtensionLibrary.shared.record(id))
     }
 }

@@ -447,6 +447,19 @@
         }
       }
     },
+    "%lld rules" : {
+
+    },
+    "%lld rules, %lld not supported here" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld rules, %2$lld not supported here"
+          }
+        }
+      }
+    },
     "%lld scripts, %lld style sheets, %@%@" : {
       "localizations" : {
         "en" : {
@@ -492,6 +505,9 @@
           }
         }
       }
+    },
+    ", in Settings > Extensions" : {
+
     },
     "@require" : {
       "localizations" : {
@@ -2340,7 +2356,11 @@
         }
       }
     },
+    "For extensions that are mostly content scripts. The browser provides storage, messages and ports, translations, network rules and a little of tabs; an extension's popup and options page open here, as there is no toolbar." : {
+
+    },
     "For extensions that are mostly content scripts. The browser provides storage, messages, translations and a little of tabs; it shows no toolbar button or options page." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -3118,6 +3138,9 @@
         }
       }
     },
+    "Menu closes" : {
+
+    },
     "Minimum Font Size" : {
       "localizations" : {
         "tr" : {
@@ -3129,6 +3152,7 @@
       }
     },
     "Missing parts stop with an error that names them; what works may still depend on them. A background page runs hidden while it is needed and stops after five minutes without use." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -3137,6 +3161,9 @@
           }
         }
       }
+    },
+    "Missing parts stop with an error that names them; what works may still depend on them. A background page runs hidden while it is needed and stops after five minutes without use. Network rules apply in every tab the extension runs in, whatever Block Ads & Trackers says." : {
+
     },
     "Mobile" : {
       "comment" : "Kind of website requested, as in “Requesting Mobile sites”",
@@ -3230,6 +3257,9 @@
           }
         }
       }
+    },
+    "Network Rules" : {
+
     },
     "New Private Tab" : {
       "localizations" : {
@@ -3684,6 +3714,9 @@
         }
       }
     },
+    "Options" : {
+
+    },
     "Origin Only" : {
       "comment" : "Referrer choice",
       "localizations" : {
@@ -3745,6 +3778,9 @@
           }
         }
       }
+    },
+    "Pages" : {
+
     },
     "Pages in this tab leave no history, cookies or saved tabs." : {
       "localizations" : {
@@ -3988,6 +4024,9 @@
           }
         }
       }
+    },
+    "Popup" : {
+
     },
     "Press Play/Pause on any page and choose Favorite to save it here." : {
       "localizations" : {
