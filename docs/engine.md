@@ -1937,11 +1937,14 @@ document. `PageMediaCenter` turns that into:
 
 Every update checks the script's reports against WebKit's own state
 (`requestMediaPlaybackStateWithCompletionHandler:`, an optional bridge
-part): when WebKit says nothing plays (no media, paused or suspended),
+part): when WebKit says the page has no media or its media is suspended,
 every element counts as paused, so a report the page left saying
 "playing" (an element suspended without a `pause` event, a frame that went
 without `unload`) cannot keep the TV awake or the audio session active
-(`PageMediaSession.confirmed`).
+(`PageMediaSession.confirmed`). WebKit's "paused" does not count: for the
+film site's source B it answered "paused" for 12 s while the video played
+(simulator, 2026-11-08), and the TV could have slept through the film. A
+real pause reaches the reports as a `pause` event.
 
 **Suspended, not paused.** A tab that goes to the background, and the page
 under the menu, a panel or the search screen, have their media suspended

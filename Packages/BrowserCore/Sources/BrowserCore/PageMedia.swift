@@ -143,12 +143,18 @@ public enum MediaPlaybackState: Int, Equatable, Sendable {
 extension PageMediaSession {
     /// The session as WebKit confirms it. The script's reports come from the page, which can
     /// leave one saying "playing" (a report lost with its frame, an element WebKit suspended
-    /// without a `pause` event); when WebKit says nothing plays (no media, paused or
-    /// suspended), every element counts as paused, so the screen may sleep and Now Playing
-    /// shows a clock stopped where it was at `now`. Nil (a WebKit that cannot tell) and `playing`
-    /// keep the reports.
+    /// without a `pause` event); when WebKit says the page has no media or its media is
+    /// suspended, every element counts as paused, so the screen may sleep and Now Playing
+    /// shows a clock stopped where it was at `now`.
+    ///
+    /// WebKit's `paused` is not trusted: for an HLS video that started loading on Play (source B
+    /// on the film site, simulator, 2026-11-08) it answered "paused" from the first frames on,
+    /// for every request over the next 12 s, while the video played and its time advanced; the
+    /// session then said "stopped" for the whole film and the TV could sleep under it. A real
+    /// pause sends the page a `pause` event, which the reports carry. Nil (a WebKit that cannot
+    /// tell), `playing` and `paused` keep the reports.
     public func confirmed(by state: MediaPlaybackState?, at now: Date) -> PageMediaSession {
-        guard let state, state != .playing else { return self }
+        guard let state, state == .suspended || state == MediaPlaybackState.none else { return self }
         var confirmed = self
         for (key, item) in items where item.report.isPlaying {
             var paused = item
