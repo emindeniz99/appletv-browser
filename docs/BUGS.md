@@ -63,6 +63,18 @@ a page process end, while its video or audio plays, and read the crash
 reports afterwards; if it repeats, pause the page's media before the web
 view goes.
 
+Tried on 2026-11-08 (simulator `WebBrowser-Testbed-BG`, branch
+`fix/open-bugs`, Debug with Address Sanitizer), with `/audio?autoplay=1`
+playing each time: Close Tab from the menu four times (the menu suspends
+the page's media first, since `7abc25a`, after this crash), a tab closed
+from the phone remote's tab list four times with nothing in between (the
+log shows the audio playing until the close), and the page's web content
+process killed (`kill -9`) three times. No crash, no crash report, no
+sanitizer report; the app played the next tab or the reloaded page each
+time. Address Sanitizer instruments the app, not WebKit, whose own
+assertion this was, and the simulator's WebKit is a release build, so a
+miss here says little. Still open; nothing changed for it.
+
 ### kur.doviz.com's page process ends every minute or two (2026-11-07)
 
 The diagnostics log shows `Web content process ended on
