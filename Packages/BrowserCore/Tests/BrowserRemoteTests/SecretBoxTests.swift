@@ -108,8 +108,8 @@ func hex(_ text: String) -> [UInt8] {
         #expect(pairing.key == hex(vectors.key))
         #expect(pairing.token == vectors.token)
         #expect(
-            pairing.pairingURL(host: "192.0.2.208", port: 47_801)
-                == "http://192.0.2.208:47801/#s=\(vectors.fragment)")
+            pairing.pairingURL(host: "192.168.1.20", port: 47_801)
+                == "http://192.168.1.20:47801/#s=\(vectors.fragment)")
     }
 
     @Test("The secret round-trips through the fragment's base64url")

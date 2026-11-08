@@ -790,10 +790,17 @@ Owner, 2026-11-08: the repository goes public within weeks. Before that:
   history, so GitHub keeps no copy of the old commits. Nothing is lost:
   there are no issues or pull requests (2026-11-08); the repository
   settings are set again.
-- **The publishing checks** of a playground graduation: gitleaks and
+- **The publishing checks:** gitleaks and
   trufflehog over the whole history, a `/security-review`, a sweep for the
   owner's folder paths and device names, and least-privilege Actions if CI
   is added.
+- **Testing flags in Release builds.** The `-WB…` launch flags, agent
+  access and `-WBInspectable` included, are compiled into Release so the
+  owner's TV can be tested
+  ([`testing.md`](testing.md#launch-flags-in-release-builds)). Only a
+  launch argument from a Mac with the TV paired as a device sets them.
+  They stay for the owner's own builds; a build handed to anyone else
+  (TestFlight, the App Store, a shared build) compiles them out first.
 
 ## Later
 

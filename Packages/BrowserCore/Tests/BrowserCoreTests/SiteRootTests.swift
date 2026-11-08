@@ -13,8 +13,8 @@ import Testing
             SiteRoot.url(of: URL(string: "https://news.example.com/world/2026/story?id=4#c")!)
                 == URL(string: "https://news.example.com/"))
         #expect(
-            SiteRoot.url(of: URL(string: "http://192.0.2.146:8600/find")!)
-                == URL(string: "http://192.0.2.146:8600/"))
+            SiteRoot.url(of: URL(string: "http://192.168.1.10:8600/find")!)
+                == URL(string: "http://192.168.1.10:8600/"))
     }
 
     @Test("The front page itself has nothing to go to")

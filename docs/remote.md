@@ -335,6 +335,27 @@ Out of scope: an attacker who already has the secret (it is the
 credential), and someone who can photograph the QR code while it is on
 screen.
 
+Accepted for a home LAN, with what limits them:
+
+- **An active attacker on the LAN.** The panel's files come over plain
+  HTTP, and only what travels inside the WebSocket is encrypted. Someone
+  who can put themselves between the phone and the TV when the phone opens
+  the panel (ARP spoofing, a rogue access point with the home network's
+  name) can serve a modified panel. That page runs in the TV's origin, so
+  it can read the `#s=` secret from the address or from `localStorage`,
+  send it away, and then drive the browser like a paired phone. What
+  limits it: the server runs only while Phone Remote is on and the app is
+  in front, and the port is closed otherwise; pairing happens on demand,
+  when the user opens the code; Forget Paired Phones makes a new secret
+  and closes every socket, which ends access learned this way.
+- **The TV's address moving to another device.** The panel keeps the
+  secret in `localStorage` for its origin, `http://<tv-ip>:47801` (or the
+  port it was served on). If the router later gives that address to
+  another device that serves a page on the same port, a phone that opens
+  the bookmarked or remembered panel address runs that device's page in
+  the same origin, and the page can read the stored secret. Forget Paired
+  Phones on the TV recovers: the old secret then opens nothing.
+
 ## Local network access
 
 `Info.plist` carries `NSLocalNetworkUsageDescription` (English and

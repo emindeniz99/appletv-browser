@@ -10,7 +10,7 @@
 //  style sheet when a strict style-src refuses GM_addStyle, `window.onurlchange`, resources as
 //  blob: URLs, the batch value calls and clean references taken before the page's scripts run.
 //  Rewritten for this runtime, which gets everything in its source at injection instead of
-//  asking the app at run time.
+//  asking the app at run time. BrownBear's copyright and licence text: THIRD_PARTY_NOTICES.md.
 //
 //  Where it runs (docs/engine.md, Userscripts), from `@inject-into`:
 //

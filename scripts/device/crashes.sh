@@ -11,7 +11,8 @@
 #   file.ips ...     prints local files, without the TV
 # Environment: WB_ATV_UDID (required for the TV), WB_CRASH_DIR (default
 # ~/Library/Caches/appletv-browser/crashes, shared by every checkout on this Mac),
-# WB_DERIVED_DATA (also searched for a matching dSYM).
+# WB_DERIVED_DATA (also searched for a matching dSYM), WB_WORK_ROOT (default build/ in the repo:
+# its DerivedData and each folder in it are searched too; docs/testing.md).
 # Reading the TV holds it: run under devlock ("appletv"), as docs/testing.md says.
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -21,7 +22,9 @@ builds="$store/builds.txt"
 reader="$root/scripts/device/crash_report.py"
 
 derived_args() {
-    for dir in "${WB_DERIVED_DATA:-}" "$root/build/DerivedData" /Volumes/<disk>/xcode/DerivedData/*; do
+    work=${WB_WORK_ROOT:-$root/build}
+    for dir in "${WB_DERIVED_DATA:-}" "$root/build/DerivedData" "${WB_WORK_ROOT:+$WB_WORK_ROOT/DerivedData}" \
+        "$work"/DerivedData/*; do
         [ -n "$dir" ] && [ -d "$dir/Build/Products" ] && printf '%s\n' "--derived" "$dir"
     done
 }

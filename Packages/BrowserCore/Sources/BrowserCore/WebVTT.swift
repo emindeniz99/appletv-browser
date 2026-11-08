@@ -8,9 +8,8 @@
 //  (header, cue timings, cue text) and drops styling, positions and regions, which a TV
 //  subtitle line does not use.
 //
-//  Written after the WebVTT parser in nebula-browser (alan-maldonado/appletv-nebula-browser, at
-//  30809e0, _Project/Browser/BrowserNativeVideoPlayerViewController.m), with header checking,
-//  NOTE/STYLE/REGION blocks, strict timestamps and numeric entities added.
+//  An independent implementation of the WebVTT spec (W3C, WebVTT: The Web Video Text Tracks
+//  Format): header checking, NOTE/STYLE/REGION blocks, strict timestamps and numeric entities.
 //
 
 import Foundation

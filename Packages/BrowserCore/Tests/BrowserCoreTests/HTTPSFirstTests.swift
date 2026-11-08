@@ -29,7 +29,7 @@ import Testing
     @Test("Local hosts keep http, even under HTTPS-Only")
     func localHosts() {
         for address in [
-            "http://localhost:8000/", "http://192.0.2.10:8000/", "http://printer.local/", "http://router/",
+            "http://localhost:8000/", "http://192.168.1.10:8000/", "http://printer.local/", "http://router/",
             "http://[fe80::1]/", "http://app.localhost/",
         ] {
             #expect(policy(address, httpsOnly: true) == .keepAsRequested, "\(address)")

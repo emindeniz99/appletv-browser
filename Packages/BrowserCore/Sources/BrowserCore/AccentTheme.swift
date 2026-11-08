@@ -2,11 +2,11 @@
 //  AccentTheme.swift
 //  BrowserCore
 //
-//  The accent colours the user can pick in Settings. The colours are Nebula's accent themes
-//  from nebula-browser (alan-maldonado/appletv-nebula-browser, at 30809e0):
-//  _Project/Browser/BrowserPreferencesStore.m, BrowserThemeColorAtIndex(). We keep six of its
-//  ten and leave out Classic (white, which disappears on a focused white button) and the
-//  colours closest to the ones kept.
+//  The accent colours the user can pick in Settings. The colour values are those of Nebula's
+//  accent themes (alan-maldonado/appletv-nebula-browser at 0185dba, seen in Settings and in
+//  _Project/Browser/BrowserPreferencesStore.m); no code of it is used. We keep six of its ten
+//  and leave out Classic (white, which disappears on a focused white button) and the colours
+//  closest to the ones kept.
 //
 
 import Foundation

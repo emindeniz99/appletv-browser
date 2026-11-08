@@ -147,10 +147,15 @@ import SwiftData
 
     /// The newest `limit` visits, from `offset`.
     public func recentHistory(limit: Int, offset: Int = 0) -> [HistoryEntry] {
+        entries(Self.recentHistoryDescriptor(limit: limit, offset: offset))
+    }
+
+    /// The query behind `recentHistory`; tests read it to check the store sorts and limits.
+    static func recentHistoryDescriptor(limit: Int, offset: Int = 0) -> FetchDescriptor<VisitRecord> {
         var descriptor = FetchDescriptor<VisitRecord>(sortBy: [SortDescriptor(\.lastVisited, order: .reverse)])
         descriptor.fetchLimit = limit
         descriptor.fetchOffset = offset
-        return entries(descriptor)
+        return descriptor
     }
 
     /// The newest `limit` visits whose title or address contains `query`, ignoring case and
@@ -158,24 +163,27 @@ import SwiftData
     public func historyMatches(_ query: String, limit: Int) -> [HistoryEntry] {
         let query = query.trimmingCharacters(in: .whitespaces)
         guard !query.isEmpty else { return recentHistory(limit: limit) }
+        return entries(Self.historyMatchesDescriptor(query, limit: limit))
+    }
+
+    /// The query behind `historyMatches` for a non-empty `query`; tests read it to check the store
+    /// filters, sorts and limits.
+    static func historyMatchesDescriptor(_ query: String, limit: Int) -> FetchDescriptor<VisitRecord> {
         var descriptor = FetchDescriptor<VisitRecord>(
             predicate: #Predicate {
                 $0.title.localizedStandardContains(query) || $0.address.localizedStandardContains(query)
             },
             sortBy: [SortDescriptor(\.lastVisited, order: .reverse)])
         descriptor.fetchLimit = limit
-        return entries(descriptor)
+        return descriptor
     }
 
     /// The most visited pages, one per host, for "Frequently Visited". Reads the most visited
     /// records in pages of 200 and stops after `scanLimit`, so a history of tens of thousands of
     /// pages on a few hosts costs a bounded read.
     public func topSites(limit: Int, scanLimit: Int = 2_000) -> [HistoryEntry] {
-        var descriptor = FetchDescriptor<VisitRecord>(sortBy: [
-            SortDescriptor(\.visitCount, order: .reverse), SortDescriptor(\.lastVisited, order: .reverse),
-        ])
-        let page = 200
-        descriptor.fetchLimit = page
+        var descriptor = Self.topSitesDescriptor()
+        let page = Self.topSitesPage
         var seenHosts = Set<String>()
         var sites: [HistoryEntry] = []
         var offset = 0
@@ -189,6 +197,18 @@ import SwiftData
             offset += page
         }
         return sites
+    }
+
+    static let topSitesPage = 200
+
+    /// One page of the query behind `topSites` (the caller moves `fetchOffset`); tests read it to
+    /// check the store sorts and reads a bounded page at a time.
+    static func topSitesDescriptor() -> FetchDescriptor<VisitRecord> {
+        var descriptor = FetchDescriptor<VisitRecord>(sortBy: [
+            SortDescriptor(\.visitCount, order: .reverse), SortDescriptor(\.lastVisited, order: .reverse),
+        ])
+        descriptor.fetchLimit = topSitesPage
+        return descriptor
     }
 
     private func visit(key: String) -> VisitRecord? {
