@@ -14,7 +14,7 @@ import Testing
         var keys = RemoteKeys(code: code)
         #expect(keys.holder(of: code.token) == .code)
         let enrolled = keys.enrol()
-        let (id, credential) = try #require(enrolled)
+        let (id, credential, _) = try #require(enrolled)
         #expect(keys.holder(of: credential.token) == .phone(id))
         #expect(keys.pairing(for: .phone(id)) == credential)
         #expect(keys.holder(of: RemotePairing.generate().token) == nil)
@@ -26,7 +26,7 @@ import Testing
         var keys = RemoteKeys(code: code)
         var credentials: Set<[UInt8]> = []
         for _ in 0..<RemoteKeys.maxPhones {
-            guard let (_, credential) = keys.enrol() else { break }
+            guard let (_, credential, _) = keys.enrol() else { break }
             credentials.insert(credential.secret)
         }
         #expect(keys.phones.count == RemoteKeys.maxPhones && credentials.count == RemoteKeys.maxPhones)
@@ -39,14 +39,37 @@ import Testing
         var keys = RemoteKeys(code: code)
         let one = keys.enrol()
         let two = keys.enrol()
-        let (first, firstCredential) = try #require(one)
-        let (second, secondCredential) = try #require(two)
+        let (first, firstCredential, _) = try #require(one)
+        let (second, secondCredential, _) = try #require(two)
         keys.remove(first)
         #expect(keys.holder(of: firstCredential.token) == nil)
         #expect(keys.holder(of: secondCredential.token) == .phone(second))
+        let shown = keys.code
         keys.replaceCode(with: RemotePairing.generate())
-        #expect(keys.holder(of: code.token) == nil, "the old code no longer enrols")
+        #expect(keys.holder(of: shown.token) == nil, "a replaced code no longer enrols, and was never used")
         #expect(keys.holder(of: secondCredential.token) == .phone(second))
+    }
+
+    @Test("Each enrolment uses up the code: a new one replaces it, and the old one is known as used")
+    func oneTime() throws {
+        var keys = RemoteKeys(code: code)
+        let first = keys.enrol()
+        let (_, _, next) = try #require(first)
+        #expect(keys.code == next && next != code)
+        #expect(keys.holder(of: code.token) == .usedCode)
+        #expect(keys.holder(of: next.token) == .code)
+        #expect(keys.pairing(for: .usedCode) == nil)
+        // Only the last few are remembered; an older one is just unknown.
+        for _ in 0..<RemoteKeys.maxUsedCodes {
+            // Removed again at once, so the phone limit does not stop the enrolments.
+            if let (id, _, _) = keys.enrol() { keys.remove(id) }
+        }
+        #expect(keys.usedCodes.count == RemoteKeys.maxUsedCodes)
+        #expect(keys.holder(of: code.token) == nil)
+        // A refused enrolment (every place taken) keeps the code.
+        var full = RemoteKeys(
+            code: code, phones: Dictionary(uniqueKeysWithValues: (0..<8).map { ("\($0)", RemotePairing.generate()) }))
+        #expect(full.enrol() == nil && full.code == code)
     }
 
     @Test("A phone's name is cleaned: no control characters, single spaces, at most 40 characters")

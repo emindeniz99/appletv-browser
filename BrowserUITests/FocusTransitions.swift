@@ -487,8 +487,9 @@ nonisolated final class FocusTransitions: XCTestCase {
 
     /// Settings > Phone Remote lists the paired phones, and removing one leaves the other (owner,
     /// 2026-11-08: "I don't want to forget all of them at once"). Two real phones pair over the
-    /// WebSocket with the code's secret; after Remove, the TV refuses the removed phone's
-    /// credential and still accepts the other one's.
+    /// WebSocket, each with the code it reads off the Phone Remote screen: the code is one-time,
+    /// so the second needs the new code the screen shows. After Remove, the TV refuses the removed
+    /// phone's credential and still accepts the other one's.
     @MainActor
     func testRemoveOnePairedPhone() async throws {
         let code = RemotePairing.generate()
@@ -499,14 +500,31 @@ nonisolated final class FocusTransitions: XCTestCase {
                 "-WBPhoneRemoteSecret", Base64URL.encode(testPhone.secret), "-WBPhoneRemoteCode",
                 Base64URL.encode(code.secret),
             ])
+        // Each phone scans the code on the Phone Remote screen. The code is one-time: once the first
+        // phone pairs, the screen shows a new one, and the old one is refused.
+        openMenu(app)
+        choose(app, "menu.phoneRemote")
+        var shown: RemotePairing?
+        for _ in 0..<20 where shown == nil {
+            shown = ScreenCode.read()
+            if shown == nil { try await Task.sleep(for: .milliseconds(500)) }
+        }
+        XCTAssertEqual(shown, code, "the screen shows the launch's code")
+        let scanned = try XCTUnwrap(shown, "no code could be read off the screen")
         var kitchen: RemotePairing?
         for _ in 0..<20 where kitchen == nil {
-            kitchen = await PhoneClient.enrol(code, name: "Kitchen iPhone")
+            kitchen = await PhoneClient.enrol(scanned, name: "Kitchen iPhone")
             if kitchen == nil { try await Task.sleep(for: .milliseconds(500)) }
         }
         let first = try XCTUnwrap(kitchen, "no phone could pair with the code")
-        let hall = await PhoneClient.enrol(code, name: "Hall iPad")
-        let second = try XCTUnwrap(hall)
+        let next = try await ScreenCode.next(after: code)
+        XCTAssertNotEqual(next, code, "the screen shows a new code at once")
+        let photo = await PhoneClient.enrol(code, name: "Photo of the old code")
+        XCTAssertNil(photo, "the used code paired a second phone")
+        let hall = await PhoneClient.enrol(next, name: "Hall iPad")
+        let second = try XCTUnwrap(hall, "the new code did not pair the second phone")
+        _ = try await ScreenCode.next(after: next)
+        choose(app, "phoneRemote.done")
 
         openMenu(app)
         choose(app, "menu.settings")

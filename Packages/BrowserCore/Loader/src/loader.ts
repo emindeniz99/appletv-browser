@@ -7,9 +7,10 @@
 // 2. Connect. On the TV's own copy: the TV's WebSocket, every message sealed with nacl.secretbox,
 //    "not protected against your network". Anywhere else: WebTransport to the TV, which must show
 //    the certificate whose SHA-256 the QR code carried, and the token as the first message.
-// 3. The first time, enrol: the code's secret only does that. The TV's hello says `enrol`, the
-//    loader sends a short name for this phone, and keeps the credential the TV answers with in
-//    place of the code's secret. (v2's one change from v1.)
+// 3. The first time, enrol: the code's secret only does that, once. The TV's hello says `enrol`,
+//    the loader sends a short name for this phone, and keeps the credential the TV answers with in
+//    place of the code's secret. (v2's one change from v1.) The TV then shows a new code; one
+//    already used is answered with 4410.
 // 4. Ask the TV for the panel and run it, with one transport object (`window.tvRemote`).
 //
 // Everything from the TV goes through textContent, except the panel's markup, which is the TV's
@@ -57,6 +58,8 @@ const STRINGS: Record<string, Record<string, string>> = {
     unpairedText: "On the TV, open the menu, choose Phone Remote, and scan the code with your phone's camera.",
     forgotten: 'The TV forgot this phone. Scan the code on the TV again.',
     full: 'The TV has as many phones as it can pair. Remove one in its Settings > Phone Remote, then scan the code again.',
+    used: 'This code was already used. Scan the code on the TV again.',
+    expired: 'This code is no longer valid. Scan the code on the TV again.',
     noSecure: "This browser can't open a protected connection to the TV.",
     openLocal: "Open the TV's own page (not protected)",
     notProtected: 'Not protected against others on this network.',
@@ -69,6 +72,8 @@ const STRINGS: Record<string, Record<string, string>> = {
     unpairedText: 'TV’de menüyü açın, Telefon Kumandası’nı seçin ve kodu telefonunuzun kamerasıyla okutun.',
     forgotten: 'TV bu telefonu unuttu. TV’deki kodu yeniden okutun.',
     full: 'TV eşleştirebileceği kadar telefonla eşleşmiş. TV’de Ayarlar > Telefon Kumandası’ndan birini kaldırın, sonra kodu yeniden okutun.',
+    used: 'Bu kod zaten kullanıldı. TV’deki kodu yeniden okutun.',
+    expired: 'Bu kod artık geçerli değil. TV’deki kodu yeniden okutun.',
     noSecure: 'Bu tarayıcı TV’ye korumalı bir bağlantı açamıyor.',
     openLocal: 'TV’nin kendi sayfasını aç (korumasız)',
     notProtected: 'Bu ağdaki başkalarına karşı korumalı değil.',
@@ -207,7 +212,8 @@ interface Link {
   close(): void;
 }
 
-/** `closed` gets the TV's close code: 4401 forgotten, 4429 no room for another phone. */
+/** `closed` gets the TV's close code: 4401 forgotten, 4410 a used code, 4429 no room for another
+ *  phone. */
 type LinkEvents = { open(hello: Message): void; message(m: Message): void; closed(code: number): void };
 
 /** The TV's own WebSocket: sealed messages, a per-connection challenge and counters. */
@@ -407,7 +413,7 @@ class Transport {
       },
       closed: (code) => {
         this.link = null;
-        if (code === 4401 || code === 4429) {
+        if (code === 4401 || code === 4410 || code === 4429) {
           if (this.onRefused(code)) return this.connect();
           return this.set('forgotten');
         }
@@ -504,7 +510,8 @@ async function start(): Promise<void> {
     patch(pairing, { secret: m.secret, enrolled: true, code: undefined });
     if (!ran) transport?.send({ t: 'bundle' });
   };
-  // A removed phone that was scanned again tries the code once; otherwise the pairing is gone.
+  // A removed phone that was scanned again tries the code once; otherwise the pairing is gone. A
+  // phone that never enrolled held a code: a used one (4410), or one the TV replaced (4401).
   const refused = (code: number) => {
     const p = current(pairing);
     if (code === 4401 && p.code) {
@@ -512,7 +519,8 @@ async function start(): Promise<void> {
       return true;
     }
     forget(p);
-    show(null, t(code === 4429 ? 'full' : 'forgotten'));
+    const what = code === 4429 ? 'full' : code === 4410 ? 'used' : p.enrolled ? 'forgotten' : 'expired';
+    show(null, t(what));
     return false;
   };
   // The TV's own copy talks to the TV it came from; every other copy needs the pinned certificate.
