@@ -7,6 +7,56 @@ entry with the commit that fixed it. Planned features live in
 
 ## Open
 
+### Control Center shows nothing for a page's audio (2026-11-08)
+
+On the owner's TV a live radio stream played in a page, kept playing in
+the background, and the iPhone's Apple TV Remote showed it as Now
+Playing, but the TV's own Control Center (hold the TV button) showed
+nothing playing for the app.
+
+Since 2026-11-07 WebKit alone publishes the page's media to Now Playing
+([`engine.md`](engine.md#page-media)), from its GPU process, as a player
+under the app (`com.apple.WebKit.GPU/local.appletvbrowser`). WebKit's
+source (`MediaElementSession::computeNowPlayingInfo`, main branch) sets
+`allowsNowPlayingControlsVisibility = !page->isVisibleAndActive()`, and
+`MediaSessionManagerCocoa` turns it into MediaRemote's client visibility:
+`AlwaysVisible`, or `NeverVisible` while the page is visible in a window
+that is active. The behaviour comes from Safari on the Mac, where the page
+in front needs no Now Playing controls.
+
+Measured in the simulator (tvOS 27.2, `WebBrowser-Testbed-MH`,
+`/audio?autoplay=1`, 2026-11-08): `mediaremoted` logged the player as
+`NeverVisible` while the app was in front, and `Visibility changed from
+NeverVisible to AlwaysVisible` in the same second the app went to the
+background. Control Center opens over the app without sending it to the
+background, so over the app in front WebKit's player is hidden. The
+iPhone's remote evidently ignores the flag. Not checked: Control Center
+itself (the simulator here runs without a screen, so it cannot be opened),
+and whether it shows the player once the app is in the background.
+
+What does not help: `MPNowPlayingInfoCenter.playbackState` alone (documented
+for macOS only, and it adds a second player with no metadata);
+`MPNowPlayingSession` (takes `AVPlayer`s, not WebKit's player);
+`-[WKWebView _requestActiveNowPlayingSessionInfo:]` (in WebKit's testing
+category; tvOS 27.2's WebKit does not respond to it, so it cannot even be
+logged).
+
+Proposed fix, not built: the app publishes Now Playing itself only while
+it is in front and a page plays sound, which is exactly while WebKit's
+player is `NeverVisible`, and clears it when it goes to the background,
+when WebKit's player becomes visible. Then one player is visible at a
+time. It sets the title (none in a private tab), the site, `PlaybackRate`
+1 or 0, `IsLiveStream` for a stream without a duration and
+`playbackState`, from `PageMediaSession.nowPlaying`, and its
+play, pause and toggle commands go to the element through
+`PageMediaCommand.script` as before 2026-11-07. Every closure given to
+MediaPlayer is made in a `nonisolated` function (docs/crash-audit.md).
+Risks to check on the TV: the iPhone's remote may switch between the two
+players, and the hardware Play/Pause may go to the app's command handler
+instead of straight to the element while the app is in front. Open: the
+coordinator checks on the TV whether Control Center shows the player in
+the background before the fix is built.
+
 ### The film site's source A stays at 00:00 in the page on the TV (2026-11-08)
 
 On the Apple TV (private tab, build `9f8e6b0`), a click on source A's
