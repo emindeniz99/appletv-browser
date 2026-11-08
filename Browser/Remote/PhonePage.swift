@@ -24,6 +24,8 @@ enum PhonePage {
         let own = model.preferences
         let inherited = model.inherited
         func onOff(_ value: Bool?) -> String? { value.map { $0 ? "on" : "off" } }
+        func number(_ value: Int?) -> String? { value.map(String.init) }
+        let reading = inherited.reading(settings: settings.reading)
         func row(_ setting: SiteSetting, _ value: String?, _ fallback: String? = nil, _ enabled: Bool)
             -> RemoteState.Site.Setting
         {
@@ -31,18 +33,23 @@ enum PhonePage {
         }
         return RemoteState.Site(
             name: model.site, isPrivate: tab.isPrivate, zoom: tab.zoom,
+            // In This Site's order: its quick row, Page, Reading, then Privacy & Security.
             settings: [
+                row(.blocking, onOff(model.blocks), nil, model.canBlock),
+                row(.dark, onOff(own.dark), onOff(inherited.isDark(settings: settings.darkPages)), model.canChoose),
                 row(
                     .requestAs, own.requestAs?.rawValue,
                     inherited.userAgent(settings: settings.userAgentMode, for: model.url).rawValue, model.canChoose),
-                row(.dark, onOff(own.dark), onOff(inherited.isDark(settings: settings.darkPages)), model.canChoose),
                 row(.pointer, own.pointer?.rawValue, inherited.pointer?.rawValue, model.canChoose),
-                row(.autoplay, own.autoplay == false ? "block" : nil, nil, model.canChoose),
                 row(.popups, own.popups?.rawValue, nil, model.canChoose),
-                row(.javaScript, own.javaScript == false ? "off" : nil, nil, model.canTurnOffJavaScript),
-                row(.blocking, onOff(model.blocks), nil, model.canBlock),
+                row(.autoplay, own.autoplay == false ? "block" : nil, nil, model.canChoose),
+                row(.minimumFontSize, number(own.minimumFontSize), number(reading.minimumFontSize), model.canChoose),
+                row(.textSize, number(own.textSize), number(reading.textSize), model.canChoose),
+                row(.boldText, onOff(own.boldText), onOff(reading.boldText), model.canChoose),
+                row(.hideStickyBars, onOff(own.hideStickyBars), onOff(reading.hideStickyBars), model.canChoose),
                 row(.cookieBanners, onOff(model.answersBanners), nil, model.canAnswerBanners),
                 row(.trackingParameters, onOff(model.removesParameters), nil, true),
+                row(.javaScript, own.javaScript == false ? "off" : nil, nil, model.canTurnOffJavaScript),
             ],
             actions: [
                 RemoteCommand.SiteAction.fitToWidth.rawValue: tab.webView != nil,
@@ -60,13 +67,18 @@ enum PhonePage {
         else { return "no-site" }
         let changed: Bool
         switch setting {
-        case .requestAs, .dark, .pointer, .autoplay, .popups:
+        case .requestAs, .dark, .pointer, .autoplay, .popups, .minimumFontSize, .textSize, .boldText, .hideStickyBars:
             guard model.canChoose else { return "dimmed" }
             switch setting {
             case .requestAs: changed = model.set(\.requestAs, to: value.flatMap(UserAgentMode.init(rawValue:)))
             case .dark: changed = model.set(\.dark, to: value.map { $0 == "on" })
             case .pointer: changed = model.set(\.pointer, to: value.flatMap(SitePointerMode.init(rawValue:)))
             case .autoplay: changed = model.set(\.autoplay, to: value == "block" ? false : nil)
+            // The reading choices change the page on screen without a reload, as This Site's do.
+            case .minimumFontSize: changed = model.set(\.minimumFontSize, to: value.flatMap { Int($0) })
+            case .textSize: changed = model.set(\.textSize, to: value.flatMap { Int($0) })
+            case .boldText: changed = model.set(\.boldText, to: value.map { $0 == "on" })
+            case .hideStickyBars: changed = model.set(\.hideStickyBars, to: value.map { $0 == "on" })
             default: changed = model.set(\.popups, to: value.flatMap(SitePopups.init(rawValue:)))
             }
             if changed { browser.applySiteSettings(to: tab, reload: false) }

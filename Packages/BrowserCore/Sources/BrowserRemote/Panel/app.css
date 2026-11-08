@@ -87,3 +87,4 @@ nav button.active { color: var(--accent); }
   padding: 8px; max-width: 55%; }
 .setting input[type=checkbox] { width: 26px; height: 26px; accent-color: var(--accent); }
 .setting.off { opacity: 0.4; }
+.card h3.group { font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin: 8px 0 0; font-weight: 600; }

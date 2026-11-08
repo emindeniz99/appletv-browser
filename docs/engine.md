@@ -634,7 +634,8 @@ What the panel reads, dims and writes lives in `SiteSettingsModel`
 through the same writes, and the page reloads at once for a change that
 needs it, as the panel does when it closes. The Page tab lists its rows
 itself (`PhonePage`, `RemoteCommand.SiteSetting` and the panel's
-`app.js`), so Strict Security and Referrer are not on the phone yet.
+`app.js`), in This Site's order with its section headings, the reading
+rows included; Strict Security and Referrer are not on the phone yet.
 
 On the Apple TV (tvOS 27.2, 2026-11-07, with the choices passed as a
 launch argument so nothing was written): JavaScript and Clear Site Data

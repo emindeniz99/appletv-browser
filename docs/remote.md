@@ -115,9 +115,13 @@ The panel's Page tab shows the page on screen: its site, Zoom Out, the zoom
 level (a tap resets it to 100%) and Zoom In, Fit to Width, Set as Home
 Page (as Settings > Set Current Page as Home Page; dimmed over a private
 tab), This Site's
-choices (Request As, Dark Pages, Pointer Mode, Autoplay, Pop-ups,
-JavaScript, Block Ads and Trackers, Answer Cookie Banners, Remove Tracking
-Parameters), Clear Site Data and Reset This Site (owner, 2026-11-07).
+choices in This Site's order (Block Ads and Trackers, Dark Pages, Request
+As; Page: Pointer Mode, Pop-ups, Autoplay; Reading: Minimum Font Size,
+Text Size, Bolder Text, Hide Sticky Bars; Privacy & Security: Answer
+Cookie Banners, Remove Tracking Parameters, JavaScript), Clear Site Data
+and Reset This Site (owner, 2026-11-07; the reading rows since
+2026-11-08). A reading choice changes the page on screen without a
+reload, as This Site's do.
 Nothing changes until you pick a choice or press a button; the panel asks
 before Clear Site Data and Reset. There is no pinch zoom: the owner expects
 to pinch by accident while scrolling with two fingers.

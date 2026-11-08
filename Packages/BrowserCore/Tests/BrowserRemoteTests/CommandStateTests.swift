@@ -61,6 +61,13 @@ import Testing
         #expect(RemoteCommand(["t": "site", "op": "reset"]) == .siteAction(.reset))
         #expect(RemoteCommand(["t": "site", "op": "fit"]) == .siteAction(.fitToWidth))
         #expect(RemoteCommand(["t": "site", "op": "home"]) == .siteAction(.setHomePage))
+        #expect(
+            RemoteCommand(["t": "site", "key": "textSize", "value": "75"]) == .siteSetting(.textSize, value: "75"))
+        #expect(
+            RemoteCommand(["t": "site", "key": "boldText", "value": NSNull()]) == .siteSetting(.boldText, value: nil))
+        #expect(
+            RemoteCommand(["t": "site", "key": "minimumFontSize", "value": "0"])
+                == .siteSetting(.minimumFontSize, value: "0"))
         #expect(RemoteCommand(["t": "ctl", "id": 7, "i": 3]) == .control(screen: 7, index: 3))
     }
 
@@ -71,6 +78,7 @@ import Testing
             ["t": "site", "key": "requestAs", "value": "fridge"], ["t": "site", "key": "javaScript", "value": "on"],
             ["t": "site", "key": "blocking"], ["t": "site", "key": "secret", "value": "on"],
             ["t": "site", "op": "burn"],
+            ["t": "site", "key": "textSize", "value": "60"], ["t": "site", "key": "minimumFontSize", "value": "-1"],
             ["t": "ctl", "id": 1, "i": -1], ["t": "ctl", "id": 1, "i": 200], ["t": "ctl", "id": 1, "i": 1.5],
             ["t": "ctl", "i": 1], ["t": "ctl", "id": "1", "i": 1],
         ]
