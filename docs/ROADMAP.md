@@ -1008,6 +1008,40 @@ Apple TV and pushed before the next starts. Open bugs in
 8. **Comparison.** An agent compares the app with every other
     implementation in [`SOURCES.md`](SOURCES.md) (strengths, gaps, new
     repositories and commits), and the owner picks the next round from it.
+9. **The phone remote in React** (owner, 2026-11-08). First a clickable
+   mockup with three directions (`docs/design/`), tried on the owner's
+   iPhone; then the panel rebuilt in React 19 and TypeScript, bundled by
+   `bun build` into one JS and one CSS file and delivered by the loader.
+   React Aria Components for behaviour and accessibility (sheets, dialogs,
+   menus, text fields), Lucide icons, the glass look in plain CSS
+   (`backdrop-filter: blur() saturate()`; SVG displacement through
+   `backdrop-filter: url()` draws nothing in Safari), and a small store
+   around the TV connection read with `useSyncExternalStore`. No Next.js,
+   Vite, Tailwind or styled kit. Fixes the banner under the status bar
+   (BUGS.md) on the way.
+10. **"Open on TV" Shortcut.** A shared Shortcut that sends the page open
+    on the iPhone to the TV's browser through the phone remote's secure
+    channel.
+11. **Answer Age Prompts** (owner said yes, 2026-11-08; waits for the
+    Fanboy test below). Research the same day: no maintained tool clicks
+    age prompts; Fanboy's age-gate list (in Fanboy's Annoyances, catalog
+    `adguard-122`) sets a site's "already confirmed" cookie or hides the
+    prompt, site by site. First turn Fanboy's Annoyances on and try a gated
+    site; if that is not enough, build an opt-in per-site switch in THIS
+    SITE: a full-screen layer with an age number and an age word (several
+    languages, Turkish included), exactly one "yes" button and no "no"
+    word, never a link to another host, at most one click per prompt, plus
+    a remembered button per site. Never acts on a prompt asking for ID, a
+    selfie, the camera, a card or an age-assurance service; birth-date
+    forms only behind a separate switch, off by default. Tests on local
+    `/age-gate` pages, including "I am NOT 18" traps.
+12. **Userscripts on the TV.** Run the 30 popular userscripts of the
+    compatibility list ([`userscript-compat.md`](userscript-compat.md)) on
+    the Apple TV, not only in the simulator.
+
+Need an explicit App ID (the app signs with a wildcard profile): Top Shelf
+and iCloud sync (Later, below), and saved passwords from iCloud Keychain on
+sign-in pages (device checklist 18: Associated Domains).
 
 Postponed by the owner (2026-11-07), to come back to after the steps above:
 
