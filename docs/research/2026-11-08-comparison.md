@@ -3,7 +3,8 @@
 Research, 2026-11-08 (ROADMAP Next, item 8). The question: what does every
 other TV browser do, where is WB ahead or behind, and what is worth taking.
 The owner widened the scope during the work from tvOS browsers to Android
-TV, Fire TV, smart-TV and console browsers. Nothing in the app changes here;
+TV, Fire TV, smart-TV and console browsers, then asked for the most installed
+Android TV browsers on Google Play. Nothing in the app changes here;
 the owner picks from the candidate list at the end.
 
 ## How this was done
@@ -51,7 +52,10 @@ Links to code carry the commit read. "N:" in the Nebula section abbreviates
   rejected (Orbrisa clicks "Accept all"), tracking parameters removed,
   Strict Security and Referrer per site. Of the browsers whose code was
   read, none has more than two of these; Wishy Browse (Android TV) claims
-  GPC, HTTPS upgrade and referrer stripping in its README, unverified.
+  GPC, HTTPS upgrade and referrer stripping in its README, unverified. Of
+  the eleven most installed Android TV browsers added from Google Play,
+  five carry ads, four have Play's "may share data with third parties"
+  label, and Puffin renders every page on its servers.
 - **Video handed to the native player.** Resume with Continue Watching,
   WebVTT subtitles in the system caption style, speed, stream capture for
   `blob:` and cross-origin frames, a held Play/Pause, and a per-site choice
@@ -335,6 +339,42 @@ Internet); **LG** (webOS Web Browser); **Edge** (Xbox Series X|S);
 | Accessibility | ✓ labels | ? | ~ cursor off under screen reader | ? | ? | ~ page exists | ? | ~ | ? | ? | ? |
 | Languages | 2 | 17 | 8 in repo | ? | ? | ? | ? | TV's | TV's | Xbox's | 2 or more |
 | Licence | private | custom BSD-style | MPL-2.0 | MIT | GPL-3.0 | closed | closed | closed | closed | closed | closed |
+
+### Most installed on Google Play (store listings)
+
+The Android TV browsers with the most installs on Google Play that are not
+in the table above, from their listings and developer pages only (fetched
+2026-11-08; see [the ranking](#the-most-installed-tv-browsers-on-google-play)).
+Every cell is **claimed** by the listing; none was installed. "Ads" and
+"Data shared" are Play's own labels.
+
+Columns: **Browser** (browser-app.com, `com.internet.tvbrowser`);
+**TV-Browser Internet** (Hayer, `com.tvwebbrowser.v22`); **Puffin TV**;
+**ZEUS** (internet-browser.com, `com.goodtoolapps.zeus`); **Open Browser**
+(MetaX, `com.seraphic.openinet.pre`); **Quick Search TV** (Nexech,
+`com.aospstudio.tvsearch`); **HiBrowser** (Hisense,
+`com.hisense.odinbrowser`); **TVWeb** (Rarity, `jp.co.rarity.tvweb`);
+**JioSphere TV** (`com.jio.web.androidtv`); **Vewd**
+(`com.vewd.core.browser`); **LogicUI** (`com.logicui.tvbrowser2`).
+
+| | WB | Browser | TV-Browser Internet | Puffin TV | ZEUS | Open Browser | Quick Search TV | HiBrowser | TVWeb | JioSphere TV | Vewd | LogicUI |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Installs (Play) | private | 10M+ | 10M+ | 10M+ | 10M+ | 5M+ | 5M+ | 5M+ | 5M+ | 1M+ | 1M+ | 500K+ |
+| Rating | n/a | 4.6 (130K) | 3.2 (5.8K) | 1.8 (5.9K) | 4.5 (23K) | 3.4 (4.6K) | 4.3 (15.5K) | 4.2 (4.8K) | 3.4 (3.7K) | 3.3 (7K) | 4.2 (505) | 3.2 (552) |
+| Ads, purchases | none | ads, purchases | ads, purchases | subscription | ads, purchases | ads | ads, purchases | purchases | none | none | none | purchases |
+| Data shared (Play label) | none | may share | may share | none | may share | none | may share | none | none | none | none | none |
+| Pointer or spatial focus | ✓ pointer | ✓ remote | ✓ cursor | ? | ✓ remote | ✓ + USB mouse | ✓ remote | ✓ spatial navigation | ✓ remote | ✓ | ✓ virtual mouse | ✓ cursor |
+| Ad or pop-up blocking | ✓ | ~ pop-ups, redirects | ~ pop-ups (removed in an update, per a review) | ✗ | ~ pop-ups | ✗ | ✗ | ✓ ads | ✗ | ✓ ads, counter | ✗ | ✗ |
+| Cookie banners | ✓ rejects | ✓ hidden | ✗ | ✗ | ✓ hidden | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| Private mode | ✓ | ✓ | ✗ | ✗ | ✓ | ✓ | ✗ | ✓ | ✗ | ✓ | ✓ | ✗ |
+| Video player | ✓ native | ✓ detects, full screen | ✗ | ~ speed | ~ remote control | ✗ | ✗ | ✓ subtitles, resolution | ✗ | ~ video feed | ✓ incl. protected | ✗ |
+| User agent | ✓ | ? | ? | ✗ | ? | ✓ layout switch | ? | ✓ mobile, desktop | ✓ | ? | ✗ | ? |
+| Voice | ~ dictation | ? | ? | ? | ? | ? | ~ microphone | ✓ | ✗ | ✓ | ✓ | ✗ |
+| Phone companion | ✓ | ✗ | ✗ | ✓ Puffin TV Remote | ✓ ZEUS Remote | ✗ | ✗ | ✓ QR typing | ✗ | ✗ | ✗ | ✓ "control from phone" |
+| Downloads | ✗ platform | ? | ? | ✗ | ? | ✗ | ✓ incl. APKs | ✓ | ✗ | ✗ | ✗ | ✓ |
+| Parental, PIN | ~ being built | ~ private bookmarks with PIN | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ content filters | ✗ | ~ Education Mode | ✗ | ✗ |
+| Content feed or IPTV | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ recommendations | ✗ | ✓ IPTV playlists | ✗ | ✓ news, videos, VPN | ✗ | ✗ |
+| Last update | 2026-11-08 | 2026-10-02 | 2024-07-23 | 2025-09-26 | 2026-09-25 | 2026-09-08 | 2026-11-02 | 2026-11-04 | 2024-08-23 | 2026-07-22 | 2025-09-04 | 2026-09-26 |
 
 ## The tvOS browsers, one by one
 
@@ -867,6 +907,132 @@ one idea here; it is the same as Orbrisa's web apps (C32).
 
 ## Android TV, Fire TV and other TVs
 
+### The most installed TV browsers on Google Play
+
+Owner's follow-up (2026-11-08): which Android TV browsers have the most
+installs? Google Play's web pages were fetched for the US store in English
+on 2026-11-08 with `curl` (no app, APK or account), after a Play search for
+"tv browser", "android tv browser", "web browser for tv", "tv web browser
+internet", "browser app tv", "smart tv browser" and "internet browser for
+tv". Play shows a bucket ("10M+"); the page data also carries Play's own
+running count, given here after "about". Installs count every device, phones
+included, so a TV-only figure is lower. Play's search also returns phone
+browsers (Samsung Internet, Opera, Firefox, Tor), which are left out: none
+is built for a remote. **Silk** is not on Play; Amazon preinstalls it on Fire
+TV and publishes no count. Chrome is not offered on TV.
+
+| # | App (developer) | Installs | Rating | Updated | In this doc |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Downloader (AFTVnews) | 50M+ (about 92.4M) | 4.3 from 66.1K | 2026-07-30 | [section](#downloader-aftvnews) |
+| 2 | Browser TV Web, BrowseHere (TCL) | 50M+ (about 79.1M) | 4.6 from 290K | 2026-11-06 | [section](#browsehere-tcl) |
+| 3 | Browser (browser-app.com) | 10M+ (about 27.7M) | 4.6 from 130K | 2026-10-02 | below |
+| 4 | TV-Browser Internet (Hayer) | 10M+ (about 14.3M) | 3.2 from 5.8K | 2024-07-23 | below |
+| 5 | Puffin TV Browser (CloudMosa) | 10M+ (about 11.1M) | 1.8 from 5.9K | 2025-09-26 | below |
+| 6 | Internet Web Browser, ZEUS (internet-browser.com) | 10M+ (about 10.4M) | 4.5 from 23K | 2026-09-25 | below |
+| 7 | Open Browser, TV Web Browser (MetaX) | 5M+ (about 6.9M) | 3.4 from 4.6K | 2026-09-08 | below |
+| 8 | Quick Search TV: Web Browser (Nexech) | 5M+ (about 6.7M) | 4.3 from 15.5K | 2026-11-02 | below |
+| 9 | HiBrowser: TV Web Browser (Hisense) | 5M+ (about 6.2M) | 4.2 from 4.8K | 2026-11-04 | below |
+| 10 | TVWeb Browser for TV (Rarity) | 5M+ (about 5.4M) | 3.4 from 3.7K | 2024-08-23 | below |
+| 11 | TV Bro | 5M+ (about 5.3M) | 3.7 from 9.5K | 2026-06-01 | [section](#tv-bro-truefedextv-bro-the-reference-android-tv-browser) |
+| 12 | JioSphere, Web Browser for TV (Jio) | 1M+ (about 4.0M) | 3.3 from 7K | 2026-07-22 | below |
+| 13 | Web Browser by Vewd | 1M+ (about 2.4M) | 4.2 from 505 | 2025-09-04 | below |
+| 14 | LogicUI TV Browser (SkySora) | 500K+ (about 596K) | 3.2 from 552 | 2026-09-26 | below |
+| 15 | TV Browser (vlady-mix), Open Browser Lite (MetaX), Simple TV Browser (Evkadev) | 100K+ each | 3.5 to 3.7 | 2023 to 2026 | one line below |
+
+Also found, too small to matter: Sheva TV Browser (50K+), Coji TV Browser
+(10K+; its GitHub repository holds no source), Internet Browser TV,
+ReelBrowser and three apps by one developer named "TV Browser", "Web
+Browser" and "Internet Browser" for Android TV (10K+ or fewer), Bruuxer,
+LightWeb, Pro TV, Oris (5K+ or fewer), and TV Bro's GeckoView build (10+,
+new). Two phone apps rank high in these searches but are not TV browsers:
+Web Video Cast (50M+, a phone browser that casts video to a TV) and Quetta
+(1M+).
+
+What the listings say, in Play's own words where quoted (all claimed):
+
+- **Browser** (`com.internet.tvbrowser`, browser-app.com, which redirects
+  to the developer's site for a "Browser1" app; data stays in Europe and no
+  trackers, per that site): optimized for the TV remote; **private bookmarks
+  behind a PIN**; a pop-up blocker and a **redirect blocker** ("without
+  automatic redirects"); **cookie banners hidden**; incognito. Contains ads
+  and in-app purchases; Play's label says it may share data with third
+  parties. Reviews: its player "can automatically detect videos and play it
+  on full-screen" but shows no subtitles; no press-and-hold on a link to
+  open it in a new tab; pages cropped at the sides on some sticks
+  (overscan).
+- **TV-Browser Internet** (`com.tvwebbrowser.v22`, Hayer): bookmarks,
+  history, search shortcuts, a pop-up blocker. Reviews: an update removed
+  the pop-up option and enlarged the cursor; a paywall banner after 60 days
+  left the app frozen. Last updated 2024.
+- **Puffin TV** (CloudMosa): subscription only ($1 a month, $0.25 a week or
+  $0.05 a day); pages render on servers in the US and Singapore, so
+  geo-restricted content can fail; blocked in some countries and schools;
+  playback speed; the Puffin TV Remote phone app; "send any website link".
+  Rated 1.8; reviews blame the subscription and a browsing limit.
+- **ZEUS** (`com.goodtoolapps.zeus`, internet-browser.com, apparently the
+  same family as "Browser"): incognito, bookmarks, history, "control videos
+  easily with remote control", a pop-up and cookie-banner blocker (its
+  site), and the **ZEUS Remote** phone app for typing, scrolling and zoom.
+  Ads and purchases; one review reports a charge it did not expect.
+- **Open Browser** (`com.seraphic.openinet.pre`, MetaX): multiple tabs,
+  USB keyboard and mouse, zoom, a "page layout switch", incognito, many
+  languages, and an "AI powered" recommendations feed. Reviews: users who
+  left Puffin over its subscription call it a good replacement and say it
+  streams better.
+- **Quick Search TV** (`com.aospstudio.tvsearch`, Nexech): bookmarks,
+  history, tabs, downloads; asks for microphone, location and the right to
+  install downloaded packages. Reviews: laggy, short videos do not play,
+  Bluetooth keyboards drop keystrokes.
+- **HiBrowser** (`com.hisense.odinbrowser`, Hisense; Android 7+, Google TV
+  and boxes): the richest listing of the lot. An ad blocker; **spatial
+  navigation** ("every link and button is reachable without a mouse");
+  remote, gamepad and mouse; a web video player with subtitles, resolution
+  and quality, and remote keys to seek; downloads; **parental control**
+  ("customize content filters and block inappropriate websites"); a privacy
+  mode that clears history, cookies and cache "on shared family TVs";
+  typing from the phone by QR and voice search; an IPTV player for M3U
+  playlists; mobile and desktop user agents; zoom and a smooth scroll mode;
+  tabs; a home page of popular sites, continued browsing and bookmarks.
+  Reviews: lag and random closes; a blocked pop-up reloads the page and
+  moves the cursor; full screen broke in an update.
+- **TVWeb Browser for TV** (`jp.co.rarity.tvweb`, Rarity): search,
+  bookmarks, history, user agent switching, search engine choice; no data
+  collected. Reviews: no address bar, no full screen. Last updated 2024.
+- **JioSphere TV**: a VPN, an ad blocker with a counter, incognito, a
+  "Secure Mode" that blocks third-party tracking, cookies and
+  fingerprinting, quick links, 8+ Indian languages, regional news and video
+  feeds, an **Education Mode** for children, voice search. Play's label says
+  data is not encrypted in transit. Reviews: one user found it the best for
+  web radio on a Chromecast; others report crashes and history deleted by
+  itself.
+- **Vewd**: a home screen of favourites, recent and frequent sites; zoom;
+  private browsing; voice search and input; "playback of protected videos";
+  an external keyboard; designed for a standard remote without a mouse.
+- **LogicUI TV Browser** (SkySora): an on-screen cursor, "control from
+  phone", **overscan scaling**, downloads, bookmarks; the listing itself
+  warns that it "has not been tested for security".
+- **TV Browser** (vlady-mix), **Open Browser Lite** (MetaX) and **Simple TV
+  Browser** (Evkadev; last updated 2023): basic listings, nothing new.
+
+What this adds:
+
+- **The two 50M+ apps are not browsers first**: Downloader is a
+  sideloading tool with a browser, and BrowseHere is a TV maker's browser
+  with an IPTV player and a content feed. Of the browsers read in code, only
+  TV Bro reaches 5M+.
+- **WB leads on privacy against every one of them**: five of the eleven new
+  apps carry ads, four have Play's "may share data with third parties"
+  label, and Puffin sends every page through its servers.
+- **Users name the same gaps as on GitHub**: video found and played full
+  screen with subtitles, pop-ups and redirects blocked, a link's long-press
+  to open it in a new tab (C5), overscan (WB's Page Margins), and typing
+  from the phone.
+- **New candidates**: C55 (block automatic redirects that follow no click),
+  C56 (a PIN on hidden or private bookmarks, as part of profiles) and C57
+  (fingerprinting protection, a research item). HiBrowser's spatial
+  navigation and parental filters back C1 and C36; Browser's and ZEUS's
+  hidden cookie banners are what WB already does better (it rejects them).
+
 ### TV Bro (truefedex/tv-bro): the reference Android TV browser
 
 - **Where**: [truefedex/tv-bro](https://github.com/truefedex/tv-bro), read
@@ -1070,7 +1236,9 @@ one idea here; it is the same as Orbrisa's web apps (C32).
 - **Evidence**: TCL's support page (sourced), store-listing mirrors
   (claimed), one review, and its desktop exporter's Firefox and Chrome
   listings. Engine not stated. On Google TV and Android TV, not on TCL's
-  Roku or Fire TV models. Claimed 50 million installs.
+  Roku or Fire TV models. Google Play: 50M+ installs (about 79 million),
+  4.6 from 290K ratings, no ads or purchases, "no data collected" in its
+  label (2026-11-08).
 - Remote cursor and a Scroll mode (claimed); voice search; a QR to send a
   URL from the phone on some models; a video player with subtitles and an
   IPTV player for the user's own playlist; ad blocking with an icon by the
@@ -1132,6 +1300,9 @@ one idea here; it is the same as Orbrisa's web apps (C32).
 
 ### Downloader (AFTVnews)
 
+Google Play: 50M+ installs (about 92 million), 4.3 from 66.1K ratings;
+ads and purchases, "may share data" in Play's label (2026-11-08).
+
 - **Evidence**: the developer's documentation and changelog (sourced).
   v2.0 (2026-03) redesigned it; v2.0.4 on 2026-07-31.
 - A D-pad pointer; fast-forward and rewind zoom; Play goes forward a page;
@@ -1153,7 +1324,8 @@ one idea here; it is the same as Orbrisa's web apps (C32).
 
 - **Puffin TV** (CloudMosa): pages rendered on CloudMosa's servers in the
   US, so logins and local sites can break; a subscription since 2020 (the
-  main complaint); a phone app with a D-pad and touchpad. Nothing to take.
+  main complaint; 1.8 stars on Google Play, 10M+ installs); a phone app with
+  a D-pad and touchpad. Nothing to take.
 - **Vewd** (formerly Opera TV, now sold by TiVo): a Chromium SDK for TVs and
   operator boxes; virtual mouse, tabs, speed dial, incognito (claimed).
   Nothing to take.
@@ -1277,6 +1449,9 @@ more. Where WB's status was checked, the check is named.
 | C52 | **Remote visualizer** for recordings: a see-through Siri Remote that lights up each press | Orbrisa | S | low | idea |
 | C53 | **WebGPU**: try the `WebGPUEnabled` feature on the TV; keep it only if a sample renders | blvckheart0 | XS | low | idea |
 | C54 | **Passkeys spike**: does WebAuthn work in the runtime WKWebView on tvOS, with a nearby iPhone approving? | Samsung Pass, Tizen 9 | S spike | high: may be impossible | idea |
+| C55 | **Block automatic redirects** that follow no click: a main-frame navigation to another site that no user action started (a timer or script sending the page to an ad host) asks first or is dropped, per site, with an "Allow redirects" choice in This Site. WB gates pop-ups on a click today, not same-tab redirects | Browser (browser-app.com), TV Bro #25 | M | medium: sign-in and payment flows redirect without a click | idea |
+| C56 | **Hidden bookmarks behind a PIN**: a folder of favourites that shows only after the profile's PIN, for a shared TV | Browser (browser-app.com), Browkorf's bookmark lock | S once PINs exist | low | idea |
+| C57 | **Fingerprinting protection, research**: what tvOS 27's WebKit offers (its advanced privacy protections, through the runtime bridge) against canvas, audio and font fingerprinting, and whether a switch is worth it | JioSphere's Secure Mode, Wishy Browse | S research | low | idea |
 
 ## Not worth taking
 
@@ -1348,7 +1523,12 @@ So it is not looked at again:
 - **Tanghulu, BrowseHere, Silk, Samsung, LG, Edge, Puffin, Vewd,
   JioSphere and the App Store apps** are closed; their cells are what their
   pages say. Tanghulu's "native click" mechanism is unknown.
-- **Pages that refused the fetcher**: Google Play (empty), the APK mirror
+- **Google Play** was reached on the second pass with `curl` (US store, in
+  English): install buckets, Play's running counts, ratings, update dates,
+  ads and data labels, descriptions and the three reviews each page shows.
+  Its full review lists, other countries' stores and the Amazon Appstore
+  (Silk's, Downloader's) were not read; Silk has no public install count.
+- **Pages that refused the fetcher**: the APK mirror
   and manual sites (403), most LG help pages (403), amazon.com help (503;
   the same nodes were read on Amazon's own mirror host), TCL's BrowseHere
   how-to (login). Store details for BrowseHere come from listing mirrors.

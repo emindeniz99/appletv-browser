@@ -387,6 +387,98 @@ refused certificate stops the load, the tab stays on what it showed, and
 Back only. There is no way to open such a page anyway; the app has no
 policy for one ([`engine.md`](engine.md#sign-in-and-certificates)).
 
+### Settings > Profiles: a profile's row closes Settings (2026-11-08)
+
+Found by the phone remote's e2e on `feat/profiles-phone` in the tvOS 27.2
+simulator: Select on a profile's row (or Add Profile) in Settings >
+Profiles closed Settings and showed the start page, instead of opening
+Edit Profile; a real Select (`axe key 40`) did the same as an agent press,
+with and without a phone connected. The launch had the phone remote's test
+secret, so the accessibility runtime was running. The picker's long press
+opens Edit Profile normally, so the e2e goes that way. Not yet checked
+without the remote, or on the TV; `ProfileTests` reach Edit Profile through
+Settings and would show it.
+
+Fixed on `feat/profiles`: Edit Profile (and its PIN pad) is now pushed in
+Settings' own navigation (`NavigationLink`, `navigationDestination`) instead
+of a full-screen cover presented from a row of the Form, and
+`ProfileTests.testAddAndDeleteProfileInSettings` and
+`testPINLocksAndUnlocks` go through Settings > Profiles to Edit Profile, the
+PIN pad and Delete. Why the cover closed Settings was not found.
+
+
+### A paired phone could open a locked profile without its PIN (2026-11-08)
+
+Found while building the phone's profiles (step 6): after Lock After, the
+picker covers a profile's pages until its PIN, but a paired phone still
+got that profile's tabs, page and favorites in its state, and its Back
+(`PhoneScreen.back`, which closes the screen on top) or Home (which
+dismisses what is presented first) closed the picker and left the pages
+open without the PIN. Fixed on `feat/profiles-phone` (6c87bc5): while
+`ProfileLockState.isLocked`, `RemoteState.make(locked:)` drops the pages,
+tabs, favorites, prompt, Now Playing and This Site (tested in
+`ProfilesRemoteStateTests`), and `PhoneRemote` answers `locked` to every
+command but a switch, a PIN key, a listed control and Select. The e2e
+locks a profile in the simulator and checks both.
+
+### A fresh install crashed at its first launch, and hid it (2026-11-08)
+
+Found by `ProfileTests` in the simulator after deleting the app, and by
+the block list agent on its fresh simulator: the first launch died with
+SIGSEGV on a WebKit work queue inside `removeDataStoreWithIdentifierImpl`.
+The profiles build removed the feasibility probe's identifier store from
+`AppDelegate`, before WebKit had made any data store. The flag that runs
+the removal once was set before it, so every later launch skipped it and
+nothing reported the first (the crash marker's line in the diagnostics log
+was the only trace). Fixed on `feat/profiles`: the probe's folders go with
+the old layout's at launch without WebKit; the identifier store goes only
+once a profile's store exists, only when `fetchAllDataStoreIdentifiers:`
+lists it, and the flag is set after WebKit answered. The class: a launch
+that runs only once must not be the only launch a test sees, so the profile
+UI tests run on a fresh install (testing.md, Profile tests).
+
+### The phone missed presses while the native player was full screen (2026-11-08)
+
+`PhoneScreen.start` attached its press watcher to `browser.view.window`,
+which is nil while the native player is presented full screen (the
+browser's view leaves its window, as the privacy cover found). A phone
+that connected then never had its screen list refreshed by a Siri Remote
+press. Fixed on `feat/profiles`: the watcher goes on the scene's window
+(`SceneDelegate.window`), which also stays the same across a profile
+switch. The concurrency lint now refuses `.view.window?.addGestureRecognizer`,
+`addSubview` and `insertSubview` (rule `view-window`).
+
+### Two test profiles opened as one (2026-11-08)
+
+`-WBProfile` named a profile it made "Test" and the id's first four
+digits, so `aaaaaaa1` and `aaaaaaa2` got the same name; the second was
+refused as a duplicate and the launch opened the last profile instead.
+`testProfilesKeepSiteDataApart` failed with the second profile reading the
+first one's data. The name now carries the whole id, and a refused profile
+is logged.
+
+### The hosts group stayed pruned against lists that were off (2026-11-08)
+
+Found while making block list choices per profile, not on a page. The
+`hosts` group (AdGuard DNS filter) drops every `||host^` rule another
+group already blocks (`HostPruning`), so its JSON depends on which other
+lists are on. The app chose a group's JSON by the group's own lists only
+(`BlocklistPlan.entries`, `needsConversion`), so with EasyPrivacy (or any
+list of another group) turned off it kept the bundled hosts group, pruned
+against that list: hosts only that list and the DNS filter named went
+unblocked though the DNS filter was still on. With profiles, two profiles
+with different lists would also have shared one hosts group. And when the
+TV did convert the hosts group, it pruned only against the lists it had
+fetched itself: in the simulator, with uBlock quick fixes off, the group
+came out at 144,349 rules instead of 33,942, near WebKit's 150,000.
+
+Fixed in e542a14: the lists a hosts group is pruned against are part of the
+group (`BlocklistGroup.prunedAgainst`, kept in the index of converted
+groups), so a change in another group converts it again, and the TV
+fetches the pruning lists it has not cached before it prunes. Test:
+`BlocklistSharingTests` "The hosts group is converted again when the lists
+it is pruned against change".
+
 ### The app switcher showed a private tab's video (2026-11-08)
 
 On the owner's TV (main at 178592f or later), a private tab's video

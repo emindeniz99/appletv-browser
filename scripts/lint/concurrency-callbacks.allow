@@ -91,3 +91,11 @@ Packages/BrowserCore/Sources/BrowserRemote/RemoteServer.swift | force-unwrap | ?
 
 # The one call, after checking the controller's view is in a window (BUGS.md, 2026-11-08).
 Browser/Browser/BrowserViewController.swift | focus-request | UIFocusSystem.focusSystem(for: window)?.requestFocusUpdate(to: controller)
+
+# --- Profiles ---
+
+# The defaults-limit probe's size warning observer, queue: .main.
+Browser/Profiles/DefaultsLimitProbe.swift | assume-isolated | ) { _ in MainActor.assumeIsolated { count += 1 } }
+# Guest's in-memory defaults: init(suiteName:) fails only for the app's own bundle id or
+# NSGlobalDomain, and this suite name is neither.
+Browser/Profiles/ProfileStorage.swift | force-unwrap | super.init(suiteName: "local.appletvbrowser.volatile")!

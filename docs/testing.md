@@ -620,6 +620,9 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBOpenURL <address>` | opens the address at launch (UI tests) |
 | `-WBScriptMediaPause YES` | pauses media with a script instead of WebKit's suspension |
 | `-WBScaleZoom YES` | page zoom with CSS `zoom` on the root instead of WebKit's view scale (the fallback; [`engine.md`](engine.md#page-zoom)) |
+| `-WBProfile <id>` | opens that profile at launch, without the picker or its PIN; a missing 8-hex-digit id is made as "Test <id>"; `default` and `guest` open those |
+| `-WBProfileLockSeconds <n>` | a profile with a PIN locks after the app was away `n` seconds, whatever Lock After says (UI tests) |
+| `-WBDefaultsLimitProbe YES` | measures whether tvOS counts the UserDefaults limit per suite: writes 2 x 300 KB, then 1 x 600 KB, to two throwaway suites only, holds off the fallback-tab cut meanwhile, deletes both suites, and logs a `storage` line starting `DEFAULTS PROBE` with the verdict ([`design/profiles.md`](design/profiles.md#as-built-2026-11-08)) |
 | `-WBBlocklistExpiry <seconds>` | overrides how old block lists may get before a refresh |
 | `-WBTestAdvancedRules <rule>` | adds a filter rule (uBO or AdGuard syntax, once per rule) to the advanced rules for this launch ([`engine.md`](engine.md#advanced-rules)) |
 
@@ -922,6 +925,43 @@ xcodebuild test -project Browser.xcodeproj -scheme Browser \
 The watchdog test opens the player from the menu's Play Video: a held
 Play/Pause over a playing page opens the menu instead
 (`testHoldPlayPauseOpensMenuWhileMediaPlays`).
+
+## Profile tests in the simulator
+
+`BrowserUITests/ProfileTests` opens profiles with `-WBProfile` and through
+the picker, and reads what a page found from the test server's
+`/profile-data` (a cookie, localStorage and IndexedDB named after the
+profile, reported to `/profile-data/last`):
+
+- `testProfilesKeepSiteDataApart`: two test profiles (`aaaaaaa1`,
+  `aaaaaaa2`) and the default one keep cookies, localStorage and IndexedDB
+  apart across a kill and relaunch.
+- `testPickerSwitchesProfiles`: the menu's avatar opens the picker, Menu
+  backs out, a card switches and the menu then shows that profile.
+- `testAddAndDeleteProfileInSettings`: Settings > Profiles adds one by name
+  and deletes it from Edit Profile after the confirmation.
+- `testPINLocksAndUnlocks`: a PIN set by typing it twice on the pad locks
+  the profile after the app was away (`-WBProfileLockSeconds 2`); a wrong
+  PIN says so, the right one brings the page back; the PIN is removed again.
+- `testGuestLeavesNothing`: Guest's tabs are private, Favorite is dimmed,
+  and nothing of one Guest session reaches the next or the default profile.
+
+Run them like the focus tests, with the server on port 8200 (or
+`TEST_RUNNER_WB_SERVER`):
+
+```bash
+xcodebuild test -project Browser.xcodeproj -scheme Browser \
+  -destination 'platform=tvOS Simulator,id=<sim-udid>' \
+  -only-testing:BrowserUITests/ProfileTests
+```
+
+Delete the app from the simulator first to cover a fresh install's first
+launch, which only that launch runs (`xcrun simctl boot <sim-udid>`, then
+`xcrun simctl uninstall <sim-udid> local.appletvbrowser`: on a shut-down
+simulator `uninstall` fails, and the old profiles stay): the first launch of a fresh install once crashed in
+code that a flag then skipped on every later launch (BUGS.md). After a run,
+the diagnostics log in the app's container must name no profile: grep it
+for the test profiles' names (`Test aaaaaaa1`) and expect nothing.
 
 ## Menu buttons flashing white
 
@@ -1301,8 +1341,24 @@ refuses agent requests, then relaunches with agent access, checks `ui`,
 `key` and `press` (Reading the screen as text), and uses them to open a
 private tab on a page with a random title that no state message may
 contain, over the page, the menu or the tab grid; then it closes that tab.
-65 checks; on 2026-11-08 they passed in the simulator with the React
-panel's build, and before it with the transfer
+In a simulator only (it adds and deletes a profile), it relaunches into a
+test profile (`-WBProfile e2e0e2e0`, `-WBProfileLockSeconds 2`) and checks
+profiles from the phone: the state names the profiles by name and picture
+only; Set PIN in Settings > Profiles (reached with agent presses, and
+`axe` down presses where a row is not on screen yet) puts the pad on the
+phone, whose digits fill the dots, Delete takes one off, and the PIN typed
+twice is set; a switch to a profile without a PIN keeps the phone
+connected; one with a PIN puts the TV's pad on the phone with no notice,
+a wrong PIN and Cancel switch nothing, the right one switches; Guest
+opens; an unknown id is `profile-gone`; after the app was away the locked
+profile sends no tabs or page, Back and Home answer `locked`, and its PIN
+from the phone brings its page back. Last it deletes the test profile
+(Edit Profile through the picker's long press, as `axe` presses it; the
+alert's Delete through the remote's keys, since `accessibilityActivate`
+does not run a UIKit alert action). 84 checks; on 2026-11-08 they passed
+in the simulator on `feat/profiles` merged with main's Open on TV (82
+with the phone's profiles alone, 65 before them, with the
+React panel's build), and before it with the transfer
 secret (61 with the one-time code, 60 with per-phone credentials, 55
 before them, also after the loader replaced the panel's page; on
 2026-11-07, with 53 checks, also on the Apple TV).
@@ -1363,7 +1419,12 @@ transport and two certificate hashes; the public copy opens WebTransport
 pinned to the hash, enrols with the code (the TV logs the pairing over the
 secure transport) and keeps its own credential instead of the code's
 secret, runs the panel, clears the fragment and keeps the pairing; a Menu
-press in the panel opens the TV's menu; opened again, it connects with its
+press in the panel opens the TV's menu; the profile picture in the
+status pill opens Profiles, whose Guest switches the TV (the watcher sees
+it) and the default profile back, and a `pin` handed to the page opens
+the PIN sheet with four dots and sends one digit per key (a closing
+sheet counts as closed: its exit animation may never run in a window
+nobody sees); opened again, it connects with its
 credential and is not paired twice; a wrong hash gets no session and the
 TV sees no request; a copy on another origin and a wrong secret are
 refused, which the app's diagnostics log must say (the loader forgets a
@@ -1397,8 +1458,11 @@ its ✕ must stay closed after a reload and show again once the TV's This
 Network went to Shared and back to Home (agent access presses the two
 rows on the Phone Remote screen); the main screen has no Add to Home
 Screen chip, and the entry in This phone opens the sheet with the
-transfer address. 38 checks; on 2026-11-08 they passed in the simulator
-with the React panel.
+transfer address. The phone's profiles add five checks (switching, and a
+PIN typed from the phone). 43 checks; on 2026-11-08 they passed in the
+simulator on `feat/profiles` merged with main (one run under a
+concurrent Release build failed the wrong-hash check once, "no token in
+time", and passed when run again).
 
 Two things the tester does that a phone does not need: it tells the page
 it is visible (a window nobody sees is hidden, and the loader does not

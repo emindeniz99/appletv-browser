@@ -42,10 +42,16 @@ public enum DefaultsBudget {
     /// Advanced rules the runtime guard stopped on a site (`DisabledAdvancedRules`), newest
     /// first. An entry (`{"site":"example.com","rule":"<16 hex digits>"}`) takes about 50 bytes.
     public static let disabledAdvancedRules = Share(maxItems: 40, maxBytes: 2 * 1024, maxItemBytes: 320)
-    /// The block lists' small state: which lists the user turned on or off, and for each list
+    /// Which block lists a profile turned on or off (`BlocklistChoices`), in each profile's suite.
+    /// An entry (`"adguard-122":true`) takes about 20 bytes: every list of today's two catalogs
+    /// switched away from its default (161) takes 3,005 bytes. With `blocklistState` this was one
+    /// 8 KB share until the choices became a profile's (2026-11-08); the two still take 8 KB.
+    public static let blocklistChoices = Share(maxItems: 200, maxBytes: 3_584, maxItemBytes: 64)
+    /// The block lists' device state (`BlocklistState`), in the standard suite only: for each list
     /// fetched on the device its ETag, version and last success (`ListFetchState`, about
-    /// 200 bytes). The lists themselves live in Caches.
-    public static let blocklistState = Share(maxItems: 120, maxBytes: 8 * 1024, maxItemBytes: 512)
+    /// 220 bytes; the 15 default lists and 2 catalogs take about 3.8 KB), each group's compile time
+    /// and the lists waiting for a conversion. The lists themselves live in Caches.
+    public static let blocklistState = Share(maxItems: 120, maxBytes: 4_608, maxItemBytes: 512)
     /// Sites with "Answer Cookie Banners" off (`CookieBannerOffSites`), most recent first.
     public static let cookieBannerOffSites = Share(maxItems: 100, maxBytes: 4 * 1024, maxItemBytes: 256)
     /// Sites whose addresses keep their tracking parameters (`TrackingParameterSites`).
@@ -66,8 +72,8 @@ public enum DefaultsBudget {
 
     /// Every share; with `settingsRoom` they add up to at most `total`.
     public static let shares = [
-        bookmarks, fallbackSession, siteZooms, sitePreferences, blockingOffSites, disabledAdvancedRules, blocklistState,
-        cookieBannerOffSites, trackingParameterSites, addOns, siteRules, pairedPhones,
+        bookmarks, fallbackSession, siteZooms, sitePreferences, blockingOffSites, disabledAdvancedRules,
+        blocklistChoices, blocklistState, cookieBannerOffSites, trackingParameterSites, addOns, siteRules, pairedPhones,
     ]
 
     public struct Share: Sendable {

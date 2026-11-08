@@ -30,41 +30,127 @@ extension Notification.Name {
 
 enum WebsiteData {
 
-    /// The store every normal web view uses, the cookie backup reads and Clear Cookies & Website
-    /// Data empties. It takes Block All Cookies when it is made, before any page loads.
-    static let persistentStore: WebKitWebsiteDataStore? = {
-        let store = makePersistentStore()
+    /// The store every normal web view of the active profile uses, the cookie backup reads and
+    /// Clear Cookies & Website Data empties. Made once per profile switch, when first asked for;
+    /// it takes Block All Cookies when it is made, before any page loads. Nil for Guest (whose
+    /// tabs are all private) and for a profile whose store cannot have its own cookie file:
+    /// normal tabs then fail closed, as private tabs do without a non-persistent store.
+    static var persistentStore: WebKitWebsiteDataStore? {
+        let storage = ProfileStorage.current
+        if let made = activeStore, made.profile == storage.id { return made.store }
+        let store = makePersistentStore(for: storage)
         if let store { applyCookiePolicy(to: store) }
+        activeStore = (storage.id, store)
+        if let store { madeStores[storage.id] = WeakStore(store: store) }
         return store
-    }()
+    }
 
-    private static func makePersistentStore() -> WebKitWebsiteDataStore? {
-        guard let storeClass = WebKitRuntime.websiteDataStore else { return nil }
-        let fileManager = FileManager.default
-        guard let (configurationClass, customStore) = WebKitRuntime.websiteDataStoreConfiguration,
-            let caches = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first
+    /// The active profile's store, kept until the profile is left.
+    private static var activeStore: (profile: String, store: WebKitWebsiteDataStore?)?
+
+    /// Every profile store made in this run, held weakly: a profile whose store is still alive
+    /// (a web view on its way out) is not deleted until the next launch (`ProfileRemoval`).
+    private struct WeakStore {
+        weak var store: WebKitWebsiteDataStore?
+    }
+    private static var madeStores: [String: WeakStore] = [:]
+
+    /// Leaving a profile: the app lets go of its store and of the private store, so WebKit can
+    /// close both once the last web view of the profile is gone.
+    static func releaseStores() {
+        activeStore = nil
+        privateStore = nil
+    }
+
+    /// Whether a profile's store was made in this run: WebKit's data store machinery is up.
+    static var hasMadeStore: Bool { !madeStores.isEmpty }
+
+    /// Each profile's store: its own folders and its own cookie file (`ProfileStorage`). Without
+    /// the cookie file a configured store would use WebKit's default cookie storage, shared by
+    /// every store (measured), so none is made without it. Only when this WebKit lacks the
+    /// private configuration does the default profile fall back to WebKit's default store (pages
+    /// still load; site storage may not survive a relaunch); other profiles then fail closed.
+    private static func makePersistentStore(for storage: ProfileStorage) -> WebKitWebsiteDataStore? {
+        guard !storage.isGuest, let storeClass = WebKitRuntime.websiteDataStore else { return nil }
+        guard WebKitRuntime.canMakeProfileStores,
+            let (configurationClass, customStore) = WebKitRuntime.websiteDataStoreConfiguration,
+            let data = storage.siteDataFolder, let networkCache = storage.networkCacheFolder,
+            let cacheStorage = storage.cacheStorageFolder, let cookieFile = storage.cookieFile
         else {
+            guard storage.isDefault else {
+                Diagnostics.log(.storage, "This WebKit cannot keep a profile's data apart; its normal tabs stay closed")
+                return nil
+            }
             Diagnostics.log(.storage, "Using WebKit's default data store: site storage may not survive a relaunch")
             return storeClass.defaultDataStore()
         }
-        let data = caches.appending(path: "WebKit/WebsiteData", directoryHint: .isDirectory)
-        let webKitCaches = caches.appending(path: "WebKit", directoryHint: .isDirectory)
         let configuration = configurationClass.init()
         configuration.setGeneralStorageDirectory(data.appending(path: "Default", directoryHint: .isDirectory))
         configuration.setWebStorageDirectory(data.appending(path: "LocalStorage", directoryHint: .isDirectory))
         configuration.setIndexedDBDatabaseDirectory(data.appending(path: "IndexedDB", directoryHint: .isDirectory))
         configuration.setServiceWorkerRegistrationDirectory(
             data.appending(path: "ServiceWorkers", directoryHint: .isDirectory))
-        configuration.setCacheStorageDirectory(
-            webKitCaches.appending(path: "CacheStorage", directoryHint: .isDirectory))
-        configuration.setNetworkCacheDirectory(
-            webKitCaches.appending(path: "NetworkCache", directoryHint: .isDirectory))
+        configuration.setCacheStorageDirectory(cacheStorage)
+        configuration.setNetworkCacheDirectory(networkCache)
+        guard let cookies = (configuration as AnyObject) as? WebKitCookieStorageFile else { return nil }
+        try? FileManager.default.createDirectory(
+            at: cookieFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        cookies.setCookieStorageFile(cookieFile)
         let store = customStore.init(configuration: configuration)
         guard let store = store as? WebKitWebsiteDataStore, store.isPersistent else {
-            Diagnostics.log(.storage, "The configured data store is not persistent; using WebKit's default one")
-            return storeClass.defaultDataStore()
+            Diagnostics.log(.storage, "The configured data store is not persistent; normal tabs stay closed")
+            return nil
         }
         return store
+    }
+
+    /// Deleting profile `id` (`ProfileRemoval`), which is not the active one: its store is made
+    /// on its folders, WebKit removes every kind of data from it, and the app lets go of it.
+    /// True when no reference to a store of that profile is left, so its folders may go.
+    static func removeData(ofProfile id: String) async -> Bool {
+        guard id != ProfileStorage.current.id, let storeClass = WebKitRuntime.websiteDataStore else { return false }
+        do {
+            let storage = ProfileStorage(id: id)
+            guard let store = madeStores[id]?.store ?? makePersistentStore(for: storage) else { return true }
+            madeStores[id] = WeakStore(store: store)
+            await withCheckedContinuation { continuation in
+                store.removeData(ofTypes: storeClass.allWebsiteDataTypes(), modifiedSince: .distantPast) {
+                    continuation.resume()
+                }
+            }
+        }
+        // The app's last reference went with the scope above; WebKit lets go of the store once
+        // its last callback has returned. Wait a little for that, never for long.
+        for _ in 0..<10 where madeStores[id]?.store != nil {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return madeStores[id]?.store == nil
+    }
+
+    /// The stores WebKit keeps by identifier; nil when it does not say within 5 seconds.
+    static func identifierStores() async -> [UUID]? {
+        guard let stores = WebKitRuntime.identifierDataStores else { return nil }
+        var listed: [UUID]?
+        let fetch = Task {
+            listed = await withCheckedContinuation { continuation in
+                stores.fetchAllDataStoreIdentifiers { continuation.resume(returning: $0) }
+            }
+        }
+        // A cancelled wait cannot interrupt a WebKit callback; the answer is dropped instead.
+        guard await Deadline.wait(for: fetch, atMost: .seconds(5)) else { return nil }
+        return listed
+    }
+
+    /// Removes a store WebKit keeps by identifier (the profiles probe's), never one in use.
+    /// Returns WebKit's error, nil when it went.
+    static func removeIdentifierStore(_ identifier: UUID, from stores: WebKitIdentifierDataStores.Type) async
+        -> String?
+    {
+        await withCheckedContinuation { continuation in
+            stores.removeDataStore(forIdentifier: identifier) { error in
+                continuation.resume(returning: error.map { "\($0)" })
+            }
+        }
     }
 
     /// Settings > Block All Cookies, on both stores. WebKit's cookie policy is per store, not per

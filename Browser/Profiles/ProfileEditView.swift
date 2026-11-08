@@ -1,0 +1,233 @@
+//
+//  ProfileEditView.swift
+//  Browser
+//
+//  Add Profile and Edit Profile (docs/design/profiles.md): the name (20 characters at most,
+//  unique ignoring case), the picture, the PIN (set by typing it twice; changing or removing it
+//  asks for the old one) and Delete, which names what goes. Opened from the picker's long press
+//  and from Settings > Profiles.
+//
+
+import BrowserCore
+import SwiftUI
+
+struct ProfileEditView: View {
+    /// Nil: a new profile.
+    let profileID: String?
+    /// The new profile's id when one was added; nil otherwise (cancelled, saved, deleted).
+    let onDone: (String?) -> Void
+
+    @State private var profiles = Profiles.shared
+    @State private var name = ""
+    @State private var avatar = ProfileAvatar(symbol: 0, color: 0)
+    @State private var problem: String?
+    @State private var pinPurpose: PinPadModel.Purpose?
+    @State private var confirmDelete = false
+
+    private var profile: Profile? { profileID.flatMap(profiles.list.profile) }
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Form {
+            Section {
+                HStack {
+                    Spacer()
+                    ProfileAvatarView(avatar: avatar, size: 140)
+                    Spacer()
+                }
+                .listRowBackground(Color.clear)
+                TextField(
+                    String(localized: "profiles.name", defaultValue: "Name"), text: $name,
+                    prompt: Text(verbatim: profile?.name ?? "")
+                )
+                .autocorrectionDisabled()
+                .onSubmit(saveName)
+                .accessibilityIdentifier("profiles.edit.name")
+            } footer: {
+                if let problem { Text(verbatim: problem).foregroundStyle(.red) }
+            }
+
+            Section(String(localized: "profiles.avatar", defaultValue: "Picture")) {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 20) {
+                        ForEach(ProfileAvatar.symbols.indices, id: \.self) { index in
+                            Button {
+                                setAvatar(ProfileAvatar(symbol: index, color: avatar.color))
+                            } label: {
+                                Image(systemName: ProfileAvatar.symbols[index])
+                                    .font(.system(size: 34, weight: .semibold))
+                                    .frame(width: 70, height: 70)
+                            }
+                            .accessibilityIdentifier("profiles.edit.symbol.\(index)")
+                            .accessibilityAddTraits(avatar.symbol == index ? .isSelected : [])
+                        }
+                    }
+                    .padding(.vertical, 12)
+                }
+                .scrollClipDisabled()
+                ScrollView(.horizontal) {
+                    HStack(spacing: 20) {
+                        ForEach(ProfileAvatar.colors.indices, id: \.self) { index in
+                            Button {
+                                setAvatar(ProfileAvatar(symbol: avatar.symbol, color: index))
+                            } label: {
+                                Circle()
+                                    .fill(Color(hex: ProfileAvatar.colors[index]))
+                                    .frame(width: 56, height: 56)
+                                    .overlay {
+                                        if avatar.color == index {
+                                            Image(systemName: "checkmark").font(.title3.bold())
+                                        }
+                                    }
+                            }
+                            .accessibilityIdentifier("profiles.edit.color.\(index)")
+                            .accessibilityAddTraits(avatar.color == index ? .isSelected : [])
+                        }
+                    }
+                    .padding(.vertical, 12)
+                }
+                .scrollClipDisabled()
+            }
+
+            if let profile {
+                Section {
+                    if profile.hasPIN {
+                        Button(String(localized: "profiles.pin.change", defaultValue: "Change PIN")) {
+                            pinPurpose = .change
+                        }
+                        .accessibilityIdentifier("profiles.edit.changePIN")
+                        Button(String(localized: "profiles.pin.remove", defaultValue: "Remove PIN")) {
+                            pinPurpose = .remove
+                        }
+                        .accessibilityIdentifier("profiles.edit.removePIN")
+                    } else {
+                        Button(String(localized: "profiles.pin.set", defaultValue: "Set PIN")) {
+                            pinPurpose = .set
+                        }
+                        .accessibilityIdentifier("profiles.edit.setPIN")
+                    }
+                } footer: {
+                    Text(
+                        String(
+                            localized: "profiles.pin.footer",
+                            defaultValue:
+                                "A PIN keeps others out of this profile. It is a lock, not encryption. If it is forgotten, the only way back is to delete the profile."
+                        ))
+                }
+                if !profile.isDefault {
+                    Section {
+                        Button(role: .destructive) {
+                            confirmDelete = true
+                        } label: {
+                            DestructiveLabel(
+                                LocalizedStringKey(
+                                    String(localized: "profiles.delete", defaultValue: "Delete Profile")),
+                                systemImage: "trash")
+                        }
+                        .accessibilityIdentifier("profiles.edit.delete.destructive")
+                    }
+                }
+            } else {
+                Section {
+                    Button(String(localized: "profiles.add", defaultValue: "Add Profile"), action: add)
+                        .accessibilityIdentifier("profiles.edit.save")
+                } footer: {
+                    if !profiles.list.canAdd {
+                        Text(
+                            String(
+                                localized: "profiles.limit",
+                                defaultValue: "You can have up to \(ProfileList.maxOthers + 1) profiles."))
+                    }
+                }
+            }
+        }
+        .navigationTitle(
+            profileID == nil
+                ? String(localized: "profiles.add", defaultValue: "Add Profile")
+                : String(localized: "profiles.edit", defaultValue: "Edit Profile")
+        )
+        .onAppear {
+            if let profile {
+                name = profile.name
+                avatar = profile.avatar
+            } else {
+                avatar = ProfileAvatar.next(after: profiles.list.profiles.map(\.avatar))
+            }
+        }
+        .onDisappear(perform: saveName)
+        // Pushed, like Edit Profile itself: Menu on the pad cancels and comes back here.
+        .navigationDestination(
+            item: Binding(get: { pinPurpose.map(PinPurposeItem.init) }, set: { pinPurpose = $0?.purpose })
+        ) { item in
+            if let profile {
+                PinPadView(purpose: item.purpose, profileID: profile.id, profileName: profile.name) { _ in
+                    pinPurpose = nil
+                }
+            }
+        }
+        .alert(
+            Text(String(localized: "profiles.delete.title", defaultValue: "Delete \(profile?.name ?? "")?")),
+            isPresented: $confirmDelete
+        ) {
+            Button(String(localized: "profiles.delete.confirm", defaultValue: "Delete"), role: .destructive) {
+                guard let id = profile?.id else { return }
+                Task {
+                    await ProfileActions.delete(id)
+                    onDone(nil)
+                    dismiss()
+                }
+            }
+            .accessibilityIdentifier("profiles.delete.confirm.destructive")
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(
+                String(
+                    localized: "profiles.delete.message",
+                    defaultValue: "Its sign-ins, history, bookmarks, tabs and settings go. This can't be undone."))
+        }
+    }
+
+    private func setAvatar(_ new: ProfileAvatar) {
+        avatar = new
+        if let id = profile?.id { profiles.setAvatar(new, for: id) }
+    }
+
+    /// An existing profile takes its new name when the keyboard closes.
+    private func saveName() {
+        guard let profile, name != profile.name else { return }
+        if let problem = profiles.rename(profile.id, to: name) {
+            self.problem = Self.describe(problem)
+        } else {
+            problem = nil
+            name = profiles.list.profile(profile.id)?.name ?? name
+        }
+    }
+
+    private func add() {
+        switch profiles.add(name: name) {
+        case .success(let added):
+            profiles.setAvatar(avatar, for: added.id)
+            onDone(added.id)
+            dismiss()
+        case .failure(.limit):
+            problem = String(
+                localized: "profiles.limit", defaultValue: "You can have up to \(ProfileList.maxOthers + 1) profiles.")
+        case .failure(.name(let nameProblem)):
+            problem = Self.describe(nameProblem)
+        }
+    }
+
+    static func describe(_ problem: ProfileList.NameProblem) -> String {
+        switch problem {
+        case .empty: String(localized: "profiles.name.empty", defaultValue: "Give the profile a name.")
+        case .taken: String(localized: "profiles.name.taken", defaultValue: "Another profile has this name.")
+        }
+    }
+}
+
+/// `PinPadModel.Purpose` as a presentation item.
+private struct PinPurposeItem: Identifiable, Hashable {
+    let purpose: PinPadModel.Purpose
+    var id: String { "\(purpose)" }
+}

@@ -7,9 +7,12 @@
 //  UserDefaults and the Keychain to stay; the simulator cannot show what a real purge takes
 //  (docs/storage.md), so the copy is kept whether or not one ever happens.
 //
-//  It reads only WebKit's default (persistent) store. Private tabs live in a separate
-//  non-persistent store that this file never touches. The rules (which cookies, how they are
-//  split, what a launch restores) are CookieBackup in BrowserCore.
+//  It reads only the active profile's persistent store, and writes that profile's own copy
+//  (`ProfileStorage.current.cookieBackupService`: `<bundle id>.cookie-backup` for the default
+//  profile, `<bundle id>.cookie-backup.<id>` for another). Guest has no copy: nothing is backed
+//  up, restored or deleted for it. Private tabs live in a separate non-persistent store that this
+//  file never touches. The rules (which cookies, how they are split, the caps, what a launch
+//  restores) are CookieBackup in BrowserCore.
 //
 
 import BrowserCore
@@ -18,8 +21,9 @@ import Security
 
 enum CookieVault {
 
-    /// Keychain items of the backup: one generic password per chunk, the account is its index.
-    private static let service = (Bundle.main.bundleIdentifier ?? "local.appletvbrowser") + ".cookie-backup"
+    /// The active profile's backup: one generic password per chunk, the account is its index.
+    /// Nil for Guest.
+    private static var service: String? { ProfileStorage.current.cookieBackupService }
     /// A backup waits this long after a navigation, so a burst of page loads writes once.
     private static let debounce: Duration = .seconds(5)
     /// A launch waits at most this long for WebKit before loading pages anyway.
@@ -33,12 +37,29 @@ enum CookieVault {
     private static var lastWritten: [Data]?
     /// Holds every backup until the launch restore has finished.
     private static var gate = CookieBackupGate()
+    /// The profile the state above belongs to. When another profile is active, the state starts
+    /// again (`followProfile`): its copy is unknown and its restore has not run.
+    private static var owner: String?
+
+    /// Starts the state again when the active profile changed since it was last used, so one
+    /// profile's copy is never compared with, or held back by, another's.
+    private static func followProfile() {
+        let id = ProfileStorage.current.id
+        guard owner != id else { return }
+        owner = id
+        pendingBackup?.cancel()
+        pendingBackup = nil
+        generation += 1
+        lastWritten = nil
+        gate = CookieBackupGate()
+    }
 
     // MARK: Restore
 
-    /// Puts back every backed-up cookie that WebKit's store lost. Runs once at launch, before
-    /// the first page loads; returns after `restoreTimeout` at most, so a stuck WebKit cannot
-    /// hold the browser on a black screen. The restore itself goes on in the background.
+    /// Puts back every backed-up cookie that the active profile's store lost. Runs at launch and
+    /// after a profile switch, before the first page loads; returns after `restoreTimeout` at
+    /// most, so a stuck WebKit cannot hold the browser on a black screen. The restore itself
+    /// goes on in the background.
     static func restoreMissingCookies() async {
         let restore = Task { await restore() }
         if await !Deadline.wait(for: restore, atMost: restoreTimeout) {
@@ -47,26 +68,30 @@ enum CookieVault {
     }
 
     private static func restore() async {
+        followProfile()
+        let restoring = owner
         defer {
-            if gate.restoreFinished() { scheduleBackup() }
+            // A switch while this ran started another profile's state; its gate is not ours.
+            if owner == restoring, gate.restoreFinished() { scheduleBackup() }
         }
-        // A fresh install (no marker in defaults, which a delete wipes) must not get back the
-        // logins of a deleted copy whose Keychain items outlived it: delete them first.
-        let stored = readChunks()
-        let launch = CookieBackup.launchBackup(
-            chunks: stored, installMarked: UserDefaults.standard.bool(forKey: CookieBackup.installMarkerKey))
+        // A fresh install (no marker in the device's defaults, which a delete wipes) must not
+        // get back the logins of a deleted copy whose Keychain items outlived it, nor its PINs:
+        // every profile's items go first, whichever profile is active.
+        let installMarked = ProfileStorage.device.bool(forKey: CookieBackup.installMarkerKey)
+        let stored = installMarked ? (service.map { readChunks(service: $0) } ?? []) : []
+        let launch = CookieBackup.launchBackup(chunks: stored, installMarked: installMarked)
         // The items as they are now; nil when unknown, so the next backup writes in any case.
         var inKeychain: [Data]? = launch.chunks
         if launch.wipe {
-            if writeChunks([]) {
-                UserDefaults.standard.set(true, forKey: CookieBackup.installMarkerKey)
-                Diagnostics.log(.storage, "First launch after install; deleted \(stored.count) Keychain cookie items")
+            if let deleted = ProfileSecrets.deleteItemsOfEarlierInstall() {
+                ProfileStorage.device.set(true, forKey: CookieBackup.installMarkerKey)
+                Diagnostics.log(.storage, "First launch after install; deleted \(deleted) Keychain items of profiles")
             } else {
                 inKeychain = nil
-                Diagnostics.log(.storage, "First launch after install; Keychain cookie items could not be deleted")
+                Diagnostics.log(.storage, "First launch after install; Keychain items of profiles could not be deleted")
             }
         }
-        guard let store = defaultCookieStore() else { return }
+        guard service != nil, let store = defaultCookieStore() else { return }
         let startedIn = generation
         let chunks = launch.chunks
         lastWritten = inKeychain
@@ -102,6 +127,7 @@ enum CookieVault {
 
     /// Backs up a few seconds after the last navigation of a normal tab.
     static func scheduleBackup() {
+        followProfile()
         pendingBackup?.cancel()
         pendingBackup = Task {
             try? await Task.sleep(for: debounce)
@@ -112,31 +138,38 @@ enum CookieVault {
 
     /// Writes the backup now (the app is going to the background). Until the launch restore has
     /// finished it writes nothing; the backup then runs once the restore is done.
+    /// A switch saves the profile it leaves with this before the new one is active.
     static func backUpNow() async {
+        followProfile()
         pendingBackup?.cancel()
         pendingBackup = nil
-        guard gate.requestBackup() else { return }
+        // The service and cap are taken now: the copy goes to the profile whose cookies are read.
+        guard let service, gate.requestBackup() else { return }
         guard let store = defaultCookieStore() else { return }
         let startedIn = generation
+        let cap = CookieBackup.cap(forProfile: ProfileStorage.current.id)
         let cookies = await allCookies(in: store).compactMap(BackedUpCookie.init)
-        let chunks = CookieBackup.chunks(of: CookieBackup.selection(cookies, now: Date()))
+        let chunks = CookieBackup.chunks(of: CookieBackup.selection(cookies, now: Date(), maxBytes: cap))
         guard generation == startedIn, chunks != lastWritten else { return }
-        if writeChunks(chunks) {
+        if writeChunks(chunks, service: service) {
             lastWritten = chunks
         } else {
             Diagnostics.log(.storage, "Cookie backup could not be written to the Keychain")
         }
     }
 
-    /// Clear Cookies & Website Data: the copy goes with the cookies.
+    /// Clear Cookies & Website Data: the active profile's copy goes with its cookies. Other
+    /// profiles' copies stay (deleting a profile deletes its own, `ProfileSecrets`).
     static func deleteBackup() {
+        followProfile()
         pendingBackup?.cancel()
         pendingBackup = nil
         generation += 1
+        guard let service else { return }
         // writeChunks counts errSecItemNotFound as success. Any other failure leaves the old
         // copy in the Keychain: say so, and forget what was written, so the next backup
         // replaces it rather than skipping as unchanged.
-        if writeChunks([]) {
+        if writeChunks([], service: service) {
             lastWritten = []
         } else {
             lastWritten = nil
@@ -161,7 +194,7 @@ enum CookieVault {
 
     /// Every chunk in order, or what is there when an index is missing (the decoder then
     /// rejects the backup as a whole).
-    private static func readChunks() -> [Data] {
+    private static func readChunks(service: String) -> [Data] {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -187,7 +220,7 @@ enum CookieVault {
 
     /// Replaces the backup with `chunks`. The items stay on this Apple TV only, readable once
     /// it has been unlocked after a restart (tvOS has no lock screen, so that is at boot).
-    private static func writeChunks(_ chunks: [Data]) -> Bool {
+    private static func writeChunks(_ chunks: [Data], service: String) -> Bool {
         let all: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service]
         let deleted = SecItemDelete(all as CFDictionary)
         guard deleted == errSecSuccess || deleted == errSecItemNotFound else { return false }

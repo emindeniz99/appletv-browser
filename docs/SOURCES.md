@@ -64,7 +64,7 @@ survey named them, and in the comparison of 2026-11-08
 ([`research/2026-11-08-comparison.md`](research/2026-11-08-comparison.md)),
 which read the code of each (nothing built or run) and added the rows from
 TV Bro down. None is a source yet; a row moves up when we take something
-from it. The comparison's candidates (C1 to C54) say what each could give.
+from it. The comparison's candidates (C1 to C57) say what each could give.
 
 | Repository | License | What it is | Worth a look |
 | --- | --- | --- | --- |

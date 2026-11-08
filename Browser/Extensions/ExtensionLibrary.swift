@@ -30,7 +30,8 @@ struct PreparedExtension {
 
 @MainActor @Observable
 final class ExtensionLibrary {
-    static let shared = ExtensionLibrary()
+    /// The active profile's (`ProfileContext`).
+    static var shared: ExtensionLibrary { ProfileContext.current.extensions }
 
     private(set) var extensions: [InstalledExtension] = []
     /// Extensions whose file is missing or changed on disk; they do not run.
@@ -54,14 +55,15 @@ final class ExtensionLibrary {
     @ObservationIgnored private let defaults: UserDefaults
     private static let key = "extensions.installed"
 
-    /// `Library/Caches/AddOns/Extensions`: on the Apple TV an app can write only in Caches (writing
-    /// under Application Support failed there), so tvOS may empty it; a missing file is then
-    /// reported, never fetched again without the install sheet.
-    static let folder: URL? = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
-        .appending(path: "AddOns/Extensions", directoryHint: .isDirectory)
+    /// The profile's `Library/Caches/AddOns/Extensions` (`ProfileStorage`): on the Apple TV an app
+    /// can write only in Caches (writing under Application Support failed there), so tvOS may
+    /// empty it; a missing file is then reported, never fetched again without the install sheet.
+    /// Nil for Guest, which installs nothing.
+    private let folder: URL?
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults, folder: URL?) {
         self.defaults = defaults
+        self.folder = folder
         extensions =
             defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode([InstalledExtension].self, from: $0) }
             ?? []
@@ -83,7 +85,7 @@ final class ExtensionLibrary {
             && UserscriptLibrary.shared.scripts.count + others.count + 1 <= DefaultsBudget.addOns.maxItems
     }
 
-    private func file(for id: String) -> URL? { Self.folder?.appending(path: id + ".bin") }
+    private func file(for id: String) -> URL? { folder?.appending(path: id + ".bin") }
 
     static func owner(_ id: String) -> String { "extension:" + id }
 

@@ -1,0 +1,131 @@
+// Profiles on the phone (docs/remote.md, The panel; docs/design/profiles.md, From the phone): the
+// active profile's picture in the status pill, the Profiles sheet to switch, and the PIN sheet,
+// which opens by itself while the TV shows its PIN pad. The phone never knows which profiles have
+// a PIN: a switch is sent the same way for every profile, and the TV answers one with a PIN by
+// showing its pad, which the state then carries as a digit count. Digits go one per message.
+
+import { Button } from 'react-aria-components';
+import {
+  Book, Check, CircleQuestionMark, Delete, EighthNote, Flame, Gamepad2, Heart, Leaf, Moon, PawPrint, Star, Sun, User, Zap,
+  type LucideIcon,
+} from 'lucide-react';
+import { send, useStore } from './store';
+import { t } from './strings';
+import type { PinPad, Profile } from './types';
+import { Sheet } from './ui';
+
+/** The TV's avatar symbols (SF Symbols names, `ProfileAvatar.symbols`) drawn with Lucide's. */
+const SYMBOLS: Record<string, LucideIcon> = {
+  'person.fill': User, 'star.fill': Star, 'heart.fill': Heart, 'leaf.fill': Leaf, 'flame.fill': Flame, 'bolt.fill': Zap,
+  'moon.fill': Moon, 'sun.max.fill': Sun, 'pawprint.fill': PawPrint, 'gamecontroller.fill': Gamepad2,
+  'music.note': EighthNote, 'book.fill': Book,
+};
+
+/** The TV sends `#rrggbb`; anything else gets Guest's grey rather than reaching the style. */
+const colour = (value: string | null | undefined): string => (value && /^#[0-9a-f]{6}$/i.test(value) ? value : '#525252');
+
+/** A profile's picture: its symbol on its colour, round; Guest is a question mark on grey. */
+export function Avatar({ profile, size = 28 }: { profile: Profile; size?: number }) {
+  const Icon = profile.guest ? CircleQuestionMark : SYMBOLS[profile.symbol ?? ''] ?? User;
+  return (
+    <span className="avatar" aria-hidden="true"
+      style={{ width: size, height: size, background: profile.guest ? '#525252' : colour(profile.color) }}>
+      <Icon />
+    </span>
+  );
+}
+
+// ---- Profiles -------------------------------------------------------------------------------
+
+export function ProfilesSheet({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  const { state } = useStore();
+  const active = state?.profile?.id;
+  const profiles = state?.profiles ?? [];
+  return (
+    <Sheet title={t('profiles')} isOpen={isOpen} onClose={onClose} id="profilesSheet">
+      {profiles.length === 0 ? <p className="muted">{t('noProfiles')}</p> : (
+        <ul className="list" aria-label={t('profiles')}>
+          {profiles.map((profile) => {
+            const current = profile.id === active;
+            return (
+              <li key={profile.id}>
+                <Button className={`item glass profile${current ? ' active' : ''}`} data-profile={profile.id}
+                  aria-label={current ? t('profileInUse', profile.name) : t('switchTo', profile.name)}
+                  onPress={() => {
+                    if (!current) send({ t: 'profile', id: profile.id });
+                    onClose();
+                  }}>
+                  <Avatar profile={profile} size={40} />
+                  <span className="main">
+                    <span className="ellipsis">{profile.name}</span>
+                    {profile.guest && <span className="small muted">{t('guestPrivate')}</span>}
+                  </span>
+                  {current && <Check className="check" aria-hidden />}
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="small muted">{t('profilesHint')}</p>
+    </Sheet>
+  );
+}
+
+// ---- The PIN pad ----------------------------------------------------------------------------
+
+/** A PIN's length (`PINVerifier.length` on the TV). */
+const LENGTH = 4;
+
+function prompt(pin: PinPad): string {
+  switch (pin.step) {
+    case 'new': return t('pinNew');
+    case 'confirm': return t('pinAgain');
+    default: return t('pinEnter', pin.profile);
+  }
+}
+
+function message(pin: PinPad): string {
+  switch (pin.msg) {
+    case 'wrong': return t('pinWrong');
+    case 'mismatch': return t('pinMismatch');
+    case 'wait': return t('pinWait');
+    default: return '';
+  }
+}
+
+/** Open while the TV shows its PIN pad. Closing it cancels the pad on the TV, as Menu does there. */
+export function PinSheet() {
+  const { state } = useStore();
+  const pin = state?.pin;
+  const waiting = pin?.msg === 'wait';
+  const key = (digit: number) => (
+    <Button key={digit} className="btn round key pin-key" aria-label={String(digit)} isDisabled={waiting}
+      onPress={() => send({ t: 'pin', digit })}>{digit}</Button>
+  );
+  const progress = t('pinProgress', String(pin?.digits ?? 0));
+  return (
+    <Sheet title={pin?.profile ?? ''} isOpen={!!pin} onClose={() => send({ t: 'pin', cancel: true })} id="pinSheet">
+      {pin && (
+        <div className="pin">
+          <p className="centered">{prompt(pin)}</p>
+          <div className="pin-dots" role="img" aria-label={progress} aria-live="polite">
+            {Array.from({ length: LENGTH }, (_, index) => (
+              <span key={index} className={`pin-dot${index < pin.digits ? ' on' : ''}`} />
+            ))}
+          </div>
+          <p className="pin-message small" role="status">{message(pin)}</p>
+          <div className="pin-keys">
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key)}
+            <span aria-hidden="true" />
+            {key(0)}
+            <Button className="btn round key pin-key" aria-label={t('pinDelete')} isDisabled={!pin.digits}
+              onPress={() => send({ t: 'pin', delete: true })}><Delete aria-hidden /></Button>
+          </div>
+          <Button className="btn wide" onPress={() => send({ t: 'pin', cancel: true })}>{t('cancel')}</Button>
+          <p className="tiny muted centered">{t('pinHint')}</p>
+        </div>
+      )}
+    </Sheet>
+  );
+}

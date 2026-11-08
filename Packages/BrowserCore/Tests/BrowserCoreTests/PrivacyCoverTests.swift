@@ -37,4 +37,12 @@ import Testing
         #expect(!PrivacyCover.isNeeded(screen(privateTabs: true)))
         #expect(!PrivacyCover.isNeeded(screen(overPage: true)))
     }
+
+    @Test("A profile with a PIN, and Guest, are covered whatever shows: the card must not show them")
+    func lockedProfile() {
+        let normal = PrivacyCover.Screen(
+            shownTabIsPrivate: false, playerTabIsPrivate: false, hasScreenOverPage: false, hasPrivateTabs: false,
+            profileIsLocked: true)
+        #expect(PrivacyCover.isNeeded(normal))
+    }
 }

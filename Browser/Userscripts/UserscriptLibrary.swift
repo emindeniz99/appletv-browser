@@ -37,7 +37,8 @@ struct BuiltInUserscript {
 
 @MainActor @Observable
 final class UserscriptLibrary {
-    static let shared = UserscriptLibrary()
+    /// The active profile's (`ProfileContext`).
+    static var shared: UserscriptLibrary { ProfileContext.current.userscripts }
 
     /// Installed scripts, built-in ones first, then newest first.
     private(set) var scripts: [InstalledUserscript] = []
@@ -79,14 +80,15 @@ final class UserscriptLibrary {
     @ObservationIgnored private let defaults: UserDefaults
     private static let key = "userscripts.installed"
 
-    /// `Library/Caches/AddOns/Userscripts`: on the Apple TV an app can write only in Caches (writing
-    /// under Application Support failed there), so tvOS may empty it; a missing file is then
-    /// reported, never fetched again without the install sheet.
-    static let folder: URL? = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
-        .appending(path: "AddOns/Userscripts", directoryHint: .isDirectory)
+    /// The profile's `Library/Caches/AddOns/Userscripts` (`ProfileStorage`): on the Apple TV an app
+    /// can write only in Caches (writing under Application Support failed there), so tvOS may
+    /// empty it; a missing file is then reported, never fetched again without the install sheet.
+    /// Nil for Guest, which installs nothing.
+    @ObservationIgnored private let folder: URL?
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults, folder: URL?) {
         self.defaults = defaults
+        self.folder = folder
         let stored =
             defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode([InstalledUserscript].self, from: $0) }
             ?? []
@@ -146,7 +148,7 @@ final class UserscriptLibrary {
     // MARK: Files
 
     private func directory(for id: String) -> URL? {
-        Self.folder?.appending(path: id, directoryHint: .isDirectory)
+        folder?.appending(path: id, directoryHint: .isDirectory)
     }
 
     /// The script's own source, as installed.

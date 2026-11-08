@@ -21,12 +21,20 @@ public struct BlocklistGroup: Equatable, Sendable {
     public var estimatedRules: Int
     /// One list alone is past the limit; the converter keeps its first 150,000 rules.
     public var isOverLimit: Bool
+    /// For the hosts group, the lists of the other groups it is pruned against (`HostPruning`),
+    /// sorted; empty for every other group. Part of what the group is: the same lists pruned
+    /// against other lists make other JSON, so a profile with another list off elsewhere needs
+    /// its own hosts group.
+    public var prunedAgainst: [String]
 
-    public init(name: String, listIDs: [String], estimatedRules: Int, isOverLimit: Bool = false) {
+    public init(
+        name: String, listIDs: [String], estimatedRules: Int, isOverLimit: Bool = false, prunedAgainst: [String] = []
+    ) {
         self.name = name
         self.listIDs = listIDs
         self.estimatedRules = estimatedRules
         self.isOverLimit = isOverLimit
+        self.prunedAgainst = prunedAgainst
     }
 }
 
@@ -83,6 +91,24 @@ public enum BlocklistGrouping {
                         estimatedRules: part.rules + exceptionRules, isOverLimit: part.over))
             }
         }
+        let all = result.map { (name: $0.name, listIDs: $0.listIDs) }
+        for index in result.indices {
+            result[index].prunedAgainst = prunedAgainst(
+                group: result[index].name, listIDs: result[index].listIDs, among: all)
+        }
         return result
+    }
+
+    /// The lists a hosts group (`HostPruning.group`, or one it continues in) is pruned against:
+    /// every list of the other groups, its own excepted, sorted. Empty for any other group. The
+    /// app prunes against exactly these, and the build against the other default lists, which are
+    /// the other bundled groups' lists, so the same formula over the manifest's groups gives a
+    /// bundled hosts group's pruning.
+    public static func prunedAgainst(
+        group: String, listIDs: [String], among groups: [(name: String, listIDs: [String])]
+    ) -> [String] {
+        guard group == HostPruning.group || group.hasPrefix(HostPruning.group + "-") else { return [] }
+        let others = Set(groups.filter { $0.name != group }.flatMap(\.listIDs))
+        return others.subtracting(listIDs).sorted()
     }
 }

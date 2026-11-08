@@ -19,12 +19,19 @@ public enum PrivacyCover {
         public var hasScreenOverPage: Bool
         /// Any tab is private.
         public var hasPrivateTabs: Bool
+        /// The active profile has a PIN (or is Guest): whatever is on screen is that person's,
+        /// and the app switcher's card must not show it while the profile may lock.
+        public var profileIsLocked: Bool
 
-        public init(shownTabIsPrivate: Bool, playerTabIsPrivate: Bool, hasScreenOverPage: Bool, hasPrivateTabs: Bool) {
+        public init(
+            shownTabIsPrivate: Bool, playerTabIsPrivate: Bool, hasScreenOverPage: Bool, hasPrivateTabs: Bool,
+            profileIsLocked: Bool = false
+        ) {
             self.shownTabIsPrivate = shownTabIsPrivate
             self.playerTabIsPrivate = playerTabIsPrivate
             self.hasScreenOverPage = hasScreenOverPage
             self.hasPrivateTabs = hasPrivateTabs
+            self.profileIsLocked = profileIsLocked
         }
     }
 
@@ -32,6 +39,7 @@ public enum PrivacyCover {
     /// the menu's tab thumbnails and All Tabs show private tabs' snapshots and titles over a
     /// normal tab, and covering the rest of the screens too is cheaper than telling them apart.
     public static func isNeeded(_ screen: Screen) -> Bool {
-        screen.shownTabIsPrivate || screen.playerTabIsPrivate || (screen.hasScreenOverPage && screen.hasPrivateTabs)
+        screen.profileIsLocked || screen.shownTabIsPrivate || screen.playerTabIsPrivate
+            || (screen.hasScreenOverPage && screen.hasPrivateTabs)
     }
 }

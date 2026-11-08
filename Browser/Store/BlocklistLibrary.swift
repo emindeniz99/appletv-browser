@@ -16,9 +16,15 @@
 //  one is ready (after a relaunch too: ContentBlocker attaches the last run's list from the store
 //  first), and any failure keeps the last good one.
 //
-//  Small state (choices, validators, compile times) goes to UserDefaults within
-//  `DefaultsBudget.blocklistState`; the catalogs, raw lists and converted JSON go to
-//  Library/Caches/Blocklists, which tvOS may empty at any time.
+//  Which lists are on is a profile's choice (`blocking.lists` in the profile's suite, within
+//  `DefaultsBudget.blocklistChoices`; the default profile's suite is the standard one, so its key
+//  did not move). Everything else is the device's, shared by every profile: the validators,
+//  compile times and lists waiting for a conversion (`blocking.listState` in the standard suite,
+//  within `DefaultsBudget.blocklistState`), and the catalogs, raw lists and converted JSON in
+//  Library/Caches/Blocklists, which tvOS may empty at any time. A refresh fetches and converts
+//  what any profile has on; only the active profile's groups are compiled and attached, and a
+//  compiled list, a converted group or an advanced-rule engine goes only when no profile uses
+//  it (`BlocklistSharing`), so profiles with the same choices share one set.
 //
 
 import BrowserBlocking
@@ -33,7 +39,10 @@ final class BlocklistLibrary {
 
     /// Every list in the catalogs, the defaults first.
     private(set) var lists: [Blocklist] = BlocklistCatalog.defaults
+    /// The active profile's choices.
     private(set) var choices: BlocklistChoices
+    /// The device's validators, compile times and lists waiting for a conversion.
+    private(set) var state: BlocklistState
     /// What the build put into the app; nil in a build made without the lists.
     let manifest: BlocklistManifest?
     /// What became of each group at the last update.
@@ -57,7 +66,16 @@ final class BlocklistLibrary {
     /// Turns a group's text into JSON on the TV.
     @ObservationIgnored var converter: (any ListConverter)? = SafariListConverter()
 
-    @ObservationIgnored private let defaults: UserDefaults
+    /// The standard suite: the device's state, and the launch arguments.
+    @ObservationIgnored private let device: UserDefaults
+    /// The active profile's suite, where its choices live.
+    @ObservationIgnored private var profileDefaults: UserDefaults
+    /// False until `reloadForProfile` has run once: before a profile is open (the picker at
+    /// launch) nothing is compiled, since nothing would use it.
+    @ObservationIgnored private var hasProfile = false
+    /// The profile whose lists and advanced rules are in use: the one `apply` last ran for with
+    /// blocking on.
+    @ObservationIgnored private var attachedProfile: String?
     @ObservationIgnored private let session = URLSession(configuration: .browserEphemeral)
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     /// A refresh was asked for while one ran (a list turned on or off): run again after it.
@@ -65,6 +83,7 @@ final class BlocklistLibrary {
     @ObservationIgnored private var groupsWanted: [BlocklistGroup] = []
 
     private static let choicesKey = "blocking.lists"
+    private static let stateKey = "blocking.listState"
     /// Days between catalog fetches: they change when lists are added or retired.
     private static let catalogInterval: TimeInterval = 7 * 86_400
     private static let catalogStates = [
@@ -75,15 +94,17 @@ final class BlocklistLibrary {
     nonisolated static let folder: URL? = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
         .appending(path: "Blocklists", directoryHint: .isDirectory)
 
-    init(defaults: UserDefaults = .standard, bundle: Bundle = .main) {
-        self.defaults = defaults
-        if let data = defaults.data(forKey: Self.choicesKey),
-            let stored = try? JSONDecoder().decode(BlocklistChoices.self, from: data)
-        {
-            choices = stored
-        } else {
-            choices = BlocklistChoices()
-        }
+    init(device: UserDefaults = ProfileStorage.device, bundle: Bundle = .main) {
+        self.device = device
+        profileDefaults = ProfileStorage.current.defaults
+        choices = Self.choices(in: ProfileStorage.current.defaults)
+        // Builds before profiles kept choices and state together in the standard suite's
+        // `blocking.lists`; the app is unreleased, so that key is dropped, not moved (owner,
+        // 2026-11-08). The device's state starts again; the bundled lists are the floor.
+        device.removeObject(forKey: Self.choicesKey)
+        state =
+            device.data(forKey: Self.stateKey).flatMap { try? JSONDecoder().decode(BlocklistState.self, from: $0) }
+            ?? BlocklistState()
         manifest = bundle.url(forResource: "blocklist-manifest", withExtension: "json")
             .flatMap { try? Data(contentsOf: $0) }
             .flatMap { try? BlocklistManifest.decoder.decode(BlocklistManifest.self, from: $0) }
@@ -91,12 +112,12 @@ final class BlocklistLibrary {
         reloadCatalogs(bundle: bundle)
     }
 
-    /// At launch: clears what an interrupted compile left, compiles or looks up the lists while
-    /// blocking is on, and refreshes what is due now and whenever the app comes back.
+    /// At launch: clears what an interrupted compile left, and refreshes what is due now and
+    /// whenever the app comes back. The lists are compiled or looked up when a profile opens
+    /// (`reloadForProfile`).
     func start() {
         guard ContentBlocker.isSupported else { return }
         ContentBlocker.sweepOrphans()
-        if ContentBlocker.isEnabled { apply() }
         refreshIfDue()
         NotificationCenter.default.addObserver(
             forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
@@ -126,17 +147,80 @@ final class BlocklistLibrary {
         }
     }
 
+    // MARK: Profiles
+
+    /// A profile was opened (`ProfileContext.activate`, at launch and at every switch): its
+    /// choices, its groups attached (from the store when any profile compiled them), and a
+    /// refresh. Call after `ContentBlocker.isEnabled` holds the profile's own switch.
+    func reloadForProfile() {
+        profileDefaults = ProfileStorage.current.defaults
+        choices = Self.choices(in: profileDefaults)
+        hasProfile = true
+        apply()
+        refreshIfDue()
+    }
+
+    /// After a profile is deleted (`Profiles.delete`): the compiled lists, converted groups and
+    /// advanced-rule engines only that profile used go.
+    func profileDeleted() {
+        pruneConvertedGroups()
+        apply()
+    }
+
+    /// A profile's choices, from its suite.
+    private static func choices(in defaults: UserDefaults) -> BlocklistChoices {
+        defaults.data(forKey: choicesKey).flatMap { try? JSONDecoder().decode(BlocklistChoices.self, from: $0) }
+            ?? BlocklistChoices()
+    }
+
+    /// Every other profile's choices, read from its suite. Guest is never another profile: it is
+    /// not in the list, and leaves nothing.
+    private func otherChoices() -> [BlocklistChoices] {
+        Profiles.shared.list.profiles.filter { $0.id != ProfileStorage.current.id }.compactMap { profile in
+            let suite = ProfilePaths(id: profile.id).suiteName(bundleID: ProfileStorage.bundleID)
+            return UserDefaults(suiteName: suite).map(Self.choices(in:))
+        }
+    }
+
+    /// The groups `choices` make.
+    private func groups(for choices: BlocklistChoices) -> [BlocklistGroup] {
+        BlocklistGrouping.groups(for: lists.filter(choices.isEnabled).map { ($0, ruleCount(for: $0) ?? 0) })
+    }
+
+    /// Each other profile's groups.
+    private func otherGroups() -> [[BlocklistGroup]] { otherChoices().map(groups(for:)) }
+
+    /// The groups any profile wants, each once: what the device converts and keeps.
+    private func everyProfilesGroups() -> [BlocklistGroup] {
+        ([plannedGroups] + otherGroups()).joined().reduce(into: [BlocklistGroup]()) {
+            if !$0.contains($1) { $0.append($1) }
+        }
+    }
+
+    /// The lists any profile has on: what the device fetches.
+    private func everyProfilesLists() -> [Blocklist] {
+        let all = [choices] + otherChoices()
+        return lists.filter { list in all.contains { $0.isEnabled(list) } }
+    }
+
     // MARK: Lists and choices
 
     func isEnabled(_ list: Blocklist) -> Bool { choices.isEnabled(list) }
 
     var enabledLists: [Blocklist] { lists.filter(choices.isEnabled) }
 
-    /// Turns a list on or off. The groups it changes compile at once from the closest JSON there
-    /// is, and the refresh converts their new set of lists.
+    /// Turns a list on or off for the active profile. The groups it changes compile at once from
+    /// the closest JSON there is, and the refresh converts their new set of lists. A change past
+    /// the profile's share is refused (nothing is trimmed from the choices).
     func setEnabled(_ enabled: Bool, for list: Blocklist) {
-        choices.set(enabled, for: list)
-        saveChoices()
+        var changed = choices
+        changed.set(enabled, for: list)
+        guard changed.fits() else {
+            Diagnostics.log(.storage, "Block list \(list.id) was not turned \(enabled ? "on" : "off"): no room left")
+            return
+        }
+        choices = changed
+        profileDefaults.set(try? JSONEncoder().encode(choices), forKey: Self.choicesKey)
         apply()
         refreshIfDue()
     }
@@ -148,7 +232,7 @@ final class BlocklistLibrary {
 
     /// When the list in use was fetched: on the TV, or for the build.
     func lastUpdate(for list: Blocklist) -> Date? {
-        choices.fetchStates[list.id]?.lastSuccess ?? manifest?.lists.first { $0.id == list.id }?.fetched
+        state.fetchStates[list.id]?.lastSuccess ?? manifest?.lists.first { $0.id == list.id }?.fetched
     }
 
     /// Whether the app can block with the list now: it is in the build, or was converted here.
@@ -157,24 +241,45 @@ final class BlocklistLibrary {
     }
 
     /// The groups the lists that are on make, with their expected rule counts.
-    var plannedGroups: [BlocklistGroup] {
-        BlocklistGrouping.groups(for: enabledLists.map { ($0, ruleCount(for: $0) ?? 0) })
-    }
+    var plannedGroups: [BlocklistGroup] { groups(for: choices) }
 
     /// The last compile time of each group on this TV.
-    var compileSeconds: [String: Double] { choices.compileSeconds }
+    var compileSeconds: [String: Double] { state.compileSeconds }
 
     // MARK: Compiling
 
-    /// Compiles (or finds in the store) what the lists that are on need, and attaches it.
+    /// Compiles (or finds in the store) what the active profile's lists need, and attaches it;
+    /// then removes from the store what no profile uses. With blocking off for this profile,
+    /// only the removal runs: the lists stay compiled for when it is turned on again.
     func apply() {
-        guard ContentBlocker.isSupported, ContentBlocker.isEnabled else { return }
+        guard hasProfile, ContentBlocker.isSupported else { return }
         let wanted = plannedGroups
         groupsWanted = wanted
-        let plan = BlocklistPlan.entries(wanted: wanted, updated: updatedSources(), bundled: bundledSources)
+        let updated = updatedSources()
+        let plan = BlocklistPlan.entries(wanted: wanted, updated: updated, bundled: bundledSources)
+        let others = otherGroups().map { BlocklistPlan.entries(wanted: $0, updated: updated, bundled: bundledSources) }
+        guard ContentBlocker.isEnabled else {
+            Task {
+                let chosen = await ContentBlocker.collect(plan: plan, others: others)
+                AdvancedBlocker.removeUnused(keeping: Set(chosen.compactMap(AdvancedBlocker.key(chosen:))))
+            }
+            return
+        }
+        // Another profile's lists and advanced rules are in use: its update stops, and its
+        // engine with it. The advanced rules need no compile, so this profile's engine (loaded in
+        // a fraction of a second when a profile with the same choices built it) takes over at
+        // once, from the JSON each group will use; the lists follow as the store hands them over.
+        let switched = attachedProfile.map { $0 != ProfileStorage.current.id } ?? false
+        attachedProfile = ProfileStorage.current.id
+        if switched {
+            ContentBlocker.profileChanged()
+            AdvancedBlocker.update(
+                sources: plan.compactMap(\.candidates.first), keeping: nil, dropping: true, text: Self.readAdvanced)
+        }
         isUpdating = true
         Task {
-            let outcomes = await ContentBlocker.update(to: plan, json: Self.readJSON)
+            let update = await ContentBlocker.update(to: plan, others: others, switched: switched, json: Self.readJSON)
+            let outcomes = update.outcomes
             guard wanted == groupsWanted else {
                 Diagnostics.log(
                     .engine,
@@ -185,19 +290,24 @@ final class BlocklistLibrary {
             self.outcomes = outcomes
             isUpdating = false
             for outcome in outcomes {
-                if let seconds = outcome.compileSeconds { choices.compileSeconds[outcome.group.name] = seconds }
+                if let seconds = outcome.compileSeconds { state.compileSeconds[outcome.group.name] = seconds }
             }
-            saveChoices()
-            AdvancedBlocker.update(sources: outcomes.compactMap(\.source), text: Self.readAdvanced)
+            saveState()
+            AdvancedBlocker.update(
+                sources: outcomes.compactMap(\.source),
+                keeping: Set(update.chosen.compactMap(AdvancedBlocker.key(chosen:))), text: Self.readAdvanced)
         }
     }
 
     private var bundledSources: [GroupSource] {
-        manifest?.groups.map {
+        guard let groups = manifest?.groups else { return [] }
+        let all = groups.map { (name: $0.name, listIDs: $0.listIDs) }
+        return groups.map {
             GroupSource(
                 group: $0.name, listIDs: $0.listIDs, sha256: $0.sha256, rules: $0.rules, origin: .bundled,
-                advancedSHA256: $0.advancedSHA256)
-        } ?? []
+                advancedSHA256: $0.advancedSHA256,
+                prunedAgainst: BlocklistGrouping.prunedAgainst(group: $0.name, listIDs: $0.listIDs, among: all))
+        }
     }
 
     /// The groups converted on the TV, as `UpdatedGroups` keeps them in Caches.
@@ -270,7 +380,7 @@ final class BlocklistLibrary {
     }
 
     private var expiryOverride: TimeInterval? {
-        let seconds = defaults.double(forKey: "WBBlocklistExpiry")
+        let seconds = device.double(forKey: "WBBlocklistExpiry")
         return seconds > 0 ? seconds : nil
     }
 
@@ -281,16 +391,16 @@ final class BlocklistLibrary {
             let file = folder.appending(path: Self.catalogFile(url))
             let hasCopy = FileManager.default.fileExists(atPath: file.path)
             let decision = BlocklistRefresh.decide(
-                choices.fetchStates[stateKey], baseline: manifest?.generated, hasCachedText: hasCopy,
+                state.fetchStates[stateKey], baseline: manifest?.generated, hasCachedText: hasCopy,
                 catalogInterval: Self.catalogInterval, override: expiryOverride, now: Date())
             guard case .fetch(let etag, let modified) = decision else { continue }
             let response = await fetch(
                 url, ifNoneMatch: etag, ifModifiedSince: modified, maxBytes: BlocklistRefresh.maxCatalogBytes)
-            var state = choices.fetchStates[stateKey] ?? ListFetchState()
-            state.lastAttempt = Date()
+            var fetchState = state.fetchStates[stateKey] ?? ListFetchState()
+            fetchState.lastAttempt = Date()
             switch response {
             case .notModified where hasCopy:
-                state.lastSuccess = Date()
+                fetchState.lastSuccess = Date()
             case .ok(let body, let newTag, let newModified):
                 let parsed =
                     url == BlocklistCatalog.uBlockCatalogURL
@@ -302,9 +412,9 @@ final class BlocklistLibrary {
                 do {
                     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                     try body.write(to: file, options: .atomic)
-                    state.etag = newTag
-                    state.lastModified = newModified
-                    state.lastSuccess = Date()
+                    fetchState.etag = newTag
+                    fetchState.lastModified = newModified
+                    fetchState.lastSuccess = Date()
                     changed = true
                 } catch {
                     Diagnostics.log(.storage, "Saving the block list catalog failed: \(error)")
@@ -317,17 +427,18 @@ final class BlocklistLibrary {
                 Diagnostics.log(
                     .storage, "Fetching the block list catalog \(url.host() ?? "") failed: \(reason); kept the old one")
             }
-            choices.fetchStates[stateKey] = state
+            state.fetchStates[stateKey] = fetchState
         }
-        saveChoices()
+        saveState()
         if changed {
             catalogDate = Date()
             reloadCatalogs(bundle: .main)
         }
     }
 
-    /// Fetches each enabled list past its interval, converts every group with new text or a new
-    /// set of lists, and compiles the result under its new name. Any failure keeps the last good
+    /// Fetches each list any profile has on past its interval, converts every group any profile
+    /// wants with new text or a new set of lists, and compiles the active profile's under their
+    /// new names (another profile's compile when it is next opened). Any failure keeps the last good
     /// JSON, and a list whose new text did not convert is tried again at the next refresh. Every
     /// way this ends short of a compile writes a diagnostics line.
     private func refreshLists() async {
@@ -344,39 +455,39 @@ final class BlocklistLibrary {
             return
         }
         let clock = ContinuousClock()
-        for list in enabledLists {
+        for list in everyProfilesLists() {
             let file = listsFolder.appending(path: "\(list.id).txt")
             let cached = try? Data(contentsOf: file)
             let baseline = manifest?.lists.first { $0.id == list.id }?.fetched
             // A list with includes is fetched whole: its own validators say nothing about them.
             let hasIncludes = cached.map { String(decoding: $0, as: UTF8.self).contains("\n!#include ") } ?? false
             let decision = BlocklistRefresh.decide(
-                choices.fetchStates[list.id], baseline: baseline, hasCachedText: cached != nil && !hasIncludes,
+                state.fetchStates[list.id], baseline: baseline, hasCachedText: cached != nil && !hasIncludes,
                 catalogInterval: list.updateInterval, override: expiryOverride, now: Date())
             guard case .fetch(let etag, let modified) = decision else { continue }
             activity = .fetching(list.title)
             let start = clock.now
             let response = await fetch(
                 list.url, ifNoneMatch: etag, ifModifiedSince: modified, maxBytes: BlocklistRefresh.maxListBytes)
-            let (state, result) = BlocklistRefresh.apply(
-                response, to: choices.fetchStates[list.id], cachedDigest: cached.map(RuleListIdentifier.sha256),
+            let (fetchState, result) = BlocklistRefresh.apply(
+                response, to: state.fetchStates[list.id], cachedDigest: cached.map(RuleListIdentifier.sha256),
                 now: Date())
-            choices.fetchStates[list.id] = state
+            state.fetchStates[list.id] = fetchState
             Diagnostics.log(
                 .storage, "Block list \(list.id): \(Self.describe(result)) in \(Self.seconds(clock.now - start)) s")
             guard case .changed(let text) = result else { continue }
             // The raw text is kept; includes are fetched again at each conversion.
             do {
                 try Data(text.utf8).write(to: file, options: .atomic)
-                choices.unconvertedLists.insert(list.id)
+                state.unconvertedLists.insert(list.id)
             } catch {
                 Diagnostics.log(.storage, "Block list \(list.id): saving its new text failed: \(error)")
             }
         }
-        saveChoices()
+        saveState()
         let current = updatedSources()
-        let unconverted = choices.unconvertedLists
-        let picked = plannedGroups.compactMap { group in
+        let unconverted = state.unconvertedLists
+        let picked = everyProfilesGroups().compactMap { group in
             BlocklistPlan.conversionReason(group, updated: current, bundled: bundledSources, unconverted: unconverted)
                 .map { (group: group, reason: $0) }
         }
@@ -403,8 +514,14 @@ final class BlocklistLibrary {
         conversionFailures = failures
         if !converted.isEmpty {
             do {
-                try UpdatedGroups.save(
-                    current.filter { old in !converted.contains { $0.group == old.group } } + converted, in: folder)
+                // A group of other lists (another profile's) keeps its JSON: only the same group
+                // converted again replaces it.
+                let replaced = { (old: GroupSource) in
+                    converted.contains {
+                        $0.group == old.group && $0.listIDs == old.listIDs && $0.prunedAgainst == old.prunedAgainst
+                    }
+                }
+                try UpdatedGroups.save(current.filter { !replaced($0) } + converted, in: folder)
             } catch {
                 Diagnostics.log(
                     .storage,
@@ -415,10 +532,28 @@ final class BlocklistLibrary {
             }
         }
         // A list stays waiting only while a group it is in failed to convert.
-        choices.unconvertedLists = unconverted.intersection(failedLists)
-        saveChoices()
+        state.unconvertedLists = unconverted.intersection(failedLists)
+        saveState()
+        pruneConvertedGroups()
         guard !converted.isEmpty else { return }
         apply()
+    }
+
+    /// Removes the groups converted here that no profile wants any more (a list turned off, a
+    /// profile deleted): their JSON is megabytes in Caches.
+    private func pruneConvertedGroups() {
+        guard let folder = Self.folder else { return }
+        let current = UpdatedGroups.load()
+        let wanted = everyProfilesGroups()
+        let kept = current.filter { source in wanted.contains { source.matches($0) } }
+        guard kept.count != current.count else { return }
+        do {
+            try UpdatedGroups.save(kept, in: folder)
+            Diagnostics.log(
+                .storage, "Removed \(current.count - kept.count) converted block list groups no profile uses")
+        } catch {
+            Diagnostics.log(.storage, "Removing converted block list groups no profile uses failed: \(error)")
+        }
     }
 
     private static func describe(_ result: BlocklistRefresh.Result) -> String {
@@ -444,7 +579,7 @@ final class BlocklistLibrary {
         }
         let covered =
             raws.contains { $0.list.group == HostPruning.group }
-            ? coveredHosts(outside: group, listsFolder: listsFolder) : []
+            ? await coveredHosts(by: group.prunedAgainst, listsFolder: listsFolder) : []
         let text = try await GroupConversion.text(raws, covered: covered) { url in
             switch await self.fetch(url, maxBytes: BlocklistRefresh.maxListBytes) {
             case .ok(let body, _, _):
@@ -485,7 +620,8 @@ final class BlocklistLibrary {
         let advanced = Data(result.advanced.utf8)
         let source = GroupSource(
             group: group.name, listIDs: group.listIDs, sha256: RuleListIdentifier.sha256(data), rules: result.rules,
-            origin: .updated, advancedSHA256: advanced.isEmpty ? nil : RuleListIdentifier.sha256(advanced))
+            origin: .updated, advancedSHA256: advanced.isEmpty ? nil : RuleListIdentifier.sha256(advanced),
+            prunedAgainst: group.prunedAgainst)
         do {
             try FileManager.default.createDirectory(
                 at: folder.appending(path: "groups", directoryHint: .isDirectory), withIntermediateDirectories: true)
@@ -521,16 +657,22 @@ final class BlocklistLibrary {
         }
     }
 
-    /// The hosts the other groups that are on block outright, from their lists' cached text (the
-    /// build reads them with their includes; the difference is only how many duplicates go).
-    private func coveredHosts(outside group: BlocklistGroup, listsFolder: URL) -> Set<String> {
-        let ids = Set(plannedGroups.filter { $0.name != group.name }.flatMap(\.listIDs)).subtracting(group.listIDs)
-        return ids.reduce(into: Set<String>()) { hosts, id in
-            guard let data = try? Data(contentsOf: listsFolder.appending(path: "\(id).txt")) else { return }
-            hosts.formUnion(HostPruning.coveredHosts(in: String(decoding: data, as: UTF8.self)))
+    /// The hosts the lists `ids` (the other groups of the profile the hosts group is for) block
+    /// outright, from their raw text: cached, else fetched and cached now. A list never fetched
+    /// here (its group came bundled) would otherwise prune nothing: in the simulator the hosts
+    /// group came out at 144,349 rules instead of 33,942, near WebKit's limit. A list that cannot
+    /// be fetched prunes nothing; the group only keeps more duplicates. The build reads them with
+    /// their includes; the difference is only how many duplicates go.
+    private func coveredHosts(by ids: [String], listsFolder: URL) async -> Set<String> {
+        var hosts: Set<String> = []
+        for id in ids {
+            guard let list = lists.first(where: { $0.id == id }),
+                let text = try? await rawText(of: list, in: listsFolder)
+            else { continue }
+            hosts.formUnion(HostPruning.coveredHosts(in: text))
         }
+        return hosts
     }
-
     /// One GET over the app's ephemeral session (no cookies, no cache, no credentials), refused
     /// past `maxBytes`. The body goes to a temporary file first: reading it as an async byte
     /// sequence, one byte at a time, took 39 s for EasyList's 2 MB on the TV.
@@ -580,9 +722,9 @@ final class BlocklistLibrary {
             uBlock: data(BlocklistCatalog.uBlockCatalogURL), adGuard: data(BlocklistCatalog.adGuardCatalogURL))
     }
 
-    private func saveChoices() {
-        choices = choices.fitted(enabled: Set(enabledLists.map(\.id)))
-        defaults.set(try? JSONEncoder().encode(choices), forKey: Self.choicesKey)
+    private func saveState() {
+        state = state.fitted(enabled: Set(everyProfilesLists().map(\.id)))
+        device.set(try? JSONEncoder().encode(state), forKey: Self.stateKey)
     }
 }
 
@@ -599,6 +741,10 @@ enum UpdatedGroups {
         var sha256: String
         var rules: Int
         var advancedSHA256: String?
+        /// Nil in an index written before a hosts group's pruning was kept: read as none, so such
+        /// a hosts group matches no wanted one (it is pruned against the other groups) and is
+        /// converted again.
+        var prunedAgainst: [String]?
     }
 
     nonisolated static func file(for source: GroupSource, in folder: URL) -> URL {
@@ -617,7 +763,8 @@ enum UpdatedGroups {
         return stored.map {
             GroupSource(
                 group: $0.group, listIDs: $0.listIDs, sha256: $0.sha256, rules: $0.rules, origin: .updated,
-                advancedSHA256: $0.advancedSHA256)
+                advancedSHA256: $0.advancedSHA256,
+                prunedAgainst: $0.prunedAgainst ?? [])
         }
     }
 
@@ -628,7 +775,7 @@ enum UpdatedGroups {
         let stored = sources.map {
             Stored(
                 group: $0.group, listIDs: $0.listIDs, sha256: $0.sha256, rules: $0.rules,
-                advancedSHA256: $0.advancedSHA256)
+                advancedSHA256: $0.advancedSHA256, prunedAgainst: $0.prunedAgainst)
         }
         try JSONEncoder().encode(stored).write(to: groups.appending(path: index), options: .atomic)
         let keep = Set(

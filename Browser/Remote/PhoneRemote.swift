@@ -13,6 +13,15 @@
 //  (`CodeSchedule`). The Page tab is `PhonePage`; the list of a screen's controls, and
 //  the remote's buttons on those screens, are `PhoneScreen`.
 //
+//  Profiles (docs/design/profiles.md, Paired phones, option A): a paired phone drives whichever
+//  profile is active, sees the profiles by name and picture, and switches with `profile`. A
+//  profile with a PIN asks for it on the TV's own pad, which the phone then sees as a digit count
+//  and types on with `pin`, digit by digit; the same attempt count and waits apply. Both kinds of
+//  switch answer nothing on the wire, so the phone learns of a PIN only when the TV shows the pad.
+//  While a profile is locked behind its PIN the phone gets none of its pages and can only switch,
+//  press the picker's cards or type on the pad. A switch replaces the browser; the phones stay
+//  connected and get the new profile's state (`attach`).
+//
 //  The server has two transports for the same loader and panel: the TV's own HTTP page and
 //  WebSocket, and WebTransport pinned to the TV's certificate (`RemoteCertificates`) for the public
 //  copy of the loader. This Network (`PhoneRemoteNetwork`) only picks which one the code opens.
@@ -83,8 +92,11 @@ final class PhoneRemote {
         return AppInfo.remoteLoaderURL.flatMap { LoaderOrigin.of($0) == nil ? nil : $0 }
     }()
 
-    @ObservationIgnored private let settings = BrowserSettings.shared
+    /// The active profile's (a switch replaces them); the remote's own switch and network are
+    /// device-wide in it.
+    private var settings: BrowserSettings { .shared }
     @ObservationIgnored private weak var browser: BrowserViewController?
+    @ObservationIgnored private var isAttached = false
     @ObservationIgnored private var server: RemoteServer?
     /// The code's secret: it enrols one phone, then the TV makes a new one. Never stored.
     @ObservationIgnored private var code: RemotePairing
@@ -128,7 +140,7 @@ final class PhoneRemote {
             code = RemotePairing.generate()
             PairingKeychain.deleteStoredCode()
             credentials = PairingKeychain.loadPhones()
-            phoneList = PairedPhoneList.decoded(UserDefaults.standard.data(forKey: Self.listKey))
+            phoneList = PairedPhoneList.decoded(ProfileStorage.device.data(forKey: Self.listKey))
                 .matching(Set(credentials.keys), now: Date())
         }
         agentAccess = testPairing != nil && Self.isAgentAccessRequested
@@ -166,7 +178,24 @@ final class PhoneRemote {
 
     /// Called once by the browser; from then on the server follows the setting and the app's state.
     func attach(to browser: BrowserViewController) {
+        // A profile switch attaches the new browser; the observers are added once.
+        let isFirst = self.browser == nil && !isAttached
         self.browser = browser
+        isAttached = true
+        guard isFirst else {
+            // A profile switch: the phones stay connected; the screen list follows the new
+            // browser, and the next state carries the new profile's tabs and page.
+            if screen.isStarted {
+                screen.start(browser)
+                screen.refresh(after: 0.3)
+            }
+            pageMedia = nil
+            sent = nil
+            update()
+            schedulePublish()
+            return
+        }
+        PinPadModel.onChange = { [weak self] in self?.schedulePublish() }
         let center = NotificationCenter.default
         center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) {
             [weak self] _ in MainActor.assumeIsolated { self?.setInFront(false) }
@@ -283,7 +312,7 @@ final class PhoneRemote {
 
     private func saveList() {
         guard testPairing == nil else { return }
-        UserDefaults.standard.set(phoneList.encoded(), forKey: Self.listKey)
+        ProfileStorage.device.set(phoneList.encoded(), forKey: Self.listKey)
     }
 
     /// Shows the Phone Remote panel: the switch, and the code while the server runs.
@@ -675,6 +704,14 @@ final class PhoneRemote {
                 return notice("busy", to: client)
             }
         }
+        // A profile locked behind its PIN: the picker covers its pages, and the phone can only do
+        // what the picker offers (its cards, the pad), as the Siri Remote can. Back would close
+        // the picker and Home would leave it; neither may unlock the profile.
+        if ProfileLockState.isLocked, !Self.worksWhileLocked(command) {
+            // Pointer strokes come by the dozen; one notice per stroke would flood the phone.
+            if command.isCoalescable || command == .click || command == .doubleClick { return }
+            return notice("locked", to: client)
+        }
         switch command {
         case .move(let dx, let dy):
             guard canTakePointer(browser) else { return }
@@ -732,12 +769,72 @@ final class PhoneRemote {
             }
         case .control(let id, let index):
             if let code = screen.press(id: id, index: index) { notice(code, to: client) }
+        case .pin(let key):
+            // Only the pad on screen; with none up the key does nothing.
+            guard let pad = PinPadModel.active else { break }
+            switch key {
+            case .digit(let digit): pad.type(digit)
+            case .delete: pad.deleteLast()
+            case .cancel: pad.cancel()
+            }
+        case .profile(let id):
+            switchProfile(to: id, in: browser, client: client)
         case .keepAlive:
             break
         case .agent(let request):
             return answer(request, in: browser, client: client)
         }
         schedulePublish()
+    }
+
+    /// What a phone may still do while the active profile waits for its PIN.
+    private static func worksWhileLocked(_ command: RemoteCommand) -> Bool {
+        switch command {
+        case .keepAlive, .pin, .profile, .control, .button(.select), .agent: true
+        // Back cancels a PIN pad (`press`); without one it would close the picker.
+        case .button(.back): PinPadModel.active != nil
+        default: false
+        }
+    }
+
+    // MARK: Profiles
+
+    /// Switches to profile `id` from the phone, as a card of the picker does: a profile with a
+    /// PIN shows the TV's pad over whatever is on screen first. Both ways answer nothing, and a
+    /// refusal comes before the profile is looked at, so the wire tells the phone about a PIN only
+    /// through the pad itself.
+    private func switchProfile(to id: String, in browser: BrowserViewController, client: Int) {
+        guard !ProfileSwitch.isSwitching, PinPadModel.active == nil else { return notice("busy", to: client) }
+        let profiles = Profiles.shared
+        if id == Profile.guestID {
+            if profiles.activeID != id { ProfileActions.open(id) }
+            return
+        }
+        guard let profile = profiles.list.profile(id) else { return notice("profile-gone", to: client) }
+        let isActive = id == profiles.activeID
+        if profile.hasPIN, !isActive || ProfileLockState.isLocked {
+            askPIN(for: profile, in: browser)
+        } else if !isActive {
+            ProfileActions.open(id)
+        }
+    }
+
+    /// The TV's PIN pad for `profile`, over what is on screen; the right PIN opens the profile
+    /// (or unlocks it, when it is the locked one). Menu on the TV, Back or cancel from the phone
+    /// close it. The phone sees the pad through `PinPadModel.active`.
+    private func askPIN(for profile: Profile, in browser: BrowserViewController) {
+        weak var host: UIViewController?
+        let pad = PinPadView(purpose: .unlock, profileID: profile.id, profileName: profile.name) { unlocked in
+            guard let shown = host else { return }
+            shown.dismiss(animated: true) { if unlocked { ProfileActions.open(profile.id) } }
+        }
+        let controller = UIHostingController(rootView: pad)
+        controller.modalPresentationStyle = .overFullScreen
+        controller.modalTransitionStyle = .crossDissolve
+        controller.view.backgroundColor = .clear
+        host = controller
+        PhoneScreen.top(of: browser).present(controller, animated: true)
+        Diagnostics.log(.remote, "A phone asked for a profile with a PIN; the pad is up")
     }
 
     // MARK: Buttons
@@ -748,7 +845,10 @@ final class PhoneRemote {
     private func press(_ button: RemoteCommand.Button, in browser: BrowserViewController, client: Int) {
         switch button {
         case .back:
-            if browser.presentedViewController == nil, let tab = browser.currentTab {
+            if let pad = PinPadModel.active {
+                // The PIN pad: Back cancels it, as Menu does on the TV.
+                pad.cancel()
+            } else if browser.presentedViewController == nil, let tab = browser.currentTab {
                 browser.back(in: tab)
             } else if browser.presentedViewController !== browser.nativePlayer?.controller {
                 PhoneScreen.back(in: browser)
@@ -939,7 +1039,8 @@ final class PhoneRemote {
             selected: manager.selectedTab?.id,
             favorites: LibraryStore.shared.favorites.map { ($0.id, $0.title, $0.url) },
             prompt: entry?.remoteDescription, media: currentMedia(browser), site: PhonePage.state(browser),
-            screen: screen.current)
+            screen: screen.current, profile: Self.activeProfile, profiles: Self.switchableProfiles,
+            pin: Self.pinPad, locked: ProfileLockState.isLocked)
         state.network = network.rawValue
         let now = ProcessInfo.processInfo.systemUptime
         var withoutMedia = state
@@ -952,6 +1053,48 @@ final class PhoneRemote {
         sent = state
         sentAt = now
         server.broadcast(state.message)
+    }
+}
+
+// MARK: Profiles in the state
+
+extension PhoneRemote {
+    private static var guestName: String { String(localized: "profiles.guest", defaultValue: "Guest") }
+
+    private static func remote(_ profile: Profile) -> RemoteState.Profile {
+        RemoteState.Profile(
+            id: profile.id, name: profile.name, symbol: profile.avatar.symbolName, color: profile.avatar.colorHex)
+    }
+
+    /// The active profile: its name and picture, or Guest.
+    fileprivate static var activeProfile: RemoteState.Profile? {
+        let profiles = Profiles.shared
+        if profiles.isGuest { return .guest(id: Profile.guestID, name: guestName) }
+        return profiles.active.map(remote)
+    }
+
+    /// Every profile and Guest, as the picker lists them. `hasPIN` stays on the TV.
+    fileprivate static var switchableProfiles: [RemoteState.Profile] {
+        Profiles.shared.list.profiles.map(remote) + [.guest(id: Profile.guestID, name: guestName)]
+    }
+
+    /// The PIN pad on screen, as a digit count: the digits stay in `PinPadModel`.
+    fileprivate static var pinPad: RemoteState.PinPad? {
+        guard let pad = PinPadModel.active, !pad.isFinished else { return nil }
+        let step: RemoteState.PinPad.Step =
+            switch pad.step {
+            case .current: .current
+            case .new: .new
+            case .confirm: .confirm
+            }
+        let message: RemoteState.PinPad.Message? =
+            switch pad.message {
+            case .wrong: .wrong
+            case .mismatch: .mismatch
+            case .wait: pad.isWaiting() ? .wait : nil
+            case nil: nil
+            }
+        return RemoteState.PinPad(profile: pad.profileName, digits: pad.digitCount, step: step, msg: message)
     }
 }
 

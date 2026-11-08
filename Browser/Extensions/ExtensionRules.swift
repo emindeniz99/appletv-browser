@@ -50,15 +50,27 @@ enum ExtensionRules {
     /// Where the extensions' dynamic rules and ruleset choices are kept (the store in Caches).
     static func owner(_ id: String) -> String { "extension-rules:" + id }
 
-    private static var storeURL: URL? {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
-            .appendingPathComponent("ExtensionRuleLists", isDirectory: true)
+    /// The active profile's store (`ProfileStorage`), so one profile's clean-up of lists no
+    /// extension uses never takes another profile's. Nil for Guest.
+    private static var store: WebKitContentRuleListStore? {
+        let folder = ProfileStorage.current.extensionRuleListsFolder
+        if let made = madeStore, made.folder == folder { return made.store }
+        let store = folder.flatMap { folder in WebKitRuntime.contentRuleListStore?.store(with: folder) }
+        madeStore = (folder, store)
+        return store
     }
+    private static var madeStore: (folder: URL?, store: WebKitContentRuleListStore?)?
 
-    private static let store: WebKitContentRuleListStore? = {
-        guard let storeClass = WebKitRuntime.contentRuleListStore, let storeURL else { return nil }
-        return storeClass.store(with: storeURL)
-    }()
+    /// Leaving a profile: what was compiled and kept for its extensions goes from memory.
+    static func reset() {
+        last?.cancel()
+        last = nil
+        compiled = [:]
+        sessionRules = [:]
+        logged = [:]
+        started = false
+        madeStore = nil
+    }
 
     private static var cache: WebKitContentRuleListCache? {
         WebKitRuntime.canCacheRuleLists ? (store as AnyObject?) as? WebKitContentRuleListCache : nil

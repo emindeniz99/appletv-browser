@@ -216,6 +216,26 @@ import Testing
         #expect(json.components(separatedBy: "\"x\"").count == 2, "only the marked control carries the flag")
     }
 
+    @Test("An alert's destructive action is flagged by its style: a SwiftUI alert button's identifier never reaches it")
+    func alertDestructive() {
+        var snapshot = AgentSnapshot(
+            screens: [], page: nil,
+            elements: [
+                Element(label: "Delete Kids?", traits: [.header], frame: Self.frame(0)),
+                Element(label: "Cancel", traits: [.button], frame: Self.frame(10)),
+                Element(label: "Delete", traits: [.button], frame: Self.frame(20)),
+                // Text that happens to read "Delete" is not a button the alert offers.
+                Element(label: "Delete", traits: [.staticText], frame: Self.frame(30)),
+                // A control with an identifier of its own keeps it.
+                Element(identifier: "menu.delete", label: "Delete", traits: [.button], frame: Self.frame(40)),
+            ])
+        snapshot.markAlertDestructive(titles: ["Delete"])
+        #expect(snapshot.elements.map(\.isDestructive) == [false, false, true, false, false])
+        let controls = RemoteScreen.listing(of: snapshot, hiding: [], privateOnScreen: false).sections.flatMap(
+            \.controls)
+        #expect(controls.filter { $0.destructive == true }.map(\.label) == ["Delete"])
+    }
+
     @Test("The new fields keep the one-letter keys the phone panel reads: h for the hint, x for destructive")
     func newKeys() throws {
         let control = RemoteScreen.Control(label: "Reset", hint: "Clears everything", kind: .button, destructive: true)

@@ -1,7 +1,8 @@
 # Profiles
 
-Design, 2026-11-08, for ROADMAP Next item 10. Nothing here is built. The
-feasibility measurements are in
+Design, 2026-11-08, for ROADMAP Next item 10, built on branch
+`feat/profiles` the same day; [As built](#as-built-2026-11-08) lists where
+the build differs from the design below. The feasibility measurements are in
 [`research/2026-11-08-profiles-feasibility.md`](../research/2026-11-08-profiles-feasibility.md).
 
 Several people use the TV. A profile keeps one person's browsing apart from
@@ -10,6 +11,53 @@ favourites, settings, per-site choices and open tabs. A PIN is optional per
 profile, and it is a lock, not encryption (owner, 2026-11-08). These are
 the browser's own profiles, not tvOS users: "Runs as Current User" needs an
 explicit App ID and has no lock.
+
+## As built (2026-11-08)
+
+- **One layout for every profile.** The owner decided on 2026-11-08 that
+  the app is unreleased and the data of earlier builds may be lost, so the
+  default profile does not keep today's places: every profile, the default
+  one included, has a UserDefaults suite `<bundle id>.p.<id>`, one folder
+  `Library/Caches/Profiles/<id>/` (the store file `Store/browser.store`,
+  `WebKit/WebsiteData`, `WebKit/NetworkCache`, `WebKit/CacheStorage`,
+  `AddOns/Userscripts`, `AddOns/Extensions`, `ExtensionRuleLists`) and a
+  cookie file `Library/Cookies/<id>.binarycookies` (`ProfilePaths` in
+  BrowserCore). The default profile's id is `default`; the others are 8 hex
+  digits. Deleting a profile removes its one folder and its cookie file.
+  The places of builds before profiles (`Caches/WebKit/WebsiteData`,
+  `Caches/Store`, `Caches/AddOns`, `Caches/ExtensionRuleLists`, the probe's
+  `Caches/WebKit/Profiles/cfgA`, `cfgB`, `libC` and
+  `Library/Cookies/probe-libC.binarycookies`) and the old Keychain cookie
+  copy are removed once at launch, before any store is made. The old keys in
+  the standard suite are left unread; WebKit's default cookie file is left
+  alone, since its network process may hold it.
+- **The UserDefaults limit counts per suite on the Apple TV too.** Run on
+  2026-11-08 (Apple TV 4K 2nd generation, tvOS 27.2, main `d3e652d`,
+  `-WBDefaultsLimitProbe YES`, [`testing.md`](../testing.md#launch-flags-in-release-builds)):
+  "A (2 x 300 KB): 0 warnings; B (1 x 600 KB): 9 warnings; the limit counts
+  per suite", as in the simulator. So each profile keeps the full 400 KB
+  budget in its own suite, and bookmarks stay in UserDefaults.
+- **The storage seam** is `ProfileStorage` (app): every per-profile suite,
+  folder, store file, cookie file and Keychain service comes from it, and
+  feature code reads `ProfileStorage.current` (or the `.shared` objects,
+  which come from `ProfileContext`). Encryption later changes that object.
+- **Paired phones: option A** (owner's answer 2): a phone drives whichever
+  profile is active.
+- **Lock After and sleep.** A profile with a PIN locks when the app comes
+  back after Lock After (30 minutes by default) or, with Ask at Launch on,
+  after the TV slept, which the app tells by the wall clock running on while
+  the system's uptime stood still (`ProfileLock`); not yet seen on the TV.
+- **The phone** (step 6): the state carries the active profile, the
+  profiles (id, name, symbol, colour; Guest last, never whether one has a
+  PIN) and, while the TV shows its pad, `pin` with the digit count; the
+  panel shows the picture in its status pill, a Profiles sheet and a PIN
+  sheet; `profile` switches and `pin` types one key (remote.md, Profiles).
+  A switch to a profile with a PIN from the phone puts the TV's own pad
+  over the screen. Added beyond the design: a locked profile sends the
+  phone none of its pages, and the phone's Back and Home cannot close the
+  locked picker, which would have opened the pages without the PIN.
+- **Long press** on a card offers Edit Profile; Delete is inside it, and in
+  Settings > Profiles, since XCUITest cannot long-press a card.
 
 ## What a profile is
 
@@ -26,8 +74,9 @@ explicit App ID and has no lock.
 | The Keychain copy of the cookies | yes: one Keychain service per profile | |
 | Private tabs and their store | yes: they end when the profile is left | |
 | Recently Closed, `PrivateSession` | yes (memory) | |
-| Input settings: Touch Surface, Arrow Buttons, Cursor and Scroll Speed, Switch Modes With, Snap to Links, Scroll at Screen Edges | | yes: they describe the remote and the person's hand is not the point; see question 3 |
-| Which block lists are on, the fetched lists and catalogs, the compiled rule lists and the advanced-rule engine | | yes: rule lists attach to each web view whatever its store (measured) |
+| Input settings: Touch Surface, Arrow Buttons, Cursor and Scroll Speed, Switch Modes With, Snap to Links, Scroll at Screen Edges | yes (owner's answer 3: one person wants Clicks Only, another Move Pointer) | |
+| Which block lists are on | yes (owner's answer 5) | |
+| The fetched lists and catalogs, the compiled rule lists and the advanced-rule engines | | yes, shared by profiles with the same choices: rule lists attach to each web view whatever its store (measured); see [engine.md](../engine.md#block-lists-and-profiles) |
 | The phone remote: on or off, This Network, the paired phones, the TV's certificate | | yes, with the profile choices in [Paired phones](#paired-phones) |
 | Site icons, favourites' large icons | | yes: files named by a hash of the host or the image, never listed anywhere a person can browse |
 | Diagnostics log | | yes: it names no profile, only a short profile number on the switch line |

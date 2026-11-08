@@ -9,9 +9,14 @@ import Observation
 
 @Observable
 final class BrowserSettings {
-    static let shared = BrowserSettings()
+    /// The active profile's settings (`ProfileContext`). Everything here is the profile's, input
+    /// settings included (owner, 2026-11-08), except the phone remote's switch and network, which
+    /// are the TV's: the paired phones are too.
+    static var shared: BrowserSettings { ProfileContext.current.settings }
 
     @ObservationIgnored private let defaults: UserDefaults
+    /// Device-wide settings (`ProfileStorage.device`).
+    @ObservationIgnored private let device: UserDefaults
 
     var searchEngine: SearchEngine {
         didSet { defaults.set(searchEngine.rawValue, forKey: Keys.searchEngine) }
@@ -84,14 +89,14 @@ final class BrowserSettings {
     /// Reading: bars fixed to the top scroll away with the page, those at the bottom go.
     var hideStickyBars: Bool { didSet { defaults.set(hideStickyBars, forKey: Keys.hideStickyBars) } }
     /// The phone remote's server runs only while this is on and the app is in front (PhoneRemote).
-    var phoneRemote: Bool { didSet { defaults.set(phoneRemote, forKey: Keys.phoneRemote) } }
+    var phoneRemote: Bool { didSet { device.set(phoneRemote, forKey: Keys.phoneRemote) } }
     /// This Network: where the pairing code sends the phone (the TV's own page, or the public one).
     var phoneRemoteNetwork: PhoneRemoteNetwork {
-        didSet { defaults.set(phoneRemoteNetwork.rawValue, forKey: Keys.phoneRemoteNetwork) }
+        didSet { device.set(phoneRemoteNetwork.rawValue, forKey: Keys.phoneRemoteNetwork) }
     }
     /// Ask Before Opening Shared Links: a link a phone shares (Open on TV) waits for an answer on
     /// the TV (`PhoneRemote`, `SharePromptView`). Off by default.
-    var askBeforeSharedLinks: Bool { didSet { defaults.set(askBeforeSharedLinks, forKey: Keys.askBeforeSharedLinks) } }
+    var askBeforeSharedLinks: Bool { didSet { device.set(askBeforeSharedLinks, forKey: Keys.askBeforeSharedLinks) } }
     /// Whether pages reach the screen's edges or stop at the TV's safe area.
     var pageMargins: PageMargins { didSet { defaults.set(pageMargins.rawValue, forKey: Keys.pageMargins) } }
     /// What a tab's media does when another tab is shown (`TabSwitchMedia`); a site may choose its own.
@@ -175,8 +180,10 @@ final class BrowserSettings {
         static let legacySiteZooms = "settings.siteZooms"
     }
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults, device: UserDefaults = ProfileStorage.device) {
         self.defaults = defaults
+        self.device = device
+        device.register(defaults: [Keys.phoneRemote: false, Keys.askBeforeSharedLinks: false])
         defaults.register(defaults: [
             Keys.searchEngine: SearchEngine.default.rawValue,
             Keys.userAgent: UserAgentMode.desktop.rawValue,
@@ -204,8 +211,6 @@ final class BrowserSettings {
             Keys.textSize: ReadingOptions.standard.textSize,
             Keys.boldText: ReadingOptions.standard.boldText,
             Keys.hideStickyBars: ReadingOptions.standard.hideStickyBars,
-            Keys.phoneRemote: false,
-            Keys.askBeforeSharedLinks: false,
             Keys.answerCookieBanners: true,
             Keys.pageMargins: PageMargins.fullScreen.rawValue,
             Keys.tabSwitchMedia: TabSwitchMedia.pause.rawValue,
@@ -242,10 +247,10 @@ final class BrowserSettings {
         textSize = ReadingScale.nearest(defaults.integer(forKey: Keys.textSize), in: ReadingScale.textSizes)
         boldText = defaults.bool(forKey: Keys.boldText)
         hideStickyBars = defaults.bool(forKey: Keys.hideStickyBars)
-        phoneRemote = defaults.bool(forKey: Keys.phoneRemote)
+        phoneRemote = device.bool(forKey: Keys.phoneRemote)
         phoneRemoteNetwork =
-            PhoneRemoteNetwork(rawValue: defaults.string(forKey: Keys.phoneRemoteNetwork) ?? "") ?? .home
-        askBeforeSharedLinks = defaults.bool(forKey: Keys.askBeforeSharedLinks)
+            PhoneRemoteNetwork(rawValue: device.string(forKey: Keys.phoneRemoteNetwork) ?? "") ?? .home
+        askBeforeSharedLinks = device.bool(forKey: Keys.askBeforeSharedLinks)
         answerCookieBanners = defaults.bool(forKey: Keys.answerCookieBanners)
         blockAllCookies = defaults.bool(forKey: Keys.blockAllCookies)
         pageMargins = PageMargins(rawValue: defaults.string(forKey: Keys.pageMargins) ?? "") ?? .fullScreen

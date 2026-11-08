@@ -11,6 +11,43 @@ pressure, and Apple staff say any other local file can go the same way.
 So the app splits its data by whether losing it is acceptable (owner,
 2026-11-07).
 
+## Profiles
+
+Everything below is kept per profile ([`design/profiles.md`](design/profiles.md)),
+in one layout for every profile, the default one included (owner,
+2026-11-08: the app is unreleased, so the data of earlier builds was not
+kept in place): a UserDefaults suite `<bundle id>.p.<id>`, one folder
+`Library/Caches/Profiles/<id>/` for what may be lost, a cookie file
+`Library/Cookies/<id>.binarycookies`, and Keychain items named after the
+id. The default profile's id is `default`; others are 8 hex digits.
+`ProfileStorage` in the app is the one place these are named, and the only
+door feature code uses (so encryption can be added there later). Guest
+writes nothing: its settings live in memory, its store is in memory and its
+tabs are private.
+
+Device-wide, in the standard suite: the profiles list (`profiles.list`,
+`profiles.last`, `profiles.askAtLaunch`, `profiles.lockAfter`,
+`profiles.pendingDelete`), the paired phones and the phone remote's
+switches, the block lists' fetch state (`blocking.listState`) and the
+install marker. The compiled block lists, catalogs and fetched lists in
+Caches are shared by every profile ([`engine.md`](engine.md#block-lists-and-profiles)).
+
+At launch, before any store is made, the app removes the places of builds
+before profiles (`Caches/WebKit/WebsiteData`, `Caches/Store`,
+`Caches/AddOns`, `Caches/ExtensionRuleLists`, the profiles probe's
+`Caches/WebKit/Profiles` and `Library/Cookies/probe-libC.binarycookies`) and
+the old Keychain cookie copy. Their old keys in the standard suite stay,
+unread. The probe's identifier store goes through WebKit, only once a
+profile's store exists and only when WebKit lists it.
+
+Deleting a profile closes its web views (it is never the active one: the
+app switches to the default profile first), has WebKit remove its data from
+its store, lets go of the store, and only then deletes its folder, cookie
+file, suite and Keychain items. Deleting an open store's folders crashed
+WebKit on the TV (research note). A store still referenced after that waits:
+its id goes on `profiles.pendingDelete` and the next launch deletes its
+files before any store is made.
+
 ## What lives where
 
 | Survives | Where |
@@ -25,21 +62,23 @@ So the app splits its data by whether losing it is acceptable (owner,
 | Sites with ad blocking off, 200 sites | `UserDefaults` key `blocking.offSites`, 8 KB share |
 | Sites with Answer Cookie Banners off, 100 sites | `UserDefaults` key `cookieBanners.offSites`, 4 KB share |
 | Sites that keep their tracking parameters, 100 sites | `UserDefaults` key `trackingParameters.keptSites`, 4 KB share |
-| Which block lists are on, each fetched list's ETag, version and last fetch, each group's compile time | `UserDefaults` key `blocking.lists`, 8 KB share |
-| A copy of the persistent cookies | the Keychain, at most 256 KB; deleted at the first launch after a reinstall |
+| Which block lists are on, per profile | `UserDefaults` key `blocking.lists` in the profile's suite (the standard suite for the default profile), 3.5 KB share |
+| Each fetched list's ETag, version and last fetch, each group's compile time, the lists waiting for a conversion: the device's, shared by every profile | `UserDefaults` key `blocking.listState` in the standard suite, 4.5 KB share |
+| A copy of the persistent cookies, per profile | the Keychain, at most 256 KB for the default profile and 128 KB for each other one; deleted at the first launch after a reinstall |
+| Each profile's PIN verifier and its count of wrong PINs | the Keychain, this device only (see [The PIN verifier](#the-pin-verifier)) |
 | The phone remote's paired phones, 8 at most: the name, system and browser, Home Screen or not, the last home-network address, when it was paired and last seen, the transport it last used, and until when its shared links open without asking | `UserDefaults` key `remote.pairedPhones`, 3 KB share |
 | Each paired phone's credential for the phone remote, and the TV's certificate | the Keychain, this device only ([`remote.md`](remote.md#pairing)); the one-time code's secret is kept in memory only |
 
 | Fine to lose | Where |
 | --- | --- |
-| Full history, no count limit | the store, `Library/Caches/Store/wb.store` |
+| Full history, no count limit | the store, `Library/Caches/Profiles/<id>/Store/browser.store` |
 | The full tab session, every normal tab | the store |
 | Where the native player stopped in each video, the newest 500, with the page, title and length for Continue Watching | the store |
 | WebKit's HTTP cache, site icons, favourites' large icons, the diagnostics log | `Library/Caches` |
-| The code of installed userscripts (with their `@require` files) and extensions (the downloaded file) | `Library/Caches/AddOns/Userscripts/<id>/` and `Library/Caches/AddOns/Extensions/<id>.bin`, each pinned by SHA-256 in its record (see [Userscripts and extensions](#userscripts-and-extensions)) |
-| What userscripts (`GM_setValue`) and extensions (`storage.local`, `storage.sync`) store, at most 256 KB, 64 KB per value and 500 keys each | the store, `Library/Caches/Store/wb.store` |
-| Local storage and IndexedDB of normal tabs | `Library/Caches/WebKit/WebsiteData` (the only place they survive a relaunch on the TV; see [Site storage on the Apple TV](#site-storage-on-the-apple-tv)) |
-| Compiled block lists (77 MB for the first three groups; the `hosts` group was not measured), the refreshed catalogs and lists, groups converted on the TV, and the advanced-rule engine | `Library/Caches/ContentRuleLists`, `Library/Caches/Blocklists`; the app compiles again from its bundled lists |
+| The code of installed userscripts (with their `@require` files) and extensions (the downloaded file) | `Library/Caches/Profiles/<id>/AddOns/Userscripts/<script id>/` and `Library/Caches/Profiles/<id>/AddOns/Extensions/<extension id>.bin`, each pinned by SHA-256 in its record (see [Userscripts and extensions](#userscripts-and-extensions)) |
+| What userscripts (`GM_setValue`) and extensions (`storage.local`, `storage.sync`) store, at most 256 KB, 64 KB per value and 500 keys each | the store, `Library/Caches/Profiles/<id>/Store/browser.store` |
+| Local storage and IndexedDB of normal tabs | `Library/Caches/Profiles/<id>/WebKit/WebsiteData` (the only place they survive a relaunch on the TV; see [Site storage on the Apple TV](#site-storage-on-the-apple-tv)) |
+| Compiled block lists (77 MB for the first three groups; the `hosts` group was not measured), the refreshed catalogs and lists, groups converted on the TV, and the advanced-rule engine, for every profile together: profiles with the same lists on share one set ([engine.md](engine.md#block-lists-and-profiles)) | `Library/Caches/ContentRuleLists`, `Library/Caches/Blocklists`; the app compiles again from its bundled lists |
 
 Private tabs are written nowhere. What a private tab changes in This Site
 lives in memory only (`PrivateSession`, `PrivateSiteChoices` in
@@ -61,22 +100,23 @@ after signing in to a local test site that sets a 30-day cookie and writes
 
 | What | Where | Purgeable |
 | --- | --- | --- |
-| Cookies of normal tabs | `Library/Cookies/Cookies.binarycookies` (WebKit's network process writes it) | no |
-| Local storage, IndexedDB (this build) | `Library/Caches/WebKit/WebsiteData/Default/<salt>/<origin hash>/<origin hash>/LocalStorage` and `.../IndexedDB` | yes |
+| Cookies of normal tabs | `Library/Cookies/<profile id>.binarycookies`, the profile store's own file (`_setCookieStorageFile:`; WebKit's network process writes it) | no |
+| Local storage, IndexedDB (this build) | `Library/Caches/Profiles/<id>/WebKit/WebsiteData/Default/<salt>/<origin hash>/<origin hash>/LocalStorage` and `.../IndexedDB` | yes |
 | Local storage, IndexedDB (WebKit's default store, before this build) | simulator: `Library/WebKit/<bundle id>/WebsiteData/Default/<origin hash>/`; Apple TV: memory only | simulator: no |
 | Compiled block lists | `Library/Caches/ContentRuleLists/ContentRuleList-wb-blocklist-<group>-<digest>` | yes |
 | Block list catalogs fetched on the TV | `Library/Caches/Blocklists/` | yes |
 | Lists fetched on the TV, raw (`!#include` files are fetched again at each conversion) | `Library/Caches/Blocklists/lists/<list id>.txt` | yes |
-| Groups converted on the TV: JSON, advanced rules and their index | `Library/Caches/Blocklists/groups/<identifier>.json`, `<identifier>.advanced.txt`, `groups-<converter format>.json` | yes |
-| The advanced-rule engine: its rules, its index and their SHA-256 | `Library/Caches/Blocklists/advanced/rules-<digest>.bin`, `index-<digest>.bin`, `engine-<digest>.json` (a few MB) | yes |
+| Groups converted on the TV, for any profile: JSON, advanced rules and their index | `Library/Caches/Blocklists/groups/<identifier>.json`, `<identifier>.advanced.txt`, `groups-<converter format>.json` | yes |
+| The advanced-rule engine, one for each set of groups a profile uses: its rules, its index and their SHA-256; `<key>` is a digest of the groups' advanced rules' digests | `Library/Caches/Blocklists/advanced/rules-<key>.bin`, `index-<key>.bin`, `engine-<key>.json` (a few MB each) | yes |
 | WebKit's HTTP cache, Cache API, HTTP/3 hints | `Library/Caches/<bundle id>/WebKit/` (`NetworkCache`, `CacheStorage`, `AlternativeServices`) | yes |
 | WebKit's shader cache | `Library/Caches/com.apple.WebKit.GPU/` | yes |
 | Site icons | `Library/Caches/Favicons/` | yes |
 | Favourites' large icons (from the site's manifest or touch icon), one PNG per distinct icon, at most 256 pixels | `Library/Caches/FavoriteIcons/<16 hex digits of its SHA-256>.png` | yes |
 | Diagnostics log | `Library/Caches/Diagnostics/wb.log` and `wb.1.log`, at most 128 KB each | yes |
 | Media and network scratch files | `tmp/` | yes |
-| Settings, bookmarks, per-site zoom and choices, fallback tabs | `Library/Preferences/<bundle id>.plist` (`UserDefaults`) | no |
-| History, the full tab session, video positions | `Library/Caches/Store/wb.store`, with `-wal` and `-shm` | yes |
+| Settings, bookmarks, per-site zoom and choices, fallback tabs | `Library/Preferences/<bundle id>.p.<profile id>.plist` (the profile's `UserDefaults` suite) | no |
+| The profiles list, the paired phones, the phone remote's switches, block list fetch state, the install marker | `Library/Preferences/<bundle id>.plist` (the standard suite, device-wide) | no |
+| History, the full tab session, video positions | `Library/Caches/Profiles/<id>/Store/browser.store`, with `-wal` and `-shm` | yes |
 | Tab snapshots | memory only | n/a |
 | Private tabs | memory only (non-persistent data store) | n/a |
 
@@ -123,14 +163,21 @@ owner decided on 2026-11-07 to keep a Keychain copy of the cookies anyway
 ## Keychain copy of the cookies
 
 `CookieVault` (`Browser/Store/CookieVault.swift`, rules in `CookieBackup`
-in BrowserCore) copies the persistent, unexpired cookies of WebKit's
-default store to the Keychain:
+in BrowserCore) copies the persistent, unexpired cookies of the active
+profile's store to the Keychain:
 
-- Generic password items, service `<bundle id>.cookie-backup`, one item per
-  16 KB chunk (account `0`, `1`, ...), accessible after first unlock, this
-  device only, so they never reach iCloud or a backup.
-- At most 256 KB. Past that the cookies that expire soonest are left out;
-  a cookie over 8 KB is never copied. Session cookies are never copied.
+- Generic password items, one item per 16 KB chunk (account `0`, `1`,
+  ...), accessible after first unlock, this device only, so they never
+  reach iCloud or a backup. Each profile has its own service:
+  `<bundle id>.cookie-backup.<id>` for every profile, the default one
+  included (`<bundle id>.cookie-backup` alone was the copy before profiles,
+  deleted once at launch)
+  (`ProfilePaths.cookieBackupService`). Guest has none: nothing is backed
+  up, restored or deleted while it is active.
+- At most 256 KB for the default profile and 128 KB for each other one
+  (`CookieBackup.cap`), so five profiles take at most 768 KB. Past the cap
+  the cookies that expire soonest are left out; a cookie over 8 KB is
+  never copied. Session cookies are never copied.
 - Written 5 seconds after the last page load of a normal tab and when the
   app goes to the background, and only when the cookies changed. Nothing
   is written until the launch restore has finished (`CookieBackupGate`):
@@ -150,26 +197,69 @@ default store to the Keychain:
   cannot interrupt a WebKit callback). A cookie WebKit
   still has keeps WebKit's value. A backup with a missing chunk restores
   nothing.
+- A profile switch backs up the profile being left, then restores the new
+  one's copy as a launch does. The vault's state (what was last written,
+  whether the restore has run) starts again whenever the active profile
+  changes, so one profile's copy is never compared with another's or
+  written under another's service.
 - Private tabs use another store, which the copy never reads.
-- Clear Cookies & Website Data and Reset Everything delete the copy.
+- Clear Cookies & Website Data and Reset Everything delete the active
+  profile's copy; deleting a profile deletes its own (`ProfileSecrets`).
   Clear Cache leaves it, and WebKit's cookies, alone.
-- Deleting the app deletes the copy too, at the next install's first
-  launch. Keychain items can outlive the app: in the simulator a reinstall
-  found the item of the deleted copy and logged `First launch after install;
-  deleted 1 Keychain cookie items`. The app sets `install.marker` in
-  `UserDefaults`, which a delete wipes, only after deleting the items, and
-  the launch restore runs after that, so a reinstall never signs back in
-  (`CookieBackup.launchBackup` in BrowserCore). Nothing else goes to the
-  Keychain: bookmarks and settings stay in `UserDefaults` only. The first
-  launch of the build that added the marker deleted the copy once on
-  upgraded installs too; WebKit's cookies stayed.
+- Deleting the app deletes every profile's copy and every PIN too, at the
+  next install's first launch. Keychain items can outlive the app: in the
+  simulator a reinstall found the item of the deleted copy and logged
+  `First launch after install; deleted 1 Keychain cookie items` (the line
+  now reads `deleted <n> Keychain items of profiles`). With no
+  `install.marker` in `UserDefaults`, which a delete wipes, the launch
+  lists every generic password of the app and deletes those whose service
+  is `<bundle id>.cookie-backup`, starts with `<bundle id>.cookie-backup.`,
+  or is `<bundle id>.profile-pin`
+  (`CookieBackup.servicesFromEarlierInstall`, tested never to match the
+  phone remote's `local.appletvbrowser.phone-remote`). It sets the marker
+  only after that, and the restore runs after it, so a reinstall never
+  signs back in and never inherits a PIN (`CookieBackup.launchBackup` in
+  BrowserCore). Bookmarks and settings stay in `UserDefaults` only. The
+  first launch of the build that added the marker deleted the copy once
+  on upgraded installs too; WebKit's cookies stayed.
 
 Checked in the simulator: after signing in to the local test site, we
 stopped the app, deleted `Library/Cookies` and `Library/WebKit`, and
 launched it again. The first request of the restored tab carried
 `wbsession=cookietest` and the page said "Signed in". Clear Cookies &
 Website Data then left no item of the app in the simulator's Keychain
-database, and the reloaded page arrived without a cookie.
+database, and the reloaded page arrived without a cookie. The per-profile
+services and the reinstall sweep over every profile are not yet checked
+in the simulator or on the TV.
+
+## The PIN verifier
+
+A profile's PIN is a lock, not encryption (owner, 2026-11-08; see
+[`privacy.md`](privacy.md#profile-pins)). `ProfilePIN`
+(`Browser/Profiles/ProfilePIN.swift`, rules in `PINVerifier`, `PINBackoff`
+and `PINRecord` in BrowserCore) keeps one generic password per profile:
+
+- Service `<bundle id>.profile-pin`, account the profile's id (`default`
+  for the default profile), after first unlock, this device only. Guest
+  never has one.
+- The item is JSON with one-letter keys: a random 16-byte salt (`s`),
+  PBKDF2-HMAC-SHA256 with 100,000 rounds over the four digits (`h`, 32
+  bytes), the count of wrong PINs in a row (`f`) and the time of the last
+  one (`t`). The PIN itself is never stored. A test pins the rounds and
+  the salt length, and checks the hash against published PBKDF2-SHA256
+  vectors.
+- The count is written at every wrong PIN, so killing the app does not
+  reset the wait. Four wrong PINs cost nothing; the fifth starts a 30
+  second wait, each further one doubles it, up to 15 minutes. During a
+  wait no PIN is checked or counted. A right PIN resets the count.
+- A clock set back puts the last failure in the future. The check then
+  moves it to now and writes it back, so the wait runs its normal length
+  from that moment instead of until the clock catches up.
+- The item is updated in place (`SecItemUpdate`), never deleted and added
+  again, so a kill cannot leave a profile without its PIN.
+- A profile marked as locked whose item cannot be read stays locked:
+  every check is wrong. Deleting the profile is the way past it, as for a
+  forgotten PIN.
 
 ## UserDefaults budget
 
@@ -184,7 +274,8 @@ far below the 512 KB warning, measured as the app encodes them:
 | This Site's choices | 200 | 8 KB | 320 bytes |
 | Sites with ad blocking off | 200 | 6 KB | 256 bytes |
 | Advanced rules the guard stopped on a site | 40 | 2 KB | 320 bytes |
-| Block list choices, validators and compile times | 120 | 8 KB | 512 bytes |
+| Which block lists are on (each profile's suite) | 200 | 3.5 KB | 64 bytes |
+| Block list validators, compile times, lists waiting (standard suite) | 120 | 4.5 KB | 512 bytes |
 | Sites with Answer Cookie Banners off | 100 | 4 KB | 256 bytes |
 | Sites that keep their tracking parameters | 100 | 4 KB | 256 bytes |
 | Installed userscripts and extensions | 12 | 5 KB | 1 KB |
@@ -210,10 +301,17 @@ only while every bookmark still fits the share (`DefaultsBudget.fits`);
 past it the favourite keeps its favicon and the diagnostics log says so.
 No bookmark is dropped for an icon, and the share's 328 KB is unchanged.
 
-The two block list shares make room the same way: a new site with blocking
-off pushes out the one turned off longest ago, and past 8 KB the block list
-state drops the validators of lists that are off first, then the oldest
-(each costs one full download), while the on and off choices stay. The
+The block list shares make room the same way: a new site with blocking
+off pushes out the one turned off longest ago, and past 4.5 KB the device's
+block list state drops the validators of lists no profile has on first,
+then the oldest (each costs one full download). A profile's on and off
+choices are never trimmed: a change past 3.5 KB is refused and logged.
+Every list of the two catalogs switched away from its default takes 3,005
+bytes; the default lists' and catalogs' validators about 3.8 KB. The two
+shares were one 8 KB share (`blocking.lists`) until the choices became a
+profile's (2026-11-08); the first launch of that build moved the default
+profile's validators to `blocking.listState` and left its choices where
+they were. The
 settings room went from 32 to 16 KB to make room for both shares, and to
 14 KB for the paired phones and 13 KB when they gained their details
 (2026-11-08); the settings take about 1 KB.
@@ -267,7 +365,7 @@ which key grew.
 ## Userscripts and extensions
 
 Their records must survive, so they sit in `UserDefaults`; their code is too
-large for it and lives in `Library/Caches/AddOns`. The first build kept it in
+large for it and lives in the profile's `AddOns` folder under Caches. The first build kept it in
 `Library/Application Support`: that worked in the simulator, but on the
 Apple TV (tvOS 27.2, 2026-11-07) every install ended in "The script couldn't
 be saved", so the code moved to Caches, where tvOS may empty it. A record
@@ -307,7 +405,7 @@ network rules (`extension-rules:<id>`: `dynamic`, the rules
 about 64 KB of dynamic rules). Session rules stay in memory. Deleting the
 script or extension deletes its answers and rules.
 
-An extension's compiled network rules live in `Library/Caches/ExtensionRuleLists`,
+An extension's compiled network rules live in the profile's `ExtensionRuleLists` folder under Caches,
 a WebKit content rule list store apart from the block lists' (one list per
 extension, named after it and a digest of its JSON; old ones are removed
 once a new one is in). Emptied by tvOS, they compile again at the next
@@ -321,7 +419,7 @@ their switches are stored.
 
 `BrowserStore` (a library next to BrowserCore in `Packages/BrowserCore`, so
 the Top Shelf extension does not link SwiftData) keeps history, the full
-tab session and video positions in a SwiftData store at `Library/Caches/Store/wb.store`, with
+tab session and video positions in a SwiftData store at `Library/Caches/Profiles/<id>/Store/browser.store`, with
 an explicit URL and no CloudKit. It runs on the main context: every call is
 a small indexed query or one session write.
 

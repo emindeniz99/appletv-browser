@@ -1029,7 +1029,13 @@ on, 158,000 go and about 34,000 rules stay (117,405 before it). A host that
 any exception in the other group names stays, since that exception may leave
 it unblocked for some loads there. The build prunes against the other
 lists with their includes, the TV against its cached list text, which only
-changes how many duplicates go.
+changes how many duplicates go. The lists a hosts group is pruned against
+are part of what the group is (`BlocklistGroup.prunedAgainst`): with a list
+of another group turned off, the TV converts the hosts group again, pruned
+against the lists still on, fetching first any of them it has not cached
+(a list whose group came bundled). Before 2026-11-08 it kept the JSON pruned
+against the list that was off, and hosts that only that list and the DNS
+filter named went unblocked ([`BUGS.md`](BUGS.md)).
 
 A group past 150,000 rules continues in `ads-2` and so on, with Unbreak
 again; a single list larger than that gets a group of its own, and
@@ -1072,11 +1078,13 @@ AppleTVBrowser fork. For a bundled group the digest comes from
    (`contentBlockerDidChange`); a web view adds new lists before it removes
    old ones, so a swapped list leaves no gap. Open pages are not reloaded:
    their next loads, and the current tab's next page, use the new list;
-5. removes our other names from the store (`getAvailableContentRuleListIdentifiers:`
-   and `removeContentRuleListForIdentifier:`), the old single list
-   `wb-block-list` included, once every group is done, and never touches a
-   name that is not ours. A group whose new JSON failed to compile keeps its
-   old list attached and in the store.
+5. removes our names that no profile uses from the store
+   (`getAvailableContentRuleListIdentifiers:` and
+   `removeContentRuleListForIdentifier:`; see
+   [Block lists and profiles](#block-lists-and-profiles)), the old single
+   list `wb-block-list` included, once every group is done, and never
+   touches a name that is not ours. A group whose new JSON failed to compile
+   keeps its old list attached and in the store.
 
 The old names leave the store only in step 5, so an app that ends in the
 middle (a relaunch, a crash) finds them again at its next launch: the
@@ -1166,6 +1174,8 @@ Settings says so.
 
 Settings > Ad Blocking has the global switch, the compiled groups with
 their rule counts and this TV's compile times, and a switch for every list
+(all three the active profile's: see
+[Block lists and profiles](#block-lists-and-profiles))
 in uBlock Origin's `assets.json` and AdGuard's Safari `filters.json`,
 grouped by kind (`BlocklistCatalog`). The owner's fifteen lists are on by
 default and exist even without a catalog. A list both catalogs name appears
@@ -1242,6 +1252,58 @@ background task gets, and a task the system ends mid-conversion starts
 over. Refreshing runs at launch, on coming back to the front, and when a
 list is turned on or off.
 
+### Block lists and profiles
+
+Which lists are on, Block Ads & Trackers and the sites with blocking off
+are each profile's own (owner, 2026-11-08: "someone wants it off"); the
+fetched lists and everything made from them are the device's, because one
+compiled set is 77 MB in Caches and minutes of compiling on the TV:
+
+| What | Kept | Where |
+| --- | --- | --- |
+| Which lists are on | per profile | `blocking.lists` in the profile's suite; Guest's are the app's defaults, in memory |
+| Block Ads & Trackers, sites with blocking off | per profile | the profile's settings, `blocking.offSites` |
+| Catalogs, raw lists, validators, compile times | the device | `Caches/Blocklists`, `blocking.listState` in the standard suite |
+| Converted groups, compiled lists, advanced-rule engines | the device, shared by content | `Caches/Blocklists/groups`, `Caches/ContentRuleLists`, `Caches/Blocklists/advanced` |
+
+A profile's groups follow from its choices alone (`BlocklistGrouping`), and
+a group's JSON is the one made from exactly what the group is: its name,
+its lists and, for the hosts group, the lists it is pruned against
+(`GroupSource.matches`). The compiled list is named after the JSON's digest
+(`RuleListIdentifier`), so two profiles with the same choices want the same
+names and share them, and different choices make different JSON and
+different names. A refresh fetches every list any profile has on and
+converts every group any profile wants, but compiles only the active
+profile's: another profile's new groups compile when it is opened, and only
+when no profile has compiled them by then.
+
+`BlocklistSharing.plan` in BrowserCore decides what stays in the store,
+from each profile's plan and what the store has:
+
+- **compile**: the active profile's groups the store has no candidate for;
+- **keep**: for every profile, active or not, the first candidate of each
+  group the store has; the lists attached now (one may cover a compile);
+  and an inactive profile's own old list for a group whose new JSON it has
+  not compiled yet, which it gets back first when it is opened again (the
+  [swap rule](#compiling-once) per profile; another profile's list of the
+  same name stands in only when there is none);
+- **remove**: every other name of ours.
+
+It runs at the end of every update, after a list is turned on or off, and
+after a profile is deleted (`BlocklistLibrary.profileDeleted`); a profile
+with blocking off still keeps its lists, so turning it on compiles nothing.
+Converted groups no profile wants leave `Caches/Blocklists/groups` at the
+end of each refresh and after a delete.
+
+Opening a profile (`ProfileContext.activate` calls
+`BlocklistLibrary.reloadForProfile`) reads its choices and attaches its
+groups: a lookup by name for every group another profile compiled, a
+compile for the rest. Opening a profile with other choices also stops the
+old profile's update after the compile WebKit is running, detaches the old
+profile's lists that are not the new profile's (its own old list, if the
+store has one, covers a group that compiles), and replaces the advanced-rule
+engine at once (next section).
+
 ### Advanced rules
 
 Scriptlets and extended CSS are how uBlock's lists block YouTube's ads:
@@ -1258,6 +1320,16 @@ ready. Building takes 2.3 to 3.5 s on the TV; the engine's files are then
 saved with their SHA-256 (`Caches/Blocklists/advanced`), and the next launch
 loads them in 0.17 s. The engine reads its files with unchecked pointers, so
 a file that does not match its checksum is rebuilt, never read.
+
+The files are named after a digest of the groups' advanced-rule digests, in
+order (`BlocklistSharing.engineKey`), so profiles with the same choices
+share an engine, and every profile's engine stays until no profile uses it.
+One engine over the union of every profile's lists would not do: a profile
+that turned a list off would still get its scriptlets. When a profile with
+other choices is opened, the old profile's engine stops at once and the new
+one is loaded (or built) from the JSON its groups will use, without waiting
+for any compile; pages loaded in that fraction of a second get no advanced
+rules rather than another profile's.
 
 At each main-frame navigation, when WebKit asks about it and before the
 first request, the web view looks up the rules for the URL and replaces its

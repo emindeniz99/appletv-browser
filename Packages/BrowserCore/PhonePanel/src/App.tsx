@@ -1,6 +1,7 @@
 // The phone remote's panel (docs/remote.md, The panel): the owner's mix of the 2026-11-08
 // mockup's directions. C's frame (a mode bar at the bottom, one job per screen), A's round keys
-// under the thumb, B's page line in the status pill, This Site as a sheet from its "aA".
+// under the thumb, B's page line in the status pill, This Site as a sheet from its "aA". The
+// active profile's picture sits at the pill's left and opens Profiles (Profiles.tsx).
 
 import { useEffect, useRef, useState } from 'react';
 import { Button, Tab, TabList, TabPanel, Tabs, type Key as TabKey } from 'react-aria-components';
@@ -8,13 +9,14 @@ import { ALargeSmall, ChevronRight, ChevronsUpDown, CirclePlay, Keyboard, Layers
 import { flush, savedSpeed, saveSpeed } from './motion';
 import { MediaMode, ScrollMode, TabsMode, TypeMode } from './Modes';
 import { PointerMode } from './Pointer';
+import { Avatar, PinSheet, ProfilesSheet } from './Profiles';
 import { HomeSheet, NameCard, PhoneSheet, SiteSheet } from './Sheets';
-import { send, transport, useStore } from './store';
+import { send, toast, transport, useStore } from './store';
 import { t } from './strings';
 import { host, Toast } from './ui';
 
 type Mode = 'pointer' | 'scroll' | 'type' | 'tabs' | 'media';
-type SheetName = 'site' | 'phone' | 'home' | null;
+type SheetName = 'site' | 'phone' | 'home' | 'profiles' | null;
 
 /** "Not protected" was closed on this phone (owner, 2026-11-08: "seeing it once is enough"). It
  *  comes back when it matters again: the phone paired anew (a new pairing, or the TV forgot it), or
@@ -54,8 +56,9 @@ function useBanner(network: string | undefined): [boolean, () => void] {
   }];
 }
 
-function StatusPill({ onPhone, onSite }: { onPhone: () => void; onSite: () => void }) {
+function StatusPill({ onPhone, onSite, onProfiles }: { onPhone: () => void; onSite: () => void; onProfiles: () => void }) {
   const { status, state } = useStore();
+  const profile = state?.profile;
   const page = state?.page;
   const privateOnTV = !page && !!state?.site?.isPrivate;
   const title = !state ? t('appleTV') : privateOnTV ? t('privateTab') : page ? page.title || host(page.url) : t('startPage');
@@ -64,6 +67,11 @@ function StatusPill({ onPhone, onSite }: { onPhone: () => void; onSite: () => vo
   return (
     <div className="status glass" id="status" data-conn={status}>
       <span className={`dot${status === 'open' ? '' : ' off'}`} aria-hidden="true" />
+      {profile && (
+        <Button className="chip" id="profile" aria-label={t('profileButton', profile.name)} onPress={onProfiles}>
+          <Avatar profile={profile} size={32} />
+        </Button>
+      )}
       <Button className="who" onPress={onPhone} aria-label={`${title}. ${line}. ${t('thisPhone')}`}>
         <strong className="ellipsis">{title}</strong>
         <span className="small muted ellipsis">{line}</span>
@@ -89,6 +97,20 @@ export function App() {
     lastPrompt.current = promptKey;
   }, [promptKey]);
 
+  // A switch (from here, the TV or another phone) says which profile the TV is on now; the PIN
+  // pad replaces whatever sheet was open, so only one asks at a time.
+  const profile = state?.profile;
+  const lastProfile = useRef<string | null>(null);
+  useEffect(() => {
+    if (!profile) return;
+    if (lastProfile.current && lastProfile.current !== profile.id) toast(t('switched', profile.name));
+    lastProfile.current = profile.id;
+  }, [profile?.id]);
+  const pinUp = !!state?.pin;
+  useEffect(() => {
+    if (pinUp) setSheet(null);
+  }, [pinUp]);
+
   // Tab History opens on the TV, which then lists its pages; Pointer shows that list.
   const openHistory = () => {
     flush();
@@ -110,7 +132,7 @@ export function App() {
     <div className="app">
       <Toast />
       <div className="top">
-        <StatusPill onPhone={() => setSheet('phone')} onSite={() => setSheet('site')} />
+        <StatusPill onPhone={() => setSheet('phone')} onSite={() => setSheet('site')} onProfiles={() => setSheet('profiles')} />
         {showBanner && (
           <div className="banner-row" id="unprotected">
             <Button className="banner" onPress={() => setSheet('phone')}>
@@ -143,6 +165,8 @@ export function App() {
         onRename={() => { setSheet(null); setAskName(true); }}
         onHome={() => setSheet('home')} />
       <HomeSheet isOpen={sheet === 'home'} onClose={() => setSheet(null)} />
+      <ProfilesSheet isOpen={sheet === 'profiles'} onClose={() => setSheet(null)} />
+      <PinSheet />
     </div>
   );
 }

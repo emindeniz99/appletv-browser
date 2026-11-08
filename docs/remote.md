@@ -493,6 +493,16 @@ three directions of the
   follows the visual viewport instead (`viewport.ts`: its height and top),
   and the banner and the mode bar step aside; without the keyboard it is
   100dvh, which stops above Safari's floating bottom bar.
+- **The active profile's picture** (its symbol on its colour, Guest a
+  question mark on grey) sits at the pill's left; a tap opens Profiles.
+- **Profiles:** a sheet listing the profiles and Guest, the active one
+  checked; a tap sends `profile`. A profile with a PIN then gets the TV's
+  pad, and the **PIN sheet** opens by itself while the state carries
+  `pin`: the profile's name, what the pad asks (the PIN, a new PIN, the
+  new PIN again), four dots from `digits`, the wrong-PIN or wait line, the
+  keys 0 to 9 and Delete Last Digit, and Cancel. Each key sends one `pin`
+  message; closing the sheet cancels the pad on the TV. The pad replaces
+  any other sheet. A switch shows "Switched to Kids" as a notice.
 - **Bottom:** a mode bar, Pointer, Scroll, Type, Tabs and Media (C's
   frame); each mode fills the screen. A red dot marks Type while the TV
   asks for text and Media while something plays, and a new prompt
@@ -640,6 +650,8 @@ Phone to TV (`t`), over either transport:
 | `site` | `key` and `value` (a choice, or null for Default) | one of This Site's choices for the page's site (below) |
 | `site` | `op`: `fit`, `clear`, `reset`, `home` | Fit to Width, Clear Site Data, Reset This Site (the panel asks first for these two), Set as Home Page |
 | `ctl` | `id`, `i` | presses control `i` of the listed screen `id` (below) |
+| `profile` | `id` (`default`, `guest` or 8 hex digits) | switches profile ([Profiles](#profiles)) |
+| `pin` | `digit` (0–9), or `delete: true`, or `cancel: true`; exactly one | one key of the PIN pad on the TV, only while one is up |
 | `k` | | keepalive, every 15 s |
 | `ui` | `all` | agent access only: what is on screen, as text (below) |
 | `press` | `id` or `label`, `index` | agent access only: activates that element |
@@ -652,12 +664,14 @@ keyboard).
 TV to phone: `state` (This Network's choice as `network`, `home` or
 `shared`; the page on screen, the normal tabs, favorites, an
 open prompt, Now Playing, `site` for This Site, `screen` for the screen
-list), and `notice` with a code when a command could not run (`no-prompt`,
+list, `profile`, `profiles` and `pin` for [Profiles](#profiles)), and
+`notice` with a code when a command could not run (`no-prompt`,
 `tab-gone`, `favorite-gone`, `no-media`, `busy`, `no-page`, `no-site`,
 `dimmed`, `screen-changed`, `disabled`, `not-pressed`, `nothing-focused`,
-`clear-unsupported`, and for a shared link `share-rejected`,
-`share-timeout`, `share-invalid`) or, with `warn: false`, when it finished
-(`cleared`, `reset`, `home-set`, and `opened` for a shared link).
+`clear-unsupported`, `locked`, `profile-gone`, and for a shared link
+`share-rejected`, `share-timeout`, `share-invalid`) or, with `warn: false`,
+when it finished (`cleared`, `reset`, `home-set`, and `opened` for a shared
+link).
 With agent access, `ui` answers `ui`, `press` and `key`: `text`, and
 `result` or `error`.
 
@@ -671,6 +685,61 @@ sent only when the phone's own estimate would be off by more than a
 second (a pause, a seek, a new rate); the panel moves it on in between.
 The loader reconnects with a jittered backoff from 0.5 s to 10 s; the TV
 closes a socket or session that has been silent for 45 s.
+
+### Profiles
+
+A paired phone drives whichever profile is active and can switch
+([`design/profiles.md`](design/profiles.md#paired-phones), option A). The
+state carries:
+
+```json
+"profile": {"id": "0a1b2c3d", "name": "Kids", "symbol": "star.fill", "color": "#B3261E"},
+"profiles": [
+  {"id": "default", "name": "Me", "symbol": "person.fill", "color": "#1F5FBF"},
+  {"id": "0a1b2c3d", "name": "Kids", "symbol": "star.fill", "color": "#B3261E"},
+  {"id": "guest", "name": "Guest", "guest": true}
+],
+"pin": {"profile": "Kids", "digits": 2, "step": "current", "msg": "wrong"}
+```
+
+`symbol` is one of the TV's twelve SF Symbols names, `color` one of its
+eight colours; Guest has neither and comes last, named in the TV's
+language. Nothing says whether a profile has a PIN (`ProfilesRemoteTests`
+holds the keys). `pin` is there only while the TV shows its PIN pad
+(`PinPadModel.active`): `step` is `current` (the profile's PIN), `new` or
+`confirm` (a new PIN in Edit Profile), and `msg`, when present, `wrong`,
+`mismatch` or `wait` (the phone gets no countdown; the line goes when the
+wait ends). The digits stay on the TV. Each key and each change of the
+pad sends a new state.
+
+`{"t":"profile","id":"…"}` does what a card of the picker does. A profile
+without a PIN, or Guest, opens at once; one with a PIN shows the TV's pad
+(purpose unlock) over whatever is on screen, and the phone then sees
+`pin` and types on it. The right PIN opens the profile; a wrong one
+counts against the same attempts and waits as on the TV. Neither path
+answers anything, so the phone learns of a PIN only from the pad itself;
+the refusals come before the profile is looked at (`busy` while a switch
+runs or a pad is already up) or do not depend on it (`profile-gone` for
+an id the TV does not have). The active profile asks for nothing unless
+it is locked.
+
+`{"t":"pin","digit":7}`, `{"t":"pin","delete":true}` and
+`{"t":"pin","cancel":true}` act on the pad on screen and do nothing
+without one. The phone's Back over a pad cancels it, as Menu does on the
+TV.
+
+A switch replaces the browser; the phones stay connected, the screen list
+follows the new browser, and the next state carries the new profile's
+tabs and page.
+
+**Locked.** While a profile is locked behind its PIN (the picker over its
+pages after Lock After), the state carries no page, tabs, favorites,
+prompt, Now Playing or This Site, only the profiles, the screen list (the
+picker) and `pin`. The phone may then only switch, type on the pad, press
+a listed control (the picker's cards) and Select; anything else answers
+`locked` (pointer strokes are dropped without a notice). Back and Home
+would close the picker and leave the pages open without the PIN, so they
+are refused too.
 
 ## Shared links
 
@@ -810,7 +879,11 @@ does not (owner, 2026-11-08). SwiftUI's `role: .destructive` reaches no accessib
 so the app marks these itself: their accessibility identifier ends with
 `.destructive` (`AgentSnapshot.destructiveSuffix`), next to the `tvOnly.`
 prefix. A page cannot set an identifier. Give every new button that
-deletes data the suffix.
+deletes data the suffix. An alert's buttons are UIKit's, and the
+identifier a SwiftUI alert's button sets never reaches them ("Delete
+Kids?" listed its Delete without `x`); the alert keeps each action's
+style, so the TV marks the buttons of its destructive actions
+`alert.destructive` (`AgentSnapshot.markAlertDestructive`).
 
 The TV pushes the list; the phone never asks. It reads the screen again
 when focus moves (`UIFocusSystem.didUpdateNotification`), when a remote
@@ -1014,6 +1087,7 @@ otherwise.
 | A lost or shared phone | Same as above. Its credential is in that origin's `localStorage`; the code's secret is not kept once the phone has enrolled. |
 | Someone who scanned or photographed the code (it was on screen) | The code enrols one phone, then a new one replaces it; a photo of a used code gets 4410. On screen the code rotates every minute and the old one pairs for 15 s more, so a photo of an idle screen works for at most 75 s. An unused code is replaced two minutes after the Phone Remote screen closes, and at every launch. A phone that did enrol is listed in Settings, where it can be removed. At most 8 phones are paired. |
 | A paired phone reading what is on screen | Since round 2 the pairing reads the labels of the controls on screens without the pointer (the screen list) and can press any of them, Settings' too, as the Siri Remote can. It never gets a field's value, a private tab's title, address or site, or, while a private tab is on screen, a control without an identifier (`RemoteScreen.listing`). History and bookmarks show when those panels are open. |
+| A paired phone and profiles | It drives whichever profile is active, as the Siri Remote does, and can switch to any profile, typing the PIN on the TV's pad when one is asked for: the same pad, attempt count and waits, so it guesses no faster than someone at the TV. It never learns whether a profile has a PIN until the TV shows the pad (both kinds of switch answer the same on the wire), never sees a digit, and gets nothing of a locked profile's pages; while one is locked it can only switch or type the PIN ([Profiles](#profiles)). Every key travels inside the sealed channel, so the PIN never crosses the network readable. |
 | Agent requests (`ui`, `press`, `key`) from a paired phone | Refused: they need a launch with `-WBAgentAccess YES` and a test secret, which only a Mac that can launch the app on the TV (a paired Xcode device) can give. The next normal launch ends it. |
 | Someone who learns an agent launch's secret | They can read every label on screen, private tabs included, and press any control, settings too. The secret is made per launch by `wb.mts`, kept in a mode 0600 file outside the repo, never printed or logged; it travels to the TV as a launch argument over the paired device connection. |
 

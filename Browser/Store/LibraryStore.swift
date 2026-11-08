@@ -28,7 +28,8 @@ struct Bookmark: Codable, Identifiable, Hashable {
 
 @Observable
 final class LibraryStore {
-    static let shared = LibraryStore()
+    /// The active profile's (`ProfileContext`).
+    static var shared: LibraryStore { ProfileContext.current.library }
 
     private(set) var bookmarks: [Bookmark] = []
     /// Bumped whenever history changes, so a view showing part of it fetches again.
@@ -49,7 +50,7 @@ final class LibraryStore {
         static let removedHistory = "library.history"
     }
 
-    init(defaults: UserDefaults = .standard, store: BrowserStore = .shared) {
+    init(defaults: UserDefaults, store: BrowserStore) {
         self.defaults = defaults
         self.store = store
         bookmarks = Self.decode([Bookmark].self, from: defaults.data(forKey: Keys.bookmarks)) ?? []

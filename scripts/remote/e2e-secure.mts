@@ -11,8 +11,10 @@
 //
 // - the public copy opens WebTransport to the simulator, pinned to the TV's certificate hash,
 //   enrols with the code's secret (protocol v2) and keeps the phone's own credential, and runs the
-//   panel the TV sends; a press in the panel opens the TV's menu; after a reload it connects with
-//   that credential and does not pair again;
+//   panel the TV sends; a press in the panel opens the TV's menu; the profile picture in the panel
+//   opens Profiles, whose Guest switches the TV and back; the PIN sheet opens from a `pin` in the
+//   state and sends one digit per key; after a reload it connects with that credential and does
+//   not pair again;
 // - the code is one-time: a second page with the same code is told it was already used;
 // - a wrong hash, a copy on another origin, and a wrong secret get no session (the last one also
 //   makes the loader forget the pairing);
@@ -292,6 +294,58 @@ async function checkScrollStrip(page: Page) {
   check('the same drag on the pad itself moves the pointer', onPad.includes('m') && !onPad.includes('s'), JSON.stringify(onPad));
 }
 
+/** Profiles in the panel: the active profile's picture at the pill's left opens Profiles; a tap
+ *  on Guest switches the TV (the watcher sees it) and the panel follows, and the default profile
+ *  comes back the same way. The PIN sheet is drawn from the state alone, so the page is handed a
+ *  `pin`: the sheet opens with four dots, two of them filled, a key sends that one digit, and a
+ *  state without `pin` closes it (e2e.mts types a real PIN over the same messages). */
+async function checkProfiles(page: Page) {
+  // A sheet that is closing stays in the page, marked data-exiting, until its exit animation ends,
+  // which a window nobody sees may never run.
+  const closed = (id: string) =>
+    `(!document.getElementById('${id}') || !!document.getElementById('${id}').closest('[data-exiting]'))`;
+  const chipNames = (name: string) =>
+    `(document.getElementById('profile')?.getAttribute('aria-label') || '').includes(${JSON.stringify(name)})`;
+  const name = watcher.state?.profile?.name ?? '';
+  const chip = name ? await page.until(chipNames(name), 5000) : null;
+  check('the panel shows the active profile\'s picture at the pill\'s left, named for VoiceOver', chip !== null,
+    `${name}: ${await page.run("return document.getElementById('profile')?.getAttribute('aria-label') || 'no chip';")}`);
+  const choose = async (id: string) => {
+    await page.run("document.getElementById('profile').click(); return true;");
+    const row = `document.querySelector('#profilesSheet [data-profile="${id}"]')`;
+    const listed = await page.until(row, 5000);
+    if (listed !== null) await page.run(`${row}.click(); return true;`);
+    return listed !== null;
+  };
+  const listedGuest = await choose('guest');
+  const guest = await watcher.until((s) => s.profile?.guest === true, 15000);
+  const guestName = guest?.profile?.name ?? 'Guest';
+  const followed = await page.until(`${closed('profilesSheet')} && ${chipNames(guestName)}`, 8000);
+  check('Profiles lists Guest, and a tap on it switches the TV, with the panel still connected',
+    listedGuest && !!guest && followed !== null, JSON.stringify(watcher.state?.profile));
+  await choose('default');
+  const back = await watcher.until((s) => s.profile?.id === 'default', 15000);
+  check('the default profile comes back from the panel the same way', !!back && (await page.until(isOpen, 5000)) !== null);
+
+  await page.run(`tvRemote.onmessage({ t: 'state', tabs: [], favorites: [], profiles: [],
+    pin: { profile: 'Kids', digits: 2, step: 'current' } }); return true;`);
+  const sheet = await page.until("document.querySelectorAll('#pinSheet .pin-dot').length === 4", 5000);
+  const filled = await page.run("return document.querySelectorAll('#pinSheet .pin-dot.on').length;");
+  const sent: unknown[] = await page.run(`
+    const sent = []; const original = tvRemote.send; tvRemote.send = (m) => { sent.push(m); return original.call(tvRemote, m); };
+    [...document.querySelectorAll('#pinSheet .pin-key')].find((b) => b.getAttribute('aria-label') === '7').click();
+    await new Promise((done) => setTimeout(done, 300));
+    tvRemote.send = original;
+    return sent;`);
+  check('a pin in the state opens the PIN sheet with four dots, and a key sends that one digit',
+    // Compared field by field: the key order of a message is not part of the protocol.
+    sheet !== null && filled === 2 && sent.length === 1 && Object.keys(sent[0] as object).length === 2
+      && (sent[0] as { t?: unknown }).t === 'pin' && (sent[0] as { digit?: unknown }).digit === 7,
+    `${filled} filled, sent ${JSON.stringify(sent)}`);
+  await page.run("tvRemote.onmessage({ t: 'state', tabs: [], favorites: [], profiles: [] }); return true;");
+  check('a state without pin closes the PIN sheet', (await page.until(closed('pinSheet'), 5000)) !== null);
+}
+
 // 1. The public copy, over WebTransport.
 {
   const mark = tvLog().length;
@@ -316,6 +370,7 @@ async function checkScrollStrip(page: Page) {
     check('right after pairing, the panel asks once for a name for this phone',
       (await page.until("document.getElementById('name')", 3000)) !== null);
     await pressMenu(page, 'secure transport');
+    await checkProfiles(page);
     // Opened again: the credential connects, and the TV does not pair the phone a second time.
     const again = tvLog().length;
     await page.run('setTimeout(() => location.reload(), 0); return true;');
