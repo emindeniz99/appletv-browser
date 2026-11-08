@@ -85,3 +85,11 @@ run = "uv run --locked --script scripts/touch/atv.py"
 [tasks.inspect]
 description = "Web Inspector for a simulator page from the command line"
 run = "python -I scripts/inspect/web-inspector.py"
+
+[tasks.owner-hold]
+description = "The owner's hold on the Apple TV: start, stop, or claim it when the owner is away (docs/testing.md)"
+run = "uv run --locked --script scripts/device/owner-hold.py"
+
+[tasks."test:scripts"]
+description = "Unit tests of the scripts' pure logic (the owner-hold rule), on the pinned Python"
+run = "python -I -m unittest discover -s scripts/device"
