@@ -1083,6 +1083,11 @@ Apple TV and pushed before the next starts. Open bugs in
 8. **Comparison.** An agent compares the app with every other
     implementation in [`SOURCES.md`](SOURCES.md) (strengths, gaps, new
     repositories and commits), and the owner picks the next round from it.
+    *Done (2026-11-08, branch `docs/comparison`):*
+    [`research/2026-11-08-comparison.md`](research/2026-11-08-comparison.md)
+    covers the tvOS browsers and, at the owner's request, Android TV, Fire
+    TV, smart-TV and console browsers; its candidates are listed under
+    Later. The owner picks.
 9. **Profiles** (owner, 2026-11-08: "many people use the TV"). The
     browser's own profiles, not tvOS's users ("Runs as Current User" needs
     an explicit App ID and has no lock). Owner's answers: each profile
@@ -1157,6 +1162,44 @@ Owner, 2026-11-08: the repository goes public within weeks. Before that:
   (TestFlight, the App Store, a shared build) compiles them out first.
 
 ## Later
+
+### Candidates from the comparison (2026-11-08)
+
+Not chosen yet; the owner picks. Each line is a row of the candidates table
+in [`research/2026-11-08-comparison.md`](research/2026-11-08-comparison.md#candidates),
+with where it came from, effort, risk and licence. The top ten there are
+C24, C10, C11, C1, C2, C31, C36, C4, C13 with C14, and C38.
+
+- Input: C1 link (focus) mode, and the pointer off under VoiceOver; C2 game
+  controllers; C3 pointer auto-hide; C4 trusted-click spike (synthesized
+  `UITouch`); C5 link-under-pointer actions; C6 magnifier; C7 key mode per
+  site; C8 dictation clean-up for addresses; C9 hints for remote gestures.
+- Video: C10 suspend page media under the native player; C11 match frame
+  rate; C12 visible ±10 s buttons; C13 subtitle delay; C14 subtitles from
+  page players; C15 remembered subtitle and audio language and speed; C16
+  live hand-back; C17 header checks (redirect, `Origin` on a 403); C18 Siri
+  skip and seek for page media; C19 seeking in in-page full screen; C20 a
+  "video started" prompt and stream chooser; C21 open a stream in another
+  app; C22 say why a video stays with the site, play a stream address from
+  the phone; C23 press a site's own Skip Intro.
+- Blocking, privacy, stability: C24 HTTP auth prompts and a certificate-error
+  page; C25 a blocked page that says so; C26 block third-party requests per
+  site; C27 defuse invisible overlays; C28 crash-reload budget; C29 release
+  idle tabs; C30 history retention and a history backup.
+- Library: C31 bookmark import and export through the phone; C32 favourites
+  as web apps; C33 Top Shelf sections (needs the App ID); C34 customisable
+  menu; C35 inline address completion.
+- Profiles: C36 only allowed websites per profile; C37 lock on resume.
+- Phone remote: C38 manage favourites; C39 desktop mouse mode; C40 keyboard
+  opens with the TV's prompt; C41 air mouse; C42 launch settings; C43 path
+  and round trip in the panel.
+- Other: C44 userscript full-screen triggers and menu commands; C45
+  translation through a native iPhone companion; C46 Gamepad API for pages;
+  C47 PDFs; C48 diagnostics extras; C49 Reader knobs; C50 Send Feedback;
+  C51 document the URL scheme; C52 remote visualizer; C53 WebGPU test; C54
+  passkeys spike.
+
+### Moved here by the owner
 
 Moved here by the owner on 2026-11-08, after the phone remote in React:
 
