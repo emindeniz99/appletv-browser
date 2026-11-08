@@ -16,7 +16,7 @@ struct ProfilesSection: View {
         Section {
             ForEach(profiles.list.profiles) { profile in
                 // Pushed in Settings' own navigation: a full-screen cover presented from a row
-                // closed Settings instead (BUGS.md).
+                // closed Settings instead (docs/bugs/2026-11-08-profile-row-closes-settings.md).
                 NavigationLink {
                     ProfileEditView(profileID: profile.id) { _ in }
                 } label: {

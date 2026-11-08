@@ -273,7 +273,7 @@ bottom, so an edge missing from a screenshot is not a layout bug.
 | 22 | Pass | Search Engine and Accent Color push their lists (with the colour dots); picking one comes back. |
 | 23 | Pass, in part | The glass menu reads over a video page. Toasts not checked over a bright page. |
 | 24 | Pass | Launched with `-AppleLanguages (tr)`: the menu and Settings are Turkish. |
-| 25 | Pass, in part | The app switcher card is black over a private tab and shows the page over a normal one. Over a private tab's native player it showed the video (owner, 2026-11-08, [`BUGS.md`](BUGS.md)); fixed and checked in the simulator, not yet on the TV. |
+| 25 | Pass, in part | The app switcher card is black over a private tab and shows the page over a normal one. Over a private tab's native player it showed the video (owner, 2026-11-08, [`2026-11-08-app-switcher-private-video.md`](bugs/2026-11-08-app-switcher-private-video.md)); fixed and checked in the simulator, not yet on the TV. |
 | 26 | Pass, in part | Nothing opened by itself; one click asking for 40 windows opened one tab. A dialog shows natively, titled with the host, and OK returns `true`; a tab in the background got no dialog. Not run: prompt, the 24-tab limit by click. |
 
 Video batch (2026-11-07, tvOS 27.2, same TV, the test pages through
@@ -326,7 +326,7 @@ Ad blocking stage 2 (2026-11-07, same TV):
 
 Checked by the owner with the Siri Remote (2026-11-08, same TV):
 
-- The scriptlet escape fix (`b424263`, [`BUGS.md`](BUGS.md)): on the site
+- The scriptlet escape fix (`b424263`, [`2026-11-08-scriptlet-backslash.md`](bugs/2026-11-08-scriptlet-backslash.md)): on the site
   whose page had stayed blurred with no dialog, the age prompt showed, and
   Enter went through to the site.
 - Reflow zoom (`_setViewScale:`): pages zoom without shifting off the
@@ -334,7 +334,7 @@ Checked by the owner with the Siri Remote (2026-11-08, same TV):
 - Arrows scroll in Move Pointer mode.
 - 40: a code typed on the phone, approved on the TV, paired it; with
   `aa29d66`, Add to Home Screen through Share worked on the iPhone. The
-  banner under the status bar is an open bug (BUGS.md).
+  banner under the status bar is an open bug (docs/bugs/2026-11-08-banner-under-status-bar.md).
 - Fanboy's Annoyances after the include-only fix (`49d44fe`): turned on,
   it converted, and the site whose age prompt it covers opened with no
   prompt in a private tab.

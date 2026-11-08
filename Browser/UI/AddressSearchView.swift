@@ -12,7 +12,7 @@
 //  (seen with a breakpoint on -[UISearchBar setText:], 2026-11-07). A local keyboard hides that,
 //  but the iPhone's Apple TV keyboard edits the field through a remote text session: each write
 //  pushed the older text to the phone, deleting what had just been typed there, and keystrokes
-//  still in flight were lost (BUGS.md).
+//  still in flight were lost (docs/bugs/2026-11-07-iphone-typing-loses-characters.md).
 //
 
 import BrowserCore

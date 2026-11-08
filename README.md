@@ -129,8 +129,11 @@ xcrun devicectl device copy from --device <apple-tv-udid> \
 ## Docs
 
 - [`docs/TARGET.md`](docs/TARGET.md): the choice made at every layer.
-- [`docs/ROADMAP.md`](docs/ROADMAP.md): the steps, what each one did, the
-  known limits and what waits for an App ID.
+- [`docs/ROADMAP.md`](docs/ROADMAP.md): the steps, the known limits and
+  what waits for an App ID; what each finished step did is in
+  [`docs/roadmap/done/`](docs/roadmap/done/).
+- [`docs/BUGS.md`](docs/BUGS.md): how bugs are kept, one file each in
+  [`docs/bugs/`](docs/bugs/).
 - [`docs/device-checklist.md`](docs/device-checklist.md): what only the
   Apple TV can prove, in order, with how to check each.
 - [`docs/testing.md`](docs/testing.md): setting up the tools, the

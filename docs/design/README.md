@@ -68,7 +68,7 @@ three: the steps do not depend on the layout.
 
 - The "Not protected" banner below the status bar: the page uses
   `viewport-fit=cover` and pads the column with `env(safe-area-inset-*)`
-  (BUGS.md, "Not protected" banner sits under the status bar). Tapping it
+  (docs/bugs/2026-11-08-banner-under-status-bar.md, "Not protected" banner sits under the status bar). Tapping it
   explains Home and Shared and that the choice is on the TV.
 - Trackpad: a drag leaves a trail, a tap draws a ripple, a second tap within
   300 ms is a double click, two fingers scroll, and a strip on the right edge

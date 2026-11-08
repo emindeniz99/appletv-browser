@@ -2,9 +2,10 @@ import BrowserCore
 import Foundation
 import Testing
 
-/// A site behind HTTP Basic or Digest authentication must ask for a name and password, and only
-/// for the page's own host: a third-party frame or image asking would show a password prompt the
-/// user takes for the page's. The certificate check stays WebKit's own (BUGS.md, 2026-11-08).
+/// A site behind HTTP Basic or Digest authentication must ask for a name and password, and only for
+/// the page's own host: a third-party frame or image asking would show a password prompt the user
+/// takes for the page's. The certificate check stays WebKit's own
+/// (docs/bugs/2026-11-08-http-sign-in-errors.md).
 @Suite struct HTTPSignInTests {
     @Test(
         "Basic, Digest and the default method ask for the page's own host",

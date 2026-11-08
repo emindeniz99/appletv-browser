@@ -42,7 +42,7 @@ Shortcuts app itself was not run.
 | Does the Home Screen copy share Safari's storage? | No, by design. | <https://bugs.webkit.org/show_bug.cgi?id=181849> |
 | Which browser does Open URLs use? | The default browser for one link (MacStories, iOS 14; nothing newer found). No action forces Safari. | <https://www.macstories.net/stories/ios-and-ipados-14-the-macstories-review/21/> |
 | Private Browsing | Not checked. On macOS an outside link goes to a private window when one is in front; iOS not documented. A private tab has none of the normal tabs' storage. | <https://mjtsai.com/blog/2023/12/11/opening-urls-in-private-safari-windows> |
-| Storage that may disappear | WebKit's seven-day rule for script-writable storage; not observed here ([`BUGS.md`](../BUGS.md)). | see BUGS.md |
+| Storage that may disappear | WebKit's seven-day rule for script-writable storage; not observed here ([`2026-11-08-safari-drops-pairing.md`](../bugs/2026-11-08-safari-drops-pairing.md)). | see docs/bugs/2026-11-08-safari-drops-pairing.md |
 | Share sheet input | URLs, Safari web pages, text and more; Get URLs from Input finds links in text. | <https://support.apple.com/guide/shortcuts/apd7644168e1/ios>, <https://matthewcassinelli.com/actions/get-urls-from-input/> |
 | Import Questions | An answer becomes a plain parameter of the recipient's copy; the field is cleared when that copy is shared. | <https://support.apple.com/guide/shortcuts/add-import-questions-to-shared-shortcuts-apdf330fd3a0/ios> |
 | Actions the Shortcut needs | Base64 Encode (line breaks None, every 64 or every 76 characters), URL Encode, Format Date with an ISO 8601 style and Include ISO 8601 Time. | runtime strings (`WorkflowKit.framework/en.lproj`, `ActionKit.framework/en.lproj`) |

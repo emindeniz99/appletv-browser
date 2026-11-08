@@ -1,7 +1,7 @@
-// Holds the app's conversion pipeline against an independent reading of the same rules, so a
-// change in what a rule means on its way to the page shows up and fails loud. The 2026-11-08
-// scriptlet bug (docs/BUGS.md) changed what 149 of 776 shipped rules with a backslash did, and
-// nothing noticed until a site broke.
+// Holds the app's conversion pipeline against an independent reading of the same rules, so a change
+// in what a rule means on its way to the page shows up and fails loud. The 2026-11-08 scriptlet bug
+// (docs/bugs/2026-11-08-scriptlet-backslash.md) changed what 149 of 776 shipped rules with a
+// backslash did, and nothing noticed until a site broke.
 //
 //   mise run rule-compare                 # every group in $WB_WORK_ROOT/blocklists/lists
 //   mise run rule-compare -- --update     # accept the current differences as the baseline

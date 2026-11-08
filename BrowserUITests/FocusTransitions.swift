@@ -402,9 +402,9 @@ nonisolated final class FocusTransitions: XCTestCase {
     /// Site's Player (owner, 2026-11-08): the same request leaves the page full screen with the
     /// site's own controls, and no native player opens, so focus stays on the page. Menu leaves
     /// full screen. After that the menu must still open with focus in it: the browser's window
-    /// remembered the page's surface while WebKit's full-screen window was key, and focus went
-    /// back there under every screen opened later, so the menu showed with nothing focused and
-    /// Menu sent the app to the background (BUGS.md).
+    /// remembered the page's surface while WebKit's full-screen window was key, and focus went back
+    /// there under every screen opened later, so the menu showed with nothing focused and Menu sent
+    /// the app to the background (docs/bugs/2026-11-08-menu-unfocused-after-full-screen.md).
     @MainActor
     func testSitesPlayerKeepsThePageFullScreen() {
         let app = launch(page: "/fullscreen?anyclick=1", arguments: ["-settings.fullScreenPlayer", "site"])
@@ -506,10 +506,11 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, notOn: Self.surface, "the start page after the app came back")
     }
 
-    /// The app switcher's card must not show private content. A private page was covered, but
-    /// the native player was not: presented full screen, it takes the browser's view out of the
-    /// window, and the cover was added to `view.window`, which was nil then (owner, Apple TV,
-    /// 2026-11-08, BUGS.md). The cover goes away when the app is back, and focus with it.
+    /// The app switcher's card must not show private content. A private page was covered, but the
+    /// native player was not: presented full screen, it takes the browser's view out of the window,
+    /// and the cover was added to `view.window`, which was nil then (owner, Apple TV, 2026-11-08,
+    /// docs/bugs/2026-11-08-app-switcher-private-video.md). The cover goes away when the app is
+    /// back, and focus with it.
     @MainActor
     func testPrivacyCoverOverPrivatePageAndNativePlayer() {
         let app = launch(page: "/video", arguments: ["-WBTestPrivate", "YES"])
@@ -1147,9 +1148,9 @@ nonisolated final class FocusTransitions: XCTestCase {
         return app
     }
 
-    /// Stops the test when the test server does not answer. Without it every page loads empty,
-    /// and the tests that need a page's content (a video, an active field, a narrow column, an
-    /// alert) failed as if focus or the menu were wrong (BUGS.md, 2026-11-07).
+    /// Stops the test when the test server does not answer. Without it every page loads empty, and
+    /// the tests that need a page's content (a video, an active field, a narrow column, an alert)
+    /// failed as if focus or the menu were wrong (docs/bugs/2026-11-07-focus-ui-tests-failing.md).
     @MainActor
     private func expectServer() {
         guard let url = URL(string: server + "/") else {

@@ -13,7 +13,7 @@ in `LICENSE` next to this file.
   `FilterRuleStorage.swift`, `FilterRuleSerialization.swift` and
   `EngineMeta.swift`). `load` needs aligned bytes, and a Debug build of the app
   trapped at launch on the first one ("load from misaligned raw pointer",
-  docs/BUGS.md). `FilterEngineAlignmentTests` in `Packages/BrowserCore` fails
+  docs/bugs/2026-11-07-debug-unaligned-read.md). `FilterEngineAlignmentTests` in `Packages/BrowserCore` fails
   when an update brings an aligned load back.
   Second, scriptlet arguments keep their backslashes:
   `ScriptletParser.extractArguments` removes a backslash only before the

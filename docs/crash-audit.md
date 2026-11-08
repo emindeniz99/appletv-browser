@@ -3,7 +3,7 @@
 Roadmap step 3c. On 2026-11-07 the app crashed three times in 17 s on the
 owner's Apple TV: MediaPlayer called Now Playing's artwork handler on its own
 queue, the handler had been made in main-actor code, and Swift's isolation
-check stopped the app (BUGS.md, fixed in `fc6de83`). This audit looked for
+check stopped the app (docs/bugs/2026-11-07-page-media-crash.md in `fc6de83`). This audit looked for
 the rest of that class and for other ways the app can trap. Thread Sanitizer
 and the monkey test are agent S's half of 3c and are not covered here.
 
@@ -110,8 +110,8 @@ were read: each index is checked or found first.
 | When | What | Verdict |
 | --- | --- | --- |
 | 11-07 18:59, 21:41, 21:44 (three) and one more at 21:44 | `PageMediaCenter.artwork` closure, `_dispatch_assert_queue_fail` on MediaPlayer's `accessQueue` | Fixed, `fc6de83` |
-| 11-07 19:20 | `NSException` from `-[UISearchController initWithSearchResultsController:]` in `AddressSearchController.init`, opened from the menu's Search, with the accessibility runtime on (an agent run) | Open (BUGS.md). The only raise in that method in the tvOS 27.2 simulator's UIKit (24K150) is for a nil results controller, and our code never passes nil. The build's commit is unknown: the reason `install.sh` now records each build's binary UUID |
-| 11-06 22:27 | WebCore assertion in `Style::Resolver::~Resolver`, reached from `MediaSessionManagerCocoa::updateNowPlayingInfo` destroying a `Page` | Open (BUGS.md). Inside WebKit, from its Now Playing timer: a page torn down while its media session was still listed. Not reproduced |
+| 11-07 19:20 | `NSException` from `-[UISearchController initWithSearchResultsController:]` in `AddressSearchController.init`, opened from the menu's Search, with the accessibility runtime on (an agent run) | Open (docs/bugs/2026-11-07-search-screen-exception.md). The only raise in that method in the tvOS 27.2 simulator's UIKit (24K150) is for a nil results controller, and our code never passes nil. The build's commit is unknown: the reason `install.sh` now records each build's binary UUID |
+| 11-06 22:27 | WebCore assertion in `Style::Resolver::~Resolver`, reached from `MediaSessionManagerCocoa::updateNowPlayingInfo` destroying a `Page` | Open (docs/bugs/2026-11-06-now-playing-webkit-crash.md). Inside WebKit, from its Now Playing timer: a page torn down while its media session was still listed. Not reproduced |
 
 ## MetricKit
 

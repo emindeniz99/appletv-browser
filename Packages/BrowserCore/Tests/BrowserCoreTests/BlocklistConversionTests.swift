@@ -2,11 +2,11 @@ import BrowserCore
 import Foundation
 import Testing
 
-/// A list turned on in Settings never took effect on the TV, and nothing said so (docs/BUGS.md,
-/// 2026-11-08): Web Annoyances Ultralist is nothing but `!#include` lines, the app took it for an
-/// error page, and the conversion of its whole group, Fanboy's Annoyances included, returned
-/// without a line. These tests hold each way a conversion can stop to a named failure the log
-/// shows, and the include-only list to being read.
+/// A list turned on in Settings never took effect on the TV, and nothing said so
+/// (docs/bugs/2026-11-08-list-never-took-effect.md, 2026-11-08): Web Annoyances Ultralist is
+/// nothing but `!#include` lines, the app took it for an error page, and the conversion of its
+/// whole group, Fanboy's Annoyances included, returned without a line. These tests hold each way a
+/// conversion can stop to a named failure the log shows, and the include-only list to being read.
 @Suite struct BlocklistConversionTests {
     private func list(_ id: String, group: String = "annoyances", trusted: Bool = true) -> Blocklist {
         Blocklist(

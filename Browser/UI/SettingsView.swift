@@ -760,8 +760,9 @@ struct ChoiceList<Value: Hashable>: View {
             }
         }
         .navigationTitle(title)
-        // Menu goes back a page. In This Site it closed the whole panel instead (BUGS.md,
-        // 2026-11-08): the innermost handler wins over the panel's own.
+        // Menu goes back a page. In This Site it closed the whole panel instead
+        // (docs/bugs/2026-11-08-choice-list-menu-closes-panel.md, 2026-11-08): the innermost
+        // handler wins over the panel's own.
         .onExitCommand { dismiss() }
     }
 }

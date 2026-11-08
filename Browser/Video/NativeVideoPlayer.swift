@@ -278,7 +278,8 @@ final class NativeVideoPlayer: NSObject {
     /// `playerViewControllerDidEndDismissalTransition` only when the remote's Menu closes the
     /// player; a `dismiss` from code (the phone remote's Back, agent access, opening an address)
     /// does not, and left the session open: no position saved and every later Play Video skipped
-    /// (2026-11-08, BUGS.md). The presenter calls this after any dismissal.
+    /// (docs/bugs/2026-11-08-play-video-after-dismiss.md). The presenter calls this after any
+    /// dismissal.
     func finishIfClosed() {
         guard controller.presentingViewController == nil, !isInPictureInPicture else { return }
         finish()

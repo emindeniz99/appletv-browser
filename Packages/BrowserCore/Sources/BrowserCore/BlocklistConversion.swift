@@ -3,11 +3,11 @@
 //  BrowserCore
 //
 //  Converting one group of block lists on the device, around the converter: the lists the group
-//  names, their text made ready for it, and the check of what it made. Every way a conversion
-//  ends short of new JSON is a `ConversionFailure` that names the step and the numbers, and the
-//  app writes it to the diagnostics log. Before this, a group could fail with no line at all:
-//  a list turned on in Settings stayed unconverted and nothing said why (docs/BUGS.md,
-//  2026-11-08).
+//  names, their text made ready for it, and the check of what it made. Every way a conversion ends
+//  short of new JSON is a `ConversionFailure` that names the step and the numbers, and the app
+//  writes it to the diagnostics log. Before this, a group could fail with no line at all: a list
+//  turned on in Settings stayed unconverted and nothing said why
+//  (docs/bugs/2026-11-08-list-never-took-effect.md, 2026-11-08).
 //
 
 import Foundation

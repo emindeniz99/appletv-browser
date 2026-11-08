@@ -246,7 +246,7 @@ remote input against every screen, with the free slots.
   (`HeldPresses`): a press whose release never reached the browser is let
   go when the same arrow goes down again, when UIKit reports it ended, or
   when a screen comes up over the page. Before, one lost release kept the
-  pointer gliding for good ([`BUGS.md`](BUGS.md)).
+  pointer gliding for good ([`2026-11-07-pointer-glide.md`](bugs/2026-11-07-pointer-glide.md)).
 - **A thumb on the surface while the arrows move** (`ArrowTouchGuard`). The
   owner's thumb brushed the touch surface while pressing the clickpad's
   edges, and the pointer slid off where the arrows put it. When an arrow
@@ -992,7 +992,7 @@ lists of full trust are vouched for). Conversion runs on a thread with a
 parse. WebKit drops a JSON hiding rule whose selector list does not parse,
 and the converter joins up to 250 selectors of the same sites into one, so
 one bad selector took the others with it: 520 valid selectors on the
-2026-11-08 lists ([`BUGS.md`](BUGS.md)). A rule with an Extended CSS
+2026-11-08 lists ([`2026-11-08-hiding-rule-parse-failure.md`](bugs/2026-11-08-hiding-rule-parse-failure.md)). A rule with an Extended CSS
 operator anywhere in its selector (`div:has(span:matches-css-before(…))`)
 or a `:has()` inside a `:has()` gets the Extended CSS marker and becomes an
 advanced rule; EasyList's `##selector { style }` becomes a CSS rule, as uBO
@@ -1035,7 +1035,7 @@ of another group turned off, the TV converts the hosts group again, pruned
 against the lists still on, fetching first any of them it has not cached
 (a list whose group came bundled). Before 2026-11-08 it kept the JSON pruned
 against the list that was off, and hosts that only that list and the DNS
-filter named went unblocked ([`BUGS.md`](BUGS.md)).
+filter named went unblocked ([`2026-11-08-hosts-group-pruned.md`](bugs/2026-11-08-hosts-group-pruned.md)).
 
 A group past 150,000 rules continues in `ads-2` and so on, with Unbreak
 again; a single list larger than that gets a group of its own, and
@@ -1141,7 +1141,7 @@ the launch second, at 17 MB, and loaded the advanced rules in 0.1 s.
 On 2026-11-08 a new build on the TV logged `ads: compiled 117992 rules in
 482.5 s`: the app had been suspended in the background for 468 s of it,
 and nothing was attached meanwhile, though the six old lists were in the
-store ([`BUGS.md`](BUGS.md)). Measured since in the simulator
+store ([`2026-11-08-ads-after-new-build.md`](bugs/2026-11-08-ads-after-new-build.md)). Measured since in the simulator
 (`WebBrowser-Testbed-BL`, Release, the six groups of 2026-11-07 and then
 of 2026-11-08; the log has whole seconds):
 
@@ -1363,7 +1363,7 @@ steps are local changes to the vendored converter
 (`Vendor/SafariConverterLib/README.md`); before them, uBO's `/\\x/` (a
 literal backslash-x) reached the page as `/\x/` (any "x"), and a
 remove-node-text rule emptied every inline script with an "x" in it
-([`BUGS.md`](BUGS.md)). `ScriptletArgumentTests` takes rules in both
+([`2026-11-08-scriptlet-backslash.md`](bugs/2026-11-08-scriptlet-backslash.md)). `ScriptletArgumentTests` takes rules in both
 syntaxes through the converter, the engine and the page script to the
 arguments the scriptlet function receives.
 
@@ -1456,7 +1456,7 @@ miss the eight hosts below that are in none of the lists, and
 purpose (uAssets #13655, TikTok's advertiser site). `ads.pinterest.com` and `analytics.google.com` are blocked
 again as third parties: Unbreak replaces their block with a `$3p` one,
 which the converter used to cancel together with the original (see
-[`BUGS.md`](BUGS.md)).
+[`2026-11-07-peter-lowe-hosts.md`](bugs/2026-11-07-peter-lowe-hosts.md)).
 
 By category, with the host lists (the row before): Ads 20/20, Analytics 29/30, Error
 Trackers 6/6, Social 14/19, Mix 13/19, OEMs 34/34 (before: 18, 29, 6, 11,
@@ -1468,7 +1468,7 @@ lists (`ads-api`, `ads-sg` and `business-api.tiktok.com`, `udcm`,
 `metrika.yandex.ru`, `appmetrica.yandex.ru` itself), Peter Lowe lists
 `ads.tiktok.com` and `ads.pinterest.com` but the converted privacy group
 did not block them (traced later to uBlock Unbreak's `$badfilter` rules,
-[`BUGS.md`](BUGS.md)), and Unbreak cancels the lists'
+[`2026-11-07-peter-lowe-hosts.md`](bugs/2026-11-07-peter-lowe-hosts.md)), and Unbreak cancels the lists'
 `analytics.google.com` rule on purpose. The
 cosmetic and script checks look for rules written for the test page itself:
 AdGuard Base has them (`adblock.turtlecute.org##.test_block div[id$="_test"]`,
@@ -2234,7 +2234,7 @@ own AVPlayerViewController
   the same Referer as the playlist; cookies go through
   `AVURLAssetHTTPCookiesKey`. Before 2026-11-07 the Referer came from the
   top page and went only to the page's own site, so a hotlink-protected
-  host behind another site's player frame answered 404 (`BUGS.md`). In the
+  host behind another site's player frame answered 404 (`docs/bugs/2026-11-07-framed-player-404.md`). In the
   simulator, `/hotlink` (a page whose video sits in a frame on the server's
   other host and answers 404 to any other Referer) failed with
   `NSURLErrorDomain -1100` before and played after, with the frame's origin
@@ -2385,7 +2385,7 @@ later focus update there, so the menu or a panel opened during or after
 full screen showed with nothing focused, and Menu then left the app. Each
 time the browser's window takes the key status back, the surface is hidden
 for one focus update, which makes the window forget it
-(`takeFocusBack`; [`BUGS.md`](BUGS.md)). Scrolling works
+(`takeFocusBack`; [`2026-11-08-menu-unfocused-after-full-screen.md`](bugs/2026-11-08-menu-unfocused-after-full-screen.md)). Scrolling works
 in a full-screen element that scrolls: on `/page-fullscreen?long=1` (a box
 taller than the screen) the arrows scrolled it to its last line
 (`pfs=scroll&top=…` up to 2894), simulator, 2026-11-08.
@@ -2599,7 +2599,7 @@ document. `PageMediaCenter` turns that into:
   background (`UIBackgroundModes` has `audio`). Mixable because the sound
   is WebKit's: its GPU process plays it under an audio session of its own,
   which WebKit activates as the element starts, and the app's activation
-  right after it must not compete with it (BUGS.md, source A at 00:00).
+  right after it must not compete with it (docs/bugs/2026-11-08-source-a-stuck-at-zero.md, source A at 00:00).
 
 Every update weighs the script's reports against WebKit's own state
 (`requestMediaPlaybackStateWithCompletionHandler:`, an optional bridge
@@ -2643,7 +2643,7 @@ prompt and an alert do not suspend. The native player pauses the page's
 video and then suspends the page's media until it closes (Picture in
 Picture included): some players have a watchdog that plays a paused video
 again within a second, which played and decoded it under AVKit with the
-sound doubled (BUGS.md, 2026-11-08). The pause comes first, so the video
+sound doubled (docs/bugs/2026-11-08-watchdog-replay-under-player.md). The pause comes first, so the video
 stays paused when the player closes and is moved to the player's position
 as before; the suspension ends before that move. Suspensions come in pairs:
 the tab keeps its reasons (background, covered, native player) and resumes
