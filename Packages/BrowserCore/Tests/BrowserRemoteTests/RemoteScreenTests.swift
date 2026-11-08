@@ -132,4 +132,101 @@ import Testing
         let json = String(decoding: try JSONEncoder().encode(control), as: UTF8.self)
         #expect(json.contains("\"l\":\"Back\"") && json.contains("\"f\":true") && !json.contains("\"d\""))
     }
+
+    /// Phone Remote's network choices: the title is the label and the "about" line the hint. Joined
+    /// into one label, the phone showed "Home (private network), Fast and needs no i…".
+    static let networkChoice = Element(
+        identifier: "phoneRemote.network.home", label: "Home (private network)",
+        hint: "Fast and needs no internet. Safe as long as you trust everyone on this network.", traits: [.button],
+        frame: frame(0))
+
+    @Test("A row's hint reaches the phone apart from its label, so the phone can show title and description")
+    func hintIsSentApart() throws {
+        let snapshot = AgentSnapshot(screens: [], page: nil, elements: [Self.networkChoice])
+        let control = try #require(
+            RemoteScreen.listing(of: snapshot, hiding: [], privateOnScreen: false).sections.first?.controls.first)
+        #expect(control.label == "Home (private network)")
+        #expect(control.hint == "Fast and needs no internet. Safe as long as you trust everyone on this network.")
+        let json = String(decoding: try JSONEncoder().encode(control), as: UTF8.self)
+        #expect(json.contains("\"h\":\"Fast and needs no internet."))
+    }
+
+    @Test("A hint is cut like a label: a long one would make every list message large")
+    func hintIsShortened() throws {
+        let long = String(repeating: "word ", count: 60)
+        let snapshot = AgentSnapshot(
+            screens: [], page: nil,
+            elements: [Element(label: "Row", hint: long, traits: [.button], frame: Self.frame(0))])
+        let hint = try #require(
+            RemoteScreen.listing(of: snapshot, hiding: [], privateOnScreen: false).sections.first?.controls.first?.hint)
+        #expect(hint.count == RemoteScreen.maxLabel && hint.hasSuffix("…"))
+    }
+
+    @Test("A field's hint is never sent: it can come from the page, like the field's value")
+    func noFieldHints() throws {
+        let snapshot = AgentSnapshot(
+            screens: [], page: nil,
+            elements: [
+                Element(
+                    identifier: "menu.find", label: "Find", hint: "Search for typed words", traits: [.searchField],
+                    frame: Self.frame(0))
+            ])
+        let listing = RemoteScreen.listing(of: snapshot, hiding: [], privateOnScreen: false)
+        let find = try #require(listing.sections.first?.controls.first)
+        #expect(find.kind == .field && find.hint == nil, "the field is still listed, without its hint")
+        let json = String(decoding: try JSONEncoder().encode(listing.sections), as: UTF8.self)
+        #expect(!json.contains("typed words") && !json.contains("\"h\""))
+    }
+
+    @Test("An element whose hint shows a private tab's title is left out, as one whose label does")
+    func hintRevealingPrivateTab() throws {
+        let snapshot = AgentSnapshot(
+            screens: [], page: nil,
+            elements: [
+                Self.networkChoice,
+                Element(
+                    identifier: "menu.tab.1", label: "Tab 2", hint: "Secret plans", traits: [.button],
+                    frame: Self.frame(10)),
+            ])
+        let listing = RemoteScreen.listing(of: snapshot, hiding: privateTab, privateOnScreen: false)
+        #expect(listing.sections.flatMap(\.controls).map(\.label) == ["Home (private network)"])
+        #expect(listing.elements == [0], "a press on the remaining row must still reach its element")
+        let json = String(decoding: try JSONEncoder().encode(listing.sections), as: UTF8.self)
+        #expect(!json.contains("Secret plans") && !json.contains("Tab 2"))
+    }
+
+    @Test("A control marked destructive by its identifier is flagged, so the phone can tell it from Done")
+    func destructiveFlag() throws {
+        let snapshot = AgentSnapshot(
+            screens: [], page: nil,
+            elements: [
+                Element(identifier: "phoneRemote.done", label: "Done", traits: [.button], frame: Self.frame(0)),
+                Element(
+                    identifier: "phoneRemote.forgetAll" + AgentSnapshot.destructiveSuffix, label: "Forget All Phones",
+                    traits: [.button], frame: Self.frame(10)),
+                // The marker is a suffix, not a word anywhere in the identifier.
+                Element(
+                    identifier: "settings.destructive.help", label: "Help", traits: [.button], frame: Self.frame(20)),
+            ])
+        let controls = RemoteScreen.listing(of: snapshot, hiding: [], privateOnScreen: false).sections.flatMap(
+            \.controls)
+        #expect(controls.map(\.destructive) == [nil, true, nil])
+        let json = String(decoding: try JSONEncoder().encode(controls), as: UTF8.self)
+        #expect(json.contains("\"x\":true"))
+        #expect(json.components(separatedBy: "\"x\"").count == 2, "only the marked control carries the flag")
+    }
+
+    @Test("The new fields keep the one-letter keys the phone panel reads: h for the hint, x for destructive")
+    func newKeys() throws {
+        let control = RemoteScreen.Control(label: "Reset", hint: "Clears everything", kind: .button, destructive: true)
+        let object = try #require(
+            try JSONSerialization.jsonObject(with: JSONEncoder().encode(control)) as? [String: Any])
+        #expect(Set(object.keys) == ["l", "h", "k", "x"])
+        #expect(object["h"] as? String == "Clears everything" && object["x"] as? Bool == true)
+        let plain = try #require(
+            try JSONSerialization.jsonObject(
+                with: JSONEncoder().encode(RemoteScreen.Control(label: "Done", kind: .button)))
+                as? [String: Any])
+        #expect(Set(plain.keys) == ["l", "k"], "without a hint or the marker, neither key is sent")
+    }
 }

@@ -26,8 +26,9 @@ tab on the left edge brings it back. `?dir=b&screen=not-paired&nomock&theme=dark
 opens a given state directly.
 
 **Chosen (owner, 2026-11-08) and built:** C's frame (the mode bar, C's
-Scroll and Media screens, the trackpad without the scroll strip), A's
-round keys, B's page line in the status pill, This Site as a sheet. The
+Scroll and Media screens), A's
+round keys, B's page line in the status pill, This Site as a sheet, and
+since the owner tried it, A and B's scroll strip on the trackpad. The
 panel is [`remote.md`'s The panel](../remote.md#the-panel); held Back
 opens Tab History on the TV (its rows reach the phone as the screen
 list), and Reload, live typing and "Forget this TV" stay open.

@@ -80,10 +80,14 @@ export interface Control {
   /** Label, value, kind (button, toggle, field, link, adjustable), focused, disabled, selected. */
   l: string;
   v?: string;
+  /** The line under the row's title on the TV (its accessibility hint). */
+  h?: string;
   k: string;
   f?: boolean;
   d?: boolean;
   s?: boolean;
+  /** The TV marks the button destructive (it deletes something or turns the remote off). */
+  x?: boolean;
 }
 
 export interface Screen {

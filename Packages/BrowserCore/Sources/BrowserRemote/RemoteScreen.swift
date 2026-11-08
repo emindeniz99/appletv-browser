@@ -8,9 +8,9 @@
 //  a press means are shared; what a paired phone may see is decided here, where it is tested:
 //
 //  - only what a press can act on, and the headers that group it;
-//  - never a field's value;
-//  - never a private tab's title, address or site, on any screen (the tab grid and the menu's
-//    thumbnails show private tabs while a normal one is on screen);
+//  - never a field's value or hint;
+//  - never a private tab's title, address or site, on any screen, in a label, value or hint (the
+//    tab grid and the menu's thumbnails show private tabs while a normal one is on screen);
 //  - while a private tab is on screen, only the browser's own controls: those with an
 //    accessibility identifier, which the app's code sets and a page cannot;
 //  - never a control only the Siri Remote may press (`AgentSnapshot.Element.isTVOnly`): the TV's
@@ -28,31 +28,40 @@ public struct RemoteScreen: Codable, Sendable, Equatable {
         public var label: String
         /// A switch's or a choice's value; never a field's.
         public var value: String?
+        /// The line under the title (`accessibilityHint`), so the phone shows it apart from the
+        /// label; never a field's.
+        public var hint: String?
         public var kind: Kind
         /// Only when true, to keep the message small.
         public var focused: Bool?
         public var disabled: Bool?
         public var selected: Bool?
+        /// Deletes or turns something off (`AgentSnapshot.Element.isDestructive`).
+        public var destructive: Bool?
 
         public init(
-            label: String, value: String? = nil, kind: Kind, focused: Bool? = nil, disabled: Bool? = nil,
-            selected: Bool? = nil
+            label: String, value: String? = nil, hint: String? = nil, kind: Kind, focused: Bool? = nil,
+            disabled: Bool? = nil, selected: Bool? = nil, destructive: Bool? = nil
         ) {
             self.label = label
             self.value = value
+            self.hint = hint
             self.kind = kind
             self.focused = focused
             self.disabled = disabled
             self.selected = selected
+            self.destructive = destructive
         }
 
         private enum CodingKeys: String, CodingKey {
             case label = "l"
             case value = "v"
+            case hint = "h"
             case kind = "k"
             case focused = "f"
             case disabled = "d"
             case selected = "s"
+            case destructive = "x"
         }
     }
 
@@ -79,7 +88,7 @@ public struct RemoteScreen: Codable, Sendable, Equatable {
 
     /// A press's index is below this; more controls are left out.
     public static let maxControls = 200
-    /// Labels are cut to this many characters.
+    /// Labels, values and hints are cut to this many characters.
     public static let maxLabel = 120
 
     /// The sections, and for each control, in order across the sections, the index of the
@@ -90,7 +99,7 @@ public struct RemoteScreen: Codable, Sendable, Equatable {
     }
 
     /// What the phone may see of `snapshot`. `hiding` holds the titles, addresses and sites of
-    /// the private tabs: an element whose label or value shows one is left out. With
+    /// the private tabs: an element whose label, value or hint shows one is left out. With
     /// `privateOnScreen`, only elements with an identifier are kept.
     public static func listing(of snapshot: AgentSnapshot, hiding: [String], privateOnScreen: Bool) -> Listing {
         let hidden = hiding.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }.filter {
@@ -101,6 +110,7 @@ public struct RemoteScreen: Codable, Sendable, Equatable {
             guard element.isPressable || element.traits.contains(.header), !element.isTVOnly else { return false }
             if privateOnScreen, element.identifier?.isEmpty != false { return false }
             return !reveals(element.label, hidden) && !reveals(value(of: element), hidden)
+                && !reveals(hint(of: element), hidden)
         }
         var sections: [Section] = []
         var elements: [Int] = []
@@ -118,8 +128,11 @@ public struct RemoteScreen: Codable, Sendable, Equatable {
             // Without a label, a switch or choice shows its value; a field without one still lists.
             let label = short(element.label.flatMap { $0.isEmpty ? nil : $0 } ?? value ?? "")
             if label.isEmpty, !isField { continue }
+            let hint = hint(of: element).map(short)
             current.controls.append(
-                control(element, label: label, value: value == label ? nil : value, isField: isField))
+                control(
+                    element, label: label, value: value == label ? nil : value, hint: hint == label ? nil : hint,
+                    isField: isField))
             elements.append(index)
         }
         sections.append(current)
@@ -131,6 +144,14 @@ public struct RemoteScreen: Codable, Sendable, Equatable {
         guard element.traits.isDisjoint(with: [.textField, .searchField]), let value = element.value, !value.isEmpty
         else { return nil }
         return value
+    }
+
+    /// A field's hint is never shown either: a page's field may set one, and it says nothing a
+    /// press needs.
+    private static func hint(of element: AgentSnapshot.Element) -> String? {
+        guard element.traits.isDisjoint(with: [.textField, .searchField]), let hint = element.hint, !hint.isEmpty
+        else { return nil }
+        return hint
     }
 
     /// Rows top to bottom, each left to right. A row is what shares at least half the height of
@@ -156,9 +177,9 @@ public struct RemoteScreen: Codable, Sendable, Equatable {
         return rows.flatMap { row in row.members.sorted { elements[$0].frame.x < elements[$1].frame.x } }
     }
 
-    private static func control(_ element: AgentSnapshot.Element, label: String, value: String?, isField: Bool)
-        -> Control
-    {
+    private static func control(
+        _ element: AgentSnapshot.Element, label: String, value: String?, hint: String?, isField: Bool
+    ) -> Control {
         let traits = element.traits
         let kind: Kind =
             isField
@@ -169,8 +190,9 @@ public struct RemoteScreen: Codable, Sendable, Equatable {
                     ? .adjustable
                     : traits.contains(.link) && !traits.contains(.button) ? .link : .button
         return Control(
-            label: label, value: value, kind: kind, focused: element.isFocused ? true : nil,
-            disabled: traits.contains(.disabled) ? true : nil, selected: traits.contains(.selected) ? true : nil)
+            label: label, value: value, hint: hint, kind: kind, focused: element.isFocused ? true : nil,
+            disabled: traits.contains(.disabled) ? true : nil, selected: traits.contains(.selected) ? true : nil,
+            destructive: element.isDestructive ? true : nil)
     }
 
     /// Whether `text` shows one of `hidden` (lowercased): contains it, or, for one or two

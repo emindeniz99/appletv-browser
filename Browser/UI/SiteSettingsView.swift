@@ -113,6 +113,7 @@ struct SiteSettingsForm: View {
         }
         .alert("Clear data for \(site)?", isPresented: $confirmClear) {
             Button("Clear", role: .destructive, action: clearData)
+                .accessibilityIdentifier("site.clearDataConfirm.destructive")
             Button("Cancel", role: .cancel) {}
         } message: {
             if isPrivate {
@@ -123,6 +124,7 @@ struct SiteSettingsForm: View {
         }
         .alert("Reset \(site)?", isPresented: $confirmReset) {
             Button("Reset", role: .destructive, action: reset)
+                .accessibilityIdentifier("site.resetConfirm.destructive")
             Button("Cancel", role: .cancel) {}
         } message: {
             if isPrivate {
@@ -508,10 +510,10 @@ struct SiteSettingsForm: View {
             .accessibilityIdentifier("site.showHidden")
             Button("Clear Site Data") { confirmClear = true }
                 .disabled(!model.canClearData)
-                .accessibilityIdentifier("site.clearData")
+                .accessibilityIdentifier("site.clearData.destructive")
             Button("Reset This Site", role: .destructive) { confirmReset = true }
                 .disabled(!model.canReset)
-                .accessibilityIdentifier("site.reset")
+                .accessibilityIdentifier("site.reset.destructive")
         } header: {
             Text("Data")
         } footer: {
@@ -635,6 +637,7 @@ struct WebsiteSettingsView: View {
                             WebsiteSettings.reset(site: item.site)
                             items = WebsiteSettings.items()
                         }
+                        .accessibilityIdentifier("websiteSettings.remove.destructive")
                     }
                     .accessibilityIdentifier("websiteSettings.site")
                 }

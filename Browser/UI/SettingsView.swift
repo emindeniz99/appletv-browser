@@ -59,6 +59,7 @@ struct SettingsView: View {
                     status = String(localized: "\(AppInfo.displayName) has been reset.")
                 }
             }
+            .accessibilityIdentifier("settings.resetConfirm.destructive")
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Clears cookies, caches, website data and history. Bookmarks are kept.")
@@ -86,6 +87,7 @@ struct SettingsView: View {
                 PhoneRemote.shared.removePhone(phone.id)
                 phoneStatus = String(localized: "\(phone.displayName) removed. The other phones stay paired.")
             }
+            .accessibilityIdentifier("settings.pairedPhone.removeConfirm.destructive")
             Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text("To connect again, this phone must scan the code on the TV.")
@@ -103,7 +105,7 @@ struct SettingsView: View {
             Button("Remove", role: .destructive) {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { removingPhone = phone }
             }
-            .accessibilityIdentifier("settings.pairedPhone.remove")
+            .accessibilityIdentifier("settings.pairedPhone.remove.destructive")
             Button("Cancel", role: .cancel) {}
         }
         .sheet(item: $renamingPhone) { phone in
@@ -343,7 +345,7 @@ struct SettingsView: View {
                         PhoneRemote.shared.forgetAllPhones()
                         phoneStatus = String(localized: "Paired phones forgotten. Scan the new code to pair again.")
                     }
-                    .accessibilityIdentifier("settings.forgetPairedPhones")
+                    .accessibilityIdentifier("settings.forgetPairedPhones.destructive")
                 } header: {
                     Text("Phone Remote")
                 } footer: {
@@ -369,7 +371,7 @@ struct SettingsView: View {
                             about: "Signs you out of every site and removes what sites stored.")
                     }
                     .aboutHint("Signs you out of every site and removes what sites stored.")
-                    .accessibilityIdentifier("settings.clearWebsiteData")
+                    .accessibilityIdentifier("settings.clearWebsiteData.destructive")
                     Button {
                         confirmClearCache = true
                     } label: {
@@ -381,7 +383,7 @@ struct SettingsView: View {
                         onClearHistory()
                         status = String(localized: "History cleared.")
                     }
-                    .accessibilityIdentifier("settings.clearHistory")
+                    .accessibilityIdentifier("settings.clearHistory.destructive")
                     Toggle("Clear History On Exit", isOn: $settings.clearHistoryOnExit)
                         .accessibilityIdentifier("settings.clearHistoryOnExit")
                     Toggle("HTTPS-Only", isOn: $settings.httpsOnly)
@@ -397,7 +399,7 @@ struct SettingsView: View {
                     .disabled(!WebKitRuntime.canBlockCookies)
                     .accessibilityIdentifier("settings.blockAllCookies")
                     Button("Reset Everything", role: .destructive) { confirmClearAll = true }
-                        .accessibilityIdentifier("settings.resetEverything")
+                        .accessibilityIdentifier("settings.resetEverything.destructive")
                 } header: {
                     Text("Privacy")
                 } footer: {
