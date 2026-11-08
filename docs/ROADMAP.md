@@ -1070,6 +1070,10 @@ arguments without uBO's comma and backslash rules. The report needs a
 rule from a public list as the example (not the site's), the six cases of
 `ScriptletArgumentTests` and the 149-of-776 count. Once upstream fixes
 them, drop our patch and update the vendored copy.
+Drafted 2026-11-08, not posted: the issue text and a patch with tests are
+in [`research/2026-11-08-adguard-scriptlet-issue-draft.md`](research/2026-11-08-adguard-scriptlet-issue-draft.md)
+and the `.diff` next to it. The owner opens it later (their decision, same
+day); recheck upstream `master` first, the draft was made against `1cfdcaf`.
 
 **Phone remote without trusting the home network** (owner, 2026-11-08;
 the risk is in [`remote.md`](remote.md), "Accepted for a home LAN"). The

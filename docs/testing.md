@@ -358,7 +358,10 @@ renews it (ttl 600 s, every 60 s) and records the TV's state every 10 s in
 `~/Library/Caches/appletv-browser/owner-hold.json` (log: `owner-hold.log`
 next to it). `mise run owner-hold -- stop` stops the watcher and releases
 the lock. When the owner holds nothing, nothing watches the TV and agents
-take the lock as before.
+take the lock as before. If an agent holds the TV when the owner asks,
+`start` waits for that agent to release it (owner, 2026-11-08: "I'll wait
+for the agent"), so keep a TV run short. Music playing under the screen
+saver counts as away (owner, same day).
 
 An agent that wants the TV while the owner holds it asks:
 

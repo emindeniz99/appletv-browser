@@ -141,10 +141,14 @@ def start():
     if not os.environ.get("WB_ATV_IP"):
         print("set WB_ATV_IP to the Apple TV's address", file=sys.stderr)
         return 2
-    taken = devlock("acquire", "appletv", REASON, str(TTL), token=TOKEN)
-    if taken.returncode != 0:
-        print(f"the appletv lock is held by someone else:\n{taken.stderr.strip()}", file=sys.stderr)
-        return 1
+    # An agent in the middle of a TV run finishes it first (owner, 2026-11-08: "I'll wait for the
+    # agent"); `devlock wait` blocks until the slot is free.
+    if devlock("acquire", "appletv", REASON, str(TTL), token=TOKEN).returncode != 0:
+        print("an agent is using the TV; waiting for it to finish", flush=True)
+        taken = devlock("wait", "appletv", REASON, str(TTL), token=TOKEN)
+        if taken.returncode != 0:
+            print(f"could not take the appletv lock:\n{taken.stderr.strip()}", file=sys.stderr)
+            return 1
     os.makedirs(CACHE, exist_ok=True)
     with open(LOG, "a") as out:
         watcher = subprocess.Popen(

@@ -165,7 +165,25 @@ that pause is not attributed to the switch.) The next test is the one the
 audit left: a bare tvOS app with only an `AVPlayerViewController`,
 installed on the same TV, to learn whether any app of ours gets a card.
 
-### The phone page's "Not protected" banner sits under the status bar (2026-11-08)
+### A list turned on in Settings never took effect, and nothing said so (2026-11-08)
+
+The owner turned on Fanboy's Annoyances (catalog list `adguard-122`) on
+the TV (main `aa29d66`). The log shows the fetch, `Block list adguard-122:
+new text, 2131 KB in 0.4 s` at 11:58:13 UTC, and then nothing: no
+`Converted block list group …` line and no new `Block lists ready` line
+in the next 3.5 minutes with the app in front, and Settings showed no error.
+The list's text does hold the rules it was turned on for (checked in
+AdGuard's `122_optimized.txt` the same day), so the test of them never ran.
+
+Not known yet: whether the conversion was still running, failed, or never
+started. `BlocklistLibrary.convert` returns nil without a log line when
+the converted group is over `BlocklistGrouping.ruleLimit`, and
+`refreshLists` then keeps the list waiting with nothing shown; that path
+fits but is not confirmed. To do: log and show every way a conversion can
+end (over the limit, an include failing is already logged, a converter
+error), then turn the list on again and read the log. The owner asked not
+to rework the Block lists screen now.
+ "Not protected" banner sits under the status bar (2026-11-08)
 
 On the owner's iPhone (Safari, iOS 27.2), the yellow "Not protected"
 banner at the top of the phone remote's page runs under the status bar;
