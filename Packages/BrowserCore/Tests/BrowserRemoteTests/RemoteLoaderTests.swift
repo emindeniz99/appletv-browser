@@ -144,7 +144,15 @@ import Testing
         // tab's address: it shares, or opens in a new tab, a separate transfer address.
         #expect(source.components(separatedBy: "history.replaceState(").count - 1 == 1)
         #expect(source.contains("&x=${secret}`") && source.contains("clearFragment()"))
-        #expect(source.contains("navigator.share({ url: address })") && source.contains("window.open(address"))
+        // The panel's Add to Home Screen shares, or opens, the loader's transfer address, and never
+        // writes an address itself.
+        let panel = try Self.read("PhonePanel/src/Sheets.tsx")
+        #expect(panel.contains("navigator.share({ url: homeAddress })") && panel.contains("window.open(homeAddress"))
+        let panelFolder = Self.package.appending(path: "PhonePanel/src")
+        for file in try FileManager.default.contentsOfDirectory(atPath: panelFolder.path()) {
+            let text = try String(contentsOf: panelFolder.appending(path: file), encoding: .utf8)
+            #expect(!text.contains("history.") && !text.contains("location.hash"), "\(file) writes an address")
+        }
         // A transfer address in a tab pairs nothing; only the Home Screen copy does.
         #expect(source.contains("if (params.has('x') && !standalone()) return 'transfer';"))
         // Nor does a link: the fallback to the TV's own page carries no secret (the phone pairs there
