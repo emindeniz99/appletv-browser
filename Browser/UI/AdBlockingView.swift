@@ -143,6 +143,15 @@ struct AdBlockingView: View {
                         "Some lists that are on are not in the compiled lists yet. The Apple TV converts them now or at the next refresh."
                 ))
         }
+        // A conversion that stopped says why, instead of the note above promising one.
+        for group in library.plannedGroups {
+            guard let failure = library.conversionFailures[group.name] else { continue }
+            result.append(
+                String(
+                    localized:
+                        "\(group.localizedName) was not converted (\(failure.step)): \(failure.reason). It keeps blocking with the lists it had."
+                ))
+        }
         if !compiledIDs.subtracting(enabledIDs).isEmpty {
             result.append(
                 String(

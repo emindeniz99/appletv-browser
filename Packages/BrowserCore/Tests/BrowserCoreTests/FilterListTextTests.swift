@@ -65,7 +65,7 @@ import Testing
             ])
     }
 
-    @Test("Includes are fetched in place, from the same folder only, and one that fails sinks the whole list")
+    @Test("Includes are fetched in place, from the list's folder only, and one that fails sinks the whole list")
     func includes() async throws {
         let base = URL(string: "https://lists.test/filters/filters.txt")!
         let files = [
@@ -86,8 +86,24 @@ import Testing
         }
         #expect(FilterListText.includeURL("../secret.txt", base: base) == nil)
         #expect(FilterListText.includeURL("https://evil.test/x.txt", base: base) == nil)
-        #expect(FilterListText.includeURL("sub/x.txt", base: base) == nil)
         #expect(FilterListText.includeURL("x.txt", base: base)?.absoluteString == "https://lists.test/filters/x.txt")
+    }
+
+    /// Web Annoyances Ultralist (AdGuard's catalog, id 201) is nothing but `!#include filters/…`
+    /// lines. Refusing a subfolder made the list fail, and with it every list of its group
+    /// (docs/BUGS.md, 2026-11-08). uBlock Origin allows anything below the list's folder.
+    @Test("An include may name a file in a folder below the list's, and never one outside it")
+    func includeSubfolder() {
+        let base = URL(string: "https://lists.test/filters/ultralist.txt")!
+        #expect(
+            FilterListText.includeURL("filters/modal_filters.txt", base: base)?.absoluteString
+                == "https://lists.test/filters/filters/modal_filters.txt")
+        for escape in [
+            "sub/../../x.txt", "/x.txt", "sub//x.txt", "./x.txt", "sub/./x.txt", "%2e%2e/x.txt", "sub/%2E%2E/x.txt",
+            "//evil.test/x.txt",
+        ] {
+            #expect(FilterListText.includeURL(escape, base: base) == nil, "\(escape)")
+        }
     }
 
     @Test("An include that includes itself stops at the depth limit instead of looping")

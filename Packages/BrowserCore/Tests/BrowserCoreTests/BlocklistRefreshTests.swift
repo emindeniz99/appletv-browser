@@ -94,18 +94,21 @@ import Testing
     }
 
     @Test(
-        "Failures keep the last good list and only note the attempt",
+        "Failures keep the last good list, only note the attempt, and say why for the log",
         arguments: [
-            BlocklistRefresh.Response.failed,
-            .ok(body: Data("<!doctype html><title>Wi-Fi login</title>".utf8), etag: nil, lastModified: nil),
-            .ok(body: Data("! only comments\n".utf8), etag: nil, lastModified: nil),
-            .ok(body: Data([0xFF, 0xFE, 0x00]), etag: nil, lastModified: nil),
-            .ok(body: Data(count: 2_000), etag: nil, lastModified: nil),
+            (BlocklistRefresh.Response.failed("HTTP 404"), "HTTP 404"),
+            (
+                .ok(body: Data("<!doctype html><title>Wi-Fi login</title>".utf8), etag: nil, lastModified: nil),
+                "not a filter list (41 bytes)"
+            ),
+            (.ok(body: Data("! only comments\n".utf8), etag: nil, lastModified: nil), "not a filter list (16 bytes)"),
+            (.ok(body: Data([0xFF, 0xFE, 0x00]), etag: nil, lastModified: nil), "not UTF-8"),
+            (.ok(body: Data(count: 2_048), etag: nil, lastModified: nil), "2 KB, over the 1 KB cap"),
         ])
-    func failures(response: BlocklistRefresh.Response) {
+    func failures(response: BlocklistRefresh.Response, reason: String) {
         let before = ListFetchState(etag: "\"e1\"", lastSuccess: now - 9 * day)
-        let (state, result) = BlocklistRefresh.apply(response, to: before, cachedDigest: "d", maxBytes: 1_000, now: now)
-        #expect(result == .failed)
+        let (state, result) = BlocklistRefresh.apply(response, to: before, cachedDigest: "d", maxBytes: 1_024, now: now)
+        #expect(result == .failed(reason))
         #expect(state.etag == "\"e1\"")
         #expect(state.lastSuccess == now - 9 * day)
         #expect(state.lastAttempt == now)
@@ -113,7 +116,9 @@ import Testing
 
     @Test("A 304 with nothing cached (Caches was emptied) is a failure, not a success")
     func notModifiedWithoutCopy() {
-        #expect(BlocklistRefresh.apply(.notModified, to: nil, cachedDigest: nil, now: now).result == .failed)
+        #expect(
+            BlocklistRefresh.apply(.notModified, to: nil, cachedDigest: nil, now: now).result
+                == .failed("304 with no cached copy"))
     }
 
     private func source(_ group: String, _ ids: [String], _ origin: GroupSource.Origin, _ digest: String) -> GroupSource

@@ -1019,9 +1019,11 @@ names `hosts` itself.
 
 uBlock's lists use its preprocessor. The builder and the app read it the
 same way (`FilterListText`): `!#include` pulls in a file from the same
-folder on the same server, at most two levels deep, and a list whose
-include fails is not used at all; `!#if` keeps the branches that are on
-when only `env_safari` is true.
+folder or one below it on the same server (never `..`, an absolute path or
+a `%`), at most two levels deep, and a list whose include fails is not used
+at all; `!#if` keeps the branches that are on when only `env_safari` is
+true. A list may be nothing but includes: Web Annoyances Ultralist is
+eight `!#include filters/….txt` lines.
 Without the includes, uBlock filters had 6,072 rules instead of 23,539.
 
 ### Compiling once
@@ -1185,6 +1187,18 @@ JSON and advanced rules go to `Caches/Blocklists/groups` under the group's
 identifier, the list compiles under its new name, live web views add it
 before they drop the old one, and only then does the old name leave the
 store. Any failure keeps the last good JSON, and the bundled one below it.
+One list that cannot be read holds back its whole group, the other new
+lists in it included, so every way a conversion stops is a
+`ConversionFailure` (`GroupConversion`): the log gets `Block list group
+<name> was not converted (<step>): <reason>; it keeps its last good JSON`,
+and Settings > Ad Blocking shows the same reason under the compiled lists
+until the group converts. The log also says which groups a refresh picked
+and why (`Block list groups to convert: annoyances (no JSON made from
+exactly its lists; new text in adguard-122)`), when each conversion starts
+(`Converting block list group annoyances: lists …; 4568 KB of filters`),
+and when the app leaves the front in the middle of one, so a stall reads
+as a start with no end. A failed fetch names its reason (`HTTP 404`,
+`URL error -1001 (…)`, `not a filter list (41 bytes)`).
 The index of converted groups is named after the converter's output format
 (`SafariListConverter.outputFormat`), so an app with another converter does
 not use groups an older one made.

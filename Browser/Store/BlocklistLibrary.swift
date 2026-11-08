@@ -43,6 +43,10 @@ final class BlocklistLibrary {
     private(set) var catalogDate: Date?
     /// What the refresh is doing now, for Settings; nil when it is idle.
     private(set) var activity: Activity?
+    /// Why each group's conversion stopped at the last refresh, by group name, for Settings. A
+    /// failed group is picked again at every refresh until it converts, so this is current.
+    /// Memory only: the diagnostics log keeps the history.
+    private(set) var conversionFailures: [String: ConversionFailure] = [:]
 
     enum Activity: Equatable {
         case fetching(String)
@@ -99,6 +103,27 @@ final class BlocklistLibrary {
         ) { _ in
             MainActor.assumeIsolated { BlocklistLibrary.shared.refreshIfDue() }
         }
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { BlocklistLibrary.shared.noteLeftFront() }
+        }
+    }
+
+    /// A refresh does not ask for background time: tvOS suspends it with the app, and it goes on
+    /// when the app is back. The line says why a conversion's start has no end for a while.
+    private func noteLeftFront() {
+        switch activity {
+        case .converting(let group, let index, let count):
+            Diagnostics.log(
+                .storage,
+                "The app left the front while converting block list group \(group.name) (\(index) of \(count)); "
+                    + "it goes on when the app is back")
+        case .fetching(let title):
+            Diagnostics.log(.storage, "The app left the front while fetching block list \(title)")
+        case nil:
+            break
+        }
     }
 
     // MARK: Lists and choices
@@ -150,7 +175,13 @@ final class BlocklistLibrary {
         isUpdating = true
         Task {
             let outcomes = await ContentBlocker.update(to: plan, json: Self.readJSON)
-            guard wanted == groupsWanted else { return }
+            guard wanted == groupsWanted else {
+                Diagnostics.log(
+                    .engine,
+                    "Block lists compiled for \(wanted.map(\.name).joined(separator: ", ")) were not shown: "
+                        + "the lists changed meanwhile, and a newer update follows")
+                return
+            }
             self.outcomes = outcomes
             isUpdating = false
             for outcome in outcomes {
@@ -278,9 +309,13 @@ final class BlocklistLibrary {
                 } catch {
                     Diagnostics.log(.storage, "Saving the block list catalog failed: \(error)")
                 }
-            default:
+            case .notModified:
                 Diagnostics.log(
-                    .storage, "Fetching the block list catalog \(url.host() ?? "") failed; kept the old one")
+                    .storage,
+                    "Block list catalog \(url.host() ?? "") answered 304 with no cached copy; kept the old one")
+            case .failed(let reason):
+                Diagnostics.log(
+                    .storage, "Fetching the block list catalog \(url.host() ?? "") failed: \(reason); kept the old one")
             }
             choices.fetchStates[stateKey] = state
         }
@@ -293,11 +328,21 @@ final class BlocklistLibrary {
 
     /// Fetches each enabled list past its interval, converts every group with new text or a new
     /// set of lists, and compiles the result under its new name. Any failure keeps the last good
-    /// JSON, and a list whose new text did not convert is tried again at the next refresh.
+    /// JSON, and a list whose new text did not convert is tried again at the next refresh. Every
+    /// way this ends short of a compile writes a diagnostics line.
     private func refreshLists() async {
-        guard let converter, let folder = Self.folder else { return }
+        guard let converter else { return }
+        guard let folder = Self.folder else {
+            Diagnostics.log(.storage, "Block lists not refreshed: the app has no Caches folder")
+            return
+        }
         let listsFolder = folder.appending(path: "lists", directoryHint: .isDirectory)
-        try? FileManager.default.createDirectory(at: listsFolder, withIntermediateDirectories: true)
+        do {
+            try FileManager.default.createDirectory(at: listsFolder, withIntermediateDirectories: true)
+        } catch {
+            Diagnostics.log(.storage, "Block lists not refreshed: creating their folder in Caches failed: \(error)")
+            return
+        }
         let clock = ContinuousClock()
         for list in enabledLists {
             let file = listsFolder.appending(path: "\(list.id).txt")
@@ -321,33 +366,58 @@ final class BlocklistLibrary {
                 .storage, "Block list \(list.id): \(Self.describe(result)) in \(Self.seconds(clock.now - start)) s")
             guard case .changed(let text) = result else { continue }
             // The raw text is kept; includes are fetched again at each conversion.
-            if (try? Data(text.utf8).write(to: file, options: .atomic)) != nil {
+            do {
+                try Data(text.utf8).write(to: file, options: .atomic)
                 choices.unconvertedLists.insert(list.id)
+            } catch {
+                Diagnostics.log(.storage, "Block list \(list.id): saving its new text failed: \(error)")
             }
         }
         saveChoices()
         let current = updatedSources()
         let unconverted = choices.unconvertedLists
-        let groups = plannedGroups.filter {
-            BlocklistPlan.needsConversion($0, updated: current, bundled: bundledSources, unconverted: unconverted)
+        let picked = plannedGroups.compactMap { group in
+            BlocklistPlan.conversionReason(group, updated: current, bundled: bundledSources, unconverted: unconverted)
+                .map { (group: group, reason: $0) }
+        }
+        if !picked.isEmpty {
+            Diagnostics.log(
+                .storage,
+                "Block list groups to convert: "
+                    + picked.map { "\($0.group.name) (\($0.reason))" }.joined(separator: "; "))
         }
         var converted: [GroupSource] = []
         var failedLists: Set<String> = []
-        for (index, group) in groups.enumerated() {
-            activity = .converting(group, index + 1, groups.count)
-            if let source = await convert(group, listsFolder: listsFolder, into: folder, with: converter) {
-                converted.append(source)
-            } else {
+        var failures: [String: ConversionFailure] = [:]
+        for (index, group) in picked.map(\.group).enumerated() {
+            activity = .converting(group, index + 1, picked.count)
+            do {
+                converted.append(try await convert(group, listsFolder: listsFolder, into: folder, with: converter))
+            } catch {
+                Diagnostics.log(.storage, error.message(group: group.name))
+                failures[group.name] = error
                 failedLists.formUnion(group.listIDs)
             }
         }
         activity = nil
+        conversionFailures = failures
+        if !converted.isEmpty {
+            do {
+                try UpdatedGroups.save(
+                    current.filter { old in !converted.contains { $0.group == old.group } } + converted, in: folder)
+            } catch {
+                Diagnostics.log(
+                    .storage,
+                    "Saving the index of converted block list groups failed: \(error); "
+                        + "\(converted.map(\.group).joined(separator: ", ")) wait for the next refresh")
+                failedLists.formUnion(converted.flatMap(\.listIDs))
+                converted = []
+            }
+        }
         // A list stays waiting only while a group it is in failed to convert.
         choices.unconvertedLists = unconverted.intersection(failedLists)
         saveChoices()
         guard !converted.isEmpty else { return }
-        UpdatedGroups.save(
-            current.filter { old in !converted.contains { $0.group == old.group } } + converted, in: folder)
         apply()
     }
 
@@ -355,79 +425,99 @@ final class BlocklistLibrary {
         switch result {
         case .unchanged: "unchanged"
         case .changed(let text): "new text, \(text.utf8.count / 1024) KB"
-        case .failed: "fetch failed"
+        case .failed(let reason): "fetch failed, \(reason)"
         }
     }
 
     private static func seconds(_ duration: Duration) -> String {
-        let seconds = Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
-        return String(format: "%.1f", seconds)
+        String(format: "%.1f", Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18)
     }
 
     /// Converts one group from the cached raw lists (fetching any that are missing) and writes its
-    /// JSON to Caches. Nil on any failure.
+    /// JSON to Caches. Throws why it stopped; the caller logs it.
     private func convert(
         _ group: BlocklistGroup, listsFolder: URL, into folder: URL, with converter: any ListConverter
-    ) async -> GroupSource? {
-        var texts: [String] = []
-        for id in group.listIDs {
-            guard let list = lists.first(where: { $0.id == id }) else { return nil }
-            let file = listsFolder.appending(path: "\(id).txt")
-            var raw = (try? Data(contentsOf: file)).map { String(decoding: $0, as: UTF8.self) }
-            if raw == nil, case .ok(let body, _, _) = await fetch(list.url, maxBytes: BlocklistRefresh.maxListBytes) {
-                raw = String(data: body, encoding: .utf8)
-                if let raw { try? Data(raw.utf8).write(to: file, options: .atomic) }
-            }
-            guard let raw, BlocklistRefresh.looksLikeFilterList(raw) else { return nil }
-            do {
-                let expanded = try await FilterListText.expand(raw, base: list.url) { url in
-                    guard case .ok(let body, _, _) = await self.fetch(url, maxBytes: BlocklistRefresh.maxListBytes),
-                        let text = String(data: body, encoding: .utf8)
-                    else { throw URLError(.badServerResponse) }
-                    return text
-                }
-                let text = ScriptletTrust.filter(expanded, for: list)
-                texts.append(
-                    list.group == HostPruning.group
-                        ? HostPruning.prune(text, covered: coveredHosts(outside: group, listsFolder: listsFolder))
-                        : text)
-            } catch {
-                Diagnostics.log(.storage, "Block list \(id): an include failed; kept the last good group")
-                return nil
+    ) async throws(ConversionFailure) -> GroupSource {
+        var raws: [(list: Blocklist, raw: String)] = []
+        for list in try GroupConversion.lists(for: group, in: lists) {
+            raws.append((list, try await rawText(of: list, in: listsFolder)))
+        }
+        let covered =
+            raws.contains { $0.list.group == HostPruning.group }
+            ? coveredHosts(outside: group, listsFolder: listsFolder) : []
+        let text = try await GroupConversion.text(raws, covered: covered) { url in
+            switch await self.fetch(url, maxBytes: BlocklistRefresh.maxListBytes) {
+            case .ok(let body, _, _):
+                guard let text = String(data: body, encoding: .utf8) else { throw FetchFailure("not UTF-8") }
+                return text
+            case .notModified: throw FetchFailure("304 with no cached copy")
+            case .failed(let reason): throw FetchFailure(reason)
             }
         }
+        Diagnostics.log(
+            .storage,
+            "Converting block list group \(group.name): lists \(group.listIDs.joined(separator: ", ")); "
+                + "\(text.utf8.count / 1024) KB of filters")
+        let clock = ContinuousClock()
+        let start = clock.now
+        let footprintBefore = ContentBlocker.memoryFootprint()
+        // The converter runs on its own thread; the footprint is sampled here meanwhile.
+        let sampler = ContentBlocker.sample(from: footprintBefore)
+        defer { sampler.cancel() }
+        let result: ConvertedRules
         do {
-            let text = texts.joined(separator: "\n")
-            let clock = ContinuousClock()
-            let start = clock.now
-            let footprintBefore = ContentBlocker.memoryFootprint()
-            // The converter runs on its own thread; the footprint is sampled here meanwhile.
-            let sampler = ContentBlocker.sample(from: footprintBefore)
-            defer { sampler.cancel() }
-            let result = try await converter.convert(text)
-            sampler.cancel()
-            let peak = max(await sampler.value.peak, ContentBlocker.memoryFootprint())
-            Diagnostics.log(
-                .memory,
-                "Converted block list group \(group.name) (\(text.utf8.count / 1024) KB of filters, \(result.rules) rules, "
-                    + "\(result.errors) not convertible) in \(Self.seconds(clock.now - start)) s; app footprint "
-                    + "\(footprintBefore) MB before, \(peak) MB at most")
-            guard result.rules <= BlocklistGrouping.ruleLimit else { return nil }
-            let data = Data(result.json.utf8)
+            result = try await converter.convert(text)
+        } catch {
+            throw .converterFailed("\(error)")
+        }
+        sampler.cancel()
+        let sampled = await sampler.value
+        let peak = max(sampled.peak, ContentBlocker.memoryFootprint())
+        Diagnostics.log(
+            .memory,
+            "Converted block list group \(group.name) (\(text.utf8.count / 1024) KB of filters, \(result.rules) rules, "
+                + "\(result.errors) not convertible) in \(Self.seconds(clock.now - start)) s"
+                + (sampled.suspended > .zero
+                    ? " (the app was suspended for \(Self.seconds(sampled.suspended)) s of it)" : "")
+                + "; app footprint \(footprintBefore) MB before, \(peak) MB at most")
+        try GroupConversion.check(result)
+        let data = Data(result.json.utf8)
+        let advanced = Data(result.advanced.utf8)
+        let source = GroupSource(
+            group: group.name, listIDs: group.listIDs, sha256: RuleListIdentifier.sha256(data), rules: result.rules,
+            origin: .updated, advancedSHA256: advanced.isEmpty ? nil : RuleListIdentifier.sha256(advanced))
+        do {
             try FileManager.default.createDirectory(
                 at: folder.appending(path: "groups", directoryHint: .isDirectory), withIntermediateDirectories: true)
-            let advanced = Data(result.advanced.utf8)
-            let source = GroupSource(
-                group: group.name, listIDs: group.listIDs, sha256: RuleListIdentifier.sha256(data), rules: result.rules,
-                origin: .updated, advancedSHA256: advanced.isEmpty ? nil : RuleListIdentifier.sha256(advanced))
             try data.write(to: UpdatedGroups.file(for: source, in: folder), options: .atomic)
             if !advanced.isEmpty {
                 try advanced.write(to: UpdatedGroups.advancedFile(for: source, in: folder), options: .atomic)
             }
-            return source
         } catch {
-            Diagnostics.log(.storage, "Converting block list group \(group.name) failed: \(error)")
-            return nil
+            throw .saveFailed("\(error)")
+        }
+        return source
+    }
+
+    /// A list's raw text: the cached copy, else fetched now and cached.
+    private func rawText(of list: Blocklist, in listsFolder: URL) async throws(ConversionFailure) -> String {
+        let file = listsFolder.appending(path: "\(list.id).txt")
+        if let data = try? Data(contentsOf: file) { return String(decoding: data, as: UTF8.self) }
+        switch await fetch(list.url, maxBytes: BlocklistRefresh.maxListBytes) {
+        case .ok(let body, _, _):
+            guard let raw = String(data: body, encoding: .utf8) else {
+                throw .noText(list: list.id, reason: "its text is not UTF-8")
+            }
+            do {
+                try Data(raw.utf8).write(to: file, options: .atomic)
+            } catch {
+                Diagnostics.log(.storage, "Block list \(list.id): caching its text failed: \(error)")
+            }
+            return raw
+        case .notModified:
+            throw .noText(list: list.id, reason: "its server answered 304 to a plain request")
+        case .failed(let reason):
+            throw .noText(list: list.id, reason: "fetching it failed, \(reason)")
         }
     }
 
@@ -453,15 +543,22 @@ final class BlocklistLibrary {
         do {
             let (file, response) = try await session.download(for: request)
             defer { try? FileManager.default.removeItem(at: file) }
-            guard let http = response as? HTTPURLResponse, url.scheme == "https" else { return .failed }
+            guard let http = response as? HTTPURLResponse, url.scheme == "https" else {
+                return .failed("not an HTTPS response")
+            }
             if http.statusCode == 304 { return .notModified }
+            guard http.statusCode == 200 else { return .failed("HTTP \(http.statusCode)") }
             let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? .max
-            guard http.statusCode == 200, size <= maxBytes else { return .failed }
+            guard size <= maxBytes else {
+                return .failed("\(size / 1024) KB, over the \(maxBytes / 1024) KB cap")
+            }
             return .ok(
                 body: try Data(contentsOf: file), etag: http.value(forHTTPHeaderField: "ETag"),
                 lastModified: http.value(forHTTPHeaderField: "Last-Modified"))
+        } catch let error as URLError {
+            return .failed("URL error \(error.code.rawValue) (\(error.localizedDescription))")
         } catch {
-            return .failed
+            return .failed(error.localizedDescription)
         }
     }
 
@@ -525,15 +622,15 @@ enum UpdatedGroups {
     }
 
     /// Writes the index and deletes the JSON of groups no longer in it.
-    static func save(_ sources: [GroupSource], in folder: URL) {
+    static func save(_ sources: [GroupSource], in folder: URL) throws {
         let groups = folder.appending(path: "groups", directoryHint: .isDirectory)
-        try? FileManager.default.createDirectory(at: groups, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: groups, withIntermediateDirectories: true)
         let stored = sources.map {
             Stored(
                 group: $0.group, listIDs: $0.listIDs, sha256: $0.sha256, rules: $0.rules,
                 advancedSHA256: $0.advancedSHA256)
         }
-        try? JSONEncoder().encode(stored).write(to: groups.appending(path: index), options: .atomic)
+        try JSONEncoder().encode(stored).write(to: groups.appending(path: index), options: .atomic)
         let keep = Set(
             sources.map { "\($0.identifier).json" } + sources.map { "\($0.identifier).advanced.txt" } + [index])
         for name in (try? FileManager.default.contentsOfDirectory(atPath: groups.path)) ?? [] where !keep.contains(name)
@@ -541,4 +638,10 @@ enum UpdatedGroups {
             try? FileManager.default.removeItem(at: groups.appending(path: name))
         }
     }
+}
+
+/// Why an include could not be fetched, for `ConversionFailure.includeFailed`.
+nonisolated private struct FetchFailure: Error, CustomStringConvertible {
+    let description: String
+    init(_ description: String) { self.description = description }
 }
