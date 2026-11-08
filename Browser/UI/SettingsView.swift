@@ -464,6 +464,13 @@ struct SettingsView: View {
                             .accessibilityIdentifier("settings.globalPrivacyControl")
                     }
                     SettingToggle(
+                        "Hide What's Playing from Other Devices",
+                        isOn: Binding(get: { settings.hidesNowPlaying }, set: { settings.hideNowPlaying = $0 }),
+                        about:
+                            "Phones and the TV's Control Center show no title, site or picture for what plays in this profile. On by default for a profile with a PIN."
+                    )
+                    .accessibilityIdentifier("settings.hideNowPlaying")
+                    SettingToggle(
                         "Block All Cookies", isOn: $settings.blockAllCookies,
                         about: "No site can set a cookie, so sign-ins stop working."
                     )

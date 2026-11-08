@@ -2876,6 +2876,17 @@
         }
       }
     },
+    "Hide What's Playing from Other Devices" : {
+      "comment" : "Settings > Privacy: keep what plays in this profile out of the system's Now Playing",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çalınanı Diğer Cihazlardan Gizle"
+          }
+        }
+      }
+    },
     "Hide an Element" : {
       "localizations" : {
         "tr" : {
@@ -4385,6 +4396,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Telefon kumandası bağlandı"
+          }
+        }
+      }
+    },
+    "Phones and the TV's Control Center show no title, site or picture for what plays in this profile. On by default for a profile with a PIN." : {
+      "comment" : "Settings > Privacy: what Hide What's Playing from Other Devices does",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefonlar ve TV'nin Denetim Merkezi bu profilde çalınan için başlık, site veya resim göstermez. PIN'i olan bir profilde varsayılan olarak açıktır."
           }
         }
       }

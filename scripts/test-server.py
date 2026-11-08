@@ -1007,14 +1007,22 @@ def audio(handler, query):
     # The test file's 440 Hz tone in an <audio> element, looping, with a big Play button in the
     # middle. While it plays it reports to the log every two seconds (/beacon?audio=...), so the
     # log shows whether it goes on with the app in the background. ?autoplay=1 starts it at load.
+    # ?session=1 also sets Media Session metadata (title "Secret Song", artist "Secret Artist"),
+    # which Hide What's Playing from Other Devices must keep out of Now Playing.
     autoplay = " autoplay" if query.get("autoplay", [""])[0] == "1" else ""
+    session = (
+        "if (navigator.mediaSession && window.MediaMetadata) { navigator.mediaSession.metadata ="
+        " new MediaMetadata({title: 'Secret Song', artist: 'Secret Artist'}); }"
+        if query.get("session", [""])[0] == "1"
+        else ""
+    )
     return page(
         "Audio page",
         f'<audio id=a controls loop{autoplay} src="/test.mp4"></audio>'
         '<button id=play style="display:block;margin:120px auto;font-size:60px;padding:30px 80px">Play</button>'
         "<script>var a = document.getElementById('a');"
         "a.onerror = function() { fetch('/beacon?audio=error&code=' + (a.error && a.error.code)); };"
-        "document.getElementById('play').onclick = function() { a.play(); };"
+        "document.getElementById('play').onclick = function() { a.play(); };" + session +
         "setInterval(function() { if (!a.paused) { fetch('/beacon?audio=playing&t=' + a.currentTime.toFixed(1)"
         " + '&hidden=' + document.hidden); } }, 2000);</script>",
     )

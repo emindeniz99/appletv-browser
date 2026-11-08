@@ -121,6 +121,9 @@ enum WebKitRuntime {
             className: "WKPreferences", proto: WebKitElementFullscreen.self, isRequired: false,
             feature: "page full screen"),
         .init(
+            className: "WKPreferences", proto: WebKitMediaSessionPreference.self, isRequired: false,
+            feature: "Hide What's Playing: turning a page's Media Session metadata off"),
+        .init(
             className: "WKWebView", proto: WebKitWebViewFullscreen.self, isRequired: false, feature: "page full screen"),
         .init(
             className: "WKWebpagePreferences", proto: WebKitWebpagePreferencesHTTPS.self, isRequired: false,
@@ -346,6 +349,9 @@ enum WebKitRuntime {
         webKitClass("WKWebsiteDataStore", adopting: WebKitIdentifierDataStores.self) as? WebKitIdentifierDataStores.Type
     }
 
+    /// Whether a page's Media Session API can be turned off (Hide What's Playing).
+    static var canTurnOffMediaSession: Bool { passes("WKPreferences", WebKitMediaSessionPreference.self) }
+
     /// Whether a data store can list its records and remove some of them (Clear Site Data).
     static var canClearSiteData: Bool {
         websiteDataStore != nil && passes("WKWebsiteDataStore", WebKitWebsiteDataRecords.self)
@@ -515,6 +521,13 @@ enum WebKitRuntime {
     @objc(minimumFontSize) var minimumFontSize: CGFloat { get set }
     @objc(_textAutosizingEnabled) var textAutosizingEnabled: Bool { get }
     @objc(_setTextAutosizingEnabled:) func setTextAutosizingEnabled(_ enabled: Bool)
+}
+
+/// `WKPreferences`' Media Session API switch (private, `_setMediaSessionEnabled:`): off, a page
+/// has no `navigator.mediaSession`, so its title, artist and artwork never reach Now Playing.
+@objc protocol WebKitMediaSessionPreference: NSObjectProtocol {
+    @objc(_mediaSessionEnabled) var mediaSessionEnabled: Bool { get }
+    @objc(_setMediaSessionEnabled:) func setMediaSessionEnabled(_ enabled: Bool)
 }
 
 /// `WKPreferences`' element full screen (WKPreferences.h; the one WebKit entry whose header names

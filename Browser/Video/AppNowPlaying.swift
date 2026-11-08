@@ -58,7 +58,8 @@ final class AppNowPlaying {
     func update(tab: BrowserTab?, playsAudio: Bool) {
         guard Self.isEnabled else { return }
         self.tab = tab
-        guard let tab, let item = tab.media.nowPlaying else {
+        // Hide What's Playing from Other Devices: the trial publishes nothing either.
+        guard let tab, let item = tab.media.nowPlaying, !BrowserSettings.shared.hidesNowPlaying else {
             clear()
             return
         }
