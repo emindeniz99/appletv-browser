@@ -2444,6 +2444,51 @@ link that fails keep the error toast; a tab in the background gets a toast
 instead of the question. In the simulator, `nosuchhost.invalid` typed in
 the search screen showed the question over the page.
 
+## Sign-in and certificates
+
+The navigation delegate answers WebKit's authentication challenges
+(`webView:didReceiveAuthenticationChallenge:completionHandler:`, an
+optional bridge method; `HTTPSignIn` in BrowserCore decides):
+
+- **HTTP Basic and Digest** (and the default method) from the host of the
+  page the tab is loading or shows: a Sign In alert titled with the host,
+  quoting the server's realm (control characters removed, at most 80
+  characters), with User Name and Password fields for the TV keyboard.
+  Basic over http adds that the password is sent unencrypted. A wrong
+  password asks again with "The user name or password was not accepted",
+  three times at most; then, or on Cancel, the load goes on without
+  credentials and the server's own 401 page shows.
+- **Another host's challenge** (a frame, an image, a script) goes on
+  without asking, so a third party cannot put up a prompt that looks like
+  the page's. A tab in the background, or one with a screen over it, does
+  not ask either; a reload asks again.
+- **The credential** goes to WebKit with `.forSession` persistence, for
+  that protection space. WebKit keeps it in the tab's data store's session:
+  the app's for normal tabs, the private store's, in memory, for private
+  tabs, so it ends with the last private tab. The browser writes nothing
+  and logs only `HTTP sign-in asked by <host>` (no host for a private tab).
+  There is no Keychain save: nothing in the app's storage rules needs one
+  yet.
+- **Everything else**, the certificate check (server trust) first, gets
+  WebKit's own handling.
+
+A certificate WebKit refuses ends the load with an error
+(`CertificateProblem`: untrusted, unknown authority, expired, not yet
+valid, a client certificate asked for, or a failed handshake). Unless the
+https-first fallback above applies (a bare typed host, or HTTPS-Only), the
+tab goes back to what it showed (the start page for a new tab) and "This
+Connection Is Not Secure" names the host and what failed, with Go Back
+only; a tab in the background, or under a screen, gets a toast. There is
+no way to open the page anyway: the app had no policy for a certificate
+override, and the comparison's candidate (C24) puts one behind a second
+confirmation, never in private tabs or under HTTPS-Only; that is a design
+decision for the owner, not part of this fix.
+
+In the simulator (tvOS 27.2, Release, 2026-11-08), against the test
+server's `/auth/basic`, `/auth/digest` and its self-signed HTTPS port:
+`PlayerAndSignIn` signed in with Basic, with Digest after one wrong
+password, and showed the certificate screen for `127.0.0.1`.
+
 ## Page margins
 
 Pages reach the screen's edges: the web view's scroll view uses

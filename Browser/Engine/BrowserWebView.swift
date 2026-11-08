@@ -58,6 +58,10 @@ protocol BrowserWebViewDelegate: AnyObject {
     func webView(
         _ webView: BrowserWebView, runs dialog: JavaScriptDialog, fromHost host: String?,
         answer: OnceReply<JavaScriptDialog.Answer>)
+    /// The page's own host asks for a user name and password (HTTP Basic or Digest,
+    /// `HTTPSignIn`). `answer` takes the credential, or nil to go on without one, so the
+    /// server's 401 page shows; one released unanswered replies nil.
+    func webView(_ webView: BrowserWebView, asksSignIn prompt: HTTPSignIn.Prompt, answer: OnceReply<URLCredential?>)
 }
 
 final class BrowserWebView: UIView {
@@ -941,6 +945,38 @@ final class BrowserWebView: UIView {
         func webViewWebContentProcessDidTerminate(_ webView: WebKitWebView) {
             guard let owner else { return }
             owner.delegate?.webViewContentProcessDidTerminate(owner, reason: nil)
+        }
+
+        /// HTTP sign-in: the tab asks for a user name and password when the page's own host
+        /// sends a Basic or Digest challenge (`HTTPSignIn.decision`). Everything else, the
+        /// certificate check first, gets WebKit's own handling, which refuses a certificate it
+        /// does not trust; the tab then explains the failure (`CertificateProblem`). The
+        /// credential lasts for the data store's session: the app's for a normal tab, the
+        /// private store's (memory only) for a private one. Nothing is written or logged.
+        func webView(
+            _ webView: WebKitWebView, didReceive challenge: URLAuthenticationChallenge,
+            completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+        ) {
+            let space = challenge.protectionSpace
+            let decision = HTTPSignIn.decision(
+                method: space.authenticationMethod, previousFailures: challenge.previousFailureCount,
+                challengeHost: space.host, pageHost: owner?.blockingPage?.host())
+            switch decision {
+            case .performDefault:
+                completionHandler(.performDefaultHandling, nil)
+            case .continueWithout:
+                completionHandler(.useCredential, nil)
+            case .ask(let retry):
+                guard let owner, let delegate = owner.delegate else {
+                    return completionHandler(.useCredential, nil)
+                }
+                let prompt = HTTPSignIn.Prompt(
+                    host: space.host, realm: HTTPSignIn.realm(space.realm),
+                    isSecure: space.receivesCredentialSecurely, isRetry: retry,
+                    user: challenge.proposedCredential?.user)
+                let answer = OnceReply<URLCredential?>(fallback: nil) { completionHandler(.useCredential, $0) }
+                delegate.webView(owner, asksSignIn: prompt, answer: answer)
+            }
         }
 
         func webView(

@@ -1184,7 +1184,8 @@ C24, C10, C11, C1, C2, C31, C36, C4, C13 with C14, and C38.
   app; C22 say why a video stays with the site, play a stream address from
   the phone; C23 press a site's own Skip Intro.
 - Blocking, privacy, stability: C24 HTTP auth prompts and a certificate-error
-  page; C25 a blocked page that says so; C26 block third-party requests per
+  page (fixed as a bug, 2026-11-08, without "Visit This Website Anyway",
+  which stays a candidate for the owner); C25 a blocked page that says so; C26 block third-party requests per
   site; C27 defuse invisible overlays; C28 crash-reload budget; C29 release
   idle tabs; C30 history retention and a history backup.
 - Library: C31 bookmark import and export through the phone; C32 favourites
