@@ -61,7 +61,11 @@ function launch(extra: string[] = []) {
     '-WBPhoneRemoteTransferSeconds', '4', ...extra];
   if (sim) {
     try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
-    execFileSync('xcrun', ['simctl', 'launch', sim, bundle, ...appArgs], { stdio: 'ignore' });
+    // In a simulator, the default profile unless the call names one: a profile with a PIN that
+    // an interrupted run left as the last one would open on the picker, where the remote does not
+    // run yet.
+    const profile = extra.includes('-WBProfile') ? [] : ['-WBProfile', 'default'];
+    execFileSync('xcrun', ['simctl', 'launch', sim, bundle, ...appArgs, ...profile], { stdio: 'ignore' });
   } else if (device) {
     // As with simctl: `launch --terminate-existing` over the app in front left the new copy in the
     // background on the Apple TV (tvOS 27.2, 2026-11-07), so its server stopped at once. Stop the
@@ -600,7 +604,8 @@ agent.close();
 if (sim) {
   const testProfile = 'e2e0e2e0';
   const testName = `Test ${testProfile}`;
-  const appArgs = ['-WBAgentAccess', 'YES', '-WBProfile', testProfile, '-WBProfileLockSeconds', '2'];
+  // `-WBProfilePIN none`: a run that stopped halfway may have left the test profile with its PIN.
+  const appArgs = ['-WBAgentAccess', 'YES', '-WBProfile', testProfile, '-WBProfilePIN', 'none', '-WBProfileLockSeconds', '2'];
   launch(appArgs);
   await sleep(1000);
   port = await findPort(tvHost, 20000, token);
@@ -676,8 +681,35 @@ if (sim) {
   typePIN('234');
   s = await p.until((x) => x.pin?.step === 'confirm' && x.pin.digits === 0);
   typePIN('1234');
-  s = await p.until((x) => !x.pin);
+  // The TV's pad goes; the phone's own session pad comes, as the new PIN locks the session.
+  s = await p.until((x) => !x.pin || (x.phoneLocked === true && x.pin.step === 'current'));
   check('the new PIN, typed twice on the phone, is set', !!s, JSON.stringify(p.state?.pin));
+
+  // A new PIN on the open profile locks every phone's session, this one too (owner, 2026-11-08):
+  // the locked state only, a command answers `locked`, and the PIN typed on this phone unlocks
+  // this session alone; another session stays locked.
+  s = await p.until((x) => x.phoneLocked === true);
+  const lockedNow = JSON.stringify(p.state);
+  check('a new PIN locks the phone\'s session: its pad, and no tabs, page, screen or profiles',
+    !!s && p.state?.tabs.length === 0 && !p.state?.page && !p.state?.screen && (p.state?.profiles || []).length === 0
+      && p.state?.pin?.digits === 0 && !lockedNow.includes(pageURL), lockedNow.slice(0, 240));
+  let lockedNotice = p.next((m) => m.t === 'notice' && m.code === 'locked', 4000);
+  p.send({ t: 'tab', op: 'new' });
+  check('a locked session\'s command answers locked', !!(await lockedNotice));
+  typePIN('9999');
+  s = await p.until((x) => x.phoneLocked === true && x.pin?.msg === 'wrong' && x.pin.digits === 0);
+  check('a wrong PIN on the phone says so and its session stays locked', !!s, JSON.stringify(p.state?.pin));
+  typePIN('1234');
+  s = await p.until((x) => !x.phoneLocked && (x.profiles || []).length > 0);
+  check('the right PIN on the phone unlocks its session', !!s, JSON.stringify(p.state).slice(0, 200));
+  const other = new Phone();
+  await other.open();
+  const otherState = await other.until((x) => x.phoneLocked === true);
+  lockedNotice = other.next((m) => m.t === 'notice' && m.code === 'locked', 4000);
+  other.send({ t: 'tab', op: 'new' });
+  check('another session stays locked while this one is unlocked', !!otherState && otherState.tabs.length === 0
+    && !!(await lockedNotice), JSON.stringify(otherState).slice(0, 200));
+  other.close();
   await askOn({ t: 'key', key: 'menu' });
   await sleep(800);
   await askOn({ t: 'key', key: 'menu' });
@@ -706,7 +738,8 @@ if (sim) {
   await p.until((x) => x.pin?.step === 'current');
   typePIN('1234');
   s = await p.until((x) => x.profile?.id === testProfile && !x.pin, 15000);
-  check('the right PIN from the phone switches to the profile', !!s && p.closed === null, JSON.stringify(p.state?.profile));
+  check('the right PIN from the phone switches to the profile, and that phone, which typed it, stays unlocked',
+    !!s && p.closed === null && !p.state?.phoneLocked, JSON.stringify(p.state?.profile));
   before = notices();
   p.send({ t: 'profile', id: 'guest' });
   s = await p.until((x) => x.profile?.guest === true, 15000);
@@ -730,14 +763,26 @@ if (sim) {
   execFileSync('xcrun', ['simctl', 'launch', sim, bundle], { stdio: 'ignore' });
   await sleep(1500);
   p.close();
+  // Back in front the server starts again, maybe on another of its three ports (the old listener
+  // can still hold the first for a moment).
+  port = (await findPort(tvHost, 20000, token)) ?? port;
   p = new Phone();
   await p.open();
-  s = await p.until((x) => x.profile?.id === testProfile && !!x.screen);
+  // The phone's new session is locked first: nothing of the profile, every command `locked`.
+  s = await p.until((x) => x.phoneLocked === true && x.profile?.id === testProfile);
   const lockedState = JSON.stringify(p.state);
-  check('a locked profile sends none of its pages or tabs, only the picker', !!s && p.state?.tabs.length === 0
-    && !p.state?.page && !lockedState.includes('?locked') && listed().some((c) => c.l.includes(testName)),
-    lockedState.slice(0, 200));
-  const refused = p.next((m) => m.t === 'notice' && m.code === 'locked', 4000);
+  check('after Lock After a phone\'s new session is locked: no pages, tabs or screen', !!s && p.state?.tabs.length === 0
+    && !p.state?.page && !p.state?.screen && !lockedState.includes('?locked'), lockedState.slice(0, 200));
+  let refused = p.next((m) => m.t === 'notice' && m.code === 'locked', 4000);
+  p.send({ t: 'btn', b: 'back' });
+  check('Back from a locked session answers locked', !!(await refused));
+  // Its PIN unlocks the session; the TV itself is still locked behind its picker.
+  typePIN('1234');
+  s = await p.until((x) => !x.phoneLocked && !!x.screen);
+  check('the session\'s PIN shows the TV\'s own lock: the picker, and still none of its pages', !!s
+    && p.state?.tabs.length === 0 && !p.state?.page && listed().some((c) => c.l.includes(testName)),
+    JSON.stringify(p.state).slice(0, 200));
+  refused = p.next((m) => m.t === 'notice' && m.code === 'locked', 4000);
   p.send({ t: 'btn', b: 'back' });
   p.send({ t: 'btn', b: 'home' });
   check('Back and Home from the phone cannot close the locked picker', !!(await refused) && p.state?.tabs.length === 0);
