@@ -252,6 +252,30 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, on: Self.surface, "the page after Settings")
     }
 
+    /// The reading and zoom lists are long (15 and 21 choices, the owner asked for no ceiling,
+    /// 2026-11-08): focus must scroll the list down to its last choice, and Menu must come back.
+    @MainActor
+    func testLongReadingListsScrollToTheirLastChoice() {
+        let app = launch(page: "/find")
+        openMenu(app)
+        choose(app, "menu.settings")
+        // Down only: each row is below the one before it in Settings.
+        for (title, last) in [
+            ("Minimum Font Size", "96 px"), ("Text Size", "800%"), ("Default Page Zoom", "1[.,]000%"),
+        ] {
+            let row = NSPredicate(format: "hasFocus == true AND label BEGINSWITH %@", title)
+            XCTAssertTrue(pressDown(app, until: row, presses: 70), "focus did not reach the \(title) row")
+            XCUIRemote.shared.press(.select)
+            // A regular expression, as the thousands separator follows the simulator's region.
+            let end = NSPredicate(format: "hasFocus == true AND label MATCHES %@", last)
+            XCTAssertTrue(pressDown(app, until: end), "focus did not reach \(last) in the \(title) list")
+            XCUIRemote.shared.press(.menu)
+            expectFocus(app, notOn: Self.surface, "Settings after the \(title) list")
+        }
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after Settings")
+    }
+
     @MainActor
     func testNativePlayer() {
         let app = launch(page: "/video")
@@ -447,7 +471,8 @@ nonisolated final class FocusTransitions: XCTestCase {
                 app.buttons["menu.toggleSiteBlocking"].exists,
                 "Pause Blocking left the PAGE row on \(name); buttons are dimmed, never removed")
             if page == nil {
-                XCTAssertFalse(app.buttons["menu.toggleSiteBlocking"].isEnabled, "Pause Blocking is not dimmed on \(name)")
+                XCTAssertFalse(
+                    app.buttons["menu.toggleSiteBlocking"].isEnabled, "Pause Blocking is not dimmed on \(name)")
             }
         }
     }
@@ -640,9 +665,9 @@ nonisolated final class FocusTransitions: XCTestCase {
 
     /// Presses Down, at most 24 times, until an element matching `predicate` has focus.
     @MainActor
-    private func pressDown(_ app: XCUIApplication, until predicate: NSPredicate) -> Bool {
+    private func pressDown(_ app: XCUIApplication, until predicate: NSPredicate, presses: Int = 24) -> Bool {
         let match = app.descendants(matching: .any).matching(predicate).firstMatch
-        for _ in 0..<24 {
+        for _ in 0..<presses {
             if match.exists { return true }
             XCUIRemote.shared.press(.down)
             Thread.sleep(forTimeInterval: 0.4)

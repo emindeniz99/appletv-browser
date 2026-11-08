@@ -29,7 +29,9 @@ enum PhonePage {
         func row(_ setting: SiteSetting, _ value: String?, _ fallback: String? = nil, _ enabled: Bool)
             -> RemoteState.Site.Setting
         {
-            .init(key: setting.rawValue, value: value, fallback: fallback, enabled: enabled)
+            .init(
+                key: setting.rawValue, value: value, fallback: fallback, enabled: enabled,
+                choices: Self.numericChoices(setting))
         }
         return RemoteState.Site(
             name: model.site, isPrivate: tab.isPrivate, zoom: tab.zoom,
@@ -60,11 +62,23 @@ enum PhonePage {
             ])
     }
 
+    /// The values the phone may pick for a number, from the lists the TV's own rows use
+    /// (`ReadingScale`); nil for the settings whose values the panel knows.
+    static func numericChoices(_ setting: SiteSetting) -> [String]? {
+        switch setting {
+        case .minimumFontSize: ReadingScale.minimumFontSizes.map(String.init)
+        case .textSize: ReadingScale.textSizes.map(String.init)
+        default: nil
+        }
+    }
+
     /// Sets one of This Site's choices for the page on screen; nil, or a notice code.
     static func change(_ setting: SiteSetting, to value: String?, in browser: BrowserViewController) -> String? {
         guard let tab = browser.currentTab, !browser.isStartPageVisible,
             var model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate)
         else { return "no-site" }
+        // A number must be one the TV offers (the command only checked that it is a number).
+        if let value, let offered = numericChoices(setting), !offered.contains(value) { return "dimmed" }
         let changed: Bool
         switch setting {
         case .requestAs, .dark, .pointer, .autoplay, .popups, .minimumFontSize, .textSize, .boldText, .hideStickyBars:

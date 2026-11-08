@@ -624,7 +624,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     // MARK: Features
 
     func applyZoom(_ value: Double) {
-        zoom = min(3.0, max(0.5, value))
+        zoom = ZoomSteps.clamped(value)
         run(PageScripts.setZoom(zoom))
         settings.setZoom(zoom, for: url, isPrivate: isPrivate)
     }
@@ -881,7 +881,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     func webViewDidFinishLoad(_ webView: BrowserWebView) {
         syncFromEngine()
-        zoom = settings.zoom(for: url, isPrivate: isPrivate)
+        zoom = ZoomSteps.clamped(settings.zoom(for: url, isPrivate: isPrivate))
         if abs(zoom - 1.0) > 0.01 { run(PageScripts.setZoom(zoom)) }
         if settings.isDarkPages(for: url, isPrivate: isPrivate) { applyDarkPages(true) }
         applyReading()

@@ -210,12 +210,14 @@ final class BrowserSettings {
         modeSwitch = ModeSwitch(rawValue: defaults.string(forKey: Keys.modeSwitch) ?? "") ?? .clickAndHold
         arrowButtons = ArrowButtons(rawValue: defaults.string(forKey: Keys.arrowButtons) ?? "") ?? .movePointer
         touchSurface = TouchSurface(rawValue: defaults.string(forKey: Keys.touchSurface) ?? "") ?? .movePointer
-        defaultZoom = defaults.double(forKey: Keys.defaultZoom)
+        // A value from a build with other lists becomes the nearest choice, so no row shows blank.
+        defaultZoom = ZoomSteps.nearest(defaults.double(forKey: Keys.defaultZoom))
         fitNarrowPages = defaults.bool(forKey: Keys.fitNarrowPages)
         showHints = defaults.bool(forKey: Keys.showHints)
         darkPages = defaults.bool(forKey: Keys.darkPages)
-        minimumFontSize = defaults.integer(forKey: Keys.minimumFontSize)
-        textSize = defaults.integer(forKey: Keys.textSize)
+        minimumFontSize = ReadingScale.nearest(
+            defaults.integer(forKey: Keys.minimumFontSize), in: ReadingScale.minimumFontSizes)
+        textSize = ReadingScale.nearest(defaults.integer(forKey: Keys.textSize), in: ReadingScale.textSizes)
         boldText = defaults.bool(forKey: Keys.boldText)
         hideStickyBars = defaults.bool(forKey: Keys.hideStickyBars)
         phoneRemote = defaults.bool(forKey: Keys.phoneRemote)

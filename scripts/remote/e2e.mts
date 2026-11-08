@@ -316,8 +316,8 @@ check('the Page tab names the page\'s site, with its zoom and This Site\'s choic
   JSON.stringify(phone.state?.site)?.slice(0, 160));
 const zoomBefore = site()?.zoom;
 phone.send({ t: 'zoom', op: 'in' });
-state = await phone.until((s) => Math.abs((s.site?.zoom ?? NaN) - ((zoomBefore ?? NaN) + 0.15)) < 0.01);
-check('Zoom In from the phone zooms the page on the TV', !!state, `${zoomBefore} -> ${site()?.zoom}`);
+state = await phone.until((s) => Math.abs((s.site?.zoom ?? NaN) - 1.1) < 0.01);
+check('Zoom In from the phone goes to the next zoom level (110%) on the TV', !!state, `${zoomBefore} -> ${site()?.zoom}`);
 phone.send({ t: 'zoom', op: 'reset' });
 state = await phone.until((s) => s.site?.zoom === 1);
 check('the zoom level resets to 100%', !!state, `${site()?.zoom}`);
@@ -328,12 +328,22 @@ state = await phone.until(() => setting('dark')?.value === 'on' && setting('requ
   && setting('textSize')?.value === '75');
 check('a choice from the phone is written for the site, as This Site writes it, a reading one too', !!state,
   JSON.stringify([setting('dark'), setting('requestAs'), setting('textSize')]));
+const textChoices = setting('textSize')?.choices ?? [];
+const minimumChoices = setting('minimumFontSize')?.choices ?? [];
+check('the TV sends the reading sizes it offers, up to 800% and 96 px, so the panel holds no list',
+  textChoices[0] === '50' && textChoices.at(-1) === '800' && minimumChoices[0] === '0' && minimumChoices.at(-1) === '96',
+  JSON.stringify([textChoices, minimumChoices]));
+phone.send({ t: 'site', key: 'textSize', value: '60' });
+phone.send({ t: 'site', key: 'minimumFontSize', value: '96' });
+state = await phone.until(() => setting('minimumFontSize')?.value === '96');
+check('a size the TV offers is written and one it does not (60%) is refused', !!state && setting('textSize')?.value === '75',
+  JSON.stringify([setting('minimumFontSize')?.value, setting('textSize')?.value]));
 phone.send({ t: 'site', key: 'requestAs', value: 'toaster' });
 await sleep(800);
 check('a value This Site does not offer is refused', setting('requestAs')?.value === 'iPad', setting('requestAs')?.value);
 const resetNotice = phone.next((m) => m.t === 'notice' && m.code === 'reset', 5000);
 phone.send({ t: 'site', op: 'reset' });
-state = await phone.until(() => !setting('dark')?.value && !setting('requestAs')?.value && !setting('textSize')?.value);
+state = await phone.until(() => !setting('dark')?.value && !setting('requestAs')?.value && !setting('textSize')?.value && !setting('minimumFontSize')?.value);
 check('Reset This Site puts every choice back to Default', !!state && !!(await resetNotice),
   JSON.stringify([setting('dark'), setting('requestAs'), setting('textSize')]));
 

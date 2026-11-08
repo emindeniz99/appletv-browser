@@ -71,14 +71,17 @@ import Testing
         #expect(RemoteCommand(["t": "ctl", "id": 7, "i": 3]) == .control(screen: 7, index: 3))
     }
 
-    @Test("A site choice outside its own values, a switch set to Default, or a bad index is refused")
+    @Test(
+        "A site choice outside its own values (a number is held to the TV's list in PhonePage), a switch set to Default, or a bad index is refused"
+    )
     func refusesRoundTwo() {
         let bad: [[String: Any]] = [
             ["t": "btn"], ["t": "btn", "b": "power"], ["t": "zoom", "op": "max"],
             ["t": "site", "key": "requestAs", "value": "fridge"], ["t": "site", "key": "javaScript", "value": "on"],
             ["t": "site", "key": "blocking"], ["t": "site", "key": "secret", "value": "on"],
             ["t": "site", "op": "burn"],
-            ["t": "site", "key": "textSize", "value": "60"], ["t": "site", "key": "minimumFontSize", "value": "-1"],
+            ["t": "site", "key": "textSize", "value": "12345"], ["t": "site", "key": "minimumFontSize", "value": "-1"],
+            ["t": "site", "key": "textSize", "value": "big"], ["t": "site", "key": "textSize", "value": "٣٠٠"],
             ["t": "ctl", "id": 1, "i": -1], ["t": "ctl", "id": 1, "i": 200], ["t": "ctl", "id": 1, "i": 1.5],
             ["t": "ctl", "i": 1], ["t": "ctl", "id": "1", "i": 1],
         ]

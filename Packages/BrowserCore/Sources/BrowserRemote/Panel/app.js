@@ -457,8 +457,7 @@
   var CHOICES = {
     requestAs: ['appleTV', 'iPhone', 'iPad', 'desktop'], dark: ['on', 'off'], pointer: ['cursor', 'scroll'],
     autoplay: ['block'], popups: ['block', 'allow'], javaScript: ['off'],
-    minimumFontSize: ['0', '14', '16', '18', '20', '24'],
-    textSize: ['50', '75', '90', '100', '110', '125', '150', '175', '200'],
+    // Minimum Font Size and Text Size come with the state (setting.choices).
     boldText: ['on', 'off'], hideStickyBars: ['on', 'off']
   };
   // The TV sends the rows in This Site's order; a heading goes before each of its sections.
@@ -487,7 +486,8 @@
     var name = document.createElement('span');
     name.textContent = t(setting.key);
     row.appendChild(name);
-    if (!CHOICES[setting.key]) {
+    var choices = CHOICES[setting.key] || setting.choices;
+    if (!choices) {
       var box = document.createElement('input');
       box.type = 'checkbox';
       box.checked = setting.value === 'on';
@@ -497,7 +497,7 @@
       return row;
     }
     var select = document.createElement('select');
-    var options = [[null, defaultLabel(setting)]].concat(CHOICES[setting.key].map(function (value) {
+    var options = [[null, defaultLabel(setting)]].concat(choices.map(function (value) {
       return [value, valueLabel(setting.key, value)];
     }));
     options.forEach(function (option) {

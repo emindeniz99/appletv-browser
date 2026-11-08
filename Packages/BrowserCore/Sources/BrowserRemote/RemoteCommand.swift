@@ -130,7 +130,7 @@ public enum RemoteCommand: Sendable, Equatable {
                 guard !setting.isSwitch else { return nil }
                 self = .siteSetting(setting, value: nil)
             } else {
-                guard let value = value as? String, setting.choices.contains(value) else { return nil }
+                guard let value = value as? String, setting.accepts(value) else { return nil }
                 self = .siteSetting(setting, value: value)
             }
         case "ctl":
@@ -204,12 +204,23 @@ public enum SiteSetting: String, Sendable, CaseIterable {
         case .popups: ["block", "allow"]
         case .javaScript: ["off"]
         case .blocking, .cookieBanners, .trackingParameters: ["on", "off"]
-        // CSS pixels, 0 being Off, and percent: ReadingOptions' choices in BrowserCore, which
-        // this library does not link; PhonePage turns them back into numbers.
-        case .minimumFontSize: ["0", "14", "16", "18", "20", "24"]
-        case .textSize: ["50", "75", "90", "100", "110", "125", "150", "175", "200"]
+        // CSS pixels (0 being Off) and percent: lists of BrowserCore's `ReadingScale`, which this
+        // library does not link. The TV sends them in the state (`RemoteState.Site.Setting.choices`)
+        // and PhonePage holds a command's value to them.
+        case .minimumFontSize, .textSize: []
         case .boldText, .hideStickyBars: ["on", "off"]
         }
+    }
+
+    /// A number whose allowed values the TV owns.
+    public var isNumeric: Bool { self == .minimumFontSize || self == .textSize }
+
+    /// Whether `value` is well formed for this setting: one of `choices`, or for a number a few
+    /// digits (PhonePage checks it against the list).
+    func accepts(_ value: String) -> Bool {
+        isNumeric
+            ? (value.count <= 4 && value.allSatisfy(\.isASCII) && Int(value).map { $0 >= 0 } == true)
+            : choices.contains(value)
     }
 
     /// A switch with a list of its own: on or off, never Default.

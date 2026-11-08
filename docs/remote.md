@@ -121,7 +121,10 @@ Text Size, Bolder Text, Hide Sticky Bars; Privacy & Security: Answer
 Cookie Banners, Remove Tracking Parameters, JavaScript), Clear Site Data
 and Reset This Site (owner, 2026-11-07; the reading rows since
 2026-11-08). A reading choice changes the page on screen without a
-reload, as This Site's do.
+reload, as This Site's do. The TV sends the allowed values of the two
+numbers (Minimum Font Size, Text Size) in each setting's `choices`, so the
+panel holds no list of them; a command with a number the TV does not offer
+is refused (`dimmed`).
 Nothing changes until you pick a choice or press a button; the panel asks
 before Clear Site Data and Reset. There is no pinch zoom: the owner expects
 to pinch by accident while scrolling with two fingers.

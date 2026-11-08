@@ -35,7 +35,6 @@ struct SettingsView: View {
         (String(localized: "Fast", comment: "Pointer or scroll speed"), 2.2),
         (String(localized: "Very Fast", comment: "Pointer or scroll speed"), 3.0),
     ]
-    private let zooms: [Double] = [0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0]
 
     var body: some View {
         ZStack {
@@ -204,7 +203,7 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.pageMargins")
                     ChoiceRow(
                         "Default Page Zoom", selection: $settings.defaultZoom,
-                        choices: zooms.map { (String(localized: "\(Int(($0 * 100).rounded()))%"), $0) }
+                        choices: ZoomSteps.levels.map { (String(localized: "\(Int(($0 * 100).rounded()))%"), $0) }
                     )
                     .accessibilityIdentifier("settings.defaultZoom")
                     SettingToggle(
