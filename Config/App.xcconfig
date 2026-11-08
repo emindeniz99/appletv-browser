@@ -2,4 +2,9 @@
 
 APP_DISPLAY_NAME = Web Browser
 
+// The public copy of the phone remote's loader (docs/remote.md), which the "Shared or public
+// network" choice sends phones to. Empty: that choice is not offered. `//` starts a comment in an
+// xcconfig, so a value splits it: PHONE_REMOTE_LOADER_URL = https:/$()/<host>/<path>/
+PHONE_REMOTE_LOADER_URL =
+
 #include "Signing.xcconfig"

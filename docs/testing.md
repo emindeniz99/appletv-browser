@@ -30,9 +30,10 @@ The common commands are mise tasks (`mise tasks` lists them):
 | Task | What it runs |
 | --- | --- |
 | `mise run test` | the BrowserCore package tests, under `devlock run native-tests … -- timeout 1200 swift test`; arguments after `--` go to `swift test` (`--scratch-path <dir>`) |
-| `mise run lint` | `swift-format lint --strict`, the concurrency lint and `bun check`; exits non-zero on any finding |
+| `mise run lint` | `swift-format lint --strict`, the concurrency lint, `bun check` (the scripts and the phone remote's loader) and `lint:loader` (the built loader matches its source); exits non-zero on any finding |
+| `mise run loader` | builds the phone remote's loader from `Packages/BrowserCore/Loader/src` ([`remote.md`](remote.md#the-loader)) |
 | `mise run test-server` | the test server, on `/usr/bin/python3` |
-| `mise run wb -- …`, `e2e -- …`, `monkey -- …`, `vectors` | the TypeScript scripts below, on the pinned Bun |
+| `mise run wb -- …`, `e2e -- …`, `e2e-secure -- …`, `monkey -- …`, `vectors` | the TypeScript scripts below, on the pinned Bun |
 | `mise run atv -- …` | the pyatv helper, through uv |
 | `mise run inspect -- …` | the Web Inspector client |
 
@@ -369,6 +370,7 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | --- | --- |
 | `-WBPhoneRemoteSecret <secret>` | pairs the phone remote with a test secret for this launch, and turns the remote on |
 | `-WBAgentAccess YES` | with that secret: agent access (`ui`, `press`, `key`), which reads every label on screen, private tabs included ([`remote.md`](remote.md#threat-model)) |
+| `-WBRemoteLoaderURL <address>` | the phone remote's public loader for this launch, in place of the build's: the Shared choice's code opens it, and the secure transport accepts sessions only from its origin |
 | `-WBTestPrivate YES` | outside pages open in private tabs; userscripts and `-WBPageProbe` run in private tabs |
 | `-WBPageProbe <expression>`, `-WBPageProbeDelay <seconds>` | evaluates the expression in each loaded page and logs the result |
 | `-WBFrameProbe YES` | logs what every frame does with media ([`privacy.md`](privacy.md)) |
@@ -946,7 +948,8 @@ you click one).
 
 ## Phone remote
 
-`scripts/remote/e2e.mts` (`mise run e2e`) acts as a phone against the running app. It
+`scripts/remote/e2e.mts` (`mise run e2e`) acts as a phone against the running app over
+the WebSocket (the Home choice's transport). It
 launches the installed app with `-WBPhoneRemoteSecret <random secret>`,
 which turns the remote on with that secret for one launch (not stored),
 then serves a test page from the Mac, opens it on the TV and checks the
@@ -965,8 +968,9 @@ refuses agent requests, then relaunches with agent access, checks `ui`,
 `key` and `press` (Reading the screen as text), and uses them to open a
 private tab on a page with a random title that no state message may
 contain, over the page, the menu or the tab grid; then it closes that tab.
-55 checks; on 2026-11-08 they passed in the simulator (on 2026-11-07, with
-53 checks, also on the Apple TV).
+55 checks; on 2026-11-08 they passed in the simulator, also after the
+loader replaced the panel's page (on 2026-11-07, with 53 checks, also on
+the Apple TV).
 
 ```bash
 # simulator: install the build first
@@ -996,7 +1000,47 @@ Things that misled checks on 2026-11-07:
 - A TV whose display sleeps puts the app in the background, which stops
   the server; wake it (`mise run atv -- steps key:menu`) and relaunch.
 - The built-in browser pane of the Claude app cannot open LAN addresses;
-  `open "http://<tv-ip>:47801/#s=…"` pairs the Mac's default browser.
+  `open "http://<tv-ip>:47801/#v=1&a=<tv-ip>&w=47801&s=…"` pairs the Mac's
+  default browser.
+
+### The loader and the secure transport
+
+`scripts/remote/e2e-secure.mts` (`mise run e2e-secure`) drives the loader
+in a WKWebView on the Mac (`scripts/remote/wk-page.swift`, built into
+`$WB_WORK_ROOT/remote-e2e`; the WebKit and Network framework Safari uses)
+against the app in a simulator:
+
+```bash
+# simulator: install the build first
+mise run e2e-secure -- --sim <sim-udid>
+```
+
+It serves the public copy (`Packages/BrowserCore/Loader/site`) from
+`http://localhost:<port>`, which WebKit treats as a secure context as it
+would an HTTPS host, and launches the app with a test secret and
+`-WBRemoteLoaderURL` naming that page. The simulator's network is the
+Mac's, so the page reaches the app's UDP port on `127.0.0.1`. Its checks:
+the WebSocket's hello names the secure transport and two certificate
+hashes; the public copy opens WebTransport pinned to the hash, runs the
+panel, clears the fragment and keeps the pairing; a Menu press in the
+panel opens the TV's menu; a wrong hash gets no session and the TV sees no
+request; a copy on another origin and a wrong secret are refused, which
+the app's diagnostics log must say (the loader forgets a pairing the TV
+answered with 4401); the TV's own copy runs the same panel over the
+WebSocket and says it is not protected; and the public copy opens again
+from its service worker with its server gone. A second connection, the
+scripts' WebSocket client, watches the TV's state to see each press land.
+15 checks; on 2026-11-08 they passed in the simulator.
+
+Two things the tester does that a phone does not need: it tells the page
+it is visible (a window nobody sees is hidden, and the loader does not
+connect from a hidden page), and each page gets a new storage, so every
+step starts unpaired.
+
+A Cloudflare quick tunnel (`cloudflared tunnel --url http://127.0.0.1:<port>`)
+gives the same page an HTTPS address an iPhone can open; launch the app
+with `-WBRemoteLoaderURL https://<name>.trycloudflare.com/` for that. Not
+checked on the Apple TV or an iPhone yet.
 
 `mise run vectors` (`scripts/remote/vectors.mts`) prints the interop vectors
 the Swift tests hold, from the vendored `nacl.js`; its output is

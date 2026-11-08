@@ -88,7 +88,8 @@ const origin = `http://${tvHost}:${port}`;
 const panelPort: number = port;
 
 const panel = await raw(port, 'GET', '/', { Host: `${tvHost}:${port}` });
-check('the panel has a CSP and no-store', String(panel.headers?.['content-security-policy'] || '').includes("script-src 'self'")
+check('the loader has a CSP that allows its own script by hash, and no-store',
+  String(panel.headers?.['content-security-policy'] || '').includes("script-src 'sha256-")
   && panel.headers?.['cache-control'] === 'no-store');
 
 const upgrade = (extra: OutgoingHttpHeaders): OutgoingHttpHeaders => ({

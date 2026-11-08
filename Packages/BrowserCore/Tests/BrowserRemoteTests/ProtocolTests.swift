@@ -1,4 +1,5 @@
 import BrowserRemote
+import CryptoKit
 import Foundation
 import Testing
 
@@ -129,10 +130,14 @@ import Testing
 
     @Test("The panel's files are served on the TV's own address and .local name")
     func servesFiles() {
-        #expect(gate.decide(request()) == .serve(.index))
+        #expect(gate.decide(request()) == .serve(.loader))
         #expect(gate.decide(request("GET", "/nacl.js")) == .serve(.nacl))
-        #expect(gate.decide(request("GET", "/app.js", host: "appletv.local:47801")) == .serve(.script))
-        #expect(gate.decide(request("GET", "/?anything")) == .serve(.index))
+        #expect(gate.decide(request("GET", "/nacl.js", host: "appletv.local:47801")) == .serve(.nacl))
+        #expect(gate.decide(request("GET", "/?anything")) == .serve(.loader))
+        // The panel's own files travel only in the bundle, inside a paired session.
+        for path in ["/app.js", "/app.css", "/panel.html", "/index.html", "/loader.html"] {
+            #expect(gate.decide(request("GET", path)) == .refuse(status: 404, authFailure: false), "\(path)")
+        }
     }
 
     @Test("A wrong Host is refused: another name (DNS rebinding), another port, or none")
@@ -151,7 +156,7 @@ import Testing
             "appletv.local:47801", "AppleTV.local:47801", "APPLETV.LOCAL:47801", "appletv.local.:47801",
             "other-name.local:47801",
         ] {
-            #expect(gate.decide(request(host: host)) == .serve(.index), "\(host)")
+            #expect(gate.decide(request(host: host)) == .serve(.loader), "\(host)")
         }
         // The Origin check still compares with the Host the browser sent: the same name, nothing else.
         let right = "\(RemotePairing.protocolName), \(RemotePairing.tokenProtocolPrefix)\(token)"
@@ -199,7 +204,7 @@ import Testing
         #expect(
             gate.decide(request("GET", "/", ["Sec-Fetch-Site": "same-site"]))
                 == .refuse(status: 403, authFailure: false))
-        #expect(gate.decide(request("GET", "/", ["Sec-Fetch-Site": "none"])) == .serve(.index))
+        #expect(gate.decide(request("GET", "/", ["Sec-Fetch-Site": "none"])) == .serve(.loader))
     }
 
     @Test("No GET acts: action-like paths are unknown, and only GET is answered at all")
@@ -241,12 +246,28 @@ import Testing
                 == .refuse(status: 401, authFailure: true))
     }
 
-    @Test("Files carry a CSP that allows only the TV's own scripts and WebSocket")
-    func headers() {
-        let csp = RemoteGate.fileHeaders(for: .index, host: "1.2.3.4:5").first { $0.0 == "Content-Security-Policy" }?.1
-        #expect(csp?.contains("connect-src ws://1.2.3.4:5;") == true)
-        #expect(csp?.contains("script-src 'self'") == true)
-        #expect(csp?.contains("frame-ancestors 'none'") == true)
+    @Test("The loader carries a CSP that allows only its own inline code, the panel it builds and this TV")
+    func headers() throws {
+        let loader = try #require(RemoteServer.panelFiles()[.loader])
+        let csp = try #require(
+            RemoteGate.fileHeaders(for: .loader, host: "1.2.3.4:5", loader: loader).first {
+                $0.0 == "Content-Security-Policy"
+            }?.1)
+        #expect(csp.contains("connect-src 'self' ws://1.2.3.4:5;"))
+        #expect(csp.contains("frame-ancestors 'none'"))
+        #expect(!csp.contains("unsafe"))
+        // The hashes are those of the loader's one inline script and one inline style: a CSP that
+        // missed them would stop the page, one with any other would let other code run.
+        let html = String(decoding: loader, as: UTF8.self)
+        let script = try #require(LoaderPage.inline("script", in: html).first)
+        let style = try #require(LoaderPage.inline("style", in: html).first)
+        #expect(LoaderPage.inline("script", in: html).count == 1 && LoaderPage.inline("style", in: html).count == 1)
+        let hash = { (text: String) in "'sha256-\(Data(SHA256.hash(data: Data(text.utf8))).base64EncodedString())'" }
+        #expect(csp.contains("script-src \(hash(script)) blob:;"))
+        #expect(csp.contains("style-src \(hash(style)) blob:;"))
+        // The page's own meta CSP, which the public copy has alone, allows the same two.
+        #expect(html.contains("script-src \(hash(script)) blob:;") && html.contains("style-src \(hash(style)) blob:;"))
+        #expect(RemoteGate.fileHeaders(for: .nacl, host: "1.2.3.4:5").allSatisfy { $0.0 != "Content-Security-Policy" })
     }
 }
 
