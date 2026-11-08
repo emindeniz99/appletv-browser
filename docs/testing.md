@@ -608,6 +608,7 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBPhoneRemoteSecret <secret>` | turns the remote on for this launch with a test phone whose credential is that secret; the launch reads and writes no stored pairing |
 | `-WBPhoneRemoteTransferSeconds <n>` | with that secret: how long a transfer secret for Add to Home Screen lasts (ten minutes otherwise) |
 | `-WBPhoneRemoteAutoApprove allow,deny,…` | with that secret: answers each "Allow a new phone?" five seconds after it opens, in order (the checks have no Siri Remote) |
+| `-WBPhoneRemoteAutoShare once,day,reject,remove` | with that secret: answers each "Open a link from…?" five seconds after it opens, in order |
 | `-WBPhoneRemoteCode <secret>` | with that secret: the first code's secret for this launch (random otherwise); it enrols one phone, listed until the launch ends, and is then replaced like any code |
 | `-WBAgentAccess YES` | with that secret: agent access (`ui`, `press`, `key`) for the test phone, which reads every label on screen, private tabs included ([`remote.md`](remote.md#threat-model)) |
 | `-WBRemoteLoaderURL <address>` | the phone remote's public loader for this launch, in place of the build's: the Shared choice's code opens it, and the secure transport accepts sessions only from its origin |
@@ -1426,10 +1427,13 @@ second connection, the scripts' WebSocket client as the test phone,
 watches the TV's state to see each press land. With a page open on the
 TV, a drag on the trackpad's scroll strip must send scrolls and no pointer
 move, and the same drag on the pad a move (the page's `tvRemote.send` is
-wrapped to count them). 40 checks; on 2026-11-08 they passed in the
-simulator with the phone's profiles (35 before them, with the React
-panel, which asks once for a name after pairing, and puts Add to Home
-Screen's address in a sheet behind its chip).
+wrapped to count them). On the TV's own page, "Not protected" closed with
+its ✕ must stay closed after a reload and show again once the TV's This
+Network went to Shared and back to Home (agent access presses the two
+rows on the Phone Remote screen); the main screen has no Add to Home
+Screen chip, and the entry in This phone opens the sheet with the
+transfer address. The phone's profiles add five checks (switching, and a
+PIN typed from the phone).
 
 Two things the tester does that a phone does not need: it tells the page
 it is visible (a window nobody sees is hidden, and the loader does not

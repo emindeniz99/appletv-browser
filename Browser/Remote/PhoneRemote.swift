@@ -31,8 +31,9 @@
 //  docs/testing.md). With it, and only with it, `-WBAgentAccess YES` also accepts agent access's
 //  `ui`, `press` and `key` from that phone (`AgentInspector`, scripts/remote/wb.mts), and
 //  `-WBPhoneRemoteCode <base64url>` sets the code's secret (random otherwise), and
-//  `-WBPhoneRemoteTransferSeconds <n>` how long a transfer secret lasts. Such a launch reads
-//  and writes no stored pairing: the phones it pairs are listed until it ends. `-WBRemoteLoaderURL
+//  `-WBPhoneRemoteTransferSeconds <n>` how long a transfer secret lasts, and
+//  `-WBPhoneRemoteAutoShare once,day,reject,remove` answers Open on TV's questions. Such a
+//  launch reads and writes no stored pairing: the phones it pairs are listed until it ends. `-WBRemoteLoaderURL
 //  <address>` replaces the build's public loader for that launch, for a test copy (a local page or
 //  a quick tunnel; scripts/remote/e2e-secure.mts).
 //
@@ -217,7 +218,24 @@ final class PhoneRemote {
         if phoneList.rename(id, to: name) { saveList() }
     }
 
+    /// Ask Before Opening Shared Links (Settings > Phone Remote). Turning it off ends every phone's
+    /// Accept for a Day, so turning it on again asks again.
+    func setAskBeforeSharedLinks(_ on: Bool) {
+        settings.askBeforeSharedLinks = on
+        if !on {
+            phoneList.askAgain()
+            saveList()
+        }
+    }
+
+    /// Ask Again: phone `id`'s shared links ask on the TV again before its day is up.
+    func askAgain(_ id: String) {
+        phoneList.askAgain(id)
+        saveList()
+    }
+
     func removePhone(_ id: String) {
+        dropShares(from: id)
         credentials[id] = nil
         phoneList.remove(id)
         let fresh = RemotePairing.generate()
@@ -229,6 +247,7 @@ final class PhoneRemote {
 
     /// Makes a new code and revokes every phone: each is disconnected and must scan the new code.
     func forgetAllPhones() {
+        dropShares(from: nil)
         credentials = testPairing.map { [Self.testPhone: $0] } ?? [:]
         phoneList = PairedPhoneList()
         let fresh = RemotePairing.generate()
@@ -385,6 +404,9 @@ final class PhoneRemote {
         shortCode = nil
         for question in approvalQuestions.values { question.dismiss(animated: false) }
         approvalQuestions = [:]
+        sharePrompt?.controller.dismiss(animated: false)
+        sharePrompt = nil
+        _ = shares.removeAll()
         phones = 0
         connectedPhones = []
         sent = nil
@@ -430,6 +452,7 @@ final class PhoneRemote {
             if let question = approvalQuestions.removeValue(forKey: id), question.presentingViewController != nil {
                 question.dismiss(animated: true)
             }
+            showNextShare()
         case .enrolled(let id, let credential, let transport, let details):
             credentials[id] = credential
             phoneList.add(
@@ -491,6 +514,7 @@ final class PhoneRemote {
             question.dismiss(animated: true)
             self.server?.approve(id, allow: allow)
             Diagnostics.log(.remote, allow ? "Typed-code phone allowed" : "Typed-code phone denied")
+            self.showNextShare()
         }
         let host = UIHostingController(rootView: PhoneApprovalView(name: name, match: match, answer: answer))
         host.modalPresentationStyle = .overFullScreen
@@ -510,13 +534,167 @@ final class PhoneRemote {
     @ObservationIgnored private lazy var autoAnswers: [Bool] =
         (Self.argument("-WBPhoneRemoteAutoApprove") ?? "").split(separator: ",").map { $0 == "allow" }
 
+    // MARK: Shared links
+
+    /// Open on TV's links waiting for "Open a link from…?" (docs/design/open-on-tv.md).
+    @ObservationIgnored private var shares = ShareQueue()
+    /// The question on screen and the request it asks about.
+    @ObservationIgnored private var sharePrompt: (id: Int, controller: UIViewController)?
+
+    /// The TV asks a question only the Siri Remote answers.
+    private var isAsking: Bool { !approvalQuestions.isEmpty || sharePrompt != nil }
+
+    /// A link a phone shared: opened at once, or, with Ask Before Opening Shared Links on and no
+    /// Accept for a Day, after the question.
+    private func share(_ link: SharedLink, from client: Int) {
+        let ask = settings.askBeforeSharedLinks
+        if !ask || phoneList.trustsShares(link.phone, at: Date()) {
+            // Opening would close the question on screen, which only the Siri Remote answers.
+            guard !isAsking else {
+                Diagnostics.log(.remote, "Shared link refused: the TV asks a question")
+                return notice("busy", to: client)
+            }
+            Diagnostics.log(
+                .remote, ask ? "Shared link opened without asking (accepted for a day)" : "Shared link opened")
+            return openShared(link, for: [client], from: phoneName(link.phone))
+        }
+        switch shares.add(link, from: client, at: Self.uptime) {
+        case .full:
+            Diagnostics.log(.remote, "Shared link refused: too many wait")
+            notice("busy", to: client)
+        case .joined:
+            break
+        case .queued:
+            Diagnostics.log(.remote, "Shared link waits for an answer on the TV")
+            showNextShare()
+        }
+    }
+
+    /// Shows the oldest waiting link's question, when the TV asks nothing else.
+    private func showNextShare() {
+        guard sharePrompt == nil, approvalQuestions.isEmpty, let browser, let request = shares.showNext(at: Self.uptime)
+        else { return }
+        let id = request.id
+        let host = UIHostingController(
+            rootView: SharePromptView(phone: phoneName(request.link.phone), link: request.link) { [weak self] answer in
+                self?.answerShare(id, answer)
+            })
+        host.modalPresentationStyle = .overFullScreen
+        host.modalTransitionStyle = .crossDissolve
+        host.view.backgroundColor = .clear
+        sharePrompt = (id, host)
+        PhoneScreen.top(of: browser).present(host, animated: true)
+        // A test launch can answer for the user: the end-to-end checks have no Siri Remote.
+        if testPairing != nil, !autoShareAnswers.isEmpty {
+            let answer = autoShareAnswers.removeFirst()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.answerShare(id, answer) }
+        }
+    }
+
+    private func answerShare(_ id: Int, _ answer: ShareAnswer) {
+        guard let prompt = sharePrompt, prompt.id == id, let request = shares.take(id) else { return }
+        sharePrompt = nil
+        Diagnostics.log(.remote, "Shared link answered: \(answer.rawValue)")
+        let link = request.link
+        let then = { [weak self] in
+            guard let self else { return }
+            switch answer {
+            case .once:
+                openShared(link, for: request.clients, from: nil)
+            case .day:
+                if phoneList.trustShares(link.phone, from: Date()) { saveList() }
+                openShared(link, for: request.clients, from: nil)
+            case .reject:
+                for client in request.clients { notice(ShareNotice.rejected, to: client) }
+            case .remove:
+                // Its sessions close with 4401, and its other waiting links go with it.
+                removePhone(link.phone)
+            }
+            // The next question comes with the state tick (`checkShares`), once what this answer
+            // opened or closed has settled.
+        }
+        if prompt.controller.presentingViewController != nil {
+            prompt.controller.dismiss(animated: true, completion: then)
+        } else {
+            then()
+        }
+    }
+
+    /// Ends the questions whose time is up: the phones hear `share-timeout`.
+    private func checkShares() {
+        for request in shares.expired(at: Self.uptime) {
+            Diagnostics.log(.remote, "Shared link timed out")
+            for client in request.clients { notice(ShareNotice.timeout, to: client) }
+            if sharePrompt?.id == request.id {
+                sharePrompt?.controller.dismiss(animated: true)
+                sharePrompt = nil
+            }
+        }
+        showNextShare()
+    }
+
+    /// Drops the waiting links of `phone` (removed), or every one, with no answer: their sessions
+    /// close.
+    private func dropShares(from phone: String?) {
+        for request in shares.removeAll(from: phone) where sharePrompt?.id == request.id {
+            sharePrompt?.controller.dismiss(animated: true)
+            sharePrompt = nil
+        }
+    }
+
+    /// Opens a shared link: in a new tab of the same kind as the tab on screen (a private tab gets a
+    /// private one), or in the tab on screen. `name` shows a toast, for a link that opened without
+    /// a question.
+    private func openShared(_ link: SharedLink, for clients: [Int], from name: String?) {
+        guard let browser else { return }
+        let open: (BrowserViewController) -> Void = { [weak self] browser in
+            let current = browser.currentTab
+            if link.newTab || current == nil {
+                _ = browser.tabManager.newTab(
+                    url: link.url, select: true, after: current, isPrivate: current?.isPrivate ?? false)
+            } else {
+                current?.load(link.url)
+            }
+            for client in clients { self?.notice(ShareNotice.opened, to: client) }
+            if let name {
+                browser.toast.show(
+                    String(localized: "Opened a link from \(name)", comment: "A phone shared a link that the TV opened")
+                )
+            }
+            self?.schedulePublish()
+        }
+        // The native player stays, as for the Type screen's Open: the phone would otherwise close a
+        // video the user is watching.
+        guard let presented = browser.presentedViewController else { return open(browser) }
+        if presented === browser.nativePlayer?.controller {
+            Diagnostics.log(.remote, "Shared link refused: the player is open")
+            for client in clients { notice("busy", to: client) }
+            return
+        }
+        browser.dismiss(animated: true) { [weak browser] in if let browser { open(browser) } }
+    }
+
+    private func phoneName(_ id: String) -> String {
+        phoneList.phones.first { $0.id == id }?.displayName
+            ?? String(localized: "Phone", comment: "A paired phone that sent no name")
+    }
+
+    /// `-WBPhoneRemoteAutoShare once,day,reject,remove` in a test launch: the answers to give, in
+    /// order, five seconds after each question.
+    @ObservationIgnored private lazy var autoShareAnswers: [ShareAnswer] =
+        (Self.argument("-WBPhoneRemoteAutoShare") ?? "").split(separator: ",").compactMap {
+            ShareAnswer(rawValue: String($0))
+        }
+
     // MARK: Commands
 
     private func perform(_ command: RemoteCommand, from client: Int) {
         guard let browser else { return }
-        // While the TV asks "Allow a new phone?", a phone changes nothing on screen: only the Siri
-        // Remote answers. Reading the screen (agent access) still works.
-        if !approvalQuestions.isEmpty {
+        // A shared link waits for its turn while the TV asks a question.
+        if case .share(let link) = command { return share(link, from: client) }
+        // While the TV asks "Allow a new phone?" or "Open a link from…?", a phone changes nothing on
+        // screen: only the Siri Remote answers. Reading the screen (agent access) still works.
+        if isAsking {
             switch command {
             case .keepAlive, .agent(.ui):
                 break
@@ -546,6 +724,8 @@ final class PhoneRemote {
             guard canTakePointer(browser), browser.mode != .drag else { return }
             if browser.mode == .scroll { browser.setMode(.cursor, announce: false) }
             browser.performClick(detail: command == .click ? 1 : 2)
+        case .share:
+            break
         case .open(let text, let newTab):
             whenFree(browser, client) { browser in
                 if newTab {
@@ -727,7 +907,7 @@ final class PhoneRemote {
                 self.server?.send(message, to: client)
             }
         }
-        if !approvalQuestions.isEmpty, request != .ui(all: true), request != .ui(all: false) {
+        if isAsking, request != .ui(all: true), request != .ui(all: false) {
             return reply(nil, "the TV asks a question that only the Siri Remote answers", false)
         }
         switch request {
@@ -766,7 +946,7 @@ final class PhoneRemote {
     }
 
     /// Codes that report something done rather than refused.
-    private static let doneNotices: Set<String> = ["cleared", "reset", "home-set"]
+    private static let doneNotices: Set<String> = ["cleared", "reset", "home-set", ShareNotice.opened]
 
     private func notice(_ code: String, to client: Int) {
         server?.send(["t": "notice", "code": code, "warn": !Self.doneNotices.contains(code)], to: client)
@@ -841,6 +1021,7 @@ final class PhoneRemote {
 
     private func tick() {
         checkCodeSchedule()
+        checkShares()
         guard phones > 0, let browser else { return }
         readPageMedia(browser)
         screen.checkTop()
@@ -851,7 +1032,7 @@ final class PhoneRemote {
         guard phones > 0, let server, let browser else { return }
         let manager = browser.tabManager
         let entry = browser.presentedViewController as? PageEntryViewController
-        let state = RemoteState.make(
+        var state = RemoteState.make(
             tabs: manager.tabs.map {
                 RemoteState.TabInput(id: $0.id, title: $0.displayTitle, url: $0.url, isPrivate: $0.isPrivate)
             },
@@ -860,6 +1041,7 @@ final class PhoneRemote {
             prompt: entry?.remoteDescription, media: currentMedia(browser), site: PhonePage.state(browser),
             screen: screen.current, profile: Self.activeProfile, profiles: Self.switchableProfiles,
             pin: Self.pinPad, locked: ProfileLockState.isLocked)
+        state.network = network.rawValue
         let now = ProcessInfo.processInfo.systemUptime
         var withoutMedia = state
         withoutMedia.media = sent?.media

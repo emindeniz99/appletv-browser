@@ -109,11 +109,19 @@ svg.lucide { width: 1.25em; height: 1.25em; flex: none; display: block; }
 
 /* The column: the full visible height, the safe areas inside it (BUGS.md: the "Not protected"
    banner sat under the status bar before the page laid itself out inside them). */
-.app { position: relative; z-index: 1; height: 100vh; height: 100dvh; max-width: 480px; margin: 0 auto;
+.app { position: fixed; z-index: 1; left: 0; right: 0; top: 0; height: 100vh; height: 100dvh;
+  max-width: 480px; margin: 0 auto;
   display: flex; flex-direction: column; gap: 10px;
   padding: calc(8px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
     max(12px, env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); }
 .top { display: flex; flex-direction: column; gap: 8px; flex: none; }
+/* While the keyboard is up (viewport.ts) the column is the space above it: the keyboard covers the
+   home indicator, and the banner and the mode bar step aside for the field and its buttons. They
+   come back when the keyboard goes. */
+/* Only while the keyboard is up: without it the visual viewport reaches under Safari's floating
+   bottom bar, where 100dvh stops above it. */
+.keyboard .app { top: var(--vv-top, 0px); height: var(--vv-height, 100dvh); padding-bottom: 8px; }
+.keyboard .banner-row, .keyboard .tabbar { display: none; }
 .modes { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
 .mode { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; outline: none; }
 
@@ -148,6 +156,8 @@ svg.lucide { width: 1.25em; height: 1.25em; flex: none; display: block; }
 .btn.round { width: 64px; height: 64px; padding: 0; border-radius: 50%; }
 .btns { display: flex; gap: 8px; }
 .btns > .btn { flex: 1 1 0; min-width: 0; }
+/* Fit to Width beside the three zoom keys: twice their width, so its label fits (in Turkish too). */
+.btns > .btn.fitbtn { flex: 2 1 0; padding: 8px 10px; gap: 6px; line-height: 1.15; }
 .link { color: var(--accent); }
 
 /* A hold: the ring fills while held. */
@@ -172,8 +182,10 @@ svg.lucide { width: 1.25em; height: 1.25em; flex: none; display: block; }
 .banner > svg:first-child { color: var(--warn); }
 .banner.ok { background: color-mix(in srgb, var(--ok) 14%, transparent); border-color: color-mix(in srgb, var(--ok) 35%, transparent); cursor: default; }
 .banner.ok > svg:first-child { color: var(--ok); }
-.homechip { margin: -6px 0; }
-.homechip .btn { min-height: 40px; }
+/* The banner and its close button: closing it is remembered on this phone (App.tsx). */
+.banner-row { display: flex; align-items: center; gap: 4px; }
+.banner-row .banner { flex: 1; min-width: 0; }
+.banner-close { flex: none; }
 .name-card .react-aria-TextField { display: flex; flex-direction: column; gap: 8px; }
 .field { width: 100%; min-height: 48px; padding: 12px 14px; border-radius: 14px; border: 0.5px solid var(--edge);
   background: var(--field); font-size: max(16px, 1rem); outline: none; }
@@ -336,7 +348,10 @@ input[type=range] { width: 100%; accent-color: var(--accent); min-height: 32px; 
 .app-icon { width: 64px; height: 64px; border-radius: 16px; display: grid; place-items: center; color: #fff;
   background: linear-gradient(160deg, #2a7bff, #7a4dff); }
 .app-icon svg.lucide { width: 1.8em; height: 1.8em; }
-.toast-slot { position: fixed; z-index: 50; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 96px); display: flex; justify-content: center; pointer-events: none; }
+/* Inside the column (which follows the visible area), just above the mode bar, or above the
+   keyboard while it is up. */
+.toast-slot { position: absolute; z-index: 50; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 96px); display: flex; justify-content: center; pointer-events: none; }
+.keyboard .toast-slot { bottom: 12px; }
 .toast { max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 999px; font-size: 0.875rem; font-weight: 600; animation: toast 2.2s ease forwards; }
 .toast.warn { color: var(--warn); }
 @keyframes toast { 0% { opacity: 0; transform: translateY(8px); } 8%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }

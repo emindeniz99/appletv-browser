@@ -740,7 +740,12 @@ public final class RemoteServer: @unchecked Sendable {
                 return name.isEmpty ? () : onEvent(.phoneNamed(id: id, name: name))
             }
             let agentAccess = agentPhone == id
-            guard let command = RemoteCommand(object, agentAccess: agentAccess) else {
+            guard let command = RemoteCommand(object, agentAccess: agentAccess, phone: id) else {
+                // A shared link the TV would not open: the phone hears so, the app nothing.
+                if kind == "open", object["share"] as? Bool == true {
+                    onEvent(.refused("shared link that is not an address"))
+                    return reply(["t": "notice", "code": ShareNotice.invalid, "warn": true], to: link)
+                }
                 let isAgent = kind.map(AgentRequest.kinds.contains) ?? false
                 return onEvent(
                     .refused(isAgent && !agentAccess ? "agent command without agent access" : "unknown command"))

@@ -182,6 +182,26 @@ async function codeOnScreen(): Promise<string | null> {
   return found;
 }
 
+/** Switches This Network on the TV to Shared and back to Home, as the owner would on the Phone
+ *  Remote screen (agent access presses the rows by label). Each choice is held long enough for a
+ *  state to carry it (the TV publishes twice a second). */
+async function sharedThenHome() {
+  watcher.close();
+  await watcher.open();
+  const press = async (message: Record<string, unknown>) => {
+    const answered = watcher.next((m) => m.t === 'ui', 8000);
+    watcher.send(message);
+    await answered;
+  };
+  await press({ t: 'key', key: 'playpause' });
+  await press({ t: 'press', id: 'menu.phoneRemote' });
+  await press({ t: 'press', label: 'Shared or public network' });
+  await sleep(1500);
+  await press({ t: 'press', label: 'Home (private network)' });
+  await sleep(1500);
+  await press({ t: 'press', id: 'phoneRemote.done' });
+}
+
 class Page {
   private child: ChildProcessWithoutNullStreams;
   private lines: string[] = [];
@@ -428,16 +448,32 @@ async function checkProfiles(page: Page) {
     await pressMenu(page, 'WebSocket');
     await checkScrollStrip(page);
 
+    // 5a. "Not protected" closes for good on this phone (owner: seeing it once is enough), also
+    //     after a reload, and comes back when the TV goes from Shared back to Home.
+    const shown = await page.until("document.getElementById('unprotectedClose')", 3000);
+    await page.run("document.getElementById('unprotectedClose').click(); return true;");
+    const hidden = await page.until("!document.getElementById('unprotected')", 3000);
+    await page.run('setTimeout(() => location.reload(), 0); return true;');
+    await sleep(1000);
+    await page.until(`${isOpen} && document.getElementById('status')`);
+    await sleep(1500);
+    const stillHidden = await page.run("return !document.getElementById('unprotected');");
+    check('closing "Not protected" hides it, and it stays hidden on this phone after a reload',
+      shown !== null && hidden !== null && stillHidden === true, `shown ${shown}, hidden ${hidden}, after reload ${!stillHidden ? 'shown' : 'hidden'}`);
+    await sharedThenHome();
+    const back = await page.until("document.getElementById('unprotected')", 8000);
+    check('it shows again once the TV went from Shared back to Home', back !== null);
+
     // 5b. Add to Home Screen: the page holds a transfer address (this page's address with a one-time
     //     transfer secret from the TV) for its button to share or open in a new tab; its own address
     //     never changes. In a tab that address only says what to do; the Home Screen copy (its own
     //     storage, here a new WKWebView that reports itself standalone) pairs with it.
-    // The panel's Add to Home Screen chip opens a sheet whose link carries the address. The chip
-    // waits while the panel asks for this phone's name, so that is answered Not now first.
-    await page.until("document.getElementById('name')", 3000);
-    await page.run("const skip = document.querySelector('#name button[type=button]'); if (skip) skip.click(); return true;");
-    await page.until("document.querySelector('#home button')", 5000);
-    await page.run("document.querySelector('#home button').click(); return true;");
+    // Add to Home Screen lives in This phone (the status pill opens it; the main screen has no chip,
+    // owner 2026-11-08); its sheet's link carries the address.
+    check('the main screen offers no Add to Home Screen chip', (await page.run("return !document.getElementById('home');")) === true);
+    await page.run("document.querySelector('#status .who').click(); return true;");
+    await page.until("document.getElementById('phoneHome')", 5000);
+    await page.run("document.getElementById('phoneHome').click(); return true;");
     const ready = await page.until("document.getElementById('homeLink') && document.getElementById('homeLink').href.includes('x=')", 5000);
     const homeURL = String(await page.run("return (document.getElementById('homeLink') || {}).href || '';"));
     check('Add to Home Screen gets a transfer address ready, and this tab\'s address stays as it was',

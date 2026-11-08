@@ -615,6 +615,16 @@
         }
       }
     },
+    "A link a phone shares with Open on TV waits until you accept it here." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir telefonun Open on TV ile paylaştığı bağlantı, burada kabul edilene kadar bekler."
+          }
+        }
+      }
+    },
     "A list is larger than WebKit’s limit of %@ rules; the rules past it are left out." : {
       "localizations" : {
         "tr" : {
@@ -722,6 +732,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vurgu Rengi"
+          }
+        }
+      }
+    },
+    "Accept Once" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir Kez Kabul Et"
+          }
+        }
+      }
+    },
+    "Accept for a Day" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir Gün Kabul Et"
           }
         }
       }
@@ -985,6 +1015,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sayfanın gövdesi oluşur oluşmaz"
+          }
+        }
+      }
+    },
+    "Ask Again" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yine Sor"
+          }
+        }
+      }
+    },
+    "Ask Before Opening Shared Links" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaşılan Bağlantıları Açmadan Önce Sor"
           }
         }
       }
@@ -3891,6 +3941,16 @@
         }
       }
     },
+    "Open a link from %@?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ cihazından gelen bağlantı açılsın mı?"
+          }
+        }
+      }
+    },
     "Open on Your Phone" : {
       "localizations" : {
         "tr" : {
@@ -3917,6 +3977,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Menüyü açar: adres çubuğu, sekmeler, favoriler ve araçlar"
+          }
+        }
+      }
+    },
+    "Opened a link from %@" : {
+      "comment" : "A phone shared a link that the TV opened",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ cihazından gelen bağlantı açıldı"
           }
         }
       }
@@ -3967,6 +4038,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Favorilerinizden birini açar."
+          }
+        }
+      }
+    },
+    "Opens shared links without asking until %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaşılan bağlantıları %@ saatine kadar sormadan açar"
           }
         }
       }
@@ -4547,6 +4628,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bölgesel"
+          }
+        }
+      }
+    },
+    "Reject" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddet"
+          }
+        }
+      }
+    },
+    "Reject and Remove Phone" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddet ve Telefonu Kaldır"
           }
         }
       }

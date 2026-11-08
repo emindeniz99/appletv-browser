@@ -133,9 +133,12 @@ import Testing
             address: "192.168.100.200")
         #expect(details.os == "iOS 27.2" && details.browser.count == PhoneDetails.maxDetailLength)
         let phones = (0..<RemoteKeys.maxPhones).map { _ in
-            PairedPhone(
+            var phone = PairedPhone(
                 id: id, name: details.name, paired: Date(), transport: .secure, os: details.os,
                 browser: details.browser, homeScreen: true, address: details.address)
+            // Accept for a Day on every one of them (Open on TV).
+            phone.sharesUntil = Int(Date().timeIntervalSince1970) + 86_400
+            return phone
         }
         #expect(PairedPhoneList(phones).phones.count == RemoteKeys.maxPhones, "eight longest records fit 3 KB")
     }

@@ -22,6 +22,8 @@ public enum RemoteCommand: Sendable, Equatable {
     case doubleClick
     /// Opens `text` (an address, or words to search for) in the tab on screen or a new tab.
     case open(text: String, newTab: Bool)
+    /// A link from Open on TV (`open` with `share: true`), checked, with the phone that shared it.
+    case share(SharedLink)
     /// Fills the prompt on the TV with `text`, and submits it when `submit` is true.
     case type(text: String, submit: Bool)
     case selectTab(UUID)
@@ -95,8 +97,9 @@ public enum RemoteCommand: Sendable, Equatable {
     public static let maxText = 2_048
     public static let maxSkip = 600.0
 
-    /// The message's command. Agent commands need `agentAccess`; without it they are unknown.
-    public init?(_ message: [String: Any], agentAccess: Bool = false) {
+    /// The message's command. Agent commands need `agentAccess`; without it they are unknown. A
+    /// share needs `phone`, the paired phone the message came from.
+    public init?(_ message: [String: Any], agentAccess: Bool = false, phone: String? = nil) {
         guard let kind = message["t"] as? String else { return nil }
         if AgentRequest.kinds.contains(kind) {
             guard agentAccess, let request = AgentRequest(message) else { return nil }
@@ -111,6 +114,11 @@ public enum RemoteCommand: Sendable, Equatable {
         case "c": self = .click
         case "d": self = .doubleClick
         case "k": self = .keepAlive
+        case "open" where message["share"] as? Bool == true:
+            guard let phone,
+                let link = SharedLink(message["text"], newTab: message["newTab"] as? Bool ?? true, phone: phone)
+            else { return nil }
+            self = .share(link)
         case "open":
             guard let text = Self.text(message["text"]), !text.isEmpty else { return nil }
             self = .open(text: text, newTab: message["newTab"] as? Bool ?? false)

@@ -125,4 +125,6 @@ export interface State {
   profile?: Profile | null;
   profiles?: Profile[];
   pin?: PinPad | null;
+  /** This Network on the TV: `home` or `shared`. */
+  network?: string;
 }

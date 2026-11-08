@@ -5,7 +5,8 @@
 //  The phones paired with the phone remote, as Settings > Phone Remote lists them (docs/remote.md):
 //  the name (the phone's, or one given on the TV), its system and browser as its user agent says,
 //  whether it is the Home Screen copy of the page, the home-network address it was last seen at,
-//  when it was paired and last seen, and the transport it used last. Each
+//  when it was paired and last seen, the transport it used last, and until when its shared links
+//  open without the TV asking (Accept for a Day, docs/design/open-on-tv.md). Each
 //  phone's credential is in the Keychain, not here; this list lives in UserDefaults within
 //  `DefaultsBudget.pairedPhones`, with one-letter keys and whole seconds. Nothing in it names a
 //  site or the phone's owner.
@@ -38,6 +39,9 @@ public struct PairedPhone: Codable, Sendable, Equatable, Identifiable {
     public var paired: Int
     public var seen: Int
     public var transport: Transport
+    /// Seconds since 1970 until which this phone's shared links open without the TV asking
+    /// (Accept for a Day); nil when it asks.
+    public var sharesUntil: Int?
 
     public init(
         id: String, name: String, paired: Date, seen: Date? = nil, transport: Transport, os: String? = nil,
@@ -56,6 +60,10 @@ public struct PairedPhone: Codable, Sendable, Equatable, Identifiable {
 
     public var pairedDate: Date { Date(timeIntervalSince1970: TimeInterval(paired)) }
     public var seenDate: Date { Date(timeIntervalSince1970: TimeInterval(seen)) }
+    /// Until when its shared links open without asking, if that is still ahead of `date`.
+    public func sharesWithoutAsking(at date: Date) -> Date? {
+        sharesUntil.map { Date(timeIntervalSince1970: TimeInterval($0)) }.flatMap { $0 > date ? $0 : nil }
+    }
 
     private enum CodingKeys: String, CodingKey {
         case id = "i"
@@ -67,6 +75,7 @@ public struct PairedPhone: Codable, Sendable, Equatable, Identifiable {
         case browser = "b"
         case homeScreen = "h"
         case address = "a"
+        case sharesUntil = "u"
     }
 }
 
@@ -106,6 +115,33 @@ public struct PairedPhoneList: Sendable, Equatable {
         guard DefaultsBudget.fits(renamed, in: DefaultsBudget.pairedPhones) else { return false }
         phones = renamed
         return true
+    }
+
+    /// How long Accept for a Day lets a phone's shared links open without asking.
+    public static let shareTrust: TimeInterval = 24 * 60 * 60
+
+    /// Accept for a Day: phone `id`'s shared links open without asking until `shareTrust` after
+    /// `date`. False when the phone is not listed or the list would no longer fit its share.
+    @discardableResult
+    public mutating func trustShares(_ id: String, from date: Date) -> Bool {
+        guard let index = phones.firstIndex(where: { $0.id == id }) else { return false }
+        var trusted = phones
+        trusted[index].sharesUntil = Int(date.addingTimeInterval(Self.shareTrust).timeIntervalSince1970)
+        guard DefaultsBudget.fits(trusted, in: DefaultsBudget.pairedPhones) else { return false }
+        phones = trusted
+        return true
+    }
+
+    /// Ask Again: phone `id`'s shared links ask again; with no id, every phone's.
+    public mutating func askAgain(_ id: String? = nil) {
+        for index in phones.indices where id == nil || phones[index].id == id {
+            phones[index].sharesUntil = nil
+        }
+    }
+
+    /// Whether phone `id`'s shared links open without asking at `date`.
+    public func trustsShares(_ id: String, at date: Date) -> Bool {
+        phones.first { $0.id == id }?.sharesWithoutAsking(at: date) != nil
     }
 
     /// The longest name kept, as the server keeps a phone's own (`RemoteKeys.maxNameLength`).

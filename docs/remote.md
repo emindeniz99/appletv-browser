@@ -70,7 +70,13 @@ QUIC, with the TV's own certificate.
    key kept v1's name, so a v1 pairing is read and tried) and removes
    the fragment from the address bar, so a shared or bookmarked address
    does not carry it. Opened without a fragment, it uses the pairing it
-   used last.
+   used last. Safari's history still keeps the address as it arrived,
+   fragment included (iOS 27.2 simulator, 2026-11-08,
+   [`design/open-on-tv.md`](design/open-on-tv.md)); the code there is
+   used up or replaced within minutes. Safari may delete this storage after
+   seven days of Safari use without a tap on the page, which was never
+   seen here ([`BUGS.md`](BUGS.md), Possible: Safari may drop a phone's
+   pairing).
 4. From a secret both sides derive, with SHA-512 (`nacl.hash` in the
    TV's copy of the loader, `crypto.subtle` in the public one, CryptoKit
    on the TV):
@@ -120,7 +126,9 @@ can be told apart (owner, 2026-11-08). Each row shows:
 Right after pairing, the panel asks once, at its top, "Name
 this phone", prefilled with "iPhone · Safari" and the like; Save sends it
 (`{"t":"name","name"}`, only from a paired phone), Not now keeps the
-prefilled name. On the TV, pressing a row offers Rename and Remove. Rename
+prefilled name. On the TV, pressing a row offers Rename and Remove, and
+Ask Again while the phone's shared links open without asking ([Shared
+links](#shared-links)). Rename
 asks for a name (empty keeps the old one). Names are at most 40
 characters, the system and browser at most 24 each (letters, digits,
 spaces, dots and dashes only, so a record stays small), and the whole list
@@ -272,9 +280,9 @@ works).
 
 ### Add to Home Screen
 
-A paired page that is not running from the Home Screen shows a small "Add
-to Home Screen" chip at the top of the panel (and the same entry in This
-phone); it opens a sheet with the steps. iOS gives a Home Screen copy its
+A paired page that is not running from the Home Screen offers "Add to
+Home Screen" in This phone (the status pill opens it); it opens a sheet
+with the steps. iOS gives a Home Screen copy its
 own storage, apart from Safari's, so the copy must pair on its own, and
 iOS starts it at the address it was added from: with no web app manifest
 (the loader has none, and a test keeps it that way) there is no other
@@ -468,11 +476,25 @@ three directions of the
   state when it is not open, and aA at its right for This Site (a sheet).
   A tap on the pill opens This phone: Home or Shared and what each
   protects against, the status, pointer speed, Rename and Add to Home
-  Screen. Under it, the yellow "Not protected" banner on the TV's own page
-  (a tap opens This phone), "Name this phone" once after pairing, and the
-  Add to Home Screen chip. The active profile's picture (its symbol on its
-  colour, Guest a question mark on grey) sits at the pill's left; a tap
-  opens Profiles.
+  Screen, which lives only there (owner, 2026-11-08: no chip on the main
+  screen, nothing pushes it). Under the pill, the yellow "Not protected"
+  banner on the TV's own page (a tap opens This phone) and "Name this
+  phone" once after pairing.
+- **"Not protected" closes for good** with its ✕ (owner, 2026-11-08:
+  "seeing it once is enough"); This phone keeps saying it. The page
+  remembers it in its storage (`tvremote.notProtectedClosed`, so per phone
+  and per page), and shows the banner again when it matters: when the
+  phone pairs anew (a new pairing, or after the TV forgot it) and when the
+  TV's This Network goes from Shared back to Home (the state's `network`;
+  the page keeps the last value it saw in `tvremote.lastNetwork`).
+- **The keyboard:** iOS Safari keeps the page's size when the keyboard
+  opens and pans the visible area over it, which pushed the status pill
+  under the clock in Type. While the keyboard is up the panel's column
+  follows the visual viewport instead (`viewport.ts`: its height and top),
+  and the banner and the mode bar step aside; without the keyboard it is
+  100dvh, which stops above Safari's floating bottom bar.
+- **The active profile's picture** (its symbol on its colour, Guest a
+  question mark on grey) sits at the pill's left; a tap opens Profiles.
 - **Profiles:** a sheet listing the profiles and Guest, the active one
   checked; a tap sends `profile`. A profile with a PIN then gets the TV's
   pad, and the **PIN sheet** opens by itself while the state carries
@@ -500,7 +522,7 @@ three directions of the
 - **Scroll:** a one-finger scroll surface, Page Up and Page Down (one
   scroll command of 500 points each, the most one carries; the protocol
   has no page step), and Zoom Out, the zoom level, Zoom In and Fit to
-  Width.
+  Width (with its label beside the icon, owner 2026-11-08).
 - **Type:** the TV's prompt when it asks (a password field for a secure
   one; Fill and Fill and Go), an address or search with Open and Open in
   New Tab, and the favorites.
@@ -618,6 +640,7 @@ Phone to TV (`t`), over either transport:
 | `c` | | a click under the pointer (`detail` 1) |
 | `d` | | the second click of a double click (`detail` 2) |
 | `open` | `text`, `newTab` | an address or a search, in the tab on screen or a new one |
+| `open` | `share: true`, `text`, `newTab` (default true) | a link from Open on TV: only an `http` or `https` address; answered with a notice ([Shared links](#shared-links)) |
 | `type` | `text`, `submit` | fills the TV's open text prompt; `submit` presses its Go button |
 | `tab` | `op`: `select`, `close` with `id`; `new` | tab list actions, normal tabs only |
 | `fav` | `id` | opens a favorite in the tab on screen |
@@ -638,14 +661,17 @@ The iPhone's own Apple TV keyboard does not go through this server; it is
 tvOS's remote text session (see `testing.md`, Typing from the iPhone
 keyboard).
 
-TV to phone: `state` (the page on screen, the normal tabs, favorites, an
+TV to phone: `state` (This Network's choice as `network`, `home` or
+`shared`; the page on screen, the normal tabs, favorites, an
 open prompt, Now Playing, `site` for This Site, `screen` for the screen
 list, `profile`, `profiles` and `pin` for [Profiles](#profiles)), and
 `notice` with a code when a command could not run (`no-prompt`,
 `tab-gone`, `favorite-gone`, `no-media`, `busy`, `no-page`, `no-site`,
 `dimmed`, `screen-changed`, `disabled`, `not-pressed`, `nothing-focused`,
-`clear-unsupported`, `locked`, `profile-gone`) or, with `warn: false`, when it finished (`cleared`,
-`reset`, `home-set`).
+`clear-unsupported`, `locked`, `profile-gone`, and for a shared link
+`share-rejected`, `share-timeout`, `share-invalid`) or, with `warn: false`,
+when it finished (`cleared`, `reset`, `home-set`, and `opened` for a shared
+link).
 With agent access, `ui` answers `ui`, `press` and `key`: `text`, and
 `result` or `error`.
 
@@ -714,6 +740,43 @@ a listed control (the picker's cards) and Select; anything else answers
 `locked` (pointer strokes are dropped without a notice). Back and Home
 would close the picker and leave the pages open without the PIN, so they
 are refused too.
+
+## Shared links
+
+Open on TV ([`design/open-on-tv.md`](design/open-on-tv.md)): an iOS
+Shortcut hands the remote's page a link, and the page sends it as `open`
+with `share: true`. The TV's part is built; the loader's and the panel's
+are not yet.
+
+- The TV opens only an `http` or `https` address with a host, at most
+  2,048 characters, with no spaces (`SharedLink`); anything else gets
+  `share-invalid` from the server and never reaches the app.
+- `newTab` (the default) opens a new tab after the tab on screen, of the
+  same kind: over a private tab, a private one. Otherwise the tab on
+  screen. The native player answers `busy`, as for the Type screen's Open.
+- Every shared link gets one notice: `opened`, `share-rejected`,
+  `share-timeout`, `share-invalid` or `busy`.
+- A link that opens without a question shows the toast "Opened a link from
+  <phone name>".
+- **Ask Before Opening Shared Links** (Settings > Phone Remote, off by
+  default): each link waits for "Open a link from <phone>?" on the TV
+  (`SharePromptView`), with the site from the TV's own reading of the
+  address. Accept Once (focus at the start), Accept for a Day (that
+  phone's links open without asking for 24 hours, `PairedPhone.sharesUntil`),
+  Reject, and Reject and Remove Phone, which removes it as Settings' Remove
+  does. Menu rejects; no answer in 30 s is `share-timeout`. Only the Siri
+  Remote answers (`tvOnly.` identifiers); while it is open, phone commands
+  other than the keepalive and shared links get `busy`.
+- One question at a time; up to three more links wait, TV-wide
+  (`ShareQueue`), and another gets `busy`. A link that waits 60 s in line
+  gets `share-timeout`. The same link from the same phone joins the one
+  waiting. Links wait behind "Allow a new phone?". A link that would open
+  without a question gets `busy` while the TV asks one: opening it would
+  close the question.
+- Turning the setting off ends every phone's day; Ask Again ends one.
+  Removing a phone drops its waiting links.
+- The diagnostics log says what happened to each link, never the link,
+  the site, the phone's name or its address.
 
 ## This Site on the phone
 
@@ -810,8 +873,9 @@ controls (the menu's TABS) leads that row. A tap sends `ctl` with the list's
 `screen-changed` and presses nothing. The press is `accessibilityActivate()`
 on the element, as for agent access; focus does not move.
 
-A control that deletes something or turns the remote off carries `x:
-true`. SwiftUI's `role: .destructive` reaches no accessibility property,
+A control that deletes or forgets something carries `x: true`, and the
+phone shows it in red; one that only stops something, such as Turn Off,
+does not (owner, 2026-11-08). SwiftUI's `role: .destructive` reaches no accessibility property,
 so the app marks these itself: their accessibility identifier ends with
 `.destructive` (`AgentSnapshot.destructiveSuffix`), next to the `tvOnly.`
 prefix. A page cannot set an identifier. Give every new button that

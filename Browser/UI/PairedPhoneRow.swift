@@ -4,8 +4,9 @@
 //
 //  One paired phone in Settings > Phone Remote (docs/remote.md): its name, its system and browser,
 //  whether it is the Home Screen copy, the home-network address it was last seen at, whether it is
-//  connected now or when it was last seen, the transport it used last, and when it was paired.
-//  Pressing the row offers Rename and Remove.
+//  connected now or when it was last seen, the transport it used last, when it was paired, and
+//  until when its shared links open without asking (Accept for a Day). Pressing the row offers
+//  Rename and Remove, and Ask Again during such a day.
 //
 
 import BrowserCore
@@ -27,6 +28,13 @@ struct PairedPhoneRow: View {
                 Text(detail)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if let until = phone.sharesWithoutAsking(at: Date()) {
+                    Text(
+                        "Opens shared links without asking until \(until.formatted(date: .omitted, time: .shortened))"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
             }
             Spacer()
             if isConnected {

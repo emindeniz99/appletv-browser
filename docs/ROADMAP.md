@@ -851,8 +851,14 @@ the TV was off for every step.
   - Open: a Tab History list on the phone (needs the tab's back and
     forward entries in `state`), Reload and live typing (no commands for
     them), the phone's Menu closing This Site or Settings as the remote's
-    does, a "Forget this TV" on the phone, and the iOS keyboard pushing the
-    page up in Type.
+    does, and a "Forget this TV" on the phone.
+  - Polish after the owner's review (2026-11-08, branch
+    `fix/remote-polish`): the panel stays in place while the iOS keyboard
+    is up in Type; Fit to Width has a label; Add to Home Screen lives only
+    in This phone; "Not protected" closes for good and comes back on a new
+    pairing or a switch from Shared to Home (the state's `network`); Turn
+    Off is no longer shown as destructive. Checked in the simulators; the
+    keyboard not in the Home Screen copy.
 
 ## Known limits
 
@@ -1093,6 +1099,15 @@ Apple TV and pushed before the next starts. Open bugs in
     Design and the owner's answers (input settings and block-list choices
     per profile too): [`design/profiles.md`](design/profiles.md). Being
     built, all steps (branch `feat/profiles`).
+10. **Edge scrolling from the phone's touchpad** (owner, 2026-11-08: "like
+    the remote"). With the Siri Remote, a finger resting while the pointer
+    is at a screen edge keeps the page scrolling (Move Pointer,
+    [`remote-controls.md`](remote-controls.md), "Touch rest"); pointer
+    moves from the phone's touchpad do not. Apply the same rule on the TV
+    to phone moves: pushing past the top or bottom edge (and the sides)
+    scrolls, faster the further it is pushed. No change to the phone's
+    screen. A per-profile input setting "Scroll at Screen Edges", on by
+    default. After the profiles branch lands (it reworks input settings).
 
 Need an explicit App ID (the app signs with a wildcard profile): Top Shelf
 and iCloud sync (Later, below), and saved passwords from iCloud Keychain on
@@ -1150,12 +1165,14 @@ Moved here by the owner on 2026-11-08, after the phone remote in React:
   the next test is a bare tvOS app with only an `AVPlayerViewController`
   on the same TV, to learn whether any app of ours gets a card.
 - **"Open on TV" Shortcut.** A shared Shortcut that sends the page open on
-  the iPhone to the TV's browser: it takes the shared address and opens the
-  phone remote's page with the address in the fragment (never sent to a
-  server), and the paired page sends it to the TV over the secure channel
-  ([`remote.md`](remote.md)). Open questions: whether a tab the Shortcut
-  opens shares the paired page's storage (Safari tab or Home Screen copy),
-  and reaching a TV whose address changed (`.local`, the loader).
+  the iPhone to the TV's browser: it opens the phone remote's page with the
+  link and a key in the fragment, and the paired page sends it to the TV
+  over its session. Design and the owner's decisions:
+  [`design/open-on-tv.md`](design/open-on-tv.md). The TV's part (`open`
+  with `share`, its notices, Ask Before Opening Shared Links) is built on
+  `feat/open-on-tv`; the loader and the panel wait for the profiles
+  branch, then the owner builds the Shortcut and checks it on the
+  iPhone.
 - **Userscripts on the TV.** Run the 30 popular userscripts of the
   compatibility list ([`userscript-compat.md`](userscript-compat.md)) on
   the Apple TV, not only in the simulator.

@@ -187,6 +187,9 @@ public struct RemoteState: Codable, Sendable, Equatable {
     public var profiles: [Profile]
     /// The PIN pad, while the TV shows one.
     public var pin: PinPad?
+    /// This Network's choice on the TV, `home` or `shared` (`PhoneRemoteNetwork`): the panel shows
+    /// its dismissed "Not protected" banner again when the TV goes back to Home from Shared.
+    public var network: String? = nil
 
     /// A tab as the browser knows it.
     public struct TabInput: Sendable {
