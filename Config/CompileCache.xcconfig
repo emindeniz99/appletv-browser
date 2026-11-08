@@ -1,0 +1,22 @@
+// Xcode's compilation cache, shared by every checkout of this repository (docs/testing.md,
+// Compile cache). Not part of the project: scripts/xcodebuild.sh passes it with -xcconfig, which
+// reaches the package targets too, and sets COMPILATION_CACHE_CAS_PATH to the shared folder.
+// Builds from the Xcode app do not use it.
+
+COMPILATION_CACHE_ENABLE_CACHING = YES
+
+// Cache keys name paths relative to the checkout, DerivedData and Xcode, so a build in another
+// worktree or with another DerivedData finds the same entries. The project prefix maps cover a
+// target's own folder; package targets also run with the project file as their working
+// directory, which only WORKSPACE_DIR maps (without it every package target missed).
+SWIFT_ENABLE_PREFIX_MAPPING = YES
+SWIFT_ENABLE_PROJECT_PREFIX_MAPPING = YES
+SWIFT_OTHER_PREFIX_MAPPINGS = $(WORKSPACE_DIR)=/^workspace
+CLANG_ENABLE_PREFIX_MAPPING = YES
+CLANG_ENABLE_PROJECT_PREFIX_MAPPING = YES
+CLANG_OTHER_PREFIX_MAPPINGS = $(WORKSPACE_DIR)=/^workspace
+
+// Past this size the cache starts a new generation, which keeps the previous one as its upstream;
+// scripts/xcodebuild.sh deletes the older ones after each build, so the folder stays under about
+// twice this. One Release device build and one Debug simulator build of main take about 830 MB.
+COMPILATION_CACHE_LIMIT_SIZE = 3G
