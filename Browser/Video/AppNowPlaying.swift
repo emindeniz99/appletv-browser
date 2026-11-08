@@ -19,6 +19,7 @@
 //  (docs/crash-audit.md).
 //
 
+import AVFoundation
 import BrowserCore
 import MediaPlayer
 import UIKit
@@ -26,6 +27,26 @@ import UIKit
 final class AppNowPlaying {
     /// The trial switch: `-WBAppNowPlaying YES`.
     static var isEnabled: Bool { UserDefaults.standard.bool(forKey: "WBAppNowPlaying") }
+    /// Third variant (`-WBNowPlayingSession YES`, with the first): publish through an
+    /// `MPNowPlayingSession`, tvOS's own Now Playing API, around a silent `AVPlayer` with no item,
+    /// made the active session, and call `beginReceivingRemoteControlEvents`. Music on the TV shows
+    /// a tile in Control Center; this tries what a tvOS media app has that the first two lack.
+    static var usesSession: Bool { UserDefaults.standard.bool(forKey: "WBNowPlayingSession") }
+
+    /// The session of the third variant, made once.
+    private lazy var session: MPNowPlayingSession = {
+        let session = MPNowPlayingSession(players: [AVPlayer()])
+        session.automaticallyPublishesNowPlayingInfo = false
+        return session
+    }()
+
+    private var infoCenter: MPNowPlayingInfoCenter {
+        Self.usesSession ? session.nowPlayingInfoCenter : .default()
+    }
+
+    private var commandCenter: MPRemoteCommandCenter {
+        Self.usesSession ? session.remoteCommandCenter : .shared()
+    }
 
     private weak var tab: BrowserTab?
     private var commandTargets: [(MPRemoteCommand, Any)] = []
@@ -42,7 +63,11 @@ final class AppNowPlaying {
             return
         }
         addCommandsIfNeeded()
-        let center = MPNowPlayingInfoCenter.default()
+        if Self.usesSession, publishedKey == nil {
+            UIApplication.shared.beginReceivingRemoteControlEvents()
+            session.becomeActiveIfPossible(completion: Self.activationLog())
+        }
+        let center = infoCenter
         center.nowPlayingInfo = Self.info(for: item, in: tab, playing: playsAudio)
         center.playbackState = playsAudio ? .playing : .paused
         let key = "\(item.report.frame):\(item.report.id):\(playsAudio)"
@@ -54,9 +79,10 @@ final class AppNowPlaying {
 
     private func clear() {
         guard publishedKey != nil || !commandTargets.isEmpty else { return }
-        let center = MPNowPlayingInfoCenter.default()
+        let center = infoCenter
         center.nowPlayingInfo = nil
         center.playbackState = .stopped
+        if Self.usesSession { UIApplication.shared.endReceivingRemoteControlEvents() }
         for (command, target) in commandTargets { command.removeTarget(target) }
         commandTargets = []
         publishedKey = nil
@@ -85,11 +111,17 @@ final class AppNowPlaying {
         return info
     }
 
+    /// MediaPlayer calls it on a queue of its own: made outside the main actor
+    /// (docs/crash-audit.md). `Diagnostics` is nonisolated.
+    nonisolated private static func activationLog() -> @Sendable (Bool) -> Void {
+        { active in Diagnostics.log(.video, "App Now Playing: session \(active ? "active" : "not active")") }
+    }
+
     // MARK: Remote commands
 
     private func addCommandsIfNeeded() {
         guard commandTargets.isEmpty else { return }
-        commandTargets = Self.addTargets(to: MPRemoteCommandCenter.shared()) { [weak self] command in
+        commandTargets = Self.addTargets(to: commandCenter) { [weak self] command in
             guard let tab = self?.tab, let item = tab.media.nowPlaying else { return }
             tab.send(command, to: item)
         }

@@ -90,10 +90,26 @@ player beside WebKit's real one. Not built, for two reasons: AVKit's own
 player, which publishes through it, showed no tile in the TV's Control
 Center either on 2026-11-07 (engine.md, Page media), and a silent player
 whose state must be kept in step with a page it does not play is a
-second source of truth for every command. Before more code, check on the
-TV whether any app (TV, Music) shows a Now Playing tile in Control Center
-on tvOS 27.2 at all; if none does, the tile is gone from that release and
-this is not the app's to fix.
+second source of truth for every command.
+
+Then on the TV (coordinator, 2026-11-08): Apple's Music app playing,
+Control Center showed a Now Playing card (artwork, title, artist,
+progress, the three buttons) and a waveform in its top bar. So the tile
+exists in tvOS 27.2 and ours is missing for a reason on the app's side;
+the 2026-11-07 note about AVKit's player deserves a second look (that
+player may not have been the active one, or was paused).
+
+A third variant, built and off by default: `-WBNowPlayingSession YES`,
+together with `-WBAppNowPlaying YES`, publishes through an
+`MPNowPlayingSession` (tvOS's own Now Playing API) around a silent
+`AVPlayer` with no item, with `automaticallyPublishesNowPlayingInfo` off,
+the info and commands on the session's own centers, the session made
+active (`becomeActiveIfPossible`, its completion made outside the main
+actor) and `beginReceivingRemoteControlEvents`. In the simulator the log
+read `App Now Playing: session active` and `mediaremoted` made the app's
+player the active one, `playbackState = Playing`. Suggested TV order: all
+three switches (`-WBAppNowPlaying YES -WBExclusiveAudio YES
+-WBNowPlayingSession YES`), then without the exclusive session.
 
 ### The film site's source A stays at 00:00 in the page on the TV (2026-11-08)
 
