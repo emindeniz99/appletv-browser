@@ -1931,9 +1931,12 @@ document. `PageMediaCenter` turns that into:
   background) does not count. Pausing, the end, another tab or the
   background lets the TV sleep again.
 - Now Playing is WebKit's (decided 2026-11-07, see below).
-- The audio session is `.playback` and active while something audible
-  plays, and is let go when nothing does, so audio can go on in the
-  background (`UIBackgroundModes` has `audio`).
+- The audio session is `.playback`, mixable, and active while something
+  audible plays, and is let go when nothing does, so audio can go on in the
+  background (`UIBackgroundModes` has `audio`). Mixable because the sound
+  is WebKit's: its GPU process plays it under an audio session of its own,
+  which WebKit activates as the element starts, and the app's activation
+  right after it must not compete with it (BUGS.md, source A at 00:00).
 
 Every update checks the script's reports against WebKit's own state
 (`requestMediaPlaybackStateWithCompletionHandler:`, an optional bridge
@@ -1945,6 +1948,10 @@ without `unload`) cannot keep the TV awake or the audio session active
 film site's source B it answered "paused" for 12 s while the video played
 (simulator, 2026-11-08), and the TV could have slept through the film. A
 real pause reaches the reports as a `pause` event.
+
+The log line for a change names the report that caused it: `Page media
+stopped after pause (WebKit: playing)`, with `, muted` when the element is
+muted. Interruptions of the app's audio session are logged too.
 
 **Suspended, not paused.** A tab that goes to the background, and the page
 under the menu, a panel or the search screen, have their media suspended

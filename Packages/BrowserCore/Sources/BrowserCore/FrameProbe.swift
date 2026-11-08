@@ -107,8 +107,9 @@ public enum FrameProbe {
     /// - `dom`: at DOMContentLoaded, load, and 3 s and 10 s after load, the number of videos,
     ///   audios and frames, and the player libraries recognised by their markup.
     /// - `iframe`: a frame added or pointed elsewhere, as the origin it loads.
-    /// - `video` / `audio`: a media element's event (loadstart, error, playing …) with its
-    ///   source's origin and extension, `readyState`, `networkState` and error code.
+    /// - `video` / `audio`: a media element's event (loadstart, play, pause, error …) with its
+    ///   source's origin and extension, `readyState`, `networkState`, the time, whether it is
+    ///   muted and the error code.
     /// - `request`: a media request (playlist, segment, file, subtitles, key) from resource
     ///   timing, as initiator, origin and extension, once per origin and extension; `script`:
     ///   each script's origin and file name; `api`: each fetch or XHR origin, once.
@@ -203,8 +204,8 @@ public enum FrameProbe {
             }).observe(document, {subtree: true, childList: true, attributes: true, attributeFilter: ['src']});
           } catch (err) {}
 
-          ['loadstart', 'loadedmetadata', 'canplay', 'play', 'playing', 'waiting', 'stalled', 'suspend', 'abort',
-            'emptied', 'error'].forEach(function(type) {
+          ['loadstart', 'loadedmetadata', 'canplay', 'play', 'playing', 'pause', 'ended', 'volumechange', 'waiting',
+            'stalled', 'suspend', 'abort', 'emptied', 'error'].forEach(function(type) {
             document.addEventListener(type, function(e) {
               var m = e.target;
               if (!m || (m.tagName !== 'VIDEO' && m.tagName !== 'AUDIO')) { return; }
@@ -212,8 +213,9 @@ public enum FrameProbe {
               var error = m.error ? m.error.code + (m.error.message ? ' ' + m.error.message : '') : '-';
               post(m.tagName.toLowerCase(), 'ev=' + type + ' src=' + origin(m.getAttribute('src') ? m.src : '') +
                 ' current=' + origin(m.currentSrc) + ' ext=' + ext(src) + ' ready=' + m.readyState +
-                ' network=' + m.networkState + ' error=' + error + ' sources=' + m.getElementsByTagName('source').length +
-                ' ' + label(m));
+                ' network=' + m.networkState + ' time=' + (m.currentTime || 0).toFixed(1) +
+                ' muted=' + (m.muted || m.volume === 0 ? 'yes' : 'no') + ' error=' + error +
+                ' sources=' + m.getElementsByTagName('source').length + ' ' + label(m));
             }, true);
           });
 

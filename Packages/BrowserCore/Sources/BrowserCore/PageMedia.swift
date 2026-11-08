@@ -90,12 +90,15 @@ public struct PageMediaSession: Equatable, Sendable {
     }
 
     fileprivate var items: [String: Item] = [:]
+    /// The report taken in last, so the diagnostics log can say which event changed the state.
+    public private(set) var latest: PageMediaReport?
 
     public init() {}
 
     /// Takes in a report. "ended" and "emptied" end the element's turn; "unload" forgets the
     /// frame's document.
     public mutating func record(_ report: PageMediaReport, at now: Date) {
+        latest = report
         if report.event == "unload" {
             items = items.filter { $0.value.report.frame != report.frame }
             return
@@ -113,6 +116,7 @@ public struct PageMediaSession: Equatable, Sendable {
     /// A new document in the main frame: everything the old one played is gone.
     public mutating func clear() {
         items = [:]
+        latest = nil
     }
 
     /// Something plays that someone is watching or listening to.

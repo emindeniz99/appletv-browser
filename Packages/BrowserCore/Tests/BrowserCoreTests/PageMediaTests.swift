@@ -61,6 +61,19 @@ import Testing
         #expect(!session.confirmed(by: .paused, at: start + 6).keepsScreenAwake)
     }
 
+    @Test("The last report is kept for the log, and goes with the document")
+    func latestReport() {
+        // On the TV, source A logged "Page media stopped (WebKit: playing)" with no way to tell
+        // which event stopped it; the log line now names it.
+        var session = PageMediaSession()
+        #expect(session.latest == nil)
+        session.record(report("1", "playing", playing: true), at: start)
+        session.record(report("1", "pause", playing: false), at: start + 1)
+        #expect(session.latest?.event == "pause")
+        session.clear()
+        #expect(session.latest == nil)
+    }
+
     @Test("A muted loop neither keeps the screen awake nor shows in Now Playing")
     func mutedLoop() {
         var session = PageMediaSession()

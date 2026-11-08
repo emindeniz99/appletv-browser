@@ -364,8 +364,9 @@ per frame and 400 per page:
   shows (JW Player, video.js, Plyr …), at DOMContentLoaded, load, and 3 s
   and 10 s later;
 - `iframe`: a frame added or pointed elsewhere, with the origin it loads;
-- `video` / `audio`: each media event (loadstart, error, playing …) with the
-  source's origin and extension, `readyState`, `networkState` and the error;
+- `video` / `audio`: each media event (loadstart, play, pause, volumechange,
+  error …) with the source's origin and extension, `readyState`,
+  `networkState`, the time, whether it is muted, and the error;
 - `request`, `script`, `api`: media requests (playlists, segments, files,
   subtitles, keys), script files and fetch or XHR origins, from resource
   timing;
