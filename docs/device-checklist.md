@@ -183,7 +183,7 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     *Result:* four rows of at most eight, no sideways scrolling; Home then
     `key:down` moves focus off the search field (to Continue Watching when
     it shows, else a favourite); Phone Remote showed its QR code
-    (`http://192.0.2.208:47801`) and Turn Off closed the port.
+    (`http://<tv-ip>:47801`) and Turn Off closed the port.
 34. **Siri.** Hold the Siri button and say each phrase; the app should open
     with the page. In English: "Open YouTube in Web Browser", "Search in
     Web Browser" (Siri asks what to search for), "Search for cats in Web
