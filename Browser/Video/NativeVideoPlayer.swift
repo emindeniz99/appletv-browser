@@ -103,7 +103,12 @@ final class NativeVideoPlayer: NSObject {
     private let sourceURL: URL
     private var failureObserver: (any NSObjectProtocol)?
 
-    init(source: Source) {
+    /// `hidesNowPlaying` (Hide What's Playing from Other Devices): on tvOS AVKit always publishes
+    /// the item to the system's Now Playing (`updatesNowPlayingInfoCenter` is iOS-only in the SDK;
+    /// setting it through KVC raised an exception and ended the app in the simulator, BUGS.md), so
+    /// the item carries only a neutral title, the app's name, and no site or picture
+    /// (docs/privacy.md, Now Playing, says what still shows).
+    init(source: Source, hidesNowPlaying: Bool = false) {
         var options: [String: Any] = [:]
         if !source.headers.isEmpty {
             // Not a documented key, but AVFoundation has honoured it since iOS 7; without it
@@ -116,7 +121,7 @@ final class NativeVideoPlayer: NSObject {
         let item = AVPlayerItem(asset: AVURLAsset(url: source.url, options: options))
         let title = AVMutableMetadataItem()
         title.identifier = .commonIdentifierTitle
-        title.value = source.title as NSString
+        title.value = (hidesNowPlaying ? AppInfo.displayName : source.title) as NSString
         title.extendedLanguageTag = "und"
         item.externalMetadata = [title]
         player = AVPlayer(playerItem: item)

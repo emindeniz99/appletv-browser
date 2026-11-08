@@ -97,6 +97,9 @@ final class BrowserWebView: UIView {
     private var pageScripts: [PageScript] = []
     /// The web view's preferences, nil when this WebKit cannot set a minimum font size.
     private let preferences: WebKitPreferences?
+    /// The Media Session API switch of the same preferences (Hide What's Playing), nil when this
+    /// WebKit has none.
+    private let mediaSession: WebKitMediaSessionPreference?
     /// WebKit's own text autosizing setting, put back while no minimum is set.
     private let autosizesText: Bool
     /// Message handlers added for add-on scripts, as "world|name" ("|name" in the page world):
@@ -184,6 +187,14 @@ final class BrowserWebView: UIView {
             WebKitRuntime.canSetMinimumFontSize
             ? ((configuration as AnyObject) as? WebKitConfigurationPreferences)?.preferences : nil
         configuration.allowsInlineMediaPlayback = true
+        // Hide What's Playing from Other Devices: no Media Session API, so a page's title, artist
+        // and artwork never reach Now Playing (`NowPlayingPrivacy`). Kept by the web view, so a
+        // change of the setting reaches it (`setHidesNowPlaying`).
+        let mediaSession =
+            WebKitRuntime.canTurnOffMediaSession
+            ? (((configuration as AnyObject) as? WebKitConfigurationPreferences)?.preferences as AnyObject?)
+                as? WebKitMediaSessionPreference : nil
+        mediaSession?.setMediaSessionEnabled(!BrowserSettings.shared.hidesNowPlaying)
         // A page's `requestFullscreen` shows the element in WebKit's own full-screen window; the
         // browser keeps its pointer and the remote over it (BrowserViewController).
         let hasElementFullscreen = WebKitRuntime.canShowElementFullscreen
@@ -211,6 +222,7 @@ final class BrowserWebView: UIView {
         self.clientWorld = clientWorld
         self.baseUserScripts = baseUserScripts
         self.preferences = preferences
+        self.mediaSession = mediaSession
         autosizesText = preferences?.textAutosizingEnabled ?? true
         keyPaths =
             Self.observedKeyPaths + (WebKitRuntime.hasPageColors ? Self.pageColorKeyPaths : [])
@@ -377,6 +389,12 @@ final class BrowserWebView: UIView {
     /// Whether WebKit itself draws Reading's Minimum Font Size (`minimumFontSize`); without it
     /// the reading script does.
     var drawsMinimumFontSize: Bool { preferences != nil }
+
+    /// Hide What's Playing changed: the page's Media Session API goes or comes back. The neutral
+    /// title on its media elements comes with the next page load (`PageAddOns`).
+    func setHidesNowPlaying(_ hides: Bool) {
+        mediaSession?.setMediaSessionEnabled(!hides)
+    }
 
     /// Reading > Minimum Font Size in CSS pixels (`ReadingOptions.engineMinimumFontSize`), 0
     /// for Off, for the page on screen (at once) and the next ones. On tvOS 27.2 WebKit ignores the minimum while its text autosizing is on (its

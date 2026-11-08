@@ -104,3 +104,9 @@ Browser/Profiles/ProfileStorage.swift | force-unwrap | super.init(suiteName: "lo
 
 # Only a fallback for when no scene has a SceneDelegate window; the scene's window comes first.
 Browser/Remote/PhoneScreen.swift | view-window | (SceneDelegate.window ?? browser.view.window)?.addGestureRecognizer(watcher)
+
+# --- KVC setters: each key is one the class documents ---
+
+# CIQRCodeGenerator's documented input keys (Core Image filter reference).
+Packages/BrowserCore/Sources/BrowserCore/PageQRCode.swift | kvc-set | filter.setValue(Data(text.utf8), forKey: "inputMessage")
+Packages/BrowserCore/Sources/BrowserCore/PageQRCode.swift | kvc-set | filter.setValue("M", forKey: "inputCorrectionLevel")

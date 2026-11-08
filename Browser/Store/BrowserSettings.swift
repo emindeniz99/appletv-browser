@@ -120,6 +120,21 @@ final class BrowserSettings {
             WebsiteData.applyCookiePolicy()
         }
     }
+    /// Hide What's Playing from Other Devices (`NowPlayingPrivacy`): the profile's own choice, nil
+    /// until it makes one, which is on exactly for a profile with a PIN (`hidesNowPlaying`).
+    var hideNowPlaying: Bool? {
+        didSet {
+            if let hideNowPlaying {
+                defaults.set(hideNowPlaying, forKey: Keys.hideNowPlaying)
+            } else {
+                defaults.removeObject(forKey: Keys.hideNowPlaying)
+            }
+        }
+    }
+    /// Whether this profile's media stays out of the system's Now Playing.
+    var hidesNowPlaying: Bool {
+        NowPlayingPrivacy.hides(choice: hideNowPlaying, profileHasPIN: Profiles.shared.active?.hasPIN == true)
+    }
     /// True on the first launch after an update when the old global Private Browsing setting was
     /// on. That setting kept no session, so the browser opens its first tab as a private one.
     let openedWithLegacyPrivateBrowsing: Bool
@@ -172,6 +187,7 @@ final class BrowserSettings {
         static let tabSwitchMedia = "settings.tabSwitchMedia"
         static let fullScreenPlayer = "settings.fullScreenPlayer"
         static let blockAllCookies = "settings.blockAllCookies"
+        static let hideNowPlaying = "settings.hideNowPlaying"
         /// The iCloud bookmark sync switch, which is gone; deleted at launch.
         static let removedICloudSync = "settings.iCloudSync"
         static let siteZooms = "settings.siteZoomList"
@@ -253,6 +269,9 @@ final class BrowserSettings {
         askBeforeSharedLinks = device.bool(forKey: Keys.askBeforeSharedLinks)
         answerCookieBanners = defaults.bool(forKey: Keys.answerCookieBanners)
         blockAllCookies = defaults.bool(forKey: Keys.blockAllCookies)
+        // `bool(forKey:)` also reads a launch argument's "NO", which is a string.
+        hideNowPlaying =
+            defaults.object(forKey: Keys.hideNowPlaying) == nil ? nil : defaults.bool(forKey: Keys.hideNowPlaying)
         pageMargins = PageMargins(rawValue: defaults.string(forKey: Keys.pageMargins) ?? "") ?? .fullScreen
         tabSwitchMedia = TabSwitchMedia(rawValue: defaults.string(forKey: Keys.tabSwitchMedia) ?? "") ?? .pause
         fullScreenPlayer =

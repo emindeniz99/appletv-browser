@@ -121,6 +121,15 @@ enum PageAddOns {
                     mainFrameOnly: injection.mainFrameOnly, world: world, handlerName: injection.handlerName))
         }
         scripts += ExtensionLibrary.shared.pageScripts(for: page, isPrivate: isPrivate)
+        // Hide What's Playing from Other Devices: a neutral title on every media element, in every
+        // frame (an embedded player is a frame), so WebKit publishes it instead of the page's
+        // title or site. A private tab's title is empty in Now Playing already.
+        if !isPrivate, BrowserSettings.shared.hidesNowPlaying {
+            scripts.append(
+                PageScript(
+                    source: NowPlayingPrivacy.titleScript(neutral: AppInfo.displayName), injectionTime: 0,
+                    mainFrameOnly: false, world: .client))
+        }
         return scripts
     }
 }

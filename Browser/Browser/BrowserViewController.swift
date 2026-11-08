@@ -308,6 +308,13 @@ final class BrowserViewController: UIViewController {
         surface.addGestureRecognizer(selectTap)
         surface.addGestureRecognizer(selectHold)
         surface.addGestureRecognizer(selectDoubleTap)
+        // Hide What's Playing from Other Devices, the profile's own choice or its PIN's default:
+        // every live page loses or gets back its Media Session API at once.
+        observe(
+            { [settings] in settings.hidesNowPlaying }, skipFirst: true,
+            onChange: { [weak self] hides in
+                for tab in self?.tabManager.tabs ?? [] where !tab.isPrivate { tab.webView?.setHidesNowPlaying(hides) }
+            })
         observe(
             { [settings] in settings.modeSwitch }, skipFirst: true,
             onChange: { [weak self] _ in self?.applyModeSwitch() })
@@ -2533,7 +2540,8 @@ final class BrowserViewController: UIViewController {
             .video,
             "Native player audio session: \(session.category.rawValue), \(session.mode.rawValue), options \(session.categoryOptions.rawValue)\(session.isOtherAudioPlaying ? ", other audio playing" : "")"
         )
-        let player = NativeVideoPlayer(source: source)
+        let hidesNowPlaying = settings.hidesNowPlaying
+        let player = NativeVideoPlayer(source: source, hidesNowPlaying: hidesNowPlaying)
         player.restoreUserInterface = { [weak self] controller, completion in
             guard let self, self.presentedViewController == nil else {
                 completion(false)
@@ -2561,7 +2569,8 @@ final class BrowserViewController: UIViewController {
         nativePlayer = player
         isNativePlayerPrivate = tab.isPrivate
         updateMedia()
-        if !tab.isPrivate {
+        // The site and the page's image only reach Now Playing; with it hidden nothing is fetched.
+        if !tab.isPrivate, !hidesNowPlaying {
             let site = URLResolver.displayHost(pageURL)
             player.setNowPlaying(site: site, artwork: pageURL.flatMap { FaviconStore.shared.cachedImage(for: $0) })
             Task { [weak player, weak tab] in
