@@ -129,6 +129,19 @@ an empty title and no parent application for a private tab's
 non-persistent store, which would leave its own player with nothing to
 show either way.
 
+Later the same day (owner, main `a8633ce`): a page video in our own
+`AVPlayerViewController` (Play Video) showed no card either, so the cause
+is app-wide, not WebKit's. Audit: the native player sets the session to
+`.playback`/`.moviePlayback` with no options but never activates it,
+leaving that to AVPlayer, right after the page media it replaces was
+paused, which can make `PageMediaCenter` deactivate the app's mixable
+session; nothing else clears Now Playing or turns commands off, and
+`UIBackgroundModes` has `audio`. Trial switch `-WBNativeSessionActive
+YES`: the native player activates its non-mixable session itself before
+it starts. Every native player start now logs `Native player audio
+session: <category>, <mode>, options <n>`; options 1 would mean
+`mixWithOthers` carried over into the player.
+
 Parked (2026-11-08). The interruption line now logs its reason
 (`AVAudioSessionInterruptionReasonKey`), whether the app was suspended
 and whether other audio plays, for the next look. The switches stay off.

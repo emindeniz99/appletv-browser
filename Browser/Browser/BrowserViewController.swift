@@ -2401,7 +2401,19 @@ final class BrowserViewController: UIViewController {
             tab.pauseMedia()
         }
 
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .moviePlayback)
+        // Now Playing trial (BUGS.md): `-WBNativeSessionActive YES` activates the session here, not
+        // mixable, instead of leaving it to AVPlayer; the log says what the session is either way.
+        if UserDefaults.standard.bool(forKey: "WBNativeSessionActive") {
+            do { try session.setActive(true) } catch {
+                Diagnostics.log(.video, "Native player: audio session activation failed: \(error)")
+            }
+        }
+        Diagnostics.log(
+            .video,
+            "Native player audio session: \(session.category.rawValue), \(session.mode.rawValue), options \(session.categoryOptions.rawValue)\(session.isOtherAudioPlaying ? ", other audio playing" : "")"
+        )
         let player = NativeVideoPlayer(source: source)
         player.restoreUserInterface = { [weak self] controller, completion in
             guard let self, self.presentedViewController == nil else {
