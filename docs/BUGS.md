@@ -153,6 +153,27 @@ line gives; then check whether WebKit's
 Center is up change WebKit's own player, rather than publishing a second
 one.
 
+TV run of the native-player switch (main `24aca9d`, private tab, `/video`,
+hold Play/Pause, then hold the TV button): with `-WBNativeSessionActive
+YES` and without it, the video played in the native player with
+subtitles and Control Center showed no Now Playing card. Both runs logged
+`Native player audio session: AVAudioSessionCategoryPlayback,
+AVAudioSessionModeMoviePlayback, options 0`, so the session was
+non-mixable either way and activating it early changes nothing. (The first
+switch-on run showed the player paused at 00:00; a clean rerun played, so
+that pause is not attributed to the switch.) The next test is the one the
+audit left: a bare tvOS app with only an `AVPlayerViewController`,
+installed on the same TV, to learn whether any app of ours gets a card.
+
+### The phone page's "Not protected" banner sits under the status bar (2026-11-08)
+
+On the owner's iPhone (Safari, iOS 27.2), the yellow "Not protected"
+banner at the top of the phone remote's page runs under the status bar;
+the iOS simulator did not show it. The owner chose to leave it for the
+React rewrite of the page (ROADMAP, phone remote), which lays the page
+out again; recheck it there on the iPhone, with `viewport-fit=cover` and
+`env(safe-area-inset-top)` in mind.
+
 ### The film site's source A stays at 00:00 in the page on the TV (2026-11-08)
 
 On the Apple TV (private tab, build `9f8e6b0`), a click on source A's

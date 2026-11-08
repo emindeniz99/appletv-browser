@@ -326,9 +326,9 @@ Checked by the owner with the Siri Remote (2026-11-08, same TV):
 - Reflow zoom (`_setViewScale:`): pages zoom without shifting off the
   screen.
 - Arrows scroll in Move Pointer mode.
-- 40, the typed-code half: a code typed on the phone, approved on the TV,
-  paired it. The Home Screen half waits for the iPhone check of `aa29d66`
-  (does Share offer Add to Home Screen for the shared address).
+- 40: a code typed on the phone, approved on the TV, paired it; with
+  `aa29d66`, Add to Home Screen through Share worked on the iPhone. The
+  banner under the status bar is an open bug (BUGS.md).
 
 Still open: 8 (a real purge needs the TV's storage filled), and the parts
 marked "in part" above. 18 waits for an explicit App ID.
