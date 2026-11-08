@@ -20,6 +20,12 @@ enum TestMode {
     /// `guest` Guest. For tests that keep two profiles' data apart (docs/testing.md).
     static let profile = UserDefaults.standard.string(forKey: "WBProfile")
 
+    /// `-WBProfilePIN <4 digits>` with `-WBProfile <id>`: that profile gets this PIN at launch (`none`
+    /// removes it, so a run an interruption left with a PIN starts clean), for
+    /// checks of a profile with a PIN that cannot set one through Edit Profile (e2e-secure's
+    /// per-session lock). Never the default profile.
+    static let profilePIN = UserDefaults.standard.string(forKey: "WBProfilePIN")
+
     /// `-WBProfileLockSeconds <n>`: a profile with a PIN locks after the app was away this many
     /// seconds, whatever Lock After says, so a UI test need not wait 5 minutes.
     static let profileLockSeconds: TimeInterval? = {
