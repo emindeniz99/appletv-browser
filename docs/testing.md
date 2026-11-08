@@ -605,7 +605,9 @@ real phones over the WebSocket (`BrowserUITests/PhoneClient.swift`, with
 BrowserRemote's own sealing), each with the code it reads off the Phone
 Remote screen (a screenshot and a QR detector, `ScreenCode`): the code is
 one-time, so the second phone needs the new code the screen shows, and
-the old one is refused. Then it removes one in Settings > Phone Remote and
+the old one is refused. Left alone, the code on screen rotates within a
+minute (the test waits for it); the code it replaced still opens a
+pairing at once and nothing 17 s later. Then it removes one in Settings > Phone Remote and
 checks that the other stays listed and accepted while the removed one's
 credential and the old code open nothing.
 
