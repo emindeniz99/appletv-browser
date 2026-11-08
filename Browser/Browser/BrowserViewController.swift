@@ -133,6 +133,8 @@ final class BrowserViewController: UIViewController {
     private var touchPointer = TouchPointer()
     private var scrollVelocity: CGPoint = .zero
     private var displayLink: CADisplayLink?
+    /// The phone's pushes against a screen edge (Scroll at Screen Edges).
+    private var phoneEdgePush = EdgePush()
     /// Every `observe` running, cancelled when the browser leaves its profile.
     private var observations: [Task<Void, Never>] = []
     private var hoverNeedsCheck = false
@@ -1302,6 +1304,16 @@ final class BrowserViewController: UIViewController {
         scrollVelocity = CGPoint(x: max(-cap, min(cap, scrollVelocity.x)), y: max(-cap, min(cap, scrollVelocity.y)))
     }
 
+    /// A pointer move from the phone's touchpad: as `moveCursor`, and a push against an edge
+    /// scrolls the page there while pushes keep coming (`EdgePush`, Scroll at Screen Edges).
+    func movePointerFromPhone(by delta: CGPoint) {
+        if settings.edgeScrolling {
+            phoneEdgePush.move(
+                from: cursor.hotspot, by: CGVector(dx: delta.x, dy: delta.y), in: view.bounds, at: CACurrentMediaTime())
+        }
+        moveCursor(by: delta)
+    }
+
     func moveCursor(by delta: CGPoint) {
         let bounds = view.bounds
         var point = cursor.hotspot
@@ -1569,6 +1581,16 @@ final class BrowserViewController: UIViewController {
             if delta != .zero {
                 scrollPageView(by: delta, animated: false)
                 // The page moved under a held grab.
+                if mode == .drag { stepGrab() }
+            }
+        }
+        // The same from the phone's touchpad: its pushes against an edge (`EdgePush`).
+        if mode != .scroll, settings.edgeScrolling {
+            let push = phoneEdgePush.scroll(
+                at: link.timestamp, dt: dt, pointer: cursor.hotspot, in: view.bounds,
+                maxSpeed: 1800 * settings.scrollSpeed)
+            if push != .zero {
+                scrollPageView(by: CGPoint(x: push.dx, y: push.dy), animated: false)
                 if mode == .drag { stepGrab() }
             }
         }

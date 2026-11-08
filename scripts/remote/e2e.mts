@@ -341,6 +341,25 @@ check('a two-finger scroll scrolls the page', !!state, phone.state?.page?.title)
 phone.send({ t: 's', dx: 0, dy: -2000 });
 await phone.until((s) => s.page?.title === 'scrolled 0', 3000);
 
+// Scroll at Screen Edges (on by default): the pointer pushed past the bottom edge from the phone
+// scrolls the page down while the pushes go on, as the remote's resting finger does; moved away
+// from the edge, it stops. The pointer goes back to where it was (304, 254) for the checks below.
+const scrolledBy = (s: State) => Number((s.page?.title || '').match(/^scrolled (\d+)/)?.[1] ?? 0);
+await moveBy(0, 1400);
+for (let i = 0; i < 20; i++) { phone.send({ t: 'm', dx: 0, dy: 25 }); await sleep(40); }
+state = await phone.until((s) => scrolledBy(s) > 100, 5000);
+check('pushing the pointer past the bottom edge scrolls the page down', !!state, phone.state?.page?.title);
+await moveBy(0, -300);
+await sleep(600);
+const stopped = phone.state ? scrolledBy(phone.state) : 0;
+await sleep(800);
+check('moved away from the edge, the page stops', !!phone.state && scrolledBy(phone.state) === stopped,
+  `${stopped} then ${phone.state?.page?.title}`);
+await moveBy(0, -1400);
+phone.send({ t: 's', dx: 0, dy: -20000 });
+await phone.until((s) => s.page?.title === 'scrolled 0', 5000);
+await moveBy(0, 250);
+
 // Type: click the field, which opens the TV's prompt, then fill and submit it from the phone.
 await moveBy(0, 500);
 await sleep(400);
