@@ -33,7 +33,8 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run lint` | `swift-format lint --strict`, the concurrency lint, `bun check` (the scripts, the phone remote's loader and its React panel) and `lint:loader` (the built loader and panel match their source); exits non-zero on any finding |
 | `mise run loader` | builds the phone remote's loader from `Packages/BrowserCore/Loader/src` and its panel from `Packages/BrowserCore/PhonePanel` ([`remote.md`](remote.md#the-loader), [The panel](remote.md#the-panel)) |
 | `mise run test-server` | the test server, on `/usr/bin/python3` |
-| `mise run wb -- …`, `e2e -- …`, `e2e-secure -- …`, `monkey -- …`, `vectors` | the TypeScript scripts below, on the pinned Bun |
+| `mise run wb -- …`, `e2e -- …`, `e2e-secure -- …`, `monkey -- …`, `vectors` | the TypeScript scripts below, on the pinned Bun; `e2e` and `e2e-secure` under `devlock run remote-e2e` |
+| `mise run e2e:quick -- --sim <udid>` | the core paths of both phone remote suites, about a minute ([Two tiers](#two-tiers-and-how-long-the-checks-take)) |
 | `mise run atv -- …` | the pyatv helper, through uv |
 | `mise run menu-flash -- <sim-udid>` | records the menu while focus moves and fails on buttons that flash white ([Menu buttons flashing white](#menu-buttons-flashing-white)) |
 | `mise run owner-hold -- start\|stop\|claim …` | the owner's hold on the TV, and taking it over once they left ([Sharing the TV with the owner](#sharing-the-tv-with-the-owner)) |
@@ -41,7 +42,7 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run inspect -- …` | the Web Inspector client |
 | `mise run rule-compare`, `mise run test:scripts` | the conversion against uBO's and AdGuard's reading, and the reference reader's tests ([Comparing the conversion](#comparing-the-conversion-with-ubos-and-adguards-reading)) |
 | `mise run smoke -- --sim <udid>` | the site smoke corpus in your own simulator ([Site smoke corpus](#site-smoke-corpus)) |
-| `mise run gate -- <branch> [--install]` | merges a branch into main only after lint, a Release device build and the package tests pass ([Merging a branch](#merging-a-branch)) |
+| `mise run gate -- <branch> [--install] [--e2e]` | merges a branch into main only after lint, a Release device build and the package tests pass, with `--e2e` also the phone remote's quick tier in a simulator ([Merging a branch](#merging-a-branch)) |
 
 Tasks run from the repository root, so relative paths in their arguments
 start there.
@@ -124,6 +125,15 @@ the bundled block lists), and runs `mise run lint`, a Release build for the
 Apple TV and the package tests. It pushes and fast-forwards this checkout
 only if all three pass; `--install` then puts the merged build on the TV.
 Your checkout and its uncommitted work are never touched.
+
+With `--e2e` it also builds Release for the simulator (into
+`$WB_WORK_ROOT/DerivedData/merge-sim`), creates a simulator `MergeGate-e2e`,
+runs the phone remote's quick tier (`mise run e2e:quick`, about a minute)
+and deletes the simulator, before it pushes. Use it for a branch that
+touches the remote, the panel, the loader or profiles; it adds the
+simulator build (a few minutes the first time, less once its DerivedData
+exists). It is not on by default: most branches do not touch the remote,
+and the full suites remain the check before merging one that does.
 
 On conflicts it stops and names the files. Resolve them in the worktree,
 commit, and run it again with `--continue`, which starts at the lint. The
@@ -609,6 +619,7 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBPhoneRemoteTransferSeconds <n>` | with that secret: how long a transfer secret for Add to Home Screen lasts (ten minutes otherwise) |
 | `-WBPhoneRemoteAutoApprove allow,deny,…` | with that secret: answers each "Allow a new phone?" five seconds after it opens, in order (the checks have no Siri Remote) |
 | `-WBPhoneRemoteAutoShare once,day,reject,remove` | with that secret: answers each "Open a link from…?" five seconds after it opens, in order |
+| `-WBTestTimeScale <factor>` | with that secret, a factor in (0, 1]: the remote's and the profiles' waits at that fraction of their length (the code's rotation and graces, a shared link's question and queue, the typed code's approval, the PIN pad's waits, Lock After, the auto-answers; `TestTimeScale` in BrowserCore) |
 | `-WBPhoneRemoteCode <secret>` | with that secret: the first code's secret for this launch (random otherwise); it enrols one phone, listed until the launch ends, and is then replaced like any code |
 | `-WBAgentAccess YES` | with that secret: agent access (`ui`, `press`, `key`) for the test phone, which reads every label on screen, private tabs included ([`remote.md`](remote.md#threat-model)) |
 | `-WBRemoteLoaderURL <address>` | the phone remote's public loader for this launch, in place of the build's: the Shared choice's code opens it, and the secure transport accepts sessions only from its origin |
@@ -858,7 +869,9 @@ Remote screen (a screenshot and a QR detector, `ScreenCode`): the code is
 one-time, so the second phone needs the new code the screen shows, and
 the old one is refused. Left alone, the code on screen rotates within a
 minute (the test waits for it); the code it replaced still opens a
-pairing at once and nothing 17 s later. Then it removes one in Settings > Phone Remote and
+pairing at once and nothing after its 15 s of grace. The test launches with
+`-WBTestTimeScale 0.5`, so these are 30 s and 7.5 s: still long enough for
+a screenshot to find the new code inside the grace. Then it removes one in Settings > Phone Remote and
 checks that the other stays listed and accepted while the removed one's
 credential and the old code open nothing. `testTypedCodeAsksTheTV`
 checks the short code under the QR code is the QR code's, types it from a
@@ -1368,8 +1381,15 @@ Things that misled checks on 2026-11-07:
   47801 to 47803. A test app left running in another simulator holds one;
   the script picks the port whose WebSocket says hello to its own token
   (another app's answers an unknown token with 4401) and closes its
-  simulator app at the end. `lsof -nP -iTCP:47801-47803 -sTCP:LISTEN`
-  shows who holds them.
+  simulator app however it ends. `lsof -nP -iTCP:47801-47803 -sTCP:LISTEN`
+  shows who holds them. A relaunch can land on another port than the
+  first launch; the phones connect to the latest one.
+- That search is a failed pairing on every other app it asks: two e2e runs
+  at once locked each other out (2026-11-08, "Refused: locked out after
+  failed pairings" in the diagnostics log, then sockets closed with 1006
+  or 4401). The `e2e`, `e2e-secure` and `e2e:quick` tasks therefore run
+  one at a time under `devlock run remote-e2e`. `wb -- launch` and the
+  monkey's phone search the same way and take no lock.
 - A TV whose display sleeps puts the app in the background, which stops
   the server; wake it (`mise run atv -- steps key:menu`) and relaunch.
 - The built-in browser pane of the Claude app cannot open LAN addresses;
@@ -1465,3 +1485,61 @@ the Swift tests hold, from the vendored `nacl.js`; its output is
 `Packages/BrowserCore/Tests/BrowserRemoteTests/Resources/interop-vectors.json`
 byte for byte.
 
+### Two tiers, and how long the checks take
+
+Each check prints its time since the one before (`PASS  +1.4s  …`), and a
+run ends with a table per phase and its slowest checks
+(`scripts/remote/timing.mts`), so a slow run says where the time went.
+
+- **Quick:** `mise run e2e:quick -- --sim <sim-udid>` runs
+  `e2e.mts --quick` and `e2e-secure.mts --quick`: the refusals, enrolment,
+  the pointer, typing, tabs, Now Playing, the Page tab, agent access and the
+  private tab, and in the WKWebView the secure transport, the refusals of a
+  wrong hash, origin, secret and used code, and the TV's own copy. Each
+  script prints `QUICK` and what it skipped. For everyday use after a
+  change to the remote.
+- **Full:** `mise run e2e` and `mise run e2e-secure`, before a merge of
+  anything that touches the remote, the panel, the loader or profiles.
+
+Measured on 2026-11-08 in one simulator (Apple TV 4K (2nd generation),
+tvOS 27.2, Release), on a Mac shared with other agents (load average 7 to
+25 during the runs):
+
+| Run | Before | After |
+| --- | ---: | ---: |
+| `e2e` | 126 s, 84 checks | 93 s, 91 checks (profiles 44 s) |
+| `e2e-secure` | 91 s, 43 checks | 59 s, 49 checks |
+| `e2e:quick` | none | 59 s for both (53 and 32 checks) |
+| `FocusTransitions/testRemoveOnePairedPhone` | about 150 s (77 s of it the rotation and grace) | 116 s at `-WBTestTimeScale 0.5` |
+
+The checks added between the two columns (the phone's per-session PIN
+lock) came with main; the "before" runs had the same build otherwise. The
+UI test's "before" is its own waits added up, not a measured run.
+
+What made them faster, so the next check does not bring it back:
+
+- Wait for what the check expects, not for a guess: `phone.until` on the
+  state, `page.until` in the WKWebView, the diagnostics log, or `ui`. A
+  fixed `sleep` is only for a check that something does not happen, and
+  is as short as the positive case allows.
+- Agent presses send `settle: 0` and read the screen with `ui` until the
+  expected screen is there (`act` in the scripts); the default answer
+  waits 1.5 s.
+- Long timers run at a test launch's `-WBTestTimeScale`. A check that
+  reads a code off the screen and uses it needs the code to outlive that
+  (at 0.25 it still rotates only every 15 s). `e2e-secure` launches at 0.5,
+  so its auto-answers come after 2.5 s; `e2e` needs none (Lock After has
+  its own `-WBProfileLockSeconds`).
+- One launch per set of arguments; a relaunch only where a check needs
+  other arguments (agent access, the test profile, the PIN profile).
+- The test clip is rendered once into `$WB_WORK_ROOT/remote-e2e`.
+
+What is still slow, and why: `e2e`'s buttons and screen list (about 16 s)
+wait on the app's own screen list, which refreshes 0.6 s after a button and
+reaches the phone with the next state; the profile checks press the
+picker's long press and the delete alert through `axe` with short pauses,
+because the simulator drops presses that come too fast. In `e2e-secure`,
+the wrong certificate hash keeps a fixed 8 s: WebKit leaves that
+handshake pending, with no failure to wait for. The reopened page of check
+1 leaves one session the TV ends 10 s later ("no token in time"), so that
+check runs after check 5, where the line cannot fall inside its 8 s.

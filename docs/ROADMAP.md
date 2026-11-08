@@ -877,6 +877,15 @@ the TV was off for every step.
   per-suite UserDefaults limit (`-WBDefaultsLimitProbe YES`), the lock
   after the TV sleeps, and a switch with real sites.
 
+- Faster end-to-end checks (owner, 2026-11-08, branch `test/faster-e2e`):
+  every check prints its time and each run a phase table; fixed sleeps
+  became waits for the expected state; agent presses take a `settle`
+  (`d7042c6`); `-WBTestTimeScale` shortens the remote's and the profiles'
+  long timers in a test launch (`85e4963`); `mise run e2e:quick` runs the
+  core paths of both suites in about a minute, and `mise run gate --e2e`
+  adds it to the gate (`bd8b2fd`). `e2e` went from 126 s to 93 s,
+  `e2e-secure` from 91 s to 59 s ([`testing.md`](testing.md#two-tiers-and-how-long-the-checks-take)).
+
 ## Known limits
 
 These are choices or platform limits, not planned work:
