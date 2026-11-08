@@ -285,6 +285,8 @@ struct BrowserMenuView: View {
         button("Close Tab", "xmark.square", .closeTab)
     }
 
+    // Row sizes are held to eight buttons, all on screen, by `testMenuRowsFitTheScreen`
+    // (BrowserUITests/FocusTransitions.swift). Adding a ninth stop fails it.
     @ViewBuilder private var goRow: some View {
         button("Back", "chevron.backward", .back, isEnabled: state.canGoBack)
         button("Forward", "chevron.forward", .forward, isEnabled: state.canGoForward)
@@ -296,6 +298,7 @@ struct BrowserMenuView: View {
         button("Home", "house.fill", .home)
         button("Top", "arrow.up.to.line", .scrollToTop, isEnabled: !state.isStartPage)
         button("Bottom", "arrow.down.to.line", .scrollToBottom, isEnabled: !state.isStartPage)
+        button("Scroll Mode", "arrow.up.and.down", .toggleMode, isOn: state.mode == .scroll)
         button("Clear Overlays", "square.3.layers.3d.down.right.slash", .clearOverlays, isEnabled: !state.isStartPage)
     }
 
@@ -304,18 +307,16 @@ struct BrowserMenuView: View {
         button("Reader", "doc.plaintext", .reader, isOn: state.isReaderActive, isEnabled: !state.isStartPage)
         button("Dark", "moon.fill", .toggleDarkPages, isOn: state.isDarkPages)
         button("Mobile", "ipad", .toggleMobile, isOn: state.userAgent.isMobile)
-        // Blocking on this site in one press, the header's switch spelled out; only where it applies.
-        if let blocking = state.siteBlocking {
-            if blocking {
-                button("Pause Blocking", "shield.slash", .toggleSiteBlocking)
-            } else {
-                button("Resume Blocking", "shield.fill", .toggleSiteBlocking)
-            }
+        // Blocking on this site in one press, the header's switch spelled out; dimmed where it
+        // does not apply (`siteBlocking` is nil), never removed.
+        if state.siteBlocking == false {
+            button("Resume Blocking", "shield.fill", .toggleSiteBlocking)
+        } else {
+            button("Pause Blocking", "shield.slash", .toggleSiteBlocking, isEnabled: state.siteBlocking != nil)
         }
         button("Zoom Out", "minus.magnifyingglass", .zoomOut)
         button("\(Int((state.zoom * 100).rounded()))%", "textformat.size", .zoomReset)
         button("Zoom In", "plus.magnifyingglass", .zoomIn)
-        button("Scroll Mode", "arrow.up.and.down", .toggleMode, isOn: state.mode == .scroll)
     }
 
     @ViewBuilder private var libraryRow: some View {

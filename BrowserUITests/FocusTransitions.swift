@@ -384,14 +384,14 @@ nonisolated final class FocusTransitions: XCTestCase {
                 "GO",
                 [
                     "menu.back", "menu.forward", "menu.reload", "menu.stop", "menu.home", "menu.scrollToTop",
-                    "menu.scrollToBottom", "menu.clearOverlays",
+                    "menu.scrollToBottom", "menu.toggleMode", "menu.clearOverlays",
                 ]
             ),
             (
                 "PAGE",
                 [
                     "menu.find", "menu.reader", "menu.toggleDarkPages", "menu.toggleMobile",
-                    "menu.toggleSiteBlocking", "menu.zoomOut", "menu.zoomReset", "menu.zoomIn", "menu.toggleMode",
+                    "menu.toggleSiteBlocking", "menu.zoomOut", "menu.zoomReset", "menu.zoomIn",
                 ]
             ),
             (
@@ -417,6 +417,39 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, onAnyOf: ["menu.blocking", "menu.context"], "the header after Up")
         XCUIRemote.shared.press(.down)
         expectFocus(app, on: "menu.address", "the address bar after Down from the header")
+    }
+
+    /// Every menu row has at most eight buttons and every button lies inside the screen. A ninth
+    /// button in the PAGE row once pushed the row past both edges, and only the owner's TV showed it.
+    /// A web page has Pause Blocking enabled; the start page has none, where it is dimmed, not gone.
+    @MainActor
+    func testMenuRowsFitTheScreen() {
+        for page in ["/find", nil] as [String?] {
+            let name = page ?? "the start page"
+            let app = launch(page: page)
+            openMenu(app)
+            let screen = app.frame
+            let header: Set<String> = ["menu.address", "menu.blocking", "menu.siteSettings", "menu.context"]
+            var rows: [Int: [String]] = [:]
+            for button in app.buttons.allElementsBoundByIndex {
+                let id = button.identifier
+                guard id.hasPrefix("menu."), !header.contains(id) else { continue }
+                let frame = button.frame
+                XCTAssertTrue(
+                    screen.contains(frame), "\(id) on \(name) is cut off: \(frame) is not inside \(screen)")
+                rows[Int(frame.midY / 40), default: []].append(id)
+            }
+            XCTAssertEqual(rows.count, 4, "\(name): expected the TABS, GO, PAGE and LIBRARY rows, got \(rows)")
+            for (_, ids) in rows {
+                XCTAssertLessThanOrEqual(ids.count, 8, "\(name): a menu row has more than eight buttons: \(ids)")
+            }
+            XCTAssertTrue(
+                app.buttons["menu.toggleSiteBlocking"].exists,
+                "Pause Blocking left the PAGE row on \(name); buttons are dimmed, never removed")
+            if page == nil {
+                XCTAssertFalse(app.buttons["menu.toggleSiteBlocking"].isEnabled, "Pause Blocking is not dimmed on \(name)")
+            }
+        }
     }
 
     /// Pause Blocking in the PAGE row turns blocking off for the site in one press, the page
