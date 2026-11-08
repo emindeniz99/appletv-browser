@@ -8,9 +8,10 @@
 //  world (content scripts) or in its hidden background page; the app answers by calling the
 //  reply function in the same world and frame. Rules in docs/engine.md (Extensions).
 //
-//  Provided: runtime (id, getURL, getManifest, sendMessage, onMessage, lastError, onInstalled,
-//  onStartup), storage.local and storage.sync (both on the device) with onChanged, i18n,
-//  tabs.query/get/sendMessage, alarms, extension.getURL. Toolbar, shortcut, context-menu,
+//  Provided: runtime (id, getURL, getManifest, sendMessage, onMessage, connect, onConnect,
+//  lastError, onInstalled, onStartup, openOptionsPage), storage.local and storage.sync (both on the
+//  device) with onChanged, i18n, extension.getURL; in the background and the extension's own pages
+//  also tabs.query/get/sendMessage/connect, alarms and declarativeNetRequest. Toolbar, shortcut, context-menu,
 //  permission and font calls do nothing. Every other namespace a Chrome extension may name
 //  throws an error that says it is not supported.
 //
@@ -22,7 +23,7 @@ public enum ExtensionRuntime {
     /// becomes an object whose calls throw a clear error. Names not here stay undefined, so
     /// feature detection (`if (chrome.dom)`) still works.
     static let missingNamespaces = [
-        "webRequest", "declarativeNetRequest", "declarativeContent", "notifications", "cookies", "downloads",
+        "webRequest", "declarativeContent", "notifications", "cookies", "downloads",
         "history", "bookmarks", "scripting", "tabCapture", "windows", "management", "identity", "proxy", "privacy",
         "sessions", "topSites", "webNavigation", "devtools", "offscreen", "sidePanel", "debugger", "system", "tts",
         "ttsEngine", "omnibox", "search", "pageCapture", "desktopCapture", "gcm", "idle", "power", "nativeMessaging",
@@ -42,10 +43,14 @@ public enum ExtensionRuntime {
         public var isBackground: Bool
         public var isFirefoxBuild: Bool
         public var isPrivateTab: Bool
+        /// One of the extension's own pages (its popup or options page): the background's API, in
+        /// a page the user sees.
+        public var isExtensionPage: Bool
 
         public init(
             id: String, manifestJSON: String, messages: ExtensionMessages, uiLanguage: String, handlerName: String,
-            replyName: String, isBackground: Bool, isFirefoxBuild: Bool, isPrivateTab: Bool
+            replyName: String, isBackground: Bool, isFirefoxBuild: Bool, isPrivateTab: Bool,
+            isExtensionPage: Bool = false
         ) {
             self.id = id
             self.manifestJSON = manifestJSON
@@ -56,6 +61,7 @@ public enum ExtensionRuntime {
             self.isBackground = isBackground
             self.isFirefoxBuild = isFirefoxBuild
             self.isPrivateTab = isPrivateTab
+            self.isExtensionPage = isExtensionPage
         }
     }
 
@@ -76,6 +82,7 @@ public enum ExtensionRuntime {
             var HANDLER = \(JavaScript.stringLiteral(context.handlerName));
             var REPLY = \(JavaScript.stringLiteral(context.replyName));
             var IS_BACKGROUND = \(context.isBackground);
+            var IS_PRIVILEGED = IS_BACKGROUND || \(context.isExtensionPage);
             var manifest = \(context.manifestJSON);
             var messages = \(messagesJSON);
             var uiLanguage = \(JavaScript.stringLiteral(context.uiLanguage));
@@ -140,7 +147,9 @@ public enum ExtensionRuntime {
                 },
                 apply: function (target, self, args) {
                   var callback = args.length && typeof args[args.length - 1] === 'function' ? args[args.length - 1] : null;
-                  var value = /getAll$/.test(path) ? [] : /contains$/.test(path) ? true : undefined;
+                  // A getter of a list answers an empty one (`commands.getAll`, `fontSettings.getFontList`):
+                  // code maps over the answer.
+                  var value = /(getAll|List)$/.test(path) ? [] : /contains$/.test(path) ? true : undefined;
                   if (callback && !/addListener$|removeListener$/.test(path)) { setTimeout(function () { callback(value); }, 0); return undefined; }
                   return /addListener$|removeListener$|hasListener$/.test(path) ? undefined : Promise.resolve(value);
                 }
@@ -160,7 +169,39 @@ public enum ExtensionRuntime {
               return text.replace(/\\$\\$/g, '$');
             };
             var onMessage = makeEvent();
+            var onConnect = makeEvent();
             var storageChanged = makeEvent();
+            // Ports: each side keeps its own object under the same id; the app joins the two ends.
+            var ports = Object.create(null), nextPort = 1;
+            var makePort = function (id, name, sender) {
+              var portMessage = makeEvent(), portDisconnect = makeEvent(), open = true;
+              var port = {
+                name: name,
+                sender: sender,
+                onMessage: portMessage,
+                onDisconnect: portDisconnect,
+                postMessage: function (message) {
+                  if (!open) { throw new Error('Attempting to use a disconnected port object'); }
+                  post({ op: 'portMessage', port: id, text: JSON.stringify(message === undefined ? null : message) });
+                },
+                disconnect: function () {
+                  if (!open) { return; }
+                  open = false;
+                  delete ports[id];
+                  post({ op: 'portDisconnect', port: id });
+                }
+              };
+              ports[id] = { port: port, onMessage: portMessage, onDisconnect: portDisconnect, close: function () { open = false; } };
+              return port;
+            };
+            var connect = function (tabId, info) {
+              info = info || {};
+              var id = frame + '-' + (nextPort++);
+              var name = info.name == null ? '' : String(info.name);
+              var port = makePort(id, name, undefined);
+              post({ op: 'connect', port: id, name: name, tabId: tabId, frameId: info.frameId });
+              return port;
+            };
             var area = function (name) {
               var changed = makeEvent();
               var all = function () {
@@ -221,15 +262,24 @@ public enum ExtensionRuntime {
               },
               onMessage: onMessage,
               onMessageExternal: makeEvent(),
-              onConnect: makeEvent(),
+              onConnect: onConnect,
+              onConnectExternal: makeEvent(),
               onInstalled: makeEvent(),
               onStartup: makeEvent(),
               onSuspend: makeEvent(),
               onUpdateAvailable: makeEvent(),
               setUninstallURL: api(function () {}),
               getPlatformInfo: api(function () { return { os: 'mac', arch: 'arm', nacl_arch: 'arm' }; }),
-              connect: function () { throw new Error('runtime.connect is not supported by this browser'); },
-              openOptionsPage: api(function () { throw new Error('runtime.openOptionsPage is not supported by this browser'); }),
+              // (extensionId, connectInfo), (connectInfo) or (): only this extension can be reached.
+              connect: function () {
+                var args = Array.prototype.slice.call(arguments);
+                if (typeof args[0] === 'string') { args.shift(); }
+                return connect(undefined, args[0]);
+              },
+              openOptionsPage: api(function () {
+                if (!IS_PRIVILEGED) { throw new Error('runtime.openOptionsPage is not supported in content scripts'); }
+                return call('openOptionsPage', {}).then(function () {});
+              }),
               reload: function () { post({ op: 'reload' }); }
             };
             Object.defineProperty(runtime, 'lastError', { get: function () { return lastError || undefined; } });
@@ -260,9 +310,56 @@ public enum ExtensionRuntime {
               TAB_ID_NONE: -1
             };
             ['create', 'update', 'remove', 'reload', 'duplicate', 'executeScript', 'insertCSS', 'removeCSS', 'captureVisibleTab',
-             'move', 'highlight', 'discard', 'goBack', 'goForward', 'setZoom', 'getZoom', 'detectLanguage', 'connect'].forEach(function (name) {
+             'move', 'highlight', 'discard', 'goBack', 'goForward', 'setZoom', 'getZoom', 'detectLanguage'].forEach(function (name) {
               tabs[name] = api(function () { throw new Error('tabs.' + name + ' is not supported by this browser'); });
             });
+            tabs.connect = function (tabId, info) { return connect(Number(tabId), info); };
+            var dnrCall = function (action, extra) { extra = extra || {}; extra.action = action; return call('dnr', extra); };
+            var notProvided = function (name) {
+              return api(function () { throw new Error('declarativeNetRequest.' + name + ' is not supported by this browser'); });
+            };
+            var ruleFilter = function (filter) {
+              return function (answer) {
+                var rules = JSON.parse(answer.rules || '[]'), ids = filter && filter.ruleIds;
+                return ids ? rules.filter(function (rule) { return ids.indexOf(rule.id) >= 0; }) : rules;
+              };
+            };
+            var dnr = {
+              updateDynamicRules: api(function (o) { o = o || {};
+                return dnrCall('updateDynamic', { rules: JSON.stringify(o.addRules || []), removeIds: o.removeRuleIds || [] }).then(function () {}); }),
+              getDynamicRules: api(function (filter) { return dnrCall('getDynamic').then(ruleFilter(filter)); }),
+              updateSessionRules: api(function (o) { o = o || {};
+                return dnrCall('updateSession', { rules: JSON.stringify(o.addRules || []), removeIds: o.removeRuleIds || [] }).then(function () {}); }),
+              getSessionRules: api(function (filter) { return dnrCall('getSession').then(ruleFilter(filter)); }),
+              updateEnabledRulesets: api(function (o) { o = o || {};
+                return dnrCall('updateEnabled', { enable: o.enableRulesetIds || [], disable: o.disableRulesetIds || [] }).then(function () {}); }),
+              getEnabledRulesets: api(function () { return dnrCall('getEnabled').then(function (a) { return a.ids || []; }); }),
+              getAvailableStaticRuleCount: api(function () { return dnrCall('getAvailable').then(function (a) { return a.count; }); }),
+              isRegexSupported: api(function (o) {
+                return dnrCall('isRegex', { rules: String(o && o.regex || '') }).then(function (a) {
+                  return a.problem ? { isSupported: false, reason: 'syntaxError' } : { isSupported: true }; }); }),
+              setExtensionActionOptions: api(function () {}),
+              getMatchedRules: notProvided('getMatchedRules'),
+              testMatchOutcome: notProvided('testMatchOutcome'),
+              onRuleMatchedDebug: makeEvent(),
+              MAX_NUMBER_OF_DYNAMIC_RULES: \(DeclarativeNetRequest.maxDynamicRules),
+              MAX_NUMBER_OF_SESSION_RULES: \(DeclarativeNetRequest.maxDynamicRules),
+              MAX_NUMBER_OF_DYNAMIC_AND_SESSION_RULES: \(DeclarativeNetRequest.maxDynamicRules),
+              GUARANTEED_MINIMUM_STATIC_RULES: \(DeclarativeNetRequest.maxStaticRules),
+              MAX_NUMBER_OF_REGEX_RULES: \(DeclarativeNetRequest.maxRegexRules),
+              MAX_NUMBER_OF_STATIC_RULESETS: 100,
+              MAX_NUMBER_OF_ENABLED_STATIC_RULESETS: 50,
+              DYNAMIC_RULESET_ID: '_dynamic',
+              SESSION_RULESET_ID: '_session',
+              RuleActionType: { BLOCK: 'block', REDIRECT: 'redirect', ALLOW: 'allow', UPGRADE_SCHEME: 'upgradeScheme',
+                MODIFY_HEADERS: 'modifyHeaders', ALLOW_ALL_REQUESTS: 'allowAllRequests' },
+              ResourceType: { MAIN_FRAME: 'main_frame', SUB_FRAME: 'sub_frame', STYLESHEET: 'stylesheet', SCRIPT: 'script',
+                IMAGE: 'image', FONT: 'font', OBJECT: 'object', XMLHTTPREQUEST: 'xmlhttprequest', PING: 'ping',
+                CSP_REPORT: 'csp_report', MEDIA: 'media', WEBSOCKET: 'websocket', WEBTRANSPORT: 'webtransport',
+                WEBBUNDLE: 'webbundle', OTHER: 'other' },
+              DomainType: { FIRST_PARTY: 'firstParty', THIRD_PARTY: 'thirdParty' },
+              HeaderOperation: { APPEND: 'append', SET: 'set', REMOVE: 'remove' }
+            };
             var timers = Object.create(null), onAlarm = makeEvent();
             var alarms = {
               create: function (name, info) {
@@ -290,10 +387,14 @@ public enum ExtensionRuntime {
               extension: { getURL: runtime.getURL, inIncognitoContext: \(context.isPrivateTab), isAllowedFileSchemeAccess: api(function () { return false; }),
                 isAllowedIncognitoAccess: api(function () { return false; }), getBackgroundPage: function () { return null; } }
             };
-            if (IS_BACKGROUND) { chrome.tabs = tabs; chrome.alarms = alarms; }
+            if (IS_PRIVILEGED) { chrome.tabs = tabs; chrome.alarms = alarms; chrome.declarativeNetRequest = dnr; }
             \(ExtensionManifest.ignoredNamespaces.sorted().map { "chrome.\($0) = ignored('\($0)');" }.joined(separator: "\n"))
             \(missingNamespaces.map { "chrome.\($0) = missing('\($0)');" }.joined(separator: "\n"))
-            if (!IS_BACKGROUND) { chrome.tabs = missing('tabs'); chrome.alarms = missing('alarms'); }
+            if (!IS_PRIVILEGED) {
+              chrome.tabs = missing('tabs');
+              chrome.alarms = missing('alarms');
+              chrome.declarativeNetRequest = missing('declarativeNetRequest');
+            }
             Object.defineProperty(window, REPLY, { configurable: false, enumerable: false, value: function (kind, id, payload) {
               if (kind === 'reply') {
                 var p = pending[id];
@@ -323,6 +424,20 @@ public enum ExtensionRuntime {
                 });
                 storageChanged._fire(changes, payload.area);
                 if (storage[payload.area]) { storage[payload.area].onChanged._fire(changes); }
+              } else if (kind === 'connect') {
+                // No onConnect listener here: the opener's port closes with Chrome's error.
+                if (!onConnect.hasListeners()) { post({ op: 'portDisconnect', port: payload.port, noListener: true }); return; }
+                onConnect._fire(makePort(payload.port, payload.name, payload.sender));
+              } else if (kind === 'portMessage') {
+                var entry = ports[payload.port];
+                if (entry) { entry.onMessage._fire(JSON.parse(payload.text), entry.port); }
+              } else if (kind === 'portDisconnect') {
+                var closing = ports[payload.port];
+                if (!closing) { return; }
+                delete ports[payload.port];
+                closing.close();
+                if (payload.error) { lastError = { message: payload.error }; }
+                try { closing.onDisconnect._fire(closing.port); } finally { lastError = null; }
               } else if (kind === 'event') {
                 var target = payload.name === 'installed' ? runtime.onInstalled : payload.name === 'startup' ? runtime.onStartup : null;
                 if (target) { target._fire(payload.details || {}); }
@@ -330,7 +445,7 @@ public enum ExtensionRuntime {
             } });
             window.chrome = chrome;
             \(context.isFirefoxBuild ? "window.browser = chrome;" : "")
-            if (IS_BACKGROUND) {
+            if (IS_PRIVILEGED) {
               var nativeFetch = window.fetch.bind(window);
               var decode = function (base64) {
                 var binary = atob(base64 || ''), bytes = new Uint8Array(binary.length);
@@ -357,7 +472,8 @@ public enum ExtensionRuntime {
                 });
               };
               window.addEventListener('load', function () { post({ op: 'ready' }); });
-            } else {
+            }
+            if (!IS_BACKGROUND) {
               post({ op: 'hello' });
             }
             })();
