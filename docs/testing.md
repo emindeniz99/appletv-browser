@@ -357,6 +357,31 @@ any crash since the previous install as a warning, so whoever installs next
 sees it even if the last tester did not look. A crash found this way goes to
 [`BUGS.md`](BUGS.md), and becomes a test before its fix.
 
+## Launch flags in Release builds
+
+These testing flags are compiled into every build, Release included, so
+the owner's TV (which runs Release builds) can be tested with agent access:
+
+| Flag | What it does |
+| --- | --- |
+| `-WBPhoneRemoteSecret <secret>` | pairs the phone remote with a test secret for this launch, and turns the remote on |
+| `-WBAgentAccess YES` | with that secret: agent access (`ui`, `press`, `key`), which reads every label on screen, private tabs included ([`remote.md`](remote.md#threat-model)) |
+| `-WBTestPrivate YES` | outside pages open in private tabs; userscripts and `-WBPageProbe` run in private tabs |
+| `-WBPageProbe <expression>`, `-WBPageProbeDelay <seconds>` | evaluates the expression in each loaded page and logs the result |
+| `-WBFrameProbe YES` | logs what every frame does with media ([`privacy.md`](privacy.md)) |
+| `-WBInspectable YES` | lets Safari's Develop menu inspect the pages (always on in Debug) |
+| `-WBLocalOnly YES` | pages and requests reach only loopback hosts (the monkey test) |
+| `-WBOpenURL <address>` | opens the address at launch (UI tests) |
+| `-WBScriptMediaPause YES` | pauses media with a script instead of WebKit's suspension |
+| `-WBBlocklistExpiry <seconds>` | overrides how old block lists may get before a refresh |
+
+Only a launch argument sets them. Nothing in the app's UI or the phone
+remote writes these keys, and on a TV a launch argument comes only from a
+Mac that can launch the app there: Xcode or `devicectl` with the TV paired
+as a device. A normal launch from the Home screen has none, and the next
+one ends them. A build handed to anyone else should compile them out
+(the roadmap's "Before the repository goes public").
+
 ## Diagnosing a site
 
 For a site whose player or page does not work. Three tools, all for the
