@@ -28,28 +28,42 @@ import UIKit
 
 final class PageMediaCenter {
     private var isSessionActive = false
-    /// Whether the shown page's media played at the last update, to log when it changes.
+    /// Whether the shown page's media played, and kept the screen awake, at the last update, to
+    /// log when either changes.
     private var wasPlaying = false
+    private var wasHoldingScreen = false
 
     /// Images for the native player's Now Playing come from an ephemeral session: no cookies,
     /// cache or credentials.
     private static let imageSession = URLSession(configuration: .browserEphemeral)
 
     /// Brings the system up to date with `tab` (the one on screen). `webKitState` is what WebKit
-    /// says the page's media is doing (nil when it cannot tell): it overrules a script report
-    /// that still says "playing". `isAppActive` is false while the app is in the background;
-    /// `isNativePlayerShown` while AVKit's player has the media.
-    func update(tab: BrowserTab?, webKitState: MediaPlaybackState?, isAppActive: Bool, isNativePlayerShown: Bool) {
-        let media = (tab?.media ?? PageMediaSession()).confirmed(by: webKitState, at: Date())
-        UIApplication.shared.isIdleTimerDisabled = isAppActive && !isNativePlayerShown && media.keepsScreenAwake
-        guard !isNativePlayerShown else { return }
-        updateAudioSession(playing: media.isPlayingAudio)
-        if media.isPlayingAudio != wasPlaying {
-            wasPlaying = media.isPlayingAudio
-            let state = webKitState.map { "\($0)" } ?? "unknown"
-            let last = media.latest.map { " after \($0.event)\($0.isMuted ? ", muted" : "")" } ?? ""
+    /// says the page's media is doing (nil when it cannot tell), weighed against the page's
+    /// reports (`PageMediaSession.verdict`). `isAppActive` is false while the app is in the
+    /// background; `isNativePlayerShown` while AVKit's player has the media. Returns the seconds
+    /// after which to update again, nil when the next report will do.
+    @discardableResult
+    func update(tab: BrowserTab?, webKitState: MediaPlaybackState?, isAppActive: Bool, isNativePlayerShown: Bool)
+        -> TimeInterval?
+    {
+        let media = tab?.media ?? PageMediaSession()
+        let verdict = media.verdict(webKit: webKitState, at: Date())
+        let holdsScreen = isAppActive && !isNativePlayerShown && verdict.keepsScreenAwake
+        UIApplication.shared.isIdleTimerDisabled = holdsScreen
+        let state = webKitState.map { "\($0)" } ?? "unknown"
+        let last = media.latest.map { " after \($0.event)\($0.isMuted ? ", muted" : "")" } ?? ""
+        if holdsScreen != wasHoldingScreen {
+            wasHoldingScreen = holdsScreen
+            Diagnostics.log(
+                .video, "Screen saver \(holdsScreen ? "held off" : "allowed")\(last) (WebKit: \(state))")
+        }
+        guard !isNativePlayerShown else { return nil }
+        updateAudioSession(playing: verdict.playsAudio)
+        if verdict.playsAudio != wasPlaying {
+            wasPlaying = verdict.playsAudio
             Diagnostics.log(.video, "Page media \(wasPlaying ? "playing" : "stopped")\(last) (WebKit: \(state))")
         }
+        return verdict.recheckAfter
     }
 
     /// The page's share image (`og:image`), fetched without cookies; nil for a private tab or a

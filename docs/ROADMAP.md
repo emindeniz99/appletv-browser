@@ -558,6 +558,12 @@ the TV was off for every step.
   Not taken from the note: Privacy Mode for every tab (owner: no), arrow
   double-press shortcuts and the app icon following the accent (the note
   ranks them low).
+- Menu and history round (owner, 2026-11-08, branch `feat/menu-history`):
+  - Screen awake: WebKit's "playing" keeps the screen awake and the audio
+    session active whatever the page reports; only WebKit's "none" or
+    "suspended", or its "paused" with 5 s of quiet reports, let the TV
+    sleep (`PageMediaSession.verdict`;
+    [`BUGS.md`](BUGS.md#the-screen-saver-came-on-while-a-page-video-played-2026-11-08)).
 
 ## Known limits
 

@@ -2512,13 +2512,19 @@ extension BrowserViewController: BrowserTabDelegate {
         let update = mediaUpdate
         let tab = currentTab
         Task {
-            // WebKit's own state is checked against the page script's reports
-            // (`PageMediaSession.confirmed`); nil on a WebKit that cannot tell.
+            // WebKit's own state is weighed against the page script's reports
+            // (`PageMediaSession.verdict`); nil on a WebKit that cannot tell.
             let state = await tab?.webView?.mediaPlaybackState()
             guard update == mediaUpdate else { return }
-            mediaCenter.update(
+            let recheck = mediaCenter.update(
                 tab: tab, webKitState: state, isAppActive: UIApplication.shared.applicationState == .active,
                 isNativePlayerShown: nativePlayer != nil)
+            // WebKit tells nobody when its state changes, and a grace period runs out silently:
+            // ask again then, unless something newer asked first.
+            guard let recheck else { return }
+            try? await Task.sleep(for: .seconds(recheck))
+            guard update == mediaUpdate else { return }
+            updateMedia()
         }
     }
 

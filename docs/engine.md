@@ -1991,20 +1991,37 @@ document. `PageMediaCenter` turns that into:
   which WebKit activates as the element starts, and the app's activation
   right after it must not compete with it (BUGS.md, source A at 00:00).
 
-Every update checks the script's reports against WebKit's own state
+Every update weighs the script's reports against WebKit's own state
 (`requestMediaPlaybackStateWithCompletionHandler:`, an optional bridge
-part): when WebKit says the page has no media or its media is suspended,
-every element counts as paused, so a report the page left saying
-"playing" (an element suspended without a `pause` event, a frame that went
-without `unload`) cannot keep the TV awake or the audio session active
-(`PageMediaSession.confirmed`). WebKit's "paused" does not count: for the
-film site's source B it answered "paused" for 12 s while the video played
-(simulator, 2026-11-08), and the TV could have slept through the film. A
-real pause reaches the reports as a `pause` event.
+part; `PageMediaSession.verdict`):
+
+- WebKit says the page has no media, or its media is suspended: nothing
+  plays, whatever a report the page left behind says (an element
+  suspended without a `pause` event, a frame that went without
+  `unload`). The screen may sleep at once.
+- WebKit says "playing": the screen stays awake and the audio session
+  active, even when the reports say everything stopped. On the owner's TV
+  (2026-11-08) a page's player sent `pause` and `playing` back and forth
+  while its video played, and the screen saver came on. The one exception
+  is a page whose playing media, by the reports, is only muted loops:
+  WebKit's state covers the whole web view, so its "playing" is then that
+  loop, and the reports decide as below.
+- WebKit says "paused", or cannot tell: the reports decide, and the
+  screen may sleep only after they have said nothing plays for 5 s
+  (`PageMediaSession.settleTime`). WebKit's "paused" alone does not
+  count: for the film site's source B it answered "paused" for 12 s while
+  the video played (simulator, 2026-11-08). A real pause reaches the
+  reports as a `pause` event.
+
+WebKit says nothing when its own state changes, so while the verdict
+leans on WebKit or on the 5 s of grace, the app asks again after the
+grace (or every 5 s while WebKit and the reports disagree).
 
 The log line for a change names the report that caused it: `Page media
 stopped after pause (WebKit: playing)`, with `, muted` when the element is
-muted. Interruptions of the app's audio session are logged too.
+muted; `Screen saver held off …` and `Screen saver allowed …` say when the
+idle timer changes. Interruptions of the app's audio session are logged
+too.
 
 **Suspended, not paused.** A tab that goes to the background, and the page
 under the menu, a panel or the search screen, have their media suspended
