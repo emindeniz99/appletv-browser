@@ -10,9 +10,14 @@
 #               (commit included); start again at the lint.
 #   Run it in the background: the build and tests take 5 to 10 minutes.
 # Environment: WB_WORK_ROOT (docs/testing.md, Work folder; default build/), where the worktree,
-# DerivedData and SwiftPM build go; WB_ATV_UDID with --install. Locks: devlock "xcode-build",
-# "native-tests" and, with --install, "appletv".
+# DerivedData and SwiftPM build go; WB_ATV_UDID with --install. Locks: devlock "merge-gate"
+# (the whole run), "xcode-build", "native-tests" and, with --install, "appletv".
 set -euo pipefail
+# One gate at a time: every run uses the same worktree, so a second run waits for the first
+# (devlock "merge-gate") instead of deleting the worktree under it.
+if [ -z "${WB_MERGE_GATE_LOCKED:-}" ]; then
+    WB_MERGE_GATE_LOCKED=1 exec devlock run merge-gate "merge gate: $*" 3600 -- "$0" "$@"
+fi
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=${WB_WORK_ROOT:-$root/build}
 tree="$work/merge-worktree"
