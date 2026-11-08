@@ -617,6 +617,19 @@ the TV was off for every step.
   Not taken from the note: Privacy Mode for every tab (owner: no), arrow
   double-press shortcuts and the app icon following the accent (the note
   ranks them low).
+- No gap in blocking while block lists compile (2026-11-08, owner: keep the
+  old lists until the new ones are ready; [`BUGS.md`](BUGS.md), details in
+  [`engine.md`](engine.md#compiling-once)): a launch attaches each group's
+  last compiled list from the store before compiling its new JSON, a
+  relaunch in the middle finds them again, the smallest groups compile
+  first when there is nothing to keep, the update runs in a background
+  task, and the log's compile times leave out suspended time and give the
+  peak footprint. Simulator: old lists attached within a second (nothing
+  for 7 s before); first install blocks after 2 s (10 s before). The 482 s
+  "ads" compile on the TV was the app suspended in the background. WebKit
+  compiles one list at a time per process, so compiling in parallel or in
+  chunks gains nothing (Mac: 14.6 s for all six at once, 16.1 s one by
+  one).
 
 ## Known limits
 
@@ -657,9 +670,12 @@ These are choices or platform limits, not planned work:
 - With a single site's cookies backed up, signing out of that site and
   then losing the app within 5 s looks like a purge, and the next launch
   signs back in.
-- After an install or a purge of Caches, the block lists compile for about
-  28 s (six groups) and pages load unblocked meanwhile; the advanced rules
-  follow 5 s later. A page loaded before they are ready gets none.
+- After a purge of Caches or a first install, the block lists compile for
+  about 28 s (six groups); the smallest groups come first, so a page loaded
+  in the first second or two is unblocked and later ones are blocked by
+  what has compiled so far. The advanced rules follow 5 s after the last
+  group; a page loaded before they are ready gets none. After an update the
+  previous lists block meanwhile.
 - Sites' localStorage and IndexedDB live in Caches on the TV, the only place
   WebKit writes them there, so a purge takes them.
 - HTML filtering and raw JavaScript rules are not applied, and subframes

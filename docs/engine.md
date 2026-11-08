@@ -850,15 +850,54 @@ AppleTVBrowser fork. For a bundled group the digest comes from
 1. deletes what a compile cut short left behind: in the store's folder every
    file not named `ContentRuleList-<identifier>`, and in `tmp` every file
    starting with `ContentRuleList`;
-2. for each group, looks the name up (`lookUpContentRuleListForIdentifier:`)
+2. attaches, for each group whose new name the store does not have, the
+   list the last run used for that group: the newest `wb-blocklist-<group>-…`
+   in the store (`BlocklistPlan.previousLists`). Pages are blocked by the
+   old rules from the first load while the new list compiles;
+3. for each group, looks the name up (`lookUpContentRuleListForIdentifier:`)
    and compiles only on a miss, one group at a time, with the JSON read off
-   the main thread and checked against its digest;
-3. hands each list to live web views as it arrives
+   the main thread and checked against its digest. Groups with nothing
+   attached go first, smallest first (`BlocklistPlan.compileOrder`), so a
+   first install blocks something within a second or two instead of after
+   the largest group;
+4. hands each list to live web views as it arrives
    (`contentBlockerDidChange`); a web view adds new lists before it removes
-   old ones, so a swapped list leaves no gap;
-4. removes our other names from the store (`getAvailableContentRuleListIdentifiers:`
+   old ones, so a swapped list leaves no gap. Open pages are not reloaded:
+   their next loads, and the current tab's next page, use the new list;
+5. removes our other names from the store (`getAvailableContentRuleListIdentifiers:`
    and `removeContentRuleListForIdentifier:`), the old single list
-   `wb-block-list` included, and never touches a name that is not ours.
+   `wb-block-list` included, once every group is done, and never touches a
+   name that is not ours. A group whose new JSON failed to compile keeps its
+   old list attached and in the store.
+
+The old names leave the store only in step 5, so an app that ends in the
+middle (a relaunch, a crash) finds them again at its next launch: the
+groups it finished come from the store by their new names, the rest from
+their old lists, and the compiles start again. WebKit does not resume a
+compile cut short; step 1 deletes its temporary file.
+
+An update runs inside a background task (`beginBackgroundTask`), so the
+compiles go on for a while after the app leaves the front: in the
+simulator, four of six groups compiled in the 30 s or so after Settings
+was opened over the app. tvOS then suspends the app, and the compile stops
+until the app is back. The log's compile time leaves out the time the app
+was suspended, found from gaps of 3 s or more in a 100 ms sampling timer
+(`SuspendedTime`), and says so: `compiled <n> rules in <s> s running
+(<t> s in all, the app was suspended for the rest)`. With the process
+stopped for 30 s in the simulator (`kill -STOP`), privacy-2 logged 4.9 s
+running of 35.0 s. Each line also gives the app's footprint before and at
+most during the compile, from the same timer.
+
+WebKit runs every compile of a process on one queue. Measured on a Mac
+(`WKContentRuleListStore`, the six groups of 2026-11-08): one after another
+16.1 s; all six at once 14.0 s; all six at once through six store objects
+14.6 s, with each finishing only after the one before it. So the app keeps
+compiling one at a time; the order decides when protection arrives, not
+how long the whole takes. Splitting a group would not help either: the
+compile time grows roughly in proportion to the rules (ads 118,000 rules
+5.0 s, privacy-2 115,000 rules 3.8 s, privacy 62,000 rules 2.0 s on the
+Mac), the pieces would still compile one after another, and an
+`ignore-previous-rules` exception reaches only the rules of its own list.
 
 The three cache selectors form their own protocol,
 `WebKitContentRuleListCache`, checked by `BridgeCheck` as an optional part:
@@ -868,7 +907,8 @@ On the Apple TV (tvOS 27.2) the first launch compiled ads in 7.1 s, privacy
 in 3.7 s and badware in 0.8 s, and the store then held 48.3, 25 and 3.8 MB.
 The next launch found all three by name within the launch second. While
 they compile, the first page loads unblocked: after an install or a purge
-of Caches, the first 12 s or so of browsing go without blocking. The app's
+of Caches, the first 12 s or so of browsing went without blocking (now the
+smallest group comes first; see below). The app's
 memory footprint went from 9 to 16 MB during the cold compile and from 9 to
 10 MB on a warm launch (`memory` lines in the diagnostics log). The web
 content processes' memory was not measured: `devicectl` reports no memory
@@ -881,6 +921,27 @@ ready" (four groups took 19.7 s before). The footprint went from 16 to
 26 MB during the compiles and to 41 MB once the advanced-rules engine was
 built (26,896 rules, 4.8 s). The next launch found all six by name within
 the launch second, at 17 MB, and loaded the advanced rules in 0.1 s.
+
+On 2026-11-08 a new build on the TV logged `ads: compiled 117992 rules in
+482.5 s`: the app had been suspended in the background for 468 s of it,
+and nothing was attached meanwhile, though the six old lists were in the
+store ([`BUGS.md`](BUGS.md)). Measured since in the simulator
+(`WebBrowser-Testbed-BL`, Release, the six groups of 2026-11-07 and then
+of 2026-11-08; the log has whole seconds):
+
+| | Before | After |
+| --- | --- | --- |
+| Install with new lists, old ones in the store: first list attached | 7 s (ads compiled) | within 1 s (the six old lists) |
+| The same, all new lists in | 19 s | 19 s |
+| First install, nothing in the store: first list attached | 10 s (ads, 117,679 rules) | 2 s (badware), hosts by 6 s, privacy by 8 s |
+| The same, all in | 23 s | 20 s |
+| Relaunch 6 s into a change | the compiles start over, nothing attached | three groups from the store, three old lists, no gap |
+
+The app's footprint peaked at 290 to 395 MB during the ads compile in
+the simulator (the compiler works in the app's process; a Mac process
+compiling the same JSON peaked at 264 MB), and fell back to 58 to 113 MB
+after. The TV's footprint during a compile is still to be read from its
+log lines.
 
 The compiled lists live in a store at `Library/Caches/ContentRuleLists`
 (`storeWithURL:`), not in WebKit's default store. On the Apple TV the

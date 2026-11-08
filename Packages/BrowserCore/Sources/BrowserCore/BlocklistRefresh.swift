@@ -223,4 +223,66 @@ public enum BlocklistPlan {
         let exact = (updated + bundled).contains { $0.group == group.name && $0.listIDs == group.listIDs }
         return !exact || !unconverted.isDisjoint(with: group.listIDs)
     }
+
+    /// The compiled lists to attach before anything compiles, so pages are never unblocked while
+    /// a group's new JSON compiles (owner, 2026-11-08: a new build left the TV without blocking
+    /// for 8 minutes). For each wanted group that nothing is attached to and whose candidates the
+    /// store does not have, the newest list of ours the store keeps for that group name: the one
+    /// the last run used. The store removes it only after the new one is in, and a relaunch in
+    /// between finds it again. A group the store has a candidate for gets that one at once anyway.
+    /// `store` is every identifier in the store with its file's date, when known.
+    public static func previousLists(
+        for entries: [Entry], attached: Set<String>, store: [(identifier: String, modified: Date?)]
+    ) -> [String: String] {
+        let available = Set(store.map(\.identifier))
+        var result: [String: String] = [:]
+        for entry in entries where !attached.contains(entry.group.name) {
+            guard !entry.candidates.contains(where: { available.contains($0.identifier) }) else { continue }
+            let older = store.filter { RuleListIdentifier.group(of: $0.identifier) == entry.group.name }
+            let newest = older.max { a, b in
+                (a.modified ?? .distantPast, a.identifier) < (b.modified ?? .distantPast, b.identifier)
+            }
+            if let newest { result[entry.group.name] = newest.identifier }
+        }
+        return result
+    }
+
+    /// The order to compile in. Groups with nothing attached come first, so a first install (or
+    /// a purged Caches) blocks something within seconds instead of after the largest group; then
+    /// the groups an older list covers meanwhile. Within each, the smaller group first: its
+    /// compile is shorter, so protection arrives sooner. Ties keep the plan's order.
+    public static func compileOrder(_ entries: [Entry], attached: Set<String>) -> [Entry] {
+        entries.enumerated().sorted { a, b in
+            let left = (attached.contains(a.element.group.name) ? 1 : 0, rules(a.element), a.offset)
+            let right = (attached.contains(b.element.group.name) ? 1 : 0, rules(b.element), b.offset)
+            return left < right
+        }.map(\.element)
+    }
+
+    private static func rules(_ entry: Entry) -> Int {
+        entry.candidates.first?.rules ?? entry.group.estimatedRules
+    }
+}
+
+/// Time the app was suspended, found from the gaps between the ticks of a timer that runs
+/// every 100 ms. tvOS suspends an app some time after it leaves the front (at once, or when its
+/// background task runs out), and nothing runs then, WebKit's compiles included, while a
+/// monotonic clock keeps counting. A compile that started at launch as the app went to the
+/// background was logged as 482 s on the TV, about 470 s of it suspended. Time in the
+/// background is not suspension by itself: in the simulator, four groups compiled in the
+/// background task's time. Durations subtract only the gaps.
+public struct SuspendedTime: Sendable {
+    /// A gap this long between ticks is time the process did not run. The main thread is
+    /// never busy that long (the system's watchdog would end the app first).
+    public static let gap: Duration = .seconds(3)
+
+    private var last: ContinuousClock.Instant?
+    public private(set) var total: Duration = .zero
+
+    public init() {}
+
+    public mutating func tick(at instant: ContinuousClock.Instant) {
+        if let last, instant - last >= Self.gap { total += instant - last }
+        last = instant
+    }
 }
