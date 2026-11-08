@@ -272,9 +272,9 @@ works).
 
 ### Add to Home Screen
 
-A paired page that is not running from the Home Screen shows a small "Add
-to Home Screen" chip at the top of the panel (and the same entry in This
-phone); it opens a sheet with the steps. iOS gives a Home Screen copy its
+A paired page that is not running from the Home Screen offers "Add to
+Home Screen" in This phone (the status pill opens it); it opens a sheet
+with the steps. iOS gives a Home Screen copy its
 own storage, apart from Safari's, so the copy must pair on its own, and
 iOS starts it at the address it was added from: with no web app manifest
 (the loader has none, and a test keeps it that way) there is no other
@@ -468,9 +468,23 @@ three directions of the
   state when it is not open, and aA at its right for This Site (a sheet).
   A tap on the pill opens This phone: Home or Shared and what each
   protects against, the status, pointer speed, Rename and Add to Home
-  Screen. Under it, the yellow "Not protected" banner on the TV's own page
-  (a tap opens This phone), "Name this phone" once after pairing, and the
-  Add to Home Screen chip.
+  Screen, which lives only there (owner, 2026-11-08: no chip on the main
+  screen, nothing pushes it). Under the pill, the yellow "Not protected"
+  banner on the TV's own page (a tap opens This phone) and "Name this
+  phone" once after pairing.
+- **"Not protected" closes for good** with its ✕ (owner, 2026-11-08:
+  "seeing it once is enough"); This phone keeps saying it. The page
+  remembers it in its storage (`tvremote.notProtectedClosed`, so per phone
+  and per page), and shows the banner again when it matters: when the
+  phone pairs anew (a new pairing, or after the TV forgot it) and when the
+  TV's This Network goes from Shared back to Home (the state's `network`;
+  the page keeps the last value it saw in `tvremote.lastNetwork`).
+- **The keyboard:** iOS Safari keeps the page's size when the keyboard
+  opens and pans the visible area over it, which pushed the status pill
+  under the clock in Type. While the keyboard is up the panel's column
+  follows the visual viewport instead (`viewport.ts`: its height and top),
+  and the banner and the mode bar step aside; without the keyboard it is
+  100dvh, which stops above Safari's floating bottom bar.
 - **Bottom:** a mode bar, Pointer, Scroll, Type, Tabs and Media (C's
   frame); each mode fills the screen. A red dot marks Type while the TV
   asks for text and Media while something plays, and a new prompt
@@ -490,7 +504,7 @@ three directions of the
 - **Scroll:** a one-finger scroll surface, Page Up and Page Down (one
   scroll command of 500 points each, the most one carries; the protocol
   has no page step), and Zoom Out, the zoom level, Zoom In and Fit to
-  Width.
+  Width (with its label beside the icon, owner 2026-11-08).
 - **Type:** the TV's prompt when it asks (a password field for a secure
   one; Fill and Fill and Go), an address or search with Open and Open in
   New Tab, and the favorites.
@@ -626,7 +640,8 @@ The iPhone's own Apple TV keyboard does not go through this server; it is
 tvOS's remote text session (see `testing.md`, Typing from the iPhone
 keyboard).
 
-TV to phone: `state` (the page on screen, the normal tabs, favorites, an
+TV to phone: `state` (This Network's choice as `network`, `home` or
+`shared`; the page on screen, the normal tabs, favorites, an
 open prompt, Now Playing, `site` for This Site, `screen` for the screen
 list), and `notice` with a code when a command could not run (`no-prompt`,
 `tab-gone`, `favorite-gone`, `no-media`, `busy`, `no-page`, `no-site`,
@@ -742,8 +757,9 @@ controls (the menu's TABS) leads that row. A tap sends `ctl` with the list's
 `screen-changed` and presses nothing. The press is `accessibilityActivate()`
 on the element, as for agent access; focus does not move.
 
-A control that deletes something or turns the remote off carries `x:
-true`. SwiftUI's `role: .destructive` reaches no accessibility property,
+A control that deletes or forgets something carries `x: true`, and the
+phone shows it in red; one that only stops something, such as Turn Off,
+does not (owner, 2026-11-08). SwiftUI's `role: .destructive` reaches no accessibility property,
 so the app marks these itself: their accessibility identifier ends with
 `.destructive` (`AgentSnapshot.destructiveSuffix`), next to the `tvOnly.`
 prefix. A page cannot set an identifier. Give every new button that

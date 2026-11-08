@@ -1367,10 +1367,13 @@ second connection, the scripts' WebSocket client as the test phone,
 watches the TV's state to see each press land. With a page open on the
 TV, a drag on the trackpad's scroll strip must send scrolls and no pointer
 move, and the same drag on the pad a move (the page's `tvRemote.send` is
-wrapped to count them). 35 checks; on 2026-11-08 they passed in the
-simulator with the React panel (which asks once for a name after
-pairing, and puts Add to Home Screen's address in a sheet behind its
-chip).
+wrapped to count them). On the TV's own page, "Not protected" closed with
+its ✕ must stay closed after a reload and show again once the TV's This
+Network went to Shared and back to Home (agent access presses the two
+rows on the Phone Remote screen); the main screen has no Add to Home
+Screen chip, and the entry in This phone opens the sheet with the
+transfer address. 38 checks; on 2026-11-08 they passed in the simulator
+with the React panel.
 
 Two things the tester does that a phone does not need: it tells the page
 it is visible (a window nobody sees is hidden, and the loader does not

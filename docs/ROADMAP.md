@@ -851,8 +851,14 @@ the TV was off for every step.
   - Open: a Tab History list on the phone (needs the tab's back and
     forward entries in `state`), Reload and live typing (no commands for
     them), the phone's Menu closing This Site or Settings as the remote's
-    does, a "Forget this TV" on the phone, and the iOS keyboard pushing the
-    page up in Type.
+    does, and a "Forget this TV" on the phone.
+  - Polish after the owner's review (2026-11-08, branch
+    `fix/remote-polish`): the panel stays in place while the iOS keyboard
+    is up in Type; Fit to Width has a label; Add to Home Screen lives only
+    in This phone; "Not protected" closes for good and comes back on a new
+    pairing or a switch from Shared to Home (the state's `network`); Turn
+    Off is no longer shown as destructive. Checked in the simulators; the
+    keyboard not in the Home Screen copy.
 
 ## Known limits
 
