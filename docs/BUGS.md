@@ -80,6 +80,21 @@ tile, and whether the hardware Play/Pause still pauses the page in front
 (the app's command handler may now take it), only the TV can say. Try
 `-WBAppNowPlaying YES` alone first, then with `-WBExclusiveAudio YES`.
 
+On the TV (coordinator, 2026-11-08, radio.garden): with
+`-WBAppNowPlaying YES` no tile, and a Play/Pause tap still paused the
+page; with both switches still no tile. Both stay off by default.
+
+`MPNowPlayingSession` is the one route left untried: it publishes Now
+Playing for `AVPlayer` instances, so it would need a silent stand-in
+player beside WebKit's real one. Not built, for two reasons: AVKit's own
+player, which publishes through it, showed no tile in the TV's Control
+Center either on 2026-11-07 (engine.md, Page media), and a silent player
+whose state must be kept in step with a page it does not play is a
+second source of truth for every command. Before more code, check on the
+TV whether any app (TV, Music) shows a Now Playing tile in Control Center
+on tvOS 27.2 at all; if none does, the tile is gone from that release and
+this is not the app's to fix.
+
 ### The film site's source A stays at 00:00 in the page on the TV (2026-11-08)
 
 On the Apple TV (private tab, build `9f8e6b0`), a click on source A's
