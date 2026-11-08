@@ -1055,6 +1055,17 @@ Apple TV and pushed before the next starts. Open bugs in
    around the TV connection read with `useSyncExternalStore`. No Next.js,
    Vite, Tailwind or styled kit. Fixes the banner under the status bar
    (BUGS.md) on the way.
+10. **Profiles** (owner, 2026-11-08: "many people use the TV"). The
+    browser's own profiles, not tvOS's users ("Runs as Current User" needs
+    an explicit App ID and has no lock). Owner's answers: each profile
+    keeps everything apart (cookies and logins, history, bookmarks,
+    settings, tabs); a PIN is optional, per profile; a PIN is a lock, not
+    encryption; paired phones undecided. Proposed: a profile picker at
+    launch and in the menu, a PIN typed with the remote or from the phone,
+    and a Guest profile that is always private. First a feasibility check:
+    a separate website data store per profile in tvOS 27's WebKit (through
+    the runtime bridge), then a design, then the build.
+
 Need an explicit App ID (the app signs with a wildcard profile): Top Shelf
 and iCloud sync (Later, below), and saved passwords from iCloud Keychain on
 sign-in pages (device checklist 18: Associated Domains).
