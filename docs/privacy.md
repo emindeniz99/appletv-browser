@@ -145,7 +145,8 @@ Updates shows the sheet for the new one.
 | This Site's other choices per site (Request As, Dark Pages, Minimum Font Size, Text Size, Bolder Text, Hide Sticky Bars, Pointer Mode, Autoplay, Pop-ups, JavaScript, Strict Security, Referrer); the menu's Dark button writes here too | `UserDefaults`, at most 200 sites, 8 KB | Reset This Site, Remove in Settings > Website Settings, Clear History and Reset Everything |
 | Which block lists are on, and the ETag, version and last fetch of each list fetched on the TV | `UserDefaults`, at most 8 KB | turning a list back to its default |
 | Compiled block lists, refreshed catalogs (and later the lists themselves) | `Caches/ContentRuleLists`, `Caches/Blocklists` | tvOS may empty Caches; the app compiles again from its bundled lists |
-| A copy of the persistent cookies of normal tabs | the Keychain, this device only, at most 256 KB ([`storage.md`](storage.md#keychain-copy-of-the-cookies)) | Clear Cookies & Website Data; deleting the app (the next install's first launch deletes it before anything is restored) |
+| A copy of the persistent cookies of normal tabs, one per profile | the Keychain, this device only, at most 256 KB for the default profile and 128 KB for each other one ([`storage.md`](storage.md#keychain-copy-of-the-cookies)) | Clear Cookies & Website Data (the active profile's copy); deleting the profile; deleting the app (the next install's first launch deletes every profile's copy before anything is restored) |
+| A profile's PIN, as a salted PBKDF2 hash, with the count and time of wrong PINs | the Keychain, this device only ([`storage.md`](storage.md#the-pin-verifier)) | Remove PIN; deleting the profile; deleting the app (the next install's first launch) |
 | A log of engine, page and video failures and launches; pages as scheme, host and path, private tabs as "(private tab)" | `Caches/Diagnostics`, at most 256 KB ([`storage.md`](storage.md#diagnostics-log)) | Clear Log in Settings > About; tvOS may empty Caches |
 | Site icons | `Caches/Favicons`, one PNG per site, hashed file names, at most 200 | Clear Cookies & Website Data |
 | Favourites' large icons, and the site's colour and short name from its manifest | the icons in `Caches/FavoriteIcons` (one PNG per distinct icon, named by its hash); the colour, the name and the icon's file name in the bookmark | removing the bookmark (its icon file goes at the next save); tvOS may empty Caches |
@@ -208,14 +209,38 @@ browser supports it. In the simulator (2026-11-07) the test server saw
 
 Deleting the app removes its container, `UserDefaults` included. Keychain
 items can outlive it (the simulator kept the cookie copy through a delete),
-so the first launch after an install deletes the app's Keychain items before
-the cookie restore runs, and only then sets `install.marker` in
-`UserDefaults`. A reinstall starts signed out. Nothing but the cookie copy
-goes to the Keychain.
+so the first launch after an install deletes every profile's cookie copy
+and every PIN before the cookie restore runs, and only then sets
+`install.marker` in `UserDefaults`. A reinstall starts signed out, with
+no PIN. Besides the cookie copies and the PINs, only the phone remote's
+pairing goes to the Keychain ([Phone remote](#phone-remote)), and the
+reinstall leaves that alone.
 
 Clear Cookies & Website Data also resets the ephemeral sessions and deletes
 what older Webby builds left: the shared session's cookies and cache, its
 `HSTS.plist` host list, and Webby's `BrowserCache` folder.
+
+## Profile PINs
+
+A PIN is a lock, not encryption (owner, 2026-11-08). It keeps one member
+of the household out of another's profile. It does not protect the data
+from someone with the device and a Mac: the profile's sites, history and
+settings are stored as they are without a PIN
+([`design/profiles.md`](design/profiles.md#room-for-encryption-later)).
+
+- Four digits, typed on the app's own pad, not the system's text entry,
+  so nothing offers to remember or dictate them. The pad shows dots, never
+  the digits; VoiceOver hears "2 of 4 digits entered".
+- The digits are never logged, written to disk or sent anywhere. The
+  Keychain keeps a random 16-byte salt and a PBKDF2-SHA256 hash with
+  100,000 rounds, this device only, so it never reaches iCloud or a
+  backup ([`storage.md`](storage.md#the-pin-verifier)). Four digits are
+  still only 10,000 guesses for someone who can read that item.
+- The count of wrong PINs is in the Keychain item too, so killing the app
+  does not reset it. After 5 wrong PINs the pad waits 30 seconds, then
+  twice as long after each further one, up to 15 minutes.
+- A forgotten PIN has no reset: deleting the profile, with its data, is
+  the way past it.
 
 ## Block All Cookies
 

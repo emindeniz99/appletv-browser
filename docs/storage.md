@@ -26,7 +26,8 @@ So the app splits its data by whether losing it is acceptable (owner,
 | Sites with Answer Cookie Banners off, 100 sites | `UserDefaults` key `cookieBanners.offSites`, 4 KB share |
 | Sites that keep their tracking parameters, 100 sites | `UserDefaults` key `trackingParameters.keptSites`, 4 KB share |
 | Which block lists are on, each fetched list's ETag, version and last fetch, each group's compile time | `UserDefaults` key `blocking.lists`, 8 KB share |
-| A copy of the persistent cookies | the Keychain, at most 256 KB; deleted at the first launch after a reinstall |
+| A copy of the persistent cookies, per profile | the Keychain, at most 256 KB for the default profile and 128 KB for each other one; deleted at the first launch after a reinstall |
+| Each profile's PIN verifier and its count of wrong PINs | the Keychain, this device only (see [The PIN verifier](#the-pin-verifier)) |
 | The phone remote's paired phones, 8 at most: the name, system and browser, Home Screen or not, the last home-network address, when it was paired and last seen, the transport it last used | `UserDefaults` key `remote.pairedPhones`, 3 KB share |
 | Each paired phone's credential for the phone remote, and the TV's certificate | the Keychain, this device only ([`remote.md`](remote.md#pairing)); the one-time code's secret is kept in memory only |
 
@@ -123,14 +124,20 @@ owner decided on 2026-11-07 to keep a Keychain copy of the cookies anyway
 ## Keychain copy of the cookies
 
 `CookieVault` (`Browser/Store/CookieVault.swift`, rules in `CookieBackup`
-in BrowserCore) copies the persistent, unexpired cookies of WebKit's
-default store to the Keychain:
+in BrowserCore) copies the persistent, unexpired cookies of the active
+profile's store to the Keychain:
 
-- Generic password items, service `<bundle id>.cookie-backup`, one item per
-  16 KB chunk (account `0`, `1`, ...), accessible after first unlock, this
-  device only, so they never reach iCloud or a backup.
-- At most 256 KB. Past that the cookies that expire soonest are left out;
-  a cookie over 8 KB is never copied. Session cookies are never copied.
+- Generic password items, one item per 16 KB chunk (account `0`, `1`,
+  ...), accessible after first unlock, this device only, so they never
+  reach iCloud or a backup. Each profile has its own service:
+  `<bundle id>.cookie-backup` for the default profile (the name it had
+  before profiles), `<bundle id>.cookie-backup.<id>` for the others
+  (`ProfilePaths.cookieBackupService`). Guest has none: nothing is backed
+  up, restored or deleted while it is active.
+- At most 256 KB for the default profile and 128 KB for each other one
+  (`CookieBackup.cap`), so five profiles take at most 768 KB. Past the cap
+  the cookies that expire soonest are left out; a cookie over 8 KB is
+  never copied. Session cookies are never copied.
 - Written 5 seconds after the last page load of a normal tab and when the
   app goes to the background, and only when the cookies changed. Nothing
   is written until the launch restore has finished (`CookieBackupGate`):
@@ -150,26 +157,69 @@ default store to the Keychain:
   cannot interrupt a WebKit callback). A cookie WebKit
   still has keeps WebKit's value. A backup with a missing chunk restores
   nothing.
+- A profile switch backs up the profile being left, then restores the new
+  one's copy as a launch does. The vault's state (what was last written,
+  whether the restore has run) starts again whenever the active profile
+  changes, so one profile's copy is never compared with another's or
+  written under another's service.
 - Private tabs use another store, which the copy never reads.
-- Clear Cookies & Website Data and Reset Everything delete the copy.
+- Clear Cookies & Website Data and Reset Everything delete the active
+  profile's copy; deleting a profile deletes its own (`ProfileSecrets`).
   Clear Cache leaves it, and WebKit's cookies, alone.
-- Deleting the app deletes the copy too, at the next install's first
-  launch. Keychain items can outlive the app: in the simulator a reinstall
-  found the item of the deleted copy and logged `First launch after install;
-  deleted 1 Keychain cookie items`. The app sets `install.marker` in
-  `UserDefaults`, which a delete wipes, only after deleting the items, and
-  the launch restore runs after that, so a reinstall never signs back in
-  (`CookieBackup.launchBackup` in BrowserCore). Nothing else goes to the
-  Keychain: bookmarks and settings stay in `UserDefaults` only. The first
-  launch of the build that added the marker deleted the copy once on
-  upgraded installs too; WebKit's cookies stayed.
+- Deleting the app deletes every profile's copy and every PIN too, at the
+  next install's first launch. Keychain items can outlive the app: in the
+  simulator a reinstall found the item of the deleted copy and logged
+  `First launch after install; deleted 1 Keychain cookie items` (the line
+  now reads `deleted <n> Keychain items of profiles`). With no
+  `install.marker` in `UserDefaults`, which a delete wipes, the launch
+  lists every generic password of the app and deletes those whose service
+  is `<bundle id>.cookie-backup`, starts with `<bundle id>.cookie-backup.`,
+  or is `<bundle id>.profile-pin`
+  (`CookieBackup.servicesFromEarlierInstall`, tested never to match the
+  phone remote's `local.appletvbrowser.phone-remote`). It sets the marker
+  only after that, and the restore runs after it, so a reinstall never
+  signs back in and never inherits a PIN (`CookieBackup.launchBackup` in
+  BrowserCore). Bookmarks and settings stay in `UserDefaults` only. The
+  first launch of the build that added the marker deleted the copy once
+  on upgraded installs too; WebKit's cookies stayed.
 
 Checked in the simulator: after signing in to the local test site, we
 stopped the app, deleted `Library/Cookies` and `Library/WebKit`, and
 launched it again. The first request of the restored tab carried
 `wbsession=cookietest` and the page said "Signed in". Clear Cookies &
 Website Data then left no item of the app in the simulator's Keychain
-database, and the reloaded page arrived without a cookie.
+database, and the reloaded page arrived without a cookie. The per-profile
+services and the reinstall sweep over every profile are not yet checked
+in the simulator or on the TV.
+
+## The PIN verifier
+
+A profile's PIN is a lock, not encryption (owner, 2026-11-08; see
+[`privacy.md`](privacy.md#profile-pins)). `ProfilePIN`
+(`Browser/Profiles/ProfilePIN.swift`, rules in `PINVerifier`, `PINBackoff`
+and `PINRecord` in BrowserCore) keeps one generic password per profile:
+
+- Service `<bundle id>.profile-pin`, account the profile's id (`default`
+  for the default profile), after first unlock, this device only. Guest
+  never has one.
+- The item is JSON with one-letter keys: a random 16-byte salt (`s`),
+  PBKDF2-HMAC-SHA256 with 100,000 rounds over the four digits (`h`, 32
+  bytes), the count of wrong PINs in a row (`f`) and the time of the last
+  one (`t`). The PIN itself is never stored. A test pins the rounds and
+  the salt length, and checks the hash against published PBKDF2-SHA256
+  vectors.
+- The count is written at every wrong PIN, so killing the app does not
+  reset the wait. Four wrong PINs cost nothing; the fifth starts a 30
+  second wait, each further one doubles it, up to 15 minutes. During a
+  wait no PIN is checked or counted. A right PIN resets the count.
+- A clock set back puts the last failure in the future. The check then
+  moves it to now and writes it back, so the wait runs its normal length
+  from that moment instead of until the clock catches up.
+- The item is updated in place (`SecItemUpdate`), never deleted and added
+  again, so a kill cannot leave a profile without its PIN.
+- A profile marked as locked whose item cannot be read stays locked:
+  every check is wrong. Deleting the profile is the way past it, as for a
+  forgotten PIN.
 
 ## UserDefaults budget
 
