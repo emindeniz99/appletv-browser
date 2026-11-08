@@ -104,8 +104,9 @@ final class NativeVideoPlayer: NSObject {
     private var failureObserver: (any NSObjectProtocol)?
 
     /// `hidesNowPlaying` (Hide What's Playing from Other Devices): on tvOS AVKit always publishes
-    /// the item to the system's Now Playing (`updatesNowPlayingInfoCenter` is iOS-only in the SDK;
-    /// setting it through KVC raised an exception and ended the app in the simulator, BUGS.md), so
+    /// the item to the system's Now Playing (`updatesNowPlayingInfoCenter` is iOS-only in the SDK,
+    /// and on tvOS its setter raises "not available on this platform", however it is called:
+    /// docs/bugs/2026-11-08-kvc-now-playing-crash.md), so
     /// the item carries only a neutral title, the app's name, and no site or picture
     /// (docs/privacy.md, Now Playing, says what still shows).
     init(source: Source, hidesNowPlaying: Bool = false) {
