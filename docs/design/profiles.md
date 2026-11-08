@@ -476,7 +476,32 @@ the next, as the roadmap asks:
 6. **The phone (1 day).** The profile in the state, the PIN pad on the
    phone, the switch from the panel. Option C later, if chosen.
 
-## Open questions for the owner
+## Owner's answers (2026-11-08)
+
+1. TV checks: the cookie-file run is done (research note, both locations
+   work). The defaults-limit run that cuts the fallback tabs is skipped;
+   measure the limit without touching the owner's data in step 1, and if
+   the TV counts the whole app, move bookmarks out of UserDefaults.
+2. Paired phones: A now (a phone drives whichever profile is active), C
+   (a phone unlocks one profile without its PIN) later, opt-in.
+3. **Input settings per profile**, not device-wide: one person wants
+   Clicks Only, another Move Pointer.
+4. Deleting the profile is the only way past a forgotten PIN.
+5. **Block list choices per profile** ("someone wants it off"). Profiles
+   with the same choices must share compiled lists: key the compiled
+   groups by their content (the lists in them), compile a group only when
+   no profile has it yet, and remove one when no profile uses it, so the
+   common case stays one set in Caches. The per-profile on/off and
+   per-site pause need no compiling at all.
+6. Userscripts and extensions per profile.
+7. Lock After: 30 minutes by default.
+8. Ask at Launch comes back after the TV sleeps only when a profile has a
+   PIN.
+
+Build all steps (owner, same day), with parallel agents where steps do not
+touch the same files.
+
+## Open questions for the owner (answered above)
 
 1. May an agent run the two TV checks from the research note (the cookie
    file across a relaunch; the per-suite defaults limit, which cuts the
