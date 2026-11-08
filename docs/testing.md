@@ -932,8 +932,9 @@ xcodebuild test -project Browser.xcodeproj -scheme Browser \
 ```
 
 Delete the app from the simulator first to cover a fresh install's first
-launch, which only that launch runs (`xcrun simctl uninstall <sim-udid>
-local.appletvbrowser`): the first launch of a fresh install once crashed in
+launch, which only that launch runs (`xcrun simctl boot <sim-udid>`, then
+`xcrun simctl uninstall <sim-udid> local.appletvbrowser`: on a shut-down
+simulator `uninstall` fails, and the old profiles stay): the first launch of a fresh install once crashed in
 code that a flag then skipped on every later launch (BUGS.md). After a run,
 the diagnostics log in the app's container must name no profile: grep it
 for the test profiles' names (`Test aaaaaaa1`) and expect nothing.

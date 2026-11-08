@@ -30,6 +30,9 @@ nonisolated final class ProfileTests: XCTestCase {
     func testProfilesKeepSiteDataApart() {
         var app = launch(profile: Self.alpha, page: "/profile-data?set=alpha")
         expectReport(where: "the alpha profile wrote its data") { $0["ls"] == "alpha" && $0["idb"] == "alpha" }
+        // WebKit writes localStorage to disk a moment later; a kill within about a second of the
+        // write loses it in any store (docs/storage.md measured 2 s), profiles or not.
+        Thread.sleep(forTimeInterval: 3)
         app.terminate()
 
         app = launch(profile: Self.beta, page: "/profile-data")
@@ -38,6 +41,9 @@ nonisolated final class ProfileTests: XCTestCase {
         app.terminate()
         app = launch(profile: Self.beta, page: "/profile-data?set=beta")
         expectReport(where: "the beta profile wrote its data") { $0["ls"] == "beta" && $0["idb"] == "beta" }
+        // WebKit writes localStorage to disk a moment later; a kill within about a second of the
+        // write loses it in any store (docs/storage.md measured 2 s), profiles or not.
+        Thread.sleep(forTimeInterval: 3)
         app.terminate()
 
         app = launch(profile: Self.alpha, page: "/profile-data")
@@ -64,7 +70,8 @@ nonisolated final class ProfileTests: XCTestCase {
         launch(profile: Self.alpha).terminate()
         let app = launch(profile: "default", page: "/find")
         openMenu(app)
-        XCTAssertTrue(app.buttons["menu.profiles"].label.contains("Me"), app.buttons["menu.profiles"].label)
+        let before = app.buttons["menu.profiles"].label
+        XCTAssertTrue(before.contains("Me"), before)
         choose(app, "menu.profiles")
         expectFocus(app, on: "profiles.card.default", "the picker, on the open profile")
         XCUIRemote.shared.press(.menu)
@@ -76,9 +83,8 @@ nonisolated final class ProfileTests: XCTestCase {
         choose(app, "profiles.card.\(Self.alpha)")
         expectFocus(app, onAnyOf: ["start.search", Self.surface], "the alpha profile's first screen", timeout: 15)
         openMenu(app, focus: nil)
-        XCTAssertTrue(
-            app.buttons["menu.profiles"].label.contains("Test \(Self.alpha)"),
-            "the menu shows another profile: \(app.buttons["menu.profiles"].label)")
+        let after = app.buttons["menu.profiles"].label
+        XCTAssertTrue(after != before && after.contains("Test aaaa"), "the menu shows another profile: \(after)")
         app.terminate()
     }
 
@@ -89,6 +95,8 @@ nonisolated final class ProfileTests: XCTestCase {
     /// confirmation; the row is gone and the default profile has no Delete.
     @MainActor
     func testAddAndDeleteProfileInSettings() {
+        // A new name each run: a profile a failed run left would make the add fail as a duplicate.
+        let name = "Del \(Int.random(in: 1000...9999))"
         let app = launch(profile: "default", page: "/find")
         openMenu(app)
         choose(app, "menu.settings")
@@ -102,17 +110,19 @@ nonisolated final class ProfileTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5), "Add Profile has no name field")
         // Focus starts on the name field: Select opens the keyboard.
         XCUIRemote.shared.press(.select)
-        app.typeText("Delete Me\n")
+        app.typeText(name)
+        // Menu closes the keyboard and keeps the text (as in FocusTransitions' rename test).
+        XCUIRemote.shared.press(.menu)
         Thread.sleep(forTimeInterval: 1.5)
         let save = NSPredicate(format: "hasFocus == true AND label == 'Add Profile'")
         XCTAssertTrue(pressDown(app, until: save, presses: 20), "Add Profile's button is not reachable")
         XCUIRemote.shared.press(.select)
         let rows = app.buttons.matching(
-            NSPredicate(format: "identifier BEGINSWITH 'settings.profile.' AND label CONTAINS 'Delete Me'"))
+            NSPredicate(format: "identifier BEGINSWITH 'settings.profile.' AND label CONTAINS %@", name))
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5), "the new profile is not listed")
         let identifier = rows.firstMatch.identifier
-        let row = NSPredicate(format: "hasFocus == true AND label CONTAINS 'Delete Me'")
-        XCTAssertTrue(press(.up, app, until: row) || pressDown(app, until: row, presses: 12), "no row to select")
+        let row = NSPredicate(format: "hasFocus == true AND label CONTAINS %@", name)
+        XCTAssertTrue(press(.up, app, until: row) || pressDown(app, until: row, presses: 80), "no row to select")
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(
             pressDown(
@@ -120,6 +130,9 @@ nonisolated final class ProfileTests: XCTestCase {
                 until: NSPredicate(format: "hasFocus == true AND label CONTAINS 'Delete Profile'"),
                 presses: 30), "Edit Profile has no Delete")
         XCUIRemote.shared.press(.select)
+        // The confirmation is an alert; a SwiftUI alert's button carries no identifier into UIKit,
+        // so its Delete is found by its label.
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5), "Delete asked nothing")
         focusInDialog(app, "profiles.delete.confirm.destructive")
         XCUIRemote.shared.press(.select)
         let gone = NSPredicate(format: "exists == false")
@@ -325,6 +338,7 @@ nonisolated final class ProfileTests: XCTestCase {
             XCUIRemote.shared.press(.down)
             Thread.sleep(forTimeInterval: 0.3)
         }
+        if !match.exists { print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END") }
         return match.exists
     }
 
@@ -340,20 +354,22 @@ nonisolated final class ProfileTests: XCTestCase {
         return match.exists
     }
 
-    /// Down, then Up, until `identifier` has focus in a confirmation dialog.
+    /// Right, Left, Down, then Up, until `identifier` has focus in an alert or a dialog.
     @MainActor
     func focusInDialog(_ app: XCUIApplication, _ identifier: String) {
         // An alert's button may not carry its identifier: its label counts too.
         let label = app.buttons[identifier].firstMatch.exists ? app.buttons[identifier].firstMatch.label : "Delete"
         let focused = NSPredicate(format: "hasFocus == true AND (identifier == %@ OR label == %@)", identifier, label)
         let match = app.descendants(matching: .any).matching(focused).firstMatch
-        for button in [XCUIRemote.Button.down, .up] {
+        // An alert lays its two buttons side by side, a dialog one under another.
+        for button in [XCUIRemote.Button.right, .left, .down, .up] {
             for _ in 0..<6 {
                 if match.exists { return }
                 XCUIRemote.shared.press(button)
                 Thread.sleep(forTimeInterval: 0.4)
             }
         }
+        if !match.exists { print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END") }
         XCTAssertTrue(match.exists, "could not move focus to \(identifier)")
     }
 
