@@ -5,7 +5,7 @@
 //  A site's HTTP sign-in (Basic and Digest authentication) and a load that failed its
 //  certificate check. Before 2026-11-08 the browser answered neither: WebKit went on without
 //  credentials, so a protected site showed only its own 401 text, and a bad certificate ended in
-//  a toast with the system's error text (docs/BUGS.md).
+//  a toast with the system's error text (docs/bugs/2026-11-08-http-sign-in-errors.md).
 //
 
 import Foundation

@@ -6,7 +6,7 @@ The app, Shared and TopShelf compile with the main actor as their default isolat
 made there is main-actor code, and when a framework calls it on its own queue, Swift's runtime
 isolation check stops the app (_dispatch_assert_queue_fail under swift_task_isCurrentExecutor).
 That is how Now Playing's artwork handler crashed the app three times in 17 s on 2026-11-07
-(docs/BUGS.md, docs/crash-audit.md). The compiler cannot see it: the frameworks' handler types
+(docs/bugs/, docs/crash-audit.md). The compiler cannot see it: the frameworks' handler types
 come from Objective-C without Sendable, so it trusts that they are called where they were made.
 
 Every finding is either fixed or listed, with its reason, in concurrency-callbacks.allow next to
@@ -78,7 +78,7 @@ TRAP_RULES = [
     ("view-window", r"\.view\.window\?\.(?:addGestureRecognizer|addSubview|insertSubview)\(",
      "the browser's view is out of its window while the native player is full screen; use SceneDelegate.window"),
     # Reading the window through the browser's view fails the same way: agent access answered
-    # "no window" under the native player (docs/BUGS.md, 2026-11-08).
+    # "no window" under the native player (docs/bugs/2026-11-08-agent-no-window.md).
     ("view-window", r"\bbrowser\??\.view\.window\b",
      "the browser's view is out of its window while the native player is full screen; use SceneDelegate.window"),
 ]

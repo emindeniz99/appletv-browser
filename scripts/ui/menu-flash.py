@@ -2,7 +2,7 @@
 """Records the menu in a simulator while focus moves, and fails on a frame where buttons
 that do not have focus show as white tiles.
 
-Two glitches this catches (docs/BUGS.md, "Menu buttons flashed white"):
+Two glitches this catches (docs/bugs/2026-11-08-menu-flash.md, "Menu buttons flashed white"):
 
 - a row whose other buttons light up white for a moment as focus moves (more than two bright
   tiles in one frame: the button losing focus and the one gaining it are the only ones that

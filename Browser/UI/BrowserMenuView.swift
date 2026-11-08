@@ -342,7 +342,7 @@ struct BrowserMenuView: View {
     /// A section's buttons in rows of at most eight (`MenuRows`), its name beside the first row.
     /// Each row is a focus section, so Up and Down move between rows from any button. The rows
     /// are plain stacks, not a `GlassEffectContainer`: inside one, a focus move lit the row's
-    /// other buttons white for a moment (`ChromeButton`, docs/BUGS.md).
+    /// other buttons white for a moment (`ChromeButton`, docs/bugs/2026-11-08-menu-flash.md).
     @ViewBuilder
     private func section(_ title: LocalizedStringKey, _ buttons: [MenuButton]) -> some View {
         let rows = MenuRows.split(buttons.count)

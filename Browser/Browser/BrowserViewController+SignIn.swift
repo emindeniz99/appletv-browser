@@ -5,7 +5,7 @@
 //  A site's HTTP sign-in prompt and the screen for a certificate that failed its check
 //  (`HTTPSignIn`, `CertificateProblem`; docs/engine.md, "Sign-in and certificates"). Before
 //  2026-11-08 the browser had neither: a protected site showed its 401 text, and a bad
-//  certificate a short toast over a blank tab (docs/BUGS.md).
+//  certificate a short toast over a blank tab (docs/bugs/2026-11-08-http-sign-in-errors.md).
 //
 
 import BrowserCore

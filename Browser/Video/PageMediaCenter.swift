@@ -94,8 +94,9 @@ final class PageMediaCenter {
             let info = note.userInfo ?? [:]
             let type = (info[AVAudioSessionInterruptionTypeKey] as? UInt)
                 .flatMap(AVAudioSession.InterruptionType.init(rawValue:))
-            // Why, for the Now Playing trial (BUGS.md): an interruption began as the page started
-            // playing on the TV, and an interrupted app is not the now playing app.
+            // Why, for the Now Playing trial (docs/bugs/2026-11-08-control-center-no-audio.md): an
+            // interruption began as the page started playing on the TV, and an interrupted app is
+            // not the now playing app.
             let reason = (info[AVAudioSessionInterruptionReasonKey] as? UInt).map { "reason \($0)" } ?? "no reason"
             let suspended = (info[AVAudioSessionInterruptionWasSuspendedKey] as? Bool) == true ? ", was suspended" : ""
             let other = AVAudioSession.sharedInstance().isOtherAudioPlaying ? ", other audio playing" : ""
@@ -110,18 +111,19 @@ final class PageMediaCenter {
     /// `.playback` while the page plays sound, so it is heard with the Silent switch and can go on
     /// in the background; let go once nothing plays.
     ///
-    /// Mixable: the sound itself is WebKit's, played from its GPU process under an audio session
-    /// of its own, which WebKit activates as the element starts. A non-mixable activation here,
-    /// right after it, competes with that session; on the TV source A's video (loaded before its
-    /// Play) logged `playing` and stopped in the same second at 00:00 (docs/BUGS.md). A mixable
-    /// session interrupts no one.
+    /// Mixable: the sound itself is WebKit's, played from its GPU process under an audio session of
+    /// its own, which WebKit activates as the element starts. A non-mixable activation here, right
+    /// after it, competes with that session; on the TV source A's video (loaded before its Play)
+    /// logged `playing` and stopped in the same second at 00:00
+    /// (docs/bugs/2026-11-08-source-a-stuck-at-zero.md). A mixable session interrupts no one.
     private func updateAudioSession(playing: Bool) {
         guard playing != isSessionActive else { return }
         let session = AVAudioSession.sharedInstance()
         do {
             if playing {
-                // `-WBExclusiveAudio YES` (a trial, BUGS.md): not mixable, which Apple names as a
-                // condition for an app to become the now playing app (WWDC22, session 110338).
+                // `-WBExclusiveAudio YES` (a trial,
+                // docs/bugs/2026-11-08-control-center-no-audio.md): not mixable, which Apple names
+                // as a condition for an app to become the now playing app (WWDC22, session 110338).
                 let exclusive = UserDefaults.standard.bool(forKey: "WBExclusiveAudio")
                 try session.setCategory(.playback, mode: .default, options: exclusive ? [] : [.mixWithOthers])
                 try session.setActive(true)

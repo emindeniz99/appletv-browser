@@ -91,7 +91,8 @@ import Testing
 
     /// Web Annoyances Ultralist (AdGuard's catalog, id 201) is nothing but `!#include filters/…`
     /// lines. Refusing a subfolder made the list fail, and with it every list of its group
-    /// (docs/BUGS.md, 2026-11-08). uBlock Origin allows anything below the list's folder.
+    /// (docs/bugs/2026-11-08-list-never-took-effect.md). uBlock Origin allows anything below the
+    /// list's folder.
     @Test("An include may name a file in a folder below the list's, and never one outside it")
     func includeSubfolder() {
         let base = URL(string: "https://lists.test/filters/ultralist.txt")!

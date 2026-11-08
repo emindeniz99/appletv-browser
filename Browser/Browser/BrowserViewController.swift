@@ -464,8 +464,9 @@ final class BrowserViewController: UIViewController {
     /// Asks the focus system to move focus into `controller`; nothing while its view is outside
     /// every window. UIKit aborts the app for a focus request whose environment has no window
     /// (`_screenBasedFocusUnsupported`), and a screen being presented or dismissed is briefly in
-    /// that state: the TV crashed so when page full screen changed (2026-11-08, BUGS.md). Every
-    /// `requestFocusUpdate(to:)` in the app goes through here.
+    /// that state: the TV crashed so when page full screen changed
+    /// (docs/bugs/2026-11-08-full-screen-video-crash.md). Every `requestFocusUpdate(to:)` in the
+    /// app goes through here.
     static func requestFocus(into controller: UIViewController) {
         guard let window = controller.view.window else { return }
         UIFocusSystem.focusSystem(for: window)?.requestFocusUpdate(to: controller)
@@ -584,11 +585,12 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Covers the whole scene with a black window when private content is on screen
-    /// (`PrivacyCover`), so the app switcher's card never shows it. A window of its own, above
-    /// the highest one, and not a view in the browser's window: the native player, presented
-    /// full screen, takes the browser's view out of its window, so the old cover, added to
-    /// `view.window`, was skipped under the player (BUGS.md, 2026-11-08); and WebKit's page full
-    /// screen draws in a window of its own.
+    /// (`PrivacyCover`), so the app switcher's card never shows it. A window of its own, above the
+    /// highest one, and not a view in the browser's window: the native player, presented full
+    /// screen, takes the browser's view out of its window, so the old cover, added to
+    /// `view.window`, was skipped under the player
+    /// (docs/bugs/2026-11-08-app-switcher-private-video.md); and WebKit's page full screen draws in
+    /// a window of its own.
     func coverIfPrivate(in scene: UIWindowScene) {
         let screen = PrivacyCover.Screen(
             shownTabIsPrivate: currentTab?.isPrivate == true,
@@ -1006,7 +1008,8 @@ final class BrowserViewController: UIViewController {
     }
 
     // Every press in a set is handled, not only the first: quick taps on the clickpad can arrive
-    // together, and a press that was looked past kept its arrow held (BUGS.md, 2026-11-07).
+    // together, and a press that was looked past kept its arrow held
+    // (docs/bugs/2026-11-07-pointer-glide.md).
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         guard presentedViewController == nil else {
             super.pressesBegan(presses, with: event)
@@ -1175,7 +1178,7 @@ final class BrowserViewController: UIViewController {
     /// Lets go of every held arrow whose release never reached the browser: UIKit says the press
     /// has ended (or the press object now stands for another button), or a screen came up over
     /// the page, which then gets the release. Without this the pointer glided on for good
-    /// after quick taps on the clickpad's edge (BUGS.md, 2026-11-07).
+    /// after quick taps on the clickpad's edge (docs/bugs/2026-11-07-pointer-glide.md).
     private func releaseLostArrows(all: Bool = false) {
         guard !heldArrows.isEmpty else { return }
         let dropped: Int
@@ -2424,7 +2427,8 @@ final class BrowserViewController: UIViewController {
         // The document that asked for the video: a subframe's own address as WebKit reports the
         // frame (never what the page says about itself), nil for the main frame. A browser takes
         // the Referer of a frame's request from the frame, so a hotlink-protected host behind a
-        // player in a frame answers 404 to the top page's (BUGS.md).
+        // player in a frame answers 404 to the top page's
+        // (docs/bugs/2026-11-07-framed-player-404.md).
         let videoFrameURL = frame.flatMap { $0.isMainFrame ? nil : $0.documentURL }
         let url: URL
         let mediaFrameURL: URL?
@@ -2515,15 +2519,17 @@ final class BrowserViewController: UIViewController {
             // The video sits where no script of ours reaches (a frame from another origin).
             tab.pauseMedia()
         }
-        // Paused is not enough: some players restart a paused video within a second, which
-        // played and decoded it under AVKit, sound doubled (BUGS.md, 2026-11-08). Suspended, the
-        // page cannot start it until the player closes. Paused first, so it stays paused then.
+        // Paused is not enough: some players restart a paused video within a second, which played
+        // and decoded it under AVKit, sound doubled
+        // (docs/bugs/2026-11-08-watchdog-replay-under-player.md). Suspended, the page cannot start
+        // it until the player closes. Paused first, so it stays paused then.
         tab.suspendMedia(true, for: .nativePlayer)
 
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .moviePlayback)
-        // Now Playing trial (BUGS.md): `-WBNativeSessionActive YES` activates the session here, not
-        // mixable, instead of leaving it to AVPlayer; the log says what the session is either way.
+        // Now Playing trial (docs/bugs/2026-11-08-control-center-no-audio.md):
+        // `-WBNativeSessionActive YES` activates the session here, not mixable, instead of leaving
+        // it to AVPlayer; the log says what the session is either way.
         if UserDefaults.standard.bool(forKey: "WBNativeSessionActive") {
             do { try session.setActive(true) } catch {
                 Diagnostics.log(.video, "Native player: audio session activation failed: \(error)")
@@ -2910,12 +2916,13 @@ extension BrowserViewController: BrowserTabDelegate {
     }
 
     /// The browser's window took the key status back from another window (WebKit's full-screen
-    /// one). While it was not key, UIKit had it remember its focused item, the page's surface,
-    /// and the window then sends every later focus update there (`_rememberedFocusedItem`, read
-    /// in lldb; nil before the page went full screen): the menu or a panel opened over the page,
+    /// one). While it was not key, UIKit had it remember its focused item, the page's surface, and
+    /// the window then sends every later focus update there (`_rememberedFocusedItem`, read in
+    /// lldb; nil before the page went full screen): the menu or a panel opened over the page,
     /// during full screen or after it, showed with nothing focused, and Menu left the app
-    /// (BUGS.md, 2026-11-08). Hiding the surface for one focus update moves focus off it, which
-    /// makes the window forget it; focus then goes to the screen on top.
+    /// (docs/bugs/2026-11-08-menu-unfocused-after-full-screen.md). Hiding the surface for one focus
+    /// update moves focus off it, which makes the window forget it; focus then goes to the screen
+    /// on top.
     private func takeFocusBack() {
         surface.isHidden = true
         Self.requestFocus(into: self)

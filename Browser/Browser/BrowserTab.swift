@@ -1097,8 +1097,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
                     localized: "\(URLResolver.displayHost(plain)) has no secure connection. Opened over HTTP."))
             return
         }
-        // A certificate WebKit refused: the page did not open. Before, a toast showed the
-        // system's text for a few seconds over a blank tab (BUGS.md, 2026-11-08).
+        // A certificate WebKit refused: the page did not open. Before, a toast showed the system's
+        // text for a few seconds over a blank tab (docs/bugs/2026-11-08-http-sign-in-errors.md).
         if let problem = CertificateProblem(errorDomain: nsError.domain, code: nsError.code) {
             let failed = nsError.userInfo[NSURLErrorFailingURLErrorKey] as? URL ?? pendingURL ?? url
             Diagnostics.log(

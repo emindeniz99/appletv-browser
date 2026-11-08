@@ -145,7 +145,7 @@ Notes, not handled in code:
     `ScriptletArgumentTests` fails when an update brings either back. Of the
     776 scriptlet rules in the six groups with a backslash in an argument,
     149 now reach the scriptlet with other arguments (details in
-    [`BUGS.md`](../BUGS.md)).
+    [`2026-11-08-scriptlet-backslash.md`](../bugs/2026-11-08-scriptlet-backslash.md)).
 
 ## The binary data in swift-psl
 

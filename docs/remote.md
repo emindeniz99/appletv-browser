@@ -75,7 +75,7 @@ QUIC, with the TV's own certificate.
    [`design/open-on-tv.md`](design/open-on-tv.md)); the code there is
    used up or replaced within minutes. Safari may delete this storage after
    seven days of Safari use without a tap on the page, which was never
-   seen here ([`BUGS.md`](BUGS.md), Possible: Safari may drop a phone's
+   seen here ([`2026-11-08-safari-drops-pairing.md`](bugs/2026-11-08-safari-drops-pairing.md), Possible: Safari may drop a phone's
    pairing).
 4. From a secret both sides derive, with SHA-512 (`nacl.hash` in the
    TV's copy of the loader, `crypto.subtle` in the public one, CryptoKit

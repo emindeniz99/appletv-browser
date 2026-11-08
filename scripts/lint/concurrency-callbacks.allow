@@ -89,7 +89,8 @@ Packages/BrowserCore/Sources/BrowserRemote/RemoteServer.swift | force-unwrap | ?
 
 # --- Focus requests: UIKit aborts for an environment outside every window ---
 
-# The one call, after checking the controller's view is in a window (BUGS.md, 2026-11-08).
+# The one call, after checking the controller's view is in a window
+# (docs/bugs/2026-11-08-full-screen-video-crash.md).
 Browser/Browser/BrowserViewController.swift | focus-request | UIFocusSystem.focusSystem(for: window)?.requestFocusUpdate(to: controller)
 
 # --- Profiles ---

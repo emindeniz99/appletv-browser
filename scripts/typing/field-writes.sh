@@ -1,11 +1,11 @@
 #!/bin/bash
-# Types into the search screen in a simulator and reports every write the app makes to the
-# field while the text goes in. There must be none: a write while the user types is what lost
-# characters from the iPhone's Apple TV keyboard (docs/BUGS.md). The keyboard there edits the
-# field through a remote text session, and each write sent an older text back to the phone.
-# XCUITest's own typing cannot show that loss, because a local keyboard edits in step with the
-# app; the writes themselves are what this counts, with a breakpoint on -[UITextField setText:]
-# and -[UISearchBar setText:].
+# Types into the search screen in a simulator and reports every write the app makes to the field
+# while the text goes in. There must be none: a write while the user types is what lost characters
+# from the iPhone's Apple TV keyboard (docs/bugs/2026-11-07-iphone-typing-loses-characters.md). The
+# keyboard there edits the field through a remote text session, and each write sent an older text
+# back to the phone. XCUITest's own typing cannot show that loss, because a local keyboard edits in
+# step with the app; the writes themselves are what this counts, with a breakpoint on -[UITextField
+# setText:] and -[UISearchBar setText:].
 #
 # Usage: scripts/typing/field-writes.sh <sim-udid> <derived-data> [text]
 # Needs the Release build and the UI test runner in <derived-data> (xcodebuild build-for-testing,

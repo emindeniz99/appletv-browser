@@ -65,7 +65,7 @@ enum AgentInspector {
     static func capture(_ browser: BrowserViewController) -> Capture {
         // The scene's window, not `browser.view.window`: that is nil while the native player is
         // full screen (UIKit takes the presenting view out of its window), so agent access read
-        // "no window" exactly while a video played (BUGS.md, 2026-11-08).
+        // "no window" exactly while a video played (docs/bugs/2026-11-08-agent-no-window.md).
         guard let window = SceneDelegate.window else {
             return Capture(snapshot: AgentSnapshot(screens: ["no window"], page: nil, elements: []), objects: [])
         }

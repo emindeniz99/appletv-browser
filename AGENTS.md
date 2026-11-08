@@ -10,8 +10,9 @@ source. Human-facing setup is in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 2. [`docs/ROADMAP.md`](docs/ROADMAP.md): Next, and "Before the repository
    goes public". The roadmap is the plan: change it before changing the code
    it describes.
-3. [`docs/BUGS.md`](docs/BUGS.md): the Open section. Open bugs come before
-   new features.
+3. The open bugs: `mise run bugs -- --open` (one file per bug in
+   `docs/bugs/`; [`docs/BUGS.md`](docs/BUGS.md) says how they are kept).
+   Open bugs come before new features.
 4. The topic doc for the task: [`engine.md`](docs/engine.md) (WebKit,
    blocking, video, userscripts), [`privacy.md`](docs/privacy.md),
    [`storage.md`](docs/storage.md), [`remote.md`](docs/remote.md) (phone
@@ -27,7 +28,10 @@ Once per clone: the String Catalog merge driver
 ([`testing.md`](docs/testing.md#string-catalog-merges)).
 `mise tasks` lists the commands; the common ones:
 
-- `mise run lint`: swift-format, the concurrency lint and `bun check`.
+- `mise run lint`: swift-format, the concurrency lint, `bun check` and the
+  docs lint (`lint:docs`).
+- `mise run bugs [-- --open]`, `mise run roadmap [-- done|candidates]`: the
+  bugs, and the finished roadmap items and candidates, one file each.
 - `mise run test`: the package tests, through `devlock run native-tests`.
 - `mise run gate -- <branch> [--install] [--e2e]`: the only way a branch
   reaches main; merges, then lints, builds and tests before it pushes
@@ -50,8 +54,10 @@ runtime dependencies; the only packages are type declarations for
 
 - **Fix the class, not only the bug.** With each fix, add what would have
   caught it: a test, a lint rule, a check in a script.
-- **A bug gets a test that reproduces it before its fix**, and an entry in
-  `docs/BUGS.md` with the cause and the fixing commit.
+- **A bug gets a test that reproduces it before its fix**, and its own file,
+  `docs/bugs/YYYY-MM-DD-<slug>.md`, with a `Status:` line, the cause and the
+  fixing commit ([`docs/BUGS.md`](docs/BUGS.md)). Never add a bug to
+  `docs/BUGS.md` itself; `lint:docs` fails on it.
 - **Tests say why.** A test that cannot fail when the behaviour it protects
   changes is wrong.
 - **Logic lives in `Packages/BrowserCore`** with Swift Testing; the app target
@@ -130,5 +136,7 @@ runtime dependencies; the only packages are type declarations for
 ## Docs
 
 - Plain English, specific, short sentences. No marketing tone.
-- Done work moves to the roadmap's Done section with its commit.
+- Done work gets its own file, `docs/roadmap/done/YYYY-MM-DD-<slug>.md`,
+  with its commits; nothing is added to the roadmap's Done section. A
+  comparison candidate is `docs/roadmap/candidates/cNN-<slug>.md`.
 - A doc names commands exactly as they run.
