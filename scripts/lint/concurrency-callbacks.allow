@@ -26,6 +26,8 @@ Browser/Browser/BrowserViewController.swift | assume-isolated | ) { [weak self] 
 Browser/Engine/BrowserWebView.swift | assume-isolated | MainActor.assumeIsolated {
 # willEnterForeground observer, queue: .main.
 Browser/Store/BlocklistLibrary.swift | assume-isolated | MainActor.assumeIsolated { BlocklistLibrary.shared.refreshIfDue() }
+# didEnterBackground observer, queue: .main.
+Browser/Store/BlocklistLibrary.swift | assume-isolated | MainActor.assumeIsolated { BlocklistLibrary.shared.noteLeftFront() }
 # didEnterBackground and willEnterForeground observers, queue: .main.
 Browser/Remote/PhoneRemote.swift | assume-isolated | [weak self] _ in MainActor.assumeIsolated { self?.setInFront(false) }
 Browser/Remote/PhoneRemote.swift | assume-isolated | [weak self] _ in MainActor.assumeIsolated { self?.setInFront(true) }

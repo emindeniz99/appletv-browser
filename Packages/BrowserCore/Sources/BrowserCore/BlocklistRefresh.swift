@@ -104,8 +104,9 @@ public enum BlocklistRefresh {
     public enum Response: Sendable {
         case notModified
         case ok(body: Data, etag: String?, lastModified: String?)
-        /// No answer, an HTTP error, or a body past the size cap.
-        case failed
+        /// No answer, an HTTP error, or a body past the size cap, with why for the diagnostics
+        /// log ("HTTP 404", "2048 KB, over the 1024 KB cap", the URL error).
+        case failed(String)
     }
 
     public enum Result: Equatable, Sendable {
@@ -113,8 +114,8 @@ public enum BlocklistRefresh {
         case unchanged
         /// New text to convert and compile.
         case changed(String)
-        /// Keep using what there is.
-        case failed
+        /// Keep using what there is; why, for the diagnostics log.
+        case failed(String)
     }
 
     /// What a response means, and the state to keep. `cachedDigest` is the SHA-256 of the
@@ -126,15 +127,20 @@ public enum BlocklistRefresh {
         var state = state ?? ListFetchState()
         state.lastAttempt = now
         switch response {
-        case .failed:
-            return (state, .failed)
+        case .failed(let reason):
+            return (state, .failed(reason))
         case .notModified:
-            guard cachedDigest != nil else { return (state, .failed) }
+            guard cachedDigest != nil else { return (state, .failed("304 with no cached copy")) }
             state.lastSuccess = now
             return (state, .unchanged)
         case .ok(let body, let etag, let lastModified):
-            guard body.count <= maxBytes, let text = String(data: body, encoding: .utf8), looksLikeFilterList(text)
-            else { return (state, .failed) }
+            guard body.count <= maxBytes else {
+                return (state, .failed("\(size(body.count)), over the \(size(maxBytes)) cap"))
+            }
+            guard let text = String(data: body, encoding: .utf8) else { return (state, .failed("not UTF-8")) }
+            guard looksLikeFilterList(text) else {
+                return (state, .failed("not a filter list (\(size(body.count)))"))
+            }
             state.lastSuccess = now
             state.etag = etag
             state.lastModified = lastModified
@@ -146,12 +152,19 @@ public enum BlocklistRefresh {
         }
     }
 
-    /// A captive portal or an error page answers 200 with HTML; a filter list has rules and
-    /// no markup at the start.
+    /// A size for the diagnostics log: bytes below 1 KB, whole KB above.
+    static func size(_ bytes: Int) -> String {
+        bytes < 1024 ? "\(bytes) bytes" : "\(bytes / 1024) KB"
+    }
+
+    /// A captive portal or an error page answers 200 with HTML; a filter list has rules, or
+    /// `!#include` lines that bring them (Web Annoyances Ultralist has nothing else), and no
+    /// markup at the start.
     public static func looksLikeFilterList(_ text: String) -> Bool {
         let start = text.prefix(512).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !start.hasPrefix("<"), !start.hasPrefix("{") else { return false }
         return FilterListText.ruleCount(in: text) > 0
+            || FilterListText.evaluate(text).contains { if case .include = $0 { true } else { false } }
     }
 }
 
@@ -220,8 +233,19 @@ public enum BlocklistPlan {
     public static func needsConversion(
         _ group: BlocklistGroup, updated: [GroupSource], bundled: [GroupSource], unconverted: Set<String>
     ) -> Bool {
+        conversionReason(group, updated: updated, bundled: bundled, unconverted: unconverted) != nil
+    }
+
+    /// Why `needsConversion` picks `group`, for the diagnostics log; nil when it does not.
+    public static func conversionReason(
+        _ group: BlocklistGroup, updated: [GroupSource], bundled: [GroupSource], unconverted: Set<String>
+    ) -> String? {
         let exact = (updated + bundled).contains { $0.group == group.name && $0.listIDs == group.listIDs }
-        return !exact || !unconverted.isDisjoint(with: group.listIDs)
+        let waiting = group.listIDs.filter(unconverted.contains)
+        let reasons =
+            (exact ? [] : ["no JSON made from exactly its lists"])
+            + (waiting.isEmpty ? [] : ["new text in \(waiting.joined(separator: ", "))"])
+        return reasons.isEmpty ? nil : reasons.joined(separator: "; ")
     }
 
     /// The compiled lists to attach before anything compiles, so pages are never unblocked while

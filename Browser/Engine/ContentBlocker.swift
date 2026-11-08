@@ -196,6 +196,7 @@ enum ContentBlocker {
         _ plan: [BlocklistPlan.Entry], json: @escaping @Sendable (GroupSource) async throws -> String
     ) async -> [Outcome] {
         guard let store else {
+            Diagnostics.log(.engine, "Block lists not compiled: WebKit's content rule list store is missing")
             return plan.map { Outcome(group: $0.group, failure: .didNotCompile) }
         }
         // tvOS suspends the app soon after it leaves the front, and a compile stops with it; ask
@@ -220,6 +221,10 @@ enum ContentBlocker {
                 continue
             }
             guard !entry.candidates.isEmpty else {
+                Diagnostics.log(
+                    .engine,
+                    "Block list \(entry.group.name): nothing to compile until its lists are converted "
+                        + "(\(entry.group.listIDs.joined(separator: ", ")))")
                 outcomes[entry.group.name] = Outcome(group: entry.group, failure: .notConverted)
                 continue
             }

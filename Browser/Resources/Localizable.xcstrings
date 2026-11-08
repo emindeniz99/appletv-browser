@@ -267,6 +267,22 @@
         }
       }
     },
+    "%@ was not converted (%@): %@. It keeps blocking with the lists it had." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ was not converted (%2$@): %3$@. It keeps blocking with the lists it had."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ dönüştürülemedi (%2$@): %3$@. Elindeki listelerle engellemeyi sürdürür."
+          }
+        }
+      }
+    },
     "%@ — Not Secure" : {
       "localizations" : {
         "tr" : {
