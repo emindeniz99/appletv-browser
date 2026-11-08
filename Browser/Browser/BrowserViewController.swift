@@ -346,6 +346,19 @@ final class BrowserViewController: UIViewController {
         }
     }
 
+    /// Every dismissal that takes the native player off screen ends its session, whoever asked:
+    /// AVKit reports only its own (`NativeVideoPlayer.finishIfClosed`).
+    override func dismiss(animated flag: Bool, completion: (() -> Void)? = nil) {
+        guard let player = nativePlayer else {
+            super.dismiss(animated: flag, completion: completion)
+            return
+        }
+        super.dismiss(animated: flag) {
+            player.finishIfClosed()
+            completion?()
+        }
+    }
+
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
         Diagnostics.log(
@@ -1920,6 +1933,8 @@ final class BrowserViewController: UIViewController {
     private func startNativePlayback(
         of video: PageVideo?, in tab: BrowserTab, frame: WebKitFrameInfo?, trigger: NativePlaybackTrigger
     ) async {
+        // A session whose player left the screen without ending it would block every later one.
+        nativePlayer?.finishIfClosed()
         guard tab === currentTab, presentedViewController == nil, nativePlayer == nil else {
             Diagnostics.log(.video, "Play Video skipped: the tab changed or something is on screen")
             return

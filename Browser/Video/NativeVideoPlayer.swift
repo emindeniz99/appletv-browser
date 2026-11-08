@@ -269,6 +269,16 @@ final class NativeVideoPlayer: NSObject {
         player.currentItem?.duration.seconds.nonZeroFinite
     }
 
+    /// Ends the session once the player is off screen and not in Picture in Picture. AVKit calls
+    /// `playerViewControllerDidEndDismissalTransition` only when the remote's Menu closes the
+    /// player; a `dismiss` from code (the phone remote's Back, agent access, opening an address)
+    /// does not, and left the session open: no position saved and every later Play Video skipped
+    /// (2026-11-08, BUGS.md). The presenter calls this after any dismissal.
+    func finishIfClosed() {
+        guard controller.presentingViewController == nil, !isInPictureInPicture else { return }
+        finish()
+    }
+
     /// Closes the session: stops playback and reports where it stopped. Safe to call twice.
     private func finish() {
         guard !hasFinished else { return }
