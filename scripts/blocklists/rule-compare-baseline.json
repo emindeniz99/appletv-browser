@@ -1,0 +1,328 @@
+{
+  "note": "Written by scripts/blocklists/compare.mts --update; docs/testing.md. Rules are SHA-256 prefixes of the rule text.",
+  "inputs": {
+    "ads": "c2d6d8eef55d065b34bf153e58586b27e9100ceefdedaa3b64e337f4aaecc76e",
+    "annoyances": "77b6ccae9fa077f337183193ad322214b970b6337677d9cd7018acb1353f4e57",
+    "badware": "9ab8a71c2b7037922740256f168bb84917df455745cd5d2807b4a3dd209b4600",
+    "hosts": "afba7dfcf690caf95a4c180e62f6d429d58cfbbef29786a5f2974fc1f52b6a6a",
+    "privacy": "a95dc25c895f721e7237b085cc00bad612de6d260988171748261cfcdbc013ad",
+    "privacy-2": "32cffb5aa314f502a3b53cdf8a73a0bbf08c7d874785cda36b0606b6ced38c43"
+  },
+  "causes": {
+    "scriptlet: exception written differently from its rule, turns nothing off": {
+      "severity": "changed",
+      "count": 8,
+      "rules": [
+        "0a78c27cfce532f4",
+        "173fafef90a9d7b7",
+        "53ea104d42501e07",
+        "a2677fa6515db62e",
+        "a93b601e979a19fd",
+        "b76b4478f29a2161",
+        "ca6ca7e6255bc4d3",
+        "ec9526dbea877f56"
+      ]
+    },
+    "network: content type $xmlhttprequest lost": {
+      "severity": "changed",
+      "count": 5,
+      "rules": [
+        "088d0927a2dddfec",
+        "0da4636377b310cf",
+        "15ea8ac21f0c9b80",
+        "343209dc7236da9b",
+        "6c3524b2c1aac66b"
+      ]
+    },
+    "network: content type $script lost": {
+      "severity": "changed",
+      "count": 5,
+      "rules": [
+        "088d0927a2dddfec",
+        "4933d8e17db6ae39",
+        "65f96773f1d9a3b9",
+        "80969cef789037bd",
+        "8fd4f31aa5709648"
+      ]
+    },
+    "scriptlet: name differs": {
+      "severity": "changed",
+      "count": 5,
+      "rules": [
+        "040055e302e74c01",
+        "10d235140c1b4893",
+        "4874ae187dd38622",
+        "64a76bbda6b2141b",
+        "e34d05fe659d86db"
+      ]
+    },
+    "network: content type $image lost": {
+      "severity": "changed",
+      "count": 2,
+      "rules": [
+        "0dd478481af2af25",
+        "68e2b63836044939"
+      ]
+    },
+    "cosmetic: HTML filter kept as another kind": {
+      "severity": "changed",
+      "count": 1,
+      "rules": [
+        "8180777798e1f858"
+      ]
+    },
+    "cosmetic: :remove-attr(), which neither WebKit nor Extended CSS has, sent to WebKit": {
+      "severity": "changed",
+      "count": 1,
+      "rules": [
+        "fa1879b87fdc3727"
+      ]
+    },
+    "cosmetic: :others(), which neither WebKit nor Extended CSS has, sent to WebKit": {
+      "severity": "changed",
+      "count": 1,
+      "rules": [
+        "512451428d3792ab"
+      ]
+    },
+    "cosmetic: domains differ": {
+      "severity": "changed",
+      "count": 1,
+      "rules": [
+        "eab4522a97211fce"
+      ]
+    },
+    "network: dropped by the converter (invalidModifier(message)": {
+      "severity": "dropped",
+      "count": 29
+    },
+    "cosmetic: uBO domain with a path kept as a hostname, matches nothing": {
+      "severity": "dropped",
+      "count": 6
+    },
+    "cosmetic: :matches-media(), which neither WebKit nor Extended CSS has, handed to Extended CSS": {
+      "severity": "dropped",
+      "count": 5
+    },
+    "network: dropped by the converter (invalidPattern(message)": {
+      "severity": "dropped",
+      "count": 5
+    },
+    "cosmetic: :matches-path(), which neither WebKit nor Extended CSS has, handed to Extended CSS": {
+      "severity": "dropped",
+      "count": 4
+    },
+    "scriptlet: dropped by the converter": {
+      "severity": "dropped",
+      "count": 1
+    },
+    "cosmetic: css rule dropped by the converter": {
+      "severity": "dropped",
+      "count": 1
+    },
+    "network: dropped for $redirect": {
+      "severity": "expected",
+      "count": 2124
+    },
+    "network: $badfilter rule, applied": {
+      "severity": "expected",
+      "count": 1443
+    },
+    "network: dropped for $redirect-rule": {
+      "severity": "expected",
+      "count": 964
+    },
+    "scriptlet: name not in AdGuard's library, skipped on the page": {
+      "severity": "expected",
+      "count": 775
+    },
+    "network: dropped for $to": {
+      "severity": "expected",
+      "count": 333
+    },
+    "network: dropped for $removeparam": {
+      "severity": "expected",
+      "count": 309
+    },
+    "cosmetic: raw JavaScript, kept but never run": {
+      "severity": "expected",
+      "count": 292
+    },
+    "cosmetic: dropped before the converter (HTML filtering)": {
+      "severity": "expected",
+      "count": 245
+    },
+    "network: dropped for $urlskip": {
+      "severity": "expected",
+      "count": 225
+    },
+    "network: cancelled by a $badfilter rule": {
+      "severity": "expected",
+      "count": 170
+    },
+    "network: dropped for $cname": {
+      "severity": "expected",
+      "count": 164
+    },
+    "cosmetic: dropped before the converter (:remove-attr())": {
+      "severity": "expected",
+      "count": 105
+    },
+    "network: dropped for $csp": {
+      "severity": "expected",
+      "count": 103
+    },
+    "cosmetic: dropped before the converter (:others())": {
+      "severity": "expected",
+      "count": 65
+    },
+    "cosmetic: dropped before the converter (:remove-class())": {
+      "severity": "expected",
+      "count": 39
+    },
+    "network: dropped for $popunder": {
+      "severity": "expected",
+      "count": 30
+    },
+    "network: dropped for $ipaddress": {
+      "severity": "expected",
+      "count": 30
+    },
+    "network: dropped for $strict1p": {
+      "severity": "expected",
+      "count": 28
+    },
+    "network: dropped for $replace": {
+      "severity": "expected",
+      "count": 22
+    },
+    "network: dropped for $to, $header": {
+      "severity": "expected",
+      "count": 22
+    },
+    "network: dropped for $rewrite": {
+      "severity": "expected",
+      "count": 20
+    },
+    "network: dropped for $uritransform": {
+      "severity": "expected",
+      "count": 16
+    },
+    "network: dropped for $object": {
+      "severity": "expected",
+      "count": 15
+    },
+    "network: dropped for $to, $urlskip": {
+      "severity": "expected",
+      "count": 15
+    },
+    "cosmetic: dropped before the converter (:matches-path())": {
+      "severity": "expected",
+      "count": 14
+    },
+    "network: dropped for $strict3p": {
+      "severity": "expected",
+      "count": 14
+    },
+    "network: dropped for $permissions": {
+      "severity": "expected",
+      "count": 13
+    },
+    "network: dropped for $header": {
+      "severity": "expected",
+      "count": 12
+    },
+    "network: dropped for $removeparam, $to": {
+      "severity": "expected",
+      "count": 11
+    },
+    "network: dropped for $object, $redirect": {
+      "severity": "expected",
+      "count": 10
+    },
+    "network: dropped for $to, $redirect": {
+      "severity": "expected",
+      "count": 8
+    },
+    "network: dropped for $to, $ipaddress": {
+      "severity": "expected",
+      "count": 8
+    },
+    "network: dropped for $redirect-rule, $to": {
+      "severity": "expected",
+      "count": 7
+    },
+    "network: dropped for $redirect, $to": {
+      "severity": "expected",
+      "count": 6
+    },
+    "cosmetic: dropped before the converter (:-abp-properties())": {
+      "severity": "expected",
+      "count": 6
+    },
+    "network: dropped for $inline-script": {
+      "severity": "expected",
+      "count": 6
+    },
+    "network: dropped for $header, $to": {
+      "severity": "expected",
+      "count": 5
+    },
+    "network: dropped for $strict3p, $to": {
+      "severity": "expected",
+      "count": 4
+    },
+    "network: dropped for $object, $redirect-rule": {
+      "severity": "expected",
+      "count": 4
+    },
+    "network: dropped for $uritransform, $to": {
+      "severity": "expected",
+      "count": 3
+    },
+    "network: dropped for $csp, $to": {
+      "severity": "expected",
+      "count": 2
+    },
+    "cosmetic: dropped before the converter (:shadow())": {
+      "severity": "expected",
+      "count": 2
+    },
+    "network: dropped for $urlskip, $to": {
+      "severity": "expected",
+      "count": 2
+    },
+    "network: dropped for $to, $replace": {
+      "severity": "expected",
+      "count": 1
+    },
+    "network: dropped for $ipaddress, $to": {
+      "severity": "expected",
+      "count": 1
+    },
+    "network: dropped for $strict1p, $header": {
+      "severity": "expected",
+      "count": 1
+    },
+    "network: dropped for $strict1p, $ipaddress": {
+      "severity": "expected",
+      "count": 1
+    },
+    "cosmetic: dropped before the converter (:watch-attr())": {
+      "severity": "expected",
+      "count": 1
+    },
+    "reference: invalid rule (empty $path), pipeline dropped it": {
+      "severity": "expected",
+      "count": 1
+    },
+    "network: dropped for $header, $strict1p": {
+      "severity": "expected",
+      "count": 1
+    },
+    "network: dropped for $to, $uritransform": {
+      "severity": "expected",
+      "count": 1
+    }
+  }
+}

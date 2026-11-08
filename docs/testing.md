@@ -36,8 +36,10 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run wb -- …`, `e2e -- …`, `e2e-secure -- …`, `monkey -- …`, `vectors` | the TypeScript scripts below, on the pinned Bun |
 | `mise run atv -- …` | the pyatv helper, through uv |
 | `mise run owner-hold -- start\|stop\|claim …` | the owner's hold on the TV, and taking it over once they left ([Sharing the TV with the owner](#sharing-the-tv-with-the-owner)) |
-| `mise run test:scripts` | unit tests of the scripts' pure logic (the owner-hold rule), on the pinned Python |
+| `mise run test:scripts` | the scripts' own tests: the owner-hold rule (unittest, pinned Python) and the reference rule reader (`bun test`) |
 | `mise run inspect -- …` | the Web Inspector client |
+| `mise run rule-compare`, `mise run test:scripts` | the conversion against uBO's and AdGuard's reading, and the reference reader's tests ([Comparing the conversion](#comparing-the-conversion-with-ubos-and-adguards-reading)) |
+| `mise run smoke -- --sim <udid>` | the site smoke corpus in your own simulator ([Site smoke corpus](#site-smoke-corpus)) |
 | `mise run gate -- <branch> [--install]` | merges a branch into main only after lint, a Release device build and the package tests pass ([Merging a branch](#merging-a-branch)) |
 
 Tasks run from the repository root, so relative paths in their arguments
@@ -147,6 +149,130 @@ history at every refresh. The Browser target's "Check Block Lists" build
 phase stops the build with an error naming the script while the manifest is
 missing, and prints a note once it is older than 14 days. The build never
 fetches anything itself.
+
+### Comparing the conversion with uBO's and AdGuard's reading
+
+`mise run rule-compare` (`scripts/blocklists/compare.mts`) checks that each
+rule of the built groups reaches WebKit and the page meaning what it means
+in uBlock Origin or AdGuard. The scriptlet bug of 2026-11-08 changed what 149
+of 776 shipped rules did without any test noticing ([`BUGS.md`](BUGS.md));
+this is the check that would have caught it. Run it after `mise run
+blocklists`, and after any change to the converter, `ConverterInput` or
+`Badfilter`:
+
+```bash
+mise run rule-compare                  # the groups in $WB_WORK_ROOT/blocklists/lists
+mise run rule-compare -- --update      # accept the current differences as the baseline
+mise run rule-compare -- --lists <dir> --work <dir> --no-build
+```
+
+Two readings of each `group-<name>.txt` (the exact text the converter gets):
+
+- **The pipeline's**, from `rule-dump` (`scripts/blocklists/RuleDump`, built
+  with the builder's package): what `ConverterInput` and `Badfilter` drop or
+  route, the converter's rewrite and parse, whether the group's conversion
+  wrote the rule to the advanced rules, and what the engine reads back from
+  that text, down to a scriptlet's name and arguments and whether AdGuard's
+  library has that name. It also writes the group's JSON.
+- **The reference**, `scripts/blocklists/reference.mts`, which uses no
+  converter code: uBO's argument rules (`arglist-parser.js`,
+  `static-filtering-parser.js`), AdGuard's (AGTree's scriptlet body parser
+  and `removeQuotesAndUnescape`), the rule syntax and modifiers from both
+  projects' documentation, and which selector operators WebKit, Extended CSS
+  and only uBO have. `mise run test:scripts` holds it to cases from those
+  parsers, the 2026-11-08 bug's rule first.
+
+A third check asks WebKit itself: `selector-check.swift` runs every hiding
+selector of the JSON through `document.querySelector` in an offscreen
+WKWebView on the Mac. WebKit drops a `css-display-none` rule whose selector
+list does not parse, and the converter joins up to 250 selectors into one
+rule, so one bad selector loses the rest; the summary counts those rules
+per group.
+
+Each disagreement gets a cause and a kind: `changed` (the rule means
+something else on the page), `misread` (the pipeline runs a rule its own
+syntax rejects), `dropped` (the reference reads it, the pipeline loses it)
+and `expected` (a documented loss: HTML filtering, raw JavaScript,
+modifiers WebKit cannot express, scriptlet names AdGuard's library lacks).
+The run prints a table per group, network rules by kind, and writes every
+rule behind each cause to `<work>/findings.jsonl` (default
+`$WB_WORK_ROOT/rule-compare`). That file holds rule text with site names;
+keep it out of the repository.
+
+`scripts/blocklists/rule-compare-baseline.json` keeps every cause's count
+and, for `changed` and `misread`, a SHA-256 prefix of each rule (never the
+text). A run fails on a cause the baseline lacks and on a `changed` or
+`misread` rule it did not accept; counts that move with new lists only
+print. Accept a difference with `--update` and say why in the commit. The
+first run on the 2026-11-08 lists takes about 25 s (the dump about 13 s for
+all six groups). With the old backslash bug put back in the vendored parser
+it failed with 18 uBO and 5 AdGuard rules whose arguments differ.
+
+What it found on the 2026-11-08 lists, and what is left in the baseline:
+
+| Cause | Rules | Status |
+| --- | ---: | --- |
+| Hiding selectors WebKit rejects in the JSON, and valid selectors lost with them | 344, 520 | fixed (`b519419`, [`BUGS.md`](BUGS.md)) |
+| Scriptlet exception written with another alias than its rule (`#@#+js(set, …)` for `+js(set-constant, …)`): the engine matches exceptions by text, so it turns nothing off | 8 | open |
+| Rule mixing page-level options and content types (`@@…$script,xhr,ghide`, `$xhr,popup`): the converter keeps only the page-level part | 12 | open |
+| uBO scriptlet rule with a regex domain: the rewrite takes the first `(` of the line, so the name is garbage and the rule is skipped | 5 | open, known |
+| `$denyallow` with uBO's `from=`, and uBO's `$top`: dropped as unsupported | 29 | open |
+| uBO domain with a path (`site/path##…`): kept as a hostname with a slash, matches nothing | 6 | open |
+| Non-ASCII URL pattern: dropped (the converter wants punycode) | 5 | open |
+| uBO `*` mixed with negated domains (`*,~a.example##…`): dropped | 2 | open, known |
+| Scriptlet arguments that differ from uBO's or AdGuard's reading | 0 | the check above |
+
+### Site smoke corpus
+
+`mise run smoke` (`scripts/smoke/sites.mts`) opens the mainstream sites in
+`scripts/smoke/sites.json` (news, video, shopping, reference; keep it to
+well-known sites) in your own simulator, each in a fresh launch of the
+installed app, once with blocking on and once off (`-settings.blockAds NO`),
+so a wall the site puts up itself is told apart from one a rule causes:
+
+```bash
+xcrun simctl install <sim-udid> <path/to/Browser.app>   # a build with the bundled lists
+mise run smoke -- --sim <sim-udid>                       # both passes, against the baseline
+mise run smoke -- --sim <sim-udid> --pass on --only bbc  # one site, blocking on
+mise run smoke -- --sim <sim-udid> --update              # write the baseline
+```
+
+A first launch waits for "Block lists ready" (the compile and the advanced
+rules engine), then each site launches with `-WBOpenURL`, `-WBPageProbe` and
+`-WBPageProbeDelay 8`. The probe reports the page's `readyState` and text
+length, whether a 600-point scroll moved it (or it fits the screen), a scroll
+lock (`overflow: hidden` or a fixed body on a page taller than the screen), a
+blur on the page or on a fixed layer, and how much of the screen the largest
+fixed layer covers. The diagnostics log adds the scriptlets and CSS each
+page got (`Advanced rules for …`), every rule the advanced rule guard
+stopped, and web content process ends. A site counts as loaded with more than
+200 characters of text, and as covered when a fixed layer takes more than
+half the screen. The run prints one line per site and pass, then the sites
+that are worse with blocking on than off, and writes
+`$WB_WORK_ROOT/site-smoke/<time>/results.json`.
+
+`scripts/smoke/sites-baseline.json` keeps each site's verdicts and the
+guard's reasons per pass, nothing of the page. A run fails when a site is
+worse than the baseline (no longer loads or scrolls, newly locked, blurred
+or covered) or the guard stops a rule the baseline does not list. Sites
+change by the day: rerun a site that fails once before calling it a
+regression.
+
+First run, 2026-11-08 (simulator `WebBrowser-Testbed-Cmp`, Apple TV 4K
+(2nd generation), tvOS 27.2, Release, the lists of that day with the hiding
+rule fix): 16 of the 20 sites loaded, scrolled and were neither locked,
+blurred nor covered, with blocking on and off alike; each got 4 to 36
+scriptlets with blocking on (YouTube 73 over its redirects). The guard
+stopped no rule and no web content process ended. The four others are the
+same with blocking off, so the sites' own: IMDb and weather.com scroll an
+inner element, not the window, so the probe's scroll does not move them;
+YouTube's signed-out home has under 200 characters of text, and Amazon
+showed a check page of 30 elements in both passes. eBay once showed a short
+page with blocking on and a full-screen layer with it off; three runs of
+both passes after that were fine, so it is in the baseline as fine. A second
+full run against the baseline passed, with Amazon loading in both passes
+this time: such pages come and go. A full run of both passes took about 13
+minutes.
 
 ## A dedicated simulator
 

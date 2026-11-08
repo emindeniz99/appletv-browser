@@ -49,4 +49,59 @@ import Testing
         #expect(ConverterInput.isWellFormedScriptlet("//scriptlet('noeval')"))
         #expect(!ConverterInput.isWellFormedScriptlet("//scriptlet("))
     }
+
+    /// WebKit drops a hiding rule whose selector list it cannot parse, with every selector the
+    /// converter joined into it, and the converter sends a `##` rule to WebKit unless it sees an
+    /// Extended CSS operator at the top level.
+    @Test("An Extended CSS operator, even nested in :has(), marks the rule for Extended CSS")
+    func extendedOperatorsGoToExtendedCSS() {
+        #expect(
+            ConverterInput.hidingRule("example.com##div:has(span:matches-css-before(content: /Ad/))")
+                == "example.com#?#div:has(span:matches-css-before(content: /Ad/))")
+        #expect(
+            ConverterInput.hidingRule("example.com#@#.ad:has-text(Sponsored)")
+                == "example.com#@?#.ad:has-text(Sponsored)")
+        #expect(
+            ConverterInput.hidingRule("[$path=/news]example.com##.ad:upward(2)")
+                == "[$path=/news]example.com#?#.ad:upward(2)")
+    }
+
+    @Test("A :has() inside a :has() goes to Extended CSS: CSS does not allow the nesting")
+    func nestedHasGoesToExtendedCSS() {
+        #expect(
+            ConverterInput.hidingRule("example.com##div:has(> div:has(> .ad))")
+                == "example.com#?#div:has(> div:has(> .ad))")
+        #expect(
+            ConverterInput.hidingRule("example.com##div:has(> .a):has(> .b)") == "example.com##div:has(> .a):has(> .b)")
+    }
+
+    @Test("Adblock Plus's ##selector { style } becomes a CSS rule, as uBO reads it, not a selector with braces")
+    func styleBlocksBecomeCSSRules() {
+        #expect(ConverterInput.hidingRule("example.com##.nav {top:0;}") == "example.com#$#.nav {top:0;}")
+        #expect(ConverterInput.hidingRule("example.com##.ad {remove:true;}") == "example.com#$?#.ad {remove:true;}")
+        #expect(ConverterInput.hidingRule("example.com#@#.nav {top:0;}") == "example.com#@$#.nav {top:0;}")
+        #expect(
+            ConverterInput.hidingRule("example.com##li:has(span:has-text(Ad)) {opacity:0}")
+                == "example.com#$?#li:has(span:has-text(Ad)) {opacity:0}")
+    }
+
+    @Test("uBO-only operators and uBO's HTML filtering go: neither WebKit nor Extended CSS can apply them")
+    func unsupportedOperatorsGo() {
+        #expect(ConverterInput.hidingRule("example.com##.a:remove-attr(href)") == nil)
+        #expect(ConverterInput.hidingRule("example.com###keep, #other:others()") == nil)
+        #expect(ConverterInput.hidingRule("example.com##:matches-path(/x) .ad") == nil)
+        #expect(ConverterInput.hidingRule("example.com##^script:has-text(ads)") == nil)
+        #expect(ConverterInput.lines(from: "##.ok\n##.a:remove-class(b)") == ["##.ok"])
+    }
+
+    @Test("Every other line comes back unchanged: native selectors, strings, scriptlets, styles, addresses")
+    func otherLinesUnchanged() {
+        for line in [
+            "example.com##.ad:has(> img):not(.x)", #"example.com##a[title=":remove-attr("]"#,
+            "example.com##+js(set, a, :others())", "example.com##.a:matches-media((min-width: 1px)):style(color: red)",
+            "||example.com/#!/a:has-text(", "example.com#?#.ad:remove-attr(x)", "||ads.example.com^",
+        ] {
+            #expect(ConverterInput.hidingRule(line) == line, "\(line)")
+        }
+    }
 }

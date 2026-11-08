@@ -74,6 +74,14 @@ run = "bun scripts/remote/vectors.mts"
 description = "Fetch and convert the block lists into Browser/Resources/Blocklists (work folder: WB_WORK_ROOT, default build/)"
 run = "scripts/blocklists/build.sh"
 
+[tasks.rule-compare]
+description = "Compare what the conversion makes of each rule of the built groups with uBO's and AdGuard's own reading; fails on a difference the baseline does not accept"
+run = "bun scripts/blocklists/compare.mts"
+
+[tasks.smoke]
+description = "Open the site smoke corpus in your own simulator with blocking on and off; fails on a site worse than the baseline"
+run = "bun scripts/smoke/sites.mts"
+
 [tasks.gate]
 description = "Merge a branch into main after lint, a Release device build and the package tests pass (scripts/merge-gate.sh)"
 run = "scripts/merge-gate.sh"
@@ -91,5 +99,8 @@ description = "The owner's hold on the Apple TV: start, stop, or claim it when t
 run = "uv run --locked --script scripts/device/owner-hold.py"
 
 [tasks."test:scripts"]
-description = "Unit tests of the scripts' pure logic (the owner-hold rule), on the pinned Python"
-run = "python -I -m unittest discover -s scripts/device"
+description = "The scripts' own tests: the reference rule reader behind rule-compare (bun test) and the owner-hold rule (unittest)"
+run = [
+  "bun test scripts/blocklists",
+  "python -I -m unittest discover -s scripts/device",
+]
