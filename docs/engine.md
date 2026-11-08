@@ -1169,6 +1169,27 @@ for hurriyet.com.tr, 9 KB for BBC, none for most pages. The lookup and the
 scripts took 1 to 8 ms on the TV (`Advanced rules for <host>` lines in the
 diagnostics log, normal tabs only). Subframes get no advanced rules.
 
+A scriptlet gets its arguments exactly as the list's own syntax means them,
+backslashes included. uBO's `+js(name, a, b)` (uBO's `arglist-parser.js`):
+arguments split at commas and trimmed, `\,` is a comma, an argument may be
+quoted with `'`, `"` or `` ` `` (then `\` before that quote goes), and every
+other backslash stays. AdGuard's `//scriptlet('name', 'a')` (AGTree's
+`removeQuotesAndUnescape`): only `\` before the argument's own quote goes;
+`\\` stays two backslashes. The converter rewrites uBO rules into AdGuard's
+syntax, quoting each argument so that parser gives it back unchanged. Both
+steps are local changes to the vendored converter
+(`Vendor/SafariConverterLib/README.md`); before them, uBO's `/\\x/` (a
+literal backslash-x) reached the page as `/\x/` (any "x"), and a
+remove-node-text rule emptied every inline script with an "x" in it
+([`BUGS.md`](BUGS.md)). `ScriptletArgumentTests` takes rules in both
+syntaxes through the converter, the engine and the page script to the
+arguments the scriptlet function receives.
+
+`-WBTestAdvancedRules '<rule>'` (once per rule) adds a rule in either syntax
+to the advanced rules for one launch, through the same converter, for test
+pages that need a rule no list has for the test server
+([`test-pages.md`](test-pages.md), `/scriptlet-escapes`).
+
 Raw JavaScript rules (`#%#` followed by code) are never run, only counted;
 `google-ima3-dai` is left out, being the one scriptlet that contacts hosts
 of its own. About 900 of the 11,348 scriptlet calls name a uBlock Origin

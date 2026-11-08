@@ -139,25 +139,98 @@ public enum RuleConverter {
             return nil
         }
 
-        var parsedArgs = arguments.components(separatedBy: ", ")
-        if parsedArgs.count == 1 {
-            // Most probably this is not correct separator, in this case we use ','
-            parsedArgs = arguments.components(separatedBy: ",")
+        // Local change (Web Browser, Vendor/SafariConverterLib/README.md): upstream split on
+        // ", " and wrapped each piece in double quotes as it was, so `\\` in a uBO argument came
+        // out of ScriptletParser as `\`, a `"` inside one broke the rule, and `\,` stayed `\,`.
+        // The arguments are read as uBO reads them and quoted as AdGuard's parser unquotes.
+        var parsedArgs = uboScriptletArguments(arguments)
+        guard !parsedArgs.isEmpty, !parsedArgs[0].isEmpty else {
+            return nil
         }
+        parsedArgs[0] = "ubo-" + parsedArgs[0]
 
-        var args: [String] = []
-        for i in (0..<parsedArgs.count) {
-            var arg = parsedArgs[i]
-            if i == 0 {
-                arg = "ubo-" + arg
-            }
-
-            args.append(wrapInDoubleQuotes(str: arg))
-        }
-
-        let argsString = args.joined(separator: ", ")
+        let argsString = parsedArgs.map(quotedScriptletArgument).joined(separator: ", ")
 
         return replacePlaceholders(str: template, domains: domains, args: argsString)
+    }
+
+    /// Splits uBO scriptlet arguments as uBO's `arglist-parser.js` does: arguments are separated
+    /// by commas and trimmed; `\,` is a comma inside an argument; an argument may be enclosed in
+    /// `'`, `"` or `` ` `` (then a comma needs no escape, and `\` before that quote is dropped).
+    /// Every other backslash is part of the argument. Local change, see above.
+    static func uboScriptletArguments(_ text: String) -> [String] {
+        let chars = Array(text)
+        func escaped(_ position: Int, in characters: [Character]) -> Bool {
+            var count = 0
+            var index = position - 1
+            while index >= 0, characters[index] == "\\" {
+                count += 1
+                index -= 1
+            }
+            return count % 2 == 1
+        }
+        func unescape(_ slice: ArraySlice<Character>, _ character: Character) -> String {
+            var result: [Character] = []
+            for current in slice {
+                if current == character, escaped(result.count, in: result) {
+                    result.removeLast()
+                }
+                result.append(current)
+            }
+            return String(result)
+        }
+
+        var result: [String] = []
+        var index = 0
+        while true {
+            while index < chars.count, chars[index] == " " {
+                index += 1
+            }
+            if index < chars.count, let quote = "'\"`".first(where: { $0 == chars[index] }) {
+                var end = index + 1
+                while end < chars.count, !(chars[end] == quote && !escaped(end, in: chars)) {
+                    end += 1
+                }
+                var after = end + 1
+                while after < chars.count, chars[after] == " " {
+                    after += 1
+                }
+                if end < chars.count, after >= chars.count || chars[after] == "," {
+                    result.append(unescape(chars[(index + 1)..<end], quote))
+                    if after >= chars.count {
+                        return result
+                    }
+                    index = after + 1
+                    continue
+                }
+            }
+            var end = index
+            while end < chars.count, !(chars[end] == "," && !escaped(end, in: chars)) {
+                end += 1
+            }
+            result.append(unescape(chars[index..<end], ",").trimmingCharacters(in: .whitespaces))
+            if end >= chars.count {
+                return result
+            }
+            index = end + 1
+        }
+    }
+
+    /// One argument in AdGuard's scriptlet syntax: in double quotes, or in single quotes when it
+    /// has double quotes and no single ones, with each quote of that kind escaped. AdGuard's
+    /// parser (and ScriptletParser) removes exactly those backslashes and keeps every other one.
+    /// Local change, see above.
+    static func quotedScriptletArgument(_ value: String) -> String {
+        let quote: Character = value.contains("\"") && !value.contains("'") ? "'" : "\""
+        var result = String(quote)
+        for character in value {
+            if character == quote {
+                result.append("\\")
+            }
+            result.append(character)
+        }
+        result.append(quote)
+        return result
     }
 
     /// Returns true if the rule most probably is a ABP snippet rule.
