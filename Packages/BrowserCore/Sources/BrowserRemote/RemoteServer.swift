@@ -54,9 +54,11 @@ public final class RemoteServer: @unchecked Sendable {
         case phonesChanged(Set<String>)
         /// A phone enrolled with the code's secret and got `credential`; the app keeps it, with
         /// the name the phone sent (`RemoteKeys.name`), so the phone stays paired.
-        /// The code it used is replaced by `newCode`, which the app shows from now on.
+        /// `usedCode` is used up; `newCode` is the code to show from now on (a new one when the
+        /// phone used the code on screen, the same when it used the grace code).
         case enrolled(
-            id: String, credential: RemotePairing, name: String, transport: RemoteTransport, newCode: RemotePairing)
+            id: String, credential: RemotePairing, name: String, transport: RemoteTransport,
+            usedCode: RemotePairing, newCode: RemotePairing)
         /// A phone opened or closed a session over `transport`.
         case phoneSeen(id: String, transport: RemoteTransport)
         /// A `.local` name that resolves to this device, found after the start; a phone reaches the
@@ -328,6 +330,23 @@ public final class RemoteServer: @unchecked Sendable {
         }
     }
 
+    /// The code on screen rotates (`CodeSchedule`): `newCode` replaces it, and the old code still
+    /// enrols for `grace` seconds, so a phone whose camera was reading it as it changed pairs. A
+    /// session already open with the old code goes on with it; once the grace ends, one that has
+    /// not enrolled closes with `closeForgotten`.
+    public func rotateCode(to newCode: RemotePairing, grace: Double = CodeSchedule.rotationGrace) {
+        queue.async { [self] in
+            keys.rotate(to: newCode, graceUntil: now + grace)
+            for client in clients.values where client.holder == .code { client.holder = .graceCode }
+            for client in secureClients.values where client.holder == .code { client.holder = .graceCode }
+        }
+    }
+
+    /// Ends the grace code's grace when it is due, and closes the sessions still holding it.
+    private func endGrace(at time: Double) {
+        if keys.endGrace(at: time) { revokeLost() }
+    }
+
     /// Closes every session whose token no longer opens one: a removed phone's, and an enrolment
     /// with a code that was replaced.
     private func revokeLost() {
@@ -335,6 +354,7 @@ public final class RemoteServer: @unchecked Sendable {
             switch holder {
             case nil: false
             case .code, .usedCode: true
+            case .graceCode: keys.graceCode == nil
             case .phone(let id): keys.phones[id] == nil
             }
         }
@@ -524,6 +544,7 @@ public final class RemoteServer: @unchecked Sendable {
             return refuse(client, 429, "locked out after failed pairings")
         }
         guard requests.allow(client.address, at: time) else { return refuse(client, 429, "too many requests") }
+        endGrace(at: time)
         let gate = RemoteGate(allowedHosts: allowedHosts(port), keys: keys)
         switch gate.decide(request) {
         case .serve(let file):
@@ -552,7 +573,7 @@ public final class RemoteServer: @unchecked Sendable {
                 content: Data(WebSocket.handshakeResponse(key: key, protocolName: RemotePairing.protocolName)),
                 completion: .contentProcessed { _ in })
             var extra = secureHelloFields
-            if holder == .code { extra["enrol"] = true }
+            if holder == .code || holder == .graceCode { extra["enrol"] = true }
             if let hello = client.channel?.hello(extra: extra) {
                 client.connection.send(
                     content: Data(WebSocket.encode(.init(opcode: .binary, payload: hello))),
@@ -641,7 +662,7 @@ public final class RemoteServer: @unchecked Sendable {
         switch link.holder {
         case nil, .usedCode:
             return
-        case .code:
+        case .code, .graceCode:
             switch kind {
             case "enrol": return enrol(link, name: RemoteKeys.name(object["name"]))
             case "k": return
@@ -659,21 +680,27 @@ public final class RemoteServer: @unchecked Sendable {
         }
     }
 
-    /// Gives the session's phone a credential of its own, and goes on as that phone. The code is
-    /// used up: the TV makes a new one, and every other session still holding the old one ends
-    /// with `closeUsed`. Past `RemoteKeys.maxPhones` the session ends with `closeFull`.
+    /// Gives the session's phone a credential of its own, and goes on as that phone. The code it
+    /// used is used up (the code on screen is then replaced), and every other session still
+    /// holding that code ends with `closeUsed`. Past `RemoteKeys.maxPhones` the session ends with
+    /// `closeFull`.
     private func enrol(_ link: PhoneLink, name: String) {
-        guard let (id, credential, newCode) = keys.enrol() else {
+        // A grace that ended has closed the sessions that held its code.
+        endGrace(at: now)
+        guard let holder = link.holder, holder != .graceCode || keys.graceCode != nil else { return }
+        guard let (id, credential, used, code) = keys.enrol(with: holder) else {
             onEvent(.refused("enrolment with every place taken"))
             return close(link, code: Self.closeFull)
         }
         link.holder = .phone(id)
         reply(LoaderProtocol.enrolled(credential), to: link)
-        for client in clients.values where client.channel != nil && client.holder == .code {
+        for client in clients.values where client.channel != nil && client.holder == holder {
             close(client, code: Self.closeUsed)
         }
-        for client in secureClients.values where client.holder == .code { close(client, code: Self.closeUsed) }
-        onEvent(.enrolled(id: id, credential: credential, name: name, transport: link.transport, newCode: newCode))
+        for client in secureClients.values where client.holder == holder { close(client, code: Self.closeUsed) }
+        onEvent(
+            .enrolled(
+                id: id, credential: credential, name: name, transport: link.transport, usedCode: used, newCode: code))
         onEvent(.phonesChanged(connectedPhones))
     }
 
@@ -700,6 +727,7 @@ public final class RemoteServer: @unchecked Sendable {
     /// on its schedule.
     private func sweep() {
         let time = now
+        endGrace(at: time)
         for client in clients.values {
             if client.channel == nil, time - client.opened > Self.requestTimeout {
                 close(client, code: 1001)
@@ -889,6 +917,7 @@ public final class RemoteServer: @unchecked Sendable {
     /// wrong one counts as a failed pairing and ends the session with 4401, so a phone holding a
     /// forgotten pairing forgets it too.
     private func authenticate(_ client: SecureClient, with object: [String: Any], at time: Double) {
+        endGrace(at: time)
         guard let token = LoaderProtocol.authToken(object), let holder = keys.holder(of: token) else {
             _ = failures.allow(client.address, at: time)
             onEvent(.refused("secure session with a wrong token"))
@@ -901,7 +930,10 @@ public final class RemoteServer: @unchecked Sendable {
         }
         client.holder = holder
         client.lastMessage = time
-        send(LoaderProtocol.hello(certificates: identity?.certificates ?? [], enrol: holder == .code), to: client)
+        send(
+            LoaderProtocol.hello(
+                certificates: identity?.certificates ?? [], enrol: holder == .code || holder == .graceCode),
+            to: client)
         opened(client)
     }
 

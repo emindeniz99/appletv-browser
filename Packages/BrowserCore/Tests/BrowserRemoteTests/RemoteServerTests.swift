@@ -205,14 +205,14 @@ private final class Received: Sendable {
 
     private func enrolledIDs(_ received: Received) -> [String] {
         received.events.withLock { events in
-            events.compactMap { if case .enrolled(let id, _, _, _, _) = $0 { id } else { nil } }
+            events.compactMap { if case .enrolled(let id, _, _, _, _, _) = $0 { id } else { nil } }
         }
     }
 
     /// The code the TV shows now: the one the last enrolment made, else the first.
     private func latestCode(_ received: Received) -> RemotePairing {
         received.events.withLock { events in
-            events.compactMap { if case .enrolled(_, _, _, _, let code) = $0 { code } else { nil } }.last
+            events.compactMap { if case .enrolled(_, _, _, _, _, let code) = $0 { code } else { nil } }.last
         } ?? code
     }
 
@@ -446,7 +446,9 @@ private final class Received: Sendable {
         #expect(next != code, "the enrolment made a new code")
         #expect(
             received.events.withLock { $0 }.contains(
-                .enrolled(id: id, credential: credential, name: "iPhone · Safari", transport: .home, newCode: next)))
+                .enrolled(
+                    id: id, credential: credential, name: "iPhone · Safari", transport: .home, usedCode: code,
+                    newCode: next)))
         #expect(await waitForEvent(received) { $0 == .phonesChanged([id]) })
 
         // The same socket goes on as the phone: it gets the panel now.
@@ -483,6 +485,41 @@ private final class Received: Sendable {
         _ = try await enrol(port: port, name: "Second", code: next)
         #expect(latestCode(received) != next && enrolledIDs(received).count == 2)
         try await expectClosed(port: port, token: next.token, code: 4410, "the second code")
+    }
+
+    @Test(
+        "A rotated code pairs one phone within its grace, also from a session opened before; then it opens nothing"
+    )
+    func rotationGrace() async throws {
+        let (server, port, received) = try await start()
+        defer { server.stop() }
+        // A camera read the code just before it changed: its page connects, then the code rotates.
+        let (early, earlyChallenge, _) = try await connect(port: port, with: code)
+        let second = RemotePairing.generate()
+        server.rotateCode(to: second, grace: 30)
+        try await Task.sleep(for: .milliseconds(100))
+        early.send(frame(["t": "enrol", "name": "Early"], challenge: earlyChallenge, counter: 1, key: code.key))
+        #expect(await nextMessage(early, key: code.key)?["t"] as? String == "enrolled")
+        #expect(
+            await waitForEvent(received) {
+                if case .enrolled(_, _, _, _, let used, let shown) = $0 {
+                    used == code && shown == second
+                } else {
+                    false
+                }
+            }, "the grace code was used up and the code on screen stayed")
+        try await expectClosed(port: port, token: code.token, code: 4410, "the grace code, once used")
+
+        // The code on screen pairs as usual; the next rotation leaves its code a short grace.
+        let third = RemotePairing.generate()
+        server.rotateCode(to: third, grace: 0.3)
+        let (late, _, lateHello) = try await connect(port: port, with: second)
+        #expect(lateHello["enrol"] as? Bool == true, "within the grace the old code still enrols")
+        try await Task.sleep(for: .seconds(2.5))
+        let close = try #require(await late.nextFrame())
+        #expect(close.opcode == 8 && close.payload == [0x11, 0x31], "past the grace an open session closes, 4401")
+        try await expectClosed(port: port, token: second.token, code: 4401, "past its grace: unknown, not used")
+        _ = try await enrol(port: port, code: third)
     }
 
     @Test("An unused code that expires is replaced: it then opens nothing, and phones stay paired")

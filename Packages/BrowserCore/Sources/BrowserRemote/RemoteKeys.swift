@@ -11,7 +11,9 @@
 //
 //  The code is one-time (owner, 2026-11-08): the enrolment that uses it replaces it, and the last
 //  few used codes are remembered (in memory) so a phone holding one, a photo of an old QR code,
-//  is told the code was used rather than that the TV forgot it.
+//  is told the code was used rather than that the TV forgot it. A code also changes every minute
+//  on screen (`CodeSchedule`); the one a rotation replaced still enrols for a short grace
+//  (`graceCode`), for a camera that was reading it as it changed.
 //
 
 import Foundation
@@ -30,6 +32,10 @@ public struct RemoteKeys: Sendable {
     public private(set) var phones: [String: RemotePairing]
     /// Codes a phone enrolled with, newest last; they open nothing.
     public private(set) var usedCodes: [RemotePairing]
+    /// The code the last rotation replaced: it still enrols one phone until `graceUntil`.
+    public private(set) var graceCode: RemotePairing?
+    /// The end of `graceCode`'s grace, on the caller's clock.
+    public private(set) var graceUntil: Double = 0
 
     public init(code: RemotePairing, phones: [String: RemotePairing] = [:], usedCodes: [RemotePairing] = []) {
         self.code = code
@@ -41,6 +47,8 @@ public struct RemoteKeys: Sendable {
     public enum Holder: Sendable, Equatable {
         /// The code's secret: the session may only enrol.
         case code
+        /// The code a rotation just replaced, within its grace: the same as `code`.
+        case graceCode
         case phone(String)
         /// A code a phone already enrolled with: the session is refused, saying so.
         case usedCode
@@ -52,6 +60,7 @@ public struct RemoteKeys: Sendable {
         let sent = Array(token.utf8)
         var found: Holder?
         for used in usedCodes where SecretBox.equalInConstantTime(sent, Array(used.token.utf8)) { found = .usedCode }
+        if let graceCode, SecretBox.equalInConstantTime(sent, Array(graceCode.token.utf8)) { found = .graceCode }
         if SecretBox.equalInConstantTime(sent, Array(code.token.utf8)) { found = .code }
         for (id, phone) in phones.sorted(by: { $0.key < $1.key })
         where SecretBox.equalInConstantTime(sent, Array(phone.token.utf8)) {
@@ -64,22 +73,51 @@ public struct RemoteKeys: Sendable {
     public func pairing(for holder: Holder) -> RemotePairing? {
         switch holder {
         case .code: code
+        case .graceCode: graceCode
         case .phone(let id): phones[id]
         case .usedCode: nil
         }
     }
 
-    /// A new phone with a random id and credential, and a new code in place of the one it used,
-    /// which is remembered as used; nil when `maxPhones` are paired (the code stays).
-    public mutating func enrol() -> (id: String, credential: RemotePairing, newCode: RemotePairing)? {
+    /// A new phone with a random id and credential, enrolled with the code `holder` names, which is
+    /// used up and remembered as used. Using the code on screen makes a new one; using the grace
+    /// code leaves the code on screen as it is. Nil when `maxPhones` are paired, or `holder` is
+    /// not a code that enrols (the codes stay).
+    public mutating func enrol(with holder: Holder = .code)
+        -> (id: String, credential: RemotePairing, used: RemotePairing, code: RemotePairing)?
+    {
         guard phones.count < Self.maxPhones else { return nil }
+        let used: RemotePairing
+        switch holder {
+        case .code:
+            used = code
+        case .graceCode:
+            guard let graceCode else { return nil }
+            used = graceCode
+        case .phone, .usedCode:
+            return nil
+        }
         var id: String
         repeat { id = Base64URL.encode(RemoteChannel.randomBytes(9)) } while phones[id] != nil
         let credential = RemotePairing.generate()
         phones[id] = credential
-        usedCodes = Array((usedCodes + [code]).suffix(Self.maxUsedCodes))
-        code = RemotePairing.generate()
-        return (id, credential, code)
+        usedCodes = Array((usedCodes + [used]).suffix(Self.maxUsedCodes))
+        if holder == .code { code = RemotePairing.generate() } else { graceCode = nil }
+        return (id, credential, used, code)
+    }
+
+    /// The rotation on screen: `newCode` replaces the code, which still enrols until `until`.
+    public mutating func rotate(to newCode: RemotePairing, graceUntil until: Double) {
+        graceCode = code
+        graceUntil = until
+        code = newCode
+    }
+
+    /// Ends the grace code's grace once `now` has reached it; true when it ended now.
+    public mutating func endGrace(at now: Double) -> Bool {
+        guard graceCode != nil, now >= graceUntil else { return false }
+        graceCode = nil
+        return true
     }
 
     /// Revokes one phone.
@@ -87,9 +125,11 @@ public struct RemoteKeys: Sendable {
         phones[id] = nil
     }
 
-    /// A new code: the old one no longer enrols. Enrolled phones keep their credentials.
+    /// A new code: the old one no longer enrols, nor does a grace code. Enrolled phones keep their
+    /// credentials.
     public mutating func replaceCode(with code: RemotePairing) {
         self.code = code
+        graceCode = nil
     }
 
     /// What a phone calls itself (`enrol`'s `name`): control characters read as spaces, spaces
