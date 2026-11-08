@@ -290,9 +290,12 @@ turns purple), the menu header, its start page and its card.
   clears only the private store; in a normal tab only the persistent one, and the
   Keychain copy of the cookies is written again so it forgets the site.
 - When the app stops being active (the app switcher, the TV's Home
-  button) with a private tab on screen, a plain black view covers the
-  window, so the system's snapshot of the app shows no private page. It
-  goes when the app is active again.
+  button) with private content on screen, a black window covers every
+  window of the app, so the system's snapshot of the app shows none of it.
+  Private content is a private tab on screen, the native player or
+  Picture in Picture playing a private tab's video, and any screen over
+  the page (the menu's tab thumbnails, All Tabs) while a private tab is
+  open (`PrivacyCover`). The cover goes when the app is active again.
 - Top Shelf links never open in a private tab.
 - Set Current Page as Home Page (Settings > Search, and Set as Home Page on
   the phone's Page tab) is dimmed over a private tab's page: the address

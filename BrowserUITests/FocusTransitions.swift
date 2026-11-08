@@ -506,6 +506,50 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, notOn: Self.surface, "the start page after the app came back")
     }
 
+    /// The app switcher's card must not show private content. A private page was covered, but
+    /// the native player was not: presented full screen, it takes the browser's view out of the
+    /// window, and the cover was added to `view.window`, which was nil then (owner, Apple TV,
+    /// 2026-11-08, BUGS.md). The cover goes away when the app is back, and focus with it.
+    @MainActor
+    func testPrivacyCoverOverPrivatePageAndNativePlayer() {
+        let app = launch(page: "/video", arguments: ["-WBTestPrivate", "YES"])
+        openAppSwitcher()
+        XCTAssertTrue(privacyCover(app).waitForExistence(timeout: 3), "no cover over a private page")
+        app.activate()
+        expectNoPrivacyCover(app, "after the app came back from the switcher")
+        expectFocus(app, on: Self.surface, "the private page after the app came back")
+
+        // Holding Play/Pause plays the page's video in the native player.
+        XCUIRemote.shared.press(.playPause, forDuration: 1.2)
+        expectFocus(app, notOn: Self.surface, "the native player", timeout: 10)
+        Thread.sleep(forTimeInterval: 1)
+        openAppSwitcher()
+        XCTAssertTrue(
+            privacyCover(app).waitForExistence(timeout: 3), "no cover over a private tab's native player")
+        app.activate()
+        expectNoPrivacyCover(app, "after the app came back to the native player")
+        pressMenu(app, until: [Self.surface])
+    }
+
+    /// A normal tab's page and native player show in the app switcher as they are.
+    @MainActor
+    func testNoPrivacyCoverOverNormalTab() {
+        let app = launch(page: "/video")
+        openAppSwitcher()
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertFalse(privacyCover(app).exists, "a normal page was covered")
+        app.activate()
+        expectFocus(app, on: Self.surface, "the page after the app came back")
+        XCUIRemote.shared.press(.playPause, forDuration: 1.2)
+        expectFocus(app, notOn: Self.surface, "the native player", timeout: 10)
+        Thread.sleep(forTimeInterval: 1)
+        openAppSwitcher()
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertFalse(privacyCover(app).exists, "a normal tab's native player was covered")
+        app.activate()
+        pressMenu(app, until: [Self.surface])
+    }
+
     @MainActor
     func testTabSwitch() {
         let app = launch(page: "/find")
@@ -1193,6 +1237,31 @@ nonisolated final class FocusTransitions: XCTestCase {
             } while Date() < deadline
         }
         expectFocus(app, onAnyOf: identifiers, "after Menu", timeout: 0.5, file: file, line: line)
+    }
+
+    /// Two quick presses of the TV button: the app switcher, with the app inactive behind it.
+    @MainActor
+    private func openAppSwitcher() {
+        XCUIRemote.shared.press(.home)
+        XCUIRemote.shared.press(.home)
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    /// The black cover the app puts over everything while it is inactive with private content
+    /// on screen.
+    @MainActor
+    private func privacyCover(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)["privacy.cover"]
+    }
+
+    @MainActor
+    private func expectNoPrivacyCover(
+        _ app: XCUIApplication, _ what: String, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let gone = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == false"), object: privacyCover(app))
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [gone], timeout: 5), .completed, "the cover stayed \(what)", file: file, line: line)
     }
 
     /// Presses Down, at most 24 times, until an element matching `predicate` has focus.
