@@ -186,8 +186,10 @@ Your checkout and its uncommitted work are never touched.
 
 On conflicts it stops and names the files. Resolve them in the worktree,
 commit, and run it again with `--continue`, which starts at the lint. The
-logs are in `$WB_WORK_ROOT/merge-logs`. It takes 5 to 10 minutes, so run it
-in the background.
+logs are in `$WB_WORK_ROOT/merge-logs`. A code merge took 2 minutes 20 s
+on 2026-11-08 (lint 9 s, the Release build 71 s without the compile cache,
+the package tests 57 s), plus any wait for the `xcode-build` and
+`native-tests` locks, so run it in the background.
 
 A merge that changes only files under `docs/` and Markdown files at the
 root (`README.md`, `AGENTS.md` and the like) takes a fast path: the lint

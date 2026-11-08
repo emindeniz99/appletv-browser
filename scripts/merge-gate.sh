@@ -9,7 +9,7 @@
 # Usage: scripts/merge-gate.sh <branch> [-m "<merge subject>"] [--install] [--continue]
 #   --continue  the merge stopped on conflicts and you finished it by hand in the worktree
 #               (commit included); start again at the lint.
-#   Run it in the background: the build and tests take 5 to 10 minutes.
+#   Run it in the background: it takes about 2.5 minutes (lint, build and tests).
 # Environment: WB_WORK_ROOT (docs/testing.md, Work folder; default build/), where the worktree,
 # DerivedData, SwiftPM build and compile cache (scripts/xcodebuild.sh) go; WB_ATV_UDID with
 # --install. Locks: devlock "merge-gate"
