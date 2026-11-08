@@ -12,6 +12,10 @@
 //  site the user turned blocking off for (in a private tab, for private tabs only and until the
 //  last one closes). Blocked loads never leave the TV.
 //
+//  Each profile chooses its lists; the store is the device's. The lists attached are the active
+//  profile's, and the store keeps every list any profile uses (`BlocklistSharing`), so profiles
+//  with the same choices share one compiled set and a switch compiles only what no profile has.
+//
 //  The tvOS SDK does not list WKContentRuleListStore, so it is looked up at run time. Without
 //  it there is no blocking and no fallback: Settings says so instead of pretending.
 //
@@ -168,7 +172,24 @@ enum ContentBlocker {
     /// The update running now; the next one waits for it, so two never compile at once. WebKit
     /// runs every compile of the process on one queue anyway: six lists given at once, even to
     /// six store objects, took as long as one after another (14.6 against 16.1 s on a Mac).
-    private static var running: Task<[Outcome], Never>?
+    private static var running: Task<Update, Never>?
+
+    /// What an update did: each wanted group's outcome, and for each profile (the active one
+    /// first) the list of each group it uses from the store (`BlocklistSharing.Plan.chosen`),
+    /// empty when the store cannot be listed.
+    struct Update {
+        var outcomes: [Outcome]
+        var chosen: [[GroupSource?]]
+    }
+
+    /// Counts profile switches to another set of choices. An update started for the profile
+    /// before stops at its next step, so the new profile's update does not wait behind compiles
+    /// it has no use for (the compile WebKit is running finishes, and its list stays in the
+    /// store for the profile that wants it).
+    private static var generation = 0
+
+    /// Another profile with other choices is active: the update for the old one stops.
+    static func profileChanged() { generation += 1 }
 
     private static var backgroundTask = UIBackgroundTaskIdentifier.invalid
 
@@ -178,31 +199,62 @@ enum ContentBlocker {
         backgroundTask = .invalid
     }
 
-    /// Brings the compiled groups to `plan`. A group with nothing attached first gets the list the
-    /// last run compiled for it, if the store has one; then for each group the first candidate
-    /// the store has, or that compiles, is used, groups with nothing attached and small ones
-    /// first (`BlocklistPlan.compileOrder`); `json` reads a candidate's JSON (off the main
-    /// thread). A group whose candidates all fail keeps what it had. Live web views take each
-    /// group as it is ready, and the store's old lists of ours go at the end.
+    /// Brings the compiled groups to `plan`, the active profile's. A group with nothing attached
+    /// first gets the list the last run compiled for it, if the store has one; then for each group
+    /// the first candidate the store has, or that compiles, is used, groups with nothing attached
+    /// and small ones first (`BlocklistPlan.compileOrder`); `json` reads a candidate's JSON (off
+    /// the main thread). A group whose candidates all fail keeps what it had. Live web views take
+    /// each group as it is ready, and at the end the store's lists of ours that neither this
+    /// profile nor any of `others` (the other profiles' plans) uses go. After a switch to other
+    /// choices (`switched`), a list of the old profile's that is not one of this profile's
+    /// candidates is detached at once, so the old list that covers a compile is this profile's
+    /// own when the store still has it.
     @discardableResult
     static func update(
-        to plan: [BlocklistPlan.Entry], json: @escaping @Sendable (GroupSource) async throws -> String
-    ) async -> [Outcome] {
+        to plan: [BlocklistPlan.Entry], others: [[BlocklistPlan.Entry]], switched: Bool = false,
+        json: @escaping @Sendable (GroupSource) async throws -> String
+    ) async -> Update {
         let previous = running
-        let task = Task { () -> [Outcome] in
+        let task = Task { () -> Update in
             _ = await previous?.value
-            return await apply(plan, json: json)
+            return await apply(plan, others: others, switched: switched, json: json)
         }
         running = task
         return await task.value
     }
 
+    /// Only the cleanup of `update`, for when nothing is attached (blocking is off) or a profile
+    /// was deleted: the store keeps what some profile uses, and nothing compiles.
+    static func collect(plan: [BlocklistPlan.Entry], others: [[BlocklistPlan.Entry]]) async -> [[GroupSource?]] {
+        let previous = running
+        let task = Task { () -> Update in
+            _ = await previous?.value
+            return Update(outcomes: [], chosen: await removeStale(plan: plan, others: others))
+        }
+        running = task
+        return await task.value.chosen
+    }
+
     private static func apply(
-        _ plan: [BlocklistPlan.Entry], json: @escaping @Sendable (GroupSource) async throws -> String
-    ) async -> [Outcome] {
+        _ plan: [BlocklistPlan.Entry], others: [[BlocklistPlan.Entry]], switched: Bool,
+        json: @escaping @Sendable (GroupSource) async throws -> String
+    ) async -> Update {
         guard let store else {
             Diagnostics.log(.engine, "Block lists not compiled: WebKit's content rule list store is missing")
-            return plan.map { Outcome(group: $0.group, failure: .didNotCompile) }
+            return Update(outcomes: plan.map { Outcome(group: $0.group, failure: .didNotCompile) }, chosen: [])
+        }
+        let started = generation
+        // A group no longer wanted goes at once, not after the others compile; after a switch, so
+        // does a list the new profile would not use.
+        let kept = compiled.filter { group in
+            plan.contains { entry in
+                entry.group.name == group.group.name
+                    && (!switched || entry.candidates.contains { $0.identifier == group.identifier })
+            }
+        }
+        if kept.count != compiled.count {
+            compiled = kept
+            NotificationCenter.default.post(name: .contentBlockerDidChange, object: nil)
         }
         // tvOS suspends the app soon after it leaves the front, and a compile stops with it; ask
         // for the time to go on in the background. When that time is up the app is suspended
@@ -213,10 +265,14 @@ enum ContentBlocker {
         }
         defer { endBackgroundTask() }
         let footprintBefore = memoryFootprint()
-        await attachPreviousLists(for: plan)
+        await attachPreviousLists(for: plan, others: others)
         var outcomes: [String: Outcome] = [:]
         let attached = Set(compiled.map(\.group.name))
         for entry in BlocklistPlan.compileOrder(plan, attached: attached) {
+            guard generation == started else {
+                Diagnostics.log(.engine, "Block list update stopped: another profile is active")
+                return Update(outcomes: plan.compactMap { outcomes[$0.group.name] }, chosen: [])
+            }
             if let current = compiled.first(where: { $0.group.name == entry.group.name }),
                 let source = current.source, let candidate = entry.candidates.first,
                 current.identifier == candidate.identifier
@@ -236,6 +292,7 @@ enum ContentBlocker {
             var outcome = Outcome(group: entry.group, failure: .didNotCompile)
             for candidate in entry.candidates {
                 guard let (list, seconds) = await load(candidate, store: store, json: json) else { continue }
+                guard generation == started else { break }
                 install(
                     CompiledGroup(
                         group: entry.group, identifier: candidate.identifier, source: candidate, list: list,
@@ -253,7 +310,8 @@ enum ContentBlocker {
             compiled = ordered
             NotificationCenter.default.post(name: .contentBlockerDidChange, object: nil)
         }
-        await removeStale()
+        guard generation == started else { return Update(outcomes: [], chosen: []) }
+        let chosen = await removeStale(plan: plan, others: others)
         let rules = compiled.compactMap(\.source?.rules).reduce(0, +)
         let previous = compiled.filter { $0.source == nil }.count
         Diagnostics.log(
@@ -261,22 +319,21 @@ enum ContentBlocker {
             "Block lists ready: \(rules) rules in \(compiled.count - previous) lists"
                 + (previous > 0 ? ", \(previous) kept from before" : "")
                 + "; app footprint \(memoryFootprint()) MB, \(footprintBefore) MB before")
-        return plan.compactMap { outcomes[$0.group.name] }
+        return Update(outcomes: plan.compactMap { outcomes[$0.group.name] }, chosen: chosen)
     }
 
     /// Attaches, for each wanted group with nothing attached and no candidate in the store, the
     /// list the last run compiled for it (`BlocklistPlan.previousLists`), before anything
-    /// compiles. On a first install there is none, and the groups compile smallest first.
-    private static func attachPreviousLists(for plan: [BlocklistPlan.Entry]) async {
+    /// compiles: this profile's own old list rather than one another profile uses, when the store
+    /// has both. On a first install there is none, and the groups compile smallest first.
+    private static func attachPreviousLists(for plan: [BlocklistPlan.Entry], others: [[BlocklistPlan.Entry]]) async {
         guard let cache else { return }
-        let identifiers: [String] = await withCheckedContinuation { continuation in
-            cache.getAvailableContentRuleListIdentifiers { continuation.resume(returning: $0 ?? []) }
-        }
-        let store = identifiers.map { identifier in
-            (identifier: identifier, modified: storeURL.flatMap { modified(storeFile: identifier, in: $0) })
-        }
+        let store = await storeContents(cache)
+        let claimed = Set(
+            BlocklistSharing.plan(profiles: [plan] + others, attached: [], store: store).chosen.dropFirst().joined()
+                .compactMap { $0?.identifier })
         let previous = BlocklistPlan.previousLists(
-            for: plan, attached: Set(compiled.map(\.group.name)), store: store)
+            for: plan, attached: Set(compiled.map(\.group.name)), store: store, claimed: claimed)
         for entry in plan {
             guard let identifier = previous[entry.group.name], let list = await lookUp(identifier, in: cache) else {
                 continue
@@ -285,6 +342,18 @@ enum ContentBlocker {
             Diagnostics.log(
                 .engine,
                 "Block list \(entry.group.name): the previous list \(identifier) blocks until the new one is in")
+        }
+    }
+
+    /// Every list in the store, with its file's date.
+    private static func storeContents(_ cache: WebKitContentRuleListCache) async -> [(
+        identifier: String, modified: Date?
+    )] {
+        let identifiers: [String] = await withCheckedContinuation { continuation in
+            cache.getAvailableContentRuleListIdentifiers { continuation.resume(returning: $0 ?? []) }
+        }
+        return identifiers.map { identifier in
+            (identifier: identifier, modified: storeURL.flatMap { modified(storeFile: identifier, in: $0) })
         }
     }
 
@@ -398,14 +467,15 @@ enum ContentBlocker {
         NotificationCenter.default.post(name: .contentBlockerDidChange, object: nil)
     }
 
-    /// Removes our lists the store holds that no group uses now, the legacy single list included.
-    private static func removeStale() async {
-        guard let cache else { return }
-        let identifiers: [String] = await withCheckedContinuation { continuation in
-            cache.getAvailableContentRuleListIdentifiers { continuation.resume(returning: $0 ?? []) }
-        }
-        let keep = Set(compiled.map(\.identifier))
-        for identifier in RuleListIdentifier.stale(identifiers, keeping: keep) {
+    /// Removes our lists the store holds that no profile uses now, the legacy single list
+    /// included (`BlocklistSharing.plan`), and returns what each profile uses from the store.
+    private static func removeStale(plan: [BlocklistPlan.Entry], others: [[BlocklistPlan.Entry]]) async
+        -> [[GroupSource?]]
+    {
+        guard let cache else { return [] }
+        let sharing = BlocklistSharing.plan(
+            profiles: [plan] + others, attached: Set(compiled.map(\.identifier)), store: await storeContents(cache))
+        for identifier in sharing.remove {
             let error: NSError? = await withCheckedContinuation { continuation in
                 cache.removeContentRuleList(forIdentifier: identifier) {
                     continuation.resume(returning: $0 as NSError?)
@@ -415,5 +485,6 @@ enum ContentBlocker {
                 .engine,
                 "Removed old block list \(identifier)" + (error.map { " (failed: \($0.domain) \($0.code))" } ?? ""))
         }
+        return sharing.chosen
     }
 }

@@ -27,7 +27,8 @@ explicit App ID and has no lock.
 | Private tabs and their store | yes: they end when the profile is left | |
 | Recently Closed, `PrivateSession` | yes (memory) | |
 | Input settings: Touch Surface, Arrow Buttons, Cursor and Scroll Speed, Switch Modes With, Snap to Links, Scroll at Screen Edges | | yes: they describe the remote and the person's hand is not the point; see question 3 |
-| Which block lists are on, the fetched lists and catalogs, the compiled rule lists and the advanced-rule engine | | yes: rule lists attach to each web view whatever its store (measured) |
+| Which block lists are on | yes (owner's answer 5) | |
+| The fetched lists and catalogs, the compiled rule lists and the advanced-rule engines | | yes, shared by profiles with the same choices: rule lists attach to each web view whatever its store (measured); see [engine.md](../engine.md#block-lists-and-profiles) |
 | The phone remote: on or off, This Network, the paired phones, the TV's certificate | | yes, with the profile choices in [Paired phones](#paired-phones) |
 | Site icons, favourites' large icons | | yes: files named by a hash of the host or the image, never listed anywhere a person can browse |
 | Diagnostics log | | yes: it names no profile, only a short profile number on the switch line |

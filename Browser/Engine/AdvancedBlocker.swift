@@ -6,7 +6,10 @@
 //  as json-prune on YouTube's player response, extended CSS, cosmetic CSS with styles). The
 //  converter sets them aside for each group; this keeps one filter engine over the groups in use
 //  (rebuilt when they change, the old one serving until the new one is ready) and gives each
-//  main-frame navigation its scripts:
+//  main-frame navigation its scripts. The engine follows the active profile's choices: its files
+//  are named after the groups' advanced rules (`BlocklistSharing.engineKey`), profiles with the
+//  same choices share them, and a switch to other choices drops the engine in use at once, so a
+//  list one profile turned off never runs its scriptlets in that profile's pages:
 //
 //  - scriptlets, from AdGuard's scriptlet library, in the page's world at document start, where
 //    they can patch the page's own `JSON.parse` or `fetch`;
@@ -47,6 +50,10 @@ enum AdvancedBlocker {
     /// The build running now; the next waits for it.
     private static var running: Task<Void, Never>?
 
+    /// Counts the times the engine was dropped for another profile's choices; a build started
+    /// before the drop does not install its engine after it.
+    private static var generation = 0
+
     // MARK: Rules the guard stopped
 
     private static let disabledKey = "blocking.disabledAdvancedRules"
@@ -81,22 +88,61 @@ enum AdvancedBlocker {
         privateDisabled = DisabledAdvancedRules()
     }
 
+    /// The name of the engine over `sources`' advanced rules and the rules given at launch.
+    static func key(for sources: [GroupSource]) -> String {
+        BlocklistSharing.engineKey(for: sources, extra: TestMode.advancedRules.joined(separator: "\n"))
+    }
+
+    /// The same for a profile's `BlocklistSharing.Plan.chosen` row; nil when it has no key yet.
+    static func key(chosen: [GroupSource?]) -> String? {
+        BlocklistSharing.engineKey(chosen: chosen, extra: TestMode.advancedRules.joined(separator: "\n"))
+    }
+
     /// Builds the engine over the advanced rules of `sources` (the groups compiled now), unless
-    /// the one in use was built from the same rules. `text` reads a group's advanced rules.
+    /// the one in use was built from the same rules, and removes the files of every engine but
+    /// that one and those named in `keeping` (other profiles' engines; nil removes nothing, for a
+    /// caller that does not know them). `text` reads a group's
+    /// advanced rules. With `dropping` (a switch to a profile with other choices) the engine in
+    /// use stops at once instead of serving until the new one is ready: it holds the other
+    /// profile's lists.
     static func update(
-        sources: [GroupSource], text: @escaping @Sendable (GroupSource) async throws -> String
+        sources: [GroupSource], keeping: Set<String>?, dropping: Bool = false,
+        text: @escaping @Sendable (GroupSource) async throws -> String
     ) {
+        let key = key(for: sources)
+        if dropping, engine?.digest != key {
+            generation += 1
+            if engine != nil {
+                engine = nil
+                NotificationCenter.default.post(name: .contentBlockerDidChange, object: nil)
+            }
+        }
+        let started = generation
         let previous = running
         running = Task {
             await previous?.value
-            await build(sources: sources, text: text)
+            guard started == generation else { return }
+            await build(sources: sources, key: key, text: text)
+            if let keeping { removeUnused(keeping: keeping) }
+        }
+    }
+
+    /// Removes the files of every engine but the one in use and those named in `keeping`.
+    static func removeUnused(keeping: Set<String>) {
+        guard let folder else { return }
+        let engines = keeping.union(engine.map { [$0.digest] } ?? [])
+        let keep = Set(engines.flatMap(AdvancedRulesEngine.fileNames(digest:)))
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where !keep.contains(name)
+        {
+            try? FileManager.default.removeItem(at: folder.appending(path: name))
         }
     }
 
     private static func build(
-        sources: [GroupSource], text: @escaping @Sendable (GroupSource) async throws -> String
+        sources: [GroupSource], key: String, text: @escaping @Sendable (GroupSource) async throws -> String
     ) async {
-        guard let folder else { return }
+        guard let folder, key != engine?.digest else { return }
+        let started = generation
         var parts: [String] = []
         for source in sources where source.advancedSHA256 != nil {
             do {
@@ -116,13 +162,12 @@ enum AdvancedBlocker {
             )
         }
         let rules = lines.joined(separator: "\n")
-        let digest = RuleListIdentifier.sha256(Data(rules.utf8))
-        guard digest != engine?.digest else { return }
         let clock = ContinuousClock()
         let start = clock.now
         let footprintBefore = ContentBlocker.memoryFootprint()
         do {
-            let (built, loaded) = try await AdvancedRulesEngine.make(rules: rules, in: folder)
+            let (built, loaded) = try await AdvancedRulesEngine.make(rules: rules, key: key, in: folder)
+            guard started == generation else { return }
             engine = built
             let elapsed = clock.now - start
             Diagnostics.log(
@@ -133,13 +178,6 @@ enum AdvancedBlocker {
             NotificationCenter.default.post(name: .contentBlockerDidChange, object: nil)
         } catch {
             Diagnostics.log(.engine, "Building the advanced rules failed; kept the last ones: \(error)")
-            return
-        }
-        // Files of engines no longer in use.
-        let keep = Set(AdvancedRulesEngine.fileNames(digest: digest))
-        for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where !keep.contains(name)
-        {
-            try? FileManager.default.removeItem(at: folder.appending(path: name))
         }
     }
 

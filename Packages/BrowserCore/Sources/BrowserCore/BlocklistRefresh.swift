@@ -184,9 +184,12 @@ public struct GroupSource: Equatable, Sendable {
     public var origin: Origin
     /// SHA-256 of the group's advanced rules (`ConvertedRules.advanced`); nil when it has none.
     public var advancedSHA256: String?
+    /// The lists a hosts group was pruned against (`BlocklistGroup.prunedAgainst`).
+    public var prunedAgainst: [String]
 
     public init(
-        group: String, listIDs: [String], sha256: String, rules: Int, origin: Origin, advancedSHA256: String? = nil
+        group: String, listIDs: [String], sha256: String, rules: Int, origin: Origin, advancedSHA256: String? = nil,
+        prunedAgainst: [String] = []
     ) {
         self.group = group
         self.listIDs = listIDs
@@ -194,9 +197,17 @@ public struct GroupSource: Equatable, Sendable {
         self.rules = rules
         self.origin = origin
         self.advancedSHA256 = advancedSHA256
+        self.prunedAgainst = prunedAgainst
     }
 
     public var identifier: String { RuleListIdentifier.make(group: group, digest: sha256) }
+
+    /// Whether this JSON was made from exactly what `group` is: its name, its lists and, for the
+    /// hosts group, the lists it was pruned against. Profiles whose groups match the same source
+    /// share its compiled list.
+    public func matches(_ group: BlocklistGroup) -> Bool {
+        self.group == group.name && listIDs == group.listIDs && prunedAgainst == group.prunedAgainst
+    }
 }
 
 public enum BlocklistPlan {
@@ -218,8 +229,7 @@ public enum BlocklistPlan {
         wanted: [BlocklistGroup], updated: [GroupSource], bundled: [GroupSource]
     ) -> [Entry] {
         wanted.map { group in
-            let exact = { (source: GroupSource) in source.group == group.name && source.listIDs == group.listIDs }
-            var candidates = updated.filter(exact) + bundled.filter(exact)
+            var candidates = updated.filter { $0.matches(group) } + bundled.filter { $0.matches(group) }
             let isApproximate = candidates.isEmpty
             if isApproximate { candidates = bundled.filter { $0.group == group.name } }
             return Entry(group: group, candidates: candidates, isApproximate: isApproximate && !candidates.isEmpty)
@@ -240,10 +250,10 @@ public enum BlocklistPlan {
     public static func conversionReason(
         _ group: BlocklistGroup, updated: [GroupSource], bundled: [GroupSource], unconverted: Set<String>
     ) -> String? {
-        let exact = (updated + bundled).contains { $0.group == group.name && $0.listIDs == group.listIDs }
+        let exact = (updated + bundled).contains { $0.matches(group) }
         let waiting = group.listIDs.filter(unconverted.contains)
         let reasons =
-            (exact ? [] : ["no JSON made from exactly its lists"])
+            (exact ? [] : ["no JSON made from exactly its lists" + (group.prunedAgainst.isEmpty ? "" : " and pruning")])
             + (waiting.isEmpty ? [] : ["new text in \(waiting.joined(separator: ", "))"])
         return reasons.isEmpty ? nil : reasons.joined(separator: "; ")
     }
@@ -254,9 +264,13 @@ public enum BlocklistPlan {
     /// store does not have, the newest list of ours the store keeps for that group name: the one
     /// the last run used. The store removes it only after the new one is in, and a relaunch in
     /// between finds it again. A group the store has a candidate for gets that one at once anyway.
-    /// `store` is every identifier in the store with its file's date, when known.
+    /// `store` is every identifier in the store with its file's date, when known. With profiles,
+    /// the store also holds other profiles' lists of the same name: a list in `claimed` (one another
+    /// profile uses now) is taken only when the store has no other, so a profile coming back gets
+    /// its own old list first (`BlocklistSharing`).
     public static func previousLists(
-        for entries: [Entry], attached: Set<String>, store: [(identifier: String, modified: Date?)]
+        for entries: [Entry], attached: Set<String>, store: [(identifier: String, modified: Date?)],
+        claimed: Set<String> = []
     ) -> [String: String] {
         let available = Set(store.map(\.identifier))
         var result: [String: String] = [:]
@@ -264,7 +278,8 @@ public enum BlocklistPlan {
             guard !entry.candidates.contains(where: { available.contains($0.identifier) }) else { continue }
             let older = store.filter { RuleListIdentifier.group(of: $0.identifier) == entry.group.name }
             let newest = older.max { a, b in
-                (a.modified ?? .distantPast, a.identifier) < (b.modified ?? .distantPast, b.identifier)
+                (claimed.contains(a.identifier) ? 0 : 1, a.modified ?? .distantPast, a.identifier)
+                    < (claimed.contains(b.identifier) ? 0 : 1, b.modified ?? .distantPast, b.identifier)
             }
             if let newest { result[entry.group.name] = newest.identifier }
         }
