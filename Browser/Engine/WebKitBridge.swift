@@ -695,6 +695,8 @@ enum WebKitRuntime {
 /// `Library/WebKit`, which WebKit cannot write on the TV, so the app makes none; the profiles
 /// probe made one, which a launch removes.
 @objc protocol WebKitIdentifierDataStores: NSObjectProtocol {
+    @objc(fetchAllDataStoreIdentifiers:) static func fetchAllDataStoreIdentifiers(
+        _ completionHandler: @escaping @Sendable ([UUID]) -> Void)
     @objc(removeDataStoreForIdentifier:completionHandler:) static func removeDataStore(
         forIdentifier identifier: UUID, completionHandler: @escaping @Sendable ((any Error)?) -> Void)
 }

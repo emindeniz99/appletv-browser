@@ -232,74 +232,75 @@ public struct ProfileList: Sendable, Equatable {
     }
 }
 
-/// Where a profile's data lives. The default profile keeps the places the app used before
-/// profiles, so nothing moves; another profile's are named after its id. Paths are relative:
-/// `caches…` to `Library/Caches`, `library…` to `Library`.
+/// Where a profile's data lives. Every profile, the default one included, has the same layout
+/// named after its id (owner, 2026-11-08: the app is unreleased, so the data of builds before
+/// profiles was not kept in place): a UserDefaults suite, one folder under `Library/Caches` for
+/// everything that may be lost, and a cookie file. Paths are relative: `caches…` to
+/// `Library/Caches`, `library…` to `Library`.
 public struct ProfilePaths: Sendable, Equatable {
     public let id: String
 
     public init(id: String) { self.id = id }
 
+    /// The default profile is never deleted (Reset Everything covers it).
     public var isDefault: Bool { id == Profile.defaultID }
 
-    /// The UserDefaults suite; nil means the standard one.
-    public func suiteName(bundleID: String) -> String? { isDefault ? nil : "\(bundleID).p.\(id)" }
+    /// The UserDefaults suite: settings, bookmarks, per-site lists, block list choices,
+    /// installed add-ons' records, fallback tabs.
+    public func suiteName(bundleID: String) -> String { "\(bundleID).p.\(id)" }
+
+    /// Everything of the profile under Caches, which tvOS may empty.
+    public var cachesFolder: String { "Profiles/\(id)" }
 
     /// The SwiftData store file (history, the tab session, video positions, script storage).
-    public var cachesStoreFile: String { isDefault ? "Store/wb.store" : "Store/\(id).store" }
-
-    /// The store's own files, which a deletion removes with it.
-    public var cachesStoreFiles: [String] { ["", "-wal", "-shm"].map { cachesStoreFile + $0 } }
+    public var cachesStoreFile: String { cachesFolder + "/Store/browser.store" }
 
     /// localStorage, IndexedDB and service workers (`WebsiteData` in the app).
-    public var cachesSiteData: String { isDefault ? "WebKit/WebsiteData" : "WebKit/Profiles/\(id)/WebsiteData" }
+    public var cachesSiteData: String { cachesFolder + "/WebKit/WebsiteData" }
 
-    /// WebKit's HTTP cache and Cache API for the store. The default profile's sit directly in
-    /// `WebKit`, which also holds every other profile's folder, so only these two are its own.
-    public var cachesNetworkCache: String { cachesWebKit + "/NetworkCache" }
-    public var cachesCacheStorage: String { cachesWebKit + "/CacheStorage" }
-    private var cachesWebKit: String { isDefault ? "WebKit" : "WebKit/Profiles/\(id)" }
+    /// WebKit's HTTP cache and Cache API for the store.
+    public var cachesNetworkCache: String { cachesFolder + "/WebKit/NetworkCache" }
+    public var cachesCacheStorage: String { cachesFolder + "/WebKit/CacheStorage" }
 
-    /// The store's own cookie file. Nil for the default profile, which keeps WebKit's default
-    /// cookie storage. Without one, a configured store shares the default cookies (measured,
-    /// research note), so a profile store is never made without it. In `Library/Cookies`, next
-    /// to WebKit's own file and outside what a purge of Caches takes; it worked on the TV.
-    public var libraryCookieFile: String? { isDefault ? nil : "Cookies/\(id).binarycookies" }
+    /// The store's own cookie file. Without one, a configured store shares WebKit's default
+    /// cookie storage with every other store (measured, research note), so a profile store is
+    /// never made without it. In `Library/Cookies`, next to WebKit's own file and outside what a
+    /// purge of Caches takes; it worked on the TV.
+    public var libraryCookieFile: String { "Cookies/\(id).binarycookies" }
 
-    /// Installed userscripts' and extensions' code.
-    public var cachesUserscripts: String { isDefault ? "AddOns/Userscripts" : "AddOns/Profiles/\(id)/Userscripts" }
-    public var cachesExtensions: String { isDefault ? "AddOns/Extensions" : "AddOns/Profiles/\(id)/Extensions" }
-
-    /// The extensions' compiled network rules: a store per profile, so one profile's clean-up of
-    /// unused lists never takes another's.
-    public var cachesExtensionRuleLists: String {
-        isDefault ? "ExtensionRuleLists" : "ExtensionRuleLists-Profiles/\(id)"
-    }
+    /// Installed userscripts' and extensions' code, and the extensions' compiled network rules:
+    /// a rule list store per profile, so one profile's clean-up of unused lists never takes
+    /// another's.
+    public var cachesUserscripts: String { cachesFolder + "/AddOns/Userscripts" }
+    public var cachesExtensions: String { cachesFolder + "/AddOns/Extensions" }
+    public var cachesExtensionRuleLists: String { cachesFolder + "/ExtensionRuleLists" }
 
     /// The Keychain service of the cookie copy (`CookieVault`).
-    public func cookieBackupService(bundleID: String) -> String {
-        isDefault ? "\(bundleID).cookie-backup" : "\(bundleID).cookie-backup.\(id)"
-    }
+    public func cookieBackupService(bundleID: String) -> String { "\(bundleID).cookie-backup.\(id)" }
 
     /// The Keychain service of every profile's PIN verifier; the account is the profile's id.
     public static func pinService(bundleID: String) -> String { "\(bundleID).profile-pin" }
 
-    /// What deleting the profile removes from Caches, after its store is closed. Never anything
-    /// for the default profile.
-    public var cachesDeletion: [String] {
-        guard !isDefault else { return [] }
-        return ["WebKit/Profiles/\(id)", "AddOns/Profiles/\(id)", cachesExtensionRuleLists] + cachesStoreFiles
-    }
+    /// What deleting the profile removes from Caches, after its store is closed. Nothing for the
+    /// default profile, which is never deleted.
+    public var cachesDeletion: [String] { isDefault ? [] : [cachesFolder] }
 
     /// What it removes from Library: the cookie file.
-    public var libraryDeletion: [String] { libraryCookieFile.map { [$0] } ?? [] }
+    public var libraryDeletion: [String] { isDefault ? [] : [libraryCookieFile] }
 
-    /// Left on the owner's TV by the feasibility probe (research note), removed once at startup
-    /// before any store is made: folders under Caches, the cookie file under Library, and the
-    /// identifier store's UUID.
-    public static let probeCachesFolders = ["WebKit/Profiles/cfgA", "WebKit/Profiles/cfgB", "WebKit/Profiles/libC"]
-    public static let probeLibraryFiles = ["Cookies/probe-libC.binarycookies"]
+    /// The places builds before profiles kept their data under Caches, and the feasibility
+    /// probe's leftovers (research note: `WebKit/Profiles/cfgA`, `cfgB`, `libC`). Nothing uses
+    /// them now; a launch removes them once, before any store is made, so none is open.
+    public static let oldCachesFolders = [
+        "WebKit/WebsiteData", "WebKit/NetworkCache", "WebKit/CacheStorage", "WebKit/Profiles", "Store", "AddOns",
+        "ExtensionRuleLists",
+    ]
+    /// The probe's cookie file in Library.
+    public static let oldLibraryFiles = ["Cookies/probe-libC.binarycookies"]
+    /// The probe's identifier store, removed through WebKit once WebKit lists it.
     public static let probeIdentifierStore = "6F1D2C3B-4A59-4E6F-8A7B-9C0D1E2F3A4B"
+    /// The cookie copy of builds before profiles.
+    public static func oldCookieBackupService(bundleID: String) -> String { "\(bundleID).cookie-backup" }
 }
 
 /// Settings > Profiles > Lock After: how long the app may be away before a profile with a PIN

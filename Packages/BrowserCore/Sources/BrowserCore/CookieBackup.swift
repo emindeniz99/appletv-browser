@@ -124,7 +124,9 @@ public enum CookieBackup {
     /// the app, whose list went with its defaults. Nothing else matches: the phone remote's
     /// pairing stays, whatever its service is called.
     public static func servicesFromEarlierInstall(_ services: [String], bundleID: String) -> Set<String> {
-        let cookies = ProfilePaths(id: Profile.defaultID).cookieBackupService(bundleID: bundleID)
+        // Every profile's service is this one followed by `.<id>`; this one alone is the copy of
+        // builds before profiles.
+        let cookies = ProfilePaths.oldCookieBackupService(bundleID: bundleID)
         let pin = ProfilePaths.pinService(bundleID: bundleID)
         return Set(services.filter { $0 == cookies || $0.hasPrefix(cookies + ".") || $0 == pin })
     }

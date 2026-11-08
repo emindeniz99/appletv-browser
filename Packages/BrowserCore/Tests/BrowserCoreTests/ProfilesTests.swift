@@ -114,52 +114,53 @@ import Testing
         #expect(ProfileAvatar.symbols.count == 12 && ProfileAvatar.colors.count == 8)
     }
 
-    @Test("The default profile keeps today's places, so the owner's data stays where it is")
-    func defaultPaths() {
-        let paths = ProfilePaths(id: Profile.defaultID)
-        #expect(paths.suiteName(bundleID: "local.app") == nil)
-        #expect(paths.cachesStoreFile == "Store/wb.store")
-        #expect(paths.cachesSiteData == "WebKit/WebsiteData")
-        #expect(paths.libraryCookieFile == nil)
-        #expect(paths.cachesUserscripts == "AddOns/Userscripts")
-        #expect(paths.cachesExtensions == "AddOns/Extensions")
-        #expect(paths.cachesExtensionRuleLists == "ExtensionRuleLists")
-        #expect(paths.cookieBackupService(bundleID: "local.app") == "local.app.cookie-backup")
-        #expect(paths.cachesDeletion.isEmpty && paths.libraryDeletion.isEmpty, "nothing of it is ever deleted")
-    }
-
-    @Test("Another profile's places are its own, and deleting it reaches none of another's")
-    func profilePaths() {
-        let a = ProfilePaths(id: "0000000a")
-        let b = ProfilePaths(id: "0000000b")
-        let base = ProfilePaths(id: Profile.defaultID)
-        #expect(a.suiteName(bundleID: "local.app") == "local.app.p.0000000a")
-        #expect(a.libraryCookieFile == "Cookies/0000000a.binarycookies", "a profile store always has its own cookies")
-        #expect(a.cookieBackupService(bundleID: "local.app") == "local.app.cookie-backup.0000000a")
-        let mine = a.cachesDeletion + a.libraryDeletion
-        let theirs = [
-            b.cachesStoreFile, b.cachesSiteData, b.cachesNetworkCache, b.cachesCacheStorage, b.cachesUserscripts,
-            b.cachesExtensions, b.cachesExtensionRuleLists, base.cachesStoreFile, base.cachesSiteData,
-            base.cachesNetworkCache, base.cachesCacheStorage, base.cachesUserscripts, base.cachesExtensions,
-            base.cachesExtensionRuleLists,
-        ]
-        for path in mine {
-            #expect(path.contains("0000000a"), "\(path) is named after the profile")
-            for other in theirs {
-                #expect(!other.hasPrefix(path) && !path.hasPrefix(other + "/"), "\(path) vs \(other)")
+    @Test("Every profile, the default one included, has the same layout named after its id")
+    func uniformPaths() {
+        for id in [Profile.defaultID, "0000000a"] {
+            let paths = ProfilePaths(id: id)
+            #expect(paths.suiteName(bundleID: "local.app") == "local.app.p.\(id)")
+            #expect(
+                paths.libraryCookieFile == "Cookies/\(id).binarycookies", "a profile store always has its own cookies")
+            #expect(paths.cookieBackupService(bundleID: "local.app") == "local.app.cookie-backup.\(id)")
+            for path in [
+                paths.cachesStoreFile, paths.cachesSiteData, paths.cachesNetworkCache, paths.cachesCacheStorage,
+                paths.cachesUserscripts, paths.cachesExtensions, paths.cachesExtensionRuleLists,
+            ] {
+                #expect(path.hasPrefix("Profiles/\(id)/"), "\(path) is under the profile's one folder")
             }
         }
-        // Everything of the profile is under what the deletion removes.
-        for path in [
-            a.cachesSiteData, a.cachesNetworkCache, a.cachesCacheStorage, a.cachesUserscripts, a.cachesExtensions,
-            a.cachesStoreFile,
-        ] {
-            #expect(a.cachesDeletion.contains { path == $0 || path.hasPrefix($0 + "/") }, "\(path)")
+        let base = ProfilePaths(id: Profile.defaultID)
+        #expect(base.cachesDeletion.isEmpty && base.libraryDeletion.isEmpty, "the default profile is never deleted")
+    }
+
+    @Test("Deleting a profile removes its one folder and its cookie file, and reaches nothing of another's")
+    func deletionPaths() {
+        let a = ProfilePaths(id: "0000000a")
+        #expect(a.cachesDeletion == ["Profiles/0000000a"])
+        #expect(a.libraryDeletion == ["Cookies/0000000a.binarycookies"])
+        for other in [ProfilePaths(id: "0000000b"), ProfilePaths(id: Profile.defaultID)] {
+            for path in [other.cachesFolder, other.cachesStoreFile, other.cachesSiteData] {
+                #expect(!a.cachesDeletion.contains { path == $0 || path.hasPrefix($0 + "/") }, "\(path)")
+            }
+            #expect(!a.libraryDeletion.contains(other.libraryCookieFile))
         }
-        // The probe's folders are none of a real profile's.
-        for folder in ProfilePaths.probeCachesFolders {
-            #expect(!mine.contains { $0.hasPrefix(folder) })
+        // "Profiles/0000000a" is not a prefix of "Profiles/0000000ab…": ids are all 8 digits.
+        #expect(ProfileList.isValidID("0000000a") && !ProfileList.isValidID("0000000ab"))
+    }
+
+    @Test("The clean-up of the old layout never reaches a profile's folder or cookie file")
+    func oldLayout() {
+        let paths = [ProfilePaths(id: Profile.defaultID), ProfilePaths(id: "0000000a")]
+        for old in ProfilePaths.oldCachesFolders {
+            for profile in paths {
+                #expect(!profile.cachesFolder.hasPrefix(old), "\(old) would take \(profile.cachesFolder)")
+            }
         }
+        // The probe's folders are among what goes.
+        for probe in ["WebKit/Profiles/cfgA", "WebKit/Profiles/cfgB", "WebKit/Profiles/libC"] {
+            #expect(ProfilePaths.oldCachesFolders.contains { probe.hasPrefix($0 + "/") })
+        }
+        #expect(!paths.map(\.libraryCookieFile).contains { ProfilePaths.oldLibraryFiles.contains($0) })
     }
 
     @Test("At launch: the last profile, the picker when asked or when the profile has a PIN, the test flag first")

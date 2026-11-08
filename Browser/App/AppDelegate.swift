@@ -24,7 +24,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 
         // Before any store is made: nothing of a deleted profile or of the probe is open yet.
         Profiles.shared.deletePending()
-        ProfileStorage.removeProbeLeftovers()
+        ProfileStorage.removeOldLayout()
         DefaultsLimitProbe.runIfAsked()
         BlocklistLibrary.shared.start()
         CookieBanners.prepare()

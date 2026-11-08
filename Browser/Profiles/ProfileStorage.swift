@@ -10,12 +10,14 @@
 //  caches) it writes itself, from the folders named here.
 //
 //  Device-wide data (the profiles list, the phone remote's pairing, the fetched block lists, the
-//  install marker) lives in `ProfileStorage.device`, the standard suite. The default profile
-//  keeps today's places: its suite is the standard one too, so nothing moved for the owner.
+//  install marker) lives in `ProfileStorage.device`, the standard suite. Every profile, the
+//  default one included, has the same layout (`ProfilePaths`): the app is unreleased, and the
+//  owner chose a clean layout over keeping the data of builds before profiles (2026-11-08).
 //
 
 import BrowserCore
 import Foundation
+import Security
 
 @MainActor
 final class ProfileStorage {
@@ -30,8 +32,8 @@ final class ProfileStorage {
 
     let id: String
     let paths: ProfilePaths
-    /// The profile's settings, bookmarks, per-site lists and installed add-ons' records: the
-    /// standard suite for the default profile, a suite of its own for another, memory for Guest.
+    /// The profile's settings, bookmarks, per-site lists and installed add-ons' records: a suite
+    /// of its own, memory for Guest.
     let defaults: UserDefaults
 
     var isGuest: Bool { id == Profile.guestID }
@@ -42,10 +44,9 @@ final class ProfileStorage {
         paths = ProfilePaths(id: id)
         if id == Profile.guestID {
             defaults = VolatileDefaults()
-        } else if let suite = paths.suiteName(bundleID: Self.bundleID), let defaults = UserDefaults(suiteName: suite) {
-            self.defaults = defaults
         } else {
-            defaults = .standard
+            // init(suiteName:) fails only for the app's own bundle id and NSGlobalDomain.
+            defaults = UserDefaults(suiteName: paths.suiteName(bundleID: Self.bundleID)) ?? VolatileDefaults()
         }
     }
 
@@ -70,11 +71,10 @@ final class ProfileStorage {
     /// WebKit's HTTP cache and its Cache API.
     var networkCacheFolder: URL? { caches(paths.cachesNetworkCache, directory: true) }
     var cacheStorageFolder: URL? { caches(paths.cachesCacheStorage, directory: true) }
-    /// The WebKit store's own cookie file; nil for the default profile (WebKit's default cookie
-    /// storage) and Guest.
+    /// The WebKit store's own cookie file; nil for Guest.
     var cookieFile: URL? {
-        guard !isGuest, let file = paths.libraryCookieFile else { return nil }
-        return Self.library?.appending(path: file)
+        guard !isGuest else { return nil }
+        return Self.library?.appending(path: paths.libraryCookieFile)
     }
     /// The Keychain service of the cookie copy; nil for Guest, which keeps none.
     var cookieBackupService: String? { isGuest ? nil : paths.cookieBackupService(bundleID: Self.bundleID) }
@@ -94,34 +94,58 @@ final class ProfileStorage {
             guard let url = library?.appending(path: relative) else { continue }
             try? fileManager.removeItem(at: url)
         }
-        if let suite = paths.suiteName(bundleID: bundleID) {
-            UserDefaults.standard.removePersistentDomain(forName: suite)
-        }
+        UserDefaults.standard.removePersistentDomain(forName: paths.suiteName(bundleID: bundleID))
     }
 
-    /// The feasibility probe's leftovers on the owner's TV (research note): folders under
-    /// Caches/WebKit/Profiles that no real profile can be named, a cookie file and an identifier
-    /// store. Removed once, at launch, before any profile store is made, so none is open.
-    static func removeProbeLeftovers() {
-        let key = "profiles.probeLeftoversRemoved"
-        guard !device.bool(forKey: key) else { return }
-        device.set(true, forKey: key)
+    /// The data places of builds before profiles, and the feasibility probe's folders and cookie
+    /// file (`ProfilePaths.oldCachesFolders`): nothing uses them now. Runs at launch, before any
+    /// store is made, so WebKit has none of them open; once the folders are gone a later launch
+    /// finds nothing to do. The old cookie copy in the Keychain goes too.
+    static func removeOldLayout() {
         let fileManager = FileManager.default
         var removed = 0
-        for relative in ProfilePaths.probeCachesFolders {
-            if let url = caches?.appending(path: relative), (try? fileManager.removeItem(at: url)) != nil {
-                removed += 1
+        for relative in ProfilePaths.oldCachesFolders {
+            guard let url = caches?.appending(path: relative), fileManager.fileExists(atPath: url.path) else {
+                continue
             }
+            if (try? fileManager.removeItem(at: url)) != nil { removed += 1 }
         }
-        for relative in ProfilePaths.probeLibraryFiles {
-            if let url = library?.appending(path: relative), (try? fileManager.removeItem(at: url)) != nil {
-                removed += 1
+        for relative in ProfilePaths.oldLibraryFiles {
+            guard let url = library?.appending(path: relative), fileManager.fileExists(atPath: url.path) else {
+                continue
             }
+            if (try? fileManager.removeItem(at: url)) != nil { removed += 1 }
         }
-        if let identifier = UUID(uuidString: ProfilePaths.probeIdentifierStore) {
-            WebsiteData.removeIdentifierStore(identifier)
+        let oldCopy =
+            [
+                kSecClass: kSecClassGenericPassword,
+                kSecAttrService: ProfilePaths.oldCookieBackupService(bundleID: bundleID),
+            ] as CFDictionary
+        if SecItemDelete(oldCopy) == errSecSuccess { removed += 1 }
+        if removed > 0 { Diagnostics.log(.storage, "Removed \(removed) places of the layout before profiles") }
+    }
+
+    /// The probe's identifier store (research note), through WebKit. Only once a profile's store
+    /// exists, so WebKit's data store machinery is up (asked for at the first launch of a fresh
+    /// install, before any store, WebKit crashed: BUGS.md), only when WebKit lists the
+    /// identifier, and the flag is set only after WebKit answered, so a crash cannot hide itself.
+    static func removeProbeIdentifierStore() async {
+        let key = "profiles.probeIdentifierRemoved"
+        guard !device.bool(forKey: key), WebsiteData.hasMadeStore,
+            let identifier = UUID(uuidString: ProfilePaths.probeIdentifierStore),
+            let stores = WebKitRuntime.identifierDataStores
+        else { return }
+        let listed = await WebsiteData.identifierStores()
+        guard let listed else { return }
+        if listed.contains(identifier) {
+            let error = await WebsiteData.removeIdentifierStore(identifier, from: stores)
+            guard error == nil else {
+                Diagnostics.log(.storage, "The profiles probe's data store did not go: \(error ?? "")")
+                return
+            }
+            Diagnostics.log(.storage, "Removed the profiles probe's data store")
         }
-        if removed > 0 { Diagnostics.log(.storage, "Removed \(removed) items the profiles probe left") }
+        device.set(true, forKey: key)
     }
 }
 

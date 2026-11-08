@@ -62,11 +62,20 @@ enum WebsiteData {
         privateStore = nil
     }
 
+    /// Whether a profile's store was made in this run: WebKit's data store machinery is up.
+    static var hasMadeStore: Bool { !madeStores.isEmpty }
+
+    /// Each profile's store: its own folders and its own cookie file (`ProfileStorage`). Without
+    /// the cookie file a configured store would use WebKit's default cookie storage, shared by
+    /// every store (measured), so none is made without it. Only when this WebKit lacks the
+    /// private configuration does the default profile fall back to WebKit's default store (pages
+    /// still load; site storage may not survive a relaunch); other profiles then fail closed.
     private static func makePersistentStore(for storage: ProfileStorage) -> WebKitWebsiteDataStore? {
         guard !storage.isGuest, let storeClass = WebKitRuntime.websiteDataStore else { return nil }
-        guard let (configurationClass, customStore) = WebKitRuntime.websiteDataStoreConfiguration,
+        guard WebKitRuntime.canMakeProfileStores,
+            let (configurationClass, customStore) = WebKitRuntime.websiteDataStoreConfiguration,
             let data = storage.siteDataFolder, let networkCache = storage.networkCacheFolder,
-            let cacheStorage = storage.cacheStorageFolder
+            let cacheStorage = storage.cacheStorageFolder, let cookieFile = storage.cookieFile
         else {
             guard storage.isDefault else {
                 Diagnostics.log(.storage, "This WebKit cannot keep a profile's data apart; its normal tabs stay closed")
@@ -83,25 +92,14 @@ enum WebsiteData {
             data.appending(path: "ServiceWorkers", directoryHint: .isDirectory))
         configuration.setCacheStorageDirectory(cacheStorage)
         configuration.setNetworkCacheDirectory(networkCache)
-        // Another profile's store keeps its cookies in a file of its own; without it, they would
-        // go to WebKit's default cookie storage, the default profile's (measured). No file, no store.
-        if !storage.isDefault {
-            guard WebKitRuntime.canMakeProfileStores, let cookieFile = storage.cookieFile,
-                let cookies = (configuration as AnyObject) as? WebKitCookieStorageFile
-            else {
-                Diagnostics.log(
-                    .storage, "This WebKit cannot give a profile its own cookies; its normal tabs stay closed")
-                return nil
-            }
-            try? FileManager.default.createDirectory(
-                at: cookieFile.deletingLastPathComponent(), withIntermediateDirectories: true)
-            cookies.setCookieStorageFile(cookieFile)
-        }
+        guard let cookies = (configuration as AnyObject) as? WebKitCookieStorageFile else { return nil }
+        try? FileManager.default.createDirectory(
+            at: cookieFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        cookies.setCookieStorageFile(cookieFile)
         let store = customStore.init(configuration: configuration)
         guard let store = store as? WebKitWebsiteDataStore, store.isPersistent else {
-            guard storage.isDefault else { return nil }
-            Diagnostics.log(.storage, "The configured data store is not persistent; using WebKit's default one")
-            return storeClass.defaultDataStore()
+            Diagnostics.log(.storage, "The configured data store is not persistent; normal tabs stay closed")
+            return nil
         }
         return store
     }
@@ -129,11 +127,29 @@ enum WebsiteData {
         return madeStores[id]?.store == nil
     }
 
+    /// The stores WebKit keeps by identifier; nil when it does not say within 5 seconds.
+    static func identifierStores() async -> [UUID]? {
+        guard let stores = WebKitRuntime.identifierDataStores else { return nil }
+        var listed: [UUID]?
+        let fetch = Task {
+            listed = await withCheckedContinuation { continuation in
+                stores.fetchAllDataStoreIdentifiers { continuation.resume(returning: $0) }
+            }
+        }
+        // A cancelled wait cannot interrupt a WebKit callback; the answer is dropped instead.
+        guard await Deadline.wait(for: fetch, atMost: .seconds(5)) else { return nil }
+        return listed
+    }
+
     /// Removes a store WebKit keeps by identifier (the profiles probe's), never one in use.
-    static func removeIdentifierStore(_ identifier: UUID) {
-        WebKitRuntime.identifierDataStores?.removeDataStore(forIdentifier: identifier) { error in
-            guard let error else { return }
-            Task { @MainActor in Diagnostics.log(.storage, "The probe's data store did not go: \(error)") }
+    /// Returns WebKit's error, nil when it went.
+    static func removeIdentifierStore(_ identifier: UUID, from stores: WebKitIdentifierDataStores.Type) async
+        -> String?
+    {
+        await withCheckedContinuation { continuation in
+            stores.removeDataStore(forIdentifier: identifier) { error in
+                continuation.resume(returning: error.map { "\($0)" })
+            }
         }
     }
 

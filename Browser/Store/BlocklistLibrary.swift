@@ -98,17 +98,13 @@ final class BlocklistLibrary {
         self.device = device
         profileDefaults = ProfileStorage.current.defaults
         choices = Self.choices(in: ProfileStorage.current.defaults)
-        // Before profiles, the default profile's `blocking.lists` (in the standard suite) held the
-        // device's state too. It decodes as either; it is split once, so the two keys together
-        // stay within the 8 KB the one key had.
-        let state =
-            (device.data(forKey: Self.stateKey) ?? device.data(forKey: Self.choicesKey))
-            .flatMap { try? JSONDecoder().decode(BlocklistState.self, from: $0) } ?? BlocklistState()
-        if device.data(forKey: Self.stateKey) == nil, device.data(forKey: Self.choicesKey) != nil {
-            device.set(try? JSONEncoder().encode(state), forKey: Self.stateKey)
-            device.set(try? JSONEncoder().encode(Self.choices(in: device)), forKey: Self.choicesKey)
-        }
-        self.state = state
+        // Builds before profiles kept choices and state together in the standard suite's
+        // `blocking.lists`; the app is unreleased, so that key is dropped, not moved (owner,
+        // 2026-11-08). The device's state starts again; the bundled lists are the floor.
+        device.removeObject(forKey: Self.choicesKey)
+        state =
+            device.data(forKey: Self.stateKey).flatMap { try? JSONDecoder().decode(BlocklistState.self, from: $0) }
+            ?? BlocklistState()
         manifest = bundle.url(forResource: "blocklist-manifest", withExtension: "json")
             .flatMap { try? Data(contentsOf: $0) }
             .flatMap { try? BlocklistManifest.decoder.decode(BlocklistManifest.self, from: $0) }
@@ -177,12 +173,12 @@ final class BlocklistLibrary {
             ?? BlocklistChoices()
     }
 
-    /// Every other profile's choices, read from its suite (the standard one for the default
-    /// profile). Guest is never another profile: it is not in the list, and leaves nothing.
+    /// Every other profile's choices, read from its suite. Guest is never another profile: it is
+    /// not in the list, and leaves nothing.
     private func otherChoices() -> [BlocklistChoices] {
-        Profiles.shared.list.profiles.filter { $0.id != ProfileStorage.current.id }.map { profile in
+        Profiles.shared.list.profiles.filter { $0.id != ProfileStorage.current.id }.compactMap { profile in
             let suite = ProfilePaths(id: profile.id).suiteName(bundleID: ProfileStorage.bundleID)
-            return Self.choices(in: suite.flatMap(UserDefaults.init(suiteName:)) ?? .standard)
+            return UserDefaults(suiteName: suite).map(Self.choices(in:))
         }
     }
 

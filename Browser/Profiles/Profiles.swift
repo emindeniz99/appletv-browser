@@ -61,7 +61,10 @@ final class Profiles {
     /// that profile, made with a test name when it does not exist yet.
     func launchChoice() -> ProfileLaunch {
         if let forced = TestMode.profile, ProfileList.isValidID(forced), list.profile(forced) == nil {
-            _ = add(name: "Test \(forced.prefix(4))", id: forced)
+            // The whole id: two test profiles whose ids share a prefix must not share a name.
+            if case .failure(let problem) = add(name: "Test \(forced)", id: forced) {
+                Diagnostics.log(.storage, "-WBProfile could not make its profile (\(problem)); opening the last one")
+            }
         }
         return ProfileLaunch.choice(
             list: list, last: device.string(forKey: Keys.last), askAtLaunch: askAtLaunch, forced: TestMode.profile)
