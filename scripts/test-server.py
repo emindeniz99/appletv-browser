@@ -118,6 +118,7 @@ def index(handler, query):
             ("/strict", "What strict security turns off (WebAssembly, WebGL, AudioContext...), sent to the log"),
             ("/referrer", "A subresource, a script fetch and a link, each logged with the Referer the browser sent"),
             ("/cookie-probe", "A Set-Cookie and a document.cookie write, read back and sent to the log (Block All Cookies)"),
+            ("/scriptlet-escapes", "Two inline scripts, one with a plain x and one with a backslash-x, for a remove-node-text rule (scriptlet arguments)"),
         ]
     )
     remote = (
@@ -1017,6 +1018,23 @@ def find(handler, query):
         "A fixed banner with the word marmalade in it.</div>"
         "<p>Ordinary text with marmalade in it.</p>" + "<p>Filler line.</p>" * 40 + "<p>Last marmalade, far down.</p>"
         "<p>Expect: Find on Page for marmalade finds 3.</p>",
+    )
+
+
+@route("/scriptlet-escapes")
+def scriptlet_escapes(handler, query):
+    # For a remove-node-text rule whose regular expression is a literal backslash-x, as uBO
+    # writes it: /\\x/ (docs/test-pages.md has the rule). The first script holds a plain "x" and
+    # must run; the second holds a backslash-x in its source and must be emptied. The report
+    # script holds neither, so it always runs; it shows and logs (/beacon?scriptlet=) the result.
+    return page(
+        "Scriptlet escapes",
+        "<p id=r>waiting</p>"
+        "<script>window.plainRan = 'box';</script>"
+        "<script>window.escapeRan = '\\x41';</script>"
+        "<script>var line = 'plain=' + (window.plainRan ? 'ran' : 'emptied') + ' escape=' + (window.escapeRan ? 'ran' : 'emptied');"
+        " document.getElementById('r').innerHTML = line; fetch('/beacon?scriptlet=' + encodeURIComponent(line));</script>"
+        "<p>Expect with the test rule: plain=ran escape=emptied. Without any rule: plain=ran escape=ran.</p>",
     )
 
 

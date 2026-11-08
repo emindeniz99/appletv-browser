@@ -70,7 +70,14 @@ enum AdvancedBlocker {
         }
         // The exception-only lists sit in every group, so their rules repeat; one copy is enough.
         var seen: Set<Substring> = []
-        let lines = parts.flatMap { $0.split(separator: "\n") }.filter { seen.insert($0).inserted }
+        var lines = parts.flatMap { $0.split(separator: "\n") }.filter { seen.insert($0).inserted }
+        if !TestMode.advancedRules.isEmpty {
+            let converted = SafariListConverter.convertNow(TestMode.advancedRules.joined(separator: "\n")).advanced
+            lines += converted.split(separator: "\n").filter { seen.insert($0).inserted }
+            Diagnostics.log(
+                .engine, "Advanced rules from -WBTestAdvancedRules: \(TestMode.advancedRules.count) given, \(converted)"
+            )
+        }
         let rules = lines.joined(separator: "\n")
         let digest = RuleListIdentifier.sha256(Data(rules.utf8))
         guard digest != engine?.digest else { return }

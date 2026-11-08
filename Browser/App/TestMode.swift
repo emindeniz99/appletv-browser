@@ -30,6 +30,18 @@ enum TestMode {
         return host == "localhost" || host == "::1" || host == "[::1]" || host.hasPrefix("127.")
     }
 
+    /// `-WBTestAdvancedRules '<rule>'`, once per rule: a filter rule in uBO or AdGuard syntax
+    /// added to the block lists' advanced rules for this launch, through the same converter, for
+    /// the test pages that need a scriptlet or cosmetic rule no list has for the test server
+    /// (docs/test-pages.md). Read from the process arguments: through UserDefaults a value
+    /// starting with `(` would be parsed as a property list.
+    static let advancedRules: [String] = {
+        let arguments = ProcessInfo.processInfo.arguments
+        return arguments.indices.compactMap { index in
+            arguments[index] == "-WBTestAdvancedRules" && index + 1 < arguments.count ? arguments[index + 1] : nil
+        }
+    }()
+
     /// `-WBFrameProbe YES`: every frame of a normal tab (and, with `-WBTestPrivate`, of a
     /// private one) reports what it does with media to the diagnostics log (`FrameProbe` in
     /// BrowserCore), for diagnosing a site whose player will not start.
