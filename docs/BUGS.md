@@ -293,7 +293,7 @@ debugger still called it focusable) and broke focus after Find and the
 search screen. Hiding the surface for one focus update did: focus moved
 into the menu and the window forgot the item.
 
-Fixed (FIXCOMMIT): each time the browser's window takes the key status
+Fixed (`98415a8`): each time the browser's window takes the key status
 back from WebKit's (going full screen, during it, and coming back),
 `BrowserViewController.takeFocusBack` hides the surface for one focus
 update, then hands focus to the screen on top. UI test
