@@ -136,6 +136,46 @@ nonisolated final class FocusTransitions: XCTestCase {
         choose(app, "menu.zoomIn")
     }
 
+    /// Scroll Mode scrolls what is under the pointer when it begins (`PageScroll.swift`): on the
+    /// TV a station list in its own scroll box beside a map could not be scrolled, since the
+    /// remote moved only the page. On `/scrollers` the pointer starts over such a panel: Down
+    /// jumps the panel, not the page, and once the panel is at its end the next jump goes to the
+    /// page, as a desktop wheel chains. The page puts both positions in its title.
+    @MainActor
+    func testScrollModeScrollsThePanelUnderThePointer() {
+        let app = launch(page: "/scrollers")
+        openMenu(app)
+        choose(app, "menu.toggleMode")
+        expectFocus(app, on: Self.surface, "the page in Scroll Mode")
+        XCUIRemote.shared.press(.down)
+        Thread.sleep(forTimeInterval: 1.5)
+        openMenu(app)
+        let moved = scrollPositions(app)
+        XCTAssertTrue(moved.panel > 0 && moved.page == 0, "Down did not scroll the panel alone: \(moved)")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after the menu")
+        // Two more jumps of 60% of the panel reach its end (976 pixels of room); the fourth goes
+        // to the page.
+        for _ in 0..<3 {
+            XCUIRemote.shared.press(.down)
+            Thread.sleep(forTimeInterval: 0.8)
+        }
+        Thread.sleep(forTimeInterval: 1)
+        openMenu(app)
+        let chained = scrollPositions(app)
+        XCTAssertTrue(chained.panel == 976 && chained.page > 0, "the panel's end did not hand on to the page: \(chained)")
+    }
+
+    /// The panel's and the page's scroll positions from `/scrollers`' title in the menu's header
+    /// ("Scrollers panel=420 page=0"), or (-1, -1).
+    @MainActor
+    private func scrollPositions(_ app: XCUIApplication) -> (panel: Int, page: Int) {
+        let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Scrollers panel='")).firstMatch
+        guard title.waitForExistence(timeout: 3) else { return (-1, -1) }
+        let numbers = title.label.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+        return numbers.count == 2 ? (numbers[0], numbers[1]) : (-1, -1)
+    }
+
     /// This Site's per-site choices: Dark in the quick row turns it on for the site, the menu's
     /// Dark button shows it, the menu's Dark button turns it back to Default, and Reset This
     /// Site's alert hands focus back to the panel.

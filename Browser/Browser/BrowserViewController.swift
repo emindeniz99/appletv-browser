@@ -172,6 +172,20 @@ final class BrowserViewController: UIViewController {
     private var isDragStepInFlight = false
     private var hasPendingDragStep = false
 
+    /// Scrolling what is under the anchor (`PageScroll.swift` in BrowserCore): Scroll Mode's
+    /// anchor, the pointer's position when the mode began; the last lookup of what scrolls there
+    /// (for which tab, page and point); and the scroll waiting for the page, which goes in one
+    /// step at a time like a drag.
+    private var scrollModeAnchor: CGPoint?
+    private var scrollLookup: (tab: BrowserTab, url: URL?, point: CGPoint, holder: BrowserTab.ScrollHolder)?
+    private var scrollLookupStarted: CFTimeInterval?
+    private var isScrollLookupStale = false
+    private var pendingAnchoredScroll = CGPoint.zero
+    private var pendingAnchoredAnimated = false
+    private var scrollStepStarted: CFTimeInterval?
+    /// The small ring Scroll Mode shows at its anchor, so the user sees what will scroll.
+    private let scrollAnchorMarker = UIView()
+
     private lazy var selectHold: UILongPressGestureRecognizer = {
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(handleSelectHold(_:)))
         hold.allowedPressTypes = [NSNumber(value: UIPress.PressType.select.rawValue)]
@@ -244,6 +258,22 @@ final class BrowserViewController: UIViewController {
         stoppedNotice.clipsToBounds = true
         stoppedNotice.isHidden = true
         view.addSubview(stoppedNotice)
+
+        // A hollow ring, unlike the filled pointer, with a dark edge so it shows on light and dark
+        // pages alike.
+        scrollAnchorMarker.bounds = CGRect(x: 0, y: 0, width: 34, height: 34)
+        scrollAnchorMarker.layer.cornerRadius = 17
+        scrollAnchorMarker.layer.borderWidth = 3
+        scrollAnchorMarker.layer.borderColor = UIColor.white.cgColor
+        scrollAnchorMarker.backgroundColor = .clear
+        scrollAnchorMarker.layer.shadowColor = UIColor.black.cgColor
+        scrollAnchorMarker.layer.shadowOpacity = 0.9
+        scrollAnchorMarker.layer.shadowRadius = 2
+        scrollAnchorMarker.layer.shadowOffset = .zero
+        scrollAnchorMarker.isUserInteractionEnabled = false
+        scrollAnchorMarker.isAccessibilityElement = false
+        scrollAnchorMarker.alpha = 0
+        view.addSubview(scrollAnchorMarker)
 
         cursor.center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
         view.addSubview(cursor)
@@ -644,6 +674,7 @@ final class BrowserViewController: UIViewController {
                 })
             cursor.isHidden = mode == .scroll
         }
+        showScrollAnchorMarker()
         selectTap.isEnabled = !visible
         selectHold.isEnabled = !visible && settings.modeSwitch == .clickAndHold
         selectDoubleTap.isEnabled = !visible && settings.modeSwitch == .doubleClick
@@ -657,6 +688,11 @@ final class BrowserViewController: UIViewController {
         guard newMode != mode else { return }
         mode = newMode
         scrollVelocity = .zero
+        // Scroll Mode scrolls what is under the pointer as it begins; the anchor stays there until
+        // the mode ends, and the next Scroll Mode takes the pointer's position again.
+        scrollModeAnchor = newMode == .scroll ? cursor.hotspot : nil
+        if newMode == .scroll { lookUpScrollAnchor() }
+        showScrollAnchorMarker()
         if !heldArrows.isEmpty { arrowTouchGuard.arrowsReleased(at: CACurrentMediaTime()) }
         heldArrows.removeAll()
         UIView.animate(withDuration: 0.2) {
@@ -930,17 +966,19 @@ final class BrowserViewController: UIViewController {
                 beginArrowMove(press)
                 return true
             }
+            // The jump is a share of what scrolls: the screen for the page, the element's box for a
+            // scrolling element under the anchor.
             let page = scrollView.bounds.size
-            let delta: CGPoint
+            let share: CGPoint
             switch type {
-            case .upArrow: delta = CGPoint(x: 0, y: -page.height * 0.6)
-            case .downArrow: delta = CGPoint(x: 0, y: page.height * 0.6)
-            case .pageUp: delta = CGPoint(x: 0, y: -page.height * 0.9)
-            case .pageDown: delta = CGPoint(x: 0, y: page.height * 0.9)
-            case .leftArrow: delta = CGPoint(x: -page.width * 0.5, y: 0)
-            default: delta = CGPoint(x: page.width * 0.5, y: 0)
+            case .upArrow: share = CGPoint(x: 0, y: -0.6)
+            case .downArrow: share = CGPoint(x: 0, y: 0.6)
+            case .pageUp: share = CGPoint(x: 0, y: -0.9)
+            case .pageDown: share = CGPoint(x: 0, y: 0.9)
+            case .leftArrow: share = CGPoint(x: -0.5, y: 0)
+            default: share = CGPoint(x: 0.5, y: 0)
             }
-            scroll(by: delta, animated: true)
+            jumpScroll(share: share, page: page)
             return true
         default:
             return false
@@ -1150,7 +1188,166 @@ final class BrowserViewController: UIViewController {
         snapTask = nil
     }
 
+    /// Scrolls what is under the anchor by `delta` points (`ScrollRouting.anchor`): Scroll Mode's
+    /// swipes and their glide, its arrows' jumps go through `jumpScroll`, and the phone's scroll.
+    /// The scrollable elements there take what they can, nearest first, and the rest goes to the
+    /// page's scroll view, as a desktop wheel chains (`PageFunctions.scrollAlong`). With nothing
+    /// scrollable there, or while the page does not answer, the page scrolls as before.
     func scroll(by delta: CGPoint, animated: Bool) {
+        guard delta != .zero, let tab = currentTab, tab.webView != nil else { return }
+        let now = CACurrentMediaTime()
+        if needsScrollLookup(for: tab) { lookUpScrollAnchor() }
+        if let started = scrollLookupStarted {
+            // A page that has not said within 0.3 s what is under the anchor scrolls as a page.
+            if now - started > 0.3 {
+                flushAnchoredScrollToPage()
+                scrollPageView(by: delta, animated: animated)
+            } else {
+                queueAnchoredScroll(delta, animated: animated)
+            }
+            return
+        }
+        guard let lookup = scrollLookup, lookup.tab === tab, case .page = lookup.holder else {
+            queueAnchoredScroll(delta, animated: animated)
+            if let started = scrollStepStarted, now - started > 0.5 {
+                // The page is busy: its own scroll view moves rather than nothing at all.
+                flushAnchoredScrollToPage()
+            } else {
+                sendAnchoredScroll()
+            }
+            return
+        }
+        scrollPageView(by: delta, animated: animated)
+    }
+
+    /// The point scrolls are aimed at now (`ScrollRouting.anchor`).
+    private var scrollAnchorPoint: CGPoint {
+        ScrollRouting.anchor(isScrollMode: mode == .scroll, modeEntry: scrollModeAnchor, pointer: cursor.hotspot)
+    }
+
+    private func needsScrollLookup(for tab: BrowserTab) -> Bool {
+        if scrollLookupStarted != nil { return false }
+        let changed = scrollLookup.map { $0.tab !== tab || $0.url != tab.url } ?? true
+        return ScrollRouting.needsLookup(
+            anchor: scrollAnchorPoint, lookedUpAt: scrollLookup?.point, pageChanged: changed,
+            stale: isScrollLookupStale)
+    }
+
+    /// Asks the page what scrolls under the anchor (`BrowserTab.lookUpScrollAnchor`); scrolls
+    /// that come meanwhile wait, and go once it answers.
+    private func lookUpScrollAnchor() {
+        guard let tab = currentTab, let webView = tab.webView, !isStartPageVisible else {
+            scrollLookup = nil
+            return
+        }
+        let point = scrollAnchorPoint
+        let page = pagePoint(for: point, in: webView)
+        let url = tab.url
+        scrollLookupStarted = CACurrentMediaTime()
+        isScrollLookupStale = false
+        Task { [weak self] in
+            let holder = await tab.lookUpScrollAnchor(x: Double(page.x), y: Double(page.y))
+            guard let self else { return }
+            self.scrollLookupStarted = nil
+            self.scrollLookup = (tab, url, point, holder)
+            guard tab === self.currentTab else { return }
+            if case .page = holder {
+                self.flushAnchoredScrollToPage()
+            } else {
+                self.sendAnchoredScroll()
+            }
+        }
+    }
+
+    private func queueAnchoredScroll(_ delta: CGPoint, animated: Bool) {
+        pendingAnchoredScroll.x += delta.x
+        pendingAnchoredScroll.y += delta.y
+        pendingAnchoredAnimated = pendingAnchoredAnimated || animated
+    }
+
+    private func flushAnchoredScrollToPage() {
+        let delta = pendingAnchoredScroll
+        pendingAnchoredScroll = .zero
+        if delta != .zero { scrollPageView(by: delta, animated: pendingAnchoredAnimated) }
+        pendingAnchoredAnimated = false
+    }
+
+    /// Sends the waiting scroll to the elements under the anchor, one step at a time; what they
+    /// leave goes to the page's scroll view.
+    private func sendAnchoredScroll() {
+        guard scrollStepStarted == nil, pendingAnchoredScroll != .zero, let lookup = scrollLookup,
+            let tab = currentTab, lookup.tab === tab, let webView = tab.webView
+        else { return }
+        let zoomScale = Double(webView.scrollView.zoomScale)
+        let scale = zoomScale.isFinite && zoomScale > 0 ? zoomScale : 1
+        let delta = pendingAnchoredScroll
+        let animated = pendingAnchoredAnimated
+        pendingAnchoredScroll = .zero
+        pendingAnchoredAnimated = false
+        scrollStepStarted = CACurrentMediaTime()
+        let script = PageScripts.scrollStep(
+            dx: Double(delta.x) / scale, dy: Double(delta.y) / scale, smooth: animated)
+        Task { [weak self] in
+            let answer = await tab.runScroll(script, in: lookup.holder)
+            guard let self else { return }
+            self.scrollStepStarted = nil
+            guard tab === self.currentTab else { return }
+            if let rest = ScrollRouting.rest(answer: answer, zoomScale: scale) {
+                if rest.x != 0 || rest.y != 0 {
+                    self.scrollPageView(by: CGPoint(x: rest.x, y: rest.y), animated: animated)
+                }
+                self.hoverNeedsCheck = true
+            } else {
+                // The elements are gone (the page changed them): look again on the next scroll.
+                self.isScrollLookupStale = true
+                self.scrollPageView(by: delta, animated: animated)
+            }
+            self.sendAnchoredScroll()
+        }
+    }
+
+    /// An arrow's or Page Up's jump in Scroll Mode, `share` of what scrolls under the anchor: of
+    /// `page` (the screen) for the page, of the element's box for a scrolling element
+    /// (`PageScripts.scrollJump`). A jump that moves an element does not also jump the page.
+    private func jumpScroll(share: CGPoint, page: CGSize) {
+        let pageDelta = CGPoint(x: share.x * page.width, y: share.y * page.height)
+        guard let tab = currentTab, tab.webView != nil else { return }
+        if needsScrollLookup(for: tab) { lookUpScrollAnchor() }
+        guard scrollLookupStarted == nil, let lookup = scrollLookup, lookup.tab === tab else {
+            scrollPageView(by: pageDelta, animated: true)
+            return
+        }
+        if case .page = lookup.holder {
+            scrollPageView(by: pageDelta, animated: true)
+            return
+        }
+        let script = PageScripts.scrollJump(fx: Double(share.x), fy: Double(share.y))
+        Task { [weak self] in
+            let answer = await tab.runScroll(script, in: lookup.holder)
+            guard let self, tab === self.currentTab else { return }
+            guard let rest = ScrollRouting.rest(answer: answer, zoomScale: 1) else {
+                self.isScrollLookupStale = true
+                self.scrollPageView(by: pageDelta, animated: true)
+                return
+            }
+            let x = share.x != 0 ? pageDelta.x * CGFloat(rest.x / Double(share.x)) : 0
+            let y = share.y != 0 ? pageDelta.y * CGFloat(rest.y / Double(share.y)) : 0
+            if x != 0 || y != 0 { self.scrollPageView(by: CGPoint(x: x, y: y), animated: true) }
+            self.hoverNeedsCheck = true
+        }
+    }
+
+    /// Shows Scroll Mode's anchor ring at the anchor while the mode is on over a page.
+    private func showScrollAnchorMarker() {
+        let visible = mode == .scroll && !isStartPageVisible && scrollModeAnchor != nil
+        if let anchor = scrollModeAnchor { scrollAnchorMarker.center = anchor }
+        UIView.animate(withDuration: 0.2) { self.scrollAnchorMarker.alpha = visible ? 0.8 : 0 }
+    }
+
+    /// Moves the page's own scroll view by `delta` points, within its range: the scroll of a page
+    /// with nothing scrollable under the anchor, what a scrolling element left over, and the
+    /// pointer pushed against a screen edge.
+    private func scrollPageView(by delta: CGPoint, animated: Bool) {
         guard let scrollView = currentTab?.webView?.scrollView else { return }
         let inset = scrollView.adjustedContentInset
         let range = PageGeometry.scrollRange(
@@ -1231,7 +1428,7 @@ final class BrowserViewController: UIViewController {
             if p.x < bounds.minX + margin { delta.x = -maxSpeed * (1 - (p.x - bounds.minX) / margin) * dt }
             if p.x > bounds.maxX - margin { delta.x = maxSpeed * (1 - (bounds.maxX - p.x) / margin) * dt }
             if delta != .zero {
-                scroll(by: delta, animated: false)
+                scrollPageView(by: delta, animated: false)
                 // The page moved under a held grab.
                 if mode == .drag { stepGrab() }
             }

@@ -625,6 +625,98 @@ enum PageScripts {
         """
     }
 
+    /// Finds what scrolls under page point (x, y), in CSS pixels, for Scroll Mode's anchor
+    /// (`PageScroll.swift` in BrowserCore): the scrollable elements from the element there up to
+    /// the page (`PageFunctions.scrollChain`), through open shadow roots, closed ones where the
+    /// pointer world reaches them, and same-origin frames. They are kept on this world's `window`
+    /// for `scrollStep`, out of the page's reach. Answers `{kind: 'elements', count}`,
+    /// `{kind: 'page'}` for none, or, on a frame from another origin, a frame target with the
+    /// frame's scale (`ScrollAnchorTarget`), which the browser asks with `frameScrollAnchor`.
+    static func scrollAnchor(x: Double, y: Double) -> String {
+        """
+        (function(x,y){
+          window.__wbScroll = null;
+          var hit = (\(PageFunctions.deepElement))(document, x - window.scrollX, y - window.scrollY);
+          if (!hit) { return JSON.stringify({kind:'page'}); }
+          var e = hit.el, tag = (e.tagName || '').toUpperCase();
+          if (tag === 'IFRAME' || tag === 'FRAME') {
+            var inside = null;
+            try { inside = e.contentDocument; } catch (err) { inside = null; }
+            if (!inside) {
+              var target = (\(PageFunctions.framePoint))(\(PageFunctions.framePath), e, hit.x, hit.y);
+              if (target) { target.kind = 'frame'; target.s = hit.s; return JSON.stringify(target); }
+            }
+          }
+          var chain = (\(PageFunctions.scrollChain))(e, hit.s);
+          if (!chain.length) { return JSON.stringify({kind:'page'}); }
+          window.__wbScroll = chain;
+          return JSON.stringify({kind:'elements', count: chain.length});
+        })(\(x),\(y));
+        """
+    }
+
+    /// `scrollAnchor` in the frame from another origin that the anchor in the frame holding it
+    /// landed on (`target`), whose box is `scale` pixels of the top viewport per unit. The frame
+    /// checks its path, as `frameClick` does, scales the point by its own width over the box's,
+    /// and keeps its chain, its own page last, in its client world. A frame inside it from yet
+    /// another origin answers with a target of its own, its scale multiplied on.
+    static func frameScrollAnchor(_ target: FrameClickTarget, scale: Double) -> String {
+        """
+        (function(path,x,y,w,base){
+          if ((\(PageFunctions.framePath))(window) !== path) { return JSON.stringify({kind:'wrongFrame'}); }
+          window.__wbScroll = null;
+          var k = window.innerWidth > 0 && w > 0 ? w / window.innerWidth : 1;
+          if (!(k > 0.05 && k < 20)) { k = 1; }
+          var hit = (\(PageFunctions.deepElement))(document, x / k, y / k);
+          var e = hit ? hit.el : document.documentElement, s = base * k * (hit ? hit.s : 1);
+          var tag = (e.tagName || '').toUpperCase();
+          if (hit && (tag === 'IFRAME' || tag === 'FRAME')) {
+            var inside = null;
+            try { inside = e.contentDocument; } catch (err) { inside = null; }
+            if (!inside) {
+              var target = (\(PageFunctions.framePoint))(\(PageFunctions.framePath), e, hit.x, hit.y);
+              if (target) { target.kind = 'frame'; target.s = s; return JSON.stringify(target); }
+            }
+          }
+          var chain = (\(PageFunctions.scrollChain))(e, s);
+          if (!chain.length) { return JSON.stringify({kind:'page'}); }
+          window.__wbScroll = chain;
+          return JSON.stringify({kind:'elements', count: chain.length});
+        })(\(JavaScript.stringLiteral(target.path)),\(target.x),\(target.y),\(target.width),\(scale));
+        """
+    }
+
+    /// One scroll of (dx, dy) pixels of the top viewport through the chain `scrollAnchor` kept
+    /// (`PageFunctions.scrollAlong`), in the world and frame that kept it. Answers what is left for
+    /// the page as "x,y", or `none` when the chain is gone or its elements left the page.
+    static func scrollStep(dx: Double, dy: Double, smooth: Bool) -> String {
+        """
+        (function(dx,dy,smooth){
+          var chain = window.__wbScroll;
+          if (!chain || !chain.length || !chain[0].el.isConnected) { return 'none'; }
+          return (\(PageFunctions.scrollAlong))(chain, dx, dy, smooth).join(',');
+        })(\(dx),\(dy),\(smooth));
+        """
+    }
+
+    /// A page jump through the kept chain: `fx` and `fy` are fractions of the first scrolling
+    /// element's box (`PageFunctions.scrollJump`), scrolled smoothly. Answers as `scrollStep`, with
+    /// the fraction the page jumps on each axis: 0 where an element moved at all (a jump that
+    /// reaches a panel's end stops there, it does not also jump the page), the whole one where none
+    /// could.
+    static func scrollJump(fx: Double, fy: Double) -> String {
+        """
+        (function(fx,fy){
+          var chain = window.__wbScroll;
+          if (!chain || !chain.length || !chain[0].el.isConnected) { return 'none'; }
+          var d = (\(PageFunctions.scrollJump))(chain, fx, fy);
+          if (!d[0] && !d[1]) { return fx + ',' + fy; }
+          var rest = (\(PageFunctions.scrollAlong))(chain, d[0], d[1], true);
+          return [d[0] && rest[0] !== d[0] ? 0 : fx, d[1] && rest[1] !== d[1] ? 0 : fy].join(',');
+        })(\(fx),\(fy));
+        """
+    }
+
     /// The click of `click(x:y:detail:)`, run in the frame from another origin that a click in the
     /// frame holding it landed on (`target`). The frame first checks that it is the frame at
     /// `target.path`, else answers `{kind: 'wrongFrame'}`; it scales the point by its own width

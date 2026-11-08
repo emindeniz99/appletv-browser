@@ -599,19 +599,67 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         return result
     }
 
-    /// Runs `PageScripts.frameClick` in the frame at `target.path`: the frame that last reported
-    /// that path first, then the others, since a frame added or removed beside it shifts the
-    /// indexes; each checks its own path before it clicks. Nil when no frame took it.
+    /// Runs `PageScripts.frameClick` in the frame at `target.path` (`runInFrame`). Nil when no
+    /// frame took it.
     private func clickInFrame(_ target: FrameClickTarget, detail: Int) async -> String? {
+        await runInFrame(path: target.path, PageScripts.frameClick(target, detail: detail))?.answer
+    }
+
+    /// Runs `script` in the client world of the frame at `path`: the frame that last reported that
+    /// path first, then the others, since a frame added or removed beside it shifts the indexes;
+    /// the script checks its own path first and answers `wrongFrame` in another. Returns the frame
+    /// that took it, with its answer.
+    private func runInFrame(path: String, _ script: String) async -> (frame: WebKitFrameInfo, answer: String)? {
         guard let webView else { return nil }
-        let script = PageScripts.frameClick(target, detail: detail)
-        var candidates = frameTargets.filter { $0.key != target.path }.map(\.value)
-        if let reported = frameTargets[target.path] { candidates.insert(reported, at: 0) }
+        var candidates = frameTargets.filter { $0.key != path }.map(\.value)
+        if let reported = frameTargets[path] { candidates.insert(reported, at: 0) }
         for frame in candidates.prefix(16) {
-            let answer = await webView.evaluateIsolated(script, in: frame)
-            if answer != nil, !FrameClickTarget.isWrongFrame(answer) { return answer }
+            if let answer = await webView.evaluateIsolated(script, in: frame), !FrameClickTarget.isWrongFrame(answer) {
+                return (frame, answer)
+            }
         }
         return nil
+    }
+
+    // MARK: Scrolling under the anchor
+
+    /// Where the scrollable elements under a scroll anchor live, and so where each scroll step
+    /// runs (`PageScroll.swift` in BrowserCore).
+    enum ScrollHolder {
+        /// Nothing scrollable: the page's scroll view takes the scroll.
+        case page
+        /// The main frame or one of its same-origin frames, in the pointer world.
+        case main
+        /// A frame from another origin, in its client world.
+        case frame(WebKitFrameInfo)
+    }
+
+    /// Looks up the scrollable elements under page point (x, y), in CSS pixels, and keeps them in
+    /// the page for the steps that follow. Follows frames from another origin as a click does, up
+    /// to `FrameClickTarget.maxDepth` deep.
+    func lookUpScrollAnchor(x: Double, y: Double) async -> ScrollHolder {
+        var answer = ScrollAnchorTarget(
+            answer: await evaluatePointer(PageScripts.scrollAnchor(x: x, y: y), fallback: .client))
+        if case .elements = answer { return .main }
+        for _ in 0..<FrameClickTarget.maxDepth {
+            guard case .frame(let target, let scale) = answer,
+                let (frame, reply) = await runInFrame(
+                    path: target.path, PageScripts.frameScrollAnchor(target, scale: scale))
+            else { return .page }
+            answer = ScrollAnchorTarget(answer: reply)
+            if case .elements = answer { return .frame(frame) }
+        }
+        return .page
+    }
+
+    /// Runs a scroll step or jump script (`PageScripts.scrollStep`, `scrollJump`) where `holder`
+    /// keeps its elements. Nil for the page, or when the frame has gone.
+    func runScroll(_ script: String, in holder: ScrollHolder) async -> String? {
+        switch holder {
+        case .page: nil
+        case .main: await evaluatePointer(script, fallback: .client)
+        case .frame(let frame): await webView?.evaluateIsolated(script, in: frame)
+        }
     }
 
     func captureSnapshot() {

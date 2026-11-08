@@ -98,6 +98,7 @@ def index(handler, query):
             ("/article", "An article long enough for Reader"),
             ("/narrow", "A fixed 1000-pixel centred column (Fit to Width)"),
             ("/reflow", "A responsive grid with media-query markers and a wide table (page zoom that reflows)"),
+            ("/scrollers", "A side panel that scrolls on its own, a long page, a frame with its own scroller (?cross=1: another origin)"),
             ("/stuck-overlay", "A pop-up hidden by a block list left its backdrop and locked scrolling (Clear Overlays; ?kind=fixed, passthrough, pseudo, dialog, shadow)"),
             ("/readability", "px, rem and em text, thin grey text, fixed and sticky bars, a cookie dialog and a mini player (Reading)"),
             ("/next?to=/find", "A page that moves on by itself (session saving)"),
@@ -1229,6 +1230,49 @@ def reflow(handler, query):
     if query.get("meta", ["1"])[0] == "0":
         html_page = html_page.replace('<meta name="viewport" content="width=device-width">', "")
     return html_page
+
+
+@route("/scrollers")
+def scrollers(handler, query):
+    # Scrolling what is under the pointer: a panel with its own scroll box (like a station list
+    # beside a map) under the pointer's starting place in the middle of the screen, a long page
+    # beside it, a frame whose page scrolls, and a box inside that frame that scrolls on its own.
+    # ?cross=1 loads the frame from the server's other name (another origin). The title says where
+    # the panel and the page are ("Scrollers panel=420 page=0"), so a UI test reads it from the
+    # menu's header; every second /beacon?scrollers= also reports the frame's page and its box.
+    port = handler.server.server_port
+    src = f"//{other_host(handler)}:{port}/scroller-frame" if query.get("cross", ["0"])[0] == "1" else "/scroller-frame"
+    items = "".join(f"<li>Station {i}</li>" for i in range(1, 31))
+    rows = "".join(f"<p>Page row {i}, beside the panel.</p>" for i in range(1, 121))
+    return page(
+        "Scroll containers",
+        "<style>#panel{position:fixed;left:0;top:150px;width:1000px;height:700px;overflow:auto;"
+        "background:#eef;border:3px solid #99c;margin:0}#panel li{padding:10px 16px}"
+        "#main{margin-left:1000px}iframe{width:780px;height:420px;border:4px solid #888}</style>"
+        f'<div id="panel"><ul>{items}</ul></div>'
+        f'<div id="main"><iframe src="{src}"></iframe>{rows}</div>'
+        "<script>var frameAt='';addEventListener('message',function(e){if(e.data&&e.data.scroller){frameAt=e.data.scroller}});"
+        "var last='';setInterval(function(){var panel=Math.round(document.getElementById('panel').scrollTop),"
+        "pageY=Math.round(scrollY);document.title='Scrollers panel='+panel+' page='+pageY;"
+        "var o='panel='+panel+'&page='+pageY+(frameAt?'&'+frameAt:'');"
+        "if(o!==last){last=o;fetch('/beacon?scrollers=1&'+o)}},500);</script>",
+    )
+
+
+@route("/scroller-frame")
+def scroller_frame(handler, query):
+    # The frame of /scrollers: a long page with a box that scrolls on its own. It posts where both
+    # are to its parent every second.
+    rows = "".join(f"<p>Frame row {i}</p>" for i in range(1, 80))
+    box = "".join(f"<div>Box line {i}</div>" for i in range(1, 80))
+    return (
+        "<!doctype html><html><head><meta charset=utf-8><style>body{font:26px sans-serif;margin:16px}"
+        "#box{height:200px;width:500px;overflow-y:scroll;border:3px solid #4a90e2;margin:10px 0}</style>"
+        f'</head><body><div id="box">{box}</div>{rows}'
+        "<script>setInterval(function(){parent.postMessage({scroller:'frame='+Math.round(scrollY)+"
+        "'&framebox='+Math.round(document.getElementById('box').scrollTop)},'*')},1000);</script>"
+        "</body></html>"
+    )
 
 
 @route("/article")
