@@ -37,8 +37,9 @@ public struct ReadingOptions: Equatable, Hashable, Sendable {
     /// Minimum Font Size's choices besides Off. A desktop page on the TV is about 1,920 CSS
     /// pixels wide, so 12-pixel text is 1/90 of the screen's height.
     public static let minimumFontSizes = [14, 16, 18, 20, 24]
-    /// Text Size's choices, in percent.
-    public static let textSizes = [100, 110, 125, 150, 175, 200]
+    /// Text Size's choices, in percent. Below 100 is for sites made for a TV whose type is too
+    /// big (Nebula goes from 50 to 200, research note 2026-11-07, item 5).
+    public static let textSizes = [50, 75, 90, 100, 110, 125, 150, 175, 200]
 
     /// Nothing to do: the page gets no script.
     public var isStandard: Bool { !resizesText && !boldText && !hideStickyBars }

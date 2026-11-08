@@ -77,7 +77,7 @@ Phone to TV (`t`):
 | `btn` | `b`: `back`, `menu`, `home`, `select` | the Siri Remote's buttons (below) |
 | `zoom` | `op`: `out`, `in`, `reset` | Zoom Out, Zoom In and the zoom level of the menu's PAGE row |
 | `site` | `key` and `value` (a choice, or null for Default) | one of This Site's choices for the page's site (below) |
-| `site` | `op`: `fit`, `clear`, `reset` | Fit to Width, Clear Site Data, Reset This Site (the panel asks first for the last two) |
+| `site` | `op`: `fit`, `clear`, `reset`, `home` | Fit to Width, Clear Site Data, Reset This Site (the panel asks first for these two), Set as Home Page |
 | `ctl` | `id`, `i` | presses control `i` of the listed screen `id` (below) |
 | `k` | | keepalive, every 15 s |
 | `ui` | `all` | agent access only: what is on screen, as text (below) |
@@ -94,7 +94,7 @@ list), and `notice` with a code when a command could not run (`no-prompt`,
 `tab-gone`, `favorite-gone`, `no-media`, `busy`, `no-page`, `no-site`,
 `dimmed`, `screen-changed`, `disabled`, `not-pressed`, `nothing-focused`,
 `clear-unsupported`) or, with `warn: false`, when it finished (`cleared`,
-`reset`).
+`reset`, `home-set`).
 With agent access, `ui` answers `ui`, `press` and `key`: `text`, and
 `result` or `error`.
 
@@ -112,10 +112,16 @@ closes a socket that has been silent for 45 s.
 ## The Page tab
 
 The panel's Page tab shows the page on screen: its site, Zoom Out, the zoom
-level (a tap resets it to 100%) and Zoom In, Fit to Width, This Site's
-choices (Request As, Dark Pages, Pointer Mode, Autoplay, Pop-ups,
-JavaScript, Block Ads and Trackers, Answer Cookie Banners, Remove Tracking
-Parameters), Clear Site Data and Reset This Site (owner, 2026-11-07).
+level (a tap resets it to 100%) and Zoom In, Fit to Width, Set as Home
+Page (as Settings > Set Current Page as Home Page; dimmed over a private
+tab), This Site's
+choices in This Site's order (Block Ads and Trackers, Dark Pages, Request
+As; Page: Pointer Mode, Pop-ups, Autoplay; Reading: Minimum Font Size,
+Text Size, Bolder Text, Hide Sticky Bars; Privacy & Security: Answer
+Cookie Banners, Remove Tracking Parameters, JavaScript), Clear Site Data
+and Reset This Site (owner, 2026-11-07; the reading rows since
+2026-11-08). A reading choice changes the page on screen without a
+reload, as This Site's do.
 Nothing changes until you pick a choice or press a button; the panel asks
 before Clear Site Data and Reset. There is no pinch zoom: the owner expects
 to pinch by accident while scrolling with two fingers.

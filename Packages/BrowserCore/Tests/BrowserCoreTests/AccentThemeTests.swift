@@ -11,7 +11,7 @@ import Testing
         #expect(rgb.red == 0.04 && rgb.green == 0.52 && rgb.blue == 1.0)
     }
 
-    @Test("Nothing stored, or a theme this version does not know, gives the default", arguments: [nil, "", "classic"])
+    @Test("Nothing stored, or a theme this version does not know, gives the default", arguments: [nil, "", "aurora"])
     func unknownFallsBack(stored: String?) {
         #expect(AccentTheme(stored: stored) == .default)
     }
@@ -28,11 +28,23 @@ import Testing
         #expect(Set(AccentTheme.allCases.map(\.name)).count == AccentTheme.allCases.count)
     }
 
-    @Test("No theme is white or near-white, which would vanish on a focused (white) button")
-    func noWhiteTheme() {
-        for theme in AccentTheme.allCases {
-            let rgb = theme.rgb
-            #expect(min(rgb.red, rgb.green, rgb.blue) < 0.5, "\(theme.name) is too close to white")
-        }
+    @Test("A label on any accent is readable: at least 3:1 against it", arguments: AccentTheme.allCases)
+    func labelsAreReadable(theme: AccentTheme) {
+        #expect(theme.labelContrast >= 3, "\(theme.name): \(theme.labelContrast)")
+    }
+
+    @Test("White labels stay on the darker accents; the light ones get black labels")
+    func whiteStaysWhereItReads() {
+        #expect(!AccentTheme.ocean.labelIsDark)
+        #expect(!AccentTheme.nebula.labelIsDark)
+        #expect(!AccentTheme.crimson.labelIsDark)
+        #expect(AccentTheme.classic.labelIsDark)
+        #expect(AccentTheme.gold.labelIsDark)
+        #expect(AccentTheme.sky.labelIsDark)
+    }
+
+    @Test("Nebula's ten accents are all offered")
+    func tenAccents() {
+        #expect(AccentTheme.allCases.count == 10)
     }
 }

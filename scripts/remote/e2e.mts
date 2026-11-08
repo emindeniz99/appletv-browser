@@ -312,7 +312,7 @@ const setting = (key: string) => site()?.settings.find((entry) => entry.key === 
 phone.send({ t: 'open', text: pageURL, newTab: false });
 state = await phone.until((s) => s.page?.url === pageURL && s.site && s.page.title === 'ready', 15000);
 check('the Page tab names the page\'s site, with its zoom and This Site\'s choices',
-  !!state && state.site!.name === macAddress && state.site!.settings.length === 9 && state.site!.zoom > 0,
+  !!state && state.site!.name === macAddress && state.site!.settings.length === 13 && state.site!.zoom > 0,
   JSON.stringify(phone.state?.site)?.slice(0, 160));
 const zoomBefore = site()?.zoom;
 phone.send({ t: 'zoom', op: 'in' });
@@ -323,17 +323,19 @@ state = await phone.until((s) => s.site?.zoom === 1);
 check('the zoom level resets to 100%', !!state, `${site()?.zoom}`);
 phone.send({ t: 'site', key: 'dark', value: 'on' });
 phone.send({ t: 'site', key: 'requestAs', value: 'iPad' });
-state = await phone.until(() => setting('dark')?.value === 'on' && setting('requestAs')?.value === 'iPad');
-check('a choice from the phone is written for the site, as This Site writes it', !!state,
-  JSON.stringify([setting('dark'), setting('requestAs')]));
+phone.send({ t: 'site', key: 'textSize', value: '75' });
+state = await phone.until(() => setting('dark')?.value === 'on' && setting('requestAs')?.value === 'iPad'
+  && setting('textSize')?.value === '75');
+check('a choice from the phone is written for the site, as This Site writes it, a reading one too', !!state,
+  JSON.stringify([setting('dark'), setting('requestAs'), setting('textSize')]));
 phone.send({ t: 'site', key: 'requestAs', value: 'toaster' });
 await sleep(800);
 check('a value This Site does not offer is refused', setting('requestAs')?.value === 'iPad', setting('requestAs')?.value);
 const resetNotice = phone.next((m) => m.t === 'notice' && m.code === 'reset', 5000);
 phone.send({ t: 'site', op: 'reset' });
-state = await phone.until(() => !setting('dark')?.value && !setting('requestAs')?.value);
+state = await phone.until(() => !setting('dark')?.value && !setting('requestAs')?.value && !setting('textSize')?.value);
 check('Reset This Site puts every choice back to Default', !!state && !!(await resetNotice),
-  JSON.stringify([setting('dark'), setting('requestAs')]));
+  JSON.stringify([setting('dark'), setting('requestAs'), setting('textSize')]));
 
 // Back on the tab's first page does nothing: the Siri Remote would close the tab there, and at the
 // last one let tvOS leave the app.

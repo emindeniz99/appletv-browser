@@ -75,6 +75,17 @@ import Testing
         #expect(ReadingOptions(minimumFontSize: 18).engineMinimumFontSize == 18)
         #expect(ReadingOptions(minimumFontSize: 18, textSize: 150).engineMinimumFontSize == 12)
         #expect(ReadingOptions(textSize: 150).engineMinimumFontSize == 0)
+        // Below 100%, WebKit draws larger than the minimum, and the script's shrinking lands it there.
+        #expect(ReadingOptions(minimumFontSize: 18, textSize: 50).engineMinimumFontSize == 36)
+    }
+
+    @Test("Text Size goes from 50% to 200%, with 100% (the page as it is) among the choices")
+    func textSizeRange() {
+        #expect(ReadingOptions.textSizes.first == 50)
+        #expect(ReadingOptions.textSizes.last == 200)
+        #expect(ReadingOptions.textSizes.contains(100))
+        #expect(ReadingOptions.textSizes == ReadingOptions.textSizes.sorted())
+        #expect(!ReadingOptions(textSize: 90).isStandard, "a smaller text size must run the script")
     }
 
     @Test("Only options that change something make the page run the script")
@@ -118,6 +129,15 @@ import Testing
         #expect(try resized(20, "normal", min: 0, scale: 1.5)?["size"] == 30)
         #expect(try resized(10, "normal", min: 18, scale: 1.5)?["size"] == 18)
         #expect(try resized(14, "normal", min: 0, scale: 1)?["size"] == nil)
+    }
+
+    @Test("Below 100% text shrinks, line heights with it, and the minimum still holds")
+    func shrink() throws {
+        #expect(try resized(32, "normal", min: 0, scale: 0.5)?["size"] == 16)
+        let result = try #require(try resized(40, "60px", min: 0, scale: 0.75))
+        #expect(result["size"] == 30)
+        #expect(result["line"] == 45)
+        #expect(try resized(24, "normal", min: 18, scale: 0.5)?["size"] == 18)
     }
 
     @Test("A line height the page set in pixels grows with the text, so lines do not overlap")

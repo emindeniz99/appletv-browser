@@ -119,6 +119,20 @@ enum WebsiteData {
         forgetTabSessionStorage()
     }
 
+    /// Settings > Clear Cache: only WebKit's caches (`WebsiteCaches`) from the persistent store.
+    /// Cookies, site storage and the tabs' saved session storage stay, so sites stay signed in,
+    /// and so does the Keychain copy of the cookies. The private store is left to its tabs.
+    static func clearCaches() async {
+        guard let storeClass = WebKitRuntime.websiteDataStore, let store = persistentStore else { return }
+        let types = WebsiteCaches.types(in: storeClass.allWebsiteDataTypes())
+        guard !types.isEmpty else { return }
+        await withCheckedContinuation { continuation in
+            store.removeData(ofTypes: types, modifiedSince: .distantPast) {
+                continuation.resume()
+            }
+        }
+    }
+
     /// The tabs' saved session storage is website data too, whichever site it holds.
     private static func forgetTabSessionStorage() {
         BrowserStore.shared.removeTabSessionStorage()

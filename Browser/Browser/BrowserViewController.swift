@@ -290,6 +290,7 @@ final class BrowserViewController: UIViewController {
             { [settings] in settings.accentTheme },
             onChange: { [weak self] theme in
                 self?.progressBar.progressTintColor = theme.uiColor
+                self?.cursor.grabIconColor = theme.labelIsDark ? .black : .white
                 self?.cursor.accentColor = theme.uiColor
             })
         observe(
@@ -1702,6 +1703,15 @@ final class BrowserViewController: UIViewController {
                         // Website Settings may have changed a site's agent or Dark Pages.
                         for tab in self?.tabManager.tabs ?? [] { tab.applySiteSettings() }
                         self?.dismiss(animated: true)
+                    },
+                    currentPage: isStartPageVisible ? nil : tab.url,
+                    currentPageIsPrivate: tab.isPrivate,
+                    onClearCache: { [weak self] in
+                        // A private tab's store has no disk cache to lose; its page stays as it is.
+                        guard let self, let tab = self.currentTab, !tab.isPrivate, !self.isStartPageVisible else {
+                            return
+                        }
+                        tab.reload()
                     }
                 ))
         case .reader:

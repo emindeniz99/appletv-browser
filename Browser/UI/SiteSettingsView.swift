@@ -3,8 +3,10 @@
 //  Browser
 //
 //  "This Site" in the menu, and each site in Settings > Website Settings: everything that can
-//  differ for one site, in three sections (Page, Content, Data). A choice covers the site and its
-//  subdomains; Default follows Settings. Choices are written at once; the page reloads when the
+//  differ for one site. The choices used most sit in one row of buttons at the top (blocking,
+//  Dark, Request As, the zoom, Fit to Width), so they need no scrolling (owner, 2026-11-08); then
+//  Page, Reading, Privacy & Security (a page of its own) and Data. A choice covers the site and
+//  its subdomains; Default follows Settings. Choices are written at once; the page reloads when the
 //  panel closes if one of them needs it. Over a private tab every choice works too, for private
 //  tabs only and in memory until they are closed (`PrivateSession`); Clear Site Data there clears
 //  only the private tabs' store, and Reset This Site only the private tabs' changes.
@@ -49,7 +51,8 @@ struct SiteSettingsView: View {
             NavigationStack {
                 SiteSettingsForm(site: site, url: url, isPrivate: isPrivate, page: page, needsReload: $needsReload)
             }
-            .frame(maxWidth: 1100)
+            // Wide enough for the quick row's seven buttons.
+            .frame(maxWidth: 1500)
         }
     }
 }
@@ -69,6 +72,8 @@ struct SiteSettingsForm: View {
     @State private var choiceStepper = ChoiceStepper()
     @State private var confirmClear = false
     @State private var confirmReset = false
+    @State private var showRequestAs = false
+    @State private var showPrivacy = false
     @State private var status: String?
 
     init(
@@ -88,9 +93,11 @@ struct SiteSettingsForm: View {
 
     var body: some View {
         Form {
+            quickSection
             pageSection
             if let page { ScriptCommandsSection(commands: page.scriptCommands, run: page.runScriptCommand) }
-            contentSection
+            readingSection
+            moreSection
             dataSection
         }
         .onMoveCommand { direction in
@@ -101,6 +108,9 @@ struct SiteSettingsForm: View {
             }
         }
         .environment(choiceStepper)
+        .navigationDestination(isPresented: $showRequestAs) {
+            ChoiceList(title: "Request As", selection: preference(\.requestAs), choices: requestAsChoices)
+        }
         .alert("Clear data for \(site)?", isPresented: $confirmClear) {
             Button("Clear", role: .destructive, action: clearData)
             Button("Cancel", role: .cancel) {}
@@ -125,95 +135,117 @@ struct SiteSettingsForm: View {
         }
     }
 
-    // MARK: Page
+    // MARK: Quick row
 
-    private var pageSection: some View {
+    /// One row of buttons for what is changed most: Block Ads, Dark, Request As (its list), Zoom
+    /// Out, the zoom (back to Default), Zoom In and Fit to Width. Left and Right move between them.
+    private var quickSection: some View {
         Section {
-            // Dimmed, not removed, where they do not apply: buttons keep their places.
-            let root = page == nil ? nil : SiteRoot.url(of: url)
-            Button {
-                if let root { page?.goTo(root) }
-            } label: {
-                Label("Go to \(URLResolver.displayHost(url))", systemImage: "house")
-            }
-            .disabled(root == nil)
-            .accessibilityIdentifier("site.goToRoot")
-            Button {
-                page?.fitToWidth()
-            } label: {
-                Label("Fit to Width", systemImage: "arrow.left.and.right.square")
-            }
-            .disabled(page == nil)
-            .accessibilityIdentifier("site.fitToWidth")
-            ChoiceRow("Page Zoom", selection: zoom, choices: zoomChoices)
-                .disabled(!model.canChoose)
-                .accessibilityIdentifier("site.zoom")
-            ChoiceRow("Request As", selection: preference(\.requestAs), choices: requestAsChoices)
-                .disabled(!model.canChoose)
-                .accessibilityIdentifier("site.requestAs")
-            ChoiceRow("Dark Pages", selection: preference(\.dark), choices: darkChoices)
-                .disabled(!model.canChoose)
+            HStack(spacing: 18) {
+                QuickButton(
+                    title: Text("Block Ads"), systemImage: model.blocks ? "shield.lefthalf.filled" : "shield.slash",
+                    isOn: model.blocks, value: model.blocks ? Text("On") : Text("Off"),
+                    isEnabled: model.canBlock
+                ) {
+                    if model.setBlocks(!model.blocks) { needsReload = true }
+                }
+                .accessibilityLabel("Block Ads and Trackers")
+                .accessibilityIdentifier("site.blocking")
+                QuickButton(
+                    title: Text("Dark"), systemImage: "moon.fill", isOn: isDark,
+                    value: isDark ? Text("On") : Text("Off"), isEnabled: model.canChoose
+                ) {
+                    // Back to Default when that gives the same, as the menu's Dark does.
+                    let on = !isDark
+                    model.set(\.dark, to: on == darkFallback ? nil : on)
+                }
+                .accessibilityLabel("Dark Pages")
                 .accessibilityIdentifier("site.dark")
-            ChoiceRow(
-                "Minimum Font Size", selection: preference(\.minimumFontSize),
-                choices: ReadingChoices.minimumFontSizes(fallback: inheritedReading.minimumFontSize)
-            )
-            .disabled(!model.canChoose)
-            .accessibilityIdentifier("site.minimumFontSize")
-            ChoiceRow(
-                "Text Size", selection: preference(\.textSize),
-                choices: ReadingChoices.textSizes(fallback: inheritedReading.textSize)
-            )
-            .disabled(!model.canChoose)
-            .accessibilityIdentifier("site.textSize")
-            ChoiceRow(
-                "Bolder Text", selection: preference(\.boldText),
-                choices: onOffChoices(fallback: inheritedReading.boldText)
-            )
-            .disabled(!model.canChoose)
-            .accessibilityIdentifier("site.boldText")
-            ChoiceRow(
-                "Hide Sticky Bars", selection: preference(\.hideStickyBars),
-                choices: onOffChoices(fallback: inheritedReading.hideStickyBars)
-            )
-            .disabled(!model.canChoose)
-            .accessibilityIdentifier("site.hideStickyBars")
-            ChoiceRow("Pointer Mode", selection: preference(\.pointer), choices: pointerChoices)
-                .disabled(!model.canChoose)
-                .accessibilityIdentifier("site.pointer")
-        } header: {
-            Text("Page")
+                QuickButton(
+                    title: Text(verbatim: Self.name(requestAs)), systemImage: Self.symbol(requestAs),
+                    value: Text(verbatim: requestAsChoices.first { $0.1 == model.preferences.requestAs }?.0 ?? ""),
+                    isEnabled: model.canChoose
+                ) {
+                    showRequestAs = true
+                }
+                .accessibilityLabel("Request As")
+                .accessibilityIdentifier("site.requestAs")
+                QuickButton(
+                    title: Text("Zoom Out"), systemImage: "minus.magnifyingglass",
+                    isEnabled: model.canChoose && ZoomSteps.step(from: currentZoom, direction: -1) != nil
+                ) {
+                    if let next = ZoomSteps.step(from: currentZoom, direction: -1) { setZoom(next) }
+                }
+                .accessibilityIdentifier("site.zoomOut")
+                QuickButton(
+                    title: Text(verbatim: Self.percent(currentZoom)), systemImage: "1.magnifyingglass",
+                    value: Text(verbatim: zoomValue), isEnabled: model.canChoose && model.zoom != nil
+                ) {
+                    setZoom(nil)
+                }
+                .accessibilityLabel("Page Zoom")
+                .accessibilityIdentifier("site.zoom")
+                QuickButton(
+                    title: Text("Zoom In"), systemImage: "plus.magnifyingglass",
+                    isEnabled: model.canChoose && ZoomSteps.step(from: currentZoom, direction: 1) != nil
+                ) {
+                    if let next = ZoomSteps.step(from: currentZoom, direction: 1) { setZoom(next) }
+                }
+                .accessibilityIdentifier("site.zoomIn")
+                QuickButton(
+                    title: Text("Fit to Width"), systemImage: "arrow.left.and.right.square", isEnabled: page != nil
+                ) {
+                    page?.fitToWidth()
+                }
+                .accessibilityIdentifier("site.fitToWidth")
+            }
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            .listRowBackground(Color.clear)
         } footer: {
             VStack(alignment: .leading, spacing: 8) {
                 if isPrivate { Text("In private tabs, changes here last until the private tabs are closed.") }
                 Text(
-                    "Default follows Settings. Fit to Width zooms the page until its content fills the screen and keeps that zoom. Text Size makes the text larger without zooming the page. Pointer Mode is the mode this site's pages open in."
+                    "Select the zoom to set it back to Default (\(Self.percent(settings.defaultZoom))). Default follows Settings."
                 )
             }
         }
     }
 
-    private var zoomChoices: [(String, Double?)] {
-        let defaultZoom = settings.defaultZoom
-        var values = [0.5, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]
-        if let current = model.zoom, !values.contains(where: { abs($0 - current) < 0.01 }) { values.append(current) }
-        let steps = values.sorted().filter { abs($0 - defaultZoom) >= 0.01 }
-        return [(String(localized: "Default (\(Self.percent(defaultZoom)))"), nil)]
-            + steps.map { (Self.percent($0), Optional($0)) }
+    private var isDark: Bool { model.preferences.dark ?? darkFallback }
+    private var darkFallback: Bool { inherited.isDark(settings: settings.darkPages) }
+
+    /// What the site is asked as now: its own choice, else what Default gives.
+    private var requestAs: UserAgentMode {
+        model.preferences.requestAs ?? inherited.userAgent(settings: settings.userAgentMode, for: url)
+    }
+
+    private static func symbol(_ mode: UserAgentMode) -> String {
+        switch mode {
+        case .appleTV: "appletv"
+        case .iPhone: "iphone"
+        case .iPad: "ipad"
+        case .desktop: "desktopcomputer"
+        }
+    }
+
+    /// The zoom the site gets: its own, else Settings' Default Page Zoom.
+    private var currentZoom: Double { model.zoom ?? settings.defaultZoom }
+
+    private var zoomValue: String {
+        model.zoom == nil
+            ? String(localized: "Default (\(Self.percent(settings.defaultZoom)))") : Self.percent(currentZoom)
+    }
+
+    /// Zooms the page now and keeps the zoom for the site; nil is Default, which forgets it.
+    private func setZoom(_ value: Double?) {
+        let zoom = value ?? settings.defaultZoom
+        model.zoom = abs(zoom - settings.defaultZoom) < 0.01 ? nil : zoom
+        if let page { page.applyZoom(zoom) } else { settings.setZoom(zoom, for: url, isPrivate: isPrivate) }
     }
 
     private static func percent(_ zoom: Double) -> String {
         String(localized: "\(Int((zoom * 100).rounded()))%")
-    }
-
-    private var zoom: Binding<Double?> {
-        Binding(
-            get: { model.zoom },
-            set: { value in
-                model.zoom = value
-                let zoom = value ?? settings.defaultZoom
-                if let page { page.applyZoom(zoom) } else { settings.setZoom(zoom, for: url, isPrivate: isPrivate) }
-            })
     }
 
     /// What Default means for this site: Settings, or a parent site's own choice.
@@ -234,20 +266,46 @@ struct SiteSettingsForm: View {
         }
     }
 
-    private var darkChoices: [(String, Bool?)] {
-        onOffChoices(fallback: inherited.isDark(settings: settings.darkPages))
-    }
+    // MARK: Page
 
-    /// Default (naming what it gives), On and Off.
-    private func onOffChoices(fallback: Bool) -> [(String, Bool?)] {
-        [
-            (fallback ? String(localized: "Default (On)") : String(localized: "Default (Off)"), nil),
-            (String(localized: "On"), true), (String(localized: "Off"), false),
-        ]
+    private var pageSection: some View {
+        Section("Page") {
+            // Dimmed, not removed, where they do not apply: buttons keep their places.
+            let root = page == nil ? nil : SiteRoot.url(of: url)
+            Button {
+                if let root { page?.goTo(root) }
+            } label: {
+                Label("Go to \(URLResolver.displayHost(url))", systemImage: "house")
+            }
+            .disabled(root == nil)
+            .accessibilityIdentifier("site.goToRoot")
+            Button {
+                page?.hideElement()
+            } label: {
+                Label("Hide an Element", systemImage: "eye.slash")
+            }
+            .disabled(page == nil)
+            .accessibilityIdentifier("site.hideElement")
+            ChoiceRow(
+                "Pointer Mode", selection: preference(\.pointer), choices: pointerChoices,
+                about: "The mode this site's pages open in."
+            )
+            .disabled(!model.canChoose)
+            .accessibilityIdentifier("site.pointer")
+            ChoiceRow(
+                "Pop-ups", selection: preference(\.popups), choices: popupChoices,
+                about: "Block stops every new window, even after a click."
+            )
+            .disabled(!model.canChoose)
+            .accessibilityIdentifier("site.popups")
+            ChoiceRow(
+                "Autoplay", selection: preference(\.autoplay), choices: autoplayChoices,
+                about: "Block pauses audio and video the site starts by itself; what you click still plays."
+            )
+            .disabled(!model.canChoose)
+            .accessibilityIdentifier("site.autoplay")
+        }
     }
-
-    /// The reading choices this site's Default gives: Settings', or a parent site's own.
-    private var inheritedReading: ReadingOptions { inherited.reading(settings: settings.reading) }
 
     private var pointerChoices: [(String, SitePointerMode?)] {
         let name =
@@ -262,67 +320,6 @@ struct SiteSettingsForm: View {
         ]
     }
 
-    // MARK: Content
-
-    private var contentSection: some View {
-        Section {
-            Button {
-                page?.hideElement()
-            } label: {
-                Label("Hide an Element", systemImage: "eye.slash")
-            }
-            .disabled(page == nil)
-            .accessibilityIdentifier("site.hideElement")
-            Button("Show Hidden Elements Again (\(model.hiddenCount))") {
-                model.showHiddenElements()
-                needsReload = true
-            }
-            .disabled(model.hiddenCount == 0)
-            .accessibilityIdentifier("site.showHidden")
-            Toggle("Block Ads and Trackers", isOn: switchBinding(\.blocks) { $0.setBlocks($1) })
-                .disabled(!model.canBlock)
-                .accessibilityIdentifier("site.blocking")
-            Toggle(
-                "Answer Cookie Banners",
-                isOn: switchBinding(\.answersBanners) { $0.setAnswersBanners($1) }
-            )
-            .disabled(!model.canAnswerBanners)
-            .accessibilityIdentifier("site.cookieBanners")
-            Toggle(
-                "Remove Tracking Parameters",
-                isOn: switchBinding(\.removesParameters) { $0.setRemovesParameters($1) }
-            )
-            .accessibilityIdentifier("site.trackingParameters")
-            ChoiceRow("Autoplay", selection: preference(\.autoplay), choices: autoplayChoices)
-                .disabled(!model.canChoose)
-                .accessibilityIdentifier("site.autoplay")
-            ChoiceRow("Pop-ups", selection: preference(\.popups), choices: popupChoices)
-                .disabled(!model.canChoose)
-                .accessibilityIdentifier("site.popups")
-            ChoiceRow("JavaScript", selection: preference(\.javaScript), choices: javaScriptChoices)
-                .disabled(!model.canTurnOffJavaScript)
-                .accessibilityIdentifier("site.javaScript")
-            ChoiceRow("Strict Security", selection: preference(\.strict), choices: strictChoices)
-                .disabled(!model.canRestrictSecurity)
-                .accessibilityIdentifier("site.strictSecurity")
-            ChoiceRow("Referrer", selection: preference(\.referrer), choices: referrerChoices)
-                .disabled(!model.canChooseReferrer)
-                .accessibilityIdentifier("site.referrer")
-        } header: {
-            Text("Content")
-        } footer: {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(
-                    "Autoplay > Block pauses audio and video the site starts by itself; what you click still plays. Pop-ups > Block stops every new window, even after a click. With JavaScript off, many sites stop working."
-                )
-                Text(
-                    "Strict Security turns off WebAssembly, WebGL, web audio, gamepads and other features attackers use, so games, maps and some players stop working. Referrer is what the site and the servers its pages load from are told about the page: Origin Only sends just the site's address, None sends nothing."
-                )
-                if !settings.answerCookieBanners { Text("Answer Cookie Banners is off in Settings.") }
-            }
-        }
-    }
-
     private var autoplayChoices: [(String, Bool?)] {
         [(String(localized: "Allow"), nil), (String(localized: "Block"), false)]
     }
@@ -332,6 +329,121 @@ struct SiteSettingsForm: View {
             (String(localized: "Default (After a Click)"), nil), (String(localized: "Block"), .block),
             (String(localized: "Allow"), .allow),
         ]
+    }
+
+    // MARK: Reading
+
+    private var readingSection: some View {
+        Section("Reading") {
+            ChoiceRow(
+                "Minimum Font Size", selection: preference(\.minimumFontSize),
+                choices: ReadingChoices.minimumFontSizes(fallback: inheritedReading.minimumFontSize),
+                about: About.minimumFontSize
+            )
+            .disabled(!model.canChoose)
+            .accessibilityIdentifier("site.minimumFontSize")
+            ChoiceRow(
+                "Text Size", selection: preference(\.textSize),
+                choices: ReadingChoices.textSizes(fallback: inheritedReading.textSize), about: About.textSize
+            )
+            .disabled(!model.canChoose)
+            .accessibilityIdentifier("site.textSize")
+            ChoiceRow(
+                "Bolder Text", selection: preference(\.boldText),
+                choices: onOffChoices(fallback: inheritedReading.boldText), about: About.boldText
+            )
+            .disabled(!model.canChoose)
+            .accessibilityIdentifier("site.boldText")
+            ChoiceRow(
+                "Hide Sticky Bars", selection: preference(\.hideStickyBars),
+                choices: onOffChoices(fallback: inheritedReading.hideStickyBars), about: About.hideStickyBars
+            )
+            .disabled(!model.canChoose)
+            .accessibilityIdentifier("site.hideStickyBars")
+        }
+    }
+
+    /// Default (naming what it gives), On and Off.
+    private func onOffChoices(fallback: Bool) -> [(String, Bool?)] {
+        [
+            (fallback ? String(localized: "Default (On)") : String(localized: "Default (Off)"), nil),
+            (String(localized: "On"), true), (String(localized: "Off"), false),
+        ]
+    }
+
+    /// The reading choices this site's Default gives: Settings', or a parent site's own.
+    private var inheritedReading: ReadingOptions { inherited.reading(settings: settings.reading) }
+
+    // MARK: Privacy & Security
+
+    /// The rows changed least, folded away under one row until it is selected. A page of their
+    /// own was tried first: Menu on it closed the whole panel instead of going back (tvOS 27.2,
+    /// focus UI test), so they unfold in place.
+    private var moreSection: some View {
+        Section {
+            Button {
+                withAnimation { showPrivacy.toggle() }
+            } label: {
+                HStack {
+                    Text("Privacy & Security")
+                    Spacer()
+                    Text(privacySummary).foregroundStyle(.secondary)
+                    Image(systemName: showPrivacy ? "chevron.up" : "chevron.down")
+                        .foregroundStyle(.secondary).accessibilityHidden(true)
+                }
+            }
+            .accessibilityValue(showPrivacy ? Text("Shown") : Text("Hidden"))
+            .accessibilityIdentifier("site.privacy")
+            if showPrivacy {
+                SettingToggle(
+                    "Answer Cookie Banners", isOn: switchBinding(\.answersBanners) { $0.setAnswersBanners($1) },
+                    about: "Answers the site's cookie banner for you."
+                )
+                .disabled(!model.canAnswerBanners)
+                .accessibilityIdentifier("site.cookieBanners")
+                SettingToggle(
+                    "Remove Tracking Parameters",
+                    isOn: switchBinding(\.removesParameters) { $0.setRemovesParameters($1) },
+                    about: "Takes tracking codes out of the site's addresses."
+                )
+                .accessibilityIdentifier("site.trackingParameters")
+                ChoiceRow(
+                    "JavaScript", selection: preference(\.javaScript), choices: javaScriptChoices,
+                    about: "With JavaScript off, many sites stop working."
+                )
+                .disabled(!model.canTurnOffJavaScript)
+                .accessibilityIdentifier("site.javaScript")
+                ChoiceRow(
+                    "Strict Security", selection: preference(\.strict), choices: strictChoices,
+                    about: "Turns off features attackers use; games, maps and some players stop working."
+                )
+                .disabled(!model.canRestrictSecurity)
+                .accessibilityIdentifier("site.strictSecurity")
+                ChoiceRow(
+                    "Referrer", selection: preference(\.referrer), choices: referrerChoices,
+                    about: "What servers are told about the page: Origin Only sends the site's address, None nothing."
+                )
+                .disabled(!model.canChooseReferrer)
+                .accessibilityIdentifier("site.referrer")
+            }
+        } footer: {
+            VStack(alignment: .leading, spacing: 8) {
+                if !showPrivacy {
+                    Text("Cookie banners, tracking parameters, JavaScript, Strict Security and Referrer.")
+                } else if !settings.answerCookieBanners {
+                    Text("Answer Cookie Banners is off in Settings.")
+                }
+            }
+        }
+    }
+
+    /// How many of the five rows differ from what the site would get by default.
+    private var privacySummary: String {
+        let changed = [
+            !model.answersBanners, !model.removesParameters, model.preferences.javaScript != nil,
+            model.preferences.strict != nil, model.preferences.referrer != nil,
+        ].filter { $0 }.count
+        return changed == 0 ? String(localized: "Default") : String(localized: "\(changed) Changed")
     }
 
     private var javaScriptChoices: [(String, Bool?)] {
@@ -363,6 +475,12 @@ struct SiteSettingsForm: View {
 
     private var dataSection: some View {
         Section {
+            Button("Show Hidden Elements Again (\(model.hiddenCount))") {
+                model.showHiddenElements()
+                needsReload = true
+            }
+            .disabled(model.hiddenCount == 0)
+            .accessibilityIdentifier("site.showHidden")
             Button("Clear Site Data") { confirmClear = true }
                 .disabled(!model.canClearData)
                 .accessibilityIdentifier("site.clearData")
@@ -425,6 +543,36 @@ struct SiteSettingsForm: View {
             set: { value in
                 if write(&model, value) { needsReload = true }
             })
+    }
+}
+
+/// A button of This Site's quick row: the menu's glass buttons (`ChromeButtonLabel`), lit in the
+/// accent colour while a switch is on. Unlike `ChromeButton` it stays one button whatever its
+/// state, only its tint changes: swapping between two buttons on Select sent focus back to the
+/// row's first button.
+private struct QuickButton: View {
+    let title: Text
+    let systemImage: String
+    /// A switch's state; nil for a plain button.
+    var isOn: Bool? = nil
+    /// What VoiceOver and agent access read as the value.
+    var value: Text? = nil
+    var isEnabled = true
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { label }
+            .buttonStyle(.glassProminent)
+            .tint(isOn == true ? Theme.accent : .clear)
+            .buttonBorderShape(.roundedRectangle(radius: 24))
+            .disabled(!isEnabled)
+            .accessibilityValue(value ?? Text(verbatim: ""))
+            .accessibilityAddTraits(isOn == true ? .isSelected : [])
+    }
+
+    private var label: some View {
+        ChromeButtonLabel(
+            title: title, systemImage: systemImage, tint: .white, isOn: isOn == true, isEnabled: isEnabled)
     }
 }
 

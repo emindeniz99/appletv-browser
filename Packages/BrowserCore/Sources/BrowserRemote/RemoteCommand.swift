@@ -61,6 +61,8 @@ public enum RemoteCommand: Sendable, Equatable {
         case fitToWidth = "fit"
         case clearData = "clear"
         case reset
+        /// Set Current Page as Home Page, as in Settings.
+        case setHomePage = "home"
     }
 
     public enum Media: Sendable, Equatable {
@@ -189,6 +191,7 @@ public enum RemoteCommand: Sendable, Equatable {
 public enum SiteSetting: String, Sendable, CaseIterable {
     case requestAs, dark, pointer, autoplay, popups, javaScript
     case blocking, cookieBanners, trackingParameters
+    case minimumFontSize, textSize, boldText, hideStickyBars
 
     /// The values other than Default. Autoplay and JavaScript have no Default of their own: nil is
     /// Allow and On, as in This Site.
@@ -201,6 +204,11 @@ public enum SiteSetting: String, Sendable, CaseIterable {
         case .popups: ["block", "allow"]
         case .javaScript: ["off"]
         case .blocking, .cookieBanners, .trackingParameters: ["on", "off"]
+        // CSS pixels, 0 being Off, and percent: ReadingOptions' choices in BrowserCore, which
+        // this library does not link; PhonePage turns them back into numbers.
+        case .minimumFontSize: ["0", "14", "16", "18", "20", "24"]
+        case .textSize: ["50", "75", "90", "100", "110", "125", "150", "175", "200"]
+        case .boldText, .hideStickyBars: ["on", "off"]
         }
     }
 

@@ -43,6 +43,8 @@ let package = Package(
         .testTarget(name: "BrowserCoreTests", dependencies: ["BrowserCore"]),
         .testTarget(name: "BrowserStoreTests", dependencies: ["BrowserCore", "BrowserStore"]),
         .testTarget(name: "BrowserBlockingTests", dependencies: ["BrowserCore", "BrowserBlocking"]),
-        .testTarget(name: "BrowserRemoteTests", dependencies: ["BrowserRemote"], resources: [.copy("Resources")]),
+        // BrowserCore too, to hold the remote's copies of BrowserCore's values to them.
+        .testTarget(
+            name: "BrowserRemoteTests", dependencies: ["BrowserRemote", "BrowserCore"], resources: [.copy("Resources")]),
     ]
 )

@@ -14,10 +14,17 @@ struct SettingsView: View {
     let onClearHistory: () -> Void
     let onShowControls: () -> Void
     let dismiss: () -> Void
+    /// The page Settings was opened over; nil over the start page.
+    var currentPage: URL?
+    var currentPageIsPrivate = false
+    /// After Clear Cache: the page on screen reloads.
+    var onClearCache: () -> Void = {}
 
     @State private var status: String?
     @State private var phoneStatus: String?
+    @State private var homeStatus: String?
     @State private var confirmClearAll = false
+    @State private var confirmClearCache = false
     @State private var choiceStepper = ChoiceStepper()
     /// Bytes in the diagnostics log; nil until measured.
     @State private var logBytes: Int?
@@ -51,6 +58,20 @@ struct SettingsView: View {
         } message: {
             Text("Clears cookies, caches, website data and history. Bookmarks are kept.")
         }
+        .alert("Clear Cache?", isPresented: $confirmClearCache) {
+            Button("Clear") {
+                Task {
+                    await DataCleaner.clearCache()
+                    onClearCache()
+                    status = String(localized: "Cache cleared. Sites keep your sign-ins.")
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(
+                "Removes the copies of pages and files sites saved to load faster, then reloads the page. Cookies and what sites stored stay, so you stay signed in."
+            )
+        }
     }
 
     private var form: some View {
@@ -71,10 +92,21 @@ struct SettingsView: View {
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .accessibilityIdentifier("settings.homePage")
+                    Button("Set Current Page as Home Page") {
+                        guard let address = currentHomePage else { return }
+                        settings.homePage = address
+                        homeStatus = String(localized: "The home page is now \(address).")
+                    }
+                    .disabled(currentHomePage == nil)
+                    .accessibilityIdentifier("settings.setHomePage")
                 } header: {
                     Text("Search")
                 } footer: {
-                    if settings.searchEngine.offersSuggestions {
+                    if let homeStatus {
+                        Text(homeStatus).foregroundStyle(.green)
+                    } else if currentPageIsPrivate, currentPage != nil {
+                        Text("A private tab's page can't be the home page: its address would be saved.")
+                    } else if settings.searchEngine.offersSuggestions {
                         Text(
                             "Suggestions send what you type to \(settings.searchEngine.name) as you type. Private tabs never send them."
                         )
@@ -96,32 +128,31 @@ struct SettingsView: View {
                         "Minimum Font Size", selection: $settings.minimumFontSize,
                         choices: ReadingChoices.minimumFontSizes(fallback: nil).compactMap { name, value in
                             value.map { (name, $0) }
-                        }
+                        }, about: About.minimumFontSize
                     )
                     .accessibilityIdentifier("settings.minimumFontSize")
                     ChoiceRow(
                         "Text Size", selection: $settings.textSize,
                         choices: ReadingChoices.textSizes(fallback: nil).compactMap { name, value in
                             value.map { (name, $0) }
-                        }
+                        }, about: About.textSize
                     )
                     .accessibilityIdentifier("settings.textSize")
-                    Toggle("Bolder Text", isOn: $settings.boldText)
+                    SettingToggle("Bolder Text", isOn: $settings.boldText, about: About.boldText)
                         .accessibilityIdentifier("settings.boldText")
-                    Toggle("Hide Sticky Bars", isOn: $settings.hideStickyBars)
+                    SettingToggle("Hide Sticky Bars", isOn: $settings.hideStickyBars, about: About.hideStickyBars)
                         .accessibilityIdentifier("settings.hideStickyBars")
                 } header: {
                     Text("Reading")
                 } footer: {
-                    Text(
-                        "Text Size makes a page's text larger and keeps its layout. Bolder Text thickens thin text and darkens faint text. Hide Sticky Bars lets headers scroll away and hides bars along the bottom; dialogs and players stay. This Site can choose differently for one site."
-                    )
+                    Text("This Site can choose differently for one site.")
                 }
 
                 Section("Browsing") {
                     ChoiceRow(
                         "Request Websites As", selection: $settings.userAgentMode,
-                        choices: UserAgentMode.allCases.map { ($0.localizedName, $0) }
+                        choices: UserAgentMode.allCases.map { ($0.localizedName, $0) },
+                        about: "The device sites are told this is. They send a page made for it."
                     )
                     .accessibilityIdentifier("settings.userAgent")
                     NavigationLink {
@@ -167,7 +198,8 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.onLaunch")
                     ChoiceRow(
                         "Page Margins", selection: $settings.pageMargins,
-                        choices: PageMargins.allCases.map { ($0.localizedName, $0) }
+                        choices: PageMargins.allCases.map { ($0.localizedName, $0) },
+                        about: "Safe Area keeps pages clear of the edges a TV may cut off."
                     )
                     .accessibilityIdentifier("settings.pageMargins")
                     ChoiceRow(
@@ -175,8 +207,11 @@ struct SettingsView: View {
                         choices: zooms.map { (String(localized: "\(Int(($0 * 100).rounded()))%"), $0) }
                     )
                     .accessibilityIdentifier("settings.defaultZoom")
-                    Toggle("Fit Narrow Pages to Width", isOn: $settings.fitNarrowPages)
-                        .accessibilityIdentifier("settings.fitNarrowPages")
+                    SettingToggle(
+                        "Fit Narrow Pages to Width", isOn: $settings.fitNarrowPages,
+                        about: "A page narrower than the screen is zoomed until it fills it."
+                    )
+                    .accessibilityIdentifier("settings.fitNarrowPages")
                     NavigationLink {
                         WebsiteSettingsView()
                     } label: {
@@ -196,21 +231,31 @@ struct SettingsView: View {
                         .accessibilityIdentifier("settings.scrollSpeed")
                     ChoiceRow(
                         "Arrow Buttons", selection: $settings.arrowButtons,
-                        choices: ArrowButtons.allCases.map { ($0.localizedName, $0) }
+                        choices: ArrowButtons.allCases.map { ($0.localizedName, $0) },
+                        about: "What the remote's arrows do on a page: step the pointer, or jump the page."
                     )
                     .accessibilityIdentifier("settings.arrowButtons")
                     ChoiceRow(
                         "Touch Surface", selection: $settings.touchSurface,
-                        choices: TouchSurface.allCases.map { ($0.localizedName, $0) }
+                        choices: TouchSurface.allCases.map { ($0.localizedName, $0) },
+                        about:
+                            "Clicks Only keeps the pointer still when your thumb brushes the surface; the arrows move it."
                     )
                     .accessibilityIdentifier("settings.touchSurface")
-                    Toggle("Scroll at Screen Edges", isOn: $settings.edgeScrolling)
-                        .accessibilityIdentifier("settings.edgeScrolling")
-                    Toggle("Snap to Links", isOn: $settings.snapToLinks)
-                        .accessibilityIdentifier("settings.snapToLinks")
+                    SettingToggle(
+                        "Scroll at Screen Edges", isOn: $settings.edgeScrolling,
+                        about: "Push the pointer to an edge to scroll that way"
+                    )
+                    .accessibilityIdentifier("settings.edgeScrolling")
+                    SettingToggle(
+                        "Snap to Links", isOn: $settings.snapToLinks,
+                        about: "When the pointer stops near a link or button, it moves onto it."
+                    )
+                    .accessibilityIdentifier("settings.snapToLinks")
                     ChoiceRow(
                         "Switch Modes With", selection: $settings.modeSwitch,
-                        choices: ModeSwitch.allCases.map { ($0.localizedName, $0) }
+                        choices: ModeSwitch.allCases.map { ($0.localizedName, $0) },
+                        about: "How you switch between Cursor, Scroll and Drag mode."
                     )
                     .accessibilityIdentifier("settings.modeSwitch")
                     Button("Remote Controls Guide", action: onShowControls)
@@ -241,14 +286,26 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Button("Clear Cookies & Website Data") {
+                    Button {
                         Task {
                             await DataCleaner.clearWebsiteData()
                             onClearData()
                             status = String(localized: "Website data cleared.")
                         }
+                    } label: {
+                        RowTitle(
+                            title: "Clear Cookies & Website Data",
+                            about: "Signs you out of every site and removes what sites stored.")
                     }
+                    .aboutHint("Signs you out of every site and removes what sites stored.")
                     .accessibilityIdentifier("settings.clearWebsiteData")
+                    Button {
+                        confirmClearCache = true
+                    } label: {
+                        RowTitle(title: "Clear Cache", about: "Removes cached pages and files. You stay signed in.")
+                    }
+                    .aboutHint("Removes cached pages and files. You stay signed in.")
+                    .accessibilityIdentifier("settings.clearCache")
                     Button("Clear History") {
                         onClearHistory()
                         status = String(localized: "History cleared.")
@@ -262,9 +319,12 @@ struct SettingsView: View {
                         Toggle("Global Privacy Control", isOn: $settings.globalPrivacyControl)
                             .accessibilityIdentifier("settings.globalPrivacyControl")
                     }
-                    Toggle("Block All Cookies", isOn: $settings.blockAllCookies)
-                        .disabled(!WebKitRuntime.canBlockCookies)
-                        .accessibilityIdentifier("settings.blockAllCookies")
+                    SettingToggle(
+                        "Block All Cookies", isOn: $settings.blockAllCookies,
+                        about: "No site can set a cookie, so sign-ins stop working."
+                    )
+                    .disabled(!WebKitRuntime.canBlockCookies)
+                    .accessibilityIdentifier("settings.blockAllCookies")
                     Button("Reset Everything", role: .destructive) { confirmClearAll = true }
                         .accessibilityIdentifier("settings.resetEverything")
                 } header: {
@@ -333,6 +393,9 @@ struct SettingsView: View {
         }
     }
 
+    /// What Set Current Page as Home Page stores: nil over the start page and over a private tab.
+    private var currentHomePage: String? { HomePage.address(of: currentPage, isPrivate: currentPageIsPrivate) }
+
     private var websiteSettingsValue: String {
         let count = WebsiteSettings.items().count
         return count == 0 ? String(localized: "None") : count.formatted()
@@ -374,15 +437,18 @@ struct ChoiceRow<Value: Hashable>: View {
     let choices: [(String, Value)]
     /// A colour dot for each choice (the accent colour row).
     var color: ((Value) -> Color)?
+    /// The row's "about this setting" line (`RowTitle`).
+    var about: LocalizedStringKey?
 
     init(
         _ title: LocalizedStringKey, selection: Binding<Value>, choices: [(String, Value)],
-        color: ((Value) -> Color)? = nil
+        color: ((Value) -> Color)? = nil, about: LocalizedStringKey? = nil
     ) {
         self.title = title
         self._selection = selection
         self.choices = choices
         self.color = color
+        self.about = about
     }
 
     @FocusState private var isFocused: Bool
@@ -396,8 +462,9 @@ struct ChoiceRow<Value: Hashable>: View {
             ChoiceList(title: title, selection: $selection, choices: choices, color: color)
         } label: {
             ChoiceRowLabel(
-                title: title, value: currentName, dot: color.map { $0(selection) })
+                title: title, about: about, value: currentName, dot: color.map { $0(selection) })
         }
+        .aboutHint(about)
         // Left and Right change the value in place (`ChoiceStep`); select still opens the list.
         // The Form takes the move command, so the focused row hands it its stepper.
         .focused($isFocused)
@@ -440,13 +507,14 @@ final class ChoiceStepper {
 /// that Left and Right change it.
 private struct ChoiceRowLabel: View {
     let title: LocalizedStringKey
+    let about: LocalizedStringKey?
     let value: String
     let dot: Color?
     @Environment(\.isFocused) private var isFocused
 
     var body: some View {
         HStack(spacing: 14) {
-            Text(title)
+            RowTitle(title: title, about: about)
             Spacer()
             if let dot { ColorDot(color: dot) }
             Text(isFocused ? "‹ \(value) ›" : value).foregroundStyle(.secondary)
@@ -455,7 +523,65 @@ private struct ChoiceRowLabel: View {
     }
 }
 
-private struct ChoiceList<Value: Hashable>: View {
+/// A row's title and, while the row has focus, its "about this setting" line under it: one
+/// short sentence for a row whose name does not say enough (Nebula shows the same in an "ABOUT
+/// THIS SETTING" card beside its menu; research note 2026-11-07, item 4). VoiceOver reads the
+/// line as the row's hint (`aboutHint`), so the visible copy is hidden from it.
+struct RowTitle: View {
+    let title: LocalizedStringKey
+    var about: LocalizedStringKey?
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+            if isFocused, let about {
+                Text(about)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+/// A switch row with an "about this setting" line.
+struct SettingToggle: View {
+    let title: LocalizedStringKey
+    @Binding var isOn: Bool
+    var about: LocalizedStringKey?
+
+    init(_ title: LocalizedStringKey, isOn: Binding<Bool>, about: LocalizedStringKey? = nil) {
+        self.title = title
+        self._isOn = isOn
+        self.about = about
+    }
+
+    var body: some View {
+        Toggle(isOn: $isOn) { RowTitle(title: title, about: about) }
+            .aboutHint(about)
+    }
+}
+
+extension View {
+    /// A row's "about this setting" line, as VoiceOver's hint.
+    func aboutHint(_ about: LocalizedStringKey?) -> some View {
+        accessibilityHint(about.map { Text($0) } ?? Text(verbatim: ""))
+    }
+}
+
+/// The "about this setting" lines that Settings and This Site share.
+enum About {
+    static let minimumFontSize: LocalizedStringKey = "Text drawn smaller than this grows to it."
+    static let textSize: LocalizedStringKey = "Makes text larger or smaller and keeps the page's layout."
+    static let boldText: LocalizedStringKey = "Thickens thin text and darkens faint text."
+    static let hideStickyBars: LocalizedStringKey =
+        "Headers scroll away and bars along the bottom hide. Dialogs and players stay."
+}
+
+/// The list a choice row opens; This Site's Request As button opens it too.
+struct ChoiceList<Value: Hashable>: View {
     let title: LocalizedStringKey
     @Binding var selection: Value
     let choices: [(String, Value)]
@@ -483,6 +609,9 @@ private struct ChoiceList<Value: Hashable>: View {
             }
         }
         .navigationTitle(title)
+        // Menu goes back a page. In This Site it closed the whole panel instead (BUGS.md,
+        // 2026-11-08): the innermost handler wins over the panel's own.
+        .onExitCommand { dismiss() }
     }
 }
 
@@ -490,7 +619,9 @@ private struct ColorDot: View {
     let color: Color
 
     var body: some View {
-        Circle().fill(color).frame(width: 28, height: 28).accessibilityHidden(true)
+        // The ring keeps Classic's white dot visible on a focused (white) row.
+        Circle().fill(color).overlay(Circle().strokeBorder(.gray.opacity(0.6), lineWidth: 2))
+            .frame(width: 28, height: 28).accessibilityHidden(true)
     }
 }
 
@@ -570,6 +701,13 @@ enum DataCleaner {
         HTTPCookieStorage.shared.removeCookies(since: .distantPast)
         URLCache.shared.removeAllCachedResponses()
         removeLegacyFiles()
+    }
+
+    /// Clear Cache: WebKit's caches and the app's own URL cache. No cookie, site storage or
+    /// Keychain copy goes, so sites stay signed in.
+    static func clearCache() async {
+        await WebsiteData.clearCaches()
+        URLCache.shared.removeAllCachedResponses()
     }
 
     private static func removeLegacyFiles() {

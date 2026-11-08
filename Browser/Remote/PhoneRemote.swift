@@ -384,7 +384,7 @@ final class PhoneRemote {
     }
 
     /// Codes that report something done rather than refused.
-    private static let doneNotices: Set<String> = ["cleared", "reset"]
+    private static let doneNotices: Set<String> = ["cleared", "reset", "home-set"]
 
     private func notice(_ code: String, to client: Int) {
         server?.send(["t": "notice", "code": code, "warn": !Self.doneNotices.contains(code)], to: client)

@@ -32,12 +32,16 @@
       field: 'Text field', noPage: 'No page on the TV.', privatePage: 'Private tab',
       sitePrivate: 'In a private tab, changes here last until the private tabs are closed.', zoomOut: 'Zoom Out', zoomIn: 'Zoom In',
       fit: 'Fit to Width', clearData: 'Clear Site Data', resetSite: 'Reset This Site',
+      setHome: 'Set as Home Page', 'home-set': 'This page is now the home page',
       confirmClear: 'Clear this site\'s cookies, caches and stored data? You\'ll be signed out of it.',
       confirmClearPrivate: 'Clear the cookies and data this site keeps in your private tabs?',
       confirmReset: 'Every setting for this site goes back to Default, and its hidden elements show again. Reset?',
       requestAs: 'Request As', dark: 'Dark Pages', pointer: 'Pointer Mode', autoplay: 'Autoplay',
       popups: 'Pop-ups', javaScript: 'JavaScript', blocking: 'Block Ads and Trackers',
       cookieBanners: 'Answer Cookie Banners', trackingParameters: 'Remove Tracking Parameters',
+      minimumFontSize: 'Minimum Font Size', textSize: 'Text Size', boldText: 'Bolder Text',
+      hideStickyBars: 'Hide Sticky Bars', pageGroup: 'Page', readingGroup: 'Reading',
+      privacyGroup: 'Privacy & Security',
       defaultIs: 'Default ({0})', 'default': 'Default', on: 'On', off: 'Off', allow: 'Allow', block: 'Block',
       afterClick: 'After a Click', cursor: 'Cursor', scroll: 'Scroll', unchanged: 'Unchanged',
       appleTV: 'Apple TV', iPhone: 'iPhone', iPad: 'iPad', desktop: 'Desktop',
@@ -69,12 +73,16 @@
       field: 'Metin alanı', noPage: 'TV’de sayfa yok.', privatePage: 'Gizli sekme',
       sitePrivate: 'Gizli sekmede buradaki değişiklikler gizli sekmeler kapanana kadar geçerlidir.', zoomOut: 'Uzaklaştır', zoomIn: 'Yakınlaştır',
       fit: 'Genişliğe Sığdır', clearData: 'Site Verilerini Temizle', resetSite: 'Bu Siteyi Sıfırla',
+      setHome: 'Ana Sayfa Yap', 'home-set': 'Bu sayfa artık ana sayfa',
       confirmClear: 'Bu sitenin çerezleri, önbellekleri ve sakladığı veriler silinsin mi? Siteden çıkış yapmış olursunuz.',
       confirmClearPrivate: 'Bu sitenin gizli sekmelerinizde tuttuğu çerezler ve veriler silinsin mi?',
       confirmReset: 'Bu sitenin her ayarı Varsayılan’a döner ve gizlenen öğeleri yeniden görünür. Sıfırlansın mı?',
       requestAs: 'Şöyle İste', dark: 'Koyu Sayfalar', pointer: 'İmleç Modu', autoplay: 'Otomatik Oynatma',
       popups: 'Açılır Pencereler', javaScript: 'JavaScript', blocking: 'Reklamları ve İzleyicileri Engelle',
       cookieBanners: 'Çerez Uyarılarını Yanıtla', trackingParameters: 'İzleme Parametrelerini Kaldır',
+      minimumFontSize: 'En Küçük Yazı Boyutu', textSize: 'Metin Boyutu', boldText: 'Daha Kalın Metin',
+      hideStickyBars: 'Yapışkan Çubukları Gizle', pageGroup: 'Sayfa', readingGroup: 'Okuma',
+      privacyGroup: 'Gizlilik ve Güvenlik',
       defaultIs: 'Varsayılan ({0})', 'default': 'Varsayılan', on: 'Açık', off: 'Kapalı', allow: 'İzin Ver',
       block: 'Engelle', afterClick: 'Tıklamadan Sonra', cursor: 'İmleç', scroll: 'Kaydırma', unchanged: 'Değişmez',
       appleTV: 'Apple TV', iPhone: 'iPhone', iPad: 'iPad', desktop: 'Masaüstü',
@@ -448,8 +456,19 @@
 
   var CHOICES = {
     requestAs: ['appleTV', 'iPhone', 'iPad', 'desktop'], dark: ['on', 'off'], pointer: ['cursor', 'scroll'],
-    autoplay: ['block'], popups: ['block', 'allow'], javaScript: ['off']
+    autoplay: ['block'], popups: ['block', 'allow'], javaScript: ['off'],
+    minimumFontSize: ['0', '14', '16', '18', '20', '24'],
+    textSize: ['50', '75', '90', '100', '110', '125', '150', '175', '200'],
+    boldText: ['on', 'off'], hideStickyBars: ['on', 'off']
   };
+  // The TV sends the rows in This Site's order; a heading goes before each of its sections.
+  var GROUPS = { pointer: 'pageGroup', minimumFontSize: 'readingGroup', cookieBanners: 'privacyGroup' };
+
+  function valueLabel(key, value) {
+    if (key === 'textSize') { return value + '%'; }
+    if (key === 'minimumFontSize') { return value === '0' ? t('off') : value + ' px'; }
+    return t(value);
+  }
 
   function defaultLabel(setting) {
     switch (setting.key) {
@@ -457,7 +476,8 @@
       case 'javaScript': return t('on');
       case 'popups': return t('defaultIs').replace('{0}', t('afterClick'));
       case 'pointer': return t('defaultIs').replace('{0}', t(setting.fallback || 'unchanged'));
-      default: return setting.fallback ? t('defaultIs').replace('{0}', t(setting.fallback)) : t('default');
+      default:
+        return setting.fallback ? t('defaultIs').replace('{0}', valueLabel(setting.key, setting.fallback)) : t('default');
     }
   }
 
@@ -478,7 +498,7 @@
     }
     var select = document.createElement('select');
     var options = [[null, defaultLabel(setting)]].concat(CHOICES[setting.key].map(function (value) {
-      return [value, t(value)];
+      return [value, valueLabel(setting.key, value)];
     }));
     options.forEach(function (option) {
       var node = document.createElement('option');
@@ -503,6 +523,7 @@
     $('zoomReset').textContent = Math.round(site.zoom * 100) + '%';
     var actions = site.actions || {};
     $('fit').disabled = !actions.fit;
+    $('setHome').disabled = !actions.home;
     $('clearData').disabled = !actions.clear;
     $('resetSite').disabled = !actions.reset;
     $('sitePrivate').hidden = !site.isPrivate;
@@ -513,7 +534,15 @@
     siteKey = key;
     var box = $('siteSettings');
     box.textContent = '';
-    (site.settings || []).forEach(function (setting) { box.appendChild(settingRow(setting)); });
+    (site.settings || []).forEach(function (setting) {
+      if (GROUPS[setting.key]) {
+        var heading = document.createElement('h3');
+        heading.className = 'group';
+        heading.textContent = t(GROUPS[setting.key]);
+        box.appendChild(heading);
+      }
+      box.appendChild(settingRow(setting));
+    });
     box.hidden = !box.children.length;
   }
 
@@ -628,6 +657,7 @@
   $('zoomIn').onclick = function () { send({ t: 'zoom', op: 'in' }); };
   $('zoomReset').onclick = function () { send({ t: 'zoom', op: 'reset' }); };
   $('fit').onclick = function () { send({ t: 'site', op: 'fit' }); };
+  $('setHome').onclick = function () { send({ t: 'site', op: 'home' }); };
   $('clearData').onclick = function () {
     var site = state && state.site;
     if (site && confirm(site.isPrivate ? t('confirmClearPrivate') : t('confirmClear'))) { send({ t: 'site', op: 'clear' }); }

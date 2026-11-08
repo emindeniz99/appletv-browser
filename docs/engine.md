@@ -493,8 +493,27 @@ Launch through Page Margins to Default Page Zoom, Right set 110%.
 ### This Site
 
 This Site in the menu's header holds everything that can differ for one
-site, as Safari's Website Settings does (owner, 2026-11-07), in three
-sections. A site is the host without `www.` and covers its subdomains, as
+site, as Safari's Website Settings does (owner, 2026-11-07). The owner
+found the long list hard to scroll (2026-11-08), so it opens on a row of
+seven buttons in the menu's glass style, with focus on the first: Block
+Ads (the site's blocking switch), Dark (the menu's Dark logic: back to
+Default when the result is what the site would get anyway), Request As
+(shows the agent the site gets; Select opens its list, Default
+included), Zoom Out, the zoom (Select goes back to Default) and Zoom In
+(`ZoomSteps`: 50, 75, 90, 100, 110, 125, 150, 175, 200, 250 and 300%, the
+old Page Zoom list; a zoom between two steps goes to the nearest one that
+way), and Fit to Width. A switch that is on is lit in the accent colour.
+Below it: Page (Go to, Hide an Element, Pointer Mode, Pop-ups, Autoplay),
+Reading (the four reading rows), Privacy & Security (one row; selecting
+it unfolds Answer Cookie Banners, Remove Tracking Parameters, JavaScript,
+Strict Security and Referrer under it, and it says how many differ from
+Default) and Data (Show Hidden Elements Again, Clear Site Data, Reset This
+Site). That is 14 rows instead of 22, and the choices used most need no
+scrolling. The five rows first had a page of their own, but Menu there
+closed the whole panel instead of going back (tvOS 27.2, the focus UI
+test), so they unfold in place; Menu in a choice row's list goes back as
+it should. Rows whose name does not say enough show an "about this
+setting" line while focused, as in Settings. A site is the host without `www.` and covers its subdomains, as
 the per-site switches always have; a subdomain's own choice wins over its
 site's, field by field. Default follows Settings, or a parent site's own
 choice, and the row names what that is ("Default (Off)"). Choice rows step
@@ -503,9 +522,11 @@ Every control has an identifier (`site.zoom`, `site.requestAs`, …). A
 choice is written at once; the page reloads when the panel closes if one
 needs it, and every open tab takes a new agent or Dark Pages then.
 
-- **Page.** Go to and Fit to Width as before. Page Zoom: Default or a zoom
-  from 50% to 300%, written to the per-site zoom list (exact host, as Zoom
-  In and Out write it) and applied to the page at once. Request As:
+What each does:
+
+- **Page and the quick row.** Go to and Fit to Width as before. The zoom
+  buttons write the per-site zoom list (exact host, as the menu's Zoom In
+  and Out write it) and zoom the page at once. Request As:
   Default, Apple TV, iPhone, iPad or Desktop. A site's choice beats
   Settings and the built-in exceptions (`SitePreferences.userAgent`), so
   YouTube can be asked for its desktop page. Dark Pages: Default, On or
@@ -518,8 +539,9 @@ needs it, and every open tab takes a new agent or Dark Pages then.
   Size, Bolder Text and Hide Sticky Bars: Default or a choice of the
   site's own (see [Reading](#reading)); they change the page on screen
   when the panel closes, without a reload.
-- **Content.** Hide an Element and Show Hidden Elements Again (dimmed with
-  none), Block Ads and Trackers (the same list as the header's switch),
+- **Content (Page, and Privacy & Security).** Hide an Element
+  and Show Hidden Elements Again (in Data, dimmed with none), Block Ads
+  and Trackers (the quick row; the same list as the header's switch),
   Answer Cookie Banners, Remove Tracking Parameters, then:
   - Autoplay: Allow or Block. There is no Settings value: the browser has
     always let media start by itself (`mediaTypesRequiringUserActionForPlayback`
@@ -615,7 +637,8 @@ What the panel reads, dims and writes lives in `SiteSettingsModel`
 through the same writes, and the page reloads at once for a change that
 needs it, as the panel does when it closes. The Page tab lists its rows
 itself (`PhonePage`, `RemoteCommand.SiteSetting` and the panel's
-`app.js`), so Strict Security and Referrer are not on the phone yet.
+`app.js`), in This Site's order with its section headings, the reading
+rows included; Strict Security and Referrer are not on the phone yet.
 
 On the Apple TV (tvOS 27.2, 2026-11-07, with the choices passed as a
 launch argument so nothing was written): JavaScript and Clear Site Data
@@ -704,7 +727,17 @@ Private tabs use one shared `nonPersistentDataStore`
 Clear Cookies & Website Data removes every data type from the persistent store
 through `WKWebsiteDataStore`, empties the site icon cache and resets the app's
 own sessions. It leaves the private store alone. The app keeps no copy of
-cookies in `UserDefaults`. [`privacy.md`](privacy.md) lists every request the
+cookies in `UserDefaults`.
+
+Clear Cache (Settings > Privacy, after Nebula's) asks first, then removes
+only WebKit's caches from the persistent store (`WebsiteCaches`: the disk
+and memory caches, the offline application cache and the Cache API's
+storage) and the app's own `URLCache`, and reloads the page on screen in a
+normal tab. Cookies, local storage, IndexedDB, session storage, service
+workers and the Keychain copy of the cookies stay, so sites stay signed
+in. Nebula's version removes every type except cookies, which signs out of
+sites that keep their session in local storage.
+[`privacy.md`](privacy.md) lists every request the
 app makes outside WebKit and what a private tab changes.
 
 ## Content blocking
@@ -2062,9 +2095,12 @@ Website Settings lists them):
 
 - **Minimum Font Size**: Off, 14, 16, 18, 20 or 24 CSS pixels. Text drawn
   smaller grows to it, in every frame.
-- **Text Size**: 100% to 200%. Every text grows by that much and the
-  layout keeps its widths: lines wrap sooner, boxes of fixed height can cut
-  text off. Unlike Page Zoom, the page never gets wider than the screen.
+- **Text Size**: 50% to 200% (50, 75, 90, 100, 110, 125, 150, 175, 200).
+  Every text grows or shrinks by that much and the layout keeps its
+  widths: lines wrap sooner, boxes of fixed height can cut text off.
+  Unlike Page Zoom, the page never gets wider than the screen. Below 100%
+  is for sites made for a TV whose type is too big (after Nebula's 50 to
+  200); Minimum Font Size still holds there.
 - **Bolder Text** (off): text lighter than regular weight (300, 200) is
   drawn at 400, and text whose contrast with the colour behind it is under
   4.5 to 1 (WCAG AA) is moved towards black, or towards white on a dark

@@ -21,10 +21,14 @@ final class CursorView: UIView {
             systemName: "arrow.up.and.down.and.arrow.left.and.right",
             withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .bold)))
 
+    /// The grab icon on the accent-filled disc: black on a light accent (`AccentTheme.labelIsDark`).
+    var grabIconColor: UIColor = .white
+
     /// The theme's accent, used for the hover ring and tint.
     var accentColor: UIColor = .systemBlue {
         didSet {
             ring.layer.borderColor = accentColor.cgColor
+            grabIcon.tintColor = grabIconColor
             applyState()
         }
     }

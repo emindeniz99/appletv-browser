@@ -126,7 +126,7 @@ Updates shows the sheet for the new one.
 
 | What | Where | Cleared by |
 | --- | --- | --- |
-| Cookies, cache, local storage, IndexedDB of normal tabs | The app's persistent store: cookies in `Library/Cookies`, site storage in `Caches/WebKit/WebsiteData`, the HTTP cache in `Caches/WebKit` ([`storage.md`](storage.md)) | Clear Cookies & Website Data; tvOS may empty Caches |
+| Cookies, cache, local storage, IndexedDB of normal tabs | The app's persistent store: cookies in `Library/Cookies`, site storage in `Caches/WebKit/WebsiteData`, the HTTP cache in `Caches/WebKit` ([`storage.md`](storage.md)) | Clear Cookies & Website Data; the caches alone by Clear Cache, which keeps cookies and site storage; tvOS may empty Caches |
 | Sites with ad blocking turned off (the blocked count in the menu's header) | `UserDefaults`, at most 200 sites | Clear History and Reset Everything |
 | This Site's choices made in a private tab (zoom, Request As, Dark Pages, the reading choices, Pointer Mode, Autoplay, Pop-ups, JavaScript, Strict Security, Referrer, the three switches, hidden elements), and the menu's Dark and Pause Blocking there | memory only (`PrivateSession`) | closing the last private tab, Reset This Site in a private tab, quitting the app. Never written to disk or the log |
 | Sites with Answer Cookie Banners or Remove Tracking Parameters turned off (This Site in the menu's header) | `UserDefaults`, at most 100 sites each | Clear History and Reset Everything |
@@ -278,6 +278,10 @@ turns purple), the menu header, its start page and its card.
   window, so the system's snapshot of the app shows no private page. It
   goes when the app is active again.
 - Top Shelf links never open in a private tab.
+- Set Current Page as Home Page (Settings > Search, and Set as Home Page on
+  the phone's Page tab) is dimmed over a private tab's page: the address
+  would be saved in the settings (`HomePage` in BrowserCore). The footer
+  says why.
 - Clear Cookies & Website Data leaves the private store alone: it lives in
   memory and ends with the last private tab.
 
