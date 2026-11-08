@@ -43,7 +43,7 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run inspect -- …` | the Web Inspector client |
 | `mise run rule-compare`, `mise run test:scripts` | the conversion against uBO's and AdGuard's reading, and the reference reader's tests ([Comparing the conversion](#comparing-the-conversion-with-ubos-and-adguards-reading)) |
 | `mise run smoke -- --sim <udid>` | the site smoke corpus in your own simulator ([Site smoke corpus](#site-smoke-corpus)) |
-| `mise run gate -- <branch> [--install] [--e2e]` | merges a branch into main only after lint, a Release device build and the package tests pass, with `--e2e` also the phone remote's quick tier in a simulator ([Merging a branch](#merging-a-branch)) |
+| `mise run gate -- <branch> [--install] [--e2e]` | merges a branch into main only after lint, a Release device build and every package test pass, with `--e2e` also the phone remote's quick tier in a simulator ([Merging a branch](#merging-a-branch)) |
 
 Tasks run from the repository root, so relative paths in their arguments
 start there.
@@ -182,9 +182,12 @@ scratch folder, which the merge gate reuses.
 reaches main. In a scratch worktree (`$WB_WORK_ROOT/merge-worktree`) it
 makes a real merge commit of the branch onto `origin/main`, copies in what
 git ignores but a build needs (`Config/Local.xcconfig`, `mise.local.toml`,
-the bundled block lists), and runs `mise run lint`, a Release build for the
-Apple TV and the package tests. It pushes and fast-forwards this checkout
-only if all three pass; `--install` then puts the merged build on the TV.
+the bundled block lists), and runs `mise run lint`, then a Release build for
+the Apple TV and every package test at the same time, each under its own
+lock (`xcode-build`, `native-tests`). When one of the two fails, the gate
+stops the other (devlock ends what it started) and says which failed. It
+pushes and fast-forwards this checkout only if all three pass; `--install`
+then puts the merged build on the TV.
 Your checkout and its uncommitted work are never touched.
 
 With `--e2e` it also builds Release for the simulator (into
@@ -199,10 +202,18 @@ and the full suites remain the check before merging one that does.
 
 On conflicts it stops and names the files. Resolve them in the worktree,
 commit, and run it again with `--continue`, which starts at the lint. The
-logs are in `$WB_WORK_ROOT/merge-logs`. A code merge took 2 minutes 20 s
-on 2026-11-08 (lint 9 s, the Release build 71 s without the compile cache,
-the package tests 57 s), plus any wait for the `xcode-build` and
-`native-tests` locks, so run it in the background.
+logs are in `$WB_WORK_ROOT/merge-logs`, and the gate prints each step's
+time (lock waits included). Run it in the background.
+
+Measured on 2026-11-08 in a throwaway clone with a local origin, on
+branches that each changed one line of BrowserCore (so both the Release
+build and the package tests had to compile), with warm DerivedData and
+compile cache, load average 15 to 25. One step after the other the gate
+took 94 and 95 s; side by side it took 61 and 70 s (lint 5 to 10 s, the
+build done after 37 to 39 s, the tests after 52 to 57 s). Swap use did not
+grow during the runs. A branch whose app target did not compile failed
+after 37 s, with the tests stopped and their lock released at once. Before
+the compile cache, a code merge took 2 minutes 20 s.
 
 The gate merges String Catalogs (`*.xcstrings`) with
 `scripts/git/merge-xcstrings.py` ([String Catalog
