@@ -127,6 +127,8 @@ public final class RemoteServer: @unchecked Sendable {
     private var port: UInt16 = 0
     private var clients: [Int: Client] = [:]
     private var nextID = 1
+    /// Each session's lock while the active profile has a PIN (`SessionLocks`).
+    private var locks = SessionLocks()
     private var requests = RateLimiter(capacity: 30, refill: 3)
     private var failures = RateLimiter(capacity: 5, refill: 5.0 / 60)
     /// Failed pairings across the whole TV. Only a typed short code obeys it: while it is used up,
@@ -411,11 +413,51 @@ public final class RemoteServer: @unchecked Sendable {
     /// Sends `message` (a JSON object) to every phone. A session that has not enrolled gets nothing.
     public func broadcast(_ message: [String: any Sendable]) {
         queue.async { [self] in
-            for client in clients.values where client.channel != nil && Self.isPhone(client) {
+            // A locked session gets only what `broadcast(_:locked:lockedFor:)` gives it.
+            for client in clients.values where client.channel != nil && Self.isPhone(client) && !isLocked(client) {
                 send(message, to: client)
             }
-            for client in secureClients.values where Self.isPhone(client) { send(message, to: client) }
+            for client in secureClients.values where Self.isPhone(client) && !isLocked(client) {
+                send(message, to: client)
+            }
         }
+    }
+
+    /// Sends `full` to every phone whose session may see the active profile, and to a locked one
+    /// (`SessionLocks`) `lockedFor[its id]`, else `locked`: the locked state, never the profile's.
+    public func broadcast(
+        _ full: [String: any Sendable], locked: [String: any Sendable],
+        lockedFor: [Int: [String: any Sendable]] = [:]
+    ) {
+        queue.async { [self] in
+            var links: [PhoneLink] = clients.values.filter { $0.channel != nil && Self.isPhone($0) }
+            links += secureClients.values.filter { Self.isPhone($0) } as [PhoneLink]
+            for link in links {
+                let message = isLocked(link) ? lockedFor[link.id] ?? locked : full
+                if let client = link as? Client { send(message, to: client) }
+                if let client = link as? SecureClient { send(message, to: client) }
+            }
+        }
+    }
+
+    /// The active profile changed, or its PIN did (`SessionLocks.set`).
+    public func setSessionLocks(required: Bool, relock: Bool) {
+        queue.async { [self] in locks.set(required: required, relock: relock) }
+    }
+
+    /// Testing only (`-WBPhoneRemoteSessionUnlocked YES`): this phone's sessions skip the lock.
+    public func exemptFromSessionLocks(phone: String?) {
+        queue.async { [self] in locks.exemptPhone = phone }
+    }
+
+    private func isLocked(_ link: PhoneLink) -> Bool {
+        guard case .phone(let id) = link.holder else { return true }
+        return locks.isLocked(link.id, phone: id)
+    }
+
+    /// The right PIN on session `clientID`'s phone: that session sees and controls the profile.
+    public func unlockSession(_ clientID: Int) {
+        queue.async { [self] in locks.unlock(clientID) }
     }
 
     /// Sends `message` to one phone.
@@ -522,6 +564,7 @@ public final class RemoteServer: @unchecked Sendable {
     /// A phone's session ended: it was last seen now. A phone that left while waiting for the TV
     /// takes its request with it.
     private func closed(_ link: PhoneLink) {
+        locks.forget(link.id)
         if case .pending(let request) = link.holder, pending.removeValue(forKey: request) != nil {
             onEvent(.approvalEnded(id: request))
         }
@@ -749,6 +792,16 @@ public final class RemoteServer: @unchecked Sendable {
                 let isAgent = kind.map(AgentRequest.kinds.contains) ?? false
                 return onEvent(
                     .refused(isAgent && !agentAccess ? "agent command without agent access" : "unknown command"))
+            }
+            // A session to a profile with a PIN waits for it: only its own PIN keys get through.
+            if locks.isLocked(link.id, phone: id) {
+                guard let allowed = SessionLocks.gate(command) else {
+                    // Pointer strokes come by the dozen; one notice per stroke would flood the phone.
+                    if command.isCoalescable || command == .click || command == .doubleClick { return }
+                    return reply(["t": "notice", "code": "locked", "warn": true], to: link)
+                }
+                if allowed != .keepAlive { enqueue(allowed, from: link.id) }
+                return
             }
             if command != .keepAlive { enqueue(command, from: link.id) }
         }

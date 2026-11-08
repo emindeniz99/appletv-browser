@@ -621,6 +621,8 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBScriptMediaPause YES` | pauses media with a script instead of WebKit's suspension |
 | `-WBScaleZoom YES` | page zoom with CSS `zoom` on the root instead of WebKit's view scale (the fallback; [`engine.md`](engine.md#page-zoom)) |
 | `-WBProfile <id>` | opens that profile at launch, without the picker or its PIN; a missing 8-hex-digit id is made as "Test <id>"; `default` and `guest` open those |
+| `-WBProfilePIN <4 digits>` | with `-WBProfile <id>`: that profile gets this PIN at launch (e2e-secure's per-session lock); `none` removes it (e2e.mts, so an interrupted run starts clean) |
+| `-WBPhoneRemoteSessionUnlocked YES` | with `-WBPhoneRemoteSecret`: the test phone's sessions skip the per-session PIN lock ([`remote.md`](remote.md#profiles)); other phones keep it |
 | `-WBProfileLockSeconds <n>` | a profile with a PIN locks after the app was away `n` seconds, whatever Lock After says (UI tests) |
 | `-WBDefaultsLimitProbe YES` | measures whether tvOS counts the UserDefaults limit per suite: writes 2 x 300 KB, then 1 x 600 KB, to two throwaway suites only, holds off the fallback-tab cut meanwhile, deletes both suites, and logs a `storage` line starting `DEFAULTS PROBE` with the verdict ([`design/profiles.md`](design/profiles.md#as-built-2026-11-08)) |
 | `-WBBlocklistExpiry <seconds>` | overrides how old block lists may get before a refresh |
@@ -1331,8 +1333,11 @@ profile sends no tabs or page, Back and Home answer `locked`, and its PIN
 from the phone brings its page back. Last it deletes the test profile
 (Edit Profile through the picker's long press, as `axe` presses it; the
 alert's Delete through the remote's keys, since `accessibilityActivate`
-does not run a UIKit alert action). 84 checks; on 2026-11-08 they passed
-in the simulator on `feat/profiles` merged with main's Open on TV (82
+does not run a UIKit alert action). The per-session PIN lock adds seven
+checks: a new PIN locks the phone's own session, a wrong and the right PIN
+on its pad, another session staying locked, and the locked session after
+Lock After. 91 checks; on 2026-11-08 they passed in the simulator on
+`fix/phone-pin-per-session` (84 on `feat/profiles` merged with main's Open on TV, 82
 with the phone's profiles alone, 65 before them, with the
 React panel's build), and before it with the transfer
 secret (61 with the one-time code, 60 with per-phone credentials, 55
@@ -1435,8 +1440,13 @@ Network went to Shared and back to Home (agent access presses the two
 rows on the Phone Remote screen); the main screen has no Add to Home
 Screen chip, and the entry in This phone opens the sheet with the
 transfer address. The phone's profiles add five checks (switching, and a
-PIN typed from the phone). 43 checks; on 2026-11-08 they passed in the
-simulator on `feat/profiles` merged with main (one run under a
+PIN typed from the phone). Check 7 relaunches the app in a test profile
+with a PIN (`-WBProfilePIN 1234`): the session starts locked, the panel
+opens on its lock screen, the PIN typed there unlocks it and its new tab
+opens on the TV. 49 checks; on 2026-11-08 they passed in the simulator on
+`fix/phone-pin-per-session`, run under `devlock run remote-e2e`: another
+simulator's run probing the same loopback ports had locked the address out
+once (43 before check 7, on `feat/profiles` merged with main; one run under a
 concurrent Release build failed the wrong-hash check once, "no token in
 time", and passed when run again).
 
