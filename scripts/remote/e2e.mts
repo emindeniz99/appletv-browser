@@ -316,6 +316,23 @@ const added = phone.state!.tabs.find((tab) => tab.active);
 phone.send({ t: 'tab', op: 'close', id: added!.id });
 state = await phone.until((s) => s.tabs.length === before && !s.tabs.some((tab) => tab.id === added!.id));
 check('a tab closes by its id', !!state, `${phone.state?.tabs.length} tabs`);
+
+// Open on TV (docs/design/open-on-tv.md): a shared link opens in a new tab and the phone hears
+// `opened`; one that is not an address is refused before the app sees it. Settings' Ask Before
+// Opening Shared Links is off in a test launch, so nothing asks.
+const invalid = phone.next((m) => m.t === 'notice' && m.code === 'share-invalid');
+phone.send({ t: 'open', share: true, text: 'javascript:alert(1)' });
+check('a shared link that is not an address is refused with share-invalid', !!(await invalid));
+const opened = phone.next((m) => m.t === 'notice' && m.code === 'opened' && m.warn === false);
+phone.send({ t: 'open', share: true, text: pageURL + '?shared', newTab: true });
+state = await phone.until((s) => s.tabs.length === before + 1 && !!s.page?.url.endsWith('?shared'));
+check('a shared link opens in a new tab and the phone hears opened', !!state && !!(await opened),
+  `${phone.state?.tabs.length} tabs`);
+const shared = phone.state!.tabs.find((tab) => tab.active);
+if (state && shared) {
+  phone.send({ t: 'tab', op: 'close', id: shared.id });
+  await phone.until((s) => s.tabs.length === before);
+}
 if (testTab) {
   phone.send({ t: 'tab', op: 'select', id: testTab.id });
   await phone.until((s) => s.tabs.some((tab) => tab.id === testTab.id && tab.active));
