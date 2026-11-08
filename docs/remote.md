@@ -70,7 +70,13 @@ QUIC, with the TV's own certificate.
    key kept v1's name, so a v1 pairing is read and tried) and removes
    the fragment from the address bar, so a shared or bookmarked address
    does not carry it. Opened without a fragment, it uses the pairing it
-   used last.
+   used last. Safari's history still keeps the address as it arrived,
+   fragment included (iOS 27.2 simulator, 2026-11-08,
+   [`design/open-on-tv.md`](design/open-on-tv.md)); the code there is
+   used up or replaced within minutes. Safari may delete this storage after
+   seven days of Safari use without a tap on the page, which was never
+   seen here ([`BUGS.md`](BUGS.md), Possible: Safari may drop a phone's
+   pairing).
 4. From a secret both sides derive, with SHA-512 (`nacl.hash` in the
    TV's copy of the loader, `crypto.subtle` in the public one, CryptoKit
    on the TV):
