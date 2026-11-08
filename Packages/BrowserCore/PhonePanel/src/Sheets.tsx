@@ -140,7 +140,7 @@ export function PhoneSheet({ isOpen, onClose, speed, setSpeed, onRename, onHome 
           <input type="range" min={1} max={5} step={0.5} value={speed} onChange={(event) => setSpeed(Number(event.target.value))} />
         </label>
         <Button className="btn" onPress={onRename}>{t('renamePhone')}</Button>
-        {transport.home && !transport.phone.standalone && <Button className="btn" onPress={onHome}><Share aria-hidden />{t('homeButton')}</Button>}
+        {transport.home && !transport.phone.standalone && <Button className="btn" id="phoneHome" onPress={onHome}><Share aria-hidden />{t('homeButton')}</Button>}
         <span className="tiny muted">{t('unpairHint')}</span>
       </div>
     </Sheet>

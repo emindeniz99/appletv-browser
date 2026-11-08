@@ -103,4 +103,6 @@ export interface State {
   media?: Media | null;
   site?: Site | null;
   screen?: Screen | null;
+  /** This Network on the TV: `home` or `shared`. */
+  network?: string;
 }
