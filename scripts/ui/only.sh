@@ -1,0 +1,52 @@
+#!/bin/bash
+# Only the named UI test classes or tests, in your simulator (docs/testing.md#iterating-on-a-change):
+#   mise run ui:only -- --sim <udid> [--build] [--release] <Class>[/<test>] ...
+# The first run in a checkout, and every run with --build, builds the app and the UI tests for that
+# one simulator (Debug unless --release) through scripts/xcodebuild.sh under the xcode-build lock,
+# into $WB_WORK_ROOT/DerivedData/<checkout folder>. Other runs only run the tests
+# (test-without-building, under the native-tests lock): pass --build after changing the app or
+# the tests. The tests need the test server on port 8200; when nothing answers there, the script
+# starts one for this run and stops it afterwards. TEST_RUNNER_* variables reach the tests as usual.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/../.." && pwd)
+work=${WB_WORK_ROOT:-$root/build}
+derived="$work/DerivedData/$(basename "$root")"
+usage="usage: mise run ui:only -- --sim <udid> [--build] [--release] <Class>[/<test>] ..."
+
+sim=""
+build=0
+config=Debug
+only=()
+while [ $# -gt 0 ]; do
+    case "$1" in
+    --sim) sim=$2; shift ;;
+    --build) build=1 ;;
+    --release) config=Release ;;
+    -*) echo "unknown option: $1" >&2; echo "$usage" >&2; exit 2 ;;
+    *) only+=("-only-testing:BrowserUITests/$1") ;;
+    esac
+    shift
+done
+if [ -z "$sim" ] || [ ${#only[@]} = 0 ]; then echo "$usage" >&2; exit 2; fi
+destination="platform=tvOS Simulator,id=$sim"
+xcode=(-project "$root/Browser.xcodeproj" -scheme Browser -configuration "$config" -destination "$destination"
+    -derivedDataPath "$derived")
+
+if [ "$build" = 1 ] || [ ! -d "$derived/Build/Products/$config-appletvsimulator/BrowserUITests-Runner.app" ]; then
+    devlock run xcode-build "ui:only build-for-testing ($(basename "$root"))" 1800 -- env WB_WORK_ROOT="$work" \
+        "$root/scripts/xcodebuild.sh" "${xcode[@]}" build-for-testing -quiet
+fi
+
+if ! curl -s -o /dev/null --max-time 2 http://127.0.0.1:8200/; then
+    /usr/bin/python3 -I "$root/scripts/test-server.py" --port 8200 >"$work/ui-only-test-server.log" 2>&1 &
+    server=$!
+    trap 'kill "$server" 2>/dev/null || true' EXIT
+    # The first start renders the test video, which takes a while.
+    for _ in $(seq 120); do
+        if curl -s -o /dev/null --max-time 2 http://127.0.0.1:8200/; then break; fi
+        sleep 1
+    done
+fi
+
+devlock run native-tests "ui:only ${only[*]#-only-testing:} ($(basename "$root"))" 1800 -- \
+    timeout 1800 xcodebuild "${xcode[@]}" test-without-building "${only[@]}"

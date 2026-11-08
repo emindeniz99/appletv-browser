@@ -29,7 +29,12 @@ The common commands are mise tasks (`mise tasks` lists them):
 
 | Task | What it runs |
 | --- | --- |
-| `mise run test` | the BrowserCore package tests, under `devlock run native-tests … -- timeout 1200 swift test`; arguments after `--` go to `swift test` (`--scratch-path <dir>`) |
+| `mise run test` | every BrowserCore package test, under `devlock run native-tests … -- timeout 1200 swift test`, built into `$WB_WORK_ROOT/swiftpm/<checkout folder>`; arguments after `--` go to `swift test` (a later `--scratch-path <dir>` wins) |
+| `mise run test:only -- <filter>` | only the package tests whose suite or test name matches (`swift test --filter`), same lock and build folder ([Iterating on a change](#iterating-on-a-change)) |
+| `mise run build:sim -- <sim-udid>` | the build to iterate with: Debug, for that one simulator, through the compile cache |
+| `mise run ui:only -- --sim <udid> <Class>[/<test>]` | only those UI tests, building the app and the tests only the first time or with `--build` |
+| `mise run sim -- claim tv\|ios "<reason>"`, `release <udid>`, `status` | the simulator pool ([The simulator pool](#the-simulator-pool)) |
+| `mise run full-check` | the milestone check: lint, every package test, the UI test classes, `e2e` and `e2e-secure` ([The milestone check](#the-milestone-check)) |
 | `mise run lint` | `swift-format lint --strict`, the concurrency lint, `bun check` (the scripts, the phone remote's loader and its React panel) `lint:loader` (the built loader and panel match their source) and `lint:docs` (bugs and roadmap items, [`BUGS.md`](BUGS.md)); exits non-zero on any finding |
 | `mise run loader` | builds the phone remote's loader from `Packages/BrowserCore/Loader/src` and its panel from `Packages/BrowserCore/PhonePanel` ([`remote.md`](remote.md#the-loader), [The panel](remote.md#the-panel)) |
 | `mise run test-server` | the test server, on `/usr/bin/python3` |
@@ -176,6 +181,57 @@ environment, and `-Xswiftc -cache-compile-job` stops with "stat cache file
 not found". `swift test --scratch-path` keeps an incremental build per
 scratch folder, which the merge gate reuses.
 
+### Iterating on a change
+
+While a change is in progress, run what it touches and nothing more. Every
+package test runs in the merge gate; the UI test classes and the full phone
+remote suites run in [the milestone check](#the-milestone-check). Take a
+simulator from [the pool](#the-simulator-pool) first.
+
+```bash
+export DEVLOCK_TOKEN=<your-task>
+udid=$(mise run sim -- claim tv "<task>: <what for>")
+app=$(mise run build:sim -- "$udid")                  # Debug, this simulator only
+xcrun simctl install "$udid" "$app"
+mise run test:only -- RemoteKeysTests                 # a suite, a test, or a regex: 'A|B'
+mise run ui:only -- --sim "$udid" FocusTransitions/testMenuHome
+mise run e2e:quick -- --sim "$udid"                   # only for the remote, its panel, the loader, profiles
+mise run lint
+mise run sim -- release "$udid"
+```
+
+- **The build.** `build:sim` builds Debug for one simulator: one architecture
+  (arm64) and no whole-module optimisation, through the compile cache, into
+  `$WB_WORK_ROOT/DerivedData/<checkout folder>`. Run through mise it takes
+  `WB_WORK_ROOT` from `mise.local.toml`, so the cache is the shared one; a
+  bare `scripts/xcodebuild.sh` from a shell without that variable fills
+  `build/xcode-cas` in the checkout instead. Release, `generic/platform=tvOS`
+  or the TV's id are for a build that goes onto the TV.
+- **Package tests.** `test:only` passes its argument to `swift test
+  --filter` under the `native-tests` lock, with the same build folder as
+  `mise run test`, so the two never compile the package twice.
+- **UI tests.** `ui:only` builds the app and the UI tests (Debug, the same
+  DerivedData as `build:sim`, so after it only the tests compile) the first
+  time, then runs `xcodebuild test-without-building -only-testing:…` under
+  the `native-tests` lock. Pass `--build` after changing the app or the
+  tests; it does not notice by itself. When nothing answers on port 8200 it
+  starts the test server for the run. `--release` builds and tests Release,
+  as the milestone check does.
+- **Before handing back:** `mise run lint`, the change's own tests and a
+  Debug simulator build pass, and the hand-back names the tests that ran.
+
+Measured on 2026-11-08 (load average 15 to 25): after a one-line change
+in a test file, `test:only -- RemoteKeysTests` (9 tests) took 4 to 6 s
+where `mise run test` (1,102 tests) took 34 s; in a new build folder, where
+the whole package compiles, `test:only` took 44 s. The Debug build for one
+simulator took 32 s in a new worktree with empty DerivedData, the cache
+filled by other worktrees. `ui:only -- --sim <udid>
+FocusTransitions/testMenuHome` took 39 s the first time (the UI tests built,
+the app already built) and 19 s the second (the test itself 11.5 s); the
+command this page gave before, `xcodebuild test` for the same test, took
+116 s with new DerivedData and 32 s the second time, with no test server
+running, so the test failed after 5 s.
+
 ### Merging a branch
 
 `scripts/merge-gate.sh` (`mise run gate -- <branch>`) is how a branch
@@ -228,6 +284,26 @@ those files. Any other file, including the old side of a file moved into
 `docs/`, takes the full path. The gate prints which path it took and, for
 the full one, the first file that made it full. The fast path took 11 s
 on 2026-11-08.
+
+### The milestone check
+
+`mise run full-check` (`scripts/full-check.sh`) runs everything the
+repository can test without the Apple TV: `mise run lint`, every package
+test, a Release build of the app and the UI tests for a pool simulator, the
+UI test classes `FocusTransitions`, `PlayerAndSignIn` and `ProfileTests`,
+then the phone remote's full `e2e` and `e2e-secure` on that build. Each step
+runs under its own lock, every step runs even after one failed, and it ends
+with one line per step and its time; the exit status is non-zero when any
+failed. Logs: `$WB_WORK_ROOT/full-check/<checkout folder>/`.
+
+```bash
+DEVLOCK_TOKEN=<your-task> mise run full-check
+```
+
+It is for the end of a batch of work and before the repository goes
+public, not for every branch: the merge gate already runs every package
+test. The monkey test and `RemotePresses` (presses on the Apple TV) are not
+part of it.
 
 ### String Catalog merges
 
