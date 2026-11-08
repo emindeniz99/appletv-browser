@@ -1359,10 +1359,17 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     /// The video script's full-screen request, honoured only right after the user clicked
-    /// into the page, so a script cannot take over the screen by itself.
+    /// into the page, so a script cannot take over the screen by itself. With Site's Player the
+    /// page's element request is left to the page (it is full screen already, with its own
+    /// controls); a video's own request opens the native player either way (`FullScreenPlayer`).
     func webView(_ webView: BrowserWebView, didReceiveVideoMessage body: Any, from frame: WebKitFrameInfo) {
+        guard let json = body as? String else { return }
+        let player = settings.fullScreenPlayer(for: webView.url ?? url, isPrivate: isPrivate)
+        guard player.opensNativePlayer(for: .of(message: json)) else {
+            Diagnostics.log(.video, "Page full screen left to the site's player")
+            return
+        }
         guard NativePlayback.acceptsPageRequest(at: Date(), lastClick: lastPageClick),
-            let json = body as? String,
             let video = try? JSONDecoder().decode(PageVideo.self, from: Data(json.utf8))
         else { return }
         lastPageClick = nil

@@ -40,4 +40,12 @@ public enum SiteSwitches {
     public static func toggled(javaScript: Bool?) -> Bool? {
         javaScript == false ? nil : false
     }
+
+    /// Site's Player: switches the site to the player it does not get now. `fullScreen` is the
+    /// site's own choice, `fallback` what Default gives (Settings, or a parent site's choice).
+    /// A choice equal to Default is stored as Default, so the site follows Settings again.
+    public static func toggled(fullScreen: FullScreenPlayer?, fallback: FullScreenPlayer) -> FullScreenPlayer? {
+        let next: FullScreenPlayer = (fullScreen ?? fallback) == .site ? .native : .site
+        return next == fallback ? nil : next
+    }
 }

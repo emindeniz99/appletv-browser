@@ -384,6 +384,48 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, on: Self.surface, "the page after the native player closed")
     }
 
+    /// A site's own full-screen request with Native Player, the default: the native player opens
+    /// over the page and takes focus; Menu brings the page back.
+    @MainActor
+    func testPageFullScreenOpensTheNativePlayer() {
+        let app = launch(page: "/fullscreen?anyclick=1")
+        // The page asks for player 1's full screen on a click anywhere but its buttons.
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, notOn: Self.surface, "the native player for the page's request", timeout: 10)
+        Thread.sleep(forTimeInterval: 1)
+        pressMenu(app, until: [Self.surface])
+        openMenu(app)
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after the menu")
+    }
+
+    /// Site's Player (owner, 2026-11-08): the same request leaves the page full screen with the
+    /// site's own controls, and no native player opens, so focus stays on the page. Menu leaves
+    /// full screen. After that the menu must still open with focus in it: the browser's window
+    /// remembered the page's surface while WebKit's full-screen window was key, and focus went
+    /// back there under every screen opened later, so the menu showed with nothing focused and
+    /// Menu sent the app to the background (BUGS.md).
+    @MainActor
+    func testSitesPlayerKeepsThePageFullScreen() {
+        let app = launch(page: "/fullscreen?anyclick=1", arguments: ["-settings.fullScreenPlayer", "site"])
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 3)
+        expectFocus(app, on: Self.surface, "the full-screen page with the site's player, not the native player")
+        openMenu(app)
+        XCTAssertTrue(
+            app.staticTexts["Full screen: p1"].waitForExistence(timeout: 3),
+            "the page did not go full screen with its own player")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the full-screen page after the menu")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after Menu left full screen")
+        openMenu(app)
+        XCTAssertTrue(
+            app.staticTexts["Full screen: none"].waitForExistence(timeout: 3), "Menu did not leave full screen")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after the menu")
+    }
+
     /// Holding Select on a page with nothing to drag walks pointer, Clicks Only, Scroll mode and
     /// back to the pointer; Play/Pause still opens the menu at once. The hold fires at 0.55 s and
     /// its toast fades 1.6 s later, while an accessibility query takes about a second; a longer
@@ -526,7 +568,7 @@ nonisolated final class FocusTransitions: XCTestCase {
                 "THIS SITE",
                 [
                     "menu.toggleSiteBlocking", "menu.toggleDarkPages", "menu.siteRequestAs", "menu.sitePopups",
-                    "menu.siteAutoplay", "menu.siteJavaScript", "menu.siteMore",
+                    "menu.siteAutoplay", "menu.siteJavaScript", "menu.siteFullScreen", "menu.siteMore",
                 ]
             ),
         ]

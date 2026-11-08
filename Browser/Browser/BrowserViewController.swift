@@ -2087,7 +2087,7 @@ final class BrowserViewController: UIViewController {
             if let target = tabManager.tabs.first(where: { $0.id == id }) { tabManager.select(target) }
         case .phoneRemote:
             PhoneRemote.shared.present(from: self)
-        case .siteRequestAs, .sitePopups, .siteAutoplay, .siteJavaScript:
+        case .siteRequestAs, .sitePopups, .siteAutoplay, .siteJavaScript, .siteFullScreen:
             stepSiteSwitch(action, in: tab)
         case .tabHistory:
             // The menu's Tab History, a held Select on its Back or Forward, and the entry point for
@@ -2122,6 +2122,11 @@ final class BrowserViewController: UIViewController {
         case .siteJavaScript:
             guard model.canTurnOffJavaScript else { return }
             reloads = model.set(\.javaScript, to: SiteSwitches.toggled(javaScript: model.preferences.javaScript))
+        case .siteFullScreen:
+            let fallback = model.inherited.fullScreen(settings: settings.fullScreenPlayer)
+            model.set(
+                \.fullScreen, to: SiteSwitches.toggled(fullScreen: model.preferences.fullScreen, fallback: fallback))
+            reloads = false
         default:
             return
         }
@@ -2138,7 +2143,8 @@ final class BrowserViewController: UIViewController {
             requestAs: resolved.userAgent(settings: settings.userAgentMode, for: tab.url),
             requestAsIsOwn: model.preferences.requestAs != nil, popups: resolved.popups,
             allowsAutoplay: resolved.allowsAutoplay, allowsJavaScript: resolved.allowsJavaScript,
-            canTurnOffJavaScript: model.canTurnOffJavaScript)
+            canTurnOffJavaScript: model.canTurnOffJavaScript,
+            fullScreen: resolved.fullScreen(settings: settings.fullScreenPlayer))
     }
 
     /// Dark in the menu: remembered for the page's site (This Site > Dark Pages; in a private tab
@@ -2784,6 +2790,21 @@ extension BrowserViewController: BrowserTabDelegate {
     private func keepWindowOverPageFullscreen() {
         guard let window = view.window ?? topController.view.window, !window.isKeyWindow else { return }
         window.makeKey()
+        takeFocusBack()
+    }
+
+    /// The browser's window took the key status back from another window (WebKit's full-screen
+    /// one). While it was not key, UIKit had it remember its focused item, the page's surface,
+    /// and the window then sends every later focus update there (`_rememberedFocusedItem`, read
+    /// in lldb; nil before the page went full screen): the menu or a panel opened over the page,
+    /// during full screen or after it, showed with nothing focused, and Menu left the app
+    /// (BUGS.md, 2026-11-08). Hiding the surface for one focus update moves focus off it, which
+    /// makes the window forget it; focus then goes to the screen on top.
+    private func takeFocusBack() {
+        surface.isHidden = true
+        Self.requestFocus(into: self)
+        if let window = view.window { UIFocusSystem.focusSystem(for: window)?.updateFocusIfNeeded() }
+        surface.isHidden = false
         Self.requestFocus(into: topController)
     }
 
@@ -2803,7 +2824,7 @@ extension BrowserViewController: BrowserTabDelegate {
             webContainer.isHidden = true
             window.makeKeyAndVisible()
             // WebKit's window took focus for its close button; bring it back to the screen on top.
-            Self.requestFocus(into: topController)
+            takeFocusBack()
             hoverNeedsCheck = true
         } else if state == 0, isOverPageFullscreen {
             isOverPageFullscreen = false
@@ -2811,6 +2832,7 @@ extension BrowserViewController: BrowserTabDelegate {
             view.backgroundColor = .black
             webContainer.isHidden = false
             window.makeKeyAndVisible()
+            takeFocusBack()
             hoverNeedsCheck = true
         }
     }

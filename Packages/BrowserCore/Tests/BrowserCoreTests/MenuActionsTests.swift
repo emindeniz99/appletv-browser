@@ -13,7 +13,7 @@ import Testing
     func table() {
         let adjusts: [BrowserAction] = [
             .zoomIn, .zoomOut, .zoomReset, .toggleDarkPages, .toggleSiteBlocking, .reader, .toggleMobile,
-            .toggleMode, .siteRequestAs, .sitePopups, .siteAutoplay, .siteJavaScript,
+            .toggleMode, .siteRequestAs, .sitePopups, .siteAutoplay, .siteJavaScript, .siteFullScreen,
         ]
         for action in adjusts {
             #expect(action.menuBehavior == .adjusts, "\(action) must keep the menu open on itself")

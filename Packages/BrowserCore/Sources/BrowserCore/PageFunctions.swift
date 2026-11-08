@@ -134,6 +134,68 @@ public enum PageFunctions {
         }
         """
 
+    /// `function(videoProto, elementProto, documentProto, post, find)`: the video script's
+    /// full-screen entry points. `post(video, via)` sends a video to the browser with the API
+    /// that asked (`FullScreenRequest`): 'video' from a video's `webkitEnterFullscreen`,
+    /// 'element' from `requestFullscreen` and its webkit names. `find(element)` is the video a
+    /// request means (`fullscreenVideo`). With element full screen (the real `requestFullscreen`
+    /// exists) the element always goes full screen in WebKit and the request is posted as well;
+    /// the browser decides whether the native player opens over it (`FullScreenPlayer`), so
+    /// Site's Player needs nothing from the page. Without element full screen, the stand-ins
+    /// after Nebula's `BrowserFakeFullscreenScript`: `fullscreenEnabled` true, `fullscreenElement`
+    /// null, a no-op exit, and a request that only posts, resolving when it found a video.
+    public static let fullscreenRequests = """
+        function(vp, ep, dp, post, find) {
+          function enter() { post(this, 'video'); }
+          if (vp) {
+            ['webkitEnterFullscreen', 'webkitEnterFullScreen'].forEach(function(name) {
+              if (name in vp) { vp[name] = enter; }
+            });
+            try {
+              Object.defineProperty(vp, 'webkitSupportsFullscreen', {get: function() { return true; }, configurable: true});
+              Object.defineProperty(vp, 'webkitDisplayingFullscreen', {get: function() { return !!this.__wbNative; }, configurable: true});
+            } catch (err) {}
+          }
+          function requestFull(el) {
+            var v = find(el);
+            if (v) { post(v, 'element'); }
+            return !!v;
+          }
+          var realRequest = ep && ep.requestFullscreen, realWebkitRequest = ep && ep.webkitRequestFullscreen;
+          if (ep && realRequest) {
+            ep.requestFullscreen = function() {
+              var done = realRequest.apply(this, arguments);
+              requestFull(this);
+              return done;
+            };
+            if (realWebkitRequest) {
+              ep.webkitRequestFullscreen = ep.webkitRequestFullScreen = function() {
+                var done = realWebkitRequest.apply(this, arguments);
+                requestFull(this);
+                return done;
+              };
+            }
+          } else if (ep) {
+            ep.requestFullscreen = function() {
+              return requestFull(this) ? Promise.resolve() : Promise.reject(new TypeError('No video to show full screen'));
+            };
+            ep.webkitRequestFullscreen = ep.webkitRequestFullScreen = function() { requestFull(this); };
+          }
+          if (dp && !realRequest) {
+            try {
+              ['fullscreenEnabled', 'webkitFullscreenEnabled'].forEach(function(name) {
+                Object.defineProperty(dp, name, {get: function() { return true; }, configurable: true});
+              });
+              ['fullscreenElement', 'webkitFullscreenElement', 'webkitCurrentFullScreenElement'].forEach(function(name) {
+                Object.defineProperty(dp, name, {get: function() { return null; }, configurable: true});
+              });
+            } catch (err) {}
+            dp.exitFullscreen = function() { return Promise.resolve(); };
+            dp.webkitExitFullscreen = dp.webkitCancelFullScreen = function() {};
+          }
+        }
+        """
+
     /// `function(videos, x, y) -> index`: which of several videos the user means when none is
     /// under the pointer. `videos` are `{l, t, r, b, paused, muted, loop}` (viewport rectangles);
     /// `x`, `y` the pointer, or null without one. Videos under 200 by 112 points and muted

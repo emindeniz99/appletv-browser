@@ -63,6 +63,8 @@ struct SiteSwitchState {
     var allowsAutoplay: Bool
     var allowsJavaScript: Bool
     var canTurnOffJavaScript: Bool
+    /// What the site's own full-screen request opens.
+    var fullScreen: FullScreenPlayer
 }
 
 /// What the open menu shows. A button that keeps the menu open (`MenuBehavior`) changes the page
@@ -417,6 +419,9 @@ struct BrowserMenuView: View {
             MenuButton(
                 "JavaScript", "curlybraces", .siteJavaScript, isOn: site?.allowsJavaScript ?? true,
                 isEnabled: hasSite && site?.canTurnOffJavaScript == true),
+            MenuButton(
+                "Site's Player", "arrow.up.left.and.arrow.down.right", .siteFullScreen,
+                isOn: site?.fullScreen == .site, isEnabled: hasSite),
             MenuButton(
                 "More…", "slider.horizontal.3", .siteSettings, isEnabled: hasSite, identifier: "menu.siteMore"),
         ]

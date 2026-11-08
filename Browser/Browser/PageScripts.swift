@@ -301,67 +301,23 @@ enum PageScripts {
               return '1';
             }
           };
-          function enter() {
-            try { window.webkit.messageHandlers.__wbVideo.postMessage(JSON.stringify(info(this))); } catch (err) {}
+          // Every full-screen entry point posts the video with the API that asked ('video' or
+          // 'element'); the browser decides what opens (`FullScreenPlayer`). An element request
+          // also makes the element full screen in WebKit (`PageFunctions.fullscreenRequests`).
+          function post(v, via) {
+            var message = info(v);
+            message.via = via;
+            try { window.webkit.messageHandlers.__wbVideo.postMessage(JSON.stringify(message)); } catch (err) {}
           }
-          ['webkitEnterFullscreen', 'webkitEnterFullScreen'].forEach(function(name) {
-            if (name in proto) { proto[name] = enter; }
-          });
-          try {
-            Object.defineProperty(proto, 'webkitSupportsFullscreen', {get: function() { return true; }, configurable: true});
-            Object.defineProperty(proto, 'webkitDisplayingFullscreen', {get: function() { return !!this.__wbNative; }, configurable: true});
-          } catch (err) {}
-          // A full-screen request also opens the native player, with the video it means
-          // (`PageFunctions.fullscreenVideo`).
+          // The video a request means (`PageFunctions.fullscreenVideo`).
           var fullscreenVideo = \#(PageFunctions.fullscreenVideo), lastDown = null;
           ['pointerdown', 'mousedown'].forEach(function(type) {
             document.addEventListener(type, function(e) { lastDown = e.target; }, true);
           });
-          function requestFull(el) {
-            var v = fullscreenVideo(el, lastDown && lastDown.isConnected ? lastDown : null, document);
-            if (v) { enter.call(v); }
-            return !!v;
-          }
-          var ep = window.Element && Element.prototype, dp = window.Document && Document.prototype;
-          var realRequest = ep && ep.requestFullscreen, realWebkitRequest = ep && ep.webkitRequestFullscreen;
-          if (ep && realRequest) {
-            // With element full screen on, the element really goes full screen (WebKit's own
-            // window), so the page gets fullscreenchange and fullscreenElement like anywhere. When
-            // it holds a video, the native player opens over it too, and the browser ends the
-            // full screen when the player closes.
-            ep.requestFullscreen = function() {
-              var done = realRequest.apply(this, arguments);
-              requestFull(this);
-              return done;
-            };
-            if (realWebkitRequest) {
-              ep.webkitRequestFullscreen = ep.webkitRequestFullScreen = function() {
-                var done = realWebkitRequest.apply(this, arguments);
-                requestFull(this);
-                return done;
-              };
-            }
-          } else if (ep) {
-            // Element full screen is off (a WebKit without the preference): requestFullscreen
-            // would be undefined and players hide their button or fail. Each request goes to the
-            // native player alone; fullscreenElement stays null and no fullscreenchange fires.
-            ep.requestFullscreen = function() {
-              return requestFull(this) ? Promise.resolve() : Promise.reject(new TypeError('No video to show full screen'));
-            };
-            ep.webkitRequestFullscreen = ep.webkitRequestFullScreen = function() { requestFull(this); };
-          }
-          if (dp && !realRequest) {
-            try {
-              ['fullscreenEnabled', 'webkitFullscreenEnabled'].forEach(function(name) {
-                Object.defineProperty(dp, name, {get: function() { return true; }, configurable: true});
-              });
-              ['fullscreenElement', 'webkitFullscreenElement', 'webkitCurrentFullScreenElement'].forEach(function(name) {
-                Object.defineProperty(dp, name, {get: function() { return null; }, configurable: true});
-              });
-            } catch (err) {}
-            dp.exitFullscreen = function() { return Promise.resolve(); };
-            dp.webkitExitFullscreen = dp.webkitCancelFullScreen = function() {};
-          }
+          (\#(PageFunctions.fullscreenRequests))(proto, window.Element && Element.prototype,
+            window.Document && Document.prototype, post, function(el) {
+              return fullscreenVideo(el, lastDown && lastDown.isConnected ? lastDown : null, document);
+            });
         })();
         """#
 
