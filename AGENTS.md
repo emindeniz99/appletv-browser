@@ -1,0 +1,101 @@
+# Agent rules
+
+Rules for any AI assistant (and any person) changing this repository. Codex
+and similar tools read this file; `CLAUDE.md` imports it, so there is one
+source. Human-facing setup is in [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## Read first
+
+1. [`README.md`](README.md): what the app is and how to build it.
+2. [`docs/ROADMAP.md`](docs/ROADMAP.md): Next, and "Before the repository
+   goes public". The roadmap is the plan: change it before changing the code
+   it describes.
+3. [`docs/BUGS.md`](docs/BUGS.md): the Open section. Open bugs come before
+   new features.
+4. The topic doc for the task: [`engine.md`](docs/engine.md) (WebKit,
+   blocking, video, userscripts), [`privacy.md`](docs/privacy.md),
+   [`storage.md`](docs/storage.md), [`remote.md`](docs/remote.md) (phone
+   remote), [`remote-controls.md`](docs/remote-controls.md) (every Siri
+   Remote input), [`testing.md`](docs/testing.md) (commands, device,
+   simulator, diagnosing a site), [`crash-audit.md`](docs/crash-audit.md).
+
+## How to work
+
+- **Fix the class, not only the bug.** With each fix, add what would have
+  caught it: a test, a lint rule, a check in a script.
+- **A bug gets a test that reproduces it before its fix**, and an entry in
+  `docs/BUGS.md` with the cause and the fixing commit.
+- **Tests say why.** A test that cannot fail when the behaviour it protects
+  changes is wrong.
+- **Logic lives in `Packages/BrowserCore`** with Swift Testing; the app target
+  stays a thin layer over it.
+- **The app is unreleased:** breaking changes are fine; no data migrations or
+  compatibility shims.
+- **Swift 6, main-actor default isolation.** A closure a system framework
+  calls on its own queue must be made in a `nonisolated` function, or the
+  runtime traps (`docs/crash-audit.md`). Every `requestFocusUpdate(to:)` goes
+  through `BrowserViewController.requestFocus(into:)`. Both are enforced by
+  `scripts/lint/concurrency-callbacks.py`.
+- **Report honestly.** "Done" means built, tested and, where it matters,
+  seen working. Say what was skipped or not verified.
+
+## Privacy rules
+
+- **Private tabs leave nothing behind:** no UserDefaults, store or log entry
+  naming the site. Per-site choices made in a private tab live in
+  `PrivateSession` (memory only) and end with the last private tab.
+- **The diagnostics log never records a private tab's address**
+  (`DiagnosticsLog.page`).
+- **No obscure third-party site names** in code, docs, tests, fixtures or
+  commit messages. Use reserved `.example` hosts and plain descriptions ("the
+  film site", "source A"). Well-known sites (YouTube, Netflix, BBC,
+  Wikipedia…) are fine.
+- **No personal data:** no person's name, home or volume paths, device names,
+  device IDs or LAN addresses. Use placeholders such as `<apple-tv-udid>`.
+
+## Devices and shared machines
+
+- **The Apple TV belongs to someone.** Test in a private tab unless the check
+  needs a normal one. Never close or change their tabs or settings; put back
+  any setting a test changed; remove what a test left on the start page.
+- **One user of the TV at a time.** On a machine with the `devlock` tool,
+  every TV step runs inside `devlock run appletv "<reason>" <ttl> -- <cmd>`
+  (it waits for the device); a bare `devlock acquire` whose result is not
+  checked once let a test run while the owner was using the TV.
+- **Don't restart the app while someone is using it.** A branch build stays
+  on the TV only while you test it. If the build you found was left there to
+  be tried, put it back (or merge it first) instead of installing main.
+  `scripts/device/install.sh` refuses a checkout behind `origin/main`.
+- **Simulators:** create your own, named after your task, and never touch
+  another one. Shut it down and delete it when done.
+- **Native tests:** at most two runs at a time (`devlock run native-tests`).
+  After a run that timed out, kill the test host (`pkill -x xctest`); a hang
+  is a finding, not a reason to rerun.
+
+## Dependencies and third-party code
+
+- **New releases wait seven days** before a version is pinned or resolved.
+- **Read third-party code before it comes in.** Vendored code stays byte for
+  byte, with any local change listed in its `Vendor/*/README.md`.
+- **Record provenance:** code taken or adapted from another project names its
+  source in the file header and in [`docs/SOURCES.md`](docs/SOURCES.md), and
+  its licence must allow it.
+
+## Commits and history
+
+- **Conventional Commits with a scope** naming the area: `feat(video): …`,
+  `fix(focus): …`, `docs(roadmap): …`. Imperative, lowercase, no trailing
+  period, header at most 72 characters. The body says why.
+- **AI attribution:** an AI-authored commit carries a `Co-Authored-By:`
+  trailer naming the actual model.
+- **Merges are real merge commits** (`git merge --no-ff`). Never squash or
+  rebase-merge.
+- **Never force-push** without the owner's explicit approval. A history
+  rewrite uses `git filter-repo --refs <base>..main`, limited to the commits
+  that need it, so the upstream Webby commits keep their IDs and signatures.
+
+## Docs
+
+- Plain English, specific, short sentences. No marketing tone.
+- Done work moves to the roadmap's Done section with its commit.
+- A doc names commands exactly as they run.
