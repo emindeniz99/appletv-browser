@@ -1,12 +1,19 @@
 # Phone remote
 
 A phone's browser becomes a trackpad and keyboard for the TV, with no app
-to install. The TV serves a small page; the phone opens it by scanning a QR
-code. A roadmap step under Next; design chosen by the owner on 2026-11-07.
+to install. The phone scans a QR code, which opens a small page, the
+loader; the loader connects to the TV, asks it for the panel and runs it.
+Design chosen by the owner on 2026-11-07; the loader and the secure
+transport on 2026-11-08.
 
 Code: `Packages/BrowserCore/Sources/BrowserRemote` (server, protocol,
-encryption, the panel's files in `Panel/`, what the phone may see of a
-screen in `RemoteScreen.swift`) and `Browser/Remote/PhoneRemote.swift`
+encryption, the panel's files and the built loader in `Panel/`, the
+secure transport in `WebTransport/`, the certificate in
+`RemoteCertificate.swift` and `RemoteCertificates.swift`, what the phone
+may see of a screen in `RemoteScreen.swift`), the loader's source in
+`Packages/BrowserCore/Loader/src` (built by `scripts/remote/loader.mts`
+into `Panel/loader.html` and the public copy in `Loader/site`), and
+`Browser/Remote/PhoneRemote.swift`
 (turning commands into the browser's own pointer, click and scroll calls);
 `PhonePage.swift` for the Page tab, `PhoneScreen.swift` for the screen list
 and the remote's buttons on screens without the pointer, and
@@ -22,28 +29,46 @@ background and starts again when it comes back. It is off by default.
 It listens on TCP port 47801, or 47802 or 47803 when that is taken, on
 every interface, over plain HTTP: a page on a LAN address cannot get a
 certificate a phone trusts, which is why the traffic is encrypted inside
-the WebSocket instead (below).
+the WebSocket instead (below). When the build names a public loader (This
+Network, below), it also listens on UDP port 47801 (or 47802, 47803) for
+QUIC, with the TV's own certificate.
 
 ## Pairing
 
 1. The TV keeps a 32-byte random secret in the Keychain (this device only).
    Forget Paired Phones (Settings, or the Phone Remote panel) replaces it.
-2. The QR code holds `http://<host>:<port>/#s=<secret, base64url>`, where
-   `<host>` is the TV's `.local` name (`<tv-name>.local`) once the TV has
-   found one that resolves to its own address, and its IPv4 address until
-   then. The name survives a new address from the router; the panel's
-   `localStorage` is keyed by it too, so a phone stays paired. The
-   secret is in the fragment, which a browser never sends to a server, so
-   it is not in any request or log. Only the address without it is written
-   under the code.
-3. The panel stores the secret in its own `localStorage` (the TV's origin)
-   and removes the fragment from the address bar, so a shared or
-   bookmarked address does not carry it.
-4. From the secret both sides derive, with SHA-512 (`nacl.hash` on the
-   phone, CryptoKit on the TV):
-   - the **key**: the first 32 bytes of SHA-512(`tvremote/v1/key` ‖ secret);
+2. The QR code opens the loader (below) with everything in the fragment,
+   which a browser never sends to a server, so none of it is in any
+   request or log (`PairingLink`):
+
+   | Field | Value |
+   | --- | --- |
+   | `v` | `1`, the loader protocol |
+   | `a` | the TV's `.local` name (`<tv-name>.local`) once the TV has found one that resolves to its own address, else its IPv4 address |
+   | `w` | the HTTP port |
+   | `p` | the secure transport's UDP port (public loader only) |
+   | `c` | the base64url SHA-256 of the TV's certificate in use and of the next one, comma-separated (public loader only) |
+   | `s` | the secret, base64url |
+
+   Which loader it opens is This Network's choice: the TV's own copy,
+   `http://<host>:<port>/#v=1&a=…&w=…&s=…`, or the public copy,
+   `<public loader>#v=1&a=…&w=…&p=…&c=…&s=…`. Only the address without the
+   fragment is written under the code. The name survives a new address
+   from the router, and the TV's own copy keeps its storage per origin, so
+   a phone stays paired.
+3. The loader stores the pairing in its own origin's `localStorage`
+   (`tvremote.v1.pairings`, one entry per TV address and HTTP port) and
+   removes the fragment from the address bar, so a shared or bookmarked
+   address does not carry it. Opened without a fragment, it uses the
+   pairing it used last.
+4. From the secret both sides derive, with SHA-512 (`nacl.hash` in the
+   TV's copy of the loader, `crypto.subtle` in the public one, CryptoKit
+   on the TV):
+   - the **key**: the first 32 bytes of SHA-512(`tvremote/v1/key` ‖ secret),
+     which seals the WebSocket's messages;
    - the **token**: base64url of the first 18 bytes of
-     SHA-512(`tvremote/v1/token` ‖ secret).
+     SHA-512(`tvremote/v1/token` ‖ secret), which opens the WebSocket and
+     is the secure transport's first message.
 
 ### The TV's `.local` name
 
@@ -71,11 +96,85 @@ resolves, the code keeps the IP address.
 Idea, not built (the panel is due a rewrite): remember the last address and
 the name, try the name first, then the address, then ask to scan again.
 
+## This Network
+
+Settings > Phone Remote > This Network, and the same choice on the Phone
+Remote screen, picks the page the code opens (owner, 2026-11-08). The TV
+keeps the choice. Both open the same loader and the same panel; only the
+transport differs.
+
+| Choice | The code opens | Transport | Safe against |
+| --- | --- | --- | --- |
+| **Home (private network)**, the default | the TV's own copy, `http://<tv>:47801/` | the TV's WebSocket, sealed with the pairing key | eavesdroppers; not someone who can change traffic on the network (Accepted for a home LAN, below) |
+| **Shared or public network** | the public copy on HTTPS | WebTransport to the TV, pinned to the TV's certificate | anyone on the network |
+
+Home is the default because Shared also trusts whoever hosts the public
+loader (the repository's owner and the host, GitHub if it is GitHub
+Pages), while at home the owner's own network is the party the owner
+trusts most. Home needs no internet and is faster. On a shared network
+(a hotel, a dormitory, an office) the user switches to Shared once and the
+TV remembers it.
+
+Shared needs a public loader: the build setting `PHONE_REMOTE_LOADER_URL`
+in `Config/App.xcconfig` (`Info.plist` key `WBRemoteLoaderURL`), or the
+launch argument `-WBRemoteLoaderURL <address>` for a test copy. Without
+one the choice is dimmed and says why, and the code opens the TV's own
+page. `//` starts a comment in an xcconfig, so the value is written
+`https:/$()/<host>/<path>/`. Where the loader will be hosted is not
+decided yet (GitHub Pages of this repository is the likely place).
+
+## The loader
+
+One page, `loader.html`, about 9.6 KB: inline JavaScript compiled from
+`Packages/BrowserCore/Loader/src/loader.ts` and an inline style, protocol
+v1. `mise run loader` builds it into the TV's copy
+(`BrowserRemote/Panel/loader.html`, served at `/`) and the public copy
+(`Packages/BrowserCore/Loader/site/index.html` with its service worker
+`sw.js`); the two are the same bytes. `mise run lint` fails when either
+differs from a fresh build (`lint:loader`), and a Swift test checks that
+the loader reads the fields, path and messages the TV writes.
+
+It always runs the same steps:
+
+1. Read the pairing from the fragment (or storage), keep it, clear the
+   fragment.
+2. Connect. A page whose address is the TV's own (`a` and `w`) uses the
+   TV's WebSocket with `nacl.js`, which it fetches from the TV and runs as
+   a `blob:` script, and shows "Not protected against others on this
+   network." above the panel. Any other page needs a secure context and
+   `WebTransport`, and connects to `https://<a>:<p>/tvremote/v1` with
+   `serverCertificateHashes` set to every hash it holds; without them it
+   says the browser cannot connect securely and offers the TV's own page,
+   marked as not protected.
+3. Ask the TV for the panel (`{"t":"bundle"}`) and run it: the panel's
+   markup goes into the page, its CSS and script become `blob:` URLs. No
+   `eval`, no inline handlers.
+
+The panel (`Panel/panel.html`, `app.js`, `app.css`) reaches the phone only
+inside a paired session; the TV serves none of the three over HTTP. It
+gets one object from the loader, `window.tvRemote`: `send(message)`,
+`onmessage`, `onstatus` (`connecting`, `open`, `offline`, `forgotten`),
+`status`, `close()` and `secure`. Messages that arrive before the panel
+listens are kept for it. The loader reconnects (jittered backoff, 0.5 s
+doubling to 10 s), drops the connection while the page is hidden, and
+forgets the pairing on 4401.
+
+The loader's CSP, in a `<meta>` tag so the public host needs no headers:
+`default-src 'none'`, the inline script and style by SHA-256, `blob:` for
+the panel's script and style, `connect-src 'self' https: ws:` (WebTransport
+to any TV address, the TV copy's WebSocket), `worker-src 'self'`. The TV
+sends its copy with a header CSP as well, which narrows `connect-src` to
+that TV and adds `frame-ancestors 'none'` (`LoaderPage`).
+
+The public copy registers `sw.js` on a secure origin: after the first
+visit the loader opens from the cache with no internet, and the copy on
+the host replaces it for the next visit. Only the page is cached.
+
 ## Protocol
 
 | Request | Answer |
 | --- | --- |
-| `GET /`, `/app.js`, `/app.css`, `/nacl.js` | The panel's files: the same for everyone, no secrets in them. `Cache-Control: no-store`, a CSP that allows only the TV's own scripts and its own WebSocket, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`. |
+| `GET /`, `/nacl.js` | The loader and the box it needs on the TV's copy: the same for everyone, no secrets in them. `Cache-Control: no-store`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and for the loader the CSP above. |
 | `GET /ws` with `Sec-WebSocket-Protocol: tvremote.v1, tvremote.token.<token>` | The WebSocket. The token travels as a protocol name because a browser cannot add other headers to a WebSocket, and a query string would put it in the address. |
 | anything else | 404, or 405 for any method but GET. |
 
@@ -90,11 +189,48 @@ Every WebSocket message, both ways, is a binary frame: a fresh random
   are dropped. A message that does not open (a wrong key) closes the
   socket with 1008 and counts as a failed pairing.
 - The TV's messages carry their own rising `n`; the panel drops an old one.
+- While the secure transport runs, the hello also carries
+  `"secure": {"port", "certs"}`, for tools (`e2e-secure.mts`); the loader
+  does not use it.
 
-Phone to TV (`t`):
+### The secure transport
+
+WebTransport over HTTP/3 on the UDP port, written here on Network
+framework's QUIC (`QUICListener`); HTTP/3, QPACK (static table only) and
+WebTransport framing are ours (`WebTransport/`), from the prototype of
+2026-11-08 ([research note](research/2026-11-08-webtransport-remote.md)),
+which records what each browser needs. The TV accepts an extended
+CONNECT only if:
+
+- its `Origin` is exactly the origin of the configured public loader
+  (`LoaderOrigin`; a test origin comes from `-WBRemoteLoaderURL`);
+- its `:authority` is one of the TV's own `host:port` names, as for HTTP;
+- its path is `/tvremote/v1`;
+- the address is within the request limit and not locked out.
+
+The session's first bidirectional stream carries the messages: a 4-byte
+big-endian length, then a JSON object. The phone's first message is
+`{"t":"auth","v":1,"token":<token>}`, within 10 s. A wrong token counts as
+a failed pairing; the TV answers `{"t":"close","code":4401}`, ends the
+stream, and closes the session half a second later (WebKit drops unread
+stream bytes when a session closes), and the loader forgets the pairing.
+With the right token the TV answers `{"t":"hello","v":1,"certs":[in use,
+next]}` and the loader stores those hashes. After that the messages are
+the commands and the state below, with no `ch` or `n`: TLS already ties
+them to this session. `{"t":"certs"}` announces a new next certificate.
+
+Limits: 4 QUIC connections, one session each, 4 secure phones; 32 open
+streams, 4 KB control frames, 8 KB header frames and 8 KB of decoded
+headers per connection; 16 KB messages; 240 messages per phone (120 a
+second refill); 45 s without a message closes a session, as for the
+WebSocket. A connection that breaks a limit is closed with an HTTP/3
+error.
+
+Phone to TV (`t`), over either transport:
 
 | `t` | Fields | Does |
 | --- | --- | --- |
+| `bundle` | | the panel's three files, as `{"t":"bundle","v":1,"html","css","js"}` |
 | `m` | `dx`, `dy` (points, clamped to ±500) | moves the pointer, as a swipe on the Siri Remote does |
 | `s` | `dx`, `dy` | scrolls the page (times the Scroll Speed setting) |
 | `c` | | a click under the pointer (`detail` 1) |
@@ -136,8 +272,8 @@ frame's sum, so slow moves were lost). A tap is under 200 ms and 10 px; a
 second tap within 300 ms sends `d`. Two fingers scroll. The playhead is
 sent only when the phone's own estimate would be off by more than a
 second (a pause, a seek, a new rate); the panel moves it on in between.
-The panel reconnects with a jittered backoff from 0.5 s to 10 s; the TV
-closes a socket that has been silent for 45 s.
+The loader reconnects with a jittered backoff from 0.5 s to 10 s; the TV
+closes a socket or session that has been silent for 45 s.
 
 ## The Page tab
 
@@ -316,6 +452,38 @@ over the page (opens the menu); `key menu` closes the topmost panel, all of
 it, not one level. Arrows and Select have no public way in; `press` or
 pyatv covers them.
 
+## The TV's certificate
+
+The secure transport's certificate is made on the TV
+(`RemoteCertificates`, `SelfSignedCertificate`): an ECDSA P-256 key made in
+the app's own Keychain, and a self-signed X.509 v3 certificate written in
+DER by a small encoder, with no extensions, the common name "Web Browser
+phone remote" and 13 days of validity. A browser pins a certificate by
+hash only if it is ECDSA P-256 and valid for at most 14 days (15 failed on
+2026-11-08); names are not checked.
+
+The Network framework takes a `SecIdentity`, and tvOS has no public call
+that pairs a private key and a certificate in memory (`SecIdentityCreate`
+is macOS only, and `SecPKCS12Import` would need a PKCS #12 encoder). The
+Keychain pairs them: the key is made in it (`SecKeyCreateRandomKey`,
+permanent), the certificate is added beside it, and a `kSecClassIdentity`
+query by their shared label returns the identity. Every item is "after
+first unlock, this device only". The list of certificates (label, start,
+hash) is a generic password item beside them. The tests check the DER
+with `SecCertificateCreateWithData` and the signature with CryptoKit; the
+Keychain part runs in the simulator (`e2e-secure.mts`).
+
+Rotation (`CertificateSchedule`): each certificate's `notBefore` is a day
+before its first use, for a phone whose clock is behind, and it is in use
+for 10 days, which leaves 2 days of validity for a TV that was off when
+it was due. The next certificate is made as soon as the current one is in
+use, and the TV sends both hashes in every hello (and in the code), so a
+phone that connects at least every 10 days never scans again. The server
+checks the schedule at start and every 10 minutes; a new next certificate
+is announced to the open sessions, and a switch restarts the listener on
+the same port, and the phones reconnect with the hash they were given. A
+phone that has not connected for 10 to 20 days may need to scan again.
+
 ## Crypto choice
 
 **XSalsa20-Poly1305 (NaCl `crypto_secretbox`) on both sides**: tweetnacl-js
@@ -350,17 +518,29 @@ the real exchange with the app.
 
 ## Threat model
 
-Who can reach the port: anything on the same network while the remote is
+Who can reach the ports: anything on the same network while the remote is
 on and the app is in front.
+
+**Shared** (the public loader over WebTransport) is safe against anyone on
+the network: the phone accepts only the certificate whose hash the code
+carried, so a man in the middle cannot finish the TLS handshake, and the
+loader's code comes from an HTTPS origin the network cannot change. It
+trusts the host of the public loader and whoever can change the
+repository's copy of it: a changed loader could read the secret. The
+service worker keeps a copy, so a change reaches a phone on its next
+visit after it, not later. **Home** (the TV's own copy over HTTP) is safe
+against eavesdroppers only; the rows below apply to both unless they say
+otherwise.
 
 | Threat | Defence |
 | --- | --- |
-| Someone on the network without the secret | No token, no WebSocket (401). Five failed pairings from an address lock it out until they refill (5 a minute). Without the key nothing they send opens. |
-| A web page the user visits elsewhere (CSRF) | It cannot read the token. A WebSocket from its origin fails the Origin check (403); `Sec-Fetch-Site: cross-site` or `same-site` is refused; no GET acts and nothing else is accepted, so links and forms do nothing. There is no CORS, so no other origin can read an answer. |
+| Someone on the network without the secret | No token, no WebSocket (401) and no secure session (4401). Five failed pairings from an address, over either transport, lock it out until they refill (5 a minute). Without the key nothing they send opens. |
+| A web page the user visits elsewhere (CSRF) | It cannot read the token. A WebSocket from its origin fails the Origin check (403), and so does a WebTransport session from any origin but the public loader's; `Sec-Fetch-Site: cross-site` or `same-site` is refused; no GET acts and nothing else is accepted, so links and forms do nothing. There is no CORS, so no other origin can read an answer. |
+| A man in the middle (Shared) | The phone pins the TV's certificate by hash: a wrong one fails the handshake, and the TV never sees a request (`e2e-secure.mts`). The certificate's hash is not a secret; the token still is. |
 | DNS rebinding (a site that points its name at the TV) | The Host header must be exactly one of the TV's own IPv4 addresses or its own `.local` names with the server's port (421 otherwise). Case and a final dot after the name are ignored; another `.local` name, a name that only ends with ours and a public name are refused. Accepting our own `.local` name keeps the protection: a page on the internet cannot make a phone send that Host to us, because it would have to answer for the name in mDNS on this LAN, which is the active LAN attacker already accepted below. |
 | Replay of recorded traffic | Per-connection challenge and rising counter (above). |
-| Eavesdropping on the Wi-Fi | Contents are encrypted and authenticated. Message sizes and timing are visible; the panel's files are public anyway. |
-| Floods | 8 connections, 4 WebSockets; 30 requests per address (3 a second refill); 240 messages per socket (120 a second refill); 8 KB headers, 16 KB messages; 10 s to send a request. |
+| Eavesdropping on the Wi-Fi | Contents are encrypted and authenticated (secretbox on the WebSocket, TLS on the secure transport). Message sizes and timing are visible; the loader and the panel are the same for every TV anyway. |
+| Floods | 8 TCP connections, 4 WebSockets; 4 QUIC connections, 4 secure sessions; 30 requests per address (3 a second refill); 240 messages per phone (120 a second refill); 8 KB headers, 16 KB messages; 10 s to send a request or the token. |
 | A phone that should no longer have access | Forget Paired Phones makes a new secret and closes every socket with 4401; the panel then forgets its copy. |
 | A lost or shared phone | Same as above. The secret on the phone is in that origin's `localStorage`. |
 | A paired phone reading what is on screen | Since round 2 the pairing reads the labels of the controls on screens without the pointer (the screen list) and can press any of them, Settings' too, as the Siri Remote can. It never gets a field's value, a private tab's title, address or site, or, while a private tab is on screen, a control without an identifier (`RemoteScreen.listing`). History and bookmarks show when those panels are open. |
@@ -374,20 +554,21 @@ Out of scope: an attacker who already has the secret (it is the
 credential), and someone who can photograph the QR code while it is on
 screen.
 
-Accepted for a home LAN, with what limits them:
+Accepted for a home LAN (the Home choice), with what limits them:
 
-- **An active attacker on the LAN.** The panel's files come over plain
-  HTTP, and only what travels inside the WebSocket is encrypted. Someone
+- **An active attacker on the LAN.** The loader comes over plain HTTP,
+  and only what travels inside the WebSocket is encrypted. Someone
   who can put themselves between the phone and the TV when the phone opens
   the panel (ARP spoofing, a rogue access point with the home network's
-  name) can serve a modified panel. That page runs in the TV's origin, so
-  it can read the `#s=` secret from the address or from `localStorage`,
+  name) can serve a modified loader. That page runs in the TV's origin, so
+  it can read the `s=` secret from the address or from `localStorage`,
   send it away, and then drive the browser like a paired phone. What
   limits it: the server runs only while Phone Remote is on and the app is
   in front, and the port is closed otherwise; pairing happens on demand,
   when the user opens the code; Forget Paired Phones makes a new secret
-  and closes every socket, which ends access learned this way.
-- **The TV's address moving to another device.** The panel keeps the
+  and closes every socket, which ends access learned this way. Shared
+  closes this gap.
+- **The TV's address moving to another device.** The loader keeps the
   secret in `localStorage` for its origin, `http://<tv-name>.local:47801`
   (or `http://<tv-ip>:47801` while no name is known, or the port it was
   served on). A name follows the TV; an IP address does not. If the router later gives that address to
@@ -414,4 +595,8 @@ the QR code's form (with a test secret) and the TV showed "Phone remote
 connected".
 
 Not yet checked: scanning the code with an iPhone camera, and the prompt on
-a TV that has never answered it.
+a TV that has never answered it. The secure transport's QUIC listener is
+another inbound listener on the local network; whether it raises the
+prompt on its own, and whether it works before the prompt is answered, is
+not measured: the simulator has no local network prompt. The app
+advertises no Bonjour service, so it needs no `NSBonjourServices`.
