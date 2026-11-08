@@ -321,8 +321,8 @@ nonisolated final class FocusTransitions: XCTestCase {
             (
                 "PAGE",
                 [
-                    "menu.find", "menu.reader", "menu.toggleDarkPages", "menu.toggleMobile", "menu.zoomOut",
-                    "menu.zoomReset", "menu.zoomIn", "menu.toggleMode",
+                    "menu.find", "menu.reader", "menu.toggleDarkPages", "menu.toggleMobile",
+                    "menu.toggleSiteBlocking", "menu.zoomOut", "menu.zoomReset", "menu.zoomIn", "menu.toggleMode",
                 ]
             ),
             (
@@ -348,6 +348,45 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, onAnyOf: ["menu.blocking", "menu.context"], "the header after Up")
         XCUIRemote.shared.press(.down)
         expectFocus(app, on: "menu.address", "the address bar after Down from the header")
+    }
+
+    /// Pause Blocking in the PAGE row turns blocking off for the site in one press, the page
+    /// reloads with focus back on it, and the button then offers Resume Blocking. The test puts
+    /// it back, since a normal tab's choice is kept for the test server's host.
+    @MainActor
+    func testPauseBlockingFromMenu() {
+        let app = launch(page: "/find")
+        openMenu(app)
+        let blocking = app.buttons["menu.toggleSiteBlocking"]
+        XCTAssertEqual(blocking.label, "Pause Blocking")
+        choose(app, "menu.toggleSiteBlocking")
+        expectFocus(app, on: Self.surface, "the page after Pause Blocking")
+        Thread.sleep(forTimeInterval: 1.5)
+        openMenu(app)
+        XCTAssertEqual(blocking.label, "Resume Blocking", "the site's blocking did not turn off")
+        choose(app, "menu.toggleSiteBlocking")
+        expectFocus(app, on: Self.surface, "the page after Resume Blocking")
+        Thread.sleep(forTimeInterval: 1.5)
+        openMenu(app)
+        XCTAssertEqual(blocking.label, "Pause Blocking")
+    }
+
+    /// In a private tab the same button works, for private tabs only: the choice lives in memory,
+    /// so after a relaunch the site's page in a normal tab still blocks.
+    @MainActor
+    func testPauseBlockingInPrivateTab() {
+        let privateApp = launch(page: "/find", arguments: ["-WBTestPrivate", "YES"])
+        openMenu(privateApp)
+        choose(privateApp, "menu.toggleSiteBlocking")
+        expectFocus(privateApp, on: Self.surface, "the private page after Pause Blocking")
+        Thread.sleep(forTimeInterval: 1.5)
+        openMenu(privateApp)
+        XCTAssertEqual(privateApp.buttons["menu.toggleSiteBlocking"].label, "Resume Blocking")
+        let app = launch(page: "/find")
+        openMenu(app)
+        XCTAssertEqual(
+            app.buttons["menu.toggleSiteBlocking"].label, "Pause Blocking",
+            "a private tab's choice reached a normal tab or outlived the app")
     }
 
     /// Any of This Site's choices works in a private tab the same way; the menu's Dark is the

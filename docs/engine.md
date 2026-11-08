@@ -462,7 +462,10 @@ gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
 - GO: Back, Forward, Reload (Stop while loading), Home, Top, Bottom.
 - PAGE: Find, Reader, Dark (remembered for the page's site, see
   [This Site](#this-site)), Mobile (iPad or iPhone agent on, Desktop off),
-  Zoom Out, the zoom level (resets to 100%), Zoom In, Scroll Mode.
+  Pause Blocking or Resume Blocking (the header's blocking switch in one
+  press, where it applies: blocking on in Settings and a page with a site;
+  see [Blocking on This Site](#blocking-on-this-site)), Zoom Out, the zoom
+  level (resets to 100%), Zoom In, Scroll Mode.
 - LIBRARY: Favorite, Bookmarks, History, Private Tab, QR Code, Phone Remote,
   Settings, Help (the remote's controls). Phone Remote says it is coming
   until the roadmap's Phone remote step wires `BrowserAction.phoneRemote`.
@@ -1003,7 +1006,9 @@ says so and runs no test.
 ### Blocking on This Site
 
 The blocked count in the menu's header ("12 blocked", or "Blocking Off"
-while off) is the switch: it turns blocking off
+while off) is the switch, and so is Pause Blocking (Resume Blocking) in
+the menu's PAGE row (owner, 2026-11-08: one press, spelled out, without
+opening This Site): it turns blocking off
 for the page's site: its host without `www.`, and its subdomains
 (`BlockingOffSites`). The sites live in `UserDefaults` (`blocking.offSites`,
 8 KB share). The tab reloads, its count starts again, and the status capsule

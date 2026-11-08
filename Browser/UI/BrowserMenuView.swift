@@ -301,6 +301,14 @@ struct BrowserMenuView: View {
         button("Reader", "doc.plaintext", .reader, isOn: state.isReaderActive, isEnabled: !state.isStartPage)
         button("Dark", "moon.fill", .toggleDarkPages, isOn: state.isDarkPages)
         button("Mobile", "ipad", .toggleMobile, isOn: state.userAgent.isMobile)
+        // Blocking on this site in one press, the header's switch spelled out; only where it applies.
+        if let blocking = state.siteBlocking {
+            if blocking {
+                button("Pause Blocking", "shield.slash", .toggleSiteBlocking)
+            } else {
+                button("Resume Blocking", "shield.fill", .toggleSiteBlocking)
+            }
+        }
         button("Zoom Out", "minus.magnifyingglass", .zoomOut)
         button("\(Int((state.zoom * 100).rounded()))%", "textformat.size", .zoomReset)
         button("Zoom In", "plus.magnifyingglass", .zoomIn)

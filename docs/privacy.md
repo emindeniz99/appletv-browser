@@ -128,7 +128,7 @@ Updates shows the sheet for the new one.
 | --- | --- | --- |
 | Cookies, cache, local storage, IndexedDB of normal tabs | The app's persistent store: cookies in `Library/Cookies`, site storage in `Caches/WebKit/WebsiteData`, the HTTP cache in `Caches/WebKit` ([`storage.md`](storage.md)) | Clear Cookies & Website Data; tvOS may empty Caches |
 | Sites with ad blocking turned off (the blocked count in the menu's header) | `UserDefaults`, at most 200 sites | Clear History and Reset Everything |
-| This Site's choices made in a private tab (zoom, Request As, Dark Pages, the reading choices, Pointer Mode, Autoplay, Pop-ups, JavaScript, Strict Security, Referrer, the three switches, hidden elements), and the menu's Dark there | memory only (`PrivateSession`) | closing the last private tab, Reset This Site in a private tab, quitting the app. Never written to disk or the log |
+| This Site's choices made in a private tab (zoom, Request As, Dark Pages, the reading choices, Pointer Mode, Autoplay, Pop-ups, JavaScript, Strict Security, Referrer, the three switches, hidden elements), and the menu's Dark and Pause Blocking there | memory only (`PrivateSession`) | closing the last private tab, Reset This Site in a private tab, quitting the app. Never written to disk or the log |
 | Sites with Answer Cookie Banners or Remove Tracking Parameters turned off (This Site in the menu's header) | `UserDefaults`, at most 100 sites each | Clear History and Reset Everything |
 | This Site's other choices per site (Request As, Dark Pages, Minimum Font Size, Text Size, Bolder Text, Hide Sticky Bars, Pointer Mode, Autoplay, Pop-ups, JavaScript, Strict Security, Referrer); the menu's Dark button writes here too | `UserDefaults`, at most 200 sites, 8 KB | Reset This Site, Remove in Settings > Website Settings, Clear History and Reset Everything |
 | Which block lists are on, and the ETag, version and last fetch of each list fetched on the TV | `UserDefaults`, at most 8 KB | turning a list back to its default |
@@ -263,7 +263,7 @@ turns purple), the menu header, its start page and its card.
   of them, as Safari's private windows can (owner, 2026-11-08): zoom,
   Request As, Dark Pages (the menu's Dark button too), the reading
   choices, Pointer Mode, Autoplay, Pop-ups, JavaScript, Strict Security,
-  Referrer, the three switches and hidden
+  Referrer, the three switches (Pause Blocking in the menu too) and hidden
   elements. A change stays in memory, applies to private tabs only, wins
   over the saved choice there and never reaches normal tabs, Website
   Settings, `UserDefaults`, the store or the log. Reset This Site in a

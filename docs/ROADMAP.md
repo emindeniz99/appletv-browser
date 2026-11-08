@@ -519,7 +519,9 @@ the TV was off for every step.
   `UserDefaults`, the store or the log, and goes with the last private
   tab or the app ([`engine.md`](engine.md#this-site)). Hide an Element and
   the cookie banner and tracking parameter switches no longer write a
-  private tab's site to `UserDefaults`, as they did before.
+  private tab's site to `UserDefaults`, as they did before. The menu's
+  PAGE row got Pause Blocking (Resume Blocking), the header's blocking
+  switch in one press, in normal and private tabs (owner, 2026-11-08).
 
 ## Known limits
 

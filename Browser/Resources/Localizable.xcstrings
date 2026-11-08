@@ -3477,6 +3477,16 @@
         }
       }
     },
+    "Pause Blocking" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engellemeyi Duraklat"
+          }
+        }
+      }
+    },
     "Permissions" : {
       "localizations" : {
         "tr" : {
@@ -3999,6 +4009,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Açılışta Sekmeleri Geri Yükle"
+          }
+        }
+      }
+    },
+    "Resume Blocking" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engellemeyi Sürdür"
           }
         }
       }
