@@ -1046,8 +1046,10 @@ Apple TV and pushed before the next starts. Open bugs in
 10. **"Open on TV" Shortcut.** A shared Shortcut that sends the page open
     on the iPhone to the TV's browser through the phone remote's secure
     channel.
-11. **Answer Age Prompts** (owner said yes, 2026-11-08; waits for the
-    Fanboy test below). Research the same day: no maintained tool clicks
+11. **Answer Age Prompts: on hold** (owner, 2026-11-08: Fanboy's list did
+    the job on the site that prompted this, so no clicker for now; pick it
+    up if a site the owner uses keeps asking and is not in the list, then
+    as a userscript first). Research the same day: no maintained tool clicks
     age prompts; Fanboy's age-gate list (in Fanboy's Annoyances, catalog
     `adguard-122`) sets a site's "already confirmed" cookie or hides the
     prompt, site by site. First turn Fanboy's Annoyances on and try a gated
