@@ -76,7 +76,8 @@ struct PhoneRemoteView: View {
             .padding(.top, 20)
             Spacer()
         }
-        // The code is one-time and valid while it is on screen, then two minutes more.
+        // The code is one-time, changes every minute on screen (the old one pairs for 15 s more),
+        // and stays valid two minutes after the screen closes (`CodeSchedule`).
         .onAppear { remote.codeShown() }
         .onDisappear { remote.codeHidden() }
     }

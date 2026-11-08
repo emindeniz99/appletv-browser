@@ -122,9 +122,9 @@ enum ScreenCode {
         return nil
     }
 
-    /// The first code on screen other than `old`, within 10 s.
-    static func next(after old: RemotePairing) async throws -> RemotePairing {
-        for _ in 0..<20 {
+    /// The first code on screen other than `old`, within `seconds`.
+    static func next(after old: RemotePairing, within seconds: Int = 10) async throws -> RemotePairing {
+        for _ in 0..<seconds * 2 {
             if let code = read(), code != old { return code }
             try await Task.sleep(for: .milliseconds(500))
         }

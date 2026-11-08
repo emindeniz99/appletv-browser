@@ -164,7 +164,8 @@ nonisolated final class FocusTransitions: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         openMenu(app)
         let chained = scrollPositions(app)
-        XCTAssertTrue(chained.panel == 976 && chained.page > 0, "the panel's end did not hand on to the page: \(chained)")
+        XCTAssertTrue(
+            chained.panel == 976 && chained.page > 0, "the panel's end did not hand on to the page: \(chained)")
     }
 
     /// The panel's and the page's scroll positions from `/scrollers`' title in the menu's header
@@ -553,8 +554,9 @@ nonisolated final class FocusTransitions: XCTestCase {
     /// Settings > Phone Remote lists the paired phones, and removing one leaves the other (owner,
     /// 2026-11-08: "I don't want to forget all of them at once"). Two real phones pair over the
     /// WebSocket, each with the code it reads off the Phone Remote screen: the code is one-time,
-    /// so the second needs the new code the screen shows. After Remove, the TV refuses the removed
-    /// phone's credential and still accepts the other one's.
+    /// so the second needs the new code the screen shows. Left alone, the code rotates within a
+    /// minute; the old one still pairs for 15 s. After Remove, the TV refuses the removed phone's
+    /// credential and still accepts the other one's.
     @MainActor
     func testRemoveOnePairedPhone() async throws {
         let code = RemotePairing.generate()
@@ -588,7 +590,20 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertNil(photo, "the used code paired a second phone")
         let hall = await PhoneClient.enrol(next, name: "Hall iPad")
         let second = try XCTUnwrap(hall, "the new code did not pair the second phone")
-        _ = try await ScreenCode.next(after: next)
+        let third = try await ScreenCode.next(after: next)
+        // Nobody pairs now: within a minute the code on screen rotates by itself, so a photo of an
+        // idle screen stops working. The code it replaced still opens a pairing for 15 s, for a
+        // camera that was reading it, and after that nothing.
+        let started = Date()
+        let rotated = try await ScreenCode.next(after: third, within: 75)
+        XCTAssertNotEqual(rotated, third)
+        let lateCamera = await PhoneClient.connect(third)
+        XCTAssertEqual(lateCamera?.hello["enrol"] as? Bool, true, "the code that just rotated no longer pairs")
+        lateCamera?.close()
+        try await Task.sleep(for: .seconds(17))
+        let photo2 = await PhoneClient.connect(third)
+        XCTAssertNil(photo2, "the rotated code still opens a pairing after its grace")
+        XCTAssertLessThan(Date().timeIntervalSince(started), 100)
         choose(app, "phoneRemote.done")
 
         openMenu(app)

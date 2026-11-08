@@ -8,8 +8,9 @@
 //  tab, never a field's value). Each paired phone's credential lives in the Keychain
 //  (`RemoteKeys`), the list Settings shows (name, paired, last seen, transport) in UserDefaults
 //  (`PairedPhoneList`). The code is one-time and lives in memory only: a phone's enrolment
-//  replaces it, and so do Remove, Forget All Phones, a new launch, and two minutes after the
-//  Phone Remote screen closes. The Page tab is `PhonePage`; the list of a screen's controls, and
+//  replaces it, and so do Remove, Forget All Phones, a new launch, every minute on screen (with
+//  15 s of grace for the old one) and two minutes after the Phone Remote screen closes
+//  (`CodeSchedule`). The Page tab is `PhonePage`; the list of a screen's controls, and
 //  the remote's buttons on those screens, are `PhoneScreen`.
 //
 //  The server has two transports for the same loader and panel: the TV's own HTTP page and
@@ -84,11 +85,8 @@ final class PhoneRemote {
     @ObservationIgnored private var code: RemotePairing
     /// Codes phones enrolled with during this run, so one scanned again is refused as used.
     @ObservationIgnored private var usedCodes: [RemotePairing] = []
-    /// Replaces an unused code once the Phone Remote screen has been closed for a while.
-    @ObservationIgnored private var codeExpiry: Task<Void, Never>?
-    /// How long a code stays valid after the Phone Remote screen closes: long enough for a phone
-    /// that scanned it just before.
-    static let unusedCodeGrace: Duration = .seconds(120)
+    /// When the code changes on its own: every minute on screen, and after the screen closes.
+    @ObservationIgnored private var codeSchedule = CodeSchedule()
     /// Each paired phone's credential, by id; the test phone's too in a test launch.
     @ObservationIgnored private var credentials: [String: RemotePairing]
     /// A test launch's phone (`-WBPhoneRemoteSecret`): not stored, not listed.
@@ -184,10 +182,10 @@ final class PhoneRemote {
     func removePhone(_ id: String) {
         credentials[id] = nil
         phoneList.remove(id)
-        code = RemotePairing.generate()
+        let fresh = RemotePairing.generate()
         saveCredentials()
-        server?.removePhone(id, newCode: code)
-        refreshAddress(port: currentPort)
+        server?.removePhone(id, newCode: fresh)
+        codeReplaced(by: fresh)
         Diagnostics.log(.remote, "Phone removed (\(phoneList.phones.count) paired)")
     }
 
@@ -195,31 +193,48 @@ final class PhoneRemote {
     func forgetAllPhones() {
         credentials = testPairing.map { [Self.testPhone: $0] } ?? [:]
         phoneList = PairedPhoneList()
-        code = RemotePairing.generate()
+        let fresh = RemotePairing.generate()
         saveCredentials()
-        server?.forgetAll(newCode: code, keeping: testPairing == nil ? [] : [Self.testPhone])
-        refreshAddress(port: currentPort)
+        server?.forgetAll(newCode: fresh, keeping: testPairing == nil ? [] : [Self.testPhone])
+        codeReplaced(by: fresh)
         Diagnostics.log(.remote, "Paired phones forgotten")
     }
 
-    /// The Phone Remote screen shows the code: it stays valid while it is on screen.
+    /// The Phone Remote screen shows the code: it changes every `CodeSchedule.rotation` there.
     func codeShown() {
-        codeExpiry?.cancel()
-        codeExpiry = nil
+        codeSchedule.show(at: Self.uptime)
     }
 
-    /// The Phone Remote screen closed: an unused code is replaced after `unusedCodeGrace`, so a
-    /// photo of it is of no use later.
+    /// The Phone Remote screen closed: an unused code is replaced `CodeSchedule.closedGrace` later,
+    /// so a photo of it is of no use after that.
     func codeHidden() {
-        codeExpiry?.cancel()
-        codeExpiry = Task { [weak self] in
-            try? await Task.sleep(for: Self.unusedCodeGrace)
-            guard !Task.isCancelled, let self else { return }
-            self.codeExpiry = nil
-            self.code = RemotePairing.generate()
-            self.server?.replaceCode(with: self.code)
-            self.refreshAddress(port: self.currentPort)
+        codeSchedule.hide(at: Self.uptime)
+    }
+
+    private static var uptime: Double { ProcessInfo.processInfo.systemUptime }
+
+    /// A new code for any reason: the schedule starts over for it.
+    private func codeReplaced(by newCode: RemotePairing) {
+        code = newCode
+        codeSchedule.newCode(at: Self.uptime)
+        refreshAddress(port: currentPort)
+    }
+
+    /// Rotates the code on screen, or replaces it after the screen closed, when that is due. Runs
+    /// with the state tick, twice a second while the server runs.
+    private func checkCodeSchedule() {
+        switch codeSchedule.due(at: Self.uptime) {
+        case .rotate:
+            let fresh = RemotePairing.generate()
+            server?.rotateCode(to: fresh)
+            codeReplaced(by: fresh)
+        case .expire:
+            let fresh = RemotePairing.generate()
+            server?.replaceCode(with: fresh)
+            codeReplaced(by: fresh)
             Diagnostics.log(.remote, "Unused code replaced")
+        case nil:
+            break
         }
     }
 
@@ -354,11 +369,11 @@ final class PhoneRemote {
             certificates = hashes
             secureFailed = port == nil
             refreshAddress(port: currentPort)
-        case .enrolled(let id, let credential, let name, let transport, let newCode):
-            // The code is used up: the screen shows the new one at once.
-            usedCodes = Array((usedCodes + [code]).suffix(RemoteKeys.maxUsedCodes))
-            code = newCode
-            refreshAddress(port: currentPort)
+        case .enrolled(let id, let credential, let name, let transport, let usedCode, let newCode):
+            // The code is used up: the screen shows the new one at once. A phone that paired with
+            // the grace code leaves the code on screen as it is.
+            usedCodes = Array((usedCodes + [usedCode]).suffix(RemoteKeys.maxUsedCodes))
+            if newCode != code { codeReplaced(by: newCode) }
             credentials[id] = credential
             phoneList.add(PairedPhone(id: id, name: name, paired: Date(), transport: .init(transport)))
             saveCredentials()
@@ -630,6 +645,7 @@ final class PhoneRemote {
     }
 
     private func tick() {
+        checkCodeSchedule()
         guard phones > 0, let browser else { return }
         readPageMedia(browser)
         screen.checkTop()
