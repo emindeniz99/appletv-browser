@@ -15,6 +15,8 @@ import SwiftUI
 enum BrowserAction: Equatable {
     case back, forward, reload, stop, home, search, newTab, closeTab, reopenTab, tabs
     case find, toggleDarkPages, scrollToTop, scrollToBottom, showQRCode
+    /// Hides the layers left over the page and unlocks its scrolling, once (`ClearOverlays`).
+    case clearOverlays
     case toggleBookmark, bookmarks, history, settings
     case reader, playVideo, sendEnter, zoomIn, zoomOut, zoomReset
     case toggleMode, toggleMobile, newPrivateTab, controls
@@ -293,6 +295,7 @@ struct BrowserMenuView: View {
         button("Home", "house.fill", .home)
         button("Top", "arrow.up.to.line", .scrollToTop, isEnabled: !state.isStartPage)
         button("Bottom", "arrow.down.to.line", .scrollToBottom, isEnabled: !state.isStartPage)
+        button("Clear Overlays", "square.3.layers.3d.down.right.slash", .clearOverlays, isEnabled: !state.isStartPage)
     }
 
     @ViewBuilder private var pageRow: some View {

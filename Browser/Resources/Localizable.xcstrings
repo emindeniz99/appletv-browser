@@ -1191,6 +1191,16 @@
         }
       }
     },
+    "Clear Overlays" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Katmanları Temizle"
+          }
+        }
+      }
+    },
     "Clear Site Data" : {
       "localizations" : {
         "tr" : {
@@ -1237,6 +1247,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ verileri temizlensin mi?"
+          }
+        }
+      }
+    },
+    "Cleared %lld overlays. This Site > Hide an Element hides one for good." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Cleared %lld overlay. This Site > Hide an Element hides one for good."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Cleared %lld overlays. This Site > Hide an Element hides one for good."
+                }
+              }
+            }
+          }
+        },
+        "tr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld katman temizlendi. Bu Site > Bir Öğeyi Gizle birini kalıcı olarak gizler."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld katman temizlendi. Bu Site > Bir Öğeyi Gizle birini kalıcı olarak gizler."
+                }
+              }
+            }
           }
         }
       }
@@ -2921,6 +2971,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Başka hiçbir web sitesi"
+          }
+        }
+      }
+    },
+    "No overlays found" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Katman bulunamadı"
+          }
+        }
+      }
+    },
+    "No overlays found. Scrolling unlocked." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Katman bulunamadı. Kaydırma açıldı."
           }
         }
       }
@@ -4836,6 +4906,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu sayfa zaten ekranın genişliğini dolduruyor."
+          }
+        }
+      }
+    },
+    "This page can't be cleared" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sayfa temizlenemiyor"
           }
         }
       }

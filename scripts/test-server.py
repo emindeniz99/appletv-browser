@@ -97,6 +97,7 @@ def index(handler, query):
             ("/find", "Find on Page: fixed text"),
             ("/article", "An article long enough for Reader"),
             ("/narrow", "A fixed 1000-pixel centred column (Fit to Width)"),
+            ("/stuck-overlay", "A pop-up hidden by a block list left its backdrop and locked scrolling (Clear Overlays; ?kind=fixed, passthrough, pseudo, dialog, shadow)"),
             ("/readability", "px, rem and em text, thin grey text, fixed and sticky bars, a cookie dialog and a mini player (Reading)"),
             ("/next?to=/find", "A page that moves on by itself (session saving)"),
             ("/late-title", "A page that sets its title two seconds after it loaded (history titles)"),
@@ -1014,6 +1015,74 @@ def find(handler, query):
         "A fixed banner with the word marmalade in it.</div>"
         "<p>Ordinary text with marmalade in it.</p>" + "<p>Filler line.</p>" * 40 + "<p>Last marmalade, far down.</p>"
         "<p>Expect: Find on Page for marmalade finds 3.</p>",
+    )
+
+
+@route("/stuck-overlay")
+def stuck_overlay(handler, query):
+    # A page whose pop-up was hidden by a block list but left its backdrop: a dark layer fixed over
+    # the whole viewport, with the page's scrolling still locked. Each ?kind= builds the layer a
+    # different way: backdrop (a div, body.modal-open { overflow: hidden }), fixed (body pinned with
+    # position: fixed and top: -1500px after a scroll, html overflow: hidden), passthrough (the
+    # backdrop has pointer-events: none), pseudo (body.modal-open::after), dialog (a modal <dialog>
+    # whose content the list hid), shadow (the backdrop in an open shadow root). What must stay: a
+    # fixed header bar and a fixed background under the text. Every 2 s the page sends its state to
+    # the server log as /beacon?overlay=<kind>&y=<scrollY>&scroll=<html overflow-y>,<body
+    # overflow-y>,<body position>&shown=<ids drawn>.
+    kinds = ["backdrop", "fixed", "passthrough", "pseudo", "dialog", "shadow"]
+    kind = query.get("kind", ["backdrop"])[0]
+    kind = kind if kind in kinds else "backdrop"
+    filler = "".join(f"<p>Paragraph {i}: the page's own text, which must stay readable.</p>" for i in range(1, 80))
+    links = " · ".join(f'<a href="/stuck-overlay?kind={k}">{k}</a>' for k in kinds)
+    shade = "position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.65);z-index:1000"
+    layer = ""
+    script = ""
+    if kind in ("backdrop", "fixed"):
+        layer = f'<div id="shade" class="overlay-backdrop" style="{shade}"></div>'
+    elif kind == "passthrough":
+        layer = f'<div id="shade" class="overlay-backdrop" style="{shade};pointer-events:none"></div>'
+    elif kind == "dialog":
+        layer = '<dialog id="shade"><div class="popup">Subscribe to read on</div></dialog>'
+        script += "document.getElementById('shade').showModal();"
+    elif kind == "shadow":
+        layer = '<overlay-host id="shade"></overlay-host>'
+        script += (
+            "customElements.define('overlay-host', class extends HTMLElement { constructor() { super();"
+            f"var d = document.createElement('div'); d.style.cssText = '{shade}';"
+            "this.attachShadow({mode: 'open'}).appendChild(d); } });"
+        )
+    if kind == "fixed":
+        # What modal libraries do to keep the place behind the dialog: pin body where it stood.
+        script += (
+            "scrollTo(0, 1500); setTimeout(function() { var y = scrollY;"
+            "document.documentElement.style.overflow = 'hidden';"
+            "document.body.style.cssText = 'position:fixed;top:-' + y + 'px;left:0;right:0'; }, 300);"
+        )
+    else:
+        script += "document.body.classList.add('modal-open');"
+    pseudo = shade if kind == "pseudo" else "display:none"
+    return page(
+        "Stuck overlay",
+        f"<style>body.modal-open{{overflow:hidden}}body.modal-open::after{{content:'';{pseudo}}}"
+        ".popup{display:none!important}dialog::backdrop{background:rgba(0,0,0,0.65)}</style>"
+        '<div id="sky" style="position:fixed;top:0;left:0;right:0;bottom:0;z-index:-1;'
+        'background:linear-gradient(#eef,#fff)"></div>'
+        '<header id="bar" style="position:fixed;top:0;left:0;right:0;height:60px;background:#246;color:#fff;'
+        'z-index:10;padding:10px 90px">A fixed header bar that must stay</header>'
+        f'<p style="margin-top:80px">Kinds: {links}</p>'
+        '<div class="popup" style="position:fixed;top:30%;left:30%;width:40%;background:#fff;z-index:1001">'
+        "A pop-up the block list hid</div>"
+        f"{layer}{filler}"
+        f"<script>{script}"
+        "function drawn(id){var e=document.getElementById(id);if(!e)return false;"
+        "if(e.tagName==='DIALOG')return e.open;if(e.shadowRoot)e=e.shadowRoot.firstChild;var r=e.getBoundingClientRect();"
+        "return getComputedStyle(e).display!=='none'&&r.width>0}"
+        "setInterval(function(){var h=getComputedStyle(document.documentElement),b=getComputedStyle(document.body);"
+        "var after=getComputedStyle(document.body,'::after'),shown=['shade','bar','sky'].filter(drawn);"
+        "if(after.display!=='none'&&after.position==='fixed')shown.push('after');"
+        f"fetch('/beacon?overlay={kind}&y='+Math.round(scrollY)+'&scroll='+h.overflowY+','+b.overflowY+','+b.position"
+        "+'&shown='+shown.join(','))},2000);"
+        "</script>",
     )
 
 

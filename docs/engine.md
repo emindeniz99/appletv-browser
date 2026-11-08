@@ -459,7 +459,8 @@ gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
   focus went to the card before each. The swipe is unchecked there: pyatv
   swipes moved neither focus nor anything else in the Tabs grid (left or
   up), so they say nothing about a thumb; it needs the owner's remote.
-- GO: Back, Forward, Reload (Stop while loading), Home, Top, Bottom.
+- GO: Back, Forward, Reload (Stop while loading), Home, Top, Bottom, Clear
+  Overlays ([Clear Overlays](#clear-overlays)).
 - PAGE: Find, Reader, Dark (remembered for the page's site, see
   [This Site](#this-site)), Mobile (iPad or iPhone agent on, Desktop off),
   Zoom Out, the zoom level (resets to 100%), Zoom In, Scroll Mode.
@@ -1336,6 +1337,68 @@ Show Hidden Elements Again; Settings > Userscripts lists every rule. The
 picker starts over only when the pointer reaches another element: its own
 outline is a DOM change that makes the browser check the pointer again, and
 on the TV that first undid every Up.
+
+### Clear Overlays
+
+Clear Overlays in the menu's GO row (dimmed on the start page) is for a
+page left unusable by a layer over it, typically a pop-up that a block
+list hid while its backdrop stayed, with the page's scrolling still
+locked. It acts once, on the page on screen, and remembers nothing; the
+toast names This Site > Hide an Element for a rule that lasts. The script
+(`ClearOverlays.script`) runs where the pointer scripts run, so it reaches
+closed shadow roots on tvOS 27 and open ones on 26; it covers the main
+frame only, and a layer inside a frame from another origin stays.
+
+It measures every `position: fixed`, `absolute` or `sticky` element of
+the main document and its shadow roots, each modal `<dialog>` (its
+`::backdrop` covers the viewport), and `html`'s and `body`'s fixed
+`::before` and `::after`, and `ClearOverlays.verdict` decides, in this
+order:
+
+- Kept: under 60% of the viewport (a header, a cookie bar, a corner
+  player); the page's full-screen element, anything in it or holding it;
+  a layer holding the page's largest video (200 by 112 or more) or lying
+  on it, like a player's controls; a layer with half the page's text or
+  more (at least 200 characters), which is the page itself (an app that
+  scrolls inside a fixed shell); a layer that is not on top (a hit test
+  inside it finds something else) and has no positive z-index, such as a
+  fixed background under the text; a layer with nothing of the page under
+  it, such as a large hero picture; an invisible layer (opacity 0) that
+  lets clicks through.
+- Hidden: a dialog (`<dialog open>`, `role=dialog` or `alertdialog`,
+  `aria-modal=true`, or an id or class with modal, overlay, backdrop,
+  popup, pop-up, lightbox or interstitial); a near-empty layer (under 100
+  characters); a see-through one (opacity under 1, a background with
+  alpha under 1 and no image, or a backdrop filter).
+- Kept otherwise: an opaque layer with text that is no dialog.
+
+A hidden element gets an inline `display: none !important`; a modal
+dialog is closed; a pseudo-element backdrop gets a style rule. A wrapper
+and the backdrop inside it count once. After hiding something, `inert`
+comes off `body`'s children, as modal libraries set it there.
+
+Scrolling (`ClearOverlays.scrollLock`): `overflow-y: hidden` or `clip` on
+`body`, or on `html` unless `body` is the page's own scroller, is lifted,
+and a `body` pinned with `position: fixed` goes back to `static`. The
+inline styles are removed and a style sheet with `:not(#…)` twice in each
+selector overrides the page's `!important` rules. A pinned body's negative
+`top` is where the reader was, and the page scrolls back there.
+
+The toast reads "Cleared N overlays", "No overlays found. Scrolling
+unlocked." or "No overlays found", and the diagnostics log names the rule
+behind each hidden layer.
+
+In the simulator (tvOS 27.2, 2026-11-08), on `/stuck-overlay`: every kind
+(a backdrop `div`, a pinned body, a `pointer-events: none` backdrop,
+`body::after`, a modal `<dialog>`, a backdrop in an open shadow root) was
+cleared with "Cleared 1 overlay", the fixed header bar and the fixed
+background under the text stayed, and the page scrolled again; the pinned
+body came back at 1500, where it had been. `/readability` (fixed header
+and footer, a cookie dialog, a privacy notice, a mini player), `/find` and
+`/video` answered "No overlays found" and kept everything. The browser's
+own Top and Bottom scroll the web view's scroll view, which moved a page
+locked with `overflow: hidden` before Clear Overlays too; a body pinned
+with `position: fixed` does not move that way.
 
 ### Checked on the Apple TV
 

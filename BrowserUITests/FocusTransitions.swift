@@ -315,7 +315,7 @@ nonisolated final class FocusTransitions: XCTestCase {
                 "GO",
                 [
                     "menu.back", "menu.forward", "menu.reload", "menu.stop", "menu.home", "menu.scrollToTop",
-                    "menu.scrollToBottom",
+                    "menu.scrollToBottom", "menu.clearOverlays",
                 ]
             ),
             (
