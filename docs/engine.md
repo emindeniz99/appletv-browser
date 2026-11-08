@@ -2237,9 +2237,8 @@ suspended as before, so a hidden page cannot start a sound unseen. Rules:
   tab when it has media, else the tab playing behind it that was left
   last (`BrowserViewController.mediaTab`). WebKit's own Now Playing
   picks the playing element across all web views itself, so the remote's
-  Play/Pause reaches the tab that plays. The phone's media buttons still
-  act on the shown tab (`PhoneRemote` uses `currentTab`; switching it to
-  `mediaTab` is left to the phone work).
+  Play/Pause reaches the tab that plays. The phone's media buttons and its
+  Now Playing read act on the same tab (`PhoneRemote` uses `mediaTab`).
 
 In the simulator (2026-11-08) `/audio?autoplay=1` in one tab kept sending
 `audio=playing` reports with `hidden=true` after `/find` opened in a new
