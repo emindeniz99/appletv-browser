@@ -34,7 +34,7 @@ reload loses the user's place.
 
 ### The app quit when a page's video went full screen (2026-11-08)
 
-The TV's crash report at 06:34:45 (build `573328b`): an Objective-C
+The TV's crash report at 06:34:45 (build `7e2ff19`): an Objective-C
 exception from UIKit's `_screenBasedFocusUnsupported`, raised by
 `requestFocusUpdate(to:)` in `BrowserViewController.followPageFullscreen()`
 as WebKit reported the page entering or leaving full screen. The request
@@ -88,7 +88,7 @@ WebKit reports it (`WKFrameInfo`) for a video or captured stream in a
 subframe; cookies still go only when the video, its frame and the page
 are one site; the player sends the page's user agent. After it, `/hotlink`
 (HLS and `?kind=mp4`) played with the frame's address as Referer and no
-cookie, in the simulator and on the TV (private tab, build `39e0889a7fff`).
+cookie, in the simulator and on the TV (private tab, build `727d74948ba1`).
 
 The site's other source (source A, JW Player in a frame on
 `embed.example`, found by agent AB with Web Inspector) serves its HLS

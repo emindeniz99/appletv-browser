@@ -666,12 +666,12 @@ Apple TV and pushed before the next starts. Open bugs in
      web content process end, and no Thread Sanitizer, Main Thread Checker
      or Swift executor report. The simulator's own screen saver
      (`IdleScreen`) crashed four times and `intelligencetasksd` once; both
-     are system processes. A fifth 15-minute run on main at `8876660`
+     are system processes. A fifth 15-minute run on main at `07ee0dd`
      (seed 1005, after the WebKit engine round) was clean too: 770
      presses, 2,374 phone commands. BrowserCore's 641 tests pass under
      `--sanitize=thread`. Under Address Sanitizer: monkey runs of 5 minutes
-     (main at `9e336fb`) and 2 minutes (`8876660`) with no report,
-     `FocusTransitions` 21 of 21 (`8876660`), and the package tests with
+     (main at `9e336fb`) and 2 minutes (`07ee0dd`) with no report,
+     `FocusTransitions` 21 of 21 (`07ee0dd`), and the package tests with
      one timing failure (`DeadlineTests`: a 1 s limit measured 1.3 s on a
      loaded Mac).
    - Crash reports collected automatically: a script that pulls the TV's
@@ -754,17 +754,15 @@ FilterLists.com as a third catalog waits until people ask for it.
 
 Owner, 2026-11-08: the repository goes public within weeks. Before that:
 
-- **No obscure third-party site names, in history too.** Since 2026-11-08
-  docs and tests name the film site of the 2026-11-07 research only through
-  `.example` hosts ("the film site", "source A", "source B"); the real
-  names are kept outside this repository. Four commit messages, older
-  versions of twelve files and one old file name still carry them. Rewrite
-  them with `git filter-repo` (`--replace-text`, `--replace-message`,
-  `--path-rename`), then update the commit IDs the docs cite (BUGS.md,
-  ROADMAP.md, testing.md) and the local crash record
-  (`~/Library/Caches/appletv-browser/crashes/builds.txt`) from
-  filter-repo's commit map, and reinstall the TV build so its build ID
-  matches. Well-known sites (YouTube, Netflix, BBC, …) stay.
+- **No obscure third-party site names, in history too.** Done
+  2026-11-08. Docs and tests name the film site of the 2026-11-07 research
+  only through `.example` hosts ("the film site", "source A", "source B");
+  the real names are kept outside this repository. `git filter-repo`
+  rewrote the 72 commits after `b4f43a1` (`--refs b4f43a1..main`, text,
+  messages and one file name), so the 362 commits before it, Webby's
+  signed ones included, keep their IDs; the five citations of rewritten
+  commits in the docs were updated. Well-known sites (YouTube, Netflix,
+  BBC, …) stay.
 - **Delete the GitHub repository and create it again** from the rewritten
   history, so GitHub keeps no copy of the old commits. Nothing is lost:
   there are no issues or pull requests (2026-11-08); the repository
