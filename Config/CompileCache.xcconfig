@@ -19,4 +19,6 @@ CLANG_OTHER_PREFIX_MAPPINGS = $(WORKSPACE_DIR)=/^workspace
 // Past this size the cache starts a new generation, which keeps the previous one as its upstream;
 // scripts/xcodebuild.sh deletes the older ones after each build, so the folder stays under about
 // twice this. One Release device build and one Debug simulator build of main take about 830 MB.
-COMPILATION_CACHE_LIMIT_SIZE = 3G
+// 10G (owner, 2026-11-08: "raise it"): up to about 20 GB on the work disk, room for many worktrees'
+// builds of different commits; the work disk had 47 GB free when this was set.
+COMPILATION_CACHE_LIMIT_SIZE = 10G
