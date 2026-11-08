@@ -23,6 +23,8 @@ source. Human-facing setup is in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 Xcode is pinned in `.xcode-version`; everything else in `mise.toml` (Bun, uv)
 and `.python-version`. Once per checkout: `mise trust && mise install`.
+Once per clone: the String Catalog merge driver
+([`testing.md`](docs/testing.md#string-catalog-merges)).
 `mise tasks` lists the commands; the common ones:
 
 - `mise run lint`: swift-format, the concurrency lint and `bun check`.

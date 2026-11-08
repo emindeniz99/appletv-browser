@@ -9,7 +9,7 @@
 # Usage: scripts/merge-gate.sh <branch> [-m "<merge subject>"] [--install] [--continue]
 #   --continue  the merge stopped on conflicts and you finished it by hand in the worktree
 #               (commit included); start again at the lint.
-#   Run it in the background: the build and tests take 5 to 10 minutes.
+#   Run it in the background: it takes about 2.5 minutes (lint, build and tests).
 # Environment: WB_WORK_ROOT (docs/testing.md, Work folder; default build/), where the worktree,
 # DerivedData, SwiftPM build and compile cache (scripts/xcodebuild.sh) go; WB_ATV_UDID with
 # --install. Locks: devlock "merge-gate"
@@ -21,6 +21,7 @@ if [ -z "${WB_MERGE_GATE_LOCKED:-}" ]; then
     WB_MERGE_GATE_LOCKED=1 exec devlock run merge-gate "merge gate: $*" 3600 -- "$0" "$@"
 fi
 root=$(cd "$(dirname "$0")/.." && pwd)
+xcstrings_driver="/usr/bin/python3 -I scripts/git/merge-xcstrings.py %O %A %B %P"
 work=${WB_WORK_ROOT:-$root/build}
 tree="$work/merge-worktree"
 derived="$work/DerivedData/merge"
@@ -54,7 +55,9 @@ if [ "$resume" = 0 ]; then
     if [ -d "$tree" ]; then git -C "$root" worktree remove --force "$tree"; fi
     git -C "$root" worktree add -q --detach "$tree" origin/main
     [ -n "$subject" ] || subject="Merge branch '$branch'"
-    if ! git -C "$tree" merge --no-ff -q -m "$subject" "$branch"; then
+    # String Catalogs merge key by key (.gitattributes), so two branches adding strings do not
+    # conflict.
+    if ! git -C "$tree" -c merge.xcstrings.driver="$xcstrings_driver" merge --no-ff -q -m "$subject" "$branch"; then
         echo "CONFLICTS in $tree:" >&2
         git -C "$tree" diff --name-only --diff-filter=U >&2
         echo "Resolve them there, commit, then run again with --continue." >&2

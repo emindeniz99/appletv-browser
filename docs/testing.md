@@ -37,7 +37,7 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run atv -- …` | the pyatv helper, through uv |
 | `mise run menu-flash -- <sim-udid>` | records the menu while focus moves and fails on buttons that flash white ([Menu buttons flashing white](#menu-buttons-flashing-white)) |
 | `mise run owner-hold -- start\|stop\|claim …` | the owner's hold on the TV, and taking it over once they left ([Sharing the TV with the owner](#sharing-the-tv-with-the-owner)) |
-| `mise run test:scripts` | the scripts' own tests: the owner-hold rule (unittest, pinned Python) and the reference rule reader (`bun test`) |
+| `mise run test:scripts` | the scripts' own tests: the owner-hold rule and the String Catalog merge driver (unittest, pinned Python) and the reference rule reader (`bun test`) |
 | `mise run inspect -- …` | the Web Inspector client |
 | `mise run rule-compare`, `mise run test:scripts` | the conversion against uBO's and AdGuard's reading, and the reference reader's tests ([Comparing the conversion](#comparing-the-conversion-with-ubos-and-adguards-reading)) |
 | `mise run smoke -- --sim <udid>` | the site smoke corpus in your own simulator ([Site smoke corpus](#site-smoke-corpus)) |
@@ -186,8 +186,15 @@ Your checkout and its uncommitted work are never touched.
 
 On conflicts it stops and names the files. Resolve them in the worktree,
 commit, and run it again with `--continue`, which starts at the lint. The
-logs are in `$WB_WORK_ROOT/merge-logs`. It takes 5 to 10 minutes, so run it
-in the background.
+logs are in `$WB_WORK_ROOT/merge-logs`. A code merge took 2 minutes 20 s
+on 2026-11-08 (lint 9 s, the Release build 71 s without the compile cache,
+the package tests 57 s), plus any wait for the `xcode-build` and
+`native-tests` locks, so run it in the background.
+
+The gate merges String Catalogs (`*.xcstrings`) with
+`scripts/git/merge-xcstrings.py` ([String Catalog
+merges](#string-catalog-merges)), so two branches that add strings do not
+stop it.
 
 A merge that changes only files under `docs/` and Markdown files at the
 root (`README.md`, `AGENTS.md` and the like) takes a fast path: the lint
@@ -197,6 +204,30 @@ those files. Any other file, including the old side of a file moved into
 `docs/`, takes the full path. The gate prints which path it took and, for
 the full one, the first file that made it full. The fast path took 11 s
 on 2026-11-08.
+
+### String Catalog merges
+
+`Browser/Resources/Localizable.xcstrings` is one JSON file with its keys
+sorted, so two branches that each add a string usually change neighbouring
+lines, and git's line merge calls that a conflict. `.gitattributes` gives
+`*.xcstrings` the `xcstrings` merge driver, `scripts/git/merge-xcstrings.py`:
+a three-way merge of the JSON, string by string and, inside a string,
+language by language and field by field. Only a value both sides changed
+differently (two translations of one string) still stops the merge, and the
+driver names it. It writes the file the way Xcode does, so a clean merge
+leaves no formatting diff.
+
+The merge gate passes the driver with `git -c`. For your own merges (main
+into a branch), set it once per clone; worktrees share the setting:
+
+```bash
+git config merge.xcstrings.driver '/usr/bin/python3 -I scripts/git/merge-xcstrings.py %O %A %B %P'
+```
+
+Without it git falls back to its line merge. `mise run test:scripts` runs
+the driver's tests: real git merges in a scratch repository on top of the
+app's own catalog, where two neighbouring new strings conflict without the
+driver and merge with it.
 
 ## Block lists
 
