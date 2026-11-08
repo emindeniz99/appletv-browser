@@ -2058,9 +2058,12 @@ Website Settings lists them):
 
 - **Minimum Font Size**: Off, 14, 16, 18, 20 or 24 CSS pixels. Text drawn
   smaller grows to it, in every frame.
-- **Text Size**: 100% to 200%. Every text grows by that much and the
-  layout keeps its widths: lines wrap sooner, boxes of fixed height can cut
-  text off. Unlike Page Zoom, the page never gets wider than the screen.
+- **Text Size**: 50% to 200% (50, 75, 90, 100, 110, 125, 150, 175, 200).
+  Every text grows or shrinks by that much and the layout keeps its
+  widths: lines wrap sooner, boxes of fixed height can cut text off.
+  Unlike Page Zoom, the page never gets wider than the screen. Below 100%
+  is for sites made for a TV whose type is too big (after Nebula's 50 to
+  200); Minimum Font Size still holds there.
 - **Bolder Text** (off): text lighter than regular weight (300, 200) is
   drawn at 400, and text whose contrast with the colour behind it is under
   4.5 to 1 (WCAG AA) is moved towards black, or towards white on a dark
