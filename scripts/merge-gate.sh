@@ -5,7 +5,10 @@
 #   2. `mise run lint`, a Release build for the Apple TV, and the BrowserCore package tests;
 #   3. only if all three pass: push to origin main and fast-forward this checkout;
 #   4. with --install, put the merged build on the TV (scripts/device/install.sh).
-# Usage: scripts/merge-gate.sh <branch> [-m "<merge subject>"] [--install] [--continue]
+#   With --e2e, step 2 also builds Release for the simulator and runs the phone remote's quick
+#   tier (mise run e2e:quick) in a simulator of its own, deleted afterwards: for a branch that
+#   touches the remote, the panel, the loader or profiles (docs/testing.md#merging-a-branch).
+# Usage: scripts/merge-gate.sh <branch> [-m "<merge subject>"] [--install] [--e2e] [--continue]
 #   --continue  the merge stopped on conflicts and you finished it by hand in the worktree
 #               (commit included); start again at the lint.
 #   Run it in the background: the build and tests take 5 to 10 minutes.
@@ -28,18 +31,20 @@ logs="$work/merge-logs"
 branch=""
 subject=""
 install=0
+e2e=0
 resume=0
 while [ $# -gt 0 ]; do
     case "$1" in
     -m) subject=$2; shift ;;
     --install) install=1 ;;
+    --e2e) e2e=1 ;;
     --continue) resume=1 ;;
     -*) echo "unknown option: $1" >&2; exit 2 ;;
     *) branch=$1 ;;
     esac
     shift
 done
-[ -n "$branch" ] || { echo "usage: scripts/merge-gate.sh <branch> [-m subject] [--install] [--continue]" >&2; exit 2; }
+[ -n "$branch" ] || { echo "usage: scripts/merge-gate.sh <branch> [-m subject] [--install] [--e2e] [--continue]" >&2; exit 2; }
 [ "$install" = 0 ] || : "${WB_ATV_UDID:?Set WB_ATV_UDID to the Apple TV UDID for --install}"
 
 # A non-interactive shell can have Homebrew's older Bun ahead of the one mise.toml pins, even
@@ -87,6 +92,24 @@ if ! mise -C "$tree" run test -- --scratch-path "$swiftpm" >"$logs/test.log" 2>&
 fi
 grep -E 'Test run with' "$logs/test.log"
 if pgrep -x xctest >/dev/null; then echo "warning: an xctest process is still running" >&2; fi
+
+if [ "$e2e" = 1 ]; then
+    if ! devlock run xcode-build "merge gate: simulator build of $branch" 1800 -- \
+        xcodebuild -project "$tree/Browser.xcodeproj" -scheme Browser -configuration Release \
+        -destination 'generic/platform=tvOS Simulator' -derivedDataPath "$derived-sim" build \
+        >"$logs/sim-build.log" 2>&1; then
+        grep -E 'error:' "$logs/sim-build.log" | head -20; echo "SIMULATOR BUILD FAILED (log: $logs/sim-build.log)"; exit 1
+    fi
+    sim=$(xcrun simctl create "MergeGate-e2e" "Apple TV 4K (2nd generation)" com.apple.CoreSimulator.SimRuntime.tvOS-27-2)
+    trap 'xcrun simctl shutdown "$sim" >/dev/null 2>&1; xcrun simctl delete "$sim"' EXIT
+    xcrun simctl boot "$sim"
+    xcrun simctl bootstatus "$sim" -b >/dev/null
+    xcrun simctl install "$sim" "$derived-sim/Build/Products/Release-appletvsimulator/Browser.app"
+    if ! mise -C "$tree" run e2e:quick -- --sim "$sim" >"$logs/e2e.log" 2>&1; then
+        grep -E '^FAIL|checks passed' "$logs/e2e.log"; echo "E2E FAILED (log: $logs/e2e.log)"; exit 1
+    fi
+    grep -E 'checks passed' "$logs/e2e.log"
+fi
 
 git -C "$tree" push -q origin HEAD:main
 echo "pushed $(git -C "$tree" rev-parse --short HEAD) to main"
