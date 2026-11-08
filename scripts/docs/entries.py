@@ -60,12 +60,17 @@ def list_roadmap(root, which):
             print(f"  {name:<55} {first[2:]}")
 
 
+# This lint's own tests name made-up bug and candidate files on purpose; they are fixtures, not links.
+FIXTURE_FILES = {"scripts/docs/test_entries.py"}
+
+
 def tracked_files(root):
     try:
         out = subprocess.run(["git", "-C", root, "ls-files"], capture_output=True, text=True, check=True).stdout
-        return [p for p in out.split("\n") if p]
+        files = [p for p in out.split("\n") if p]
     except (OSError, subprocess.CalledProcessError):
-        return [os.path.relpath(os.path.join(d, n), root) for d, _, ns in os.walk(root) for n in ns]
+        files = [os.path.relpath(os.path.join(d, n), root) for d, _, ns in os.walk(root) for n in ns]
+    return [p for p in files if p not in FIXTURE_FILES]
 
 
 def commit_exists(root, commit):
