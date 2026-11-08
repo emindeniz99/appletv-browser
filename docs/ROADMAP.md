@@ -756,6 +756,17 @@ the TV was off for every step.
   Dark Reader 4.9.135 still darkens `/article`, and its popup, which hung
   before a fix to the shim (BUGS.md), now opens and switched the page to
   Light. Not checked on the Apple TV.
+- Full-Screen Player (owner, 2026-11-08, branch `feat/site-fullscreen`):
+  Settings > Browsing, This Site > Page and THIS SITE's Site's Player
+  button choose what a site's own `requestFullscreen` opens: Native Player
+  (the default) or Site's Player, which leaves the page full screen with the
+  site's controls, so a player that goes full screen on a double click no
+  longer opens the native player. A video's `webkitEnterFullscreen`, Play
+  Video and a held Play/Pause still open it (`FullScreenPlayer`;
+  [`engine.md`](engine.md#video)). Found on the way and fixed: after a page
+  had been full screen, the menu opened with nothing focused and Menu left
+  the app ([`BUGS.md`](BUGS.md)). Simulator only; not checked on the Apple
+  TV.
 
 ## Known limits
 

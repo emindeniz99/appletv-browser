@@ -2271,6 +2271,17 @@ when the element holds a video and the native player opens over it
 sent the app to the background. The display link makes the browser's
 window key again whenever it loses it during full screen.
 
+WebKit's window taking the key status had one more effect: the browser's
+window remembered the page's surface as its focused item and sent every
+later focus update there, so the menu or a panel opened during or after
+full screen showed with nothing focused, and Menu then left the app. Each
+time the browser's window takes the key status back, the surface is hidden
+for one focus update, which makes the window forget it
+(`takeFocusBack`; [`BUGS.md`](BUGS.md)). Scrolling works
+in a full-screen element that scrolls: on `/page-fullscreen?long=1` (a box
+taller than the screen) the arrows scrolled it to its last line
+(`pfs=scroll&top=…` up to 2894), simulator, 2026-11-08.
+
 In the simulator (2026-11-07), on `/page-fullscreen`: Full Screen filled
 the screen with the box (`pfs=change&element=box`), WebKit's × showed at
 the top left under the browser's pointer, a click on Click me inside the
