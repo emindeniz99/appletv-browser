@@ -750,6 +750,30 @@ Not possible on tvOS: on-device page translation (Apple's
 
 FilterLists.com as a third catalog waits until people ask for it.
 
+## Before the repository goes public
+
+Owner, 2026-11-08: the repository goes public within weeks. Before that:
+
+- **No obscure third-party site names, in history too.** Since 2026-11-08
+  docs and tests name the film site of the 2026-11-07 research only through
+  `.example` hosts ("the film site", "source A", "source B"); the real
+  names are kept outside this repository. Four commit messages, older
+  versions of twelve files and one old file name still carry them. Rewrite
+  them with `git filter-repo` (`--replace-text`, `--replace-message`,
+  `--path-rename`), then update the commit IDs the docs cite (BUGS.md,
+  ROADMAP.md, testing.md) and the local crash record
+  (`~/Library/Caches/appletv-browser/crashes/builds.txt`) from
+  filter-repo's commit map, and reinstall the TV build so its build ID
+  matches. Well-known sites (YouTube, Netflix, BBC, …) stay.
+- **Delete the GitHub repository and create it again** from the rewritten
+  history, so GitHub keeps no copy of the old commits. Nothing is lost:
+  there are no issues or pull requests (2026-11-08); the repository
+  settings are set again.
+- **The publishing checks** of a playground graduation: gitleaks and
+  trufflehog over the whole history, a `/security-review`, a sweep for the
+  owner's folder paths and device names, and least-privilege Actions if CI
+  is added.
+
 ## Later
 
 Both need an explicit App ID; the app signs with a wildcard profile
