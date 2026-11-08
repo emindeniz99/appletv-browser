@@ -167,6 +167,7 @@ private let page = """
     El.prototype.removeAttribute = function(n) { delete this.attrs[n]; };
     El.prototype.matches = function(s) { return s === ':modal' && !!this.modal; };
     El.prototype.close = function() { this.closed = true; };
+    El.prototype.contains = function(o) { for (var n = o; n; n = n.parentNode) { if (n === this) { return true; } } return false; };
     El.prototype.getBoundingClientRect = function() {
       var b = this.box; return {left: b.l, top: b.t, right: b.r, bottom: b.b, width: b.r - b.l, height: b.b - b.t};
     };
@@ -205,6 +206,7 @@ private let page = """
       if (el.set.display) { cs.display = el.set.display; }
       return cs;
     }
+    document.defaultView = window;
     function add(parent, tag, props) { return parent.appendChild(new El(tag, props)); }
     // The article every case shares: a long text under everything.
     var article = add(body, 'MAIN', {box: {l: 0, t: 0, r: 1920, b: 3000}, text: new Array(200).join('Readable text. ')});
@@ -321,5 +323,48 @@ private let page = """
             ClearOverlays.Result(json: #"{"hidden":0,"unlocked":false,"reasons":[]}"#)
                 == ClearOverlays.Result(hidden: 0, unlocked: false))
         #expect(ClearOverlays.Result(json: "") == nil)
+    }
+}
+
+/// The picker points with hit tests, which pass through a layer with `pointer-events: none`: on a page
+/// darkened by such a backdrop, pointing selects the paragraph under it and the backdrop cannot be
+/// chosen. Up ("larger") from the top of the page reaches it instead.
+@Suite struct PickerLayerTests {
+    private func layer(_ setup: String, at point: (Double, Double) = (960, 540), from: String = "paragraph") throws
+        -> String
+    {
+        try evaluate(
+            "var found = (\(ElementPicker.passThroughLayer))(document, \(point.0), \(point.1), \(from), []); "
+                + "found ? (found.id || found.tagName) : 'none'",
+            setup: page + "var paragraph = add(article, 'P', {box: {l: 90, t: 500, r: 900, b: 560}});" + setup
+        ).toString()
+    }
+
+    @Test("A see-through backdrop that hit tests miss is offered above the element pointed at")
+    func passThroughBackdrop() throws {
+        let setup = """
+            add(body, 'DIV', {id: 'shade', box: {l: 0, t: 0, r: 1920, b: 1080},
+              cs: {position: 'fixed', pointerEvents: 'none', backgroundColor: 'rgba(0, 0, 0, 0.6)'}});
+            """
+        #expect(try layer(setup) == "shade")
+    }
+
+    @Test("A layer hit tests do find, a small one, an invisible one or one off the point is not offered")
+    func notOffered() throws {
+        #expect(
+            try layer("add(body, 'DIV', {id: 'hit', box: {l: 0, t: 0, r: 1920, b: 1080}, cs: {position: 'fixed'}});")
+                == "none")
+        #expect(
+            try layer(
+                "add(body, 'DIV', {box: {l: 0, t: 0, r: 1920, b: 500}, cs: {position: 'fixed', pointerEvents: 'none'}});",
+                at: (960, 100)) == "none")
+        #expect(
+            try layer(
+                "add(body, 'DIV', {box: {l: 0, t: 0, r: 1920, b: 1080}, cs: {position: 'fixed', pointerEvents: 'none', opacity: '0'}});"
+            ) == "none")
+        #expect(
+            try layer(
+                "add(body, 'DIV', {box: {l: 0, t: 0, r: 1920, b: 1080}, cs: {position: 'fixed', pointerEvents: 'none'}});",
+                at: (1950, 540)) == "none")
     }
 }

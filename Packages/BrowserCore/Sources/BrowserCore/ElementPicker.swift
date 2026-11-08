@@ -27,7 +27,11 @@ public enum ElementPicker {
           if (!el) { return ''; }
           if (el.getRootNode && el.getRootNode() !== document && el.getRootNode().host) { el = el.getRootNode().host; }
           if (el === document.documentElement || el === document.body) { el = null; }
-          if (!el) { P.pointed = null; P.hide(); return ''; }
+          P.x = x - window.scrollX; P.y = y - window.scrollY;
+          // Over nothing but the page itself: a backdrop that hit testing goes through is what shows.
+          if (!el) { el = (\(passThroughLayer))(document, P.x, P.y, null, [P.box]); }
+          // Nothing outlined is nothing selected, so a click does not offer a stale element.
+          if (!el) { P.pointed = null; P.target = null; P.hide(); return ''; }
           // The pointer moved to another element: start from it. Asked again over the same one
           // (a hover refresh after the page changed, the outline included), keep a parent that
           // Up chose.
@@ -37,14 +41,18 @@ public enum ElementPicker {
         """
     }
 
-    /// Up: the selected element's parent (never `body` or `html`). Answers the description.
+    /// Up: the selected element's parent (never `body` or `html`); from the top, a layer over the
+    /// point that hit testing goes through (`passThroughLayer`). Answers the description.
     public static let parent = """
         (function(){
           \(state)
           var el = P.target;
           if (!el) { return ''; }
           var up = el.parentElement;
-          if (!up || up === document.body || up === document.documentElement) { return P.show(); }
+          if (!up || up === document.body || up === document.documentElement) {
+            up = (\(passThroughLayer))(document, P.x, P.y, el, P.trail.concat([P.box]));
+            if (!up) { return P.show(); }
+          }
           P.trail.push(el);
           P.target = up;
           return P.show();
@@ -61,6 +69,32 @@ public enum ElementPicker {
           if (down) { P.target = down; }
           return P.show();
         })();
+        """
+
+    /// `function(document, x, y, element, skip) -> element | null`: the largest layer over viewport
+    /// point (`x`, `y`) that lets pointer events through (`pointer-events: none`), drawn
+    /// (`display`, `visibility`, opacity above 0), `position: fixed` or `absolute`, covering at
+    /// least `ClearOverlays.minimumCover` of the viewport, and neither `element` nor holding it;
+    /// `skip` lists what not to offer (the picker's own outline, the elements Up came from). Hit testing never finds such a layer, so pointing
+    /// cannot select a dark backdrop made that way; Up from the top reaches it instead.
+    public static let passThroughLayer = """
+        function(doc, x, y, el, skip) {
+          var view = doc.defaultView, vw = view.innerWidth, vh = view.innerHeight, best = null, area = 0;
+          var list = doc.body ? doc.body.querySelectorAll('*') : [];
+          for (var i = 0; i < list.length; i++) {
+            var n = list[i];
+            if (n === el || skip.indexOf(n) >= 0 || n.contains(el)) { continue; }
+            var st = view.getComputedStyle(n);
+            if (st.pointerEvents !== 'none' || (st.position !== 'fixed' && st.position !== 'absolute') ||
+                st.display === 'none' || st.visibility === 'hidden' || !(parseFloat(st.opacity) > 0)) { continue; }
+            var r = n.getBoundingClientRect();
+            if (x < r.left || x >= r.right || y < r.top || y >= r.bottom) { continue; }
+            var w = Math.min(r.right, vw) - Math.max(r.left, 0), h = Math.min(r.bottom, vh) - Math.max(r.top, 0);
+            if (w <= 0 || h <= 0 || w * h < \(ClearOverlays.minimumCover) * vw * vh || w * h <= area) { continue; }
+            best = n; area = w * h;
+          }
+          return best;
+        }
         """
 
     /// The selection as JSON `{selector, count, label}`, or '' with nothing selected.

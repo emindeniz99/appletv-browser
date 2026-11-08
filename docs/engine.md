@@ -1338,6 +1338,22 @@ picker starts over only when the pointer reaches another element: its own
 outline is a DOM change that makes the browser check the pointer again, and
 on the TV that first undid every Up.
 
+Hit testing (`elementFromPoint`) cannot find three kinds of full-page
+backdrop, so pointing cannot select them. A layer with `pointer-events:
+none` lets the hit through to the text under it: Up from the top of the
+page (the element whose parent is `body`) now offers the largest such
+layer over the pointer, and pointing at bare page (only `body` or `html`
+under the pointer) selects it directly (`ElementPicker.passThroughLayer`;
+`?kind=passthrough` on `/stuck-overlay`). Pointing at bare page with no
+such layer now selects nothing, where it used to keep the last element
+while hiding its outline, so a click offered an element no longer shown.
+Still out of the picker's reach: a backdrop drawn as `html`'s or `body`'s
+`::before` or `::after` (the hit is `body`, which the picker never
+offers), and a modal `<dialog>`, whose `::backdrop` and box sit in the top
+layer above the picker's outline; hiding the dialog with `display: none`
+would also leave it modal, the rest of the page inert. Clear Overlays
+handles both.
+
 ### Clear Overlays
 
 Clear Overlays in the menu's GO row (dimmed on the start page) is for a
