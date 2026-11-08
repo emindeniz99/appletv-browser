@@ -1044,6 +1044,31 @@ The watchdog test opens the player from the menu's Play Video: a held
 Play/Pause over a playing page opens the menu instead
 (`testHoldPlayPauseOpensMenuWhileMediaPlays`).
 
+## Now Playing
+
+`scripts/sim/now-playing.py` launches the app in your simulator on a page,
+optionally holds Play/Pause to open the native player (`--native`, needs
+`axe`), and prints every title `mediaremoted` got from that launch, by
+player: WebKit's (`com.apple.WebKit.GPU/…`, a page's media) or the app's
+own (AVKit's native player). Players of earlier launches are left out by
+their pids, since `mediaremoted` goes on naming them for a while.
+`--forbid` and `--expect` make it a check:
+
+```bash
+/usr/bin/python3 -I scripts/sim/now-playing.py --sim <sim-udid> \
+  --url 'http://127.0.0.1:8200/audio?autoplay=1&session=1' \
+  --forbid 'Secret Song' --forbid 'Audio page' --expect 'Web Browser' -- -WBProfile <pin-profile-id>
+```
+
+On 2026-11-08 (simulator, tvOS 27.2), with a test profile made with
+`-WBProfile bbbbbbb1 -WBProfilePIN 1234`: page media published "Secret
+Song" in the default profile and "Web Browser" in the PIN profile; the
+native player on `/video` published "Video with subtitles" and "Web
+Browser"; `-settings.hideNowPlaying NO` in the PIN profile and `YES` in the
+default one turned it around. WebKit's
+`_nowPlayingMediaTitleAndArtist:` answered an empty title in every case
+on tvOS, so it cannot stand in for this log.
+
 ## Profile tests in the simulator
 
 `BrowserUITests/ProfileTests` opens profiles with `-WBProfile` and through

@@ -68,6 +68,40 @@ The native player shows the tab's title, the site and the page's image
 ("Private Tab" alone in a private tab). Nothing about it is stored
 ([`engine.md`](engine.md#page-media)).
 
+**Hide What's Playing from Other Devices** (Settings > Privacy, per
+profile, on by default for a profile with a PIN; owner, 2026-11-08: "while
+I'm in a PIN profile, nobody in the house should see that I'm playing
+something"). While it is on, Now Playing gets the app's name and nothing
+of the page:
+
+- Page media: the profile's web views have no Media Session API, so a
+  page's title, artist and artwork never reach WebKit's player, and every
+  `<audio>` and `<video>` gets the app's name as its `title` attribute
+  (a client-world script, in every frame), which WebKit publishes before
+  the document's title or the source's site.
+- The native player: tvOS has no switch to keep AVKit out of Now Playing
+  (`updatesNowPlayingInfoCenter` is iOS-only), so its item's only
+  metadata is the app's name, with no site or image, and the page's
+  `og:image` is not fetched.
+- The app's own Now Playing trial (`-WBAppNowPlaying`) publishes nothing.
+- The phone remote: a session to a profile with a PIN gets nothing until
+  that phone types the PIN ([`remote.md`](remote.md#profiles)); an
+  unlocked phone sees what plays, as it sees the tabs.
+
+Measured in the simulator from `mediaremoted`'s log
+(`scripts/sim/now-playing.py`, [`testing.md`](testing.md#now-playing)):
+with it off, the test page's Media Session title ("Secret Song") and the
+native player's page title reach Now Playing; with it on, both publish
+"Web Browser" only.
+
+What still shows: that the app is playing something, its playback state,
+elapsed time and length, and the app's name; anyone with the TV's Control
+Center or an iPhone's remote can still pause, play and seek it. A media
+element the script cannot reach before it plays (a frame WebKit gives no
+user scripts) falls back to the page's title; a page can also see and
+change the `title` attribute, which the script then sets again. Not yet
+checked on the Apple TV or on a household iPhone.
+
 The advanced rules do put code into pages. For each page the app injects
 the scriptlets its lists name for that site (code from AdGuard's scriptlet
 library, with the list supplying only arguments; `trusted-` scriptlets only

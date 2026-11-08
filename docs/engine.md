@@ -2593,7 +2593,14 @@ document. `PageMediaCenter` turns that into:
   the shown tab and the app is in front. A muted loop (a page's moving
   background) does not count. Pausing, the end, another tab or the
   background lets the TV sleep again.
-- Now Playing is WebKit's (decided 2026-11-07, see below).
+- Now Playing is WebKit's (decided 2026-11-07, see below). In a profile
+  with Hide What's Playing on (`NowPlayingPrivacy`, [`privacy.md`](privacy.md)),
+  its web views have the Media Session API off (`_setMediaSessionEnabled:`,
+  an optional bridge part; a change of the setting reaches live web views
+  at once) and `PageAddOns` adds a client-world script, in every frame,
+  that sets each media element's `title` to the app's name: WebKit's
+  `mediaSessionTitle` takes the element's title before the document's
+  title and the source's site, so that is what it publishes.
 - The audio session is `.playback`, mixable, and active while something
   audible plays, and is let go when nothing does, so audio can go on in the
   background (`UIBackgroundModes` has `audio`). Mixable because the sound

@@ -47,6 +47,10 @@ explicit App ID and has no lock.
   after a family member's phone could drive an unlocked profile;
   [`remote.md`](../remote.md#profiles)). Option C, a phone trusted for one
   profile, stays a later step.
+- **Hide What's Playing from Other Devices** (owner, 2026-11-08): per
+  profile, on by default for a profile with a PIN; Now Playing then gets
+  the app's name and nothing of the page, from page media and the native
+  player ([`privacy.md`](../privacy.md)).
 - **Lock After and sleep.** A profile with a PIN locks when the app comes
   back after Lock After (30 minutes by default) or, with Ask at Launch on,
   after the TV slept, which the app tells by the wall clock running on while
