@@ -832,7 +832,14 @@ panel arrives over plain HTTP, so an attacker on the same LAN at pairing
 time could serve a changed panel and read the pairing secret. What would
 close it, and what was ruled out:
 
-- **A native iPhone remote** (cleanest): the code is installed from Xcode,
+- **Proven 2026-11-08: the panel on a public HTTPS page, talking to the TV
+  over WebTransport with the TV's certificate hash in the QR**
+  ([`research/2026-11-08-webtransport-remote.md`](research/2026-11-08-webtransport-remote.md)).
+  The owner's iPhone (Safari 27.2) opened a session to a LAN address in
+  72 ms with no warning; a wrong hash fails the handshake. No app, no
+  installed certificate. Next: port the Swift prototype to the TV and move
+  the panel rewrite onto it.
+- **A native iPhone remote**: the code is installed from Xcode,
   the key comes through the QR, which the network cannot touch. Installs on
   the owner's own phones only; others would need TestFlight or the App Store.
 - **A certificate authority from the TV, installed on the phone once**:
