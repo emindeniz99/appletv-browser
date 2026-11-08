@@ -532,6 +532,27 @@ the TV was off for every step.
   private tab's site to `UserDefaults`, as they did before. The menu's
   PAGE row got Pause Blocking (Resume Blocking), the header's blocking
   switch in one press, in normal and private tabs (owner, 2026-11-08).
+- Settings and This Site, round 3d (2026-11-08, branch
+  `feat/settings-ux`), from Nebula
+  ([`research/2026-11-07-nebula-settings.md`](research/2026-11-07-nebula-settings.md)):
+  - Set Current Page as Home Page in Settings > Search and on the phone's
+    Page tab, dimmed over a private tab's page (`db37879`).
+  - Clear Cache in Settings > Privacy: WebKit's caches only, so cookies,
+    site storage and the Keychain copy stay and sites stay signed in
+    (`71cc636`; [`engine.md`](engine.md#website-data)).
+  - An "about this setting" line under the focused row (`25f3d51`).
+  - Classic, Crimson, Sky and Gold accents; a label on a light accent is
+    black (`5e35337`).
+  - Text Size from 50% (`d46b8fe`).
+  - This Site regrouped (owner, 2026-11-08: scrolling it was hard): a
+    quick row of seven buttons (Block Ads, Dark, Request As, the zoom and
+    Fit to Width), then Page, Reading, Privacy & Security (folded) and
+    Data: 14 rows instead of 22 (`b4a9f86`). The phone's Page tab follows
+    the same order and gained the reading rows (`56f8f6d`)
+    ([`engine.md`](engine.md#this-site)).
+  Not taken from the note: Privacy Mode for every tab (owner: no), arrow
+  double-press shortcuts and the app icon following the accent (the note
+  ranks them low).
 
 ## Known limits
 
@@ -716,12 +737,6 @@ Apple TV and pushed before the next starts. Open bugs in
    stay open in BUGS.md (the search screen's exception, a WebKit Now
    Playing assertion). Step 3c is done.
 3d. **Queued (owner, 2026-11-07, after the running agents finish).**
-   - From Nebula ([`research/2026-11-07-nebula-settings.md`](research/2026-11-07-nebula-settings.md)):
-     Set Current Page as Home Page; Clear Cache that keeps sign-ins; an
-     "about this setting" line under the focused Settings row; four more
-     accent colours; Text Size below 100%. (Covering every tab in the app
-     switcher: no, owner; private pages only, as now.)
-   - The reading settings on the phone's Page tab.
    - install.sh refuses to restart the app while the owner is using the TV
      (last input within ten minutes), unless forced.
    - Extension extras: `runtime.connect` ports, declarativeNetRequest (to

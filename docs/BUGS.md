@@ -41,7 +41,7 @@ test `testThisSiteListsAndPrivacyRows` reproduces it: with the fix taken
 out, it fails at "Menu in Pointer Mode's list left This Site" on code
 that was unchanged from main. Why This Site differs from Settings was not
 found; both close on Menu with an `onExitCommand` around their navigation
-stack (`PanelContainer` and `SettingsView`). Fixed: the list
+stack (`PanelContainer` and `SettingsView`). Fixed in `b4a9f86`: the list
 (`ChoiceList`) handles Menu itself and goes back. A page of its own for
 This Site's Privacy & Security rows had the same problem even with its
 own handler, so those rows unfold in place instead.
