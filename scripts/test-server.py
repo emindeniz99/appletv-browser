@@ -97,6 +97,7 @@ def index(handler, query):
             ("/find", "Find on Page: fixed text"),
             ("/article", "An article long enough for Reader"),
             ("/narrow", "A fixed 1000-pixel centred column (Fit to Width)"),
+            ("/reflow", "A responsive grid with media-query markers and a wide table (page zoom that reflows)"),
             ("/stuck-overlay", "A pop-up hidden by a block list left its backdrop and locked scrolling (Clear Overlays; ?kind=fixed, passthrough, pseudo, dialog, shadow)"),
             ("/readability", "px, rem and em text, thin grey text, fixed and sticky bars, a cookie dialog and a mini player (Reading)"),
             ("/next?to=/find", "A page that moves on by itself (session saving)"),
@@ -1166,9 +1167,68 @@ def narrow(handler, query):
         "A narrow fixed-width page",
         '<div style="background:#246;color:#fff;padding:10px">A full-width bar</div>'
         f'<div id="column" style="width:1000px;margin:0 auto;background:#eef">{rows}</div>'
-        "<script>setTimeout(function(){fetch('/beacon?narrow-zoom='+"
+        "<script>setTimeout(function(){fetch('/beacon?narrow-width='+innerWidth+'&narrow-zoom='+"
         "(document.documentElement.style.zoom||'none'))},2500)</script>",
     )
+
+
+@route("/reflow")
+def reflow(handler, query):
+    # Page zoom that reflows: a responsive grid (four columns from 1281 CSS pixels, two from 961,
+    # one at 960 and below), a marker set by those media queries, a 1,800-pixel table that scrolls
+    # inside its own box, and buttons that report where a click landed. The title says the layout
+    # and whether anything overflows sideways ("Reflow narrow fits"), so a UI test reads it from the
+    # menu's header; the metrics line and /beacon?reflow= say innerWidth, devicePixelRatio, the
+    # document's scroll width, the media query's width and the root's CSS zoom. ?meta=0 leaves out
+    # the viewport meta tag, as older desktop sites do.
+    cells = "".join(
+        f'<div class="cell"><button onclick="hit(event,{i})">Button {i}</button>'
+        f"<p>Cell {i}: text that wraps when its column gets narrower.</p></div>"
+        for i in range(1, 13)
+    )
+    rows = "".join(f"<p>Row {i} below the grid, for scrolling.</p>" for i in range(1, 60))
+    wide = "".join(f"<td>Column {i}</td>" for i in range(1, 19))
+    html_page = page(
+        "Reflow",
+        "<style>"
+        ".grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}"
+        ".cell{background:#eef;padding:12px;border:2px solid #99c}"
+        ".cell button{width:100%}"
+        "#marker::after{content:'wide (4 columns, above 1280 px)';font-weight:bold;color:#063}"
+        "@media (max-width:1280px){.grid{grid-template-columns:repeat(2,1fr)}"
+        "#marker::after{content:'medium (2 columns, 961 to 1280 px)';color:#630}}"
+        "@media (max-width:960px){.grid{grid-template-columns:1fr}"
+        "#marker::after{content:'narrow (1 column, 960 px and below)';color:#600}}"
+        ".scroller{overflow-x:auto;max-width:100%;border:2px dashed #888;margin:20px 0}"
+        ".scroller table{width:1800px;border-collapse:collapse}.scroller td{border:1px solid #aaa;padding:8px}"
+        "#metrics{font:22px monospace;background:#ffd;padding:8px;overflow-wrap:anywhere}"
+        "</style>"
+        '<p>Layout: <span id="marker"></span></p><p id="metrics"></p>'
+        f'<div class="grid">{cells}</div>'
+        f'<div class="scroller"><table><tr>{wide}</tr></table></div>{rows}'
+        "<script>"
+        "function layout(){return matchMedia('(max-width:960px)').matches?'narrow':"
+        "matchMedia('(max-width:1280px)').matches?'medium':'wide'}"
+        "function mqWidth(){var lo=0,hi=20000;while(hi-lo>1){var m=(lo+hi)>>1;"
+        "if(matchMedia('(min-width:'+m+'px)').matches){lo=m}else{hi=m}}return lo}"
+        "var last='';function report(){var d=document.documentElement,"
+        "fits=d.scrollWidth<=innerWidth+1,o={layout:layout(),fits:fits,innerWidth:innerWidth,"
+        "dpr:devicePixelRatio,scrollWidth:d.scrollWidth,mq:mqWidth(),"
+        "vv:window.visualViewport?Math.round(visualViewport.width)+'@'+visualViewport.scale:'none',"
+        "zoom:d.style.zoom||'none'};"
+        "document.title='Reflow '+o.layout+(fits?' fits':' overflows');"
+        "var j=JSON.stringify(o);document.getElementById('metrics').textContent=j;"
+        "if(j!==last){last=j;fetch('/beacon?reflow='+encodeURIComponent(j))}}"
+        "function hit(e,i){var r=e.target.getBoundingClientRect();"
+        "var dx=Math.round(e.clientX-(r.left+r.width/2)),dy=Math.round(e.clientY-(r.top+r.height/2));"
+        "e.target.textContent='Clicked '+i+' ('+dx+','+dy+' from centre)';"
+        "fetch('/beacon?reflow-click='+i+'&dx='+dx+'&dy='+dy)}"
+        "report();addEventListener('resize',report);setInterval(report,1000);"
+        "</script>",
+    )
+    if query.get("meta", ["1"])[0] == "0":
+        html_page = html_page.replace('<meta name="viewport" content="width=device-width">', "")
+    return html_page
 
 
 @route("/article")

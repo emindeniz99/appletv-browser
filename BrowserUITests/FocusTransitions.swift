@@ -111,6 +111,31 @@ nonisolated final class FocusTransitions: XCTestCase {
         choose(app, "menu.zoomReset")
     }
 
+    /// Page zoom reflows the page (docs/engine.md, Page zoom): at 200% `/reflow` must take its
+    /// one-column layout, since its media queries see 960 CSS pixels, with nothing wider than the
+    /// screen. Under the old CSS zoom it kept its four-column desktop layout. The page puts its
+    /// layout and whether it overflows in its title, which the menu's header shows. Zoom Out must
+    /// reach the page on screen too: 175% is 1,097 CSS pixels, the two-column layout.
+    @MainActor
+    func testPageZoomReflows() {
+        // Default Page Zoom from a launch argument, so no per-site zoom is left behind.
+        let app = launch(page: "/reflow", arguments: ["-settings.defaultZoom", "2"])
+        openMenu(app)
+        XCTAssertEqual(app.buttons["menu.zoomReset"].label, "200%")
+        XCTAssertTrue(
+            app.staticTexts["Reflow narrow fits"].waitForExistence(timeout: 3),
+            "at 200% the page did not take its narrow layout, or something overflows sideways")
+        choose(app, "menu.zoomOut")
+        Thread.sleep(forTimeInterval: 1.5)
+        openMenu(app)
+        XCTAssertEqual(app.buttons["menu.zoomReset"].label, "175%")
+        XCTAssertTrue(
+            app.staticTexts["Reflow medium fits"].waitForExistence(timeout: 3),
+            "Zoom Out did not reflow the page on screen to its two-column layout")
+        // Back to the default, which forgets the site's zoom.
+        choose(app, "menu.zoomIn")
+    }
+
     /// This Site's per-site choices: Dark in the quick row turns it on for the site, the menu's
     /// Dark button shows it, the menu's Dark button turns it back to Default, and Reset This
     /// Site's alert hands focus back to the panel.

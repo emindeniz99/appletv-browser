@@ -1854,7 +1854,9 @@ final class BrowserViewController: UIViewController {
     /// (`FitToWidth.zoom`), and keeps the zoom for the site like Zoom In and Out do.
     func fitToWidth(_ tab: BrowserTab) {
         Task {
-            guard let layout = await tab.measureLayout(), let fit = FitToWidth.zoom(for: layout) else {
+            guard let measured = await tab.measureLayout(),
+                let fit = FitToWidth.zoom(for: measured.layout, measuredAt: measured.measuredAt)
+            else {
                 toast.show(String(localized: "This page already fills the screen's width."))
                 return
             }
