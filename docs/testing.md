@@ -587,8 +587,13 @@ on the start page; a tab switch from the menu's thumbnails; This Site's Dark Pag
 stepped with Right, the menu's Dark button following it, and Reset This
 Site's alert; Down and Up
 through the start page's rows; a held Select on a page stepping pointer,
-Clicks Only and Scroll mode. For the menu: Down through its four rows and
-back Up to the address bar and the header, and the context slot showing
+Clicks Only and Scroll mode. For the menu: Down through its rows (LIBRARY
+on two, THIS SITE last) and back Up to the address bar and the header;
+every row inside the screen once scrolled to; Zoom In three times with the
+menu kept open and reopened on it; Home not remembered; THIS SITE's
+switches in a private tab not reaching a normal one; Tab History's branch
+on `/branch?step=a` and Select held on the menu's Back; a held Play/Pause
+over playing `/audio?autoplay=1` opening the menu; and the context slot showing
 Play Video on `/video` (which then opens the player), Send Enter with a
 field active (`/forms?focus=B`), and nothing on `/find`.
 
