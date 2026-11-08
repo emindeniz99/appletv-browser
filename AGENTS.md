@@ -31,6 +31,9 @@ and `.python-version`. Once per checkout: `mise trust && mise install`.
   main; merges, then lints, builds and tests before it pushes.
 - `mise run wb -- …`: agent access (read the screen, press, move, click).
 - `mise run test-server`, `mise run e2e`, `mise run monkey`, `mise run atv`.
+- `scripts/xcodebuild.sh <xcodebuild arguments>` in place of `xcodebuild`:
+  the same build with the compile cache all worktrees share
+  ([`testing.md`](docs/testing.md#compile-cache)).
 
 Run scripts through `mise run` or `mise exec`, not a bare `bun`: another Bun
 earlier on `PATH` would win. The scripts are TypeScript (`.mts`) with no

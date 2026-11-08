@@ -18,7 +18,8 @@
 #   scripts/remote/wb.mts reads (docs/testing.md, Reading the screen as text). Needs WB_ATV_IP
 #   and mise (it runs wb.mts on the Bun mise.toml pins).
 # Environment: WB_ATV_UDID (required), WB_DERIVED_DATA (default build/DerivedData), WB_ATV_IP
-# (with --agent), WB_AGENT_REMOTE (the connection file; wb.mts's default otherwise).
+# (with --agent), WB_AGENT_REMOTE (the connection file; wb.mts's default otherwise), WB_WORK_ROOT
+# (the compile cache's folder, through scripts/xcodebuild.sh).
 # Hold the devlock "appletv" slot around it, and run the build under "xcode-build".
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -61,7 +62,7 @@ if [ "$build" = 1 ]; then
     log="$derived/install-build.log"
     mkdir -p "$derived"
     # No pipe: the build's own exit status decides.
-    if ! xcodebuild -project "$root/Browser.xcodeproj" -scheme Browser -configuration Release \
+    if ! "$root/scripts/xcodebuild.sh" -project "$root/Browser.xcodeproj" -scheme Browser -configuration Release \
         -destination 'generic/platform=tvOS' -derivedDataPath "$derived" -allowProvisioningUpdates \
         WB_BUILD_COMMIT="$commit" WB_BUILD_BRANCH="$branch" build >"$log" 2>&1; then
         grep -E "error:" "$log" | head -20 >&2

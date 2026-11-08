@@ -11,7 +11,8 @@
 #               (commit included); start again at the lint.
 #   Run it in the background: the build and tests take 5 to 10 minutes.
 # Environment: WB_WORK_ROOT (docs/testing.md, Work folder; default build/), where the worktree,
-# DerivedData and SwiftPM build go; WB_ATV_UDID with --install. Locks: devlock "merge-gate"
+# DerivedData, SwiftPM build and compile cache (scripts/xcodebuild.sh) go; WB_ATV_UDID with
+# --install. Locks: devlock "merge-gate"
 # (the whole run), "xcode-build", "native-tests" and, with --install, "appletv".
 set -euo pipefail
 # One gate at a time: every run uses the same worktree, so a second run waits for the first
@@ -90,8 +91,8 @@ fi
 echo "lint ok"
 
 if [ "$docs_only" = 0 ]; then
-    if ! devlock run xcode-build "merge gate: $branch" 1800 -- \
-        xcodebuild -project "$tree/Browser.xcodeproj" -scheme Browser -configuration Release \
+    if ! devlock run xcode-build "merge gate: $branch" 1800 -- env WB_WORK_ROOT="$work" \
+        "$tree/scripts/xcodebuild.sh" -project "$tree/Browser.xcodeproj" -scheme Browser -configuration Release \
         -destination 'generic/platform=tvOS' -derivedDataPath "$derived" -allowProvisioningUpdates build \
         >"$logs/build.log" 2>&1; then
         grep -E 'error:' "$logs/build.log" | head -20; echo "BUILD FAILED (log: $logs/build.log)"; exit 1
@@ -116,7 +117,7 @@ fi
 if [ "$install" = 1 ] && [ "$docs_only" = 1 ]; then
     echo "install skipped: only docs changed, so the app is the same as before the merge"
 elif [ "$install" = 1 ]; then
-    WB_DERIVED_DATA="$derived" devlock run appletv "merge gate: install $branch" 900 -- \
+    WB_DERIVED_DATA="$derived" WB_WORK_ROOT="$work" devlock run appletv "merge gate: install $branch" 900 -- \
         "$tree/scripts/device/install.sh"
 fi
 git -C "$root" worktree remove --force "$tree"

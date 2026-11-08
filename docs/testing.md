@@ -114,6 +114,65 @@ repository's: `[env] WB_WORK_ROOT = "/Volumes/<disk>/appletv-browser"` in
 mise applies it to `mise run` tasks, for example `mise run blocklists`;
 a script started without mise falls back to `build/`.
 
+### Compile cache
+
+`scripts/xcodebuild.sh` runs `xcodebuild` with the arguments you give it,
+plus Xcode's compilation cache: `Config/CompileCache.xcconfig` (passed with
+`-xcconfig`, so the package targets get it too) and a cache folder at
+`$WB_WORK_ROOT/xcode-cas`. Every checkout with the same `WB_WORK_ROOT`
+shares that folder, so a worktree's first build takes what another
+worktree, the merge gate or an earlier commit already compiled. The merge
+gate and `scripts/device/install.sh` build through it. Use it for your own
+builds too, under the `xcode-build` lock:
+
+```bash
+devlock run xcode-build "<who>: <what>" 1800 -- \
+  scripts/xcodebuild.sh -project Browser.xcodeproj -scheme Browser \
+  -destination 'platform=tvOS Simulator,id=<sim-udid>' -derivedDataPath <dir> build
+```
+
+Cache keys use paths relative to the checkout, DerivedData and Xcode
+(prefix mapping), so the cache hits whatever the worktree or DerivedData
+folder. Package targets compile with the project file as their working
+directory; the xcconfig maps it through `WORKSPACE_DIR`, and without that
+all eight package targets missed in a second worktree. Builds from the Xcode
+app do not use the cache, and nothing in `Browser.xcodeproj` changes.
+
+The folder is capped: past `COMPILATION_CACHE_LIMIT_SIZE` (3 GB) the cache
+starts a new generation that keeps the previous one as its upstream, and the
+script then deletes older generations (`xcrun llvm-cas --cas
+$WB_WORK_ROOT/xcode-cas/builtin --prune`), so it stays under about 6 GB.
+A cap far below one build's size defeats the cache: with 300 MB it started
+a new generation on every build and reverting a change missed.
+
+Measured on 2026-11-08 (Xcode 27.2, Release for `generic/platform=tvOS`
+unless noted; seconds of `xcodebuild`, lock waits not counted):
+
+| Build | No cache | Cache |
+| --- | ---: | ---: |
+| Fresh DerivedData, empty cache | 69 | 73 (fills the cache) |
+| The same commit in a second worktree, fresh DerivedData | 69 | 15 (0 misses) |
+| Debug, `generic/platform=tvOS Simulator`, second worktree | 40 | 24 (0 misses) |
+| A one-line change in the app target, then the build | 40 | 39 |
+| That change undone, then the build (switching back) | 33 | 6 |
+
+A real change compiles its module either way; the cache pays off when the
+compiled code was seen before: another worktree, a branch switched back to,
+a rebuilt merge worktree. One Release build filled 290 MB; Release and
+Debug simulator builds of two worktrees, 830 MB. The products are signed
+as before (`codesign --verify --deep --strict` passed on a cached Release
+build).
+
+Debug info then names files as `/^src/…` instead of the checkout's path.
+lldb still breaks on symbols and file names; to see source by full path,
+`settings set target.source-map /^src <checkout>`.
+
+SwiftPM has no such cache from the command line (Swift 6.4.2): `swift build`
+passes no build settings to its build engine and ignores them in the
+environment, and `-Xswiftc -cache-compile-job` stops with "stat cache file
+not found". `swift test --scratch-path` keeps an incremental build per
+scratch folder, which the merge gate reuses.
+
 ### Merging a branch
 
 `scripts/merge-gate.sh` (`mise run gate -- <branch>`) is how a branch
