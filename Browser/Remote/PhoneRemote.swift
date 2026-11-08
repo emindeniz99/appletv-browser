@@ -9,10 +9,15 @@
 //  replaces it. The Page tab is `PhonePage`; the list of a screen's controls, and the remote's
 //  buttons on those screens, are `PhoneScreen`.
 //
+//  The server has two transports for the same loader and panel: the TV's own HTTP page and
+//  WebSocket, and WebTransport pinned to the TV's certificate (`RemoteCertificates`) for the public
+//  copy of the loader. This Network (`PhoneRemoteNetwork`) only picks which one the code opens.
+//
 //  Testing: `-WBPhoneRemoteSecret <base64url of 32 bytes>` turns the remote on for that launch
 //  with that secret, not stored (scripts/remote/e2e.mts, docs/testing.md). With it, and only with
 //  it, `-WBAgentAccess YES` also accepts agent access's `ui`, `press` and `key` (`AgentInspector`,
-//  scripts/remote/wb.mts).
+//  scripts/remote/wb.mts). `-WBRemoteLoaderURL <address>` replaces the build's public loader for
+//  that launch, for a test copy (a local page or a quick tunnel; scripts/remote/e2e-secure.mts).
 //
 
 import AVKit
@@ -30,12 +35,36 @@ final class PhoneRemote {
     private(set) var pairingURL: String?
     /// The address without the secret, to show under the code.
     private(set) var address: String?
+    /// The secure transport could not start, so the Shared network code cannot be made.
+    private(set) var secureFailed = false
     /// Phones connected now.
     private(set) var phones = 0
     /// No port could be opened.
     private(set) var failed = false
 
     var isOn: Bool { settings.phoneRemote || testPairing != nil }
+
+    /// This Network, as the code uses it: Shared only when this launch has a public loader.
+    var network: PhoneRemoteNetwork { Self.loaderURL == nil ? .home : settings.phoneRemoteNetwork }
+
+    /// Whether this build (or launch) has a public loader, so Shared can be chosen.
+    static var offersSharedNetwork: Bool { loaderURL != nil }
+
+    func setNetwork(_ network: PhoneRemoteNetwork) {
+        settings.phoneRemoteNetwork = network
+        refreshAddress(port: currentPort)
+    }
+
+    /// The public loader: `-WBRemoteLoaderURL` for this launch, else the build's.
+    static let loaderURL: String? = {
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-WBRemoteLoaderURL"), index + 1 < arguments.count,
+            LoaderOrigin.of(arguments[index + 1]) != nil
+        {
+            return arguments[index + 1]
+        }
+        return AppInfo.remoteLoaderURL.flatMap { LoaderOrigin.of($0) == nil ? nil : $0 }
+    }()
 
     @ObservationIgnored private let settings = BrowserSettings.shared
     @ObservationIgnored private weak var browser: BrowserViewController?
@@ -131,6 +160,9 @@ final class PhoneRemote {
     // MARK: Server
 
     @ObservationIgnored private var currentPort: UInt16?
+    /// The secure transport's UDP port and certificate hashes (in use, next), once it listens.
+    @ObservationIgnored private var securePort: UInt16?
+    @ObservationIgnored private var certificates: [String] = []
     /// A `.local` name that resolves to this device (`RemoteServer.Event.nameFound`); the code
     /// carries it instead of the IP address, which the router can change.
     @ObservationIgnored private var localName: String?
@@ -162,8 +194,13 @@ final class PhoneRemote {
             testPairing == nil
                 ? "Server starting"
                 : "Server starting with the test secret\(agentAccess ? " and agent access" : "")")
+        let secure = Self.loaderURL.flatMap(LoaderOrigin.of).map { origin in
+            RemoteServer.SecureOptions(origins: [origin]) {
+                RemoteCertificates.current { Diagnostics.log(.remote, $0) }
+            }
+        }
         let server = RemoteServer(
-            pairing: pairing, agentAccess: agentAccess,
+            pairing: pairing, agentAccess: agentAccess, secure: secure,
             onCommand: { command, client in
                 MainActor.assumeIsolated { PhoneRemote.shared.perform(command, from: client) }
             },
@@ -186,6 +223,9 @@ final class PhoneRemote {
         timer?.invalidate()
         timer = nil
         currentPort = nil
+        securePort = nil
+        certificates = []
+        secureFailed = false
         localName = nil
         pairingURL = nil
         address = nil
@@ -215,19 +255,36 @@ final class PhoneRemote {
             // A new phone needs the whole state at once.
             sent = nil
             publish()
+        case .secureReady(let port, let hashes):
+            securePort = port
+            certificates = hashes
+            secureFailed = port == nil
+            refreshAddress(port: currentPort)
         case .refused(let reason):
             Diagnostics.log(.remote, "Refused: \(reason)")
+        case .note(let text):
+            Diagnostics.log(.remote, text)
         }
     }
 
+    /// The code's address for This Network: the TV's own page, or the public one, which waits for
+    /// the secure transport's port and certificate hashes.
     private func refreshAddress(port: UInt16?) {
         guard let port, let host = localName ?? LocalAddresses.preferred(from: LocalAddresses.ipv4()) else {
             pairingURL = nil
             address = nil
             return
         }
-        pairingURL = pairing.pairingURL(host: host, port: port)
-        address = "http://\(host):\(port)"
+        let link = PairingLink(
+            host: host, webPort: port, securePort: securePort, certificates: certificates, secret: pairing.secret)
+        if network == .shared, let loader = Self.loaderURL {
+            let ready = securePort != nil && !certificates.isEmpty
+            pairingURL = ready ? link.hosted(at: loader) : nil
+            address = ready ? loader : nil
+        } else {
+            pairingURL = link.local
+            address = "http://\(host):\(port)"
+        }
     }
 
     // MARK: Commands

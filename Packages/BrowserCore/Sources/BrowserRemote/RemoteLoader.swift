@@ -1,0 +1,208 @@
+//
+//  RemoteLoader.swift
+//  BrowserRemote
+//
+//  The loader (docs/remote.md): one small page, the same file on a public HTTPS host and on the
+//  TV's own HTTP server, that connects to the TV and runs the panel the TV sends it. This file
+//  holds what the TV needs to know about it: the pairing link the QR code carries, which loader
+//  origins a secure session may come from, the CSP the TV serves its copy with, and protocol v1's
+//  messages and stream framing.
+//
+
+import CryptoKit
+import Foundation
+
+/// The pairing link in the QR code. Its fragment, which a browser never sends to a server, holds
+/// everything the loader needs: `v=1&a=<host>&w=<http port>[&p=<udp port>&c=<hash>,<hash>]&s=<secret>`.
+public struct PairingLink: Sendable, Equatable {
+    public static let version = 1
+
+    /// The TV's `.local` name or IPv4 address.
+    public var host: String
+    /// The HTTP port: the TV's own copy of the loader and its WebSocket.
+    public var webPort: UInt16
+    /// The QUIC port of the secure transport, when it runs.
+    public var securePort: UInt16?
+    /// Base64url SHA-256 of the certificates the secure transport may present: the one in use,
+    /// then the next one.
+    public var certificates: [String]
+    public var secret: [UInt8]
+
+    public init(host: String, webPort: UInt16, securePort: UInt16?, certificates: [String], secret: [UInt8]) {
+        self.host = host
+        self.webPort = webPort
+        self.securePort = securePort
+        self.certificates = certificates
+        self.secret = secret
+    }
+
+    /// The fragment; `secure` adds the secure transport's port and hashes, when known.
+    public func fragment(secure: Bool) -> String {
+        var parts = ["v=\(Self.version)", "a=\(Self.escape(host))", "w=\(webPort)"]
+        if secure, let securePort, !certificates.isEmpty {
+            parts += ["p=\(securePort)", "c=\(certificates.joined(separator: ","))"]
+        }
+        parts.append("s=\(Base64URL.encode(secret))")
+        return parts.joined(separator: "&")
+    }
+
+    /// The TV's own copy of the loader (the Home network choice). It uses the TV's WebSocket, so
+    /// the code leaves out the secure transport's fields and stays as small as it can.
+    public var local: String { "http://\(Self.escape(host)):\(webPort)/#\(fragment(secure: false))" }
+
+    /// The public copy at `loader` (the Shared network choice); any fragment `loader` had is dropped.
+    public func hosted(at loader: String) -> String {
+        let base = loader.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
+        return "\(base)#\(fragment(secure: true))"
+    }
+
+    /// Letters, digits, `-`, `.` and `_` as they are; anything else percent-encoded.
+    private static func escape(_ text: String) -> String {
+        var allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+        allowed.insert(charactersIn: "-._")
+        return text.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
+    }
+}
+
+/// Which pages may open a secure session: the `Origin` of the CONNECT must be exactly the origin
+/// of a configured loader address.
+public enum LoaderOrigin {
+    /// `scheme://host[:port]` of `url` in lower case, without a default port; nil unless it is an
+    /// http or https address with a host.
+    public static func of(_ url: String) -> String? {
+        guard let components = URLComponents(string: url), let scheme = components.scheme?.lowercased(),
+            scheme == "https" || scheme == "http", let host = components.host?.lowercased(), !host.isEmpty
+        else { return nil }
+        let defaultPort = scheme == "https" ? 443 : 80
+        guard let port = components.port, port != defaultPort else { return "\(scheme)://\(host)" }
+        return "\(scheme)://\(host):\(port)"
+    }
+
+    /// Whether a request's `origin` header is one of `allowed`; a missing one never is.
+    public static func accepts(_ origin: String?, allowed: Set<String>) -> Bool {
+        guard let origin, let normalized = of(origin) else { return false }
+        return normalized == origin.lowercased() && allowed.contains(normalized)
+    }
+}
+
+/// What the TV serves its own copy of the loader with.
+public enum LoaderPage {
+    /// The CSP for the TV's copy at `host`: the loader's own inline script and style (by hash),
+    /// the panel's `blob:` script and style it makes from the TV's bundle, the TV's `nacl.js`
+    /// fetched from the same origin, and the WebSocket. The page's own `<meta>` CSP still applies
+    /// on top of this one.
+    public static func contentSecurityPolicy(loader: [UInt8], host: String) -> String {
+        let text = String(decoding: loader, as: UTF8.self)
+        let scripts = inline("script", in: text).map { "'sha256-\(sha256($0))'" }.joined(separator: " ")
+        let styles = inline("style", in: text).map { "'sha256-\(sha256($0))'" }.joined(separator: " ")
+        return "default-src 'none'; script-src \(scripts) blob:; style-src \(styles) blob:; img-src data:; "
+            + "connect-src 'self' ws://\(host); base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    }
+
+    /// The text of every inline `<tag>…</tag>` in `html` (a tag with attributes too, `src` aside).
+    public static func inline(_ tag: String, in html: String) -> [String] {
+        var found: [String] = []
+        var rest = html[...]
+        while let open = rest.range(of: "<\(tag)") {
+            guard let openEnd = rest[open.upperBound...].range(of: ">"),
+                let close = rest[openEnd.upperBound...].range(of: "</\(tag)>")
+            else { break }
+            let attributes = rest[open.upperBound..<openEnd.lowerBound]
+            if !attributes.contains("src=") { found.append(String(rest[openEnd.upperBound..<close.lowerBound])) }
+            rest = rest[close.upperBound...]
+        }
+        return found
+    }
+
+    private static func sha256(_ text: String) -> String {
+        Data(SHA256.hash(data: Data(text.utf8))).base64EncodedString()
+    }
+}
+
+/// Protocol v1 of the secure transport (WebTransport at `path`), and the messages both transports
+/// share besides the commands and the state.
+public enum LoaderProtocol {
+    public static let path = "/tvremote/v1"
+    /// How long a session may take to send `auth`.
+    public static let authTimeout = 10.0
+    /// The most a phone's message may hold on the secure transport, as on the WebSocket.
+    public static let maxIncoming = 16 * 1024
+
+    /// The phone's first message on a secure session: `{"t":"auth","v":1,"token":<token>}`.
+    public static func isAuth(_ object: [String: Any], token: String) -> Bool {
+        guard object["t"] as? String == "auth", (object["v"] as? NSNumber)?.intValue == 1,
+            let sent = object["token"] as? String
+        else { return false }
+        return SecretBox.equalInConstantTime(Array(sent.utf8), Array(token.utf8))
+    }
+
+    /// The TV's answer to `auth`: the certificates the phone should pin from now on.
+    public static func hello(certificates: [String]) -> [String: any Sendable] {
+        ["t": "hello", "v": 1, "certs": certificates]
+    }
+
+    /// Sent to every open secure session when the next certificate is made, before the TV uses it.
+    public static func certificates(_ hashes: [String]) -> [String: any Sendable] {
+        ["t": "certs", "certs": hashes]
+    }
+
+    /// The last message of a secure session the TV ends: 4401 when the pairing is unknown or was
+    /// forgotten (the loader then forgets it too), as the WebSocket's close code says.
+    public static func closing(_ code: Int) -> [String: any Sendable] {
+        ["t": "close", "code": code]
+    }
+
+    /// The panel the loader runs, asked for with `{"t":"bundle"}` over either transport.
+    public static func bundle(markup: [UInt8], style: [UInt8], script: [UInt8]) -> [String: any Sendable] {
+        [
+            "t": "bundle", "v": 1, "html": String(decoding: markup, as: UTF8.self),
+            "css": String(decoding: style, as: UTF8.self), "js": String(decoding: script, as: UTF8.self),
+        ]
+    }
+}
+
+/// The secure transport's messages on its one stream: a 4-byte big-endian length, then that many
+/// bytes of a JSON object in UTF-8.
+public enum StreamMessages {
+    public static func encode(_ object: [String: any Sendable]) -> [UInt8] {
+        let json = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])) ?? Data("{}".utf8)
+        let length = UInt32(json.count)
+        return [UInt8(length >> 24), UInt8(length >> 16 & 0xff), UInt8(length >> 8 & 0xff), UInt8(length & 0xff)]
+            + Array(json)
+    }
+
+    public enum Failure: Error, Equatable {
+        /// A length over the limit, refused before its bytes arrive.
+        case tooLarge
+        /// Not a JSON object.
+        case notJSON
+    }
+
+    /// Reads messages from a stream's bytes as they arrive.
+    public struct Reader {
+        private var buffer: [UInt8] = []
+        private let maxLength: Int
+
+        public init(maxLength: Int = LoaderProtocol.maxIncoming) {
+            self.maxLength = maxLength
+        }
+
+        /// The whole messages `bytes` completes; an error ends the stream.
+        public mutating func push(_ bytes: [UInt8]) -> Result<[[String: Any]], Failure> {
+            buffer += bytes
+            var messages: [[String: Any]] = []
+            while buffer.count >= 4 {
+                let length = Int(buffer[0]) << 24 | Int(buffer[1]) << 16 | Int(buffer[2]) << 8 | Int(buffer[3])
+                guard length <= maxLength else { return .failure(.tooLarge) }
+                guard buffer.count >= 4 + length else { break }
+                let body = Data(buffer[4..<4 + length])
+                buffer.removeFirst(4 + length)
+                guard let object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else {
+                    return .failure(.notJSON)
+                }
+                messages.append(object)
+            }
+            return .success(messages)
+        }
+    }
+}

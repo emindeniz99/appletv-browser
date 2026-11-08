@@ -1,0 +1,6 @@
+html, body { margin: 0; min-height: 100%; background: #111; color: #f2f2f2;
+  font: 17px/1.4 -apple-system, system-ui, sans-serif; }
+#boot { padding: 32px 20px; }
+#boot h1 { font-size: 22px; margin: 0 0 12px; }
+#boot a { display: inline-block; margin-top: 12px; color: #0a84ff; }
+#unprotected { padding: 6px 16px; background: #5a3a00; color: #ffd60a; font-size: 14px; text-align: center; }

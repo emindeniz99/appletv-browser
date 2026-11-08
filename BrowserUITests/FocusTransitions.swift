@@ -443,6 +443,47 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, on: "menu.address", "the address bar after Down from the header")
     }
 
+    /// Phone Remote's This Network (owner, 2026-11-08): Home is the default and its code opens the
+    /// TV's own page; Shared is dimmed in a build without a public loader. With one (a launch's
+    /// test loader here), Shared can be chosen, its code opens that page, and the TV keeps it.
+    @MainActor
+    func testPhoneRemoteNetworkChoice() {
+        let secret = ["-WBPhoneRemoteSecret", "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA"]
+        let loader = ["-WBRemoteLoaderURL", "https://loader.example/remote/"]
+        func open(_ arguments: [String]) -> XCUIApplication {
+            let app = launch(page: nil, arguments: secret + arguments)
+            openMenu(app)
+            choose(app, "menu.phoneRemote")
+            XCTAssertTrue(app.buttons["phoneRemote.network.home"].waitForExistence(timeout: 5), "This Network")
+            return app
+        }
+        func shows(_ app: XCUIApplication, _ prefix: String) -> Bool {
+            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+                .waitForExistence(timeout: 10)
+        }
+
+        var app = open(["-settings.phoneRemoteNetwork", "home"])
+        XCTAssertTrue(app.buttons["phoneRemote.network.home"].isSelected, "Home is chosen")
+        XCTAssertFalse(app.buttons["phoneRemote.network.shared"].isEnabled, "Shared needs a public loader")
+        XCTAssertTrue(shows(app, "http://"), "the code opens the TV's own page")
+
+        app = open(loader + ["-settings.phoneRemoteNetwork", "home"])
+        let shared = app.buttons["phoneRemote.network.shared"]
+        XCTAssertTrue(shared.isEnabled)
+        moveFocus(app, to: shared)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(shows(app, "https://loader.example/remote/"), "the code opens the public page")
+        XCTAssertTrue(shared.isSelected)
+
+        // Kept: the next launch (without the override) still has Shared; then back to Home.
+        app = open(loader)
+        XCTAssertTrue(app.buttons["phoneRemote.network.shared"].isSelected, "the TV kept the choice")
+        let home = app.buttons["phoneRemote.network.home"]
+        moveFocus(app, to: home)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(shows(app, "http://"))
+    }
+
     /// Every menu row has at most eight buttons and every button lies inside the screen. A ninth
     /// button in the PAGE row once pushed the row past both edges, and only the owner's TV showed it.
     /// A web page has Pause Blocking enabled; the start page has none, where it is dimmed, not gone.

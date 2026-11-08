@@ -38,7 +38,7 @@ import Testing
         #expect(english.subtracting(turkish).isEmpty, "only in English: \(english.subtracting(turkish).sorted())")
         #expect(turkish.subtracting(english).isEmpty, "only in Turkish: \(turkish.subtracting(english).sorted())")
 
-        var used = try Self.strings(#"data-t(?:-placeholder)?="([^"]+)""#, in: try Self.read("index.html"))
+        var used = try Self.strings(#"data-t(?:-placeholder)?="([^"]+)""#, in: try Self.read("panel.html"))
         used.formUnion(try Self.strings(#"\bt\('([^']+)'\)"#, in: script))
         // The section headings of the Page tab (`GROUPS`).
         used.formUnion(try Self.strings(#"'([a-z]+Group)'"#, in: script))

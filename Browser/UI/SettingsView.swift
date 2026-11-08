@@ -267,6 +267,16 @@ struct SettingsView: View {
                         isOn: Binding(get: { settings.phoneRemote }, set: { PhoneRemote.shared.setOn($0) })
                     )
                     .accessibilityIdentifier("settings.phoneRemote")
+                    ChoiceRow(
+                        "This Network",
+                        selection: Binding(
+                            get: { PhoneRemote.shared.network }, set: { PhoneRemote.shared.setNetwork($0) }),
+                        choices: PhoneRemoteNetwork.allCases.map { ($0.localizedName, $0) },
+                        about: PhoneRemote.offersSharedNetwork
+                            ? PhoneRemote.shared.network.about : PhoneRemoteNetwork.noPublicPage
+                    )
+                    .disabled(!PhoneRemote.offersSharedNetwork)
+                    .accessibilityIdentifier("settings.phoneRemoteNetwork")
                     Button("Forget Paired Phones") {
                         PhoneRemote.shared.forgetPairedPhones()
                         phoneStatus = String(localized: "Paired phones forgotten. Scan the new code to pair again.")

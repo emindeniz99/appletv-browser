@@ -11,35 +11,37 @@
 //  2. A request another site's page made is refused: an Origin other than the TV's own, or
 //     Sec-Fetch-Site saying cross-site or same-site. There is no CORS, so no other origin can read
 //     an answer either.
-//  3. Only GET, and no GET acts: the panel's four files are the same for everyone, and `/ws`
-//     opens the WebSocket only with the pairing token. Every command arrives inside it, sealed
-//     with the pairing key.
+//  3. Only GET, and no GET acts: the loader and `nacl.js` are the same for everyone, and `/ws`
+//     opens the WebSocket only with the pairing token. Every command, and the panel itself,
+//     travels inside it, sealed with the pairing key.
 //
 
 import Foundation
 
+/// The phone's files. The TV serves the loader (at `/`) and `nacl.js` over HTTP; the panel's own
+/// three files reach the loader only as the bundle, inside a paired session (`LoaderProtocol`).
 public enum PanelFile: String, CaseIterable, Sendable {
-    case index = "index.html"
+    case loader = "loader.html"
+    case nacl = "nacl.js"
+    case markup = "panel.html"
     case script = "app.js"
     case style = "app.css"
-    case nacl = "nacl.js"
 
     public var contentType: String {
         switch self {
-        case .index: "text/html; charset=utf-8"
+        case .loader, .markup: "text/html; charset=utf-8"
         case .script, .nacl: "text/javascript; charset=utf-8"
         case .style: "text/css; charset=utf-8"
         }
     }
 
-    /// The file a path names: `/` is the page.
+    /// The file a GET for `path` gets: `/` is the loader, `/nacl.js` the box it needs on the TV's
+    /// own copy. The panel's files are never served on their own.
     public init?(path: String) {
-        if path == "/" {
-            self = .index
-        } else if path.hasPrefix("/"), let file = PanelFile(rawValue: String(path.dropFirst())) {
-            self = file
-        } else {
-            return nil
+        switch path {
+        case "/": self = .loader
+        case "/nacl.js": self = .nacl
+        default: return nil
         }
     }
 }
@@ -122,20 +124,20 @@ public struct RemoteGate: Sendable {
         list(value).contains { $0.lowercased() == token }
     }
 
-    /// The headers every file is served with: no caching, no framing, no referrer, and a CSP that
-    /// lets the page load only its own files and open only its own WebSocket.
-    public static func fileHeaders(for file: PanelFile, host: String) -> [(String, String)] {
-        [
+    /// The headers every file is served with: no caching, no framing, no referrer, and for the
+    /// loader a CSP (`LoaderPage.contentSecurityPolicy`) that lets it run only its own inline code
+    /// and the panel it builds from the TV's bundle, and connect only to this server.
+    public static func fileHeaders(for file: PanelFile, host: String, loader: [UInt8] = []) -> [(String, String)] {
+        var headers = [
             ("Content-Type", file.contentType),
             ("Cache-Control", "no-store"),
             ("X-Content-Type-Options", "nosniff"),
             ("X-Frame-Options", "DENY"),
             ("Referrer-Policy", "no-referrer"),
-            (
-                "Content-Security-Policy",
-                "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
-                    + "connect-src ws://\(host); base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-            ),
         ]
+        if file == .loader {
+            headers.append(("Content-Security-Policy", LoaderPage.contentSecurityPolicy(loader: loader, host: host)))
+        }
+        return headers
     }
 }

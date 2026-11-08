@@ -40,11 +40,6 @@ public struct RemotePairing: Sendable, Equatable {
     /// What the panel shows the server to open the WebSocket: 18 bytes, 24 base64url characters.
     public var token: String { Base64URL.encode(Array(Self.derive("tvremote/v1/token", secret)[0..<18])) }
 
-    /// The address the QR code holds: the server, with the secret in the fragment.
-    public func pairingURL(host: String, port: UInt16) -> String {
-        "http://\(host):\(port)/#s=\(Base64URL.encode(secret))"
-    }
-
     private static func derive(_ label: String, _ secret: [UInt8]) -> [UInt8] {
         Array(SHA512.hash(data: Array(label.utf8) + secret))
     }

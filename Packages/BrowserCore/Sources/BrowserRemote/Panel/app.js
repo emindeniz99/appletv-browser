@@ -1,11 +1,10 @@
 'use strict';
-// The phone remote's panel (docs/remote.md). Served by the TV; talks to it over one WebSocket.
-// Every message either way is nacl.secretbox-sealed under a key derived from the pairing secret,
-// which arrives in the URL fragment and never reaches the server. Text from the TV goes through
-// textContent, never innerHTML.
+// The phone remote's panel (docs/remote.md). The loader runs it once the TV has sent it, and gives
+// it the connection as `window.tvRemote` (send, onmessage, onstatus, status, close): the TV's own
+// WebSocket or WebTransport with the TV's pinned certificate, the same messages either way. Text
+// from the TV goes through textContent, never innerHTML.
 (function () {
-  var nacl = window.nacl;
-  var SECRET_KEY = 'tvremote.secret';
+  var transport = window.tvRemote;
   var SPEED_KEY = 'tvremote.speed';
 
   // ---- Strings -----------------------------------------------------------------------------
@@ -14,9 +13,6 @@
     en: {
       connecting: 'Connecting…', connected: 'Connected to the TV', onTV: 'On the TV: ',
       privateTab: 'The TV shows a private tab', offline: 'Not connected to the TV, retrying…',
-      unpairedTitle: 'Not paired',
-      unpairedText: "On the TV, open the menu, choose Phone Remote, and scan the code with your phone's camera.",
-      forgotten: 'The TV forgot this phone. Scan the code on the TV again.',
       padHint: 'Drag to move · tap to click · two fingers to scroll', click: 'Click', speed: 'Speed',
       tvAsks: 'The TV asks for', text: 'text', fill: 'Fill', go: 'Fill and Go',
       openPlaceholder: 'Address or search', open: 'Open', openNewTab: 'Open in New Tab', newTab: 'New Tab',
@@ -54,9 +50,6 @@
     tr: {
       connecting: 'Bağlanıyor…', connected: 'TV’ye bağlı', onTV: 'TV’de: ',
       privateTab: 'TV gizli bir sekme gösteriyor', offline: 'TV’ye bağlı değil, yeniden deneniyor…',
-      unpairedTitle: 'Eşleşmedi',
-      unpairedText: 'TV’de menüyü açın, Telefon Kumandası’nı seçin ve kodu telefonunuzun kamerasıyla okutun.',
-      forgotten: 'TV bu telefonu unuttu. TV’deki kodu yeniden okutun.',
       padHint: 'Taşımak için sürükleyin · tıklamak için dokunun · kaydırmak için iki parmak',
       click: 'Tıkla', speed: 'Hız',
       tvAsks: 'TV şunu istiyor:', text: 'metin', fill: 'Doldur', go: 'Doldur ve Git',
@@ -123,127 +116,21 @@
     $('dot').className = on ? 'dot on' : 'dot';
   }
 
-  // ---- Pairing ------------------------------------------------------------------------------
-
-  function utf8(text) { return new TextEncoder().encode(text); }
-  function concat(a, b) { var out = new Uint8Array(a.length + b.length); out.set(a, 0); out.set(b, a.length); return out; }
-  function base64(bytes) { var s = ''; for (var i = 0; i < bytes.length; i++) { s += String.fromCharCode(bytes[i]); } return btoa(s); }
-  function base64url(bytes) { return base64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
-  function fromBase64url(text) {
-    if (!/^[A-Za-z0-9_-]+$/.test(text)) { return null; }
-    var s = text.replace(/-/g, '+').replace(/_/g, '/');
-    while (s.length % 4) { s += '='; }
-    try {
-      var raw = atob(s), out = new Uint8Array(raw.length);
-      for (var i = 0; i < raw.length; i++) { out[i] = raw.charCodeAt(i); }
-      return out;
-    } catch (e) { return null; }
-  }
-
-  // The secret from the QR code's fragment, kept for the next visit; the fragment is then removed
-  // from the address bar so it is not shared by accident.
-  function readSecret() {
-    var match = /(?:^#|&)s=([A-Za-z0-9_-]+)/.exec(location.hash);
-    if (match) {
-      var fresh = fromBase64url(match[1]);
-      history.replaceState(null, '', location.pathname);
-      if (fresh && fresh.length === 32) {
-        try { localStorage.setItem(SECRET_KEY, match[1]); } catch (e) {}
-        return fresh;
-      }
-    }
-    var saved = null;
-    try { saved = localStorage.getItem(SECRET_KEY); } catch (e) {}
-    var bytes = saved && fromBase64url(saved);
-    return bytes && bytes.length === 32 ? bytes : null;
-  }
-
-  var secret = readSecret();
-  var key = null, token = null;
-  if (secret) {
-    key = nacl.hash(concat(utf8('tvremote/v1/key'), secret)).subarray(0, 32);
-    token = base64url(nacl.hash(concat(utf8('tvremote/v1/token'), secret)).subarray(0, 18));
-  }
-
-  function forget() {
-    try { localStorage.removeItem(SECRET_KEY); } catch (e) {}
-    secret = key = token = null;
-    showUnpaired(t('forgotten'));
-  }
-
-  function showUnpaired(text) {
-    status(t('unpairedTitle'), false);
-    document.querySelectorAll('.panel').forEach(function (panel) { panel.classList.remove('active'); });
-    $('unpaired').hidden = false;
-    $('unpaired').classList.add('active');
-    if (text) { $('unpaired').querySelector('p').textContent = text; }
-    $('bar').hidden = true;
-  }
-
   // ---- Connection ---------------------------------------------------------------------------
-  // Reconnects with a jittered backoff (0.5 s doubling to 10 s); a keepalive every 15 s keeps the
-  // TV from closing an idle socket (it closes after 45 s).
+  // The loader keeps the connection: it reconnects, drops it while the page is hidden, and ends
+  // the pairing when the TV forgot it. The keepalive every 15 s keeps the TV from closing an idle
+  // phone (it closes after 45 s).
 
-  var conn = { ws: null, challenge: null, sent: 0, received: 0, failures: 0, retry: null };
+  function send(message) { return transport.send(message); }
 
-  function connect() {
-    if (conn.ws || !token || document.hidden) { return; }
-    clearTimeout(conn.retry);
-    var ws = new WebSocket('ws://' + location.host + '/ws', ['tvremote.v1', 'tvremote.token.' + token]);
-    ws.binaryType = 'arraybuffer';
-    conn.ws = ws;
-    conn.challenge = null;
-    conn.sent = 0;
-    conn.received = 0;
-    ws.onmessage = function (event) {
-      if (conn.ws !== ws || !(event.data instanceof ArrayBuffer)) { return; }
-      var message = openMessage(new Uint8Array(event.data));
-      // The TV counts its messages too; an old one replayed into this socket is dropped.
-      if (!message || typeof message.n !== 'number' || message.n <= conn.received) { return; }
-      conn.received = message.n;
-      handle(message);
-    };
-    ws.onclose = function (event) {
-      if (conn.ws !== ws) { return; }
-      conn.ws = null;
-      conn.challenge = null;
-      if (event.code === 4401) { forget(); return; }
-      status(t('offline'), false);
-      if (document.hidden || !token) { return; }
-      var delay = Math.min(10000, 500 * Math.pow(2, conn.failures)) * (0.75 + Math.random() * 0.5);
-      conn.failures = Math.min(conn.failures + 1, 6);
-      conn.retry = setTimeout(connect, delay);
-    };
-  }
-
-  function disconnect() {
-    clearTimeout(conn.retry);
-    if (conn.ws) { var ws = conn.ws; conn.ws = null; ws.close(1000); }
-  }
-
-  function openMessage(bytes) {
-    if (bytes.length < 24 + 16) { return null; }
-    var plain = nacl.secretbox.open(bytes.subarray(24), bytes.subarray(0, 24), key);
-    if (!plain) { return null; }
-    try { return JSON.parse(new TextDecoder().decode(plain)); } catch (e) { return null; }
-  }
-
-  function send(message) {
-    if (!conn.ws || conn.ws.readyState !== WebSocket.OPEN || !conn.challenge) { return false; }
-    message.ch = conn.challenge;
-    message.n = ++conn.sent;
-    var nonce = nacl.randomBytes(24);
-    conn.ws.send(concat(nonce, nacl.secretbox(utf8(JSON.stringify(message)), nonce, key)));
-    return true;
+  function connectionChanged(state) {
+    if (state === 'open') { status(t('connected'), true); } else if (state === 'connecting') {
+      status(t('connecting'), false);
+    } else { status(t('offline'), false); }
   }
 
   function handle(message) {
     switch (message.t) {
-      case 'hello':
-        conn.challenge = message.ch;
-        conn.failures = 0;
-        status(t('connected'), true);
-        break;
       case 'state':
         render(message);
         break;
@@ -676,9 +563,7 @@
   setInterval(function () { send({ t: 'k' }); }, 15000);
   setupPad();
 
-  document.addEventListener('visibilitychange', function () { if (document.hidden) { disconnect(); } else { connect(); } });
-  window.addEventListener('pagehide', disconnect);
-  window.addEventListener('pageshow', connect);
-
-  if (secret) { connect(); } else { showUnpaired(); }
+  transport.onstatus = connectionChanged;
+  transport.onmessage = handle;
+  connectionChanged(transport.status);
 })();

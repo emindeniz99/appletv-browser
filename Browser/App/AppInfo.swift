@@ -23,4 +23,12 @@ enum AppInfo {
         else { return nil }
         return [commit, info["built"]].compactMap { $0 }.joined(separator: " ")
     }()
+
+    /// The public copy of the phone remote's loader (`PHONE_REMOTE_LOADER_URL` in
+    /// Config/App.xcconfig), or nil when this build has none.
+    static let remoteLoaderURL: String? = {
+        let value = (Bundle.main.object(forInfoDictionaryKey: "WBRemoteLoaderURL") as? String ?? "")
+            .trimmingCharacters(in: .whitespaces)
+        return value.isEmpty ? nil : value
+    }()
 }

@@ -73,5 +73,7 @@
 	</array>
 	<key>UIUserInterfaceStyle</key>
 	<string>Dark</string>
+	<key>WBRemoteLoaderURL</key>
+	<string>$(PHONE_REMOTE_LOADER_URL)</string>
 </dict>
 </plist>

@@ -85,6 +85,10 @@ final class BrowserSettings {
     var hideStickyBars: Bool { didSet { defaults.set(hideStickyBars, forKey: Keys.hideStickyBars) } }
     /// The phone remote's server runs only while this is on and the app is in front (PhoneRemote).
     var phoneRemote: Bool { didSet { defaults.set(phoneRemote, forKey: Keys.phoneRemote) } }
+    /// This Network: where the pairing code sends the phone (the TV's own page, or the public one).
+    var phoneRemoteNetwork: PhoneRemoteNetwork {
+        didSet { defaults.set(phoneRemoteNetwork.rawValue, forKey: Keys.phoneRemoteNetwork) }
+    }
     /// Whether pages reach the screen's edges or stop at the TV's safe area.
     var pageMargins: PageMargins { didSet { defaults.set(pageMargins.rawValue, forKey: Keys.pageMargins) } }
     /// Answer Cookie Banners: autoconsent rejects consent pop-ups (`CookieBanners`), from the
@@ -145,6 +149,7 @@ final class BrowserSettings {
         static let boldText = "settings.boldText"
         static let hideStickyBars = "settings.hideStickyBars"
         static let phoneRemote = "settings.phoneRemote"
+        static let phoneRemoteNetwork = "settings.phoneRemoteNetwork"
         static let answerCookieBanners = "settings.answerCookieBanners"
         static let pageMargins = "settings.pageMargins"
         static let blockAllCookies = "settings.blockAllCookies"
@@ -221,6 +226,8 @@ final class BrowserSettings {
         boldText = defaults.bool(forKey: Keys.boldText)
         hideStickyBars = defaults.bool(forKey: Keys.hideStickyBars)
         phoneRemote = defaults.bool(forKey: Keys.phoneRemote)
+        phoneRemoteNetwork =
+            PhoneRemoteNetwork(rawValue: defaults.string(forKey: Keys.phoneRemoteNetwork) ?? "") ?? .home
         answerCookieBanners = defaults.bool(forKey: Keys.answerCookieBanners)
         blockAllCookies = defaults.bool(forKey: Keys.blockAllCookies)
         pageMargins = PageMargins(rawValue: defaults.string(forKey: Keys.pageMargins) ?? "") ?? .fullScreen
@@ -378,6 +385,23 @@ extension OnLaunch {
         switch self {
         case .lastSession: String(localized: "Last Session", comment: "On Launch setting")
         case .homePage: String(localized: "Home Page", comment: "On Launch setting")
+        }
+    }
+}
+
+/// Phone Remote > This Network: which copy of the loader the pairing code opens (docs/remote.md).
+/// Both reach the same panel; only the transport differs.
+enum PhoneRemoteNetwork: String, CaseIterable {
+    /// The TV's own page over HTTP: no internet needed, as safe as the home network is trusted.
+    case home
+    /// The public HTTPS page, which reaches the TV over WebTransport pinned to the TV's
+    /// certificate: safe on any network, and it trusts whoever hosts the page.
+    case shared
+
+    var localizedName: String {
+        switch self {
+        case .home: String(localized: "Home (private network)", comment: "Phone Remote network choice")
+        case .shared: String(localized: "Shared or public network", comment: "Phone Remote network choice")
         }
     }
 }

@@ -90,7 +90,7 @@ private final class Received: Sendable {
 
     /// Starts a server on a free port; returns it, its port and what it received.
     private func start(
-        files: [PanelFile: [UInt8]] = [.index: Array("<p>panel</p>".utf8)], agentAccess: Bool = false
+        files: [PanelFile: [UInt8]] = [.loader: Array("<p>loader</p>".utf8)], agentAccess: Bool = false
     ) async throws -> (RemoteServer, UInt16, Received) {
         let received = Received()
         let server = RemoteServer(
@@ -168,16 +168,24 @@ private final class Received: Sendable {
         return received.commands.withLock { $0 }
     }
 
-    @Test("The panel is served with its security headers")
-    func servesPanel() async throws {
-        let (server, port, _) = try await start()
+    @Test("The loader is served with its security headers, and the panel's own files are not served")
+    func servesLoader() async throws {
+        let (server, port, _) = try await start(files: [
+            .loader: Array("<p>loader</p>".utf8), .script: Array("panel()".utf8), .markup: Array("<nav>".utf8),
+        ])
         defer { server.stop() }
         let client = try await RawClient(port: port)
         client.send("GET / HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\n\r\n")
         let response = await client.response()
         #expect(response.hasPrefix("HTTP/1.1 200"))
         #expect(response.contains("Content-Security-Policy: default-src 'none'"))
-        #expect(response.hasSuffix("<p>panel</p>"))
+        #expect(response.hasSuffix("<p>loader</p>"))
+        // The panel reaches a phone only inside a paired session (the bundle).
+        for path in ["/app.js", "/panel.html", "/app.css", "/index.html", "/loader.html"] {
+            let other = try await RawClient(port: port)
+            other.send("GET \(path) HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\n\r\n")
+            #expect(await other.response().hasPrefix("HTTP/1.1 404"), "\(path)")
+        }
     }
 
     @Test("Refused over the wire: a wrong Host, a GET that tries to act, a POST, another origin, a bad token")
@@ -240,6 +248,26 @@ private final class Received: Sendable {
         let after = await waitFor(received) { $0.last == .doubleClick }
         #expect(Array(after.dropFirst(commands.count)) == [.doubleClick])
         #expect(received.events.withLock { $0 }.contains(.refused("message refused: replay")))
+    }
+
+    @Test("The loader asks for the panel over the paired socket and gets the panel's three files, sealed")
+    func bundle() async throws {
+        let files: [PanelFile: [UInt8]] = [
+            .loader: Array("<p>loader</p>".utf8), .markup: Array("<nav></nav>".utf8), .style: Array("nav{}".utf8),
+            .script: Array("run()".utf8),
+        ]
+        let (server, port, received) = try await start(files: files)
+        defer { server.stop() }
+        let (client, challenge) = try await pair(port: port)
+        client.send(frame(["t": "bundle"], challenge: challenge, counter: 1))
+        var bundle: [String: Any]?
+        for _ in 0..<5 where bundle == nil {
+            guard let next = await client.nextFrame(), let message = open(next.payload) else { break }
+            if message["t"] as? String == "bundle" { bundle = message }
+        }
+        #expect(bundle?["html"] as? String == "<nav></nav>")
+        #expect(bundle?["css"] as? String == "nav{}" && bundle?["js"] as? String == "run()")
+        #expect(received.commands.withLock { $0 }.isEmpty, "asking for the panel is not a command")
     }
 
     @Test("An agent's request reaches the app only from a server started with agent access")
@@ -320,5 +348,8 @@ private final class Received: Sendable {
         let files = RemoteServer.panelFiles()
         #expect(Set(files.keys) == Set(PanelFile.allCases))
         #expect(files[.nacl]?.count == 32_657, "tweetnacl-js 1.0.3 nacl.js, unmodified")
+        #expect(
+            String(decoding: files[.loader] ?? [], as: UTF8.self).contains(
+                "<meta name=\"tvremote-loader\" content=\"v1\">"))
     }
 }

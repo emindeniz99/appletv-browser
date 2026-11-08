@@ -2220,6 +2220,16 @@
         }
       }
     },
+    "Fast and needs no internet. Safe as long as you trust everyone on this network." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hızlıdır ve internet gerektirmez. Bu ağdaki herkese güvendiğiniz sürece güvenlidir."
+          }
+        }
+      }
+    },
     "Favorite" : {
       "localizations" : {
         "tr" : {
@@ -2670,6 +2680,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ana Sayfa"
+          }
+        }
+      }
+    },
+    "Home (private network)" : {
+      "comment" : "Phone Remote network choice",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ev (özel ağ)"
           }
         }
       }
@@ -4391,6 +4412,16 @@
         }
       }
     },
+    "Safe on any network: the phone checks that it is talking to this Apple TV." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Her ağda güvenlidir: telefon bu Apple TV ile konuştuğunu doğrular."
+          }
+        }
+      }
+    },
     "Screen Edges" : {
       "localizations" : {
         "tr" : {
@@ -4635,6 +4666,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ayarlar"
+          }
+        }
+      }
+    },
+    "Shared or public network" : {
+      "comment" : "Phone Remote network choice",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaşılan veya herkese açık ağ"
           }
         }
       }
@@ -5166,6 +5208,16 @@
         }
       }
     },
+    "The protected connection could not start. Try again later." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Korumalı bağlantı başlatılamadı. Daha sonra yeniden deneyin."
+          }
+        }
+      }
+    },
     "The remote could not start. Try again later." : {
       "localizations" : {
         "tr" : {
@@ -5266,6 +5318,16 @@
         }
       }
     },
+    "This Network" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Ağ"
+          }
+        }
+      }
+    },
     "This Page" : {
       "localizations" : {
         "tr" : {
@@ -5316,6 +5378,16 @@
         }
       }
     },
+    "This build has no public page, so phones use the Apple TV's own page." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sürümde herkese açık sayfa yok, bu yüzden telefonlar Apple TV’nin kendi sayfasını kullanır."
+          }
+        }
+      }
+    },
     "This file has no manifest.json, so it is not an extension." : {
       "localizations" : {
         "tr" : {
@@ -5342,6 +5414,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu dosya bir .crx, .xpi ya da .zip eklentisi değil."
+          }
+        }
+      }
+    },
+    "This network:" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu ağ:"
           }
         }
       }
