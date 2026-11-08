@@ -1714,6 +1714,8 @@ final class BrowserViewController: UIViewController {
             scrollPage(to: .top)
         case .scrollToBottom:
             scrollPage(to: .bottom)
+        case .clearOverlays:
+            clearOverlays(in: tab)
         case .showQRCode:
             // Allowed in a private tab too: the code holds only the address already on screen.
             guard let address = PageQRCode.payload(for: tab.url), let code = PageQRCode.image(for: address) else {
@@ -2151,6 +2153,37 @@ final class BrowserViewController: UIViewController {
             request.setValue(value, forHTTPHeaderField: field)
         }
         return request
+    }
+
+    // MARK: Clear Overlays
+
+    /// Clear Overlays in the menu's GO row: hides the layers left over the page (a backdrop whose
+    /// pop-up a block list hid, a dialog) and unlocks its scrolling, for this page only
+    /// (`ClearOverlays`). It runs where the pointer scripts run, so closed shadow roots are
+    /// reached on tvOS 27; frames from another origin are not.
+    private func clearOverlays(in tab: BrowserTab) {
+        Task {
+            let result = ClearOverlays.Result(
+                json: await tab.evaluatePointer(ClearOverlays.script, fallback: .client))
+            guard let result else {
+                toast.show(String(localized: "This page can't be cleared"))
+                return
+            }
+            Diagnostics.log(
+                .input,
+                "Clear Overlays: hid \(result.hidden) (\(result.reasons.joined(separator: ", "))), "
+                    + (result.unlocked ? "unlocked scrolling" : "scrolling was free"))
+            if result.hidden > 0 {
+                toast.show(
+                    String(
+                        localized: "Cleared \(result.hidden) overlays. This Site > Hide an Element hides one for good."),
+                    duration: 3.5)
+            } else if result.unlocked {
+                toast.show(String(localized: "No overlays found. Scrolling unlocked."), duration: 2.4)
+            } else {
+                toast.show(String(localized: "No overlays found"))
+            }
+        }
     }
 
     // MARK: Hide an Element

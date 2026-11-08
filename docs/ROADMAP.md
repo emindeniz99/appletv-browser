@@ -509,6 +509,16 @@ the TV was off for every step.
     ([`engine.md`](engine.md#page-media)).
   - Global Privacy Control, on by default, in Settings > Privacy (tvOS 27)
     ([`privacy.md`](privacy.md)).
+- Clear Overlays in the menu's GO row (2026-11-08): once, on the page on
+  screen, hides the layers a hidden pop-up left over it (backdrops,
+  dialogs, `body::after`, modal `<dialog>`s, open and on tvOS 27 closed
+  shadow roots) and unlocks its scrolling, keeping the place of a pinned
+  body; it spares the page's player, its content and small bars
+  (`ClearOverlays`). Hide an Element's Up now reaches a backdrop with
+  `pointer-events: none`
+  ([`engine.md`](engine.md#clear-overlays)). Checked in the simulator on
+  `/stuck-overlay` ([`test-pages.md`](test-pages.md) row 24a); not yet on
+  the Apple TV.
 
 - This Site in private tabs (2026-11-08, branch
   `feat/private-blocking-toggle`): the owner could not turn ad blocking
