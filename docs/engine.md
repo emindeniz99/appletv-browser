@@ -273,6 +273,59 @@ remote input against every screen, with the free slots.
   quiet (`PageFunctions.changeNotifier`). No timer runs while nothing
   changes.
 
+### Scrolling what is under the pointer
+
+The remote scrolled only the page's own scroll view, so a panel that
+scrolls inside the page could not be scrolled at all (owner, on the TV,
+2026-11-08: a station list in an `overflow: auto` box beside a map). Now a
+scroll goes to what scrolls under its anchor, as a desktop wheel does
+(`PageScroll.swift` in BrowserCore):
+
+- **The anchor.** Entering Scroll mode (a held Select, the menu's Scroll
+  Mode, a double click) takes the pointer's position as the anchor, and a
+  hollow ring marks it while the mode lasts; the next Scroll mode takes
+  the pointer's position again. Outside Scroll mode (the phone scrolling
+  while the pointer shows) the anchor is the pointer itself.
+- **What scrolls there.** On entering the mode, or at the first scroll
+  after the anchor or the page changed, the page is asked once
+  (`PageScripts.scrollAnchor`, in the pointer world): `deepElement` finds
+  the element at the anchor through shadow roots and same-origin frames,
+  and `PageFunctions.scrollChain` walks up from it (through slots,
+  shadow hosts and frame elements) to every element that scrolls on an
+  axis: overflow `auto`, `scroll` or `overlay` and content larger than its
+  box. A same-origin frame's own page counts; the top page's root and body
+  do not, since the scroll view scrolls them. The chain stays on that
+  world's `window`. On a frame from another origin the anchor goes into it
+  with the click's frame routing (`FrameClickTarget`), and the chain lives
+  in that frame's client world.
+- **Each scroll.** Swipes in Scroll mode, their glide, and the phone's `s`
+  messages go to the chain one step at a time, in CSS pixels (points over
+  the scroll view's `zoomScale`, so reflow zoom is accounted for).
+  `PageFunctions.scrollAlong` gives each element what it has room for,
+  nearest first, and what is left goes to the page's scroll view: a panel
+  at its end hands the scroll on. Steps are `instant`, so a page's
+  `scroll-behavior: smooth` does not hold each one back; parts of a pixel
+  are kept per element, so a slow swipe still moves a panel. Arrows and
+  Page Up or Down jump the first element that scrolls on that axis by the
+  same share of its box as of the screen for the page, and the page jumps
+  only when no element moved.
+- **Fallbacks.** Nothing scrollable at the anchor scrolls the page as
+  before. A page that has not answered the lookup within 0.3 s, or a step
+  within 0.5 s, gets its scroll view moved instead. Elements that left the
+  page make the next scroll look again. Edge scrolling (the pointer pushed
+  against the screen's edge) still moves the page.
+
+In the simulator (tvOS 27.2, 2026-11-08), on `/scrollers` with the pointer
+over the panel: phone scrolls of 320 points moved the panel 320 pixels and
+the page not at all; 1,920 more filled the panel's remaining 656 and moved
+the page the other 1,264. Scroll Mode entered with the pointer over the
+page beside it scrolled only the page. On `/scrollers?cross=1` the box
+inside the other origin's frame, then that frame's own page, scrolled 320
+each. At 200% reflow zoom, 320 points moved the panel 160 CSS pixels. A
+focus UI test jumps the panel with Down in Scroll Mode and checks the page
+moves only once the panel is at its end. A frame's chain hands what it
+cannot take straight to the page, not to the elements around the frame.
+
 ### What the pointer reaches
 
 `PageFunctions.deepElement` finds the element under a point for hover, click,

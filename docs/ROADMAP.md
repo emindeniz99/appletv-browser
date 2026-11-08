@@ -596,6 +596,12 @@ the TV was off for every step.
     narrow layout, drawn sharp; CSS zoom stays as the fallback. 120% joined
     the levels (`bf0e2c3`; the measured table of mechanisms is in
     [`engine.md`](engine.md#page-zoom)).
+  - Scrolling what is under the pointer (owner, 2026-11-08: a station list
+    in its own scroll box beside a map could not be scrolled): Scroll Mode
+    takes the pointer's position as its anchor, marked by a ring, and swipes,
+    jumps and the phone's scroll go to the elements that scroll there,
+    nearest first, then to the page, frames from another origin included
+    (`140c845`; [`engine.md`](engine.md#scrolling-what-is-under-the-pointer)).
   Not taken from the note: Privacy Mode for every tab (owner: no), arrow
   double-press shortcuts and the app icon following the accent (the note
   ranks them low).

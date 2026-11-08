@@ -232,7 +232,7 @@ Phone to TV (`t`), over either transport:
 | --- | --- | --- |
 | `bundle` | | the panel's three files, as `{"t":"bundle","v":1,"html","css","js"}` |
 | `m` | `dx`, `dy` (points, clamped to ±500) | moves the pointer, as a swipe on the Siri Remote does |
-| `s` | `dx`, `dy` | scrolls the page (times the Scroll Speed setting) |
+| `s` | `dx`, `dy` | scrolls what is under the anchor, else the page (times the Scroll Speed setting; [`engine.md`](engine.md#scrolling-what-is-under-the-pointer)) |
 | `c` | | a click under the pointer (`detail` 1) |
 | `d` | | the second click of a double click (`detail` 2) |
 | `open` | `text`, `newTab` | an address or a search, in the tab on screen or a new one |
