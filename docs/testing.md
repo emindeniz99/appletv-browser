@@ -192,7 +192,9 @@ xcrun devicectl device process launch --device <udid> --terminate-existing \
 # and bottom while the monitor shows everything; XCUIScreen crops the same)
 xcrun devicectl device capture screenshot --device <udid> --destination tv.png
 
-# the diagnostics log
+# the diagnostics log: scripts/device/log.sh prints it, optionally from a
+# local time on and waiting for a line (WB_ATV_UDID=<udid> scripts/device/log.sh
+# --since 21:40 --wait 'Player'); by hand:
 xcrun devicectl device copy from --device <udid> \
   --domain-type appDataContainer --domain-identifier local.appletvbrowser \
   --source Library/Caches/Diagnostics --destination ./wb-diagnostics
