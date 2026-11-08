@@ -95,6 +95,25 @@ export interface Screen {
   sections: { title?: string; controls: Control[] }[];
 }
 
+/** A profile as the phone sees it: never whether it has a PIN (docs/design/profiles.md). */
+export interface Profile {
+  id: string;
+  name: string;
+  /** An SF Symbols name from the TV's twelve; absent for Guest. */
+  symbol?: string | null;
+  /** `#rrggbb`; absent for Guest. */
+  color?: string | null;
+  guest?: boolean;
+}
+
+/** The TV's PIN pad while it is up: whose PIN and how many digits are typed, never which. */
+export interface PinPad {
+  profile: string;
+  digits: number;
+  step: 'current' | 'new' | 'confirm';
+  msg?: 'wrong' | 'mismatch' | 'wait' | null;
+}
+
 export interface State {
   page?: Page | null;
   tabs?: Tab[];
@@ -103,4 +122,7 @@ export interface State {
   media?: Media | null;
   site?: Site | null;
   screen?: Screen | null;
+  profile?: Profile | null;
+  profiles?: Profile[];
+  pin?: PinPad | null;
 }

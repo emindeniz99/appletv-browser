@@ -468,15 +468,23 @@ What a paired phone is told:
   panels are open, the start page's favorites and Continue Watching. Never
   a field's value, never a private tab's title, address or site on any
   screen, and while a private tab is on screen only the browser's own
-  controls (those with an accessibility identifier).
+  controls (those with an accessibility identifier);
+- the active profile and the profiles to switch to, by name and picture
+  (Guest by the TV's word for it), never which ones have a PIN; while the
+  TV shows its PIN pad, whose PIN it asks for and how many digits are
+  typed, never the digits. While a profile is locked behind its PIN,
+  nothing of its pages, tabs or favorites.
 
 What it can do: move the pointer, click, scroll, type into the TV's open
 prompt, open an address or search, switch, open and close normal tabs,
 open favorites, play, pause, skip and seek, press Back, Menu, Home and
 Select, change the page's zoom and This Site's choices, and press any
 control on a screen without the pointer, Settings' included, as the Siri
-Remote can. It cannot read a page, cookies, or what a field holds, and
-cannot select or close a private tab. Its Back never leaves the app.
+Remote can. It drives whichever profile is active and can switch
+profiles, typing a PIN on the TV's pad when one is asked for, with the
+same attempt count and waits. It cannot read a page, cookies, or what a
+field holds, and cannot select or close a private tab. Its Back never
+leaves the app.
 
 To list a screen's controls the app runs its accessibility runtime while
 the phone remote is on ([`remote.md`](remote.md#the-accessibility-runtime));

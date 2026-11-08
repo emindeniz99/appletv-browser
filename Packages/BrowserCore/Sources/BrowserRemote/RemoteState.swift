@@ -8,6 +8,11 @@
 //  private tab's, and a prompt is announced with its label at most, never with what it holds.
 //  Over a private tab the Page tab gets no site name, and no value for a choice it cannot change.
 //
+//  Profiles (docs/design/profiles.md, Paired phones, option A): the phone sees the active profile
+//  and the ones it can switch to by name and picture, never whether one has a PIN; it learns that
+//  only when the TV shows the PIN pad, and then only how many digits are typed. While a profile
+//  is locked (the picker over its pages, waiting for its PIN) nothing of its pages is in it.
+//
 
 import Foundation
 
@@ -112,6 +117,62 @@ public struct RemoteState: Codable, Sendable, Equatable {
         }
     }
 
+    /// A profile as the phone sees it: its name and picture. There is deliberately no field saying
+    /// whether it has a PIN (`ProfilesRemoteTests` holds the keys to this list).
+    public struct Profile: Codable, Sendable, Equatable {
+        public var id: String
+        public var name: String
+        /// An SF Symbols name (the panel draws its own icon for it); nil for Guest.
+        public var symbol: String?
+        /// `#rrggbb`; nil for Guest.
+        public var color: String?
+        /// True for Guest (private browsing, no picture of its own); absent otherwise.
+        public var guest: Bool?
+
+        public init(id: String, name: String, symbol: String, color: String) {
+            self.id = id
+            self.name = name
+            self.symbol = symbol
+            self.color = color
+        }
+
+        /// Guest, named in the TV's language.
+        public static func guest(id: String, name: String) -> Profile {
+            var guest = Profile(id: id, name: name, symbol: "", color: "")
+            guest.symbol = nil
+            guest.color = nil
+            guest.guest = true
+            return guest
+        }
+    }
+
+    /// The PIN pad on the TV: whose PIN it asks for and how many digits are typed, never the
+    /// digits themselves.
+    public struct PinPad: Codable, Sendable, Equatable {
+        /// The profile's PIN, a new PIN, or the new PIN again (`PinPadModel.Step`).
+        public enum Step: String, Codable, Sendable {
+            case current, new, confirm
+        }
+
+        /// The line under the dots: a wrong PIN, two new PINs that differed, or the wait after
+        /// too many wrong ones (the phone gets no countdown; the line goes when the wait ends).
+        public enum Message: String, Codable, Sendable {
+            case wrong, mismatch, wait
+        }
+
+        public var profile: String
+        public var digits: Int
+        public var step: Step
+        public var msg: Message?
+
+        public init(profile: String, digits: Int, step: Step, msg: Message? = nil) {
+            self.profile = profile
+            self.digits = digits
+            self.step = step
+            self.msg = msg
+        }
+    }
+
     public var page: Page?
     public var tabs: [Tab]
     public var favorites: [Favorite]
@@ -120,6 +181,12 @@ public struct RemoteState: Codable, Sendable, Equatable {
     public var site: Site?
     /// The screen's controls, while the pointer is not up (`RemoteScreen`).
     public var screen: RemoteScreen?
+    /// The active profile.
+    public var profile: Profile?
+    /// The profiles the phone can switch to, Guest last.
+    public var profiles: [Profile]
+    /// The PIN pad, while the TV shows one.
+    public var pin: PinPad?
 
     /// A tab as the browser knows it.
     public struct TabInput: Sendable {
@@ -138,11 +205,19 @@ public struct RemoteState: Codable, Sendable, Equatable {
 
     /// The state for `tabs`, the one shown being `selected`. `promptTitle` is the open prompt's
     /// label, if a prompt is open; `media` what plays; `site` the Page tab's; `screen` the
-    /// controls listed (already filtered by `RemoteScreen.listing`).
+    /// controls listed (already filtered by `RemoteScreen.listing`). `profile` is the active
+    /// profile, `profiles` the ones to switch to, `pin` the PIN pad on screen. While `locked` (the
+    /// active profile waits for its PIN) nothing of its pages, tabs or favourites goes out.
     public static func make(
         tabs: [TabInput], selected: UUID?, favorites: [(id: UUID, title: String, url: URL)],
-        prompt: (title: String, secure: Bool)?, media: Media?, site: Site? = nil, screen: RemoteScreen? = nil
+        prompt: (title: String, secure: Bool)?, media: Media?, site: Site? = nil, screen: RemoteScreen? = nil,
+        profile: Profile? = nil, profiles: [Profile] = [], pin: PinPad? = nil, locked: Bool = false
     ) -> RemoteState {
+        if locked {
+            return RemoteState(
+                page: nil, tabs: [], favorites: [], prompt: nil, media: nil, site: nil, screen: screen,
+                profile: profile, profiles: profiles, pin: pin)
+        }
         let shown = tabs.first { $0.id == selected }
         let shownIsPrivate = shown?.isPrivate ?? false
         let page = shown.flatMap { tab -> Page? in
@@ -168,7 +243,7 @@ public struct RemoteState: Codable, Sendable, Equatable {
             },
             favorites: favorites.map { Favorite(id: $0.id.uuidString, title: $0.title, url: $0.url.absoluteString) },
             prompt: prompt.map { Prompt(title: shownIsPrivate ? nil : $0.title, secure: $0.secure) },
-            media: media, site: site, screen: screen)
+            media: media, site: site, screen: screen, profile: profile, profiles: profiles, pin: pin)
     }
 
     /// The message the server sends: `{"t":"state", ...}`.
