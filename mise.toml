@@ -82,6 +82,10 @@ run = "bun scripts/blocklists/compare.mts"
 description = "The scripts' own tests (bun test): the reference rule reader behind rule-compare"
 run = "bun test scripts/blocklists"
 
+[tasks.smoke]
+description = "Open the site smoke corpus in your own simulator with blocking on and off; fails on a site worse than the baseline"
+run = "bun scripts/smoke/sites.mts"
+
 [tasks.gate]
 description = "Merge a branch into main after lint, a Release device build and the package tests pass (scripts/merge-gate.sh)"
 run = "scripts/merge-gate.sh"

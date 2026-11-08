@@ -1,0 +1,445 @@
+{
+  "note": "Written by scripts/smoke/sites.mts --update (docs/testing.md, Site smoke corpus).",
+  "sites": {
+    "https://www.bbc.com/news": {
+      "on": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      },
+      "off": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      }
+    },
+    "https://www.theguardian.com/international": {
+      "on": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      },
+      "off": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      }
+    },
+    "https://edition.cnn.com/": {
+      "on": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      },
+      "off": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      }
+    },
+    "https://www.reuters.com/": {
+      "on": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      },
+      "off": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      }
+    },
+    "https://www.nytimes.com/": {
+      "on": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      },
+      "off": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      }
+    },
+    "https://www.espn.com/": {
+      "on": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      },
+      "off": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      }
+    },
+    "https://www.hurriyet.com.tr/": {
+      "on": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      },
+      "off": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      }
+    },
+    "https://en.wikipedia.org/wiki/Apple_TV": {
+      "on": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      },
+      "off": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      }
+    },
+    "https://www.imdb.com/": {
+      "on": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": false,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      },
+      "off": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": false,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      }
+    },
+    "https://stackoverflow.com/questions": {
+      "on": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      },
+      "off": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      }
+    },
+    "https://www.w3schools.com/": {
+      "on": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      },
+      "off": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      }
+    },
+    "https://github.com/explore": {
+      "on": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      },
+      "off": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      }
+    },
+    "https://www.youtube.com/": {
+      "on": {
+        "verdict": {
+          "loaded": false,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      },
+      "off": {
+        "verdict": {
+          "loaded": false,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      }
+    },
+    "https://vimeo.com/watch": {
+      "on": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      },
+      "off": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      }
+    },
+    "https://www.twitch.tv/directory": {
+      "on": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      },
+      "off": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      }
+    },
+    "https://www.amazon.com/": {
+      "on": {
+        "verdict": {
+          "loaded": false,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      },
+      "off": {
+        "verdict": {
+          "loaded": false,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      }
+    },
+    "https://www.ebay.com/": {
+      "on": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      },
+      "off": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      }
+    },
+    "https://www.flickr.com/explore": {
+      "on": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      },
+      "off": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      }
+    },
+    "https://weather.com/": {
+      "on": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": false,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      },
+      "off": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": false,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      }
+    },
+    "https://www.reddit.com/": {
+      "on": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      },
+      "off": {
+        "verdict": {
+          "loaded": true,
+          "scrolls": true,
+          "locked": false,
+          "blurred": false,
+          "covered": false
+        },
+        "guard": []
+      }
+    }
+  }
+}
