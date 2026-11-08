@@ -38,9 +38,10 @@ import Testing
 
     @Test("A type this WebKit does not list is not sent")
     func onlyListedTypes() {
-        #expect(WebsiteCaches.types(in: ["WKWebsiteDataTypeDiskCache", "WKWebsiteDataTypeCookies"]) == [
-            "WKWebsiteDataTypeDiskCache"
-        ])
+        #expect(
+            WebsiteCaches.types(in: ["WKWebsiteDataTypeDiskCache", "WKWebsiteDataTypeCookies"]) == [
+                "WKWebsiteDataTypeDiskCache"
+            ])
         #expect(WebsiteCaches.types(in: []).isEmpty)
     }
 }

@@ -211,7 +211,7 @@ struct SettingsView: View {
                         "Fit Narrow Pages to Width", isOn: $settings.fitNarrowPages,
                         about: "A page narrower than the screen is zoomed until it fills it."
                     )
-                        .accessibilityIdentifier("settings.fitNarrowPages")
+                    .accessibilityIdentifier("settings.fitNarrowPages")
                     NavigationLink {
                         WebsiteSettingsView()
                     } label: {
@@ -238,17 +238,20 @@ struct SettingsView: View {
                     ChoiceRow(
                         "Touch Surface", selection: $settings.touchSurface,
                         choices: TouchSurface.allCases.map { ($0.localizedName, $0) },
-                        about: "Clicks Only keeps the pointer still when your thumb brushes the surface; the arrows move it."
+                        about:
+                            "Clicks Only keeps the pointer still when your thumb brushes the surface; the arrows move it."
                     )
                     .accessibilityIdentifier("settings.touchSurface")
                     SettingToggle(
                         "Scroll at Screen Edges", isOn: $settings.edgeScrolling,
-                        about: "Push the pointer to an edge to scroll that way")
-                        .accessibilityIdentifier("settings.edgeScrolling")
+                        about: "Push the pointer to an edge to scroll that way"
+                    )
+                    .accessibilityIdentifier("settings.edgeScrolling")
                     SettingToggle(
                         "Snap to Links", isOn: $settings.snapToLinks,
-                        about: "When the pointer stops near a link or button, it moves onto it.")
-                        .accessibilityIdentifier("settings.snapToLinks")
+                        about: "When the pointer stops near a link or button, it moves onto it."
+                    )
+                    .accessibilityIdentifier("settings.snapToLinks")
                     ChoiceRow(
                         "Switch Modes With", selection: $settings.modeSwitch,
                         choices: ModeSwitch.allCases.map { ($0.localizedName, $0) },
@@ -318,9 +321,10 @@ struct SettingsView: View {
                     }
                     SettingToggle(
                         "Block All Cookies", isOn: $settings.blockAllCookies,
-                        about: "No site can set a cookie, so sign-ins stop working.")
-                        .disabled(!WebKitRuntime.canBlockCookies)
-                        .accessibilityIdentifier("settings.blockAllCookies")
+                        about: "No site can set a cookie, so sign-ins stop working."
+                    )
+                    .disabled(!WebKitRuntime.canBlockCookies)
+                    .accessibilityIdentifier("settings.blockAllCookies")
                     Button("Reset Everything", role: .destructive) { confirmClearAll = true }
                         .accessibilityIdentifier("settings.resetEverything")
                 } header: {
