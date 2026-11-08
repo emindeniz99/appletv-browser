@@ -492,6 +492,19 @@ its stepper (after Nebula's adjustable menu rows). In the simulator, Right
 on Search Engine chose Bing and Left went back, and moving down from On
 Launch through Page Margins to Default Page Zoom, Right set 110%.
 
+### Page zoom
+
+The page's zoom is CSS `zoom` on the root element (`PageScripts.setZoom`), not
+WebKit's page zoom or the scroll view's magnification. WebKit does not clamp
+it: measured 2026-11-08 in the tvOS 27.2 simulator, a 100-pixel box measured
+25, 500 and 1,000 pixels at zoom 0.25, 5 and 10, and 2,000, 5,000, 10,000 and
+100,000 at 20, 50, 100 and 1,000. The limit is the app's own,
+`ZoomSteps.range` (25% to 1000%, also applied to a saved zoom when a page
+loads and to Fit to Width); `ZoomSteps.levels` is the one list the menu, This
+Site, the phone and Settings' Default Page Zoom use. At 1000% a desktop page
+is 192 CSS pixels wide. The simulator's WebKit may differ from the TV's; the
+TV was not tried.
+
 ### This Site
 
 This Site in the menu's header holds everything that can differ for one
@@ -502,9 +515,10 @@ Ads (the site's blocking switch), Dark (the menu's Dark logic: back to
 Default when the result is what the site would get anyway), Request As
 (shows the agent the site gets; Select opens its list, Default
 included), Zoom Out, the zoom (Select goes back to Default) and Zoom In
-(`ZoomSteps`: 50, 75, 90, 100, 110, 125, 150, 175, 200, 250 and 300%, the
-old Page Zoom list; a zoom between two steps goes to the nearest one that
-way), and Fit to Width. A switch that is on is lit in the accent colour.
+(`ZoomSteps.levels`: 25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175,
+200, 250, 300, 400, 500, 600, 700, 800 and 1000%; the menu's Zoom Out and
+Zoom In, the phone's and Settings' Default Page Zoom use the same list; a
+zoom between two steps goes to the nearest one that way), and Fit to Width. A switch that is on is lit in the accent colour.
 Below it: Page (Go to, Hide an Element, Pointer Mode, Pop-ups, Autoplay),
 Reading (the four reading rows), Privacy & Security (one row; selecting
 it unfolds Answer Cookie Banners, Remove Tracking Parameters, JavaScript,
@@ -2095,9 +2109,12 @@ the couch, and This Site's Page section has each again for one site
 (`ReadingOptions` and `SitePreferences.reading(settings:)` in BrowserCore;
 Website Settings lists them):
 
-- **Minimum Font Size**: Off, 14, 16, 18, 20 or 24 CSS pixels. Text drawn
-  smaller grows to it, in every frame.
-- **Text Size**: 50% to 200% (50, 75, 90, 100, 110, 125, 150, 175, 200).
+- **Minimum Font Size**: Off, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40,
+  48, 56, 64, 72 or 96 CSS pixels (`ReadingScale.minimumFontSizes`, the one
+  list Settings, This Site and the phone use). Text drawn smaller grows to
+  it, in every frame.
+- **Text Size**: 50% to 800% (`ReadingScale.textSizes`: 50, 75, 90, 100,
+  110, 125, 150, 175, 200, 250, 300, 400, 500, 600, 800).
   Every text grows or shrinks by that much and the layout keeps its
   widths: lines wrap sooner, boxes of fixed height can cut text off.
   Unlike Page Zoom, the page never gets wider than the screen. Below 100%

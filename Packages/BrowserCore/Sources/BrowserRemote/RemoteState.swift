@@ -80,8 +80,12 @@ public struct RemoteState: Codable, Sendable, Equatable {
             public var fallback: String?
             /// False where This Site dims it.
             public var enabled: Bool
+            /// The values the TV offers for a number (Minimum Font Size, Text Size), so the
+            /// panel holds no list of its own; nil for the settings whose values the panel knows.
+            public var choices: [String]?
 
-            public init(key: String, value: String?, fallback: String? = nil, enabled: Bool) {
+            public init(key: String, value: String?, fallback: String? = nil, enabled: Bool, choices: [String]? = nil) {
+                self.choices = choices
                 self.key = key
                 self.value = value
                 self.fallback = fallback

@@ -1745,10 +1745,10 @@ final class BrowserViewController: UIViewController {
                 }
             }
         case .zoomIn:
-            tab.applyZoom(tab.zoom + 0.15)
+            if let next = ZoomSteps.step(from: tab.zoom, direction: 1) { tab.applyZoom(next) }
             toast.show(String(localized: "Zoom \(Int((tab.zoom * 100).rounded()))%"))
         case .zoomOut:
-            tab.applyZoom(tab.zoom - 0.15)
+            if let next = ZoomSteps.step(from: tab.zoom, direction: -1) { tab.applyZoom(next) }
             toast.show(String(localized: "Zoom \(Int((tab.zoom * 100).rounded()))%"))
         case .zoomReset:
             tab.applyZoom(1.0)

@@ -24,7 +24,7 @@ export type Message = { t: string; [field: string]: any };
 export interface Tab { id: string; title: string; url: string; active: boolean }
 export interface ScreenControl { l: string; v?: string; k: string; f?: boolean; d?: boolean; s?: boolean }
 export interface Screen { id: number; sections: { title?: string; controls: ScreenControl[] }[] }
-export interface SiteSetting { key: string; value?: string; fallback?: string; enabled: boolean }
+export interface SiteSetting { key: string; value?: string; fallback?: string; enabled: boolean; choices?: string[] }
 export interface State extends Message {
   page?: { title: string; url: string };
   tabs: Tab[];

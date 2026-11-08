@@ -965,8 +965,8 @@ refuses agent requests, then relaunches with agent access, checks `ui`,
 `key` and `press` (Reading the screen as text), and uses them to open a
 private tab on a page with a random title that no state message may
 contain, over the page, the menu or the tab grid; then it closes that tab.
-53 checks; on 2026-11-07 they passed in the simulator
-and on the Apple TV.
+55 checks; on 2026-11-08 they passed in the simulator (on 2026-11-07, with
+53 checks, also on the Apple TV).
 
 ```bash
 # simulator: install the build first

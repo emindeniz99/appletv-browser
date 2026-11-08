@@ -44,15 +44,31 @@ public struct SiteZooms: Codable, Equatable, Sendable {
     }
 }
 
-/// This Site's Zoom Out and Zoom In buttons: the zooms they step through, 50% to 300%, the same
-/// range the page's zoom is clamped to.
+/// The page zooms the app offers: This Site's Zoom Out and Zoom In (and the menu's, and the phone
+/// remote's) step through `levels`, Settings' Default Page Zoom picks from them. The page's zoom is
+/// CSS `zoom` on the root, which WebKit does not clamp itself, so `range` is the app's own limit
+/// (measured in docs/engine.md, Page zoom).
 public enum ZoomSteps {
-    public static let values: [Double] = [0.5, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]
+    public static let levels: [Double] = [
+        0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0,
+    ]
+    /// The smallest and largest zoom a page gets.
+    public static let range = 0.25...10.0
 
     /// The zoom after `current` going `direction` (below 0 out, above 0 in), or nil at that end.
-    /// A zoom between two steps (Fit to Width's 155%, the menu's 115%) goes to the nearest step
-    /// that way, never past it.
+    /// A zoom between two steps (Fit to Width's 155%) goes to the nearest step that way, never
+    /// past it.
     public static func step(from current: Double, direction: Int) -> Double? {
-        direction > 0 ? values.first { $0 > current + 0.005 } : values.last { $0 < current - 0.005 }
+        direction > 0 ? levels.first { $0 > current + 0.005 } : levels.last { $0 < current - 0.005 }
+    }
+
+    /// The level closest to `zoom` (the lower one on a tie), for a saved value that is not one.
+    public static func nearest(_ zoom: Double) -> Double {
+        levels.min { abs($0 - zoom) < abs($1 - zoom) } ?? 1
+    }
+
+    /// `zoom` within `range`; 1 for a value that is not a number.
+    public static func clamped(_ zoom: Double) -> Double {
+        zoom.isFinite ? min(range.upperBound, max(range.lowerBound, zoom)) : 1
     }
 }

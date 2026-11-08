@@ -60,7 +60,7 @@ public enum FitToWidth {
     /// screen's edges.
     public static let fill = 0.98
     /// The zoom range the browser allows.
-    public static let range = 0.5...3.0
+    public static let range = ZoomSteps.range
     /// The automatic fit changes only pages that would grow by at least this factor; a page that
     /// nearly fills the screen is left as it is.
     public static let automaticMinGain = 1.15

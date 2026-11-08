@@ -54,7 +54,7 @@ import Testing
     @Test("A page wider than the screen zooms out to fit, within the allowed range")
     func widePage() {
         #expect(FitToWidth.zoom(for: layout([], scrollWidth: 2_400)) == 0.75)
-        #expect(FitToWidth.zoom(for: layout([], scrollWidth: 9_000)) == 0.5)
+        #expect(FitToWidth.zoom(for: layout([], scrollWidth: 9_000)) == 0.25)
         #expect(FitToWidth.zoom(for: layout([.init(x: 900, width: 400, height: 2_000)])) == nil, "too narrow")
     }
 

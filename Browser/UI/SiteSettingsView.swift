@@ -647,13 +647,14 @@ struct WebsiteSettingsView: View {
 enum ReadingChoices {
     /// Off and the sizes, after Default naming `fallback` when there is one.
     static func minimumFontSizes(fallback: Int?) -> [(String, Int?)] {
-        let values = [0] + ReadingOptions.minimumFontSizes
-        return defaultChoice(fallback.map(minimumName)) + values.map { (minimumName($0), Optional($0)) }
+        var values = ReadingScale.minimumFontSizes
+        if let fallback, !values.contains(fallback) { values.append(fallback) }
+        return defaultChoice(fallback.map(minimumName)) + values.sorted().map { (minimumName($0), Optional($0)) }
     }
 
     /// The percentages, after Default naming `fallback` when there is one.
     static func textSizes(fallback: Int?) -> [(String, Int?)] {
-        var values = ReadingOptions.textSizes
+        var values = ReadingScale.textSizes
         // A value no longer offered (or set elsewhere) still shows as itself.
         if let fallback, !values.contains(fallback) { values.append(fallback) }
         return defaultChoice(fallback.map(percent)) + values.sorted().map { (percent($0), Optional($0)) }

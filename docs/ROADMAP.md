@@ -550,6 +550,11 @@ the TV was off for every step.
     Data: 14 rows instead of 22 (`b4a9f86`). The phone's Page tab follows
     the same order and gained the reading rows (`56f8f6d`)
     ([`engine.md`](engine.md#this-site)).
+  - Larger reading ranges (owner, 2026-11-08: the app must not be the limit):
+    Minimum Font Size to 96 px, Text Size to 800%, page zoom 25% to 1000%,
+    one list each in BrowserCore (`ReadingScale`, `ZoomSteps.levels`) for
+    Settings, This Site, the menu and the phone, which now gets the numbers
+    from the TV. Saved values snap to the nearest choice.
   Not taken from the note: Privacy Mode for every tab (owner: no), arrow
   double-press shortcuts and the app icon following the accent (the note
   ranks them low).

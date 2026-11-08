@@ -1,12 +1,10 @@
-import BrowserCore
 import BrowserRemote
 import Foundation
 import Testing
 
 /// The phone's panel shows each string in the phone's language, English or Turkish, and falls
 /// back to the key itself ("readingGroup") when a language lacks it. Every key the panel uses
-/// must be in both tables, and the remote's copies of the reading choices must be the ones the
-/// browser offers, or the phone would offer a size This Site does not have.
+/// must be in both tables, and the panel must hold no list of the reading sizes: the TV sends them.
 @Suite struct PanelStringsTests {
     private static let panel = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -53,9 +51,13 @@ import Testing
         #expect(missing.isEmpty, "used but in neither table: \(missing)")
     }
 
-    @Test("The phone offers exactly the reading sizes the browser does")
-    func readingChoicesMatchTheBrowser() {
-        #expect(SiteSetting.textSize.choices == ReadingOptions.textSizes.map(String.init))
-        #expect(SiteSetting.minimumFontSize.choices == ([0] + ReadingOptions.minimumFontSizes).map(String.init))
+    @Test("The panel holds no list of the numbers the TV owns, so it cannot offer one the TV rejects")
+    func panelHasNoNumericLists() throws {
+        for setting in SiteSetting.allCases where setting.isNumeric {
+            #expect(setting.choices.isEmpty)
+        }
+        let script = try Self.read("app.js")
+        #expect(!script.contains("textSize: ["))
+        #expect(!script.contains("minimumFontSize: ["))
     }
 }

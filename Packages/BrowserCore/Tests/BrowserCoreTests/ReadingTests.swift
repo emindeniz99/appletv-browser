@@ -79,13 +79,37 @@ import Testing
         #expect(ReadingOptions(minimumFontSize: 18, textSize: 50).engineMinimumFontSize == 36)
     }
 
-    @Test("Text Size goes from 50% to 200%, with 100% (the page as it is) among the choices")
+    @Test("Text Size goes from 50% to 800%, with 100% (the page as it is) among the choices")
     func textSizeRange() {
-        #expect(ReadingOptions.textSizes.first == 50)
-        #expect(ReadingOptions.textSizes.last == 200)
-        #expect(ReadingOptions.textSizes.contains(100))
-        #expect(ReadingOptions.textSizes == ReadingOptions.textSizes.sorted())
+        #expect(ReadingScale.textSizes.first == 50)
+        #expect(ReadingScale.textSizes.last == 800)
+        #expect(ReadingScale.textSizes.contains(100))
         #expect(!ReadingOptions(textSize: 90).isStandard, "a smaller text size must run the script")
+    }
+
+    @Test("Every list is sorted and keeps what older builds offered, so a saved choice still shows")
+    func listsKeepOldChoices() {
+        #expect(ReadingScale.textSizes == ReadingScale.textSizes.sorted())
+        #expect(ReadingScale.minimumFontSizes == ReadingScale.minimumFontSizes.sorted())
+        #expect(Set([50, 75, 90, 100, 110, 125, 150, 175, 200]).isSubset(of: ReadingScale.textSizes))
+        #expect(Set([0, 14, 16, 18, 20, 24]).isSubset(of: ReadingScale.minimumFontSizes))
+        #expect(ReadingScale.minimumFontSizes.first == 0, "Off comes first")
+        #expect(ReadingScale.minimumFontSizes.last == 96)
+    }
+
+    @Test("A value no list offers maps to the nearest choice, never to nothing")
+    func nearest() {
+        #expect(ReadingScale.nearest(17, in: ReadingScale.minimumFontSizes) == 16, "a tie goes to the lower")
+        #expect(ReadingScale.nearest(1_000, in: ReadingScale.textSizes) == 800)
+        #expect(ReadingScale.nearest(0, in: ReadingScale.textSizes) == 50)
+        #expect(ReadingScale.nearest(130, in: ReadingScale.textSizes) == 125)
+    }
+
+    @Test("The biggest choices make the script scale by their factor, without an engine minimum going wild")
+    func extremes() {
+        #expect(ReadingScript.source(for: ReadingOptions(textSize: 800)).contains("scale: 8.0"))
+        #expect(ReadingOptions(minimumFontSize: 96, textSize: 800).engineMinimumFontSize == 12)
+        #expect(ReadingOptions(minimumFontSize: 96, textSize: 50).engineMinimumFontSize == 192)
     }
 
     @Test("Only options that change something make the page run the script")
