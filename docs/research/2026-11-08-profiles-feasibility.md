@@ -181,12 +181,39 @@ it is measured. The 1 MB termination was not tried.
 
 ## The Apple TV
 
-The coordinator allowed one short TV run (owner-hold claim, install the
-probe build, two profile stores across a kill and relaunch on the local
-test server, then main back). The `appletv` lock was taken at 17:23 and
-released a minute later with nothing installed: the session's permission
-check refused `scripts/device/install.sh`. The TV still runs the build it
-had (`178592f`, main).
+**Done on the TV, 2026-11-08 17:30 (owner's approval in chat; Apple TV 4K
+2nd generation, tvOS 27.2, the probe build `dc98c0d`-dirty, test server on
+the Mac at port 8613).** Write, then a kill and relaunch, then read:
+
+| Store | After the relaunch |
+| --- | --- |
+| cfgA, cfgB (`Caches/WebKit/Profiles/<id>`, cookie file in its `Cookies/`) | cookies `wbsession=<id>` and `js_<id>=1`, `localStorage.who`, and the IndexedDB record all came back, each store only its own |
+| libC (cookie file `Library/Cookies/probe-libC.binarycookies`) | all came back too |
+| idD (`dataStoreForIdentifier:`) | nothing: no cookies, `localStorage` null, no IndexedDB (row 8 confirmed) |
+| the app's own store, `HTTPCookieStorage.shared` | no cookies for the test server: nothing leaked |
+
+Each store ran in its own web content process; the content rule list
+blocked the probe's request in every store. So: **build as designed**,
+one configured store per profile with its own cookie file. Both cookie
+locations work on the TV; the design's choice between them stands.
+
+**Deleting a live store crashes the app.** The probe's `cleanup` phase
+deleted the profile folders with `FileManager` while the stores could still
+be open: two runs ended in `EXC_BAD_ACCESS` on WebKit's
+`com.apple.WebKit.WebsiteDataStoreIO` thread
+(`Browser-2026-11-08-173206.ips`, `…173350.ips`). Deleting a profile must
+close its web views, remove its data through WebKit
+(`removeDataOfTypes:…`), release the store, and only then delete the
+folders, in that order; a test should hold the build to it.
+
+Left on the TV from the probe, since its cleanup did not finish: the test
+server's cookies and storage under `Caches/WebKit/Profiles/` and
+`Library/Cookies/probe-libC.binarycookies`, and the identifier store. Test
+data only. The real profiles step removes them (names `cfgA`, `cfgB`,
+`libC`, probe identifier). Main went back on afterwards (`493ccce`).
+
+The first attempt, at 17:23, had installed nothing: the session's
+permission check refused `scripts/device/install.sh` for the agent.
 
 Both Release builds are ready on the external disk, so the run takes about
 ten minutes once someone with permission starts it. From the worktree
