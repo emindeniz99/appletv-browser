@@ -164,6 +164,53 @@ import Testing
         #expect(!page.contains("rel=\"manifest\""))
     }
 
+    @Test("The bundle names the Open on TV Shortcut's link only when the build gives an https one")
+    func shortcutLink() {
+        let link = "https://www.icloud.com/shortcuts/0123456789abcdef"
+        #expect(LoaderProtocol.bundle(markup: [], style: [], script: [], shortcut: link)["shortcut"] as? String == link)
+        for bad in [nil, "", "  ", "http://www.icloud.com/shortcuts/x", "javascript:alert(1)", "shortcuts://run"] {
+            let bundle = LoaderProtocol.bundle(markup: [], style: [], script: [], shortcut: bad)
+            #expect(bundle["shortcut"] == nil, "\(bad ?? "nil")")
+        }
+    }
+
+    @Test("Open on TV: the loader sends only a link with this browser's key and a fresh time, once, as a share")
+    func openOnTV() throws {
+        let source = try Self.read("Loader/src/loader.ts")
+        // The Shortcut's fields (docs/design/open-on-tv.md), split by hand: URLSearchParams would
+        // turn the + of Base64 and of the time's offset into spaces.
+        for field in ["k", "t", "open"] { #expect(source.contains("fields.get('\(field)')"), "\(field)") }
+        #expect(source.contains("function rawFields(hash: string)"))
+        // The key is compared in full against every key this browser holds, and is never sent.
+        #expect(
+            source.contains("sameText(key, k)") && source.contains("difference |= a.charCodeAt(i) ^ b.charCodeAt(i)"))
+        #expect(!source.contains("k: k") && !source.contains("key: k"))
+        // Two minutes for the Shortcut's time, three for a link waiting to be sent.
+        #expect(source.contains("const LINK_AGE = 120_000;") && source.contains("const PENDING_LIFE = 180_000;"))
+        // The fragment is cleared before anything is checked.
+        let read = try #require(source.range(of: "function readShare(hash: string)"))
+        let body = source[read.lowerBound...]
+        let cleared = try #require(body.range(of: "clearFragment();"))
+        let checked = try #require(body.range(of: "checkShare(fields)"))
+        #expect(cleared.lowerBound < checked.lowerBound, "the fragment is cleared first")
+        // The link goes as a share, and the loader reads each notice the TV answers a share with.
+        #expect(source.contains("t: 'open', text: link.url, newTab: shareTarget() !== 'tab', share: true"))
+        for code in [ShareNotice.opened, ShareNotice.rejected, ShareNotice.timeout, ShareNotice.invalid] {
+            #expect(source.contains("'\(code)': '") || source.contains("\(code): '"), "\(code)")
+        }
+        // Taken out of storage before it is sent, so two tabs never both send it; and not sent while
+        // the session waits for a profile's PIN.
+        let send = try #require(source.range(of: "function sendShare()"))
+        let sendBody = source[send.lowerBound...]
+        let taken = try #require(sendBody.range(of: "storeJSON(PENDING, null);"))
+        let sent = try #require(sendBody.range(of: "shareSession.send("))
+        #expect(taken.lowerBound < sent.lowerBound)
+        #expect(source.contains("if (sessionLock !== 'unlocked') return;"))
+        #expect(source.contains("sessionLock = m.phoneLocked ? 'locked' : 'unlocked';"))
+        // The setup text holds only this page's address and the key.
+        #expect(source.contains("return `${location.origin}${location.pathname}#k=${key}`;"))
+    }
+
     @Test("The TV's copy and the public copy are the same file")
     func oneLoader() throws {
         let tv = try Self.read("Sources/BrowserRemote/Panel/loader.html")

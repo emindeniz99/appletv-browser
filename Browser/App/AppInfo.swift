@@ -31,4 +31,12 @@ enum AppInfo {
             .trimmingCharacters(in: .whitespaces)
         return value.isEmpty ? nil : value
     }()
+
+    /// The Open on TV Shortcut's iCloud link (`OPEN_ON_TV_SHORTCUT_URL` in Config/App.xcconfig), or
+    /// nil when this build has none; the panel then shows the Shortcut's recipe.
+    static let shortcutURL: String? = {
+        let value = (Bundle.main.object(forInfoDictionaryKey: "WBOpenOnTVShortcutURL") as? String ?? "")
+            .trimmingCharacters(in: .whitespaces)
+        return value.isEmpty ? nil : value
+    }()
 }

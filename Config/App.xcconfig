@@ -7,4 +7,9 @@ APP_DISPLAY_NAME = Web Browser
 // xcconfig, so a value splits it: PHONE_REMOTE_LOADER_URL = https:/$()/<host>/<path>/
 PHONE_REMOTE_LOADER_URL =
 
+// The Open on TV Shortcut's iCloud link (docs/design/open-on-tv.md), which the phone remote's
+// This phone > Add Open on TV Shortcut opens. Empty: the panel shows the Shortcut's recipe.
+// Written like the loader's: OPEN_ON_TV_SHORTCUT_URL = https:/$()/www.icloud.com/shortcuts/<id>
+OPEN_ON_TV_SHORTCUT_URL =
+
 #include "Signing.xcconfig"

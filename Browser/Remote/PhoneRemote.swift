@@ -81,6 +81,11 @@ final class PhoneRemote {
         refreshAddress(port: currentPort)
     }
 
+    /// The Open on TV Shortcut's iCloud link for the panel: `-WBOpenOnTVShortcutURL` for this
+    /// launch, else the build's (`OPEN_ON_TV_SHORTCUT_URL`); nil when neither names one.
+    static let shortcutLink: String? = ShortcutLink.of(
+        PhoneRemote.argument("-WBOpenOnTVShortcutURL") ?? AppInfo.shortcutURL)
+
     /// The public loader: `-WBRemoteLoaderURL` for this launch, else the build's.
     static let loaderURL: String? = {
         let arguments = ProcessInfo.processInfo.arguments
@@ -414,7 +419,8 @@ final class PhoneRemote {
                 DispatchQueue.main.async { MainActor.assumeIsolated { PhoneRemote.shared.handle(event) } }
             },
             transferLifetime: transferLifetime,
-            approvalTimeout: RemoteServer.approvalTimeout * TestMode.timeScale)
+            approvalTimeout: RemoteServer.approvalTimeout * TestMode.timeScale,
+            shortcutLink: Self.shortcutLink)
         self.server = server
         server.start()
         if testPairing != nil, Self.argument("-WBPhoneRemoteSessionUnlocked") == "YES" {

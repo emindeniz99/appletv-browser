@@ -9,6 +9,7 @@ import { known, t, type Key } from './strings';
 import type { Setting } from './types';
 import { Confirm, Sheet } from './ui';
 import { ZoomRow } from './Modes';
+import { ShortcutRows } from './Share';
 
 // ---- This Site ------------------------------------------------------------------------------
 
@@ -117,8 +118,9 @@ export function SiteSheet({ isOpen, onClose }: { isOpen: boolean; onClose: () =>
 
 // ---- This phone -----------------------------------------------------------------------------
 
-export function PhoneSheet({ isOpen, onClose, speed, setSpeed, onRename, onHome }: {
+export function PhoneSheet({ isOpen, onClose, speed, setSpeed, onRename, onHome, onShortcut }: {
   isOpen: boolean; onClose: () => void; speed: number; setSpeed: (value: number) => void; onRename: () => void; onHome: () => void;
+  onShortcut: () => void;
 }) {
   const { status } = useStore();
   const home = !transport.secure;
@@ -143,6 +145,7 @@ export function PhoneSheet({ isOpen, onClose, speed, setSpeed, onRename, onHome 
         {transport.home && !transport.phone.standalone && <Button className="btn" id="phoneHome" onPress={onHome}><Share aria-hidden />{t('homeButton')}</Button>}
         <span className="tiny muted">{t('unpairHint')}</span>
       </div>
+      <ShortcutRows onAdd={onShortcut} />
     </Sheet>
   );
 }

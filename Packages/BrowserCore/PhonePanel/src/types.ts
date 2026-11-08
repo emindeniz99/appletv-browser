@@ -11,6 +11,30 @@ export interface HomeOffer {
   onchange: (() => void) | null;
 }
 
+/** Open on TV (docs/design/open-on-tv.md): the link the loader is sending for the Shortcut, and how
+ *  it went. The refusals (`notSetUp`, `notYours`, `old`, `bad`) sent nothing. */
+export type ShareStatus = 'idle' | 'waiting' | 'locked' | 'sending' | 'opened' | 'rejected' | 'timeout' | 'invalid'
+  | 'busy' | 'expired' | 'notSetUp' | 'notYours' | 'old' | 'bad';
+
+export interface ShareOffer {
+  host: string;
+  status: ShareStatus;
+  onchange: (() => void) | null;
+}
+
+/** This phone's Add Open on TV Shortcut: the keys live in the loader's storage, which checks them. */
+export interface ShortcutSetup {
+  /** The Shortcut's iCloud link from the TV's build; null when it names none. */
+  link: string | null;
+  readonly keys: number;
+  /** Shared links open in a new tab, or in the tab on screen. */
+  readonly target: 'new' | 'tab';
+  /** Makes a key and returns the setup text for the Shortcut (it holds the key: never shown unasked). */
+  add(): string;
+  forget(): void;
+  setTarget(target: 'new' | 'tab'): void;
+}
+
 /** The connection the loader keeps (it reconnects, drops it while the page is hidden, and forgets
  *  the pairing when the TV refuses it). */
 export interface TVRemote {
@@ -26,6 +50,8 @@ export interface TVRemote {
   phone: { name: string; justPaired: boolean; standalone: boolean };
   /** Null from the Home Screen (it is the copy already). */
   home: HomeOffer | null;
+  share: ShareOffer;
+  shortcut: ShortcutSetup | null;
 }
 
 export interface Page {

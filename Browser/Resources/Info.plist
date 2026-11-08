@@ -73,6 +73,8 @@
 	</array>
 	<key>UIUserInterfaceStyle</key>
 	<string>Dark</string>
+	<key>WBOpenOnTVShortcutURL</key>
+	<string>$(OPEN_ON_TV_SHORTCUT_URL)</string>
 	<key>WBRemoteLoaderURL</key>
 	<string>$(PHONE_REMOTE_LOADER_URL)</string>
 </dict>
