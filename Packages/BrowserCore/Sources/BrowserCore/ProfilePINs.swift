@@ -1,0 +1,196 @@
+//
+//  ProfilePINs.swift
+//  BrowserCore
+//
+//  A profile's PIN (docs/design/profiles.md, The PIN): four digits, a lock against the family,
+//  not encryption. The Keychain keeps a verifier, never the PIN: a random 16-byte salt and
+//  PBKDF2-SHA256 with 100,000 rounds over the digits, with the count of wrong PINs and the time
+//  of the last one, so killing the app does not reset the wait. The app reads and writes the
+//  Keychain item (`ProfilePIN`); the rules are here.
+//
+
+import CommonCrypto
+import Foundation
+
+public enum PINVerifier {
+    /// Digits in a PIN.
+    public static let length = 4
+    /// PBKDF2 rounds. Slow enough that the Keychain item is no shortcut past the pad, fast
+    /// enough that the fourth digit answers at once on the TV.
+    public static let rounds = 100_000
+    public static let saltBytes = 16
+    /// SHA-256's output: a longer key adds nothing to a four-digit secret.
+    public static let hashBytes = 32
+
+    /// Exactly four ASCII digits. Arabic-Indic or full-width digits are refused, so the same
+    /// PIN can never be two strings.
+    public static func isValid(_ pin: String) -> Bool {
+        pin.utf8.count == length && pin.utf8.allSatisfy { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) }
+    }
+
+    /// PBKDF2-HMAC-SHA256 of `pin` (its UTF-8 bytes). Nil when CommonCrypto refuses.
+    public static func derive(_ pin: String, salt: Data, rounds: Int = rounds, length: Int = hashBytes) -> Data? {
+        guard rounds > 0, rounds <= Int(UInt32.max), length > 0 else { return nil }
+        let password = Array(pin.utf8).map { CChar(bitPattern: $0) }
+        var key = [UInt8](repeating: 0, count: length)
+        let saltBytes = [UInt8](salt)
+        let status = password.withUnsafeBufferPointer { passwordBuffer in
+            saltBytes.withUnsafeBufferPointer { saltBuffer in
+                CCKeyDerivationPBKDF(
+                    CCPBKDFAlgorithm(kCCPBKDF2), passwordBuffer.baseAddress, passwordBuffer.count,
+                    saltBuffer.baseAddress, saltBuffer.count, CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256),
+                    UInt32(rounds), &key, key.count)
+            }
+        }
+        return status == kCCSuccess ? Data(key) : nil
+    }
+
+    /// Equal bytes, compared in a time that depends only on the length: no early exit tells
+    /// how many leading bytes were right.
+    public static func constantTimeEqual(_ lhs: Data, _ rhs: Data) -> Bool {
+        guard lhs.count == rhs.count else { return false }
+        var difference: UInt8 = 0
+        for (left, right) in zip(lhs, rhs) { difference |= left ^ right }
+        return difference == 0
+    }
+}
+
+/// How long the pad waits after wrong PINs: nothing for the first four, 30 seconds after the
+/// fifth, then twice as long after each further one, at most 15 minutes. A right PIN resets
+/// the count (`PINRecord`).
+public enum PINBackoff {
+    /// Wrong PINs allowed before the first wait.
+    public static let freeTries = 5
+    public static let firstWait: TimeInterval = 30
+    public static let longestWait: TimeInterval = 15 * 60
+
+    /// The wait after the `failures`-th wrong PIN in a row.
+    public static func wait(after failures: Int) -> TimeInterval {
+        guard failures >= freeTries else { return 0 }
+        // 2^5 × 30 s is already past the cap; stopping there keeps a huge count from overflowing.
+        let doublings = min(failures - freeTries, 6)
+        return min(longestWait, firstWait * Double(1 << doublings))
+    }
+
+    /// Seconds left before the pad takes digits again, 0 when it does. A last failure in the
+    /// future (the clock went back) counts as now, so the wait is never longer than `wait`, and
+    /// never negative or infinite.
+    public static func remaining(failures: Int, lastFailure: Date?, now: Date) -> TimeInterval {
+        let wait = wait(after: failures)
+        guard wait > 0, let lastFailure, lastFailure.timeIntervalSinceReferenceDate.isFinite,
+            now.timeIntervalSinceReferenceDate.isFinite
+        else { return 0 }
+        let elapsed = max(0, now.timeIntervalSince(lastFailure))
+        return max(0, wait - elapsed)
+    }
+}
+
+/// What checking a PIN gave.
+public enum PINOutcome: Equatable, Sendable {
+    case right
+    /// Wrong; `wait` is the wait this failure started, nil while tries are still free.
+    case wrong(wait: TimeInterval?)
+    /// Still waiting after earlier failures: the PIN was not looked at.
+    case waiting(TimeInterval)
+}
+
+/// The Keychain item of one profile's PIN, JSON with one-letter keys.
+public struct PINRecord: Codable, Equatable, Sendable {
+    public var salt: Data
+    public var hash: Data
+    /// Wrong PINs in a row.
+    public var failures: Int
+    public var lastFailure: Date?
+
+    public init(salt: Data, hash: Data, failures: Int = 0, lastFailure: Date? = nil) {
+        self.salt = salt
+        self.hash = hash
+        self.failures = failures
+        self.lastFailure = lastFailure
+    }
+
+    /// The verifier of a new PIN with a fresh random salt; nil unless the PIN is four ASCII
+    /// digits.
+    public static func make<G: RandomNumberGenerator>(pin: String, using generator: inout G) -> PINRecord? {
+        guard PINVerifier.isValid(pin) else { return nil }
+        let salt = Data((0..<PINVerifier.saltBytes).map { _ in UInt8.random(in: .min ... .max, using: &generator) })
+        guard let hash = PINVerifier.derive(pin, salt: salt) else { return nil }
+        return PINRecord(salt: salt, hash: hash)
+    }
+
+    /// With the system's generator, which is cryptographically secure on Apple platforms.
+    public static func make(pin: String) -> PINRecord? {
+        var generator = SystemRandomNumberGenerator()
+        return make(pin: pin, using: &generator)
+    }
+
+    /// Whether `pin` is the PIN this record was made from. A record that is not whole (a short
+    /// salt or hash) matches nothing.
+    public func matches(_ pin: String) -> Bool {
+        guard PINVerifier.isValid(pin), salt.count == PINVerifier.saltBytes, hash.count == PINVerifier.hashBytes,
+            let derived = PINVerifier.derive(pin, salt: salt)
+        else { return false }
+        return PINVerifier.constantTimeEqual(derived, hash)
+    }
+
+    /// Seconds left before a PIN may be tried, 0 when one may.
+    public func remaining(now: Date) -> TimeInterval {
+        PINBackoff.remaining(failures: failures, lastFailure: lastFailure, now: now)
+    }
+
+    /// Moves a last failure that lies in the future (the clock went back) to `now`, so the wait
+    /// runs from the moment it was noticed instead of until the clock catches up. True when it
+    /// changed and must be written back.
+    public mutating func clampFuture(now: Date) -> Bool {
+        guard let lastFailure, lastFailure > now else { return false }
+        self.lastFailure = now
+        return true
+    }
+
+    /// Checks `pin` and counts the result: during a wait nothing is checked or counted, a right
+    /// PIN resets the count, a wrong one adds to it and may start a wait.
+    public mutating func check(_ pin: String, now: Date) -> PINOutcome {
+        _ = clampFuture(now: now)
+        let waiting = remaining(now: now)
+        if waiting > 0 { return .waiting(waiting) }
+        if matches(pin) {
+            failures = 0
+            lastFailure = nil
+            return .right
+        }
+        failures = failures < Int.max ? failures + 1 : failures
+        lastFailure = now
+        let wait = remaining(now: now)
+        return .wrong(wait: wait > 0 ? wait : nil)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case salt = "s"
+        case hash = "h"
+        case failures = "f"
+        case lastFailure = "t"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        salt = try container.decode(Data.self, forKey: .salt)
+        hash = try container.decode(Data.self, forKey: .hash)
+        failures = max(0, try container.decodeIfPresent(Int.self, forKey: .failures) ?? 0)
+        lastFailure = try container.decodeIfPresent(Date.self, forKey: .lastFailure)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(salt, forKey: .salt)
+        try container.encode(hash, forKey: .hash)
+        if failures > 0 { try container.encode(failures, forKey: .failures) }
+        try container.encodeIfPresent(lastFailure, forKey: .lastFailure)
+    }
+
+    /// The Keychain item's payload.
+    public func encoded() -> Data? { try? JSONEncoder().encode(self) }
+
+    public static func decoded(_ data: Data?) -> PINRecord? {
+        data.flatMap { try? JSONDecoder().decode(PINRecord.self, from: $0) }
+    }
+}
