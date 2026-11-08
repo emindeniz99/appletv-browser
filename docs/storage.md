@@ -25,7 +25,8 @@ So the app splits its data by whether losing it is acceptable (owner,
 | Sites with ad blocking off, 200 sites | `UserDefaults` key `blocking.offSites`, 8 KB share |
 | Sites with Answer Cookie Banners off, 100 sites | `UserDefaults` key `cookieBanners.offSites`, 4 KB share |
 | Sites that keep their tracking parameters, 100 sites | `UserDefaults` key `trackingParameters.keptSites`, 4 KB share |
-| Which block lists are on, each fetched list's ETag, version and last fetch, each group's compile time | `UserDefaults` key `blocking.lists`, 8 KB share |
+| Which block lists are on, per profile | `UserDefaults` key `blocking.lists` in the profile's suite (the standard suite for the default profile), 3.5 KB share |
+| Each fetched list's ETag, version and last fetch, each group's compile time, the lists waiting for a conversion: the device's, shared by every profile | `UserDefaults` key `blocking.listState` in the standard suite, 4.5 KB share |
 | A copy of the persistent cookies | the Keychain, at most 256 KB; deleted at the first launch after a reinstall |
 | The phone remote's paired phones, 8 at most: the name, system and browser, Home Screen or not, the last home-network address, when it was paired and last seen, the transport it last used | `UserDefaults` key `remote.pairedPhones`, 3 KB share |
 | Each paired phone's credential for the phone remote, and the TV's certificate | the Keychain, this device only ([`remote.md`](remote.md#pairing)); the one-time code's secret is kept in memory only |
@@ -39,7 +40,7 @@ So the app splits its data by whether losing it is acceptable (owner,
 | The code of installed userscripts (with their `@require` files) and extensions (the downloaded file) | `Library/Caches/AddOns/Userscripts/<id>/` and `Library/Caches/AddOns/Extensions/<id>.bin`, each pinned by SHA-256 in its record (see [Userscripts and extensions](#userscripts-and-extensions)) |
 | What userscripts (`GM_setValue`) and extensions (`storage.local`, `storage.sync`) store, at most 256 KB, 64 KB per value and 500 keys each | the store, `Library/Caches/Store/wb.store` |
 | Local storage and IndexedDB of normal tabs | `Library/Caches/WebKit/WebsiteData` (the only place they survive a relaunch on the TV; see [Site storage on the Apple TV](#site-storage-on-the-apple-tv)) |
-| Compiled block lists (77 MB for the first three groups; the `hosts` group was not measured), the refreshed catalogs and lists, groups converted on the TV, and the advanced-rule engine | `Library/Caches/ContentRuleLists`, `Library/Caches/Blocklists`; the app compiles again from its bundled lists |
+| Compiled block lists (77 MB for the first three groups; the `hosts` group was not measured), the refreshed catalogs and lists, groups converted on the TV, and the advanced-rule engine, for every profile together: profiles with the same lists on share one set ([engine.md](engine.md#block-lists-and-profiles)) | `Library/Caches/ContentRuleLists`, `Library/Caches/Blocklists`; the app compiles again from its bundled lists |
 
 Private tabs are written nowhere. What a private tab changes in This Site
 lives in memory only (`PrivateSession`, `PrivateSiteChoices` in
@@ -67,8 +68,8 @@ after signing in to a local test site that sets a 30-day cookie and writes
 | Compiled block lists | `Library/Caches/ContentRuleLists/ContentRuleList-wb-blocklist-<group>-<digest>` | yes |
 | Block list catalogs fetched on the TV | `Library/Caches/Blocklists/` | yes |
 | Lists fetched on the TV, raw (`!#include` files are fetched again at each conversion) | `Library/Caches/Blocklists/lists/<list id>.txt` | yes |
-| Groups converted on the TV: JSON, advanced rules and their index | `Library/Caches/Blocklists/groups/<identifier>.json`, `<identifier>.advanced.txt`, `groups-<converter format>.json` | yes |
-| The advanced-rule engine: its rules, its index and their SHA-256 | `Library/Caches/Blocklists/advanced/rules-<digest>.bin`, `index-<digest>.bin`, `engine-<digest>.json` (a few MB) | yes |
+| Groups converted on the TV, for any profile: JSON, advanced rules and their index | `Library/Caches/Blocklists/groups/<identifier>.json`, `<identifier>.advanced.txt`, `groups-<converter format>.json` | yes |
+| The advanced-rule engine, one for each set of groups a profile uses: its rules, its index and their SHA-256; `<key>` is a digest of the groups' advanced rules' digests | `Library/Caches/Blocklists/advanced/rules-<key>.bin`, `index-<key>.bin`, `engine-<key>.json` (a few MB each) | yes |
 | WebKit's HTTP cache, Cache API, HTTP/3 hints | `Library/Caches/<bundle id>/WebKit/` (`NetworkCache`, `CacheStorage`, `AlternativeServices`) | yes |
 | WebKit's shader cache | `Library/Caches/com.apple.WebKit.GPU/` | yes |
 | Site icons | `Library/Caches/Favicons/` | yes |
@@ -184,7 +185,8 @@ far below the 512 KB warning, measured as the app encodes them:
 | This Site's choices | 200 | 8 KB | 320 bytes |
 | Sites with ad blocking off | 200 | 6 KB | 256 bytes |
 | Advanced rules the guard stopped on a site | 40 | 2 KB | 320 bytes |
-| Block list choices, validators and compile times | 120 | 8 KB | 512 bytes |
+| Which block lists are on (each profile's suite) | 200 | 3.5 KB | 64 bytes |
+| Block list validators, compile times, lists waiting (standard suite) | 120 | 4.5 KB | 512 bytes |
 | Sites with Answer Cookie Banners off | 100 | 4 KB | 256 bytes |
 | Sites that keep their tracking parameters | 100 | 4 KB | 256 bytes |
 | Installed userscripts and extensions | 12 | 5 KB | 1 KB |
@@ -210,10 +212,17 @@ only while every bookmark still fits the share (`DefaultsBudget.fits`);
 past it the favourite keeps its favicon and the diagnostics log says so.
 No bookmark is dropped for an icon, and the share's 328 KB is unchanged.
 
-The two block list shares make room the same way: a new site with blocking
-off pushes out the one turned off longest ago, and past 8 KB the block list
-state drops the validators of lists that are off first, then the oldest
-(each costs one full download), while the on and off choices stay. The
+The block list shares make room the same way: a new site with blocking
+off pushes out the one turned off longest ago, and past 4.5 KB the device's
+block list state drops the validators of lists no profile has on first,
+then the oldest (each costs one full download). A profile's on and off
+choices are never trimmed: a change past 3.5 KB is refused and logged.
+Every list of the two catalogs switched away from its default takes 3,005
+bytes; the default lists' and catalogs' validators about 3.8 KB. The two
+shares were one 8 KB share (`blocking.lists`) until the choices became a
+profile's (2026-11-08); the first launch of that build moved the default
+profile's validators to `blocking.listState` and left its choices where
+they were. The
 settings room went from 32 to 16 KB to make room for both shares, and to
 14 KB for the paired phones and 13 KB when they gained their details
 (2026-11-08); the settings take about 1 KB.
