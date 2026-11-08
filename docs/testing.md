@@ -302,7 +302,13 @@ DEVLOCK_TOKEN=<your-task> mise run full-check
 
 It is for the end of a batch of work and before the repository goes
 public, not for every branch: the merge gate already runs every package
-test. The monkey test and `RemotePresses` (presses on the Apple TV) are not
+test. The first run, on 2026-11-08, took 29 minutes: lint 5 s, the package
+tests 32 s, the build and 55 UI tests 26 minutes, `e2e` 102 s and
+`e2e-secure` 56 s. Two checks failed, both open bugs:
+`testHoldPlayPauseOpensMenuWhileMediaPlays`
+([`2026-11-08-held-play-pause-missed.md`](bugs/2026-11-08-held-play-pause-missed.md))
+and e2e's profile deletion
+([`2026-11-08-e2e-profile-delete-alert.md`](bugs/2026-11-08-e2e-profile-delete-alert.md)). The monkey test and `RemotePresses` (presses on the Apple TV) are not
 part of it.
 
 ### String Catalog merges

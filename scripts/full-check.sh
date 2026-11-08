@@ -42,6 +42,9 @@ sim=$(mise run sim -- claim tv "full-check ($(basename "$root"))") || { echo "no
 trap 'mise run sim -- release "$sim"' EXIT
 step ui-tests scripts/ui/only.sh --sim "$sim" --build --release FocusTransitions PlayerAndSignIn ProfileTests
 app="$derived/Build/Products/Release-appletvsimulator/Browser.app"
+# A fresh install for the e2e suites, as in their own runs: ProfileTests leaves its test profiles
+# in the app.
+xcrun simctl uninstall "$sim" local.appletvbrowser >/dev/null 2>&1 || true
 if [ -d "$app" ] && xcrun simctl install "$sim" "$app"; then
     step e2e mise run e2e -- --sim "$sim"
     step e2e-secure mise run e2e-secure -- --sim "$sim"
