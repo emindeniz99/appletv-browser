@@ -1294,6 +1294,7 @@ names its world and is never moved to another:
 | Any other userscript, or `@inject-into content` | `wb-userscript-<id>` | `__wbUS_<launch token>_<id>`, that world only |
 | Extension content scripts | `wb-extension-<id>` (or the page for MV3 `world: "MAIN"`) | `__wbExt_<launch token>_<id>`, that world only |
 | Extension background page | its own hidden web view | `__wbExtBg`, its page only |
+| Extension popup and options page | its own web view in a panel | `__wbExtPage`, its main frame only |
 
 The browser's own isolated scripts (click, fill, the sign-in form's origin
 binding, Send Enter, the cookie banner, stream and media scripts) live in
@@ -1514,26 +1515,31 @@ For extensions that are mostly content scripts. Install from a `.crx` or
   `match_about_blank` is ignored.
 - **The shim** (`ExtensionRuntime.shim`), on `chrome` (and `browser` for a
   Firefox build): `runtime.id`, `getURL`, `getManifest`, `sendMessage` (to
-  the background), `onMessage`, `lastError`, `onInstalled` (`install` once),
-  `onStartup` (once a launch); `storage.local` and `storage.sync` (both on
-  the TV, in the store in Caches, separate areas) with `get` and its
-  defaults object, `set`, `remove`, `clear`, `getBytesInUse` and
-  `onChanged` everywhere the extension runs; `storage.session` in memory;
-  `i18n.getMessage`, `getUILanguage`; in the background, `tabs.query`
-  (`active`, `currentWindow`, `url`), `tabs.get`, `tabs.sendMessage` (to
-  every frame of the tab that has the extension, or `frameId` or
-  `documentId`; the first answer wins) and `alarms` (timers in the page);
-  `extension.getURL`. Calls take a callback or return a promise.
-  `browserAction`, `action`, `pageAction`, `commands`, `contextMenus`,
-  `menus`, `permissions` and `fontSettings` calls do nothing (callbacks get
-  nothing, `permissions.contains` true). Forty other namespaces
-  (`webRequest`, `declarativeNetRequest`, `notifications`, `cookies`,
-  `scripting`, `windows`…) throw "… is not supported by this browser"; the
-  other `tabs` methods (`create`, `executeScript`…) fail through `lastError`
-  or a rejected promise. Unknown names stay undefined, so feature detection
-  works. `runtime.connect` (ports) is not supported. The install sheet lists
-  the permissions as works, does nothing or not supported, and the
-  namespaces the code calls that would throw.
+  the background and the open popup or options page; the first answer with
+  a value wins), `onMessage`, `connect` and `onConnect` (below),
+  `lastError`, `onInstalled` (`install` once), `onStartup` (once a launch);
+  `storage.local` and `storage.sync` (both on the TV, in the store in
+  Caches, separate areas) with `get` and its defaults object, `set`,
+  `remove`, `clear`, `getBytesInUse` and `onChanged` everywhere the
+  extension runs; `storage.session` in memory; `i18n.getMessage`,
+  `getUILanguage`; in the background and the extension's own pages,
+  `tabs.query` (`active`, `currentWindow`, `url`), `tabs.get`,
+  `tabs.sendMessage` (to every frame of the tab that has the extension, or
+  `frameId` or `documentId`; the first answer wins), `tabs.connect`,
+  `alarms` (timers in the page), `declarativeNetRequest` (below) and
+  `runtime.openOptionsPage`; `extension.getURL`. Calls take a callback or
+  return a promise. `browserAction`, `action`, `pageAction`, `commands`,
+  `contextMenus`, `menus`, `permissions` and `fontSettings` calls do nothing
+  (callbacks get nothing, `permissions.contains` true). Thirty-nine other
+  namespaces (`webRequest`, `notifications`, `cookies`, `scripting`,
+  `windows`…) throw "… is not supported by this browser", as does
+  `declarativeNetRequest` in a content script (Chrome does not give it one);
+  the other `tabs` methods (`create`, `executeScript`…) fail through
+  `lastError` or a rejected promise. Unknown names stay undefined, so
+  feature detection works. The install sheet lists the permissions as works,
+  does nothing or not supported, the namespaces the code calls that would
+  throw, the network rules (how many, how many not supported here) and the
+  pages.
 - **Background page** (`ExtensionBackground`): a hidden, one-point,
   transparent web view in the window (WebKit throttles one outside a
   window) with a non-persistent data store. It loads `wbext://<id>/` plus
@@ -1556,14 +1562,108 @@ For extensions that are mostly content scripts. Install from a `.crx` or
   frame is frame 0 and each other frame that says hello gets the next
   number; `documentId` is a random token per frame. The numbers last until
   the page commits a new document.
+- **Ports** (`ExtensionPorts`, `ExtensionHost`). `runtime.connect` from a
+  content script reaches the background's `onConnect` (starting it); from
+  the background it reaches the newest open popup or options page, and from
+  a page the background. `tabs.connect(tabId, {name, frameId})` reaches that
+  tab's top frame, or `frameId`; Chrome connects to every frame when no
+  `frameId` is given, here only the top one gets it. Each side keeps its
+  own port object under one id; the app passes `postMessage` to the other
+  end only if the poster is one of the port's two ends, so one frame cannot
+  write into another's port. `disconnect()` fires `onDisconnect` on the
+  other end. A port also closes, with `onDisconnect` on the end still
+  there, when a tab commits a new document or closes (its frames' ports),
+  when the background stops (five idle minutes; a port message counts as
+  use, an idle open port does not, as for Chrome's MV3 workers) and when a
+  page's panel closes. With no `onConnect` listener at the other end, or no
+  other end, the opener's `onDisconnect` runs with `lastError` "Could not
+  establish connection. Receiving end does not exist." An extension may
+  hold 500 open ports.
+- **Network rules** (`DeclarativeNetRequest`, `ExtensionRules`). The
+  manifest's enabled `declarative_net_request` rulesets, the rules
+  `updateDynamicRules` stored and those `updateSessionRules` set in this
+  run become one WebKit content rule list per extension, in a store of its
+  own in Caches (`ExtensionRuleLists`), named after the extension and a
+  digest of its JSON so an unchanged list is looked up, not compiled. Every
+  tab where the extension runs attaches it (a private tab only when the
+  extension is on in private tabs), whatever Block Ads & Trackers or This
+  Site's blocking switch says. WebKit decides by order and Chrome by
+  priority, so rules are sorted by `priority`, and within one priority by
+  Chrome's precedence (allow, allowAllRequests, block, upgradeScheme), the
+  strongest last:
+  - `block` is `block`, `upgradeScheme` is `make-https`, `allow` is
+    `ignore-previous-rules`, which cancels the extension's earlier rules
+    only, never the block lists or another extension's.
+  - `allowAllRequests` becomes an `ignore-previous-rules` for every load of
+    pages on the sites it names (`requestDomains`, or a `||site^`
+    `urlFilter`); WebKit cannot allow everything one frame loads, so other
+    forms are skipped.
+  - `urlFilter`: `||` is the start of a domain or subdomain, `|` an end of
+    the address, `*` anything, `^` a separator or the end;
+    `isUrlFilterCaseSensitive` is read (default false). `regexFilter` runs
+    as written when WebKit's regular expressions can: no `|`, `{n}`, `\d`
+    and other shorthand classes, `(?` groups or back-references; else
+    skipped (`isRegexSupported` answers the same).
+  - `requestDomains` anchor the address on those domains; an excluded
+    request domain adds an `ignore-previous-rules` for it after the rule,
+    which also exempts that domain from the extension's weaker rules.
+    `initiatorDomains` become `if-domain` and `excludedInitiatorDomains`
+    `unless-domain`, both matched against the page's domain (WebKit reads
+    the top document, Chrome the frame that made the request).
+    `domainType` is WebKit's `load-type`.
+  - `resourceTypes` map to WebKit's (`xmlhttprequest` is `fetch`,
+    `object` and `other` are `other`); `main_frame` is a document in the
+    top frame and `sub_frame` one in a child frame. Without
+    `resourceTypes` every type but `main_frame` is covered, as in Chrome.
+  - Skipped, with the reason: `redirect` and `modifyHeaders` rules;
+    `requestMethods`, `tabIds` and `responseHeaders` conditions; rules past
+    30,000 static, 5,000 dynamic or session, or 1,000 regex rules. WebKit
+    has `redirect` and `modify-headers` actions, and a list made through
+    `WKContentRuleListStore` with them compiles, but WebKit does not apply
+    them there: in the simulator (tvOS 27.2, 2026-11-08) a script whose
+    rule redirected it (by `transform` and by `extensionPath`) loaded
+    unchanged, and a `set` request header never reached the server, while
+    the same list's block rules worked. They seem to be applied only for
+    WebKit's own extension host, which tvOS lacks. The diagnostics log names how many of
+    an extension's rules were skipped and why, once per extension and set
+    of rules.
+  - The API (background and pages): `updateDynamicRules` and
+    `getDynamicRules`, `updateSessionRules` and `getSessionRules` (removals
+    first; an id used twice refuses the update, as in Chrome),
+    `updateEnabledRulesets`, `getEnabledRulesets`,
+    `getAvailableStaticRuleCount`, `isRegexSupported`,
+    `setExtensionActionOptions` (does nothing); an update answers once the
+    new list is attached. `getMatchedRules`, `testMatchOutcome` and
+    `onRuleMatchedDebug` (the `declarativeNetRequestFeedback` permission)
+    are not provided.
+- **Popup and options pages** (`ExtensionPageController`). Settings >
+  Extensions has Options and Popup under each extension that has them (and
+  on its own page). Each opens the page (`options_ui.page` or
+  `options_page`; `action`, `browser_action` or `page_action`
+  `default_popup`) in a panel over Settings: a web view on
+  `wbext://<id>/<page>` with all the extension's files, a non-persistent
+  data store, the shim with the background's API, and a handler that takes
+  posts only from that page's main frame on the extension's own origin.
+  `runtime.openOptionsPage` opens the same panel. The remote drives it as
+  it drives pages: swipes and arrows move a pointer, Select clicks (a text
+  field asks for text, a menu shows its choices, through the same scripts
+  as pages), moving past the top or bottom scrolls, Menu closes. A link to a
+  website closes the panel and opens in a tab. A popup gets a panel of at
+  most 1100 by 860 points, an options page nearly the whole screen. A page
+  that keeps its settings in `localStorage` instead of `chrome.storage`
+  loses them when the panel closes.
 
 Proved with Dark Reader 4.9.135, the unchanged Chrome MV2 release: in the
 simulator and on the Apple TV it installed (850 KB, 2 content scripts, a
 background page, `alarms`/`storage`/`tabs` working, `fontSettings` doing
-nothing) and turned `/article` and the test pages dark. Not provided for it: its popup and
-options pages (there is no toolbar), its keyboard shortcuts and context
-menu, and re-injection into tabs open before the install
-(`tabs.executeScript`): those tabs darken on their next load. What it
+nothing) and turned `/article` and the test pages dark. Its popup opens
+from Settings > Extensions with the page's host, and choosing Light there
+with the pointer turned the open `/article` light at once (simulator,
+2026-11-08; the popup reaches its background by `runtime.sendMessage`; it
+has no options page). Not provided for it: its
+keyboard shortcuts and context menu, and re-injection into tabs open
+before the install (`tabs.executeScript`): those tabs darken on their next
+load. What it
 stores lives in the store in Caches.
 
 ### Hide an Element

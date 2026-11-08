@@ -295,9 +295,19 @@ values.
 
 The same store keeps, under their own owners: the hosts the user allowed or
 refused for a userscript's requests (`userscript-connect:<id>`, one key per
-host; from a private tab only in memory), and the daily update check's time
-and the newer versions it found (`userscripts:updates`). Deleting the script
-deletes its answers. `GM_saveTab` objects and the page's menu commands live
+host; from a private tab only in memory), the daily update check's time
+and the newer versions it found (`userscripts:updates`), and an extension's
+network rules (`extension-rules:<id>`: `dynamic`, the rules
+`updateDynamicRules` added, and `rulesets`, the rulesets
+`updateEnabledRulesets` turned on and off; within `ScriptStorageBudget`, so
+about 64 KB of dynamic rules). Session rules stay in memory. Deleting the
+script or extension deletes its answers and rules.
+
+An extension's compiled network rules live in `Library/Caches/ExtensionRuleLists`,
+a WebKit content rule list store apart from the block lists' (one list per
+extension, named after it and a digest of its JSON; old ones are removed
+once a new one is in). Emptied by tvOS, they compile again at the next
+launch from the extension's file and the stored rules. `GM_saveTab` objects and the page's menu commands live
 in memory only.
 
 Built-in userscripts (AdGuard Popup Blocker) live in the app bundle; only
