@@ -144,7 +144,7 @@ footprint), and the earlier build's ads group compiled in 9.9 s on the TV.
 The first launch of that build had ended 12 s in, during the ads compile
 (a relaunch), and its temporary file was swept at the next launch.
 
-Fixed on `fix/blocklist-compile-gap`: a launch attaches each group's
+Fixed in `b2d5db1`: a launch attaches each group's
 previous list from the store before anything compiles, swaps in each new
 list as it compiles, and removes the old ones only when every group is
 done, so a relaunch in the middle finds them again; with no previous list
