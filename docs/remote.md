@@ -507,6 +507,15 @@ three directions of the
   frame); each mode fills the screen. A red dot marks Type while the TV
   asks for text and Media while something plays, and a new prompt
   switches to Type.
+- **Scroll at Screen Edges** (the profile's input setting, on by
+  default, shared with the Siri Remote): the TV turns the phone's pointer
+  moves that push the pointer against an edge into scrolling that way, as
+  the remote's resting finger does (`EdgePush` in BrowserCore). The pushes
+  add up, so the page scrolls faster the further the pointer is pushed
+  past the edge, up to the remote's edge speed; a move away from the edge,
+  or 0.3 s without a push, stops it. The phone sends moves only while its
+  finger moves, so a finger resting on the phone stops the page where a
+  resting finger on the remote would not. Nothing changes on the phone.
 - **Pointer:** the trackpad (one finger moves, a tap clicks, a second tap
   within 300 ms double-clicks, two fingers scroll), with directions A and
   B's scroll strip on its right edge for one-handed use (owner,

@@ -248,15 +248,8 @@ Apple TV and pushed before the next starts. Open bugs
 9. **Profiles**: done
     ([`roadmap/done/2026-11-08-profiles.md`](roadmap/done/2026-11-08-profiles.md)).
     Left: the two Apple TV checks at the end of that file.
-10. **Edge scrolling from the phone's touchpad** (owner, 2026-11-08: "like
-    the remote"). With the Siri Remote, a finger resting while the pointer
-    is at a screen edge keeps the page scrolling (Move Pointer,
-    [`remote-controls.md`](remote-controls.md), "Touch rest"); pointer
-    moves from the phone's touchpad do not. Apply the same rule on the TV
-    to phone moves: pushing past the top or bottom edge (and the sides)
-    scrolls, faster the further it is pushed. No change to the phone's
-    screen. A per-profile input setting "Scroll at Screen Edges", on by
-    default. After the profiles branch lands (it reworks input settings).
+10. **Edge scrolling from the phone's touchpad**: done
+    ([`roadmap/done/2026-11-08-phone-edge-scroll.md`](roadmap/done/2026-11-08-phone-edge-scroll.md)).
 
 Need an explicit App ID (the app signs with a wildcard profile): Top Shelf
 and iCloud sync (Later, below), and saved passwords from iCloud Keychain on
