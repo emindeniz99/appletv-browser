@@ -285,7 +285,9 @@ share gets its 30 seconds when its prompt appears, and gives up with
 `share-timeout` after 60 seconds in line (`ShareQueue.waitLimit`). A second
 share of the same link from the same phone joins the one already waiting
 and gets the same answer. While "Allow a new phone?" is open, shares wait
-behind it.
+behind it. A share that would open without a question (the setting off,
+or Accept for a Day) gets `busy` while the TV asks one, because opening it
+would close the question.
 
 **For a day.** The paired-phone record gets `sharesUntil` (key `u`, whole
 seconds, about 14 bytes of the defaults budget in

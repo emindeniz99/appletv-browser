@@ -89,6 +89,9 @@ final class BrowserSettings {
     var phoneRemoteNetwork: PhoneRemoteNetwork {
         didSet { defaults.set(phoneRemoteNetwork.rawValue, forKey: Keys.phoneRemoteNetwork) }
     }
+    /// Ask Before Opening Shared Links: a link a phone shares (Open on TV) waits for an answer on
+    /// the TV (`PhoneRemote`, `SharePromptView`). Off by default.
+    var askBeforeSharedLinks: Bool { didSet { defaults.set(askBeforeSharedLinks, forKey: Keys.askBeforeSharedLinks) } }
     /// Whether pages reach the screen's edges or stop at the TV's safe area.
     var pageMargins: PageMargins { didSet { defaults.set(pageMargins.rawValue, forKey: Keys.pageMargins) } }
     /// What a tab's media does when another tab is shown (`TabSwitchMedia`); a site may choose its own.
@@ -158,6 +161,7 @@ final class BrowserSettings {
         static let hideStickyBars = "settings.hideStickyBars"
         static let phoneRemote = "settings.phoneRemote"
         static let phoneRemoteNetwork = "settings.phoneRemoteNetwork"
+        static let askBeforeSharedLinks = "settings.askBeforeSharedLinks"
         static let answerCookieBanners = "settings.answerCookieBanners"
         static let pageMargins = "settings.pageMargins"
         static let tabSwitchMedia = "settings.tabSwitchMedia"
@@ -201,6 +205,7 @@ final class BrowserSettings {
             Keys.boldText: ReadingOptions.standard.boldText,
             Keys.hideStickyBars: ReadingOptions.standard.hideStickyBars,
             Keys.phoneRemote: false,
+            Keys.askBeforeSharedLinks: false,
             Keys.answerCookieBanners: true,
             Keys.pageMargins: PageMargins.fullScreen.rawValue,
             Keys.tabSwitchMedia: TabSwitchMedia.pause.rawValue,
@@ -240,6 +245,7 @@ final class BrowserSettings {
         phoneRemote = defaults.bool(forKey: Keys.phoneRemote)
         phoneRemoteNetwork =
             PhoneRemoteNetwork(rawValue: defaults.string(forKey: Keys.phoneRemoteNetwork) ?? "") ?? .home
+        askBeforeSharedLinks = defaults.bool(forKey: Keys.askBeforeSharedLinks)
         answerCookieBanners = defaults.bool(forKey: Keys.answerCookieBanners)
         blockAllCookies = defaults.bool(forKey: Keys.blockAllCookies)
         pageMargins = PageMargins(rawValue: defaults.string(forKey: Keys.pageMargins) ?? "") ?? .fullScreen

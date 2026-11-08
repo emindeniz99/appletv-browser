@@ -1150,12 +1150,14 @@ Moved here by the owner on 2026-11-08, after the phone remote in React:
   the next test is a bare tvOS app with only an `AVPlayerViewController`
   on the same TV, to learn whether any app of ours gets a card.
 - **"Open on TV" Shortcut.** A shared Shortcut that sends the page open on
-  the iPhone to the TV's browser: it takes the shared address and opens the
-  phone remote's page with the address in the fragment (never sent to a
-  server), and the paired page sends it to the TV over the secure channel
-  ([`remote.md`](remote.md)). Open questions: whether a tab the Shortcut
-  opens shares the paired page's storage (Safari tab or Home Screen copy),
-  and reaching a TV whose address changed (`.local`, the loader).
+  the iPhone to the TV's browser: it opens the phone remote's page with the
+  link and a key in the fragment, and the paired page sends it to the TV
+  over its session. Design and the owner's decisions:
+  [`design/open-on-tv.md`](design/open-on-tv.md). The TV's part (`open`
+  with `share`, its notices, Ask Before Opening Shared Links) is built on
+  `feat/open-on-tv`; the loader and the panel wait for the profiles
+  branch, then the owner builds the Shortcut and checks it on the
+  iPhone.
 - **Userscripts on the TV.** Run the 30 popular userscripts of the
   compatibility list ([`userscript-compat.md`](userscript-compat.md)) on
   the Apple TV, not only in the simulator.

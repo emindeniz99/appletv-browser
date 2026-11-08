@@ -332,6 +332,26 @@ private final class Received: Sendable {
         #expect(received.events.withLock { $0 }.contains(.refused("message refused: replay")))
     }
 
+    @Test("A shared link reaches the app with the phone that shared it; one the TV would not open gets share-invalid")
+    func share() async throws {
+        let (server, port, received) = try await start()
+        defer { server.stop() }
+        let (client, challenge) = try await pair(port: port)
+        client.send(
+            frame(["t": "open", "share": true, "text": "javascript:alert(1)"], challenge: challenge, counter: 1))
+        var notice: [String: Any]?
+        for _ in 0..<5 where notice == nil {
+            guard let next = await client.nextFrame(), let message = open(next.payload) else { break }
+            if message["t"] as? String == "notice" { notice = message }
+        }
+        #expect(notice?["code"] as? String == "share-invalid" && notice?["warn"] as? Bool == true)
+        client.send(
+            frame(["t": "open", "share": true, "text": "https://example.com/"], challenge: challenge, counter: 2))
+        let commands = await waitFor(received, count: 1)
+        let link = try #require(SharedLink("https://example.com/", newTab: true, phone: "p"))
+        #expect(commands == [.share(link)], "the refused one never reached the app; the phone is the paired one")
+    }
+
     @Test("The loader asks for the panel over the paired socket and gets the panel's three files, sealed")
     func bundle() async throws {
         let files: [PanelFile: [UInt8]] = [
