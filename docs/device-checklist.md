@@ -318,6 +318,18 @@ Ad blocking stage 2 (2026-11-07, same TV):
 - The start page's focus fix (`b239828`): after Play/Pause > Home,
   `key:down` focused the Wikipedia favourite.
 
+Checked by the owner with the Siri Remote (2026-11-08, same TV):
+
+- The scriptlet escape fix (`b424263`, [`BUGS.md`](BUGS.md)): on the site
+  whose page had stayed blurred with no dialog, the age prompt showed, and
+  Enter went through to the site.
+- Reflow zoom (`_setViewScale:`): pages zoom without shifting off the
+  screen.
+- Arrows scroll in Move Pointer mode.
+- 40, the typed-code half: a code typed on the phone, approved on the TV,
+  paired it. The Home Screen half waits for the iPhone check of `aa29d66`
+  (does Share offer Add to Home Screen for the shared address).
+
 Still open: 8 (a real purge needs the TV's storage filled), and the parts
 marked "in part" above. 18 waits for an explicit App ID.
 
