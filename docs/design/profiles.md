@@ -269,6 +269,32 @@ a confirmation that names what goes. Its data goes with it; nothing of it
 is shown. Whether the default profile should be able to clear another
 profile's PIN without deleting it is question 4.
 
+### Room for encryption later
+
+The owner wants encryption possible later without a rewrite (2026-11-08),
+so the build keeps it to one seam:
+
+- Everything the app itself writes for a profile (history, bookmarks,
+  favorites, tabs, settings, per-site choices, its UserDefaults suite, its
+  Keychain items) goes through one per-profile storage object, never
+  straight to `FileManager`, `UserDefaults` or SwiftData from feature
+  code. Encrypting later means changing that object: a key derived from
+  the PIN (PBKDF2 or HKDF over it, CryptoKit's AES-GCM) wraps what it
+  writes, and the PIN check uses the same derivation.
+- What WebKit writes (cookies, localStorage, IndexedDB, caches) cannot be
+  encrypted while WebKit uses it: WebKit opens those files itself. The
+  only options are encrypting the profile's folder while it is locked
+  and decrypting it on unlock (slow for large caches, and a crash while
+  unlocked leaves it plain), or none. Apple TV has no passcode, so the
+  system's file protection classes do not add a key the PIN controls.
+- With encryption, a forgotten PIN means the data is gone: deleting the
+  profile stays the only way out, and the PIN screen has to say so.
+- SwiftData has no encryption of its own; an encrypted profile would keep
+  its records as encrypted blobs, or a store format the seam owns.
+
+So encryption of the app's own data is a later step on the same seam;
+encryption of site data stays a separate, harder decision.
+
 ## Guest
 
 Always private: a Guest session is a set of private tabs with no profile
