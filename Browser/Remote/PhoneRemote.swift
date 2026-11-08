@@ -21,7 +21,8 @@
 //  with that secret as the credential of an unlisted test phone (scripts/remote/e2e.mts,
 //  docs/testing.md). With it, and only with it, `-WBAgentAccess YES` also accepts agent access's
 //  `ui`, `press` and `key` from that phone (`AgentInspector`, scripts/remote/wb.mts), and
-//  `-WBPhoneRemoteCode <base64url>` sets the code's secret (random otherwise). Such a launch reads
+//  `-WBPhoneRemoteCode <base64url>` sets the code's secret (random otherwise), and
+//  `-WBPhoneRemoteTransferSeconds <n>` how long a transfer secret lasts. Such a launch reads
 //  and writes no stored pairing: the phones it pairs are listed until it ends. `-WBRemoteLoaderURL
 //  <address>` replaces the build's public loader for that launch, for a test copy (a local page or
 //  a quick tunnel; scripts/remote/e2e-secure.mts).
@@ -42,6 +43,9 @@ final class PhoneRemote {
     private(set) var pairingURL: String?
     /// The address without the secret, to show under the code.
     private(set) var address: String?
+    /// The short code to type instead of scanning ("K7Q-4MZ8"), shown under the QR code; nil while
+    /// there is no QR code. It is made from the QR code's secret, so it changes with it.
+    private(set) var shortCode: String?
     /// The secure transport could not start, so the Shared network code cannot be made.
     private(set) var secureFailed = false
     /// Phones connected now.
@@ -213,6 +217,14 @@ final class PhoneRemote {
 
     private static var uptime: Double { ProcessInfo.processInfo.systemUptime }
 
+    /// How long a transfer secret for Add to Home Screen lasts: ten minutes, or a test launch's
+    /// `-WBPhoneRemoteTransferSeconds`.
+    private var transferLifetime: Double {
+        guard testPairing != nil, let seconds = Self.argument("-WBPhoneRemoteTransferSeconds").flatMap(Double.init)
+        else { return RemoteKeys.transferLifetime }
+        return seconds
+    }
+
     /// A new code for any reason: the schedule starts over for it.
     private func codeReplaced(by newCode: RemotePairing) {
         code = newCode
@@ -312,7 +324,8 @@ final class PhoneRemote {
             },
             onEvent: { event in
                 DispatchQueue.main.async { MainActor.assumeIsolated { PhoneRemote.shared.handle(event) } }
-            })
+            },
+            transferLifetime: transferLifetime)
         self.server = server
         server.start()
         let timer = Timer(timeInterval: 0.5, repeats: true) { _ in
@@ -335,6 +348,9 @@ final class PhoneRemote {
         localName = nil
         pairingURL = nil
         address = nil
+        shortCode = nil
+        for question in approvalQuestions.values { question.dismiss(animated: false) }
+        approvalQuestions = [:]
         phones = 0
         connectedPhones = []
         sent = nil
@@ -369,11 +385,18 @@ final class PhoneRemote {
             certificates = hashes
             secureFailed = port == nil
             refreshAddress(port: currentPort)
-        case .enrolled(let id, let credential, let name, let transport, let usedCode, let newCode):
+        case .codeUsed(let usedCode, let newCode):
             // The code is used up: the screen shows the new one at once. A phone that paired with
-            // the grace code leaves the code on screen as it is.
+            // the grace code or a transfer secret leaves the code on screen as it is.
             usedCodes = Array((usedCodes + [usedCode]).suffix(RemoteKeys.maxUsedCodes))
             if newCode != code { codeReplaced(by: newCode) }
+        case .approvalRequested(let id, let name, let match):
+            askApproval(id: id, name: name, match: match)
+        case .approvalEnded(let id):
+            if let question = approvalQuestions.removeValue(forKey: id), question.presentingViewController != nil {
+                question.dismiss(animated: true)
+            }
+        case .enrolled(let id, let credential, let name, let transport):
             credentials[id] = credential
             phoneList.add(PairedPhone(id: id, name: name, paired: Date(), transport: .init(transport)))
             saveCredentials()
@@ -397,8 +420,10 @@ final class PhoneRemote {
         guard let port, let host = localName ?? LocalAddresses.preferred(from: LocalAddresses.ipv4()) else {
             pairingURL = nil
             address = nil
+            shortCode = nil
             return
         }
+        shortCode = ShortCode.display(ShortCode.of(code))
         let link = PairingLink(
             host: host, webPort: port, securePort: securePort, certificates: certificates, secret: code.secret)
         if network == .shared, let loader = Self.loaderURL {
@@ -409,6 +434,30 @@ final class PhoneRemote {
             pairingURL = link.local
             address = "http://\(host):\(port)"
         }
+    }
+
+    // MARK: Approval
+
+    /// The open "Allow a new phone?" questions, by request id.
+    @ObservationIgnored private var approvalQuestions: [String: UIViewController] = [:]
+
+    /// A phone typed the short code: the TV asks before it pairs, over whatever is on screen,
+    /// with the number the phone shows, so the user can tell it is their phone asking.
+    private func askApproval(id: String, name: String, match: String) {
+        guard let browser else { return server?.approve(id, allow: false) ?? () }
+        Diagnostics.log(.remote, "A phone typed the code and waits for approval")
+        let host = UIHostingController(
+            rootView: PhoneApprovalView(name: name, match: match) { [weak self] allow in
+                guard let self, let question = self.approvalQuestions.removeValue(forKey: id) else { return }
+                question.dismiss(animated: true)
+                self.server?.approve(id, allow: allow)
+                Diagnostics.log(.remote, allow ? "Typed-code phone allowed" : "Typed-code phone denied")
+            })
+        host.modalPresentationStyle = .overFullScreen
+        host.modalTransitionStyle = .crossDissolve
+        host.view.backgroundColor = .clear
+        approvalQuestions[id] = host
+        PhoneScreen.top(of: browser).present(host, animated: true)
     }
 
     // MARK: Commands

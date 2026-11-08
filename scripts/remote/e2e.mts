@@ -27,7 +27,7 @@ import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { OutgoingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { b64url, Channel, closeCode, findPort, pairingKeys, PROTOCOL, raw as rawRequest, sleep, type Message, type State } from './channel.mts';
+import { b64url, Channel, closeCode, enrol, findPort, pairingKeys, PROTOCOL, raw as rawRequest, sleep, type Message, type State } from './channel.mts';
 
 const args: Record<string, string | true> = Object.fromEntries(process.argv.slice(2).reduce<[string, string | true][]>((pairs, arg, i, all) => {
   if (arg.startsWith('--')) pairs.push([arg.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
@@ -53,7 +53,8 @@ const code = new Uint8Array(randomBytes(32));
 // ---- Launch ----------------------------------------------------------------------------------
 
 function launch(extra: string[] = []) {
-  const appArgs = ['-WBPhoneRemoteSecret', b64url(secret), '-WBPhoneRemoteCode', b64url(code), ...extra];
+  const appArgs = ['-WBPhoneRemoteSecret', b64url(secret), '-WBPhoneRemoteCode', b64url(code),
+    '-WBPhoneRemoteTransferSeconds', '4', ...extra];
   if (sim) {
     try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
     execFileSync('xcrun', ['simctl', 'launch', sim, bundle, ...appArgs], { stdio: 'ignore' });
@@ -491,6 +492,36 @@ await sleep(1000);
 port = await findPort(tvHost, 20000, token);
 check('the TV serves the panel again after the relaunch', !!port, port ? `port ${port}` : 'no answer on 47801-47803');
 if (!port) process.exit(1);
+
+// ---- Add to Home Screen: a one-time transfer secret from a paired phone ------------------------
+// After the relaunch, so its failed pairings do not add up with the refusals above (5 lock an
+// address out).
+
+{
+  const tester = new Channel({ host: tvHost, port, key, token });
+  await tester.open();
+  const ask = async () => {
+    const answer = tester.next((m) => m.t === 'transfer');
+    tester.send({ t: 'transfer' });
+    const message = await answer;
+    return typeof message?.secret === 'string' ? new Uint8Array(Buffer.from(message.secret, 'base64url')) : null;
+  };
+  const transfer = await ask();
+  check('a paired phone gets a transfer secret for its Home Screen copy', transfer?.length === 32);
+  if (transfer) {
+    const home = await enrol(tvHost, port, transfer, 'e2e Home Screen');
+    check('the transfer secret pairs the Home Screen copy as a phone of its own, with no approval',
+      home?.length === 32 && b64url(home) !== b64url(transfer));
+    const again = await closeCode(tvHost, port, pairingKeys(transfer).token);
+    check('a transfer secret works once: then it is refused as used (4410)', again === 4410, `closed with ${again}`);
+  }
+  // This launch's transfer secrets last 4 s (-WBPhoneRemoteTransferSeconds); the TV checks every 2 s.
+  const unused = await ask();
+  await sleep(7000);
+  const expired = unused ? await closeCode(tvHost, port, pairingKeys(unused).token) : null;
+  check('an unused transfer secret expires: then it opens nothing (4401)', expired === 4401, `closed with ${expired}`);
+  tester.close();
+}
 const agent = new Phone();
 await agent.open();
 async function ask(message: Record<string, unknown>): Promise<Message> {

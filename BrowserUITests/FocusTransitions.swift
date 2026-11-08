@@ -634,6 +634,47 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertNil(again, "the old code still pairs a phone")
     }
 
+    /// The typed code (owner, 2026-11-08): the Phone Remote screen shows the QR code's short code
+    /// under it; a phone that types it waits, the TV asks "Allow a new phone?" with the number the
+    /// phone shows, with focus on Deny so a stray Select refuses, and only Allow pairs the phone.
+    @MainActor
+    func testTypedCodeAsksTheTV() async throws {
+        let code = RemotePairing.generate()
+        let app = launch(
+            page: nil,
+            arguments: [
+                "-WBPhoneRemoteSecret", Base64URL.encode(RemotePairing.generate().secret), "-WBPhoneRemoteCode",
+                Base64URL.encode(code.secret),
+            ])
+        openMenu(app)
+        choose(app, "menu.phoneRemote")
+        let short = ShortCode.of(code)
+        let label = app.staticTexts["phoneRemote.shortCode"]
+        XCTAssertTrue(label.waitForExistence(timeout: 10), "no short code under the QR code")
+        XCTAssertEqual(label.label, "Or type \(ShortCode.display(short))", "the short code is the QR code's")
+
+        let request = await PhoneClient.requestApproval(ShortCode.pairing(short), name: "Typed iPhone")
+        let (phone, match) = try XCTUnwrap(request, "the typed code did not ask the TV")
+        let deny = app.buttons["phoneApproval.deny"]
+        XCTAssertTrue(deny.waitForExistence(timeout: 10), "the TV did not ask")
+        let question = app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS 'Typed iPhone wants to use this browser'")
+        ).firstMatch
+        XCTAssertTrue(question.exists, "the question names the phone")
+        let onTV = question.label.split(separator: " ").last.map { String($0.dropLast()) }
+        expectFocus(app, on: "phoneApproval.deny", "Deny, first")
+        moveFocus(app, to: app.buttons["phoneApproval.allow"])
+        XCUIRemote.shared.press(.select)
+        let credential = await phone.enrolled(timeout: 10)
+        XCTAssertNotNil(credential, "Allow did not pair the phone")
+        XCTAssertEqual(onTV, match, "the TV and the phone show the same number")
+        XCTAssertFalse(deny.waitForExistence(timeout: 1) && deny.isHittable, "the question stayed after Allow")
+        // The typed code was used: the screen shows a new short code, and the old one is refused.
+        let again = await PhoneClient.connect(ShortCode.pairing(short))
+        XCTAssertNil(again, "the used typed code opened a session")
+        XCTAssertNotEqual(label.label, "Or type \(ShortCode.display(short))", "the short code did not change")
+    }
+
     /// Every menu row has at most eight buttons and every button lies inside the screen. A ninth
     /// button in the PAGE row once pushed the row past both edges, and only the owner's TV showed it.
     /// A web page has Pause Blocking enabled; the start page has none, where it is dimmed, not gone.

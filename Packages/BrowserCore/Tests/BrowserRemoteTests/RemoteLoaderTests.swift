@@ -101,11 +101,15 @@ import Testing
         let source = try Self.read("Loader/src/loader.ts")
         #expect(source.contains("const PATH = '\(LoaderProtocol.path)';"))
         #expect(source.contains("const VERSION = \(PairingLink.version);"))
-        for field in ["v", "a", "w", "p", "c", "s"] { #expect(source.contains("params.get('\(field)')"), "\(field)") }
-        for kind in ["auth", "bundle", "enrol"] { #expect(source.contains("t: '\(kind)'"), "\(kind)") }
-        for kind in ["hello", "certs", "close", "bundle", "enrolled"] {
+        for field in ["v", "a", "w", "p", "c", "s", "x"] {
+            #expect(source.contains("params.get('\(field)')"), "\(field)")
+        }
+        for kind in ["auth", "bundle", "enrol", "transfer"] { #expect(source.contains("t: '\(kind)'"), "\(kind)") }
+        for kind in ["hello", "certs", "close", "bundle"] {
             #expect(source.contains("message.t === '\(kind)'"), "\(kind)")
         }
+        for kind in ["pending", "transfer"] { #expect(source.contains("m.t === '\(kind)'"), "\(kind)") }
+        #expect(source.contains("m.t !== 'enrolled'"))
         // Enrolment: the hello's flag, the name it sends, the credential it keeps.
         #expect(source.contains("hello.enrol") && source.contains("name: deviceName()"))
         #expect(source.contains("m.secret"))
@@ -120,6 +124,29 @@ import Testing
                 && RemotePairing.protocolName == "tvremote.v\(PairingLink.version)")
         #expect(source.contains("'tvremote/v1/token'") && source.contains("'tvremote/v1/key'"))
         #expect(source.contains("serverCertificateHashes"))
+    }
+
+    @Test(
+        "The typed code and the sealed credential are derived as the TV derives them, and a refusal says why (4403)"
+    )
+    func typedCodeAndSealing() throws {
+        let source = try Self.read("Loader/src/loader.ts")
+        #expect(source.contains("const SHORT = '\(String(ShortCode.alphabet))';"))
+        #expect(source.contains("utf8('tvremote/v2/short')") && source.contains("utf8('tvremote/v2/enrol')"))
+        #expect(source.contains("nacl.scalarMult(keyPair.secretKey, tvKey)") && source.contains("pk: base64url"))
+        #expect(source.contains("=== \(RemoteServer.closeDenied)") && source.contains("'denied'"))
+    }
+
+    @Test("The address holds no phone credential: only a code it reads and clears, or a transfer secret")
+    func noCredentialInTheAddress() throws {
+        let source = try Self.read("Loader/src/loader.ts")
+        // Two writes of the address: clearing the fragment, and the transfer secret for Add to Home
+        // Screen (then cleared on Done or when it expires).
+        #expect(source.components(separatedBy: "history.replaceState(").count - 1 == 2)
+        #expect(source.contains("&x=${m.secret}`") && source.contains("clearFragment()"))
+        // No manifest: iOS then saves the page's own address as the Home Screen start address.
+        let page = try Self.read("Loader/src/loader.html")
+        #expect(!page.contains("rel=\"manifest\""))
     }
 
     @Test("The TV's copy and the public copy are the same file")

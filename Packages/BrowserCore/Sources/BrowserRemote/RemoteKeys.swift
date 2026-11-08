@@ -13,7 +13,11 @@
 //  few used codes are remembered (in memory) so a phone holding one, a photo of an old QR code,
 //  is told the code was used rather than that the TV forgot it. A code also changes every minute
 //  on screen (`CodeSchedule`); the one a rotation replaced still enrols for a short grace
-//  (`graceCode`), for a camera that was reading it as it changed.
+//  (`graceCode`), for a camera that was reading it as it changed. Each code also has a short code
+//  for typing (`ShortCode`), made from it: it opens the same kind of session, and is used up,
+//  rotated and expired with it; a phone that pairs with it waits for the TV's approval
+//  (`RemoteServer.approve`). A paired phone can also ask for a transfer secret (`issueTransfer`):
+//  one-time, ten minutes, for the Home Screen copy of its page to pair as a phone of its own.
 //
 
 import Foundation
@@ -25,6 +29,10 @@ public struct RemoteKeys: Sendable {
     public static let maxNameLength = 40
     /// How many used codes are remembered.
     public static let maxUsedCodes = 8
+    /// How long a transfer secret pairs a Home Screen copy, in seconds.
+    public static let transferLifetime: Double = 600
+    /// The most transfer secrets open at once (one per phone that asked).
+    public static let maxTransfers = 4
 
     /// The code's secret: it enrols a phone and does nothing else.
     public private(set) var code: RemotePairing
@@ -36,6 +44,16 @@ public struct RemoteKeys: Sendable {
     public private(set) var graceCode: RemotePairing?
     /// The end of `graceCode`'s grace, on the caller's clock.
     public private(set) var graceUntil: Double = 0
+    /// Open transfer secrets, by id: each pairs one Home Screen copy until it expires.
+    public private(set) var transfers: [String: Transfer] = [:]
+
+    public struct Transfer: Sendable, Equatable {
+        public let secret: RemotePairing
+        /// When it expires, on the caller's clock.
+        public let until: Double
+        /// The phone that asked for it; removing that phone drops it.
+        public let phone: String
+    }
 
     public init(code: RemotePairing, phones: [String: RemotePairing] = [:], usedCodes: [RemotePairing] = []) {
         self.code = code
@@ -52,58 +70,123 @@ public struct RemoteKeys: Sendable {
         case phone(String)
         /// A code a phone already enrolled with: the session is refused, saying so.
         case usedCode
+        /// A transfer secret: the session may only enrol, as a new phone.
+        case transfer(String)
+        /// Never a token's: a session that used a typed code and waits for the TV's approval.
+        case pending(String)
     }
 
-    /// The holder of `token`, compared in constant time with every token there is, so the time
-    /// taken does not tell which one matched.
-    public func holder(of token: String) -> Holder? {
+    /// Whose token it is, the secret it comes from, and whether that is a typed short code.
+    public struct Match: Sendable, Equatable {
+        public let holder: Holder
+        /// What seals the session's WebSocket messages; nil for a used code.
+        public let pairing: RemotePairing?
+        public let isShort: Bool
+    }
+
+    /// The match for `token`, compared in constant time with every token there is (each code's
+    /// and its short code's too), so the time taken does not tell which one matched.
+    public func match(_ token: String) -> Match? {
         let sent = Array(token.utf8)
-        var found: Holder?
-        for used in usedCodes where SecretBox.equalInConstantTime(sent, Array(used.token.utf8)) { found = .usedCode }
-        if let graceCode, SecretBox.equalInConstantTime(sent, Array(graceCode.token.utf8)) { found = .graceCode }
-        if SecretBox.equalInConstantTime(sent, Array(code.token.utf8)) { found = .code }
-        for (id, phone) in phones.sorted(by: { $0.key < $1.key })
-        where SecretBox.equalInConstantTime(sent, Array(phone.token.utf8)) {
-            found = .phone(id)
+        var found: Match?
+        func check(_ pairing: RemotePairing, _ holder: Holder, short: Bool) {
+            if SecretBox.equalInConstantTime(sent, Array(pairing.token.utf8)) {
+                found = Match(holder: holder, pairing: holder == .usedCode ? nil : pairing, isShort: short)
+            }
         }
+        func checkCode(_ code: RemotePairing, _ holder: Holder) {
+            check(code, holder, short: false)
+            check(ShortCode.pairing(ShortCode.of(code)), holder, short: true)
+        }
+        for used in usedCodes { checkCode(used, .usedCode) }
+        if let graceCode { checkCode(graceCode, .graceCode) }
+        checkCode(code, .code)
+        for (id, transfer) in transfers.sorted(by: { $0.key < $1.key }) {
+            check(transfer.secret, .transfer(id), short: false)
+        }
+        for (id, phone) in phones.sorted(by: { $0.key < $1.key }) { check(phone, .phone(id), short: false) }
         return found
     }
 
-    /// The key that seals a holder's WebSocket messages.
-    public func pairing(for holder: Holder) -> RemotePairing? {
-        switch holder {
-        case .code: code
-        case .graceCode: graceCode
-        case .phone(let id): phones[id]
-        case .usedCode: nil
-        }
+    /// The holder of `token` (`match`).
+    public func holder(of token: String) -> Holder? { match(token)?.holder }
+
+    /// The key that seals a holder's WebSocket messages; `short` for a session opened with the
+    /// typed code.
+    public func pairing(for holder: Holder, short: Bool = false) -> RemotePairing? {
+        let pairing: RemotePairing? =
+            switch holder {
+            case .code: code
+            case .graceCode: graceCode
+            case .phone(let id): phones[id]
+            case .transfer(let id): transfers[id]?.secret
+            case .usedCode, .pending: nil
+            }
+        guard short, let pairing, holder == .code || holder == .graceCode else { return pairing }
+        return ShortCode.pairing(ShortCode.of(pairing))
     }
 
     /// A new phone with a random id and credential, enrolled with the code `holder` names, which is
-    /// used up and remembered as used. Using the code on screen makes a new one; using the grace
-    /// code leaves the code on screen as it is. Nil when `maxPhones` are paired, or `holder` is
-    /// not a code that enrols (the codes stay).
+    /// used up (`consume`). Nil when `maxPhones` are paired, or `holder` is not a code that enrols
+    /// (the codes stay).
     public mutating func enrol(with holder: Holder = .code)
         -> (id: String, credential: RemotePairing, used: RemotePairing, code: RemotePairing)?
     {
-        guard phones.count < Self.maxPhones else { return nil }
+        guard phones.count < Self.maxPhones, let (used, code) = consume(holder), let (id, credential) = addPhone()
+        else { return nil }
+        return (id, credential, used, code)
+    }
+
+    /// Uses up the code `holder` names and remembers it as used: the code on screen is replaced by
+    /// a new one, the grace code or a transfer secret just ends. Returns the used secret and the
+    /// code on screen afterwards; nil when `holder` is not a code that enrols.
+    public mutating func consume(_ holder: Holder) -> (used: RemotePairing, code: RemotePairing)? {
         let used: RemotePairing
         switch holder {
         case .code:
             used = code
+            code = RemotePairing.generate()
         case .graceCode:
             guard let graceCode else { return nil }
             used = graceCode
-        case .phone, .usedCode:
+            self.graceCode = nil
+        case .transfer(let id):
+            guard let transfer = transfers.removeValue(forKey: id) else { return nil }
+            used = transfer.secret
+        case .phone, .usedCode, .pending:
             return nil
         }
+        usedCodes = Array((usedCodes + [used]).suffix(Self.maxUsedCodes))
+        return (used, code)
+    }
+
+    /// A new phone with a random id and credential; nil when `maxPhones` are paired.
+    public mutating func addPhone() -> (id: String, credential: RemotePairing)? {
+        guard phones.count < Self.maxPhones else { return nil }
         var id: String
         repeat { id = Base64URL.encode(RemoteChannel.randomBytes(9)) } while phones[id] != nil
         let credential = RemotePairing.generate()
         phones[id] = credential
-        usedCodes = Array((usedCodes + [used]).suffix(Self.maxUsedCodes))
-        if holder == .code { code = RemotePairing.generate() } else { graceCode = nil }
-        return (id, credential, used, code)
+        return (id, credential)
+    }
+
+    /// A transfer secret for `phone`'s Home Screen copy, valid until `until`. It replaces one the
+    /// same phone asked for before; nil past `maxTransfers` or for a phone that is not paired.
+    public mutating func issueTransfer(for phone: String, until: Double) -> (id: String, secret: RemotePairing)? {
+        guard phones[phone] != nil else { return nil }
+        transfers = transfers.filter { $0.value.phone != phone }
+        guard transfers.count < Self.maxTransfers else { return nil }
+        let id = Base64URL.encode(RemoteChannel.randomBytes(9))
+        let secret = RemotePairing.generate()
+        transfers[id] = Transfer(secret: secret, until: until, phone: phone)
+        return (id, secret)
+    }
+
+    /// Drops the transfer secrets that expired by `now`; true when any did.
+    public mutating func endTransfers(at now: Double) -> Bool {
+        let open = transfers.filter { $0.value.until > now }
+        defer { transfers = open }
+        return open.count != transfers.count
     }
 
     /// The rotation on screen: `newCode` replaces the code, which still enrols until `until`.
@@ -120,9 +203,10 @@ public struct RemoteKeys: Sendable {
         return true
     }
 
-    /// Revokes one phone.
+    /// Revokes one phone, and any transfer secret it asked for.
     public mutating func remove(_ id: String) {
         phones[id] = nil
+        transfers = transfers.filter { $0.value.phone != id }
     }
 
     /// A new code: the old one no longer enrols, nor does a grace code. Enrolled phones keep their
