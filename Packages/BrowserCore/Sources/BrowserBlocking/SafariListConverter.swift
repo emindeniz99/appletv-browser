@@ -18,10 +18,11 @@ public struct SafariListConverter: ListConverter {
     public static let safariVersion: Double = 26
 
     /// Names what `convert` produces: the library's version, the Safari version, "advanced"
-    /// since the advanced rules came along and "badfilter" since `Badfilter` runs first. Groups
-    /// converted under another name are stale.
+    /// since the advanced rules came along, "badfilter" since `Badfilter` runs first and
+    /// "args" since scriptlet arguments keep their backslashes (the vendored converter's second
+    /// local change). Groups converted under another name are stale.
     public static let outputFormat =
-        "\(ContentBlockerConverterVersion.library)-safari\(Int(safariVersion))-advanced-badfilter"
+        "\(ContentBlockerConverterVersion.library)-safari\(Int(safariVersion))-advanced-badfilter-args"
 
     public init() {}
 

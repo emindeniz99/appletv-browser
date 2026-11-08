@@ -182,7 +182,8 @@ far below the 512 KB warning, measured as the app encodes them:
 | Fallback tabs | 21 | 8 KB | 4 KB |
 | Per-site zoom | 200 | 8 KB | 320 bytes |
 | This Site's choices | 200 | 8 KB | 320 bytes |
-| Sites with ad blocking off | 200 | 8 KB | 256 bytes |
+| Sites with ad blocking off | 200 | 6 KB | 256 bytes |
+| Advanced rules the guard stopped on a site | 40 | 2 KB | 320 bytes |
 | Block list choices, validators and compile times | 120 | 8 KB | 512 bytes |
 | Sites with Answer Cookie Banners off | 100 | 4 KB | 256 bytes |
 | Sites that keep their tracking parameters | 100 | 4 KB | 256 bytes |

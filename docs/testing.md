@@ -382,6 +382,7 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBScriptMediaPause YES` | pauses media with a script instead of WebKit's suspension |
 | `-WBScaleZoom YES` | page zoom with CSS `zoom` on the root instead of WebKit's view scale (the fallback; [`engine.md`](engine.md#page-zoom)) |
 | `-WBBlocklistExpiry <seconds>` | overrides how old block lists may get before a refresh |
+| `-WBTestAdvancedRules <rule>` | adds a filter rule (uBO or AdGuard syntax, once per rule) to the advanced rules for this launch ([`engine.md`](engine.md#advanced-rules)) |
 
 Only a launch argument sets them. Nothing in the app's UI or the phone
 remote writes these keys, and on a TV a launch argument comes only from a

@@ -14,6 +14,9 @@
 //
 //  Raw JavaScript rules from the lists are never run. Nothing here sends anything anywhere.
 //
+//  A rule the runtime guard (`AdvancedRuleGuard`) found over-broad on a site stops applying
+//  there: for normal tabs in UserDefaults, for private tabs in memory until the last one closes.
+//
 
 import BrowserBlocking
 import BrowserCore
@@ -44,6 +47,35 @@ enum AdvancedBlocker {
     /// The build running now; the next waits for it.
     private static var running: Task<Void, Never>?
 
+    // MARK: Rules the guard stopped
+
+    private static let disabledKey = "blocking.disabledAdvancedRules"
+
+    /// For normal tabs, kept in UserDefaults within `DefaultsBudget.disabledAdvancedRules`.
+    private static var disabled: DisabledAdvancedRules = {
+        guard let data = UserDefaults.standard.data(forKey: disabledKey),
+            let stored = try? JSONDecoder().decode(DisabledAdvancedRules.self, from: data)
+        else { return DisabledAdvancedRules() }
+        return stored
+    }()
+    {
+        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(disabled), forKey: disabledKey) }
+    }
+
+    /// For private tabs, in memory; `PrivateSession.end` empties it.
+    static var privateDisabled = DisabledAdvancedRules()
+
+    /// Stops the rule with `key` on the site of `url`, from a normal or a private tab.
+    static func disable(_ key: String, for url: URL?, isPrivate: Bool) {
+        if isPrivate { privateDisabled.add(key, for: url) } else { disabled.add(key, for: url) }
+    }
+
+    /// Clear History: the stopped rules name sites the user visited.
+    static func clearDisabled() {
+        disabled = DisabledAdvancedRules()
+        privateDisabled = DisabledAdvancedRules()
+    }
+
     /// Builds the engine over the advanced rules of `sources` (the groups compiled now), unless
     /// the one in use was built from the same rules. `text` reads a group's advanced rules.
     static func update(
@@ -70,7 +102,14 @@ enum AdvancedBlocker {
         }
         // The exception-only lists sit in every group, so their rules repeat; one copy is enough.
         var seen: Set<Substring> = []
-        let lines = parts.flatMap { $0.split(separator: "\n") }.filter { seen.insert($0).inserted }
+        var lines = parts.flatMap { $0.split(separator: "\n") }.filter { seen.insert($0).inserted }
+        if !TestMode.advancedRules.isEmpty {
+            let converted = SafariListConverter.convertNow(TestMode.advancedRules.joined(separator: "\n")).advanced
+            lines += converted.split(separator: "\n").filter { seen.insert($0).inserted }
+            Diagnostics.log(
+                .engine, "Advanced rules from -WBTestAdvancedRules: \(TestMode.advancedRules.count) given, \(converted)"
+            )
+        }
         let rules = lines.joined(separator: "\n")
         let digest = RuleListIdentifier.sha256(Data(rules.utf8))
         guard digest != engine?.digest else { return }
@@ -99,16 +138,22 @@ enum AdvancedBlocker {
         }
     }
 
-    /// The scripts for a main-frame load of `url`. `log` writes the lookup to the diagnostics
-    /// log (never for a private tab).
-    static func scripts(for url: URL, log: Bool) -> Scripts {
+    /// The scripts for a main-frame load of `url`, without the rules the guard stopped there,
+    /// and with the guard's check in the client world. `log` writes the lookup to the
+    /// diagnostics log (never for a private tab).
+    static func scripts(for url: URL, isPrivate: Bool, log: Bool) -> Scripts {
         guard let engine, let library, url.scheme == "http" || url.scheme == "https" else { return .none }
         let clock = ContinuousClock()
         let start = clock.now
-        let rules = engine.rules(for: url)
+        let stopped = (isPrivate ? privateDisabled : disabled).rules(for: url)
+        let rules = AdvancedRuleGuard.removing(stopped, from: engine.rules(for: url))
+        let client = [
+            AdvancedRuleGuard.script(for: rules),
+            AdvancedRulesScript.clientWorld(rules, extendedCSSLibrary: extendedCSSLibrary),
+        ].compactMap { $0 }
         let scripts = Scripts(
             page: AdvancedRulesScript.pageWorld(rules, library: library),
-            client: AdvancedRulesScript.clientWorld(rules, extendedCSSLibrary: extendedCSSLibrary))
+            client: client.isEmpty ? nil : client.joined(separator: "\n"))
         if log, !rules.isEmpty || rules.skippedScripts > 0 {
             let elapsed = clock.now - start
             let bytes = (scripts.page?.utf8.count ?? 0) + (scripts.client?.utf8.count ?? 0)

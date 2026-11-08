@@ -129,6 +129,23 @@ Notes, not handled in code:
     `Badfilter` in BrowserBlocking applies `$badfilter` before conversion,
     with this comparison plus the five fields, and drops the `$badfilter`
     lines; the vendored file is unchanged.
+16. Found 2026-11-08, after a site's age dialog vanished: scriptlet arguments
+    lost backslashes on their way to the scriptlet.
+    `Rules/ScriptletParser.swift:91` turned `\\` inside a quoted argument
+    into `\`; AdGuard's own parser (AGTree's `removeQuotesAndUnescape`)
+    removes a backslash only before the argument's own quote. And
+    `Rules/RuleConverter.swift:142-155` rewrote uBO's `+js(...)` by
+    splitting on `", "` and wrapping each piece in double quotes as it was,
+    where uBO (`arglist-parser.js`) splits on unescaped commas, reads `\,`
+    as a comma, allows quoted arguments, and keeps every other backslash. So
+    uBO's `/\\x/` (a literal backslash-x) reached the page as `/\x/` (any
+    "x"), a `"` inside an argument dropped the rule, and `\,` stayed `\,`.
+    Unchanged on upstream master on 2026-11-08. **Fixed in the vendored
+    files** (the second local change, `Vendor/SafariConverterLib/README.md`);
+    `ScriptletArgumentTests` fails when an update brings either back. Of the
+    776 scriptlet rules in the six groups with a backslash in an argument,
+    149 now reach the scriptlet with other arguments (details in
+    [`BUGS.md`](../BUGS.md)).
 
 ## The binary data in swift-psl
 

@@ -88,7 +88,11 @@ public enum ScriptletParser {
                     )
                 }
 
-                if next == quoteChar || next == UInt8(ascii: "\\") {
+                // Local change (Web Browser, Vendor/SafariConverterLib/README.md): only an
+                // escaped quote of the argument's own kind loses its backslash, as in AdGuard's
+                // own parser (AGTree's removeQuotesAndUnescape). Upstream also turned `\\` into
+                // `\`, so `/\\x/` (a literal backslash-x) became `/\x/` (any "x").
+                if next == quoteChar {
                     current.append(next)
                 } else {
                     // Keep the backslash and the following char literally
