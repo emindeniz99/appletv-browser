@@ -48,7 +48,8 @@ struct MenuState {
     var isStartPage: Bool
     var blockedCount: Int
     /// Blocking on this page's site: on, off ("Blocking on This Site"), or nil where the switch
-    /// does not apply (start page, private tab, blocking off or unsupported).
+    /// does not apply (start page, blocking off or unsupported). In a private tab it is the
+    /// private tabs' own choice.
     var siteBlocking: Bool?
     var zoom: Double
     var mode: InputMode

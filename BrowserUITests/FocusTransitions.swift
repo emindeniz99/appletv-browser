@@ -350,6 +350,26 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, on: "menu.address", "the address bar after Down from the header")
     }
 
+    /// Any of This Site's choices works in a private tab the same way; the menu's Dark is the
+    /// one a single press reaches. It is the site's choice in private tabs only, so a normal tab
+    /// on the same site after a relaunch is not darkened.
+    @MainActor
+    func testPrivateDarkPagesStayPrivate() {
+        let privateApp = launch(page: "/article", arguments: ["-WBTestPrivate", "YES"])
+        openMenu(privateApp)
+        XCTAssertEqual(privateApp.buttons["menu.toggleDarkPages"].value as? String, "Off")
+        choose(privateApp, "menu.toggleDarkPages")
+        expectFocus(privateApp, on: Self.surface, "the private page after Dark")
+        openMenu(privateApp)
+        XCTAssertEqual(
+            privateApp.buttons["menu.toggleDarkPages"].value as? String, "On", "Dark did not apply in the private tab")
+        let app = launch(page: "/article")
+        openMenu(app)
+        XCTAssertEqual(
+            app.buttons["menu.toggleDarkPages"].value as? String, "Off",
+            "a private tab's Dark Pages reached a normal tab or outlived the app")
+    }
+
     @MainActor
     func testContextSlotPlaysVideo() {
         let app = launch(page: "/video")

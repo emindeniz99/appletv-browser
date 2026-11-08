@@ -6,6 +6,9 @@
 //  them. The This Site panel (`SiteSettingsForm`) and the phone remote's Page tab (`PhoneRemote`)
 //  both go through it, so they read, dim and write the same way (docs/engine.md, This Site).
 //
+//  Over a private tab every choice works too: it starts from the site's saved choice, and a
+//  change is kept in memory for private tabs only (`PrivateSession`), never written.
+//
 
 import BrowserCore
 import Foundation
@@ -15,7 +18,7 @@ struct SiteSettingsModel {
     /// The site, as the per-site switches store it ("example.com").
     let site: String
     let url: URL
-    /// A private tab writes nothing per site: its choices are dimmed.
+    /// The choices of a private tab: read through, and written to, `PrivateSession`.
     let isPrivate: Bool
 
     /// The site's own record (not its parent sites').
@@ -34,12 +37,12 @@ struct SiteSettingsModel {
         self.url = url
         self.isPrivate = isPrivate
         let settings = BrowserSettings.shared
-        preferences = settings.sitePreferences.preferences(forSite: site)
-        zoom = settings.siteZoom(for: url)
-        blocks = !ContentBlocker.isBlockingOff(for: url)
-        answersBanners = !CookieBanners.offSites.isOff(for: url)
-        removesParameters = !TrackingParameterRemoval.keptSites.isOff(for: url)
-        hiddenCount = PageAddOns.siteRules.rules(for: url).filter { $0.kind == .hide }.count
+        preferences = settings.sitePreferences(forSite: site, isPrivate: isPrivate)
+        zoom = settings.siteZoom(for: url, isPrivate: isPrivate)
+        blocks = !ContentBlocker.isBlockingOff(for: url, isPrivate: isPrivate)
+        answersBanners = !CookieBanners.isOff(for: url, isPrivate: isPrivate)
+        removesParameters = !TrackingParameterRemoval.isKept(for: url, isPrivate: isPrivate)
+        hiddenCount = PageAddOns.rules(for: url, isPrivate: isPrivate).filter { $0.kind == .hide }.count
     }
 
     /// The page's site, when it has one This Site can hold choices for.
@@ -49,22 +52,22 @@ struct SiteSettingsModel {
     }
 
     /// What Default means for this site: Settings, or a parent site's own choice.
-    var inherited: SitePreferences { settings.sitePreferences.resolved(for: url, skipping: site) }
+    var inherited: SitePreferences { settings.sitePreferences(for: url, skipping: site, isPrivate: isPrivate) }
 
     // MARK: What is dimmed
 
     /// The choices of the site's own record (Request As, Dark Pages, the reading choices, Pointer
-    /// Mode, Autoplay, Pop-ups) and the page zoom.
-    var canChoose: Bool { !isPrivate }
-    var canBlock: Bool { !isPrivate && ContentBlocker.isSupported && settings.blockAds }
+    /// Mode, Autoplay, Pop-ups) and the page zoom: always, in a private tab too.
+    var canChoose: Bool { true }
+    var canBlock: Bool { ContentBlocker.isSupported && settings.blockAds }
     var canAnswerBanners: Bool { settings.answerCookieBanners }
-    var canTurnOffJavaScript: Bool { !isPrivate && WebKitRuntime.canTurnOffJavaScript }
+    var canTurnOffJavaScript: Bool { WebKitRuntime.canTurnOffJavaScript }
     /// Strict Security needs `securityRestrictionMode` (tvOS 26.4); the referrer needs
     /// `overrideReferrer` (tvOS 27). Without them the rows are dimmed.
-    var canRestrictSecurity: Bool { !isPrivate && WebKitRuntime.canRestrictSecurity }
-    var canChooseReferrer: Bool { !isPrivate && WebKitRuntime.canOverrideReferrer }
+    var canRestrictSecurity: Bool { WebKitRuntime.canRestrictSecurity }
+    var canChooseReferrer: Bool { WebKitRuntime.canOverrideReferrer }
     var canClearData: Bool { WebKitRuntime.canClearSiteData }
-    var canReset: Bool { !isPrivate }
+    var canReset: Bool { true }
 
     // MARK: Writes
 
@@ -73,7 +76,7 @@ struct SiteSettingsModel {
     mutating func set<Value: Equatable>(_ key: WritableKeyPath<SitePreferences, Value>, to value: Value) -> Bool {
         guard value != preferences[keyPath: key] else { return false }
         preferences[keyPath: key] = value
-        settings.setSitePreferences(preferences)
+        settings.setSitePreferences(preferences, isPrivate: isPrivate)
         return true
     }
 
@@ -87,7 +90,7 @@ struct SiteSettingsModel {
     mutating func setBlocks(_ on: Bool) -> Bool {
         guard on != blocks else { return false }
         blocks = on
-        ContentBlocker.setBlocking(on, for: url)
+        ContentBlocker.setBlocking(on, for: url, isPrivate: isPrivate)
         return true
     }
 
@@ -95,7 +98,7 @@ struct SiteSettingsModel {
     mutating func setAnswersBanners(_ on: Bool) -> Bool {
         guard on != answersBanners else { return false }
         answersBanners = on
-        CookieBanners.setAnswering(on, for: url)
+        CookieBanners.setAnswering(on, for: url, isPrivate: isPrivate)
         return true
     }
 
@@ -103,15 +106,13 @@ struct SiteSettingsModel {
     mutating func setRemovesParameters(_ on: Bool) -> Bool {
         guard on != removesParameters else { return false }
         removesParameters = on
-        TrackingParameterRemoval.setRemoving(on, for: url)
+        TrackingParameterRemoval.setRemoving(on, for: url, isPrivate: isPrivate)
         return true
     }
 
     /// Show Hidden Elements Again.
     mutating func showHiddenElements() {
-        for rule in PageAddOns.siteRules.rules(for: url) where rule.kind == .hide {
-            PageAddOns.siteRules.remove(id: rule.id)
-        }
+        PageAddOns.showHiddenElements(for: url, isPrivate: isPrivate)
         hiddenCount = 0
     }
 
@@ -124,9 +125,16 @@ struct SiteSettingsModel {
         return removed
     }
 
-    /// Reset This Site: every choice that applies to the site goes (`WebsiteSettings.reset`).
+    /// Reset This Site: every choice that applies to the site goes (`WebsiteSettings.reset`); in
+    /// a private tab only the private tabs' changes, so the site follows its saved choices again.
     mutating func reset() {
-        WebsiteSettings.reset(site: site)
+        if isPrivate {
+            PrivateSession.choices.reset(site: site, saved: PageAddOns.siteRules)
+            NotificationCenter.default.post(name: .contentBlockerDidChange, object: nil)
+            NotificationCenter.default.post(name: .addOnsDidChange, object: nil)
+        } else {
+            WebsiteSettings.reset(site: site)
+        }
         self = SiteSettingsModel(site: site, url: url, isPrivate: isPrivate)
     }
 }

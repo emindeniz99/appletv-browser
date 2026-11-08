@@ -521,7 +521,8 @@ final class BrowserWebView: UIView {
 
     private func attachRuleLists() {
         guard let ruleLists else { return }
-        let wanted = ContentBlocker.isBlockingOff(for: blockingPage) ? [] : ContentBlocker.activeRuleLists
+        let wanted =
+            ContentBlocker.isBlockingOff(for: blockingPage, isPrivate: isPrivate) ? [] : ContentBlocker.activeRuleLists
         for list in wanted where !attachedRuleLists.contains(where: { $0 === list }) { ruleLists.add(list) }
         for list in attachedRuleLists where !wanted.contains(where: { $0 === list }) { ruleLists.remove(list) }
         attachedRuleLists = wanted
@@ -585,7 +586,7 @@ final class BrowserWebView: UIView {
         blockingPage = url
         attachRuleLists()
         applyPageScripts(log: true)
-        minimumFontSize = PageAddOns.reading(for: url).engineMinimumFontSize
+        minimumFontSize = PageAddOns.reading(for: url, isPrivate: isPrivate).engineMinimumFontSize
     }
 
     // MARK: Page scripts and snapshots

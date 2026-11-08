@@ -302,7 +302,9 @@ final class BrowserViewController: UIViewController {
             onChange: { [weak self] _ in
                 guard let self else { return }
                 // A site with Dark Pages of its own in This Site keeps it.
-                for tab in self.tabManager.tabs { tab.applyDarkPages(self.settings.isDarkPages(for: tab.url)) }
+                for tab in self.tabManager.tabs {
+                    tab.applyDarkPages(self.settings.isDarkPages(for: tab.url, isPrivate: tab.isPrivate))
+                }
             })
         NotificationCenter.default.addObserver(
             forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
@@ -558,7 +560,8 @@ final class BrowserViewController: UIViewController {
         // HUD
         hud.update(
             url: tab.url, isPrivate: tab.isPrivate, isLoading: tab.isLoading, blocked: tab.blockedCount,
-            blockingOff: !tab.isStartPage && ContentBlocker.isEnabled && ContentBlocker.isBlockingOff(for: tab.url),
+            blockingOff: !tab.isStartPage && ContentBlocker.isEnabled
+                && ContentBlocker.isBlockingOff(for: tab.url, isPrivate: tab.isPrivate),
             mode: mode.label, siteColor: tab.isStartPage ? nil : tab.siteColor)
         surface.accessibilityLabel = hud.accessibilityLabel
         switch mode {
@@ -1485,15 +1488,15 @@ final class BrowserViewController: UIViewController {
             isReaderActive: tab.isReaderActive,
             isStartPage: tab.isStartPage,
             blockedCount: tab.blockedCount,
-            siteBlocking: tab.isStartPage || tab.isPrivate || !ContentBlocker.isEnabled || !ContentBlocker.isSupported
+            siteBlocking: tab.isStartPage || !ContentBlocker.isEnabled || !ContentBlocker.isSupported
                 || BlockingOffSites.site(of: tab.url) == nil
-                ? nil : !ContentBlocker.isBlockingOff(for: tab.url),
+                ? nil : !ContentBlocker.isBlockingOff(for: tab.url, isPrivate: tab.isPrivate),
             zoom: tab.zoom,
             mode: mode,
             userAgent: settings.userAgentMode,
             tabCount: tabManager.tabs.count,
             isPrivate: tab.isPrivate,
-            isDarkPages: settings.isDarkPages(for: tab.url),
+            isDarkPages: settings.isDarkPages(for: tab.url, isPrivate: tab.isPrivate),
             siteColor: tab.isPrivate ? nil : tab.siteColor,
             recentTabs: recentMenuTabs()
         )
@@ -1748,12 +1751,19 @@ final class BrowserViewController: UIViewController {
         case .controls:
             presentPanel(ControlsGuideView(dismiss: { [weak self] in self?.dismiss(animated: true) }))
         case .toggleSiteBlocking:
-            guard !tab.isPrivate, let url = tab.url, let site = BlockingOffSites.site(of: url) else { return }
-            let turnOn = ContentBlocker.isBlockingOff(for: url)
-            ContentBlocker.setBlocking(turnOn, for: url)
+            // In a private tab the choice is for private tabs only, until they are closed.
+            guard let url = tab.url, let site = BlockingOffSites.site(of: url) else { return }
+            let turnOn = ContentBlocker.isBlockingOff(for: url, isPrivate: tab.isPrivate)
+            ContentBlocker.setBlocking(turnOn, for: url, isPrivate: tab.isPrivate)
             tab.resetBlockedCount()
-            toast.show(
-                turnOn ? String(localized: "Blocking on for \(site)") : String(localized: "Blocking off for \(site)"))
+            let message =
+                switch (turnOn, tab.isPrivate) {
+                case (true, false): String(localized: "Blocking on for \(site)")
+                case (false, false): String(localized: "Blocking off for \(site)")
+                case (true, true): String(localized: "Blocking on for \(site) in private tabs")
+                case (false, true): String(localized: "Blocking off for \(site) in private tabs")
+                }
+            toast.show(message)
             tab.reload()
             syncContent()
         case .siteSettings:
@@ -1792,22 +1802,25 @@ final class BrowserViewController: UIViewController {
         }
     }
 
-    /// Dark in the menu: remembered for the page's site (This Site > Dark Pages), or, in a private
-    /// tab or on a page with no site, Dark Pages in Settings as before, since a private tab
-    /// writes nothing per site. Going back to what the site would get anyway forgets the choice.
+    /// Dark in the menu: remembered for the page's site (This Site > Dark Pages; in a private tab
+    /// for private tabs only, in memory), or, on a page with no site, Dark Pages in Settings as
+    /// before. Going back to what the site would get anyway forgets the choice.
     private func toggleDarkPages(in tab: BrowserTab) {
-        guard !tab.isPrivate, let site = BlockingOffSites.site(of: tab.url) else {
+        guard let site = BlockingOffSites.site(of: tab.url) else {
             settings.darkPages.toggle()
             toast.show(settings.darkPages ? String(localized: "Dark Pages On") : String(localized: "Dark Pages Off"))
             return
         }
-        let on = !settings.isDarkPages(for: tab.url)
-        let fallback = settings.sitePreferences.resolved(for: tab.url, skipping: site).isDark(
+        let isPrivate = tab.isPrivate
+        let on = !settings.isDarkPages(for: tab.url, isPrivate: isPrivate)
+        let fallback = settings.sitePreferences(for: tab.url, skipping: site, isPrivate: isPrivate).isDark(
             settings: settings.darkPages)
-        var preferences = settings.sitePreferences.preferences(forSite: site)
+        var preferences = settings.sitePreferences(forSite: site, isPrivate: isPrivate)
         preferences.dark = on == fallback ? nil : on
-        settings.setSitePreferences(preferences)
-        for other in tabManager.tabs { other.applyDarkPages(settings.isDarkPages(for: other.url)) }
+        settings.setSitePreferences(preferences, isPrivate: isPrivate)
+        for other in tabManager.tabs {
+            other.applyDarkPages(settings.isDarkPages(for: other.url, isPrivate: other.isPrivate))
+        }
         toast.show(
             on ? String(localized: "Dark Pages On for \(site)") : String(localized: "Dark Pages Off for \(site)"))
     }
@@ -2170,10 +2183,16 @@ final class BrowserViewController: UIViewController {
                 self.toast.show(String(localized: "Point at an element first"))
                 return
             }
-            let message = String(
-                localized:
-                    "\(selection.label)\n\(selection.selector)\n\nIt will stay hidden on \(site) and its subdomains, also after a reload. Settings > Userscripts lists it."
-            )
+            let message =
+                tab.isPrivate
+                ? String(
+                    localized:
+                        "\(selection.label)\n\(selection.selector)\n\nIt will stay hidden on \(site) and its subdomains in private tabs, until they are closed."
+                )
+                : String(
+                    localized:
+                        "\(selection.label)\n\(selection.selector)\n\nIt will stay hidden on \(site) and its subdomains, also after a reload. Settings > Userscripts lists it."
+                )
             let alert = UIAlertController(
                 title: String(localized: "Hide This Element?"), message: message, preferredStyle: .alert)
             alert.addAction(
@@ -2186,7 +2205,9 @@ final class BrowserViewController: UIViewController {
     }
 
     private func hidePickedElement(_ selection: ElementPicker.Selection, site: String, in tab: BrowserTab) {
-        switch PageAddOns.siteRules.add(SiteStyleRule(site: site, kind: .hide, text: selection.selector)) {
+        switch PageAddOns.hide(
+            SiteStyleRule(site: site, kind: .hide, text: selection.selector), isPrivate: tab.isPrivate)
+        {
         case .added, .exists:
             stopElementPicker(in: tab)
             tab.runIsolated(ElementPicker.hideNow(selection.selector))
@@ -2339,7 +2360,8 @@ extension BrowserViewController: BrowserTabDelegate {
     /// This Site > Pointer Mode: a page of a site with a mode of its own opens in it. Drag mode
     /// is left alone: something is held.
     func tabDidOpenSite(_ tab: BrowserTab) {
-        guard tab === currentTab, mode != .drag, let pointer = settings.sitePreferences(for: tab.url).pointer
+        guard tab === currentTab, mode != .drag,
+            let pointer = settings.sitePreferences(for: tab.url, isPrivate: tab.isPrivate).pointer
         else { return }
         setMode(pointer == .scroll ? .scroll : .cursor)
     }

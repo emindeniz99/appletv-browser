@@ -54,7 +54,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     let id: UUID
     /// A private tab keeps cookies and storage in memory only (see WebsiteData), writes no
-    /// history, zoom or site icon, and is left out of the saved session.
+    /// history or site icon, keeps its per-site choices (zoom included) in memory only
+    /// (`PrivateSession`), and is left out of the saved session.
     let isPrivate: Bool
     /// The tab's place in the order tabs were opened, higher for newer; kept across relaunches.
     /// When the saved session runs out of room, the lowest go first (`DefaultsBudget.trimmedSession`).
@@ -160,7 +161,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             self, selector: #selector(websiteDataDidClear), name: .websiteDataDidClear, object: nil)
         // A new tab's page (a link opened in a new tab, a deep link) loads without its tracking
         // parameters, as `load(_:)` does.
-        let url = url.map(TrackingParameterRemoval.cleaned)
+        let url = url.map { TrackingParameterRemoval.cleaned($0, isPrivate: isPrivate) }
         self.url = url
         self.title = title
         self.pendingURL = url
@@ -345,7 +346,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// mobile one on sites whose desktop page cannot play video here
     /// (`SitePreferences.userAgent(settings:for:)`).
     private func userAgent(for url: URL?) -> String? {
-        settings.userAgent(for: url).userAgent
+        settings.userAgent(for: url, isPrivate: isPrivate).userAgent
     }
 
     /// Sends the agent Settings and This Site now want for this page and reloads the page when
@@ -366,7 +367,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     @discardableResult
     func applySiteSettings() -> Bool {
         if refreshUserAgent() { return true }
-        if url != nil { applyDarkPages(settings.isDarkPages(for: url)) }
+        if url != nil { applyDarkPages(settings.isDarkPages(for: url, isPrivate: isPrivate)) }
         applyReading()
         return false
     }
@@ -375,7 +376,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// reload. The script undoes what the new choices no longer ask for (`ReadingScript`).
     func applyReading() {
         guard let webView, let url, !isReaderActive else { return }
-        var wanted = settings.reading(for: url)
+        var wanted = settings.reading(for: url, isPrivate: isPrivate)
         webView.minimumFontSize = wanted.engineMinimumFontSize
         if webView.drawsMinimumFontSize { wanted.minimumFontSize = 0 }
         guard wanted != pageReading else { return }
@@ -392,7 +393,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     /// Loads `url` without its tracking parameters (`TrackingParameterRemoval`).
     func load(_ url: URL) {
-        let url = TrackingParameterRemoval.cleaned(url)
+        let url = TrackingParameterRemoval.cleaned(url, isPrivate: isPrivate)
         // The user went somewhere else before the saved list was put back.
         historyRestore?.cancel()
         historyRestore = nil
@@ -625,7 +626,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     func applyZoom(_ value: Double) {
         zoom = min(3.0, max(0.5, value))
         run(PageScripts.setZoom(zoom))
-        if !isPrivate { settings.setZoom(zoom, for: url) }
+        settings.setZoom(zoom, for: url, isPrivate: isPrivate)
     }
 
     /// The page's layout at zoom 1 (`PageScripts.layoutBoxes`), measured in the client world.
@@ -831,7 +832,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         // A link the user clicked opens without its tracking parameters. Only clicks: a redirect
         // or a script that put them back would otherwise go round in a loop.
         if destination == .mainFrame, kind == .linkActivated, request.httpMethod ?? "GET" == "GET" {
-            let cleaned = TrackingParameterRemoval.cleaned(target)
+            let cleaned = TrackingParameterRemoval.cleaned(target, isPrivate: isPrivate)
             if cleaned != target {
                 DispatchQueue.main.async { [weak self] in self?.load(cleaned) }
                 return false
@@ -880,11 +881,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     func webViewDidFinishLoad(_ webView: BrowserWebView) {
         syncFromEngine()
-        zoom = settings.zoom(for: url)
+        zoom = settings.zoom(for: url, isPrivate: isPrivate)
         if abs(zoom - 1.0) > 0.01 { run(PageScripts.setZoom(zoom)) }
-        if settings.isDarkPages(for: url) { applyDarkPages(true) }
+        if settings.isDarkPages(for: url, isPrivate: isPrivate) { applyDarkPages(true) }
         applyReading()
-        if settings.fitNarrowPages, !isReaderActive, !settings.hasSiteZoom(for: url) { fitNarrowPage(in: webView) }
+        if settings.fitNarrowPages, !isReaderActive, !settings.hasSiteZoom(for: url, isPrivate: isPrivate) {
+            fitNarrowPage(in: webView)
+        }
         restoreScroll(in: webView)
         if !isPrivate, !webView.isPrivate, !isReaderActive, let url {
             library.recordVisit(title: title, url: url)
@@ -1088,7 +1091,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// and a page that opens itself again cannot multiply.
     func webView(_ webView: BrowserWebView, requestsNewTabWith url: URL) {
         let now = Date()
-        let sitePopups = settings.sitePreferences(for: self.url ?? webView.url).popups
+        let sitePopups = settings.sitePreferences(for: self.url ?? webView.url, isPrivate: isPrivate).popups
         guard PopupPolicy.allows(at: now, lastClick: popupActivation, site: sitePopups) else {
             if !PopupPolicy.allows(at: now, lastClick: usedPopupActivation) { delegate?.tabDidBlockPopup(self) }
             return
@@ -1142,7 +1145,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             // This Site > Autoplay > Block: media the page started by itself is paused at once.
             if AutoplayGuard.shouldPause(
                 event: report.event, isPlaying: report.isPlaying,
-                allowsAutoplay: settings.sitePreferences(for: webView.url ?? url).allowsAutoplay,
+                allowsAutoplay: settings.sitePreferences(for: webView.url ?? url, isPrivate: isPrivate).allowsAutoplay,
                 lastGesture: lastMediaGesture, now: Date())
             {
                 Task { _ = await webView.evaluateIsolated(PageMediaCommand.pause.script(id: report.id), in: frame) }
@@ -1159,7 +1162,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
 
     /// This Site > JavaScript: the page's own scripts run unless its site turned them off.
     func webView(_ webView: BrowserWebView, allowsJavaScriptOn page: URL?) -> Bool {
-        settings.sitePreferences(for: page).allowsJavaScript
+        settings.sitePreferences(for: page, isPrivate: isPrivate).allowsJavaScript
     }
 
     var sendsGlobalPrivacyControl: Bool { settings.globalPrivacyControl }
@@ -1173,7 +1176,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     }
 
     func webView(_ webView: BrowserWebView, sitePreferencesFor page: URL?) -> SitePreferences {
-        settings.sitePreferences(for: page)
+        settings.sitePreferences(for: page, isPrivate: isPrivate)
     }
 
     /// A new document: what the old one loaded no longer belongs to the tab.
@@ -1189,7 +1192,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         typedInput = nil
         // The new document got the reading script at its start (`PageAddOns`), where the WebKit
         // can give each page its own scripts; otherwise `applyReading` runs it once it has loaded.
-        var injected = settings.reading(for: webView.url)
+        var injected = settings.reading(for: webView.url, isPrivate: isPrivate)
         if webView.drawsMinimumFontSize { injected.minimumFontSize = 0 }
         pageReading =
             WebKitRuntime.canReplaceUserScripts && WebKitRuntime.clientWorldScripts != nil ? injected : .standard

@@ -5,9 +5,9 @@
 //  "This Site" in the menu, and each site in Settings > Website Settings: everything that can
 //  differ for one site, in three sections (Page, Content, Data). A choice covers the site and its
 //  subdomains; Default follows Settings. Choices are written at once; the page reloads when the
-//  panel closes if one of them needs it. Over a private tab the choices are shown but cannot be
-//  changed, since a private tab writes nothing; Clear Site Data there clears only the private
-//  tabs' store.
+//  panel closes if one of them needs it. Over a private tab every choice works too, for private
+//  tabs only and in memory until they are closed (`PrivateSession`); Clear Site Data there clears
+//  only the private tabs' store, and Reset This Site only the private tabs' changes.
 //
 
 import BrowserCore
@@ -115,7 +115,13 @@ struct SiteSettingsForm: View {
             Button("Reset", role: .destructive, action: reset)
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Every setting for this site goes back to Default, and its hidden elements show again.")
+            if isPrivate {
+                Text(
+                    "Your changes for this site in private tabs are forgotten, and it follows its normal settings again."
+                )
+            } else {
+                Text("Every setting for this site goes back to Default, and its hidden elements show again.")
+            }
         }
     }
 
@@ -178,9 +184,12 @@ struct SiteSettingsForm: View {
         } header: {
             Text("Page")
         } footer: {
-            Text(
-                "Default follows Settings. Fit to Width zooms the page until its content fills the screen and keeps that zoom. Text Size makes the text larger without zooming the page. Pointer Mode is the mode this site's pages open in."
-            )
+            VStack(alignment: .leading, spacing: 8) {
+                if isPrivate { Text("In private tabs, changes here last until the private tabs are closed.") }
+                Text(
+                    "Default follows Settings. Fit to Width zooms the page until its content fills the screen and keeps that zoom. Text Size makes the text larger without zooming the page. Pointer Mode is the mode this site's pages open in."
+                )
+            }
         }
     }
 
@@ -203,7 +212,7 @@ struct SiteSettingsForm: View {
             set: { value in
                 model.zoom = value
                 let zoom = value ?? settings.defaultZoom
-                if let page { page.applyZoom(zoom) } else { settings.setZoom(zoom, for: url) }
+                if let page { page.applyZoom(zoom) } else { settings.setZoom(zoom, for: url, isPrivate: isPrivate) }
             })
     }
 
@@ -366,7 +375,9 @@ struct SiteSettingsForm: View {
             if let status {
                 Text(status).foregroundStyle(.green)
             } else if isPrivate {
-                Text("Clear Site Data clears what this site keeps in your private tabs.")
+                Text(
+                    "Clear Site Data clears what this site keeps in your private tabs. Reset This Site forgets the changes made here in private tabs."
+                )
             } else {
                 Text(
                     "Clear Site Data signs you out of this site and removes what it stored. Reset This Site puts every setting above back to Default."

@@ -8,7 +8,8 @@
 //  miss, so an unchanged list costs nothing; a changed one compiles under its new name, live
 //  web views take it, and only then does the old name leave the store. Every web view attaches
 //  every compiled group while "Block Ads & Trackers" is on, normal and private alike, except on a
-//  site the user turned blocking off for. Blocked loads never leave the TV.
+//  site the user turned blocking off for (in a private tab, for private tabs only and until the
+//  last one closes). Blocked loads never leave the TV.
 //
 //  The tvOS SDK does not list WKContentRuleListStore, so it is looked up at run time. Without
 //  it there is no blocking and no fallback: Settings says so instead of pretending.
@@ -76,7 +77,8 @@ enum ContentBlocker {
 
     private static let offSitesKey = "blocking.offSites"
 
-    /// Sites the user turned blocking off for ("Blocking on This Site"), in UserDefaults.
+    /// Sites the user turned blocking off for ("Blocking on This Site") in normal tabs, in
+    /// UserDefaults. A private tab's choices live in `PrivateSession` instead.
     private(set) static var offSites: BlockingOffSites = {
         guard let data = UserDefaults.standard.data(forKey: offSitesKey),
             let sites = try? JSONDecoder().decode(BlockingOffSites.self, from: data)
@@ -84,13 +86,19 @@ enum ContentBlocker {
         return sites
     }()
 
-    static func isBlockingOff(for url: URL?) -> Bool { offSites.isOff(for: url) }
+    static func isBlockingOff(for url: URL?, isPrivate: Bool) -> Bool {
+        PrivateSession.choices.isOff(.blocking, for: url, saved: offSites, isPrivate: isPrivate)
+    }
 
-    /// Turns blocking off or on for the site of `url`. Normal tabs only: a private tab never
-    /// writes the sites it visits.
-    static func setBlocking(_ on: Bool, for url: URL?) {
-        offSites.set(!on, for: url)
-        UserDefaults.standard.set(try? JSONEncoder().encode(offSites), forKey: offSitesKey)
+    /// Turns blocking off or on for the site of `url`. A normal tab's choice is written to
+    /// UserDefaults; a private tab's stays in memory, for private tabs only (`PrivateSession`).
+    static func setBlocking(_ on: Bool, for url: URL?, isPrivate: Bool) {
+        if isPrivate {
+            PrivateSession.choices.set(.blocking, off: !on, for: url)
+        } else {
+            offSites.set(!on, for: url)
+            UserDefaults.standard.set(try? JSONEncoder().encode(offSites), forKey: offSitesKey)
+        }
         NotificationCenter.default.post(name: .contentBlockerDidChange, object: nil)
     }
 

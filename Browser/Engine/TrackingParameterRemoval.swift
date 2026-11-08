@@ -32,9 +32,15 @@ enum TrackingParameterRemoval {
     }
 
     /// `url` without its tracking parameters, or as it is on a site that keeps them.
-    static func cleaned(_ url: URL) -> URL {
-        guard let rules, !keptSites.isOff(for: url) else { return url }
+    static func cleaned(_ url: URL, isPrivate: Bool) -> URL {
+        guard let rules, !isKept(for: url, isPrivate: isPrivate) else { return url }
         return rules.cleaned(url)
+    }
+
+    /// Whether the site of `url` keeps its parameters; in a private tab, a choice made there
+    /// comes first (`PrivateSession`).
+    static func isKept(for url: URL?, isPrivate: Bool) -> Bool {
+        PrivateSession.choices.isOff(.trackingParameters, for: url, saved: keptSites, isPrivate: isPrivate)
     }
 
     // MARK: Per-site switch
@@ -49,7 +55,12 @@ enum TrackingParameterRemoval {
         return sites
     }()
 
-    static func setRemoving(_ on: Bool, for url: URL?) {
+    /// A normal tab's choice is written to UserDefaults; a private tab's stays in memory.
+    static func setRemoving(_ on: Bool, for url: URL?, isPrivate: Bool) {
+        if isPrivate {
+            PrivateSession.choices.set(.trackingParameters, off: !on, for: url)
+            return
+        }
         keptSites.set(!on, for: url)
         UserDefaults.standard.set(try? JSONEncoder().encode(keptSites), forKey: keptSitesKey)
     }

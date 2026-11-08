@@ -241,21 +241,27 @@ final class BrowserSettings {
         defaults.removeObject(forKey: Keys.legacySiteZooms)
     }
 
-    func zoom(for url: URL?) -> Double {
-        guard let url, url.host != nil else { return defaultZoom }
-        return siteZooms.zoom(for: URLResolver.displayHost(url)) ?? defaultZoom
+    /// The zoom a page of `url` loads at: the site's, else Default Page Zoom. In a private tab a
+    /// zoom chosen there comes first (`PrivateSession`).
+    func zoom(for url: URL?, isPrivate: Bool) -> Double {
+        siteZoom(for: url, isPrivate: isPrivate) ?? defaultZoom
     }
 
     /// Whether the user chose a zoom for this site (Zoom In or Out, or Fit to Width in This Site).
-    func hasSiteZoom(for url: URL?) -> Bool {
-        guard let url, url.host != nil else { return false }
-        return siteZooms.zoom(for: URLResolver.displayHost(url)) != nil
+    func hasSiteZoom(for url: URL?, isPrivate: Bool) -> Bool {
+        siteZoom(for: url, isPrivate: isPrivate) != nil
     }
 
-    /// Remembers a site's zoom; going back to the default forgets it. Private tabs never call it.
-    func setZoom(_ zoom: Double, for url: URL?) {
+    /// Remembers a site's zoom; going back to the default forgets it. From a private tab it is
+    /// kept in memory for private tabs only.
+    func setZoom(_ zoom: Double, for url: URL?, isPrivate: Bool) {
         guard let url, url.host != nil else { return }
-        siteZooms.set(zoom, for: URLResolver.displayHost(url), defaultZoom: defaultZoom)
+        let host = URLResolver.displayHost(url)
+        if isPrivate {
+            PrivateSession.choices.setZoom(abs(zoom - defaultZoom) < 0.01 ? nil : zoom, forHost: host)
+        } else {
+            siteZooms.set(zoom, for: host, defaultZoom: defaultZoom)
+        }
     }
 
     /// Clear History: the per-site zoom list names sites the user visited.
@@ -264,19 +270,34 @@ final class BrowserSettings {
     }
 
     /// The zoom kept for exactly this page's host, or nil (This Site > Page Zoom's Default).
-    func siteZoom(for url: URL?) -> Double? {
+    func siteZoom(for url: URL?, isPrivate: Bool) -> Double? {
         guard let url, url.host != nil else { return nil }
-        return siteZooms.zoom(for: URLResolver.displayHost(url))
+        let host = URLResolver.displayHost(url)
+        return PrivateSession.choices.zoom(forHost: host, saved: siteZooms.zoom(for: host), isPrivate: isPrivate)
     }
 
     /// What This Site chose for the page at `url`, its parent sites' choices included.
-    func sitePreferences(for url: URL?) -> SitePreferences {
-        sitePreferences.resolved(for: url)
+    func sitePreferences(for url: URL?, isPrivate: Bool) -> SitePreferences {
+        PrivateSession.choices.resolved(for: url, saved: sitePreferences, isPrivate: isPrivate)
     }
 
-    /// Stores one site's choices; private tabs never call it.
-    func setSitePreferences(_ preferences: SitePreferences) {
-        sitePreferences.set(preferences)
+    /// What Default means for `site`'s own record: Settings, or a parent site's own choice.
+    func sitePreferences(for url: URL?, skipping site: String, isPrivate: Bool) -> SitePreferences {
+        PrivateSession.choices.resolved(for: url, skipping: site, saved: sitePreferences, isPrivate: isPrivate)
+    }
+
+    /// The record for exactly `site`, as This Site shows it.
+    func sitePreferences(forSite site: String, isPrivate: Bool) -> SitePreferences {
+        PrivateSession.choices.preferences(forSite: site, saved: sitePreferences, isPrivate: isPrivate)
+    }
+
+    /// Stores one site's choices; from a private tab in memory, for private tabs only.
+    func setSitePreferences(_ preferences: SitePreferences, isPrivate: Bool) {
+        if isPrivate {
+            PrivateSession.choices.set(preferences)
+        } else {
+            sitePreferences.set(preferences)
+        }
     }
 
     /// Reset This Site: forgets the choices that apply to `site`.
@@ -291,13 +312,13 @@ final class BrowserSettings {
 
     /// The agent to send to `url`: This Site's choice, else Settings' with the built-in
     /// exceptions.
-    func userAgent(for url: URL?) -> UserAgentMode {
-        sitePreferences(for: url).userAgent(settings: userAgentMode, for: url)
+    func userAgent(for url: URL?, isPrivate: Bool) -> UserAgentMode {
+        sitePreferences(for: url, isPrivate: isPrivate).userAgent(settings: userAgentMode, for: url)
     }
 
     /// Whether the page at `url` is darkened: This Site's choice, else Dark Pages in Settings.
-    func isDarkPages(for url: URL?) -> Bool {
-        sitePreferences(for: url).isDark(settings: darkPages)
+    func isDarkPages(for url: URL?, isPrivate: Bool) -> Bool {
+        sitePreferences(for: url, isPrivate: isPrivate).isDark(settings: darkPages)
     }
 
     /// Settings' reading choices.
@@ -307,8 +328,8 @@ final class BrowserSettings {
     }
 
     /// The reading choices for the page at `url`: This Site's, else Settings'.
-    func reading(for url: URL?) -> ReadingOptions {
-        sitePreferences(for: url).reading(settings: reading)
+    func reading(for url: URL?, isPrivate: Bool) -> ReadingOptions {
+        sitePreferences(for: url, isPrivate: isPrivate).reading(settings: reading)
     }
 
     var homePageURL: URL? {

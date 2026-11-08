@@ -502,9 +502,9 @@ needs it, and every open tab takes a new agent or Dark Pages then.
   Settings and the built-in exceptions (`SitePreferences.userAgent`), so
   YouTube can be asked for its desktop page. Dark Pages: Default, On or
   Off. The menu's Dark button now sets this for the page's site and goes
-  back to Default when it lands on what the site would get anyway; in a
-  private tab, or on a page with no site, it still switches Settings' Dark
-  Pages. Pointer Mode: Default (unchanged), Cursor or Scroll, the mode the
+  back to Default when it lands on what the site would get anyway (in a
+  private tab, for private tabs only); on a page with no site it still
+  switches Settings' Dark Pages. Pointer Mode: Default (unchanged), Cursor or Scroll, the mode the
   pointer switches to when the tab commits a page of another site
   (`tabDidOpenSite`); Drag mode is left alone. Minimum Font Size, Text
   Size, Bolder Text and Hide Sticky Bars: Default or a choice of the
@@ -581,9 +581,25 @@ needs it, and every open tab takes a new agent or Dark Pages then.
   Site asks first, then removes every choice that applies to the site,
   parent sites' included, from every list (`WebsiteSettings.reset`).
 
-Over a private tab the choices show but are dimmed, and Reset too, since a
-private tab writes nothing per site; Answer Cookie Banners and Remove
-Tracking Parameters stay as they were.
+Over a private tab every choice works, Safari-style (owner, 2026-11-08).
+Private tabs start from the site's saved choices; a change made there
+goes to `PrivateSession` (`PrivateSiteChoices` in BrowserCore), in memory:
+it wins over the saved choice in private tabs only, normal tabs never see
+it, and nothing about it is written to `UserDefaults`, the store or the
+log. A normal tab's change is still saved, and private tabs see it unless
+they changed the same thing. This Site's record is copied whole for the
+site the first time a private tab changes it, so a field set back to
+Default there overrides a saved choice too; zoom, the three switches and
+hidden elements (Hide an Element, Show Hidden Elements Again) work the
+same way. Reset This Site in a private tab forgets only the private
+changes for the site, and Clear Site Data clears only the private store.
+Everything goes when the last private tab closes (`TabManager`, with the
+private data store) or the app quits. Website Settings lists saved sites
+only. The Page footer says changes last until the private tabs are
+closed. No row stays dimmed: each applies per navigation or per page
+(the agent, `WKWebpagePreferences` for JavaScript, Strict Security and
+Referrer, page scripts, the content rule lists, the zoom script), and
+none goes through a persisted WebKit object or a process-wide switch.
 
 What the panel reads, dims and writes lives in `SiteSettingsModel`
 (`Browser/Store`), which the phone remote's Page tab uses too
@@ -991,8 +1007,11 @@ while off) is the switch: it turns blocking off
 for the page's site: its host without `www.`, and its subdomains
 (`BlockingOffSites`). The sites live in `UserDefaults` (`blocking.offSites`,
 8 KB share). The tab reloads, its count starts again, and the status capsule
-shows a crossed-out shield. Private tabs follow the list but offer no
-switch, since they write nothing. Clear History empties it.
+shows a crossed-out shield. Clear History empties it.
+
+In a private tab the switch makes a choice for private tabs only, kept in
+memory like every This Site choice there (see [This Site](#this-site)); the
+toast says "in private tabs".
 
 A tab detaches its compiled lists when WebKit asks about a main-frame
 navigation to such a site and the browser allows it, before the first

@@ -11,6 +11,22 @@
         }
       }
     },
+    "%@\n%@\n\nIt will stay hidden on %@ and its subdomains in private tabs, until they are closed." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@\n%2$@\n\nIt will stay hidden on %3$@ and its subdomains in private tabs, until they are closed."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@\n%2$@\n\n%3$@ ve alt alan adlarında, gizli sekmeler kapanana kadar gizli sekmelerde gizli kalır."
+          }
+        }
+      }
+    },
     "%@\n%@\n\nIt will stay hidden on %@ and its subdomains, also after a reload. Settings > Userscripts lists it." : {
       "localizations" : {
         "en" : {
@@ -981,6 +997,16 @@
         }
       }
     },
+    "Blocking off for %@ in private tabs" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizli sekmelerde %@ için engelleme kapalı"
+          }
+        }
+      }
+    },
     "Blocking off on this site" : {
       "localizations" : {
         "tr" : {
@@ -997,6 +1023,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ için engelleme açık"
+          }
+        }
+      }
+    },
+    "Blocking on for %@ in private tabs" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizli sekmelerde %@ için engelleme açık"
           }
         }
       }
@@ -1202,11 +1238,22 @@
       }
     },
     "Clear Site Data clears what this site keeps in your private tabs." : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Site Verilerini Temizle, bu sitenin özel sekmelerinizde tuttuklarını temizler."
+          }
+        }
+      }
+    },
+    "Clear Site Data clears what this site keeps in your private tabs. Reset This Site forgets the changes made here in private tabs." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Site Verilerini Temizle, bu sitenin gizli sekmelerinizde tuttuklarını temizler. Bu Siteyi Sıfırla, burada gizli sekmelerde yapılan değişiklikleri unutur."
           }
         }
       }
@@ -2458,6 +2505,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gizli sekmelerde sakladıklarını okuyabilir, ama orada sakladığı hiçbir şey korunmaz."
+          }
+        }
+      }
+    },
+    "In private tabs, changes here last until the private tabs are closed." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizli sekmelerde buradaki değişiklikler gizli sekmeler kapanana kadar geçerlidir."
           }
         }
       }
@@ -5287,6 +5344,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dün"
+          }
+        }
+      }
+    },
+    "Your changes for this site in private tabs are forgotten, and it follows its normal settings again." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu site için gizli sekmelerde yaptığınız değişiklikler unutulur ve site yeniden normal ayarlarını kullanır."
           }
         }
       }
