@@ -2087,7 +2087,7 @@ final class BrowserViewController: UIViewController {
             if let target = tabManager.tabs.first(where: { $0.id == id }) { tabManager.select(target) }
         case .phoneRemote:
             PhoneRemote.shared.present(from: self)
-        case .siteRequestAs, .sitePopups, .siteAutoplay, .siteJavaScript:
+        case .siteRequestAs, .sitePopups, .siteAutoplay, .siteJavaScript, .siteFullScreen:
             stepSiteSwitch(action, in: tab)
         case .tabHistory:
             // The menu's Tab History, a held Select on its Back or Forward, and the entry point for
@@ -2122,6 +2122,11 @@ final class BrowserViewController: UIViewController {
         case .siteJavaScript:
             guard model.canTurnOffJavaScript else { return }
             reloads = model.set(\.javaScript, to: SiteSwitches.toggled(javaScript: model.preferences.javaScript))
+        case .siteFullScreen:
+            let fallback = model.inherited.fullScreen(settings: settings.fullScreenPlayer)
+            model.set(
+                \.fullScreen, to: SiteSwitches.toggled(fullScreen: model.preferences.fullScreen, fallback: fallback))
+            reloads = false
         default:
             return
         }
@@ -2138,7 +2143,8 @@ final class BrowserViewController: UIViewController {
             requestAs: resolved.userAgent(settings: settings.userAgentMode, for: tab.url),
             requestAsIsOwn: model.preferences.requestAs != nil, popups: resolved.popups,
             allowsAutoplay: resolved.allowsAutoplay, allowsJavaScript: resolved.allowsJavaScript,
-            canTurnOffJavaScript: model.canTurnOffJavaScript)
+            canTurnOffJavaScript: model.canTurnOffJavaScript,
+            fullScreen: resolved.fullScreen(settings: settings.fullScreenPlayer))
     }
 
     /// Dark in the menu: remembered for the page's site (This Site > Dark Pages; in a private tab

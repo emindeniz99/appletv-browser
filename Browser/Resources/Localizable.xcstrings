@@ -2538,6 +2538,16 @@
         }
       }
     },
+    "Full-Screen Player" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tam Ekran Oynatıcı"
+          }
+        }
+      }
+    },
     "Global Privacy Control" : {
       "localizations" : {
         "tr" : {
@@ -3395,6 +3405,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ad Alanı"
+          }
+        }
+      }
+    },
+    "Native Player" : {
+      "comment" : "Full-screen player setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yerleşik Oynatıcı"
           }
         }
       }
@@ -5178,6 +5199,17 @@
         }
       }
     },
+    "Site's Player" : {
+      "comment" : "Full-screen player setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitenin Oynatıcısı"
+          }
+        }
+      }
+    },
     "Site, e.g. example.com" : {
       "localizations" : {
         "tr" : {
@@ -6226,6 +6258,16 @@
         }
       }
     },
+    "What a site's full-screen button opens. Site's Player keeps the site's own controls; a video's own full-screen request still opens the Native Player, the only video full screen on Apple TV." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir sitenin tam ekran düğmesinin ne açacağı. Sitenin Oynatıcısı sitenin kendi kontrollerini korur; bir videonun kendi tam ekran isteği yine Yerleşik Oynatıcı'yı açar, Apple TV'deki tek video tam ekranı odur."
+          }
+        }
+      }
+    },
     "What do you want to search for?" : {
       "localizations" : {
         "tr" : {
@@ -6263,6 +6305,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu sayfanın kullanıcı betiklerinin menülerinde sunduğu komutlar. Bir komut bir sekme açabilir."
+          }
+        }
+      }
+    },
+    "What this site's full-screen button opens. Site's Player keeps the site's own controls; a video's own full-screen request still opens the Native Player, the only video full screen on Apple TV." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sitenin tam ekran düğmesinin ne açacağı. Sitenin Oynatıcısı sitenin kendi kontrollerini korur; bir videonun kendi tam ekran isteği yine Yerleşik Oynatıcı'yı açar, Apple TV'deki tek video tam ekranı odur."
           }
         }
       }

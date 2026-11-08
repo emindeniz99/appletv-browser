@@ -25,9 +25,9 @@ public enum BrowserAction: Equatable, Hashable, Sendable {
     case toggleSiteBlocking
     /// "This Site": the per-site switches (`SiteSettingsView`).
     case siteSettings
-    /// THIS SITE in the menu: the next Request As, Pop-ups choice; Autoplay and JavaScript on or
-    /// off (`SiteSwitches`).
-    case siteRequestAs, sitePopups, siteAutoplay, siteJavaScript
+    /// THIS SITE in the menu: the next Request As, Pop-ups choice; Autoplay, JavaScript and Site's
+    /// Player (`FullScreenPlayer`) on or off (`SiteSwitches`).
+    case siteRequestAs, sitePopups, siteAutoplay, siteJavaScript, siteFullScreen
     /// The current tab's history as a tree (`NavigationTree`).
     case tabHistory
     case selectTab(UUID)
@@ -66,7 +66,7 @@ extension BrowserAction {
     public var menuBehavior: MenuBehavior {
         switch self {
         case .zoomIn, .zoomOut, .zoomReset, .toggleDarkPages, .toggleSiteBlocking, .reader, .toggleMobile,
-            .toggleMode, .siteRequestAs, .sitePopups, .siteAutoplay, .siteJavaScript:
+            .toggleMode, .siteRequestAs, .sitePopups, .siteAutoplay, .siteJavaScript, .siteFullScreen:
             .adjusts
         case .back, .forward, .reload, .stop, .home, .search, .newTab, .closeTab, .reopenTab, .tabs, .find,
             .scrollToTop, .scrollToBottom, .showQRCode, .clearOverlays, .toggleBookmark, .bookmarks, .history,

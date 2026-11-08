@@ -601,7 +601,10 @@ switches in a private tab not reaching a normal one; Tab History's branch
 on `/branch?step=a` and Select held on the menu's Back; a held Play/Pause
 over playing `/audio?autoplay=1` opening the menu; and the context slot showing
 Play Video on `/video` (which then opens the player), Send Enter with a
-field active (`/forms?focus=B`), and nothing on `/find`. For the phone
+field active (`/forms?focus=B`), and nothing on `/find`; a page's own
+full-screen request (`/fullscreen?anyclick=1`) opening the native player,
+and with Site's Player leaving the page full screen, with the menu opening
+focused over it and after Menu left it. For the phone
 remote: This Network, and `testRemoveOnePairedPhone`, which pairs two
 real phones over the WebSocket (`BrowserUITests/PhoneClient.swift`, with
 BrowserRemote's own sealing), each with the code it reads off the Phone

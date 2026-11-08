@@ -384,6 +384,21 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, on: Self.surface, "the page after the native player closed")
     }
 
+    /// A site's own full-screen request with Native Player, the default: the native player opens
+    /// over the page and takes focus; Menu brings the page back.
+    @MainActor
+    func testPageFullScreenOpensTheNativePlayer() {
+        let app = launch(page: "/fullscreen?anyclick=1")
+        // The page asks for player 1's full screen on a click anywhere but its buttons.
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, notOn: Self.surface, "the native player for the page's request", timeout: 10)
+        Thread.sleep(forTimeInterval: 1)
+        pressMenu(app, until: [Self.surface])
+        openMenu(app)
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after the menu")
+    }
+
     /// Holding Select on a page with nothing to drag walks pointer, Clicks Only, Scroll mode and
     /// back to the pointer; Play/Pause still opens the menu at once. The hold fires at 0.55 s and
     /// its toast fades 1.6 s later, while an accessibility query takes about a second; a longer
@@ -526,7 +541,7 @@ nonisolated final class FocusTransitions: XCTestCase {
                 "THIS SITE",
                 [
                     "menu.toggleSiteBlocking", "menu.toggleDarkPages", "menu.siteRequestAs", "menu.sitePopups",
-                    "menu.siteAutoplay", "menu.siteJavaScript", "menu.siteMore",
+                    "menu.siteAutoplay", "menu.siteJavaScript", "menu.siteFullScreen", "menu.siteMore",
                 ]
             ),
         ]

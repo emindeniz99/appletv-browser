@@ -336,6 +336,17 @@ def fullscreen(handler, query):
         )
 
     players = player(1, "document.getElementById('p1')") + player(2, "document.getElementById('stage')")
+    # ?anyclick=1: a click anywhere outside the buttons asks for player 1's full screen, so a UI
+    # test can ask from where the pointer starts (the middle of the screen); the title says what
+    # is full screen, which the menu's header shows.
+    anyclick = (
+        "document.addEventListener('click', function(e) { if (!document.fullscreenElement && "
+        "!(e.target.closest && e.target.closest('button'))) { full(1, document.getElementById('p1')); } });"
+        "document.addEventListener('fullscreenchange', function() { var e = document.fullscreenElement;"
+        "document.title = 'Full screen: ' + (e ? e.id : 'none'); });"
+        if query.get("anyclick", [""])[0] == "1"
+        else ""
+    )
     return page(
         "Full-screen requests",
         f"<div id=stage>{players}</div>"
@@ -353,7 +364,7 @@ def fullscreen(handler, query):
         "beacon('dblclick&player=2'); full(2, document.getElementById('stage')); });"
         "document.addEventListener('fullscreenchange', function() { var e = document.fullscreenElement;"
         "beacon('change&element=' + (e ? e.id : 'none')); });"
-        "</script>"
+        f"{anyclick}</script>"
         "<p>Expect: each Full button, and a double click on either player, opens the native player with "
         "that player's video (the log shows <code>/test.mp4?player=N</code> from the player). With element "
         "full screen the page goes full screen under the player (<code>fs=change&amp;element=p1</code>) and "
@@ -364,23 +375,38 @@ def fullscreen(handler, query):
 @route("/page-fullscreen")
 def page_fullscreen(handler, query):
     # A box with no video that asks for full screen, with buttons to click while it is full
-    # screen. Every step goes to the server log (/beacon?pfs=...).
+    # screen. Every step goes to the server log (/beacon?pfs=...). With ?long=1 the box holds
+    # more text than the screen and scrolls on its own while full screen (pfs=scroll&top=...).
+    long = query.get("long", [""])[0] == "1"
+    # ?anyclick=1: a click anywhere outside the buttons asks for the box's full screen, and the
+    # title says what is full screen (UI tests).
+    anyclick = (
+        "document.addEventListener('click', function(e) { if (!document.fullscreenElement && "
+        "!(e.target.closest && e.target.closest('button'))) { go(); } });"
+        "document.addEventListener('fullscreenchange', function() { var e = document.fullscreenElement;"
+        "document.title = 'Full screen: ' + (e ? e.id : 'none'); });"
+        if query.get("anyclick", [""])[0] == "1"
+        else ""
+    )
+    lines = "".join(f"<p>Line {n} of the long box.</p>" for n in range(1, 61)) if long else ""
     return page(
         "Page full screen",
-        '<div id=box style="background:#234; color:#fff; padding:40px; width:700px">'
+        '<div id=box style="background:#234; color:#fff; padding:40px; width:700px; overflow:auto">'
         "<p>A box that goes full screen.</p>"
         '<button id=enter onclick="go()">Full Screen</button> '
         '<button id=inside onclick="hit()">Click me</button> '
         '<button id=leave onclick="document.exitFullscreen()">Exit Full Screen</button>'
-        "<p id=count>clicks: 0</p></div>"
-        "<script>var clicks = 0; function beacon(q) { fetch('/beacon?pfs=' + q); }"
+        f"<p id=count>clicks: 0</p>{lines}</div>"
+        "<script>var clicks = 0, lastTop = 0; function beacon(q) { fetch('/beacon?pfs=' + q); }"
+        "document.getElementById('box').addEventListener('scroll', function() { var t = Math.round(this.scrollTop);"
+        "if (Math.abs(t - lastTop) >= 100) { lastTop = t; beacon('scroll&top=' + t); } });"
         "function go() { beacon('request'); document.getElementById('box').requestFullscreen().then("
         "function() { beacon('resolved'); }, function(e) { beacon('rejected&e=' + encodeURIComponent(e)); }); }"
         "function hit() { clicks++; document.getElementById('count').textContent = 'clicks: ' + clicks;"
         "beacon('click&n=' + clicks + '&full=' + !!document.fullscreenElement); }"
         "document.addEventListener('fullscreenchange', function() { var e = document.fullscreenElement;"
         "beacon('change&element=' + (e ? e.id : 'none')); });"
-        "beacon('enabled-' + document.fullscreenEnabled);</script>"
+        f"beacon('enabled-' + document.fullscreenEnabled);{anyclick}</script>"
         "<p>Expect: Full Screen fills the screen with the box (<code>pfs=change&amp;element=box</code>); "
         "the pointer clicks Click me there (<code>pfs=click&amp;full=true</code>); Menu, or Exit Full "
         "Screen, brings the page back (<code>element=none</code>).</p>",

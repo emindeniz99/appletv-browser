@@ -560,8 +560,9 @@ gesture: [`remote-controls.md`](remote-controls.md#the-touch-surface-switch).
   Request As (shows the agent the site gets; each press steps to the next
   of Apple TV, iPhone, iPad, Desktop and Default, skipping the one Default
   already gives, `SiteSwitches`), Pop-ups (Default, No Pop-ups, All
-  Pop-ups), Autoplay, JavaScript (dimmed where WebKit cannot turn it off)
-  and More…, which opens This Site. All are dimmed on a page without a
+  Pop-ups), Autoplay, JavaScript (dimmed where WebKit cannot turn it off),
+  Site's Player (lit while the site's own full-screen request keeps the
+  site's player; [Video](#video)) and More…, which opens This Site. All are dimmed on a page without a
   site. A change that needs a reload (blocking, the agent, JavaScript)
   reloads the page when the menu closes. The zoom buttons stay in PAGE, so
   they are not repeated here.
@@ -1958,6 +1959,36 @@ own AVPlayerViewController
   asks for the container of both players, each opened the player's own
   video. Each video gets an id in a WeakMap
   so the browser can find it again.
+- **Full-Screen Player** (owner, 2026-11-08): Settings > Browsing, and per
+  site in This Site > Page and THIS SITE's Site's Player button, choose what
+  a page's `requestFullscreen` does: Native Player (the default, as above)
+  or Site's Player, where the element only goes full screen in WebKit and
+  the site's own controls stay (no native player over it). The owner hit
+  the native player with every double click on a player that goes full
+  screen on `dblclick`. The script posts every request with the API that
+  asked (`via`: `element` for `requestFullscreen` and its webkit names,
+  `video` for `webkitEnterFullscreen`; `PageFunctions.fullscreenRequests`),
+  and the tab decides from the page's site (`FullScreenPlayer`,
+  `BrowserSettings.fullScreenPlayer(for:isPrivate:)`), so a change applies
+  at once, needs no reload and covers the site's frames from other origins
+  too. A video's own `webkitEnterFullscreen` opens the native player in
+  both modes: WebKit's own video full screen fails on tvOS (above), so
+  there is nothing to leave it to; the rows' "about" line says so. Play
+  Video and a held Play/Pause open the native player in both modes too; over
+  a page that is full screen with the site's player, closing it leaves the
+  page full screen. A private tab's choice is kept in memory for private
+  tabs only, like every This Site choice. In the simulator (tvOS 27.2,
+  `/fullscreen`): with Native Player, player 1's Full button and a double
+  click on it opened the native player; with Site's Player (set from THIS
+  SITE), the same button made `p1` full screen with the page's own Play and
+  Full buttons and WebKit's ×, a double click on player 2 made `stage` full
+  screen, the log said `Page full screen left to the site's player`, the
+  pointer clicked Play there (the video played), and Menu brought the page
+  back (`element=none`). Play Video from the menu over that full screen
+  opened the native player, and closing it left the page full screen.
+  `testPageFullScreenOpensTheNativePlayer` and
+  `testSitesPlayerKeepsThePageFullScreen` check both modes
+  (`/fullscreen?anyclick=1`).
 - Three ways in: the page's full-screen button (either kind of request), Play Video in the
   menu's context slot (shown when the page has a video or a captured stream), and
   holding Play/Pause (the video under the pointer, else the one the user

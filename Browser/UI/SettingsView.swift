@@ -232,6 +232,13 @@ struct SettingsView: View {
                         about: "Keep Playing lets a tab's music or radio go on while you browse in another tab."
                     )
                     .accessibilityIdentifier("settings.tabSwitchMedia")
+                    ChoiceRow(
+                        "Full-Screen Player", selection: $settings.fullScreenPlayer,
+                        choices: FullScreenPlayer.allCases.map { ($0.localizedName, $0) },
+                        about:
+                            "What a site's full-screen button opens. Site's Player keeps the site's own controls; a video's own full-screen request still opens the Native Player, the only video full screen on Apple TV."
+                    )
+                    .accessibilityIdentifier("settings.fullScreenPlayer")
                     NavigationLink {
                         WebsiteSettingsView()
                     } label: {
