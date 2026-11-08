@@ -32,7 +32,15 @@ Once per clone: the String Catalog merge driver
   docs lint (`lint:docs`).
 - `mise run bugs [-- --open]`, `mise run roadmap [-- done|candidates]`: the
   bugs, and the finished roadmap items and candidates, one file each.
-- `mise run test`: the package tests, through `devlock run native-tests`.
+- `mise run test`: every package test, through `devlock run native-tests`;
+  `mise run test:only -- <Suite>` runs only the matching ones.
+- `mise run build:sim -- <udid>`: the Debug build for one simulator.
+- `mise run ui:only -- --sim <udid> <Class>[/<test>]`: only those UI tests,
+  without building again unless asked (`--build`).
+- `mise run sim -- claim tv|ios "<reason>"`, `release <udid>`, `status`: the
+  simulator pool.
+- `mise run full-check`: the milestone check, everything but the TV
+  ([Iterating](#iterating)).
 - `mise run gate -- <branch> [--install] [--e2e]`: the only way a branch
   reaches main; merges, then lints, builds and tests before it pushes
   (`--e2e`: also the phone remote's quick tier, for remote and profile work).
@@ -49,6 +57,28 @@ Run scripts through `mise run` or `mise exec`, not a bare `bun`: another Bun
 earlier on `PATH` would win. The scripts are TypeScript (`.mts`) with no
 runtime dependencies; the only packages are type declarations for
 `bun check`. Details: [`docs/testing.md`](docs/testing.md#toolchain).
+
+## Iterating
+
+Run only what your change touches while you work. Everything runs at the
+merge gate and in the milestone check. Commands and timings:
+[`testing.md`](docs/testing.md#iterating-on-a-change).
+
+- **Build Debug for your one simulator:** `mise run build:sim -- <udid>`
+  (one architecture, through the shared compile cache). Never Release or
+  `generic/platform=…` unless the build goes onto the TV.
+- **Test only the change:** `mise run test:only -- <Suite>` for the package;
+  `mise run ui:only -- --sim <udid> <Class>/<test>` for UI tests;
+  `mise run e2e:quick -- --sim <udid>` only when the phone remote, its panel,
+  the loader or profiles changed.
+- **Hand-back bar:** `mise run lint`, the change's own tests and a Debug
+  simulator build pass. The hand-back names the tests that ran.
+- **Not per branch:** `mise run test`, every UI test class, and the full
+  `e2e` and `e2e-secure`. The merge gate runs every package test (and
+  `--e2e` the quick tier); `mise run full-check` runs the rest at the end of
+  a batch of work and before the repository goes public. A branch that
+  touches the remote, the panel, the loader or profiles still runs `e2e` and
+  `e2e-secure` in full before it is merged.
 
 ## How to work
 
@@ -105,8 +135,12 @@ runtime dependencies; the only packages are type declarations for
   on the TV only while you test it. If the build you found was left there to
   be tried, put it back (or merge it first) instead of installing main.
   `scripts/device/install.sh` refuses a checkout behind `origin/main`.
-- **Simulators:** create your own, named after your task, and never touch
-  another one. Shut it down and delete it when done.
+- **Simulators come from the pool**
+  ([`testing.md`](docs/testing.md#the-simulator-pool)):
+  `DEVLOCK_TOKEN=<your-task> mise run sim -- claim tv "<reason>"` prints the
+  UDID; `mise run sim -- release <udid>` when done. Use only the simulator
+  you claimed; never touch another one, claimed or not. Create one of your
+  own only when the pool has no such device, and delete it when done.
 - **Native tests:** at most two runs at a time (`devlock run native-tests`).
   After a run that timed out, kill the test host (`pkill -x xctest`); a hang
   is a finding, not a reason to rerun.

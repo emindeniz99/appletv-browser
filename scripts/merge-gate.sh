@@ -2,8 +2,9 @@
 # Merges a branch into main the one checked way, so main only ever holds merges that passed:
 #   1. a real merge commit (--no-ff) of the branch onto origin/main, in a scratch worktree, so
 #      this checkout and its uncommitted work are never touched;
-#   2. `mise run lint`, a Release build for the Apple TV, and the BrowserCore package tests
-#      (only the lint when the merge changes nothing but docs/ and root *.md files);
+#   2. `mise run lint`, then a Release build for the Apple TV and the BrowserCore package tests at
+#      the same time, stopping both when either fails (only the lint when the merge changes nothing
+#      but docs/ and root *.md files);
 #   3. only if all three pass: push to origin main and fast-forward this checkout;
 #   4. with --install, put the merged build on the TV (scripts/device/install.sh).
 #   With --e2e, step 2 also builds Release for the simulator and runs the phone remote's quick
@@ -12,7 +13,7 @@
 # Usage: scripts/merge-gate.sh <branch> [-m "<merge subject>"] [--install] [--e2e] [--continue]
 #   --continue  the merge stopped on conflicts and you finished it by hand in the worktree
 #               (commit included); start again at the lint.
-#   Run it in the background: it takes about 2.5 minutes (lint, build and tests).
+#   Run it in the background: it takes about 70 s (lint, then build and tests side by side).
 # Environment: WB_WORK_ROOT (docs/testing.md, Work folder; default build/), where the worktree,
 # DerivedData, SwiftPM build and compile cache (scripts/xcodebuild.sh) go; WB_ATV_UDID with
 # --install. Locks: devlock "merge-gate"
@@ -93,24 +94,45 @@ for f in Config/Local.xcconfig mise.local.toml; do
 done
 rsync -a "$root/Browser/Resources/Blocklists/" "$tree/Browser/Resources/Blocklists/"
 
+started=$(date +%s)
 if ! mise -C "$tree" run lint >"$logs/lint.log" 2>&1; then
     tail -30 "$logs/lint.log"; echo "LINT FAILED (log: $logs/lint.log)"; exit 1
 fi
-echo "lint ok"
+echo "lint ok ($(($(date +%s) - started)) s)"
 
 if [ "$docs_only" = 0 ]; then
-    if ! devlock run xcode-build "merge gate: $branch" 1800 -- env WB_WORK_ROOT="$work" \
+    # The Release build and the package tests run at the same time, each under its own lock
+    # (xcode-build, native-tests). Job control gives each its own process group, so when one fails
+    # the other is stopped as a whole: devlock then stops what it started and frees its slot.
+    set -m
+    started=$(date +%s)
+    devlock run xcode-build "merge gate: $branch" 1800 -- env WB_WORK_ROOT="$work" \
         "$tree/scripts/xcodebuild.sh" -project "$tree/Browser.xcodeproj" -scheme Browser -configuration Release \
         -destination 'generic/platform=tvOS' -derivedDataPath "$derived" -allowProvisioningUpdates build \
-        >"$logs/build.log" 2>&1; then
-        grep -E 'error:' "$logs/build.log" | head -20; echo "BUILD FAILED (log: $logs/build.log)"; exit 1
-    fi
-    echo "build ok"
-
-    if ! mise -C "$tree" run test -- --scratch-path "$swiftpm" >"$logs/test.log" 2>&1; then
-        grep -E '✘|error:|failed' "$logs/test.log" | head -30; echo "TESTS FAILED (log: $logs/test.log)"; exit 1
-    fi
-    grep -E 'Test run with' "$logs/test.log"
+        >"$logs/build.log" 2>&1 &
+    build=$!
+    mise -C "$tree" run test -- --scratch-path "$swiftpm" >"$logs/test.log" 2>&1 &
+    tests=$!
+    stop_jobs() { for job in $build $tests; do kill -TERM -- -"$job" 2>/dev/null || true; done; }
+    trap stop_jobs EXIT
+    while [ -n "$build$tests" ]; do
+        sleep 1
+        if [ -n "$build" ] && ! kill -0 "$build" 2>/dev/null; then
+            if ! wait "$build"; then
+                grep -E 'error:' "$logs/build.log" | head -20; echo "BUILD FAILED (log: $logs/build.log)"; exit 1
+            fi
+            echo "build ok ($(($(date +%s) - started)) s, lock wait included)"; build=""
+        fi
+        if [ -n "$tests" ] && ! kill -0 "$tests" 2>/dev/null; then
+            if ! wait "$tests"; then
+                grep -E '✘|error:|failed' "$logs/test.log" | head -30; echo "TESTS FAILED (log: $logs/test.log)"; exit 1
+            fi
+            echo "tests ok ($(($(date +%s) - started)) s, lock wait included)"; tests=""
+            grep -E 'Test run with' "$logs/test.log"
+        fi
+    done
+    trap - EXIT
+    set +m
     if pgrep -x xctest >/dev/null; then echo "warning: an xctest process is still running" >&2; fi
 fi
 

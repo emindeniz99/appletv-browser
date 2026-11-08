@@ -29,7 +29,12 @@ The common commands are mise tasks (`mise tasks` lists them):
 
 | Task | What it runs |
 | --- | --- |
-| `mise run test` | the BrowserCore package tests, under `devlock run native-tests … -- timeout 1200 swift test`; arguments after `--` go to `swift test` (`--scratch-path <dir>`) |
+| `mise run test` | every BrowserCore package test, under `devlock run native-tests … -- timeout 1200 swift test`, built into `$WB_WORK_ROOT/swiftpm/<checkout folder>`; arguments after `--` go to `swift test` (a later `--scratch-path <dir>` wins) |
+| `mise run test:only -- <filter>` | only the package tests whose suite or test name matches (`swift test --filter`), same lock and build folder ([Iterating on a change](#iterating-on-a-change)) |
+| `mise run build:sim -- <sim-udid>` | the build to iterate with: Debug, for that one simulator, through the compile cache |
+| `mise run ui:only -- --sim <udid> <Class>[/<test>]` | only those UI tests, building the app and the tests only the first time or with `--build` |
+| `mise run sim -- claim tv\|ios "<reason>"`, `release <udid>`, `status` | the simulator pool ([The simulator pool](#the-simulator-pool)) |
+| `mise run full-check` | the milestone check: lint, every package test, the UI test classes, `e2e` and `e2e-secure` ([The milestone check](#the-milestone-check)) |
 | `mise run lint` | `swift-format lint --strict`, the concurrency lint, `bun check` (the scripts, the phone remote's loader and its React panel) `lint:loader` (the built loader and panel match their source) and `lint:docs` (bugs and roadmap items, [`BUGS.md`](BUGS.md)); exits non-zero on any finding |
 | `mise run loader` | builds the phone remote's loader from `Packages/BrowserCore/Loader/src` and its panel from `Packages/BrowserCore/PhonePanel` ([`remote.md`](remote.md#the-loader), [The panel](remote.md#the-panel)) |
 | `mise run test-server` | the test server, on `/usr/bin/python3` |
@@ -43,7 +48,7 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run inspect -- …` | the Web Inspector client |
 | `mise run rule-compare`, `mise run test:scripts` | the conversion against uBO's and AdGuard's reading, and the reference reader's tests ([Comparing the conversion](#comparing-the-conversion-with-ubos-and-adguards-reading)) |
 | `mise run smoke -- --sim <udid>` | the site smoke corpus in your own simulator ([Site smoke corpus](#site-smoke-corpus)) |
-| `mise run gate -- <branch> [--install] [--e2e]` | merges a branch into main only after lint, a Release device build and the package tests pass, with `--e2e` also the phone remote's quick tier in a simulator ([Merging a branch](#merging-a-branch)) |
+| `mise run gate -- <branch> [--install] [--e2e]` | merges a branch into main only after lint, a Release device build and every package test pass, with `--e2e` also the phone remote's quick tier in a simulator ([Merging a branch](#merging-a-branch)) |
 
 Tasks run from the repository root, so relative paths in their arguments
 start there.
@@ -176,15 +181,69 @@ environment, and `-Xswiftc -cache-compile-job` stops with "stat cache file
 not found". `swift test --scratch-path` keeps an incremental build per
 scratch folder, which the merge gate reuses.
 
+### Iterating on a change
+
+While a change is in progress, run what it touches and nothing more. Every
+package test runs in the merge gate; the UI test classes and the full phone
+remote suites run in [the milestone check](#the-milestone-check). Take a
+simulator from [the pool](#the-simulator-pool) first.
+
+```bash
+export DEVLOCK_TOKEN=<your-task>
+udid=$(mise run sim -- claim tv "<task>: <what for>")
+app=$(mise run build:sim -- "$udid")                  # Debug, this simulator only
+xcrun simctl install "$udid" "$app"
+mise run test:only -- RemoteKeysTests                 # a suite, a test, or a regex: 'A|B'
+mise run ui:only -- --sim "$udid" FocusTransitions/testMenuHome
+mise run e2e:quick -- --sim "$udid"                   # only for the remote, its panel, the loader, profiles
+mise run lint
+mise run sim -- release "$udid"
+```
+
+- **The build.** `build:sim` builds Debug for one simulator: one architecture
+  (arm64) and no whole-module optimisation, through the compile cache, into
+  `$WB_WORK_ROOT/DerivedData/<checkout folder>`. Run through mise it takes
+  `WB_WORK_ROOT` from `mise.local.toml`, so the cache is the shared one; a
+  bare `scripts/xcodebuild.sh` from a shell without that variable fills
+  `build/xcode-cas` in the checkout instead. Release, `generic/platform=tvOS`
+  or the TV's id are for a build that goes onto the TV.
+- **Package tests.** `test:only` passes its argument to `swift test
+  --filter` under the `native-tests` lock, with the same build folder as
+  `mise run test`, so the two never compile the package twice.
+- **UI tests.** `ui:only` builds the app and the UI tests (Debug, the same
+  DerivedData as `build:sim`, so after it only the tests compile) the first
+  time, then runs `xcodebuild test-without-building -only-testing:…` under
+  the `native-tests` lock. Pass `--build` after changing the app or the
+  tests; it does not notice by itself. When nothing answers on port 8200 it
+  starts the test server for the run. `--release` builds and tests Release,
+  as the milestone check does.
+- **Before handing back:** `mise run lint`, the change's own tests and a
+  Debug simulator build pass, and the hand-back names the tests that ran.
+
+Measured on 2026-11-08 (load average 15 to 25): after a one-line change
+in a test file, `test:only -- RemoteKeysTests` (9 tests) took 4 to 6 s
+where `mise run test` (1,102 tests) took 34 s; in a new build folder, where
+the whole package compiles, `test:only` took 44 s. The Debug build for one
+simulator took 32 s in a new worktree with empty DerivedData, the cache
+filled by other worktrees. `ui:only -- --sim <udid>
+FocusTransitions/testMenuHome` took 39 s the first time (the UI tests built,
+the app already built) and 19 s the second (the test itself 11.5 s); the
+command this page gave before, `xcodebuild test` for the same test, took
+116 s with new DerivedData and 32 s the second time, with no test server
+running, so the test failed after 5 s.
+
 ### Merging a branch
 
 `scripts/merge-gate.sh` (`mise run gate -- <branch>`) is how a branch
 reaches main. In a scratch worktree (`$WB_WORK_ROOT/merge-worktree`) it
 makes a real merge commit of the branch onto `origin/main`, copies in what
 git ignores but a build needs (`Config/Local.xcconfig`, `mise.local.toml`,
-the bundled block lists), and runs `mise run lint`, a Release build for the
-Apple TV and the package tests. It pushes and fast-forwards this checkout
-only if all three pass; `--install` then puts the merged build on the TV.
+the bundled block lists), and runs `mise run lint`, then a Release build for
+the Apple TV and every package test at the same time, each under its own
+lock (`xcode-build`, `native-tests`). When one of the two fails, the gate
+stops the other (devlock ends what it started) and says which failed. It
+pushes and fast-forwards this checkout only if all three pass; `--install`
+then puts the merged build on the TV.
 Your checkout and its uncommitted work are never touched.
 
 With `--e2e` it also builds Release for the simulator (into
@@ -199,10 +258,18 @@ and the full suites remain the check before merging one that does.
 
 On conflicts it stops and names the files. Resolve them in the worktree,
 commit, and run it again with `--continue`, which starts at the lint. The
-logs are in `$WB_WORK_ROOT/merge-logs`. A code merge took 2 minutes 20 s
-on 2026-11-08 (lint 9 s, the Release build 71 s without the compile cache,
-the package tests 57 s), plus any wait for the `xcode-build` and
-`native-tests` locks, so run it in the background.
+logs are in `$WB_WORK_ROOT/merge-logs`, and the gate prints each step's
+time (lock waits included). Run it in the background.
+
+Measured on 2026-11-08 in a throwaway clone with a local origin, on
+branches that each changed one line of BrowserCore (so both the Release
+build and the package tests had to compile), with warm DerivedData and
+compile cache, load average 15 to 25. One step after the other the gate
+took 94 and 95 s; side by side it took 61 and 70 s (lint 5 to 10 s, the
+build done after 37 to 39 s, the tests after 52 to 57 s). Swap use did not
+grow during the runs. A branch whose app target did not compile failed
+after 37 s, with the tests stopped and their lock released at once. Before
+the compile cache, a code merge took 2 minutes 20 s.
 
 The gate merges String Catalogs (`*.xcstrings`) with
 `scripts/git/merge-xcstrings.py` ([String Catalog
@@ -217,6 +284,32 @@ those files. Any other file, including the old side of a file moved into
 `docs/`, takes the full path. The gate prints which path it took and, for
 the full one, the first file that made it full. The fast path took 11 s
 on 2026-11-08.
+
+### The milestone check
+
+`mise run full-check` (`scripts/full-check.sh`) runs everything the
+repository can test without the Apple TV: `mise run lint`, every package
+test, a Release build of the app and the UI tests for a pool simulator, the
+UI test classes `FocusTransitions`, `PlayerAndSignIn` and `ProfileTests`,
+then the phone remote's full `e2e` and `e2e-secure` on that build. Each step
+runs under its own lock, every step runs even after one failed, and it ends
+with one line per step and its time; the exit status is non-zero when any
+failed. Logs: `$WB_WORK_ROOT/full-check/<checkout folder>/`.
+
+```bash
+DEVLOCK_TOKEN=<your-task> mise run full-check
+```
+
+It is for the end of a batch of work and before the repository goes
+public, not for every branch: the merge gate already runs every package
+test. The first run, on 2026-11-08, took 29 minutes: lint 5 s, the package
+tests 32 s, the build and 55 UI tests 26 minutes, `e2e` 102 s and
+`e2e-secure` 56 s. Two checks failed, both open bugs:
+`testHoldPlayPauseOpensMenuWhileMediaPlays`
+([`2026-11-08-held-play-pause-missed.md`](bugs/2026-11-08-held-play-pause-missed.md))
+and e2e's profile deletion
+([`2026-11-08-e2e-profile-delete-alert.md`](bugs/2026-11-08-e2e-profile-delete-alert.md)). The monkey test and `RemotePresses` (presses on the Apple TV) are not
+part of it.
 
 ### String Catalog merges
 
@@ -398,22 +491,79 @@ full run against the baseline passed, with Amazon loading in both passes
 this time: such pages come and go. A full run of both passes took about 13
 minutes.
 
-## A dedicated simulator
+## The simulator pool
 
-Use a simulator of your own, so tests never disturb one you or another tool
-is using:
-
-```bash
-xcrun simctl create WebBrowser-Testbed "Apple TV 4K (2nd generation)" com.apple.CoreSimulator.SimRuntime.tvOS-27-2
-xcrun simctl boot WebBrowser-Testbed
-```
-
-Build, install and launch as the README shows. Open a page from the Mac
-with the app's URL scheme (the URL is percent-encoded):
+Agents take a simulator from a small pool instead of creating one per task:
+`WB-Pool-tv1` and `WB-Pool-tv2` (Apple TV 4K (2nd generation), tvOS 27.2)
+and `WB-Pool-ios1` (iPhone 17 Pro, iOS 27.2). `scripts/sim/pool.mts`
+creates each the first time it is claimed.
 
 ```bash
-xcrun simctl openurl WebBrowser-Testbed "appletvbrowser://open?url=http%3A%2F%2F127.0.0.1%3A8000%2Fvideo"
+export DEVLOCK_TOKEN=<your-task>                       # one per agent, see below
+udid=$(mise run sim -- claim tv "<task>: <what for>")  # or ios; prints the UDID once it is booted
+mise run sim -- status                                  # each simulator's state and holder
+mise run sim -- release "$udid"                         # when done; --erase wipes it
 ```
+
+- **One holder each.** Each simulator has its own devlock lock,
+  `sim-<name>`, taken with `devlock acquire`, so it outlives the command (ttl
+  3 hours; a fourth argument sets it in seconds). `DEVLOCK_TOKEN` must name
+  your task: subagents of one session share the session id, and with it
+  would all hold the same simulator. Claiming again with the same token
+  renews the lock and returns the same simulator. Use only the simulator you
+  claimed, never another, claimed or not.
+- **Waiting.** When every simulator of the kind is claimed, `claim` waits
+  and tries again every 5 s (`--no-wait` fails instead); run it in the
+  background then. A holder past its ttl whose session still runs is named
+  with its socket: ask it, never break its lock.
+- **Clean on both ends.** `release` uninstalls every app that is not the
+  system's (the app and the UI test runner, with their data), resets the
+  keychain (`simctl keychain reset`) and the privacy grants (`simctl privacy
+  reset all`). A claim does the same, for a
+  simulator whose last holder never released it. A check that needs a fresh
+  install's first launch gets one with every claim. What a task leaves in a
+  system app stays (on the iPhone, Safari's history); `release --erase`
+  wipes the whole simulator, and the next boot then takes longer.
+- **Booted or shut down.** `release` shuts the simulator down, except that
+  one idle Apple TV simulator stays booted while at least half the Mac's
+  memory is available (`sysctl kern.memorystatus_level` at 50 or more). A
+  claim takes a booted free simulator before a shut-down one. The iPhone is
+  always shut down.
+
+Measured on 2026-11-08 (tvOS 27.2, the Debug app, from the command to the
+app launched; load average 35 to 55 unless noted):
+
+| Path | Ready, app launched | Afterwards |
+| --- | ---: | ---: |
+| Before: `simctl create`, boot, install, launch | 11 to 12 s (11 to 26 s over ten runs at other loads) | shutdown and delete 3.5 s |
+| Pool, simulator shut down | 6.6 s (5.6 to 11.7 s without the script) | release 2.8 s |
+| Pool, simulator kept booted | 2.0 to 2.1 s | release 1.3 s |
+| iPhone 17 Pro: create and boot / boot again | 36 to 38 s / 6 to 9 s | |
+
+Under a load average of 150 to 260 (Spotlight indexing and other agents'
+builds), a shut-down pool simulator took longer than a new one: 24 to 25 s
+against 11 to 16 s. Booting from shut down, `bootstatus` returned after 1
+to 2 s on some runs and the install then waited 10 to 13 s; on others
+`bootstatus` itself took 13 s. So a shut-down simulator saves little over a
+new one; the booted one is the fast path (measured at load average 40 to
+55 only).
+
+Why not all of them booted: an idle booted Apple TV simulator's 126
+processes had a footprint of 3.9 to 4.1 GB (`footprint`), and the Mac's
+used memory fell by 1.0 to 1.7 GB when one shut down (measured with other
+agents running, so only roughly); an idle iPhone simulator's footprint was
+6.0 to 7.3 GB. On a 16 GB Mac shared with builds, one idle simulator is the
+limit.
+
+To open a page from the Mac, use the app's URL scheme (the URL is
+percent-encoded):
+
+```bash
+xcrun simctl openurl "$udid" "appletvbrowser://open?url=http%3A%2F%2F127.0.0.1%3A8000%2Fvideo"
+```
+
+A check that needs a device the pool lacks creates its own simulator, named
+after the task, and deletes it afterwards.
 
 ## Driving the simulator with axe
 
