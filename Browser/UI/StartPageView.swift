@@ -119,9 +119,9 @@ struct StartPageView: View {
     }
 
     /// Every favorite at once, five to a row, so the focus engine moves in both directions and
-    /// nothing hides off screen. Laid out after Nebula's favorites home grid (nebula-browser at
-    /// 30809e0, _Project/Browser/BrowserFavoritesHomeController.m): icon, title and the site's
-    /// domain on each card. It replaces Webby's sideways Favorites row; the start page stays the
+    /// nothing hides off screen. Layout modelled on Nebula's favorites home grid
+    /// (alan-maldonado/appletv-nebula-browser at 0185dba): icon, title and the site's domain on
+    /// each card. It replaces Webby's sideways Favorites row; the start page stays the
     /// only home screen.
     private var favoritesGrid: some View {
         VStack(alignment: .leading, spacing: 10) {

@@ -2,11 +2,10 @@
 //  AccentTheme.swift
 //  BrowserCore
 //
-//  The accent colours the user can pick in Settings. The colours are Nebula's accent themes
-//  from nebula-browser (alan-maldonado/appletv-nebula-browser, at 30809e0):
-//  _Project/Browser/BrowserPreferencesStore.m, BrowserThemeColorAtIndex(). The first six came
-//  in first; Classic, Crimson, Sky and Gold followed (Nebula at 0185dba, the same file, lines
-//  36-61; docs/research/2026-11-07-nebula-settings.md, item 6). Light accents (Classic, Gold,
+//  The accent colours the user can pick in Settings: the ten colours of Nebula's accent themes
+//  (alan-maldonado/appletv-nebula-browser at 0185dba, _Project/Browser/BrowserPreferencesStore.m
+//  36-61). Six came first; Classic, Crimson, Sky and Gold followed
+//  (docs/research/2026-11-07-nebula-settings.md, item 6). Light accents (Classic, Gold,
 //  Sky) would hide white labels drawn on them, so a label on the accent is black where white
 //  does not reach 3:1 (`labelIsDark`).
 //
