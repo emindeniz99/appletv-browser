@@ -7,6 +7,12 @@
 //  engine (docs/audits/2026-11-07-safariconverterlib.md, findings 1 to 3); a crash there would
 //  repeat at every refresh. Those lines are dropped here. No list we use has one.
 //
+//  A hiding rule whose selector WebKit cannot parse is routed here too (`hidingRule`): the
+//  converter sends a `##` rule to WebKit's JSON unless it spots an Extended CSS operator at the
+//  top level, joins up to 250 selectors of the same sites into one JSON rule, and WebKit drops a
+//  rule whose selector list does not parse, with every selector joined into it. On the 2026-11-08
+//  lists 344 such selectors took 520 valid ones with them (scripts/blocklists/compare.mts).
+//
 
 import Foundation
 
@@ -22,7 +28,123 @@ public enum ConverterInput {
     /// The non-empty lines of `text`, split on every kind of newline (as ConverterTool splits
     /// its input), without the lines the converter cannot take safely.
     public static func lines(from text: String) -> [String] {
-        text.components(separatedBy: .newlines).filter { !$0.isEmpty && isSafe($0) }
+        text.components(separatedBy: .newlines).compactMap { line in
+            guard !line.isEmpty, isSafe(line) else { return nil }
+            return hidingRule(line)
+        }
+    }
+
+    /// uBO's operators that neither WebKit nor AdGuard's Extended CSS (2.3) has: a rule with one
+    /// cannot work here.
+    static let unsupportedOperators: Set<String> = [
+        "if", "if-not", "matches-media", "matches-path", "matches-prop", "min-text-length", "others",
+        "remove-attr", "remove-class", "shadow", "spath", "watch-attr", "-abp-properties",
+    ]
+
+    /// Extended CSS's operators, which WebKit's selector parser rejects wherever they appear.
+    static let extendedOperators: Set<String> = [
+        "has-text", "contains", "-abp-contains", "-abp-has", "matches-css", "matches-css-before",
+        "matches-css-after", "matches-attr", "matches-property", "xpath", "nth-ancestor", "upward", "remove",
+    ]
+
+    /// `line` as it should reach the converter when it is an element hiding rule (`##`, `#@#`)
+    /// whose selector WebKit cannot parse. With the Extended CSS marker (`#?#`, `#@?#`) when its
+    /// operators are Extended CSS's, even nested (`:has(span:matches-css-before(…))`), or it nests
+    /// `:has()` (CSS does not allow that; Extended CSS does it itself). As a CSS rule (`#$#`, or
+    /// `#$?#` for Extended CSS and `remove: true`) when it is Adblock Plus's `##selector { style }`,
+    /// which uBO reads that way too. Nil when it uses an operator only uBO has, or is uBO's HTML
+    /// filtering (`##^`). Every other line comes back unchanged.
+    public static func hidingRule(_ line: String) -> String? {
+        guard line.contains("#"), let marker = hidingMarker(in: line) else { return line }
+        let content = line[marker.upperBound...]
+        if content.hasPrefix("+js(") || content.contains(":style(") { return line }
+        if content.hasPrefix("^") { return nil }
+        let scan = scanSelector(content)
+        if !scan.operators.isDisjoint(with: unsupportedOperators) { return nil }
+        let extended = !scan.operators.isDisjoint(with: extendedOperators) || scan.nestedHas
+        let exception = line[marker] == "#@#"
+        if let style = scan.style {
+            let remove = content[style...].replacingOccurrences(of: " ", with: "").contains("remove:true")
+            let replacement = (exception ? "#@$" : "#$") + (extended || remove ? "?#" : "#")
+            return line.replacingCharacters(in: marker, with: replacement)
+        }
+        guard extended else { return line }
+        return line.replacingCharacters(in: marker, with: exception ? "#@?#" : "#?#")
+    }
+
+    /// The first `##` or `#@#` that follows a cosmetic rule's domain list (nothing, or hostnames
+    /// with `~`, `*`, `.`, `-` and `,`; after AdGuard's `[$…]` modifiers, if any), so a `#` in a
+    /// network rule's address is not taken for one.
+    static func hidingMarker(in line: String) -> Range<String.Index>? {
+        var start = line.startIndex
+        if line.hasPrefix("[$") {
+            guard let close = line.firstIndex(of: "]") else { return nil }
+            start = line.index(after: close)
+        }
+        guard let hash = line[start...].firstIndex(of: "#"),
+            line[start..<hash].allSatisfy({ $0.isLetter || $0.isNumber || ".-_~*,".contains($0) })
+        else { return nil }
+        for marker in ["##", "#@#"] where line[hash...].hasPrefix(marker) {
+            return hash..<line.index(hash, offsetBy: marker.count)
+        }
+        return nil
+    }
+
+    /// What a selector uses, outside attribute selectors and strings: the names of its functional
+    /// pseudo-classes (`:name(`), whether one `:has()` sits inside another, and where a trailing
+    /// `{ style }` block starts.
+    static func scanSelector<S: StringProtocol>(_ selector: S) -> (
+        operators: Set<String>, nestedHas: Bool, style: S.Index?
+    ) {
+        var names: Set<String> = []
+        var nestedHas = false
+        var style: S.Index?
+        var open: [String?] = []  // the pseudo-class each open parenthesis belongs to
+        var quote: Character?
+        var brackets = 0
+        var index = selector.startIndex
+        while index < selector.endIndex {
+            let character = selector[index]
+            if character == "\\" {
+                index = selector.index(after: index)
+                if index < selector.endIndex { index = selector.index(after: index) }
+                continue
+            }
+            if let current = quote {
+                if character == current { quote = nil }
+            } else if character == "\"" || character == "'" {
+                quote = character
+            } else if character == "[" {
+                brackets += 1
+            } else if character == "]" {
+                brackets = max(0, brackets - 1)
+            } else if brackets == 0, character == "(" {
+                open.append(nil)
+            } else if brackets == 0, character == ")" {
+                _ = open.popLast()
+            } else if brackets == 0, open.isEmpty, character == "{", style == nil {
+                style = index
+            } else if character == ":", brackets == 0 {
+                var end = selector.index(after: index)
+                while end < selector.endIndex, selector[end] == ":" { end = selector.index(after: end) }
+                let start = end
+                while end < selector.endIndex, selector[end].isLetter || selector[end].isNumber || selector[end] == "-"
+                {
+                    end = selector.index(after: end)
+                }
+                if end > start, end < selector.endIndex, selector[end] == "(" {
+                    let name = String(selector[start..<end]).lowercased()
+                    names.insert(name)
+                    if name == "has", open.contains("has") { nestedHas = true }
+                    open.append(name)
+                    index = selector.index(after: end)
+                    continue
+                }
+            }
+            index = selector.index(after: index)
+        }
+        let trimmed = selector.trimmingCharacters(in: .whitespaces)
+        return (names, nestedHas, trimmed.hasSuffix("}") ? style : nil)
     }
 
     /// False for a line the converter or its engine would crash on:

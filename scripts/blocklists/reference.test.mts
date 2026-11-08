@@ -83,6 +83,12 @@ describe('rule syntax', () => {
     expect(cosmetic('example.com##div:has(span:matches-css-before(content: /Ad/))').what).toBe('hide-extended');
     expect(cosmetic('example.com##.ad:remove-attr(href)')).toMatchObject({ what: 'hide-unsupported', operator: 'remove-attr' });
     expect(cosmetic('example.com##^script:has-text(ads)').what).toBe('html');
+    expect(cosmetic('example.com##div:has(> div:has(> .ad))').what).toBe('hide-extended');
+  });
+
+  test("Adblock Plus's ##selector { style }, as uBO reads it", () => {
+    expect(cosmetic('example.com##.nav {top:0;}')).toMatchObject({ what: 'css', content: '.nav { top:0; }' });
+    expect(cosmetic('example.com##.ad {remove:true;}')).toMatchObject({ what: 'css-extended' });
   });
 
   test('uBO :style() and AdGuard CSS, whose selector may hold braces of its own', () => {

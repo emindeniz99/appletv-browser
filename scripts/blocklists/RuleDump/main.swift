@@ -7,7 +7,8 @@
 //  rules (scripts/blocklists/reference.mts). One JSON line per distinct rule line, in the order
 //  the group has them:
 //
-//  1. `ConverterInput` and `Badfilter`, which run before the converter (`drop`);
+//  1. `ConverterInput` and `Badfilter`, which run before the converter (`drop`, and `routed` for a
+//     hiding rule `ConverterInput.hidingRule` rewrote);
 //  2. the converter's rewrite into AdGuard syntax (`RuleConverter.convertRule`) and its parse
 //     (`RuleFactory.createRule`), per line (`out`);
 //  3. for an advanced rule: whether the whole group's conversion (`SafariListConverter`) wrote it
@@ -96,7 +97,6 @@ func dump(group: URL, library: ScriptletLibrary, out: URL, json: URL?) throws {
     let safe = ConverterInput.lines(from: text)
     let afterBadfilter = Badfilter.apply(safe, version: version)
     // A line can appear in several lists; one of its copies surviving is what counts.
-    let safeSet = Set(safe)
     let keptSet = Set(afterBadfilter)
 
     let converted = SafariListConverter.convertNow(text)
@@ -129,21 +129,29 @@ func dump(group: URL, library: ScriptletLibrary, out: URL, json: URL?) throws {
     ])
 
     for raw in all {
-        let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !line.isEmpty, !line.hasPrefix("!"), seen.insert(raw).inserted else { continue }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !trimmed.hasPrefix("!"), seen.insert(raw).inserted else { continue }
         var record: [String: Any] = ["t": raw]
-        if !safeSet.contains(raw) {
+        guard ConverterInput.isSafe(raw) else {
             record["drop"] = "converter-input"
             try write(record)
             continue
         }
-        if !keptSet.contains(raw) {
+        // A hiding rule WebKit cannot parse is routed to Extended CSS or CSS, or dropped.
+        guard let routed = ConverterInput.hidingRule(raw) else {
+            record["drop"] = "hiding-rule"
+            try write(record)
+            continue
+        }
+        if routed != raw { record["routed"] = routed }
+        if !keptSet.contains(routed) {
             record["drop"] = "badfilter"
             try write(record)
             continue
         }
         var outputs: [[String: Any]] = []
-        for convertedLine in RuleConverter.convertRule(ruleText: line) {
+        let input = routed.trimmingCharacters(in: .whitespacesAndNewlines)
+        for convertedLine in RuleConverter.convertRule(ruleText: input) {
             guard let convertedLine else {
                 outputs.append(["error": "the converter's rewrite returned nothing"])
                 continue

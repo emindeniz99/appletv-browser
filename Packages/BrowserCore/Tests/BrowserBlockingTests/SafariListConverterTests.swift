@@ -56,6 +56,30 @@ import Testing
         #expect(filters.contains { $0.contains("kept\\.example") })
     }
 
+    /// The converter joins up to 250 hiding selectors of the same sites into one WebKit rule, and
+    /// WebKit drops a rule whose selector list does not parse, every selector in it included. One
+    /// uBO-only `:remove-attr()` among a site's rules took its other hiding rules with it (on the
+    /// 2026-11-08 lists, 344 such selectors took 520 valid ones).
+    @Test("A selector WebKit cannot parse never joins the others: it goes to Extended CSS or is dropped")
+    func rejectedSelectorsStayOutOfTheJSON() throws {
+        let text = [
+            "example.com##.a", "example.com##.b", "example.com##.c:remove-attr(href)",
+            "example.com##^script:has-text(ad)",
+            "example.com##div:has(span:matches-css-before(content: /Ad/))", "example.com##.nav {top:0;}",
+            "example.com##div:has(> div:has(> .ad))",
+        ].joined(separator: "\n")
+        let result = SafariListConverter.convertNow(text)
+        let selectors = try rules(result.json).compactMap {
+            ($0["action"] as? [String: Any])?["selector"] as? String
+        }
+        let joined = selectors.joined(separator: " | ")
+        #expect(joined.contains(".a") && joined.contains(".b"), "\(selectors)")
+        #expect(!joined.contains("remove-attr") && !joined.contains("^script") && !joined.contains("matches-css"))
+        #expect(!joined.contains("{") && !joined.contains(":has(> div:has("), "\(selectors)")
+        #expect(result.advanced.contains("example.com#$#.nav {top:0;}"))
+        #expect(result.advanced.contains("example.com#?#div:has(span:matches-css-before(content: /Ad/))"))
+    }
+
     @Test("The lines that crash the converter are dropped, and the rest still convert")
     func crashLinesDropped() throws {
         let text = "[##.x\nexample.com#%#//scriptlet(\n||ads.example.com^"

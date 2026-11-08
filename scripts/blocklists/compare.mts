@@ -111,7 +111,7 @@ type DumpOutput = {
   thirdParty?: boolean;
   methods?: string[];
 };
-type DumpRecord = { t: string; drop?: string; out?: DumpOutput[] };
+type DumpRecord = { t: string; drop?: string; routed?: string; out?: DumpOutput[] };
 type DumpSummary = { json: number; advanced: number; errors: number; discarded: number };
 
 function buildDump(): string {
@@ -261,7 +261,12 @@ const sameSet = (a: string[], b: string[]) => {
   const y = [...new Set(b)].sort();
   return x.length === y.length && x.every((v, i) => v === y[i]);
 };
-const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
+/** CSS without the whitespace that does not change it, around braces included. */
+const squash = (s: string) =>
+  s
+    .replace(/\s+/g, ' ')
+    .replace(/\s*([{}])\s*/g, '$1')
+    .trim();
 
 /** How two argument lists differ, as a short name for the cause. */
 function argumentShape(expected: string[], got: string[]): string {
@@ -569,6 +574,14 @@ for (const group of groups) {
     if (ref.kind === 'comment') continue;
     if (parsed.drop === 'converter-input') {
       note(group, 'expected', 'dropped before the converter (ConverterInput: crashes it)', parsed.t);
+      continue;
+    }
+    if (parsed.drop === 'hiding-rule') {
+      // ConverterInput.hidingRule drops what neither WebKit nor Extended CSS can apply; the
+      // reference must agree that the rule is such a one.
+      const agrees = ref.kind === 'cosmetic' && (ref.what === 'hide-unsupported' || ref.what === 'html');
+      if (agrees) note(group, 'expected', `cosmetic: dropped before the converter (${ref.what === 'html' ? 'HTML filtering' : `:${ref.operator}()`})`, parsed.t);
+      else note(group, 'changed', 'cosmetic: dropped before the converter, though the reference can apply it', parsed.t);
       continue;
     }
     if (ref.kind === 'invalid') {

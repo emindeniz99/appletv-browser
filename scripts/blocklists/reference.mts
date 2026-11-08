@@ -329,9 +329,14 @@ const NATIVE_FUNCTIONAL = new Set([
   'dir',
 ]);
 
-/** The functional pseudo-classes a selector uses, outside strings and attribute values. */
+/**
+ * The functional pseudo-classes a selector uses, outside strings and attribute values, with
+ * `has>has` added when one `:has()` sits inside another: CSS does not allow that, uBO and
+ * Extended CSS then apply it themselves.
+ */
 export function pseudoClasses(selector: string): string[] {
   const found: string[] = [];
+  const open: (string | undefined)[] = [];
   let quote: string | undefined;
   let bracket = 0;
   for (let i = 0; i < selector.length; i += 1) {
@@ -350,9 +355,18 @@ export function pseudoClasses(selector: string): string[] {
     }
     if (c === '[') bracket += 1;
     else if (c === ']') bracket = Math.max(0, bracket - 1);
-    else if (c === ':' && bracket === 0) {
+    else if (bracket > 0) continue;
+    else if (c === '(') open.push(undefined);
+    else if (c === ')') open.pop();
+    else if (c === ':') {
       const match = /^:{1,2}(-?[a-zA-Z][\w-]*)\(/.exec(selector.slice(i));
-      if (match?.[1] !== undefined) found.push(match[1].toLowerCase());
+      if (match?.[1] !== undefined) {
+        const name = match[1].toLowerCase();
+        found.push(name);
+        if (name === 'has' && open.includes('has')) found.push('has>has');
+        open.push(name);
+        i += match[0].length - 1;
+      }
     }
   }
   return found;
@@ -363,9 +377,11 @@ function classifySelector(selector: string, extendedMarker: boolean): { what: Co
   const pseudos = pseudoClasses(selector);
   const unsupported = pseudos.find((p) => UBO_ONLY_OPERATORS.has(p));
   if (unsupported !== undefined) return { what: 'hide-unsupported', operator: unsupported };
-  if (extendedMarker || pseudos.some((p) => EXTENDED_CSS_OPERATORS.has(p))) return { what: 'hide-extended' };
+  if (extendedMarker || pseudos.some((p) => EXTENDED_CSS_OPERATORS.has(p) || p === 'has>has')) {
+    return { what: 'hide-extended' };
+  }
   if (selector.includes('[-ext-')) return { what: 'hide-extended' };
-  const unknown = pseudos.find((p) => !NATIVE_FUNCTIONAL.has(p) && !EXTENDED_CSS_OPERATORS.has(p));
+  const unknown = pseudos.find((p) => !NATIVE_FUNCTIONAL.has(p) && !EXTENDED_CSS_OPERATORS.has(p) && p !== 'has>has');
   if (unknown !== undefined) return { what: 'hide-unsupported', operator: unknown };
   return { what: 'hide' };
 }
@@ -410,6 +426,22 @@ function readCosmetic(line: string, index: number, marker: string): Reading {
         syntax: 'ubo',
         what: kind.what === 'hide-extended' ? 'css-extended' : 'css',
         content: `${selector} { ${style[2].trim()} }`,
+      };
+    }
+    // Adblock Plus's `##selector { style }`, which uBO reads as a style rule
+    // (translateStyleInjectionFilter), `{ remove: true }` as `:remove()`.
+    const abpStyle = /^(.+)\s*\{([^}]+)\}$/s.exec(body.trim());
+    if (abpStyle?.[1] !== undefined && abpStyle[2] !== undefined) {
+      const selector = abpStyle[1].trim();
+      const declarations = abpStyle[2].trim();
+      const kind = classifySelector(selector, false);
+      if (kind.what === 'hide-unsupported') return { ...base, syntax: 'abp', ...kind, content: body };
+      const remove = /^\s*remove:\s*true[; ]*$/.test(declarations);
+      return {
+        ...base,
+        syntax: 'abp',
+        what: kind.what === 'hide-extended' || remove ? 'css-extended' : 'css',
+        content: `${selector} { ${declarations} }`,
       };
     }
     return { ...base, syntax: 'common', ...classifySelector(body.trim(), false), content: body.trim() };
