@@ -214,8 +214,11 @@ mise run sim -- release "$udid"
   DerivedData as `build:sim`, so after it only the tests compile) the first
   time, then runs `xcodebuild test-without-building -only-testing:…` under
   the `native-tests` lock. Pass `--build` after changing the app or the
-  tests; it does not notice by itself. When nothing answers on port 8200 it
-  starts the test server for the run. `--release` builds and tests Release,
+  tests; it does not notice by itself. It starts this checkout's test
+  server for the run on a free port from 8300 (HTTPS on the next one) and
+  passes it as `TEST_RUNNER_WB_SERVER`. It used to reuse whatever answered
+  on 8200, often another worktree's server, which lacked the branch's new
+  pages. A `TEST_RUNNER_WB_SERVER` you set yourself is kept. `--release` builds and tests Release,
   as the milestone check does.
 - **Before handing back:** `mise run lint`, the change's own tests and a
   Debug simulator build pass, and the hand-back names the tests that ran.

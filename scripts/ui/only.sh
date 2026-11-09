@@ -5,8 +5,9 @@
 # one simulator (Debug unless --release) through scripts/xcodebuild.sh under the xcode-build lock,
 # into $WB_WORK_ROOT/DerivedData/<checkout folder>. Other runs only run the tests
 # (test-without-building, under the native-tests lock): pass --build after changing the app or
-# the tests. The tests need the test server on port 8200; when nothing answers there, the script
-# starts one for this run and stops it afterwards. TEST_RUNNER_* variables reach the tests as usual.
+# the tests. The script starts this checkout's test server on a free port for the run, passes it
+# as TEST_RUNNER_WB_SERVER, and stops it afterwards (unless TEST_RUNNER_WB_SERVER is already set).
+# TEST_RUNNER_* variables reach the tests as usual.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 work=${WB_WORK_ROOT:-$root/build}
@@ -37,15 +38,30 @@ if [ "$build" = 1 ] || [ ! -d "$derived/Build/Products/$config-appletvsimulator/
         "$root/scripts/xcodebuild.sh" "${xcode[@]}" build-for-testing -quiet
 fi
 
-if ! curl -s -o /dev/null --max-time 2 http://127.0.0.1:8200/; then
-    /usr/bin/python3 -I "$root/scripts/test-server.py" --port 8200 >"$work/ui-only-test-server.log" 2>&1 &
+# This checkout's own test server, on a free port and the one after it (HTTPS), so a run never
+# reuses another worktree's server, which lacks this branch's new pages (2026-11-09). A
+# TEST_RUNNER_WB_SERVER set by the caller is used as it is.
+if [ -z "${TEST_RUNNER_WB_SERVER:-}" ]; then
+    port=$(/usr/bin/python3 -I -c '
+import socket
+for port in range(8300, 8400, 2):
+    try:
+        with socket.socket() as a, socket.socket() as b:
+            a.bind(("0.0.0.0", port)); b.bind(("0.0.0.0", port + 1))
+        print(port); break
+    except OSError:
+        pass')
+    [ -n "$port" ] || { echo "no free port pair in 8300-8399 for the test server" >&2; exit 1; }
+    /usr/bin/python3 -I "$root/scripts/test-server.py" --port "$port" >"$work/ui-only-test-server-$port.log" 2>&1 &
     server=$!
     trap 'kill "$server" 2>/dev/null || true' EXIT
     # The first start renders the test video, which takes a while.
     for _ in $(seq 120); do
-        if curl -s -o /dev/null --max-time 2 http://127.0.0.1:8200/; then break; fi
+        if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/"; then break; fi
         sleep 1
     done
+    export TEST_RUNNER_WB_SERVER="http://127.0.0.1:$port"
+    echo "test server: $TEST_RUNNER_WB_SERVER (this checkout)"
 fi
 
 devlock run native-tests "ui:only ${only[*]#-only-testing:} ($(basename "$root"))" 1800 -- \
