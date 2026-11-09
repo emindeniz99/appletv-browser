@@ -557,12 +557,20 @@ final class BrowserWebView: UIView {
     }
 
     /// Goes to the entry `offset` steps from the current one (negative is back), as Back and
-    /// Forward do. False when WebKit has no such entry.
-    func goToBackForward(offset: Int) -> Bool {
+    /// Forward do, when that entry is the page at `url`. False when WebKit has no such entry, or
+    /// it holds another page (the tab's tree then loads `url` instead).
+    func goToBackForward(offset: Int, expecting url: URL) -> Bool {
         guard WebKitRuntime.canReadBackForward, let view = (engine as AnyObject) as? WebKitWebViewBackForward,
-            let list = view.backForwardList as? WebKitBackForwardList, let item = list.item(at: offset)
+            let list = view.backForwardList as? WebKitBackForwardList,
+            let raw = list.item(at: offset), (raw as? WebKitBackForwardListItem)?.url == url
         else { return false }
-        view.go(to: item)
+        if offset == -1 {
+            engine.goBack()
+        } else if offset == 1 {
+            engine.goForward()
+        } else {
+            view.go(to: raw)
+        }
         return true
     }
 

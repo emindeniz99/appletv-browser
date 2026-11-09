@@ -16,6 +16,15 @@
 //  Tab History loads its address again (`choose`), and the entry that comes in for it is that
 //  node, with a revisit, rather than a copy under the current page.
 //
+//  Back and Forward follow the tree, as `HEAD~1` does in git (owner, 2026-11-09): Back goes to
+//  the current page's parent (`backTarget`), Forward to its child visited most recently
+//  (`forwardTarget`). Where WebKit's list holds that page, the tab steps there on the list
+//  (`route`: `.backForward`), so the page comes from WebKit's cache; otherwise it loads its
+//  address, and the entry that comes in is that node again. Browsing in a line keeps the two the
+//  same: a new page's parent is the entry before it on WebKit's list. They differ only after a
+//  page was chosen on another branch, where WebKit's own Back would return to the page the
+//  choice was made from.
+//
 //  Normal tabs keep the tree with the tab session in the store, held to `maxNodes` and
 //  `maxBytes` by dropping the leaves visited longest ago; private tabs keep it in memory only.
 //
@@ -49,12 +58,13 @@ public struct NavigationTree: Codable, Equatable, Sendable {
         }
     }
 
-    /// What choosing a node in Tab History does.
+    /// What going to a node (Tab History, Back, Forward) does.
     public enum Choice: Equatable, Sendable {
         /// The node is on WebKit's list: go to the item this many steps from the current one
-        /// (negative is back), as Back and Forward do.
-        case backForward(Int)
-        /// The node is on another branch: load its address; it comes back as a revisit.
+        /// (negative is back) on WebKit's own list, as Back and Forward do. The tab checks that
+        /// the item there has `url` before it steps, and loads `url` when it has not.
+        case backForward(Int, url: URL)
+        /// The node is not on WebKit's list: load its address; it comes back as a revisit.
         case load(URL)
     }
 
@@ -71,6 +81,9 @@ public struct NavigationTree: Codable, Equatable, Sendable {
     public private(set) var path: [Int] = []
     /// The current page's place in `path`.
     public private(set) var currentIndex: Int?
+    /// Each `path` entry's place in WebKit's own list, which may hold entries that are not web
+    /// pages; not stored, so a tree read back counts on `path` alone until the next `sync`.
+    private var listIndex: [Int] = []
     private var nextID = 0
     /// A node chosen in Tab History whose address is loading; not stored.
     private var expected: Int?
@@ -80,6 +93,13 @@ public struct NavigationTree: Codable, Equatable, Sendable {
     }
 
     public init() {}
+
+    /// Two trees are the same history when what the store keeps is the same; where WebKit's list
+    /// put each entry and a choice still loading are the live tab's, not the history's.
+    public static func == (lhs: NavigationTree, rhs: NavigationTree) -> Bool {
+        lhs.nodes == rhs.nodes && lhs.path == rhs.path && lhs.currentIndex == rhs.currentIndex
+            && lhs.nextID == rhs.nextID
+    }
 
     public var current: Node? { currentIndex.flatMap { path.indices.contains($0) ? node(path[$0]) : nil } }
 
@@ -107,6 +127,7 @@ public struct NavigationTree: Codable, Equatable, Sendable {
             entries[newCurrent].url != oldURLs[newCurrent]
         {
             update(path[newCurrent]) { $0.url = entries[newCurrent].url }
+            listIndex = kept.map(\.offset)
             updateTitles(entries)
             return
         }
@@ -156,6 +177,7 @@ public struct NavigationTree: Codable, Equatable, Sendable {
             }
         }
         path = newPath
+        listIndex = kept.map(\.offset)
         currentIndex = newCurrent
         // Back, Forward or a jump along the list: the page is opened again.
         let nowCurrent = path[newCurrent]
@@ -166,15 +188,45 @@ public struct NavigationTree: Codable, Equatable, Sendable {
 
     // MARK: Tab History
 
-    /// What choosing `id` in Tab History does. A node on another branch is expected back as a
-    /// revisit when its address loads.
+    /// What choosing `id` in Tab History, Back or Forward does. A node off WebKit's list is
+    /// expected back as a revisit when its address loads.
     public mutating func choose(_ id: Int) -> Choice? {
-        guard let chosen = node(id) else { return nil }
+        guard let choice = route(to: id) else { return nil }
+        if case .load = choice { expected = id }
+        return choice
+    }
+
+    /// The tab loads node `id`'s address after all (WebKit's list did not hold it where the tree
+    /// thought): the entry that comes in is that node again.
+    public mutating func expectLoad(of id: Int) {
+        if node(id) != nil { expected = id }
+    }
+
+    /// How the tab gets to node `id`: along WebKit's list when the list holds it, else by loading
+    /// its address. Nil for a node the tree does not have.
+    public func route(to id: Int) -> Choice? {
+        guard let target = node(id) else { return nil }
         if let index = path.firstIndex(of: id), let currentIndex {
-            return .backForward(index - currentIndex)
+            let positions = listIndex.count == path.count ? listIndex : Array(path.indices)
+            return .backForward(positions[index] - positions[currentIndex], url: target.url)
         }
-        expected = id
-        return .load(chosen.url)
+        return .load(target.url)
+    }
+
+    /// Back: the current page's parent in the tree. Nil when it has none (the first page the tab
+    /// knows), where the tab falls back to WebKit's own Back.
+    public var backTarget: Int? {
+        guard let parent = current?.parent, node(parent) != nil else { return nil }
+        return parent
+    }
+
+    /// Forward: the current page's child the tab visited most recently. Nil when it has none,
+    /// where the tab falls back to WebKit's own Forward.
+    public var forwardTarget: Int? {
+        guard let current else { return nil }
+        return nodes.filter { $0.parent == current.id }.max { a, b in
+            a.lastVisited == b.lastVisited ? a.id < b.id : a.lastVisited < b.lastVisited
+        }?.id
     }
 
     /// The nodes off WebKit's list, as branches: each starts at a node whose parent is on the

@@ -322,14 +322,26 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Tab History: goes to the page `id` stands for. On WebKit's list it steps there as Back and
     /// Forward do; on another branch it loads the page again.
     func openFromHistory(_ id: Int) {
-        guard let choice = navigationTree.choose(id) else { return }
+        go(toNode: id)
+    }
+
+    /// Goes to node `id` of the tree: along WebKit's list when the list holds it there (the page
+    /// comes from WebKit's cache), else by loading its address, which comes back as that node.
+    /// False when the tree does not know it.
+    @discardableResult
+    private func go(toNode id: Int) -> Bool {
+        guard let choice = navigationTree.choose(id) else { return false }
         switch choice {
-        case .backForward(let offset):
-            if offset == 0 { return }
-            if webView?.goToBackForward(offset: offset) != true, let url = navigationTree.node(id)?.url { load(url) }
+        case .backForward(let offset, let url):
+            guard offset != 0 else { return true }
+            if webView?.goToBackForward(offset: offset, expecting: url) != true {
+                navigationTree.expectLoad(of: id)
+                load(url)
+            }
         case .load(let url):
             load(url)
         }
+        return true
     }
 
     /// Website data was cleared: session storage is website data.
@@ -481,15 +493,25 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         load(url)
     }
 
+    /// Back follows the tree (owner, 2026-11-09): to the current page's parent, as `HEAD~1` does,
+    /// through WebKit's list when the list holds it (`NavigationTree.backTarget`, `route`). The
+    /// remote's Back, the menu's and the phone's all come here. WebKit's own Back is left for a
+    /// page the tree has no parent for.
     func goBack() {
         if isReaderActive, let source = readerSourceURL {
             load(source)
             return
         }
+        if let parent = navigationTree.backTarget, go(toNode: parent) { return }
         webView?.goBack()
     }
 
-    func goForward() { webView?.goForward() }
+    /// Forward follows the tree: to the current page's child visited most recently
+    /// (`NavigationTree.forwardTarget`), else WebKit's own Forward.
+    func goForward() {
+        if let child = navigationTree.forwardTarget, go(toNode: child) { return }
+        webView?.goForward()
+    }
 
     /// Pauses the page's audio and video (the native player takes over a video it cannot pause
     /// itself, and a WebKit that cannot suspend media).
@@ -933,9 +955,9 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
         let color = isReaderActive ? nil : webView.siteColor
         if color != siteColor { siteColor = color }
-        canGoBack = webView.canGoBack || isReaderActive
-        canGoForward = webView.canGoForward
         if !isReaderActive { syncTree(webView) }
+        canGoBack = webView.canGoBack || isReaderActive || navigationTree.backTarget != nil
+        canGoForward = webView.canGoForward || (!isReaderActive && navigationTree.forwardTarget != nil)
         isLoading = webView.isLoading
         progress = webView.isLoading ? max(0.08, webView.estimatedProgress) : 0
         if !isReaderActive, let current = webView.url, let scheme = current.scheme?.lowercased(),
