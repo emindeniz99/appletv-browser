@@ -25,6 +25,9 @@ from urllib.parse import parse_qs, urlparse
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.path.join(ROOT, "build", "test-pages")
 VIDEO = os.path.join(ASSETS, "test.mp4")
+# The same video at 25 frames a second, for Match Frame Rate (/frame-rate): a TV in a 60 Hz mode
+# has to switch for it.
+VIDEO_25 = os.path.join(ASSETS, "test-25.mp4")
 HLS = os.path.join(ASSETS, "hls")
 SESSION_COOKIE = "wbsession"
 THIRTY_DAYS = 30 * 24 * 3600
@@ -78,6 +81,8 @@ def index(handler, query):
             ("/redirect-video?to=other", "A video whose address redirects to the server's other host (?to=same; &kind=hls)"),
             ("/click-catcher", "An invisible layer over the page that catches the first click (?kind=dim, dialog, banner, player)"),
             ("/visibility", "Reports visibilitychange, pagehide, blur and the video's state (what a page is told under the player, the menu, another tab)"),
+            ("/frame-rate", "A 25 frames a second video (?fps=30: the usual 30) for Match Frame Rate"),
+            ("/subtitle-delay", "A video whose WebVTT cues come 2 s late: each names the second it belongs to (Subtitle Delay)"),
             ("/script-cues", "Subtitles made in script: a <track> with a blob: file and an addTextTrack track (?kind=data)"),
             ("/frame-video", "Video in a same-origin frame"),
             ("/blob-video", "Video from a blob: URL"),
@@ -2541,6 +2546,44 @@ def visibility(handler, query):
     )
 
 
+@route("/frame-rate")
+def frame_rate(handler, query):
+    # Match Frame Rate (C11): with the TV's Match Content > Match Frame Rate on, the native player
+    # switches a TV in a 60 Hz mode to 50 Hz for this 25 fps video, and back when it closes.
+    source = "/test.mp4?fps=30" if query.get("fps", [""])[0] == "30" else "/test-25.mp4"
+    return page(
+        "Frame rate",
+        f'<video id=v controls playsinline width=960 src="{source}"></video>'
+        "<p>Expect: with Match Frame Rate on, Play Video turns the screen black for about a second "
+        "while the TV switches to 50 Hz (25 fps), and again when the player closes. With it off, nothing "
+        "switches. The diagnostics log says <code>match frame rate on, the TV's Match Content on</code>.</p>",
+    )
+
+
+# Cues 2 s late (/subtitle-delay): "At N s" belongs at N s of the picture and is timed at N + 2.
+LATE_VTT = "WEBVTT\n\n" + "".join(
+    f"00:00:{n + 2:02d}.000 --> 00:00:{n + 3:02d}.000\nAt {n} s\n\n" for n in range(0, 28)
+)
+
+
+@route("/subtitle-delay")
+def subtitle_delay(handler, query):
+    # Subtitle Delay (C13): every cue is 2 s late. The test video's counter shows the second; with
+    # the native player's Subtitle Delay at -2.0 sec, "At N s" shows while the counter reads N.
+    # The page starts at 10 s (?start=0 from the beginning), so a cue is up as soon as the player opens.
+    start = query.get("start", ["10"])[0]
+    start = start if start.isdigit() else "10"
+    return page(
+        "Subtitles 2 s late",
+        "<video id=v controls playsinline width=960 src=\"/test.mp4?subs=late\">"
+        '<track kind=subtitles label="Late English" srclang=en src="/late.vtt" default></video>'
+        f"<script>var v = document.getElementById('v'); v.addEventListener('loadedmetadata', function() {{ v.currentTime = {start}; }});</script>"
+        "<p>Expect: Play Video shows \"At N s\" 2 s after the picture's counter reads N. Subtitle Delay in "
+        "the player's transport bar, Earlier four times (-2.0 sec), puts each line on its second; the "
+        "delay comes back for this video next time, and Reset sets it to 0.0 sec.</p>",
+    )
+
+
 @route("/script-cues")
 def script_cues(handler, query):
     # Subtitles a page made in script (item 4b): a <track> whose file is a blob: address (the page
@@ -2630,6 +2673,8 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         if url.path == "/test.mp4":
             return self.send_video()
+        if url.path == "/test-25.mp4":
+            return self.send_video(VIDEO_25)
         if url.path == "/login":
             # A one-request sign-in for scripted checks: /login?user=name sets the same cookie
             # as the form.
@@ -2736,6 +2781,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_hls(name)
         if url.path == "/test.vtt":
             return self.send(200, VTT, "text/vtt; charset=utf-8")
+        if url.path == "/late.vtt":
+            return self.send(200, LATE_VTT, "text/vtt; charset=utf-8")
         if url.path in ("/userscripts/sample.user.js", "/userscripts/sample.meta.js"):
             text = sample_userscript(self.headers.get("Host", "127.0.0.1"))
             if url.path.endswith(".meta.js"):
@@ -2913,10 +2960,10 @@ class Handler(BaseHTTPRequestHandler):
         with open(path, "rb") as f:
             self.send(200, f.read(), kind)
 
-    def send_video(self):
-        if not os.path.exists(VIDEO):
+    def send_video(self, path=VIDEO):
+        if not os.path.exists(path):
             return self.send(404, "Run the server once with ffmpeg on PATH to render the test video.", "text/plain")
-        size = os.path.getsize(VIDEO)
+        size = os.path.getsize(path)
         start, end, status = 0, size - 1, 200
         match = re.match(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
         if match:
@@ -2927,7 +2974,7 @@ class Handler(BaseHTTPRequestHandler):
                 start = size - int(match.group(2))
             end = min(end, size - 1)
             status = 206
-        with open(VIDEO, "rb") as f:
+        with open(path, "rb") as f:
             f.seek(start)
             data = f.read(end - start + 1)
         headers = [("Accept-Ranges", "bytes")]
@@ -2936,18 +2983,18 @@ class Handler(BaseHTTPRequestHandler):
         self.send(status, data, "video/mp4", headers)
 
 
-def make_video():
-    if os.path.exists(VIDEO):
+def make_video(path=VIDEO, rate=30):
+    if os.path.exists(path):
         return
     os.makedirs(ASSETS, exist_ok=True)
     command = [
-        "ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=1280x720:rate=30:duration=30",
+        "ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", f"testsrc=size=1280x720:rate={rate}:duration=30",
         "-f", "lavfi", "-i", "sine=frequency=440:duration=30", "-c:v", "libx264", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-movflags", "+faststart", VIDEO,
+        "-c:a", "aac", "-movflags", "+faststart", path,
     ]
     try:
         subprocess.run(command, check=True)
-        print(f"Rendered {VIDEO}")
+        print(f"Rendered {path}")
     except (OSError, subprocess.CalledProcessError) as error:
         print(f"No test video ({error}); the video pages will show nothing.", file=sys.stderr)
 
@@ -3030,6 +3077,7 @@ def main():
         help="the self-signed HTTPS port (default: --port + 1; 0 turns it off)")
     args = parser.parse_args()
     make_video()
+    make_video(VIDEO_25, rate=25)
     make_hls()
     https_port = args.port + 1 if args.https_port is None else args.https_port
     if https_port:

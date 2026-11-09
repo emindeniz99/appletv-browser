@@ -2,8 +2,8 @@
 //  BrowserStore.swift
 //  BrowserStore
 //
-//  The data the user can afford to lose: full history, the full tab session and where videos
-//  stopped. It lives in a
+//  The data the user can afford to lose: full history, the full tab session, where videos
+//  stopped and their subtitle delays. It lives in a
 //  SwiftData store in Library/Caches, which tvOS may empty at a reboot or under storage
 //  pressure; what must survive stays in UserDefaults (DefaultsBudget in BrowserCore). Every
 //  call runs on the main actor with the main context: each one is a small indexed query or a
@@ -35,7 +35,9 @@ import SwiftData
     let context: ModelContext
     private let container: ModelContainer
 
-    private static let schema = Schema([VisitRecord.self, TabRecord.self, ResumeRecord.self, ScriptValueRecord.self])
+    private static let schema = Schema([
+        VisitRecord.self, TabRecord.self, ResumeRecord.self, SubtitleDelayRecord.self, ScriptValueRecord.self,
+    ])
 
     private init(container: ModelContainer, opening: Opening) {
         self.container = container
@@ -134,10 +136,12 @@ import SwiftData
         saveOrReport("a removed visit")
     }
 
-    /// Clears every visit and every video position: where a video stopped tells what was watched.
+    /// Clears every visit, every video position and every subtitle delay: where a video stopped,
+    /// or that its subtitles were moved, tells what was watched.
     public func clearHistory() {
         try? context.delete(model: VisitRecord.self)
         try? context.delete(model: ResumeRecord.self)
+        try? context.delete(model: SubtitleDelayRecord.self)
         saveOrReport("cleared history")
     }
 
@@ -307,6 +311,44 @@ import SwiftData
 
     private func resumeRecord(key: String) -> ResumeRecord? {
         var descriptor = FetchDescriptor<ResumeRecord>(predicate: #Predicate { $0.key == key })
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
+    // MARK: Subtitle delays
+
+    /// The subtitle delay chosen for the video `key` (`SubtitleDelay.key`), 0 when none was.
+    public func subtitleDelay(forKey key: String) -> Double {
+        subtitleDelayRecord(key: key)?.delay ?? 0
+    }
+
+    /// Remembers `delay` for the video `key`, newest first; 0 forgets it. Past
+    /// `SubtitleDelay.maxEntries` the oldest delays go.
+    public func setSubtitleDelay(_ delay: Double, forKey key: String, at date: Date = Date()) {
+        let delay = SubtitleDelay.clamped(delay)
+        if delay == 0 {
+            try? context.delete(model: SubtitleDelayRecord.self, where: #Predicate { $0.key == key })
+        } else if let record = subtitleDelayRecord(key: key) {
+            record.delay = delay
+            record.updated = date
+        } else {
+            context.insert(SubtitleDelayRecord(key: key, delay: delay, updated: date))
+            let count = (try? context.fetchCount(FetchDescriptor<SubtitleDelayRecord>())) ?? 0
+            if count > SubtitleDelay.maxEntries {
+                var oldest = FetchDescriptor<SubtitleDelayRecord>(sortBy: [SortDescriptor(\.updated)])
+                oldest.fetchLimit = count - SubtitleDelay.maxEntries
+                for record in (try? context.fetch(oldest)) ?? [] { context.delete(record) }
+            }
+        }
+        saveOrReport("a subtitle delay")
+    }
+
+    public func subtitleDelayCount() -> Int {
+        (try? context.fetchCount(FetchDescriptor<SubtitleDelayRecord>())) ?? 0
+    }
+
+    private func subtitleDelayRecord(key: String) -> SubtitleDelayRecord? {
+        var descriptor = FetchDescriptor<SubtitleDelayRecord>(predicate: #Predicate { $0.key == key })
         descriptor.fetchLimit = 1
         return try? context.fetch(descriptor).first
     }

@@ -82,6 +82,23 @@ import SwiftData
     }
 }
 
+/// The subtitle delay chosen for one video (`SubtitleDelay.key`, the same identity as
+/// `ResumeRecord`); normal tabs only, and only a delay other than 0. At most
+/// `SubtitleDelay.maxEntries`, the newest.
+@Model final class SubtitleDelayRecord {
+    var key = ""
+    var delay = 0.0
+    var updated = Date.distantPast
+
+    #Index<SubtitleDelayRecord>([\.key], [\.updated])
+
+    init(key: String, delay: Double, updated: Date) {
+        self.key = key
+        self.delay = delay
+        self.updated = updated
+    }
+}
+
 /// One value a userscript (`GM_setValue`) or an extension (`storage.local`) stored. `owner` is
 /// `userscript:<id>` or `extension:<id>`, `value` the JSON text. Within `ScriptStorageBudget` per
 /// owner; fine to lose, like everything in this store.

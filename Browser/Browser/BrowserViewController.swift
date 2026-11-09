@@ -2914,6 +2914,13 @@ final class BrowserViewController: UIViewController {
         let resumeTime = PlaybackResume.resumeTime(
             saved: resumeKey.flatMap { BrowserStore.shared.playbackPosition(forKey: $0) },
             pageStart: video?.startTime ?? 0, duration: video?.duration)
+        // The subtitle delay chosen for this video before: in the profile's store for a normal tab,
+        // in memory only for a private one (`PrivateSession`).
+        let isPrivate = tab.isPrivate
+        let delayKey = subtitles.isEmpty ? nil : SubtitleDelay.key(pageURL: pageURL, videoURL: url)
+        let subtitleDelay = delayKey.map {
+            isPrivate ? PrivateSession.subtitleDelays.delay(forKey: $0) : BrowserStore.shared.subtitleDelay(forKey: $0)
+        }
         let title = video.map(\.title).flatMap { $0.isEmpty ? nil : $0 } ?? tab.displayTitle
         // Now Playing shows the player's title too; a private tab shows only "Private Tab".
         let source = NativeVideoPlayer.Source(
@@ -2927,7 +2934,8 @@ final class BrowserViewController: UIViewController {
                 captionsAlwaysOn: NativeVideoPlayer.systemCaptionsAlwaysOn,
                 preferredLanguages: NativeVideoPlayer.systemCaptionLanguages),
             isResuming: resumeTime != nil,
-            rate: PlaybackSpeed.startRate(pageRate: video?.rate ?? 1))
+            rate: PlaybackSpeed.startRate(pageRate: video?.rate ?? 1),
+            subtitleDelay: subtitleDelay ?? 0)
         guard tab === currentTab, presentedViewController == nil, nativePlayer == nil else { return }
         if let video {
             await tab.pauseVideo(video, in: frame)
@@ -2963,6 +2971,15 @@ final class BrowserViewController: UIViewController {
                 return
             }
             self.present(controller, animated: true) { completion(true) }
+        }
+        if let delayKey {
+            player.onSubtitleDelayChange = { delay in
+                if isPrivate {
+                    PrivateSession.subtitleDelays.set(delay, forKey: delayKey)
+                } else {
+                    BrowserStore.shared.setSubtitleDelay(delay, forKey: delayKey)
+                }
+            }
         }
         if let resumeKey {
             player.onCheckpoint = { position, duration in

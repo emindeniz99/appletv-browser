@@ -3,9 +3,9 @@
 //  BrowserUITests
 //
 //  Playback ideas from the comparison with other TV browsers (docs/research/2026-11-08-comparison.md,
-//  C16, C17, C27, and the subtitle and visibility checks): the page's video coming back after the
-//  native player closes, the native player's headers on a redirect, invisible layers that catch
-//  clicks, and subtitles a page made in script. Each test reads what the page or the server saw
+//  C13, C16, C17, C27, and the subtitle and visibility checks): the page's video coming back after
+//  the native player closes, the native player's headers on a redirect, invisible layers that catch
+//  clicks, subtitles a page made in script, and the subtitle delay. Each test reads what the page or the server saw
 //  from the test server (`/test-state`), because nothing of the page shows while the player covers
 //  it.
 //
@@ -158,7 +158,133 @@ nonisolated final class PlaybackHardening: XCTestCase {
         pressMenu(app, until: [Self.surface])
     }
 
+    // MARK: Subtitle delay (C13)
+
+    /// `/subtitle-delay` times every cue 2 s late. Earlier four times (-2.0 sec) must show the
+    /// cue due 2 s later at once; the delay must come back when the same video opens again, and
+    /// Reset must take it away. The player is paused, so the time stands still and only the delay
+    /// moves the cue: with cues a second long, -2 s shows exactly the cue numbered 2 higher.
+    @MainActor
+    func testSubtitleDelayMovesTheShownCue() throws {
+        let app = launch(page: "/subtitle-delay")
+        openNativePlayer(app)
+        try pauseOnCue(app)
+        // A delay left by an earlier run of this test is remembered too: start from 0.
+        chooseSubtitleDelay(app, "Reset")
+        Thread.sleep(forTimeInterval: 0.5)
+        let start = try cueNumber(app)
+        for step in 1...4 {
+            chooseSubtitleDelay(app, "Earlier")
+            Thread.sleep(forTimeInterval: 0.5)
+            if step == 1 { XCTAssertLessThanOrEqual(try cueNumber(app) - start, 1, "one press moved more than 0.5 s") }
+        }
+        XCTAssertEqual(try cueNumber(app), start + 2, "-2.0 sec does not show the cue due 2 s later")
+
+        // Closed and opened again: the same video keeps its delay.
+        pressMenu(app, until: [Self.surface])
+        openNativePlayer(app)
+        try pauseOnCue(app)
+        let delayed = try cueNumber(app)
+        openSubtitleDelayMenu(app)
+        XCTAssertTrue(shownDelay(app).contains("2"), "the menu does not show the remembered delay")
+        let reset = menuItem(app, "Reset")
+        moveFocus(app, to: reset)
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 0.5)
+        XCTAssertEqual(try cueNumber(app), delayed - 2, "the remembered delay was not applied, or Reset did not undo it")
+        pressMenu(app, until: [Self.surface])
+    }
+
+    /// A delay chosen in a private tab lives in memory: the private tab gets it back, and a normal
+    /// tab with the same video, after a relaunch, does not find it in the store.
+    @MainActor
+    func testSubtitleDelayInAPrivateTabIsNotStored() throws {
+        var app = launch(page: "/subtitle-delay")
+        openNativePlayer(app)
+        try pauseOnCue(app)
+        chooseSubtitleDelay(app, "Reset")
+        app.terminate()
+
+        app = launch(page: "/subtitle-delay", arguments: ["-WBTestPrivate", "YES"])
+        openNativePlayer(app)
+        try pauseOnCue(app)
+        chooseSubtitleDelay(app, "Earlier")
+        pressMenu(app, until: [Self.surface])
+        openNativePlayer(app)
+        try pauseOnCue(app)
+        openSubtitleDelayMenu(app)
+        XCTAssertTrue(shownDelay(app).contains("5"), "the private tab lost its delay")
+        app.terminate()
+
+        app = launch(page: "/subtitle-delay")
+        openNativePlayer(app)
+        try pauseOnCue(app)
+        openSubtitleDelayMenu(app)
+        XCTAssertFalse(shownDelay(app).contains("5"), "the private tab's delay reached the store")
+        XCUIRemote.shared.press(.menu)
+    }
+
     // MARK: Helpers
+
+    /// The current delay as the open Subtitle Delay menu shows it under Reset ("Now -0.5 sec").
+    @MainActor
+    private func shownDelay(_ app: XCUIApplication) -> String {
+        let now = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Now '")).firstMatch
+        XCTAssertTrue(now.waitForExistence(timeout: 2), "the menu does not show the delay")
+        return now.label
+    }
+
+    /// Pauses the native player once a cue of `/subtitle-delay` shows; the transport bar stays.
+    @MainActor
+    private func pauseOnCue(_ app: XCUIApplication) throws {
+        let cue = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'At '")).firstMatch
+        XCTAssertTrue(cue.waitForExistence(timeout: 8), "no subtitle line in the native player")
+        XCUIRemote.shared.press(.playPause)
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    /// N of the cue on screen, "At N s".
+    @MainActor
+    private func cueNumber(_ app: XCUIApplication) throws -> Int {
+        let cue = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'At '")).firstMatch
+        let label = cue.exists ? cue.label : ""
+        return try XCTUnwrap(Int(label.dropFirst(3).prefix { $0.isNumber }), "no cue to read: '\(label)'")
+    }
+
+    /// Opens the transport bar's Subtitle Delay menu: Up from the progress bar reaches the
+    /// Subtitles button, Right the next one. Left and Right on the progress bar would scrub.
+    @MainActor
+    private func openSubtitleDelayMenu(_ app: XCUIApplication) {
+        let button = app.cells["Subtitle Delay"].firstMatch
+        if !button.hasFocus {
+            XCUIRemote.shared.press(.up)
+            Thread.sleep(forTimeInterval: 0.6)
+            for _ in 0..<4 where !button.hasFocus {
+                XCUIRemote.shared.press(.right)
+                Thread.sleep(forTimeInterval: 0.6)
+            }
+        }
+        XCTAssertTrue(button.hasFocus, "Subtitle Delay is not in the transport bar")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(menuItem(app, "Earlier").waitForExistence(timeout: 3), "the Subtitle Delay menu did not open")
+    }
+
+    /// An item of the open menu that takes focus. AVKit lists each item twice; the one that takes
+    /// focus has its image's name after a comma ("Earlier, remove").
+    @MainActor
+    private func menuItem(_ app: XCUIApplication, _ title: String) -> XCUIElement {
+        app.cells.matching(NSPredicate(format: "label BEGINSWITH %@", title + ",")).firstMatch
+    }
+
+    /// Chooses `item` in the Subtitle Delay menu; the menu closes after each choice.
+    @MainActor
+    private func chooseSubtitleDelay(_ app: XCUIApplication, _ item: String) {
+        openSubtitleDelayMenu(app)
+        let cell = menuItem(app, item)
+        moveFocus(app, to: cell)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(cell.waitForNonExistence(timeout: 3), "the menu stayed open after \(item)")
+    }
 
     static let surface = "browser.surface"
 

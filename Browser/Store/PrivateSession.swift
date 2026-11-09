@@ -13,10 +13,13 @@ import Foundation
 @MainActor
 enum PrivateSession {
     static var choices = PrivateSiteChoices()
+    /// Subtitle delays chosen in the native player for private tabs' videos.
+    static var subtitleDelays = SubtitleDelay.Memory()
 
     /// The last private tab closed: its choices go with its cookies and storage.
     static func end() {
         choices.end()
+        subtitleDelays = SubtitleDelay.Memory()
         AdvancedBlocker.privateDisabled = DisabledAdvancedRules()
     }
 }
