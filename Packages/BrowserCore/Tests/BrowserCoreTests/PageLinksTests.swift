@@ -153,7 +153,7 @@ private func list(_ setup: String) throws -> (Listed, JSValue) {
         (function(){
           var win = (function(){ \(setup) })();
           var res = (\(PageFunctions.linkTargets))(win, '\(PageFunctions.linkSelector)', '\(PageFunctions.linkWeakSelector)',
-            \(PageFunctions.framePath), \(PageFunctions.linkBox));
+            \(PageFunctions.framePath));
           return {rects: res.items.map(function(m) { return [m.l, m.t, m.r, m.b]; }),
                   hidden: res.items.map(function(m) { return !!m.o; }),
                   kinds: res.items.map(function(m) { return m.k; }),

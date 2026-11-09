@@ -61,7 +61,7 @@ extension PageFunctions {
         }
         """
 
-    /// `function(window, strong, weak, framePath, linkBox) -> {vw, vh, items, els, frames}`: every
+    /// `function(window, strong, weak, framePath) -> {vw, vh, items, els, frames}`: every
     /// element of `window`'s page the ring can reach, in its viewport's CSS pixels: what matches
     /// `strong` (`linkSelector`); what matches `weak` (`linkWeakSelector`) unless its `tabindex` is
     /// negative; and the outermost element with a pointer cursor. Open shadow roots (closed ones
@@ -82,7 +82,7 @@ extension PageFunctions {
     /// Only elements within two screens above and three below are listed, and at most 6,000
     /// elements are looked at, so a long page costs about the same as a short one.
     public static let linkTargets = """
-        function(win, strong, weak, framePath, linkBox) {
+        function(win, strong, weak, framePath) {
           var doc = win.document, vw = win.innerWidth || 0, vh = win.innerHeight || 0;
           var items = [], els = [], frames = [], seen = 0, limit = 6000;
           var hosts = /^(ARTICLE|ASIDE|BLOCKQUOTE|BODY|DIV|FOOTER|H[1-6]|HEADER|MAIN|NAV|P|SECTION|SPAN)$/;

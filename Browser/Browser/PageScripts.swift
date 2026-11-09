@@ -580,7 +580,7 @@ enum PageScripts {
 
     private static let linkTargetsBody = """
         var res = (\(PageFunctions.linkTargets))(window, '\(PageFunctions.linkSelector)', '\(PageFunctions.linkWeakSelector)',
-          \(PageFunctions.framePath), \(PageFunctions.linkBox));
+          \(PageFunctions.framePath));
           window.__wbLinks = res.els;
           res.cur = window.__wbLinkFocus ? res.els.indexOf(window.__wbLinkFocus) : -1;
           delete res.els;
