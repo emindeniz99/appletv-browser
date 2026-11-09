@@ -2521,18 +2521,33 @@ final class BrowserViewController: UIViewController {
         let pageURL = tab.webView?.url ?? tab.url
         let storedCookies = await tab.storedCookies()
         // Only the cookies the page's own site would send with this URL, from a frame of that site.
-        let cookies = MediaRequest.cookies(storedCookies, for: url, pageURL: pageURL, frameURL: mediaFrameURL)
+        var cookies = MediaRequest.cookies(storedCookies, for: url, pageURL: pageURL, frameURL: mediaFrameURL)
         let referrer = MediaRequest.referrer(mediaURL: url, referrerURL: mediaFrameURL ?? pageURL)
         Diagnostics.log(
             .video,
             "Native player request: Referer \(referrer.kind)\(mediaFrameURL == nil ? "" : " from its frame"), "
                 + "\(cookies.count) cookies")
         let userAgent = tab.webView?.userAgentInUse
-        let headers = referrer.value.map { ["Referer": $0] } ?? [:]
+        var headers = referrer.value.map { ["Referer": $0] } ?? [:]
+        // AVPlayer would carry the Referer through a redirect to another host (`MediaRedirects`):
+        // that host's address is played instead, without it.
+        var playURL = url
+        if !headers.isEmpty,
+            let moved = await MediaRedirects.crossHostTarget(of: url, headers: headers, userAgent: userAgent)
+        {
+            headers = MediaRequest.redirectHeaders(headers, from: url, to: moved)
+            cookies = MediaRequest.cookies(storedCookies, for: moved, pageURL: pageURL, frameURL: mediaFrameURL)
+            playURL = moved
+            Diagnostics.log(.video, "The video's address redirects to another host; playing it there without a Referer")
+        }
         let mimeType =
-            PlaylistSniff.needsSniff(url)
-            ? await Self.sniffPlaylist(url, headers: headers, cookies: cookies, userAgent: userAgent) : nil
-        // A video's text tracks belong to the video's own frame.
+            PlaylistSniff.needsSniff(playURL)
+            ? await Self.sniffPlaylist(playURL, headers: headers, cookies: cookies, userAgent: userAgent) : nil
+        if video?.tracks.contains(where: \.cut) == true {
+            Diagnostics.log(.video, "Reading the page's subtitle cues stopped after \(PageTextTrack.cueBudget) ms")
+        }
+        // A video's text tracks belong to the video's own frame. Cues WebKit has loaded are shown
+        // as they are; a file is fetched only for a track without them (`inlineTimeline`).
         let subtitles = (video?.subtitleTracks ?? []).map { track in
             NativeVideoPlayer.Subtitles(
                 name: track.localizedDisplayName,
@@ -2551,7 +2566,7 @@ final class BrowserViewController: UIViewController {
         let title = video.map(\.title).flatMap { $0.isEmpty ? nil : $0 } ?? tab.displayTitle
         // Now Playing shows the player's title too; a private tab shows only "Private Tab".
         let source = NativeVideoPlayer.Source(
-            url: url, title: tab.isPrivate ? String(localized: "Private Tab") : title,
+            url: playURL, title: tab.isPrivate ? String(localized: "Private Tab") : title,
             startTime: resumeTime ?? video?.startTime ?? 0,
             autoplays: NativePlayback.autoplays(trigger: trigger, pageWasPaused: video?.paused ?? true),
             headers: headers, cookies: cookies,
@@ -2613,7 +2628,15 @@ final class BrowserViewController: UIViewController {
             if let resumeKey { Self.rememberPosition(ending, forKey: resumeKey, page: pageURL, title: title) }
             guard let tab, let video else { return }
             let rate = PlaybackSpeed.handbackRate(selected: ending.rate, started: source.rate)
-            Task { await tab.restoreVideo(video, time: ending.handbackTime, rate: rate, in: frame) }
+            // A live stream's time in the player means nothing in the page: the ladder sends the
+            // page's stream to its live edge instead (`HandbackReattach`).
+            let time = ending.isLive ? nil : ending.handbackTime
+            Task {
+                await tab.restoreVideo(video, time: time, rate: rate, in: frame)
+                tab.reattachVideo(video, time: time, live: ending.isLive, play: ending.wasPlaying, in: frame) {
+                    [weak self] in self?.nativePlayer == nil
+                }
+            }
         }
         nativePlayer = player
         isNativePlayerPrivate = tab.isPrivate
@@ -2657,7 +2680,7 @@ final class BrowserViewController: UIViewController {
             request.setValue(value, forHTTPHeaderField: field)
         }
         if let userAgent { request.setValue(userAgent, forHTTPHeaderField: "User-Agent") }
-        guard let (data, response) = try? await sniffSession.data(for: request),
+        guard let (data, response) = try? await sniffSession.data(for: request, delegate: MediaRedirects.headerRule),
             let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status),
             PlaylistSniff.isHLSPlaylist(data.prefix(PlaylistSniff.prefixLength))
         else { return nil }

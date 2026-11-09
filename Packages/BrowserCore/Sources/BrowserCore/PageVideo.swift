@@ -171,12 +171,15 @@ public struct PageTextTrack: Decodable, Equatable, Sendable {
     public var showing: Bool
     /// True for a `<track default>`: the page's own choice when the user wants captions.
     public var isDefault: Bool
-    /// Cues the page already loaded, for tracks the page built in script without a file.
+    /// Cues WebKit has loaded for the track: a track the page built in script, or a `<track>`
+    /// whose file is in (`collect`).
     public var cues: [SubtitleCue]?
+    /// Reading the cues stopped at `cueBudget`, so `cues` holds only the first ones, or none.
+    public var cut: Bool
 
     public init(
         kind: String, label: String = "", language: String = "", src: String? = nil, showing: Bool = false,
-        isDefault: Bool = false, cues: [SubtitleCue]? = nil
+        isDefault: Bool = false, cues: [SubtitleCue]? = nil, cut: Bool = false
     ) {
         self.kind = kind
         self.label = label
@@ -185,7 +188,50 @@ public struct PageTextTrack: Decodable, Equatable, Sendable {
         self.showing = showing
         self.isDefault = isDefault
         self.cues = cues
+        self.cut = cut
     }
+
+    /// How long the page script may spend reading cues, in milliseconds, for all of a video's
+    /// tracks together. Play Video waits for its answer, and a page with many long tracks, or
+    /// cues whose text is slow to read, would hold it up; past the budget the remaining cues are
+    /// left out (`cut`).
+    public static let cueBudget = 250
+
+    /// The most cues read from one track.
+    public static let maximumCues = 5000
+
+    /// `function(v, now, budget) -> [track]`: the text tracks of video `v` as `PageTextTrack`
+    /// reads them. `now` is the clock (`Date.now`), `budget` the milliseconds it may spend.
+    ///
+    /// The cues are read from what WebKit has loaded: a track built in script, and a `<track>`
+    /// whose file is in (its `readyState` 2). That covers a file the browser cannot fetch on its
+    /// own, such as a `blob:` address the page made, or one only the page's session can read. A
+    /// disabled track has no cues to read; its file, when it is http(s), is fetched instead.
+    public static let collect = """
+        function(v, now, budget) {
+          var out = [], elements = v.querySelectorAll('track'), list = v.textTracks || [], start = now(), spent = false;
+          for (var i = 0; i < list.length; i++) {
+            var t = list[i], el = null;
+            for (var j = 0; j < elements.length; j++) { if (elements[j].track === t) { el = elements[j]; } }
+            var item = {kind: t.kind || '', label: t.label || '', language: t.language || '',
+                        src: el ? (el.src || null) : null, showing: t.mode === 'showing', isDefault: !!(el && el.default)};
+            var cues = !el || el.readyState === 2 ? t.cues : null;
+            if (cues && cues.length) {
+              if (spent) { item.cut = true; }
+              else {
+                item.cues = [];
+                for (var k = 0; k < cues.length && k < \(maximumCues); k++) {
+                  if (k % 50 === 0 && now() - start > budget) { spent = true; item.cut = true; break; }
+                  var c = cues[k];
+                  item.cues.push({start: c.startTime, end: c.endTime, text: c.text || ''});
+                }
+              }
+            }
+            out.push(item);
+          }
+          return out;
+        }
+        """
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -196,19 +242,23 @@ public struct PageTextTrack: Decodable, Equatable, Sendable {
         showing = try container.decodeIfPresent(Bool.self, forKey: .showing) ?? false
         isDefault = try container.decodeIfPresent(Bool.self, forKey: .isDefault) ?? false
         cues = try container.decodeIfPresent([SubtitleCue].self, forKey: .cues)
+        cut = try container.decodeIfPresent(Bool.self, forKey: .cut) ?? false
     }
 
     private enum CodingKeys: String, CodingKey {
-        case kind, label, language, src, showing, isDefault, cues
+        case kind, label, language, src, showing, isDefault, cues, cut
     }
 
     /// The WebVTT file to fetch, when it is an http(s) URL.
     public var url: URL? { src.flatMap(PageVideo.playable) }
 
-    /// The cues the page already holds, as plain text, for a track built in script. WebVTT
-    /// markup in cue text is removed as for a fetched file.
+    /// The cues the page already holds, as plain text, to show instead of fetching the track's
+    /// file: WebKit has them for a track built in script and for a `<track>` whose file loaded,
+    /// a `blob:` one included. Nil when there are none, and when reading them was cut short for
+    /// a track whose file can be fetched whole. WebVTT markup in cue text is removed as for a
+    /// fetched file.
     public var inlineTimeline: SubtitleTimeline? {
-        guard let cues, !cues.isEmpty else { return nil }
+        guard let cues, !cues.isEmpty, !(cut && url != nil) else { return nil }
         return SubtitleTimeline(
             cues: cues.compactMap { cue in
                 let text = WebVTT.plainText(cue.text)

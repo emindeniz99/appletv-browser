@@ -325,6 +325,8 @@ struct SettingsView: View {
                             "What a site's full-screen button opens. Site's Player keeps the site's own controls; a video's own full-screen request still opens the Native Player, the only video full screen on Apple TV."
                     )
                     .accessibilityIdentifier("settings.fullScreenPlayer")
+                    SettingToggle("Let Clicks Through", isOn: $settings.clickThroughLayers, about: About.clickThrough)
+                        .accessibilityIdentifier("settings.clickThroughLayers")
                     NavigationLink {
                         WebsiteSettingsView()
                     } label: {
@@ -737,6 +739,8 @@ enum About {
     static let boldText: LocalizedStringKey = "Thickens thin text and darkens faint text."
     static let hideStickyBars: LocalizedStringKey =
         "Headers scroll away and bars along the bottom hide. Dialogs and players stay."
+    static let clickThrough: LocalizedStringKey =
+        "An invisible layer over the whole page that catches clicks to open ads lets them through. Dialogs, players and anything with buttons stay."
 }
 
 /// The list a choice row opens; This Site's Request As button opens it too.

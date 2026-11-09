@@ -319,6 +319,13 @@ struct SiteSettingsForm: View {
             )
             .disabled(!model.canChoose)
             .accessibilityIdentifier("site.fullScreen")
+            ChoiceRow(
+                "Let Clicks Through", selection: preference(\.clickThrough),
+                choices: onOffChoices(fallback: inherited.clicksThrough(settings: settings.clickThroughLayers)),
+                about: About.clickThrough
+            )
+            .disabled(!model.canChoose)
+            .accessibilityIdentifier("site.clickThrough")
         }
     }
 
@@ -664,6 +671,7 @@ struct WebsiteSettingsView: View {
         case .referrer: String(localized: "Referrer")
         case .tabSwitch: String(localized: "When You Switch Tabs")
         case .fullScreen: String(localized: "Full-Screen Player")
+        case .clickThrough: String(localized: "Let Clicks Through")
         case .blockingOff: String(localized: "Blocking Off")
         case .bannersOff: String(localized: "Cookie Banners")
         case .parametersKept: String(localized: "Tracking Parameters")

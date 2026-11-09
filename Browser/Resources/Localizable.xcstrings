@@ -1167,6 +1167,16 @@
         }
       }
     },
+    "An invisible layer over the whole page that catches clicks to open ads lets them through. Dialogs, players and anything with buttons stay." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfanın tamamını kaplayıp reklam açmak için tıklamaları yakalayan görünmez bir katman, tıklamaları alttaki sayfaya geçirir. İletişim kutuları, oynatıcılar ve düğmesi olan her şey olduğu gibi kalır."
+          }
+        }
+      }
+    },
     "And %lld more patterns" : {
       "localizations" : {
         "tr" : {
@@ -3719,6 +3729,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@, %2$@ adresine ulaşsın mı?"
+          }
+        }
+      }
+    },
+    "Let Clicks Through" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tıklamaları Geçir"
           }
         }
       }

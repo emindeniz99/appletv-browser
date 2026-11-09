@@ -82,33 +82,12 @@ enum PageScripts {
             for (var i = 0; i < all.length; i++) { if (ids.get(all[i]) === id) { return all[i]; } }
             return null;
           }
-          // Text tracks: a <track> element's file, or the cues of a track built in script.
-          function tracks(v) {
-            var out = [], elements = v.querySelectorAll('track'), list = v.textTracks || [];
-            for (var i = 0; i < list.length; i++) {
-              var t = list[i], src = null, isDefault = false;
-              for (var j = 0; j < elements.length; j++) {
-                if (elements[j].track === t) { src = elements[j].src || null; isDefault = !!elements[j].default; }
-              }
-              var item = {kind: t.kind || '', label: t.label || '', language: t.language || '', src: src,
-                          showing: t.mode === 'showing', isDefault: isDefault};
-              if (!src && t.cues && t.cues.length) {
-                item.cues = [];
-                for (var k = 0; k < t.cues.length && k < 5000; k++) {
-                  var c = t.cues[k];
-                  item.cues.push({start: c.startTime, end: c.endTime, text: c.text || ''});
-                }
-              }
-              out.push(item);
-            }
-            return out;
-          }
           function info(v) {
             var sources = [], list = v.querySelectorAll('source');
             for (var i = 0; i < list.length; i++) { if (list[i].src) { sources.push(list[i].src); } }
             return {id: idOf(v), src: v.currentSrc || v.src || '', sources: sources, time: v.currentTime || 0,
                     duration: isFinite(v.duration) ? v.duration : -1, paused: v.paused || v.ended, rate: v.playbackRate || 1,
-                    title: document.title || '', tracks: tracks(v), preload: v.preload || '',
+                    title: document.title || '', tracks: collectTracks(v, Date.now, \#(PageTextTrack.cueBudget)), preload: v.preload || '',
                     pageCaptionsOn: !!document.querySelector(\#(JavaScript.stringLiteral(PageVideo.pageCaptionsSelector)))};
           }
           // Enlarged elements of this document (the in-page full screen), with their old style.
@@ -148,6 +127,7 @@ enum PageScripts {
             return null;
           }
           var restoreEnlarged = \#(PageFunctions.restoreEnlarged);
+          var reattachStep = \#(HandbackReattach.step), collectTracks = \#(PageTextTrack.collect);
           // The videos of `win` and of its same-origin frames, with rectangles in this window's
           // viewport. Another origin's frame throws on access and is left to its own button.
           function gather(win, path, ox, oy, depth, out) {
@@ -226,6 +206,23 @@ enum PageScripts {
               if (time >= 0) { try { v.currentTime = time; } catch (err) {} }
               if (rate > 0) { try { v.playbackRate = rate; } catch (err) {} }
               return '1';
+            },
+            // One step of the hand-back ladder (`HandbackReattach.step`) on video `id`, else on
+            // this document's largest video, for a player that put a new element in its place.
+            // JSON for `HandbackReattach.Report`.
+            reattach: function(id, o) {
+              var r = route(window, id);
+              if (r && r.win !== window) { return r.win.__wbVideo.reattach(r.id, o); }
+              var v = r && byId(r.id);
+              if (!v) {
+                var all = document.querySelectorAll('video'), area = 0;
+                for (var i = 0; i < all.length; i++) {
+                  var b = all[i].getBoundingClientRect();
+                  if (b.width >= 200 && b.height >= 112 && b.width * b.height > area) { v = all[i]; area = b.width * b.height; }
+                }
+              }
+              if (!v) { return JSON.stringify({state: 'gone', live: false, acted: false, ready: 0}); }
+              return JSON.stringify(reattachStep(v, o));
             },
             // The in-page full screen for a video AVPlayer cannot open (a blob: source): the
             // video, and each frame that holds it, fill the screen. Returns '1' or '0'.
@@ -519,6 +516,15 @@ enum PageScripts {
         let id = JavaScript.stringLiteral(id)
         let call = "window.__wbVideo.restore(\(id), \(time ?? -1), \(rate ?? -1))"
         return "(function(){ return window.__wbVideo ? \(call) : '0'; })();"
+    }
+
+    /// One step of the hand-back ladder on the video `id` (`HandbackReattach`): `step` indexes
+    /// `HandbackReattach.schedule`, `time` is the player's position (nil for none), `live` and
+    /// `play` say whether it is a live stream that plays again. Answers the report as JSON.
+    static func reattachVideo(id: String, step: Int, time: Double?, live: Bool, play: Bool) -> String {
+        let options = "{step: \(step), time: \(time ?? -1), live: \(live), play: \(play)}"
+        let call = "window.__wbVideo.reattach(\(JavaScript.stringLiteral(id)), \(options))"
+        return "(function(){ return window.__wbVideo ? \(call) : ''; })();"
     }
 
     /// What the hover test and link magnetism count as clickable.
