@@ -2,10 +2,11 @@
 # Merges a branch into main the one checked way, so main only ever holds merges that passed:
 #   1. a real merge commit (--no-ff) of the branch onto origin/main, in a scratch worktree, so
 #      this checkout and its uncommitted work are never touched;
-#   2. `mise run lint`, then a Release build for the Apple TV and the BrowserCore package tests at
-#      the same time, stopping both when either fails (only the lint when the merge changes nothing
-#      but docs/ and root *.md files);
-#   3. only if all three pass: push to origin main and fast-forward this checkout;
+#   2. `mise run lint`; `mise run build:tools` when the merge touches scripts/blocklists/ or
+#      Packages/BrowserCore/; then a Release build for the Apple TV and the BrowserCore package
+#      tests at the same time, stopping both when either fails (only the lint when the merge
+#      changes nothing but docs/ and root *.md files);
+#   3. only if every step passes: push to origin main and fast-forward this checkout;
 #   4. with --install, put the merged build on the TV (scripts/device/install.sh).
 #   With --e2e, step 2 also builds Release for the simulator and runs the phone remote's quick
 #   tier (mise run e2e:quick) in a simulator of its own, deleted afterwards: for a branch that
@@ -99,6 +100,17 @@ if ! mise -C "$tree" run lint >"$logs/lint.log" 2>&1; then
     tail -30 "$logs/lint.log"; echo "LINT FAILED (log: $logs/lint.log)"; exit 1
 fi
 echo "lint ok ($(($(date +%s) - started)) s)"
+
+# The block list tools link BrowserBlocking but are a package of their own, so neither the app
+# build nor the package tests compile them: a change to either side could break the next
+# `mise run blocklists` unseen (2026-11-09, e13edd9).
+if [ "$docs_only" = 0 ] && printf '%s\n' "$changed" | grep -qE '^(scripts/blocklists/|Packages/BrowserCore/)'; then
+    started=$(date +%s)
+    if ! mise -C "$tree" run build:tools >"$logs/tools.log" 2>&1; then
+        grep -E 'error:' "$logs/tools.log" | head -20; echo "TOOLS BUILD FAILED (log: $logs/tools.log)"; exit 1
+    fi
+    echo "tools ok ($(($(date +%s) - started)) s)"
+fi
 
 if [ "$docs_only" = 0 ]; then
     # The Release build and the package tests run at the same time, each under its own lock

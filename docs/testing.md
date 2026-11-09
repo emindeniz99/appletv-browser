@@ -241,9 +241,15 @@ git ignores but a build needs (`Config/Local.xcconfig`, `mise.local.toml`,
 the bundled block lists), and runs `mise run lint`, then a Release build for
 the Apple TV and every package test at the same time, each under its own
 lock (`xcode-build`, `native-tests`). When one of the two fails, the gate
-stops the other (devlock ends what it started) and says which failed. It
-pushes and fast-forwards this checkout only if all three pass; `--install`
-then puts the merged build on the TV.
+stops the other (devlock ends what it started) and says which failed. When
+the merge touches `scripts/blocklists/` or `Packages/BrowserCore/`, it also
+runs `mise run build:tools` after the lint. That task compiles the block
+list builder and `rule-dump`, which link BrowserBlocking but which the app
+build and the package tests never compile. On 2026-11-09 a merge (e13edd9)
+broke the builder and every gate step still passed; the next
+`mise run blocklists` was the first thing to fail. The gate pushes and
+fast-forwards this checkout only if every step passes; `--install` then
+puts the merged build on the TV.
 Your checkout and its uncommitted work are never touched.
 
 With `--e2e` it also builds Release for the simulator (into

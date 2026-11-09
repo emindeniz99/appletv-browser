@@ -19,6 +19,10 @@ UV_PYTHON_DOWNLOADS = "never"
 description = "BrowserCore package tests on the Mac, under the native-tests lock (extra arguments go to swift test)"
 run = "devlock run native-tests \"BrowserCore package tests ($(basename \"$PWD\"))\" 1200 -- timeout 1200 swift test --package-path Packages/BrowserCore --scratch-path \"${WB_WORK_ROOT:-build}/swiftpm/$(basename \"$PWD\")\""
 
+[tasks."build:tools"]
+description = "Compile the Swift tools in scripts/blocklists (blocklist-builder, rule-dump), which neither the app build nor the package tests compile"
+run = "swift build --package-path scripts/blocklists --scratch-path \"${WB_WORK_ROOT:-build}/swiftpm/tools-$(basename \"$PWD\")\""
+
 [tasks."test:only"]
 description = "Only the BrowserCore tests whose name matches: mise run test:only -- <Suite, test or regex> (native-tests lock)"
 run = "devlock run native-tests \"BrowserCore tests matching a filter ($(basename \"$PWD\"))\" 1200 -- timeout 1200 swift test --package-path Packages/BrowserCore --scratch-path \"${WB_WORK_ROOT:-build}/swiftpm/$(basename \"$PWD\")\" --filter"
