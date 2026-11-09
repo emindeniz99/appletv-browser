@@ -115,6 +115,7 @@ def index(handler, query):
             ("/late-title", "A page that sets its title two seconds after it loaded (history titles)"),
             ("/drag", "Drag mode: a range slider, a box moved by mouse handlers, a canvas to draw on"),
             ("/dblclick", "Clicks with detail, double clicks, and a link set on mousemove"),
+            ("/trusted-click", "Whether a click counts as the user's: isTrusted, user activation and window.open, in the page and in another origin's frame"),
             ("/late-button", "A button that appears under the resting pointer 3 s after the load (hover refresh)"),
             ("/frames", "A field and a button in a same-origin frame, and a button in a shadow root"),
             ("/storage", "localStorage and IndexedDB: written on the first visit, read back on later ones"),
@@ -2140,6 +2141,107 @@ def cookie_probe(handler, query):
 STATE = {}
 
 
+TRUSTED_CLICK_SCRIPT = """
+var where = WHERE, n = 0, seen = [], ptype = '';
+function report(q) { fetch('/trusted-click/report?where=' + where + '&' + q); }
+function nativeOpen(url) {
+  // The browser's bootstrap replaces the main frame's window.open; a same-origin about:blank
+  // frame keeps WebKit's own, whose pop-up check is the one measured here.
+  if (where !== 'main') { return window.open(url); }
+  var helper = document.getElementById('opener');
+  return helper.contentWindow.open(url);
+}
+var btn = document.getElementById('target');
+['touchstart', 'touchend', 'pointerdown', 'mousedown', 'mouseup', 'click'].forEach(function(type) {
+  btn.addEventListener(type, function(e) {
+    seen.push(type + ':' + (e.isTrusted ? 'T' : 'f'));
+    if (type === 'pointerdown') { ptype = e.pointerType; }
+  }, true);
+});
+btn.addEventListener('click', function(e) {
+  n += 1;
+  var ua = navigator.userActivation, active = ua ? ua.isActive : 'none';
+  var opened = 'skip';
+  if (OPEN) {
+    try {
+      var url = location.protocol + '//' + location.host + '/trusted-click/popup?where=' + where + '&n=' + n;
+      opened = nativeOpen(url) ? 'window' : 'null';
+    } catch (err) { opened = 'threw'; }
+  }
+  var q = 'n=' + n + '&trusted=' + e.isTrusted + '&active=' + active + '&open=' + opened + '&ptype=' + ptype +
+    '&detail=' + e.detail + '&sy=' + Math.round(scrollY) + '&x=' + Math.round(e.clientX) + '&y=' + Math.round(e.clientY) +
+    '&events=' + encodeURIComponent(seen.join(','));
+  seen = []; ptype = '';
+  btn.textContent = where + ' #' + n + ': trusted ' + e.isTrusted + ', active ' + active;
+  if (FULLSCREEN && document.documentElement.requestFullscreen) {
+    document.documentElement.requestFullscreen().then(function() {
+      report(q + '&fs=ok'); setTimeout(function() { document.exitFullscreen(); }, 500);
+    }, function(err) { report(q + '&fs=' + encodeURIComponent(err.name)); });
+  } else {
+    report(q);
+  }
+});
+"""
+
+
+def trusted_click_script(where, query):
+    return (
+        TRUSTED_CLICK_SCRIPT.replace("WHERE", json.dumps(where))
+        .replace("OPEN", "true" if query.get("open", ["1"])[0] == "1" else "false")
+        .replace("FULLSCREEN", "true" if query.get("fs", ["0"])[0] == "1" else "false")
+    )
+
+
+@route("/trusted-click")
+def trusted_click(handler, query):
+    # Does a click count as the user's? A button in the page and one in a frame from the server's
+    # other name (another origin) each report what WebKit made of the click: isTrusted of every
+    # event it saw, navigator.userActivation.isActive in the click handler, and whether WebKit's
+    # own window.open let a window through (it asks the browser only after a user gesture, and the
+    # window then loads /trusted-click/popup). ?fs=1 also asks the main frame for full screen;
+    # ?open=0 skips the window; ?tall=1 makes the page 3000 px tall and scrolls it down 400 px
+    # after the load (the buttons stay put), for clicks on a scrolled page; ?center=1 puts the page's
+    # button where the pointer starts and leaves the frame out, for a UI test that only presses
+    # Select. GET /trusted-click/state returns what arrived, ?reset=1 empties it.
+    port = handler.server.server_port
+    tall = query.get("tall", ["0"])[0] == "1"
+    center = query.get("center", ["0"])[0] == "1"
+    frame = f"//{other_host(handler)}:{port}/trusted-click-frame?" + "&".join(
+        f"{key}={html.escape(value[0])}" for key, value in query.items() if key in ("open",))
+    return (
+        "<!doctype html><html><head><meta charset=utf-8><title>Trusted click</title><style>"
+        "body{font:28px -apple-system,sans-serif;margin:0;background:#fff}"
+        "#target{position:fixed;left:160px;top:240px;width:640px;height:420px;font-size:34px;background:#dde}"
+        "iframe#frame{position:fixed;left:980px;top:240px;width:780px;height:420px;border:6px solid #888}"
+        "p{position:fixed;left:160px;top:720px;width:1600px}"
+        + ("body{height:3000px}" if tall else "")
+        + (
+            "#target{left:50%;top:50%;transform:translate(-50%,-50%)}iframe#frame{display:none}"
+            if center else "")
+        + "</style></head><body>"
+        "<h1 style='margin:60px 160px'>Trusted click</h1>"
+        "<button id=target>Main frame button</button>"
+        f'<iframe id=frame src="{frame}"></iframe>'
+        '<iframe id=opener src="about:blank" style="display:none"></iframe>'
+        "<p>Each click reports isTrusted, user activation and whether a window opened to the server "
+        "(<code>/trusted-click/state</code>). The browser's script click reports trusted false; with "
+        "Trusted Clicks on, trusted true.</p>"
+        f"<script>{trusted_click_script('main', query)}"
+        + ("addEventListener('load', function() { setTimeout(function() { scrollTo(0, 400); }, 300); });" if tall else "")
+        + "</script></body></html>"
+    )
+
+
+@route("/trusted-click-frame")
+def trusted_click_frame(handler, query):
+    return (
+        "<!doctype html><html><head><meta charset=utf-8><style>body{margin:0;font:28px sans-serif}"
+        "#target{width:100%;height:100vh;font-size:34px;background:#ede}</style></head><body>"
+        "<button id=target>Cross-origin frame button</button>"
+        f"<script>{trusted_click_script('frame', query)}</script></body></html>"
+    )
+
+
 @route("/watchdog")
 def watchdog(handler, query):
     # A page whose player has a watchdog: whenever its video pauses, the script plays it again 300
@@ -2394,6 +2496,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.sign_in(parse_qs(url.query).get("user", [""])[0])
         if url.path == "/beacon":
             return self.send(204, "")
+        if url.path in ("/trusted-click/report", "/trusted-click/popup"):
+            entry = {k: v[0] for k, v in parse_qs(url.query).items()}
+            entry |= {"kind": url.path.rsplit("/", 1)[1], "host": self.headers.get("Host") or ""}
+            STATE.setdefault("trusted-click", []).append(entry)
+            if url.path.endswith("/popup"):
+                return self.send(200, page("Trusted click pop-up", "<p>Opened by a click.</p>"))
+            return self.send(204, "")
+        if url.path == "/trusted-click/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("trusted-click", None)
+            return self.send(200, json.dumps(STATE.get("trusted-click", [])), "application/json")
         if url.path == "/watchdog/report":
             STATE["watchdog"] = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": round(time.time(), 1)}
             return self.send(204, "")

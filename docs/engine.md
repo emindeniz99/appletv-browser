@@ -511,9 +511,42 @@ Scroll and Drag (which grabs whatever is under the pointer), and holding
 Select does nothing. Each single click then waits until a second one is
 ruled out, and the page gets no `dblclick`.
 
-Every event the browser sends is untrusted (`isTrusted` false). A site that
-checks this ignores the clicks and drags, and HTML drag and drop
-(`dragstart`, `drop`) never starts from synthetic mouse events.
+Every event the browser's scripts send is untrusted (`isTrusted` false). A
+site that checks this ignores the clicks and drags, and HTML drag and drop
+(`dragstart`, `drop`) never starts from synthetic mouse events. The clicks
+still count as the user's activation: WebKit runs `evaluateJavaScript` with
+a user gesture, so after a script click `navigator.userActivation.isActive`
+is true, WebKit's own `window.open` goes through and `requestFullscreen`
+resolves, in the page and in frames from another origin (measured in the
+tvOS 27.2 simulator,
+[research](research/2026-11-09-trusted-click.md)). Trusted Clicks, below,
+makes the click itself trusted; drags stay synthetic.
+
+### Trusted clicks
+
+Settings > Siri Remote > Trusted Clicks (per profile, off by default) has
+WebKit click at the pointer as the user would. The click script runs
+without dispatching (`PageScripts.click(…, dispatch: false)`); when it
+found a button, a link, a checkbox or a frame from another origin
+(`TrustedClick` in BrowserCore), `BrowserWebView.clickAsUser(at:)` passes
+the pointer, in the web view's coordinates, to
+`-[WKWebView _performInteraction:completionHandler:]` with a click
+`_WKTextExtractionInteraction` (private API). WebKit hit-tests the point,
+enters frames from other origins itself and sends `pointerdown`,
+`mousedown`, `mouseup` and `click` with `isTrusted` true.
+
+- Fields, sign-in forms and `<select>` keep the browser's prompt, as before.
+- The second click of a double click is the script's: WebKit's click has
+  `detail` 1 and sends no `dblclick`.
+- A WebKit without the three classes (`WebKitWebViewInteraction`,
+  `WebKitTextExtractionInteraction`, `WebKitTextExtractionInteractionResult`,
+  optional bridge parts) hides the setting; an interaction that reports an
+  error is logged (`Trusted click failed`) and the script clicks instead.
+- In the simulator, 20 of 20 clicks on `/trusted-click` were trusted, half
+  of them in a frame from another origin, on a scrolled page and at 150%
+  page zoom too. The touch routes other browsers tried crash the app on
+  tvOS 27.2 ([research](research/2026-11-09-trusted-click.md)). Not yet
+  tried on an Apple TV.
 
 ### Focus
 

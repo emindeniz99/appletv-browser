@@ -762,6 +762,25 @@ final class BrowserWebView: UIView {
         }
     }
 
+    /// Trusted Clicks (`TrustedClick` in BrowserCore): WebKit clicks at `point`, in this view's
+    /// coordinates, as the user would, through `_performInteraction:` (private API). True when
+    /// WebKit ran the click; false when this WebKit cannot or it reported an error, and the
+    /// caller then clicks with the script.
+    func clickAsUser(at point: CGPoint) async -> Bool {
+        guard let interactionClass = WebKitRuntime.clickInteraction,
+            let performer = (engine as AnyObject) as? WebKitWebViewInteraction
+        else { return false }
+        let interaction = interactionClass.init(action: 0)
+        interaction.setLocation(engineView.convert(point, from: self))
+        return await withCheckedContinuation { continuation in
+            performer.performInteraction(interaction) { result in
+                let error = (result as? WebKitTextExtractionInteractionResult)?.error
+                if let error { Diagnostics.log(.input, "Trusted click failed: \(String(describing: error))") }
+                continuation.resume(returning: result != nil && error == nil)
+            }
+        }
+    }
+
     /// Runs `script` in `frame` (nil for the main frame) in WebKit's default client world, as
     /// `evaluateIsolated(_:)` does: the world the client scripts live in. A frame that has gone
     /// away, or a WebKit without content worlds, gives nil.
