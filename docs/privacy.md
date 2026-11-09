@@ -188,6 +188,7 @@ Updates shows the sheet for the new one.
 | History (no count limit) and every saved normal tab | the store in `Caches/Store`, which tvOS may empty ([`storage.md`](storage.md#the-store-in-caches)) | History: Clear History (Settings or the History panel), Reset Everything, and Clear History On Exit. Saved tabs: closing them |
 | Each normal tab's Back and Forward list (WebKit's `interactionState`: the addresses, titles and form state of the pages behind and ahead) and its session storage, at most 64 KB each | the store in `Caches/Store`, with the tab ([`storage.md`](storage.md#tab-history)) | The list: Clear History, Reset Everything, Clear History On Exit, closing the tab. Session storage: Clear Cookies & Website Data and any Clear Site Data in a normal tab. Private tabs: never written |
 | Where the native player stopped in each video of normal tabs, the newest 500, with the page's address and title and the video's length (the start page's Continue Watching row) | the store in `Caches/Store` | Clear History, Reset Everything and Clear History On Exit; watching a video to the end |
+| The subtitle delay chosen in the native player for each video of normal tabs, the newest 500, under the same key as the position (the page's address, and the video's site and path without its query) | the store in `Caches/Store` | Clear History, Reset Everything and Clear History On Exit; Reset in the player's Subtitle Delay menu. Private tabs: memory only, until the last private tab closes |
 | What the page's audio and video are doing (play state, time, rate, per element) | memory, per tab | the next page in that tab, closing the tab. Never written to disk or the log |
 | The stream addresses the page loaded (`.m3u8`, `.mpd`, `.mp4`, `.m4v`, `.mov` from `fetch` and `XMLHttpRequest`, and the `src` of `<video>` elements), with the kind, the host of the frame that loaded them (as WebKit reports it) and the time, the newest 50 per tab | memory, per tab | the next page in that tab (a committed navigation), closing the tab, quitting the app. Never written to disk or the log, private tabs included |
 | Each subframe's place in the page's frame tree (its index in each parent, `1.0`) with WebKit's handle for that frame, so a click can go into a frame from another origin | memory, per tab | the next page in that tab, closing the tab. Never written to disk or the log |
@@ -208,7 +209,8 @@ the log. At most 400 lines per page. A private tab gets no probe unless
 `-WBTestPrivate` is given too ([`testing.md`](testing.md#diagnosing-a-site)).
 
 Settings > Privacy > Clear History On Exit (off by default) clears the
-history, the video positions behind Continue Watching and Recently Closed
+history, the video positions behind Continue Watching, the subtitle delays
+and Recently Closed
 whenever the app goes to the background or is quit. It keeps cookies and
 website data, the open tabs (On Launch can still bring them back) and the
 per-site lists (zoom, This Site's choices, blocking, banners, tracking
@@ -368,7 +370,8 @@ turns purple), the menu header, its start page and its card.
   Closed, and is left out of the saved session, Back and Forward list and
   session storage included. Its start page has no
   Continue Watching row. A video in a private tab never resumes from a position a normal
-  tab saved.
+  tab saved. A subtitle delay chosen there stays in memory
+  (`PrivateSession.subtitleDelays`) and goes with the last private tab.
 - It sends no suggestions and fetches no icons or manifests; a favourite
   made from a private tab gets its large icon at the site's next visit
   in a normal tab.

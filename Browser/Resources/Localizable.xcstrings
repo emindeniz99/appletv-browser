@@ -2650,6 +2650,16 @@
         }
       }
     },
+    "Earlier" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha Erken"
+          }
+        }
+      }
+    },
     "Emerald" : {
       "comment" : "Accent color name",
       "localizations" : {
@@ -3716,6 +3726,16 @@
         }
       }
     },
+    "Later" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha Geç"
+          }
+        }
+      }
+    },
     "Lavender" : {
       "comment" : "Accent color name",
       "localizations" : {
@@ -4308,6 +4328,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Şimdi"
+          }
+        }
+      }
+    },
+    "Now %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şu an %@"
           }
         }
       }
@@ -6191,6 +6221,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gönderildi"
+          }
+        }
+      }
+    },
+    "Subtitle Delay" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altyazı Gecikmesi"
           }
         }
       }

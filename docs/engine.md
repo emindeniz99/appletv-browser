@@ -2501,6 +2501,30 @@ own AVPlayerViewController
   shows it. An untouched speed leaves the page's rate alone, so a page at a
   rate the menu lacks (1.75×) keeps it. Resetting to 1× was the other
   choice; it would throw away a speed the user just picked.
+- Match frame rate (C11, 2026-11-09): the player sets
+  `appliesPreferredDisplayCriteriaAutomatically` (AVKit, tvOS 11.2+, still
+  in the tvOS 27.2 SDK) before it is presented, as the SDK header asks.
+  The browser only opts in: with the TV's Settings > Video and Audio >
+  Match Content (Match Frame Rate, Match Dynamic Range) on, AVKit gives
+  the item's display criteria to the window's `AVDisplayManager` while the
+  player is full screen and resets them when it closes; with the setting
+  off nothing changes. The cost is the TV's mode switch: about a second of
+  black when the player opens, and again when it closes, whenever the
+  video's rate or range differs from the TV's current mode. There is one
+  `AVPlayerViewController` in the app (`NativeVideoPlayer.controller`), so
+  every way in gets it: Play Video, a held Play/Pause, a page's full-screen
+  request, a captured stream, Picture in Picture coming back. AVKit reads
+  the criteria from the asset: an MP4's video track, and for HLS the
+  master playlist's `FRAME-RATE` and `VIDEO-RANGE` attributes, which
+  Apple's HLS authoring specification asks for. A playlist without them
+  gives AVKit nothing to match. The browser does not set
+  `AVDisplayManager.preferredDisplayCriteria` itself: it would have to
+  guess the rate from a variant AVKit already chose, and a hand-set value
+  fights AVKit's own reset. Each player logs `Native player: match frame
+  rate on, the TV's Match Content on` (or `off`, from
+  `isDisplayCriteriaMatchingEnabled`). The simulator has no display modes:
+  it logged `off` and switches nothing. `/frame-rate` plays a 25 fps
+  video for the check on the TV (device checklist 17b).
 - Subtitles come from what WebKit has loaded whenever it has them
   (`PageTextTrack.collect`): the cues of a track built in script, and of a
   `<track>` whose file is in (its `readyState` 2), are sent with the video.
@@ -2541,6 +2565,36 @@ own AVPlayerViewController
   explains) lifts it for 5 s too (`SubtitleLift`): in the simulator the
   short progress bar AVKit shows when a finished video plays again came
   without the transport-bar callback.
+- Subtitle Delay (C13, 2026-11-09; the step and limit are mrowser's
+  `SubtitleSyncController`, MIT, taken as an idea, no code): a second
+  transport-bar menu beside Subtitles, shown whenever the video has page
+  subtitles. Earlier and Later move the cues 0.5 s a press, up to 30 s
+  either way (`SubtitleDelay` in BrowserCore), and Reset, whose second
+  line shows the current delay ("Now -1.5 sec"), sets it back to 0. The
+  browser draws the page's cues itself, so the delay only moves the time
+  they are looked up at: a positive delay shows each cue later, and the
+  change shows on the paused picture at once. AVKit closes the menu after
+  each choice (tvOS has no `keepsMenuPresented`, and the menu's own
+  subtitle line is not drawn), so a further step is Select twice: focus
+  comes back on Subtitle Delay. A stream's own text tracks (an HLS
+  playlist's subtitles in AVKit's own menu) are drawn by AVKit with no
+  hook for their timing, and the delay does not touch them; drawing them
+  through `AVPlayerItemLegibleOutput` would be the way, not built. The
+  delay is kept per video under the same key as the resume position
+  (`SubtitleDelay.key` is `PlaybackResume.key`: the page address without
+  its fragment, and the source's site and path without its query, so a
+  signed source address matches and its token is not kept): in the
+  profile's store for a normal tab (`SubtitleDelayRecord`, the newest 500,
+  a delay of 0 removes the record), in memory for a private tab
+  (`PrivateSession.subtitleDelays`, gone with the last private tab). Clear
+  History clears the delays with the positions. The log says `Subtitle
+  delay -2.0 sec` at each change. In the simulator (tvOS 27.2,
+  `/subtitle-delay`, cues 2 s late): paused on "At 9 s", Earlier four
+  times showed "At 11 s"; closed and opened again, the player came back
+  at -2.0 sec and Reset took the cue 2 back
+  (`PlaybackHardening.testSubtitleDelayMovesTheShownCue`); a private tab's
+  delay came back in that tab and was not in the store after a relaunch
+  (`testSubtitleDelayInAPrivateTabIsNotStored`).
 - A player that hides the video's tracks and draws the cues itself shows
   that captions are on only on its own button. When no track shows and the
   page has a captions button marked on (`PageVideo.pageCaptionsSelector`:

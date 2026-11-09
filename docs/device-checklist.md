@@ -109,6 +109,26 @@ Record the tvOS build (Settings > General > About) with every result.
 17a. **Codecs.** Open `/codecs`: the server log gets one `codec=` line per
     `canPlayType` answer, an `mse=` line for Media Source, and `decoding=`
     lines from `navigator.mediaCapabilities`. Record them under Results.
+17b. **Match frame rate.** With the TV's Settings > Video and Audio >
+    Match Content > Match Frame Rate on and the TV in a 60 Hz mode, open
+    page 1x (`/frame-rate`, a 25 fps video) and Play Video: the screen
+    goes black for about a second while the TV switches to 50 Hz, and
+    again when the player closes (the TV's own info, or Settings > Video
+    and Audio > Format, shows the mode while playing). The diagnostics log
+    says `Native player: match frame rate on, the TV's Match Content on`.
+    With Match Frame Rate off, nothing switches and the log says `off`. Also
+    try page 5 (Apple's HLS sample, whose master playlist carries
+    `FRAME-RATE`) and note whether it switches. Put the setting back as it
+    was. The simulator has no display modes
+    ([`engine.md`](engine.md#video), "Match frame rate").
+17c. **Subtitle delay with the remote.** Page 1v (`/subtitle-delay`): Play
+    Video, then Subtitle Delay in the transport bar, Earlier four times
+    (Select twice each). Each line then shows while the picture's counter
+    reads its number, the menu's Reset line reads "Now -2.0 sec", and the
+    menu closes after each choice with focus back on Subtitle Delay. Close
+    the player and open it again: still -2.0 sec. Reset, and check the
+    menu reads well from the couch. In a private tab the delay is gone
+    after the last private tab closes.
 
 ## Input and accessibility
 

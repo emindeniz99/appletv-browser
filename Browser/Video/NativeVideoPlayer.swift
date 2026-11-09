@@ -45,6 +45,8 @@ final class NativeVideoPlayer: NSObject {
         var isResuming = false
         /// The speed to start at, one of `PlaybackSpeed.rates`.
         var rate: Float = 1
+        /// The subtitle delay remembered for this video (`SubtitleDelay`), in seconds.
+        var subtitleDelay: Double = 0
     }
 
     /// How the session ended, reported once when the player closes for good.
@@ -78,6 +80,8 @@ final class NativeVideoPlayer: NSObject {
     private var timeObserver: Any?
     private var subtitles: [Subtitles]
     private var selectedSubtitles: Int?
+    /// Seconds the page's cues are shown later (negative: earlier), from the Subtitle Delay menu.
+    private var subtitleDelay: Double
     private var subtitleTask: Task<Void, Never>?
     private let subtitleBackground = UIView()
     private let subtitleLabel = UILabel()
@@ -98,6 +102,8 @@ final class NativeVideoPlayer: NSObject {
     var restoreUserInterface: ((AVPlayerViewController, @escaping (Bool) -> Void) -> Void)?
     /// Called once, when the player is closed for good.
     var onFinish: ((Ending) -> Void)?
+    /// Called with the new delay each time the viewer changes it in the Subtitle Delay menu.
+    var onSubtitleDelayChange: ((Double) -> Void)?
     /// Called every 10 s of playback with the position to keep (`PlaybackResume.Checkpoints`) and
     /// the duration when known, so a crash or a kill of the app does not lose it.
     var onCheckpoint: ((Double, Double?) -> Void)?
@@ -131,10 +137,16 @@ final class NativeVideoPlayer: NSObject {
         item.externalMetadata = [title]
         player = AVPlayer(playerItem: item)
         subtitles = source.subtitles
+        subtitleDelay = SubtitleDelay.clamped(source.subtitleDelay)
         sourceURL = source.url
         super.init()
 
         controller.player = player
+        // Match Content (C11): with the TV's Settings > Video and Audio > Match Content on, AVKit
+        // switches the TV to the video's frame rate and dynamic range while the player is full
+        // screen, and back when it closes. Only an opt-in: with the setting off nothing changes.
+        // Set before the player is presented, as AVKit asks.
+        controller.appliesPreferredDisplayCriteriaAutomatically = true
         controller.allowsPictureInPicturePlayback = true
         controller.speeds = Self.speeds
         // `play()` starts at the default rate, and the speed menu shows it as selected.
@@ -202,6 +214,11 @@ final class NativeVideoPlayer: NSObject {
     /// The player is on screen: a failure that came while it was animating in shows now.
     func playerDidAppear() {
         if let failure = failures.playerAppeared() { showFailure(failure) }
+        let matching = controller.view.window?.avDisplayManager.isDisplayCriteriaMatchingEnabled
+        Diagnostics.log(
+            .video,
+            "Native player: match frame rate \(controller.appliesPreferredDisplayCriteriaAutomatically ? "on" : "off"), "
+                + "the TV's Match Content \(matching.map { $0 ? "on" : "off" } ?? "unknown")")
     }
 
     /// AVPlayer cannot play the video: logs it and tells the user, once, with the reason and the
@@ -315,6 +332,7 @@ final class NativeVideoPlayer: NSObject {
         let wasPlaying = player.rate != 0
         player.pause()
         onCheckpoint = nil
+        onSubtitleDelayChange = nil
         onFinish?(
             Ending(
                 time: time, duration: knownDuration,
@@ -485,8 +503,52 @@ extension NativeVideoPlayer {
                 self.showSubtitles(at: self.player.currentTime().seconds)
             }
         }
-        controller.transportBarCustomMenuItems = subtitles.isEmpty ? [] : [subtitleMenu()]
+        updateTransportBarMenus()
         showSubtitles(at: player.currentTime().seconds)
+    }
+
+    /// The Subtitles and Subtitle Delay menus, for a video with page subtitles; none without.
+    private func updateTransportBarMenus() {
+        controller.transportBarCustomMenuItems = subtitles.isEmpty ? [] : [subtitleMenu(), subtitleDelayMenu()]
+    }
+
+    /// Earlier, Later (half a second each) and Reset, which shows the current delay: AVKit shows
+    /// neither the menu's subtitle nor keeps the menu open after a choice (tvOS has no
+    /// `keepsMenuPresented`), so each step is Select twice. The delay moves only the page's
+    /// subtitles the browser draws; a stream's own text tracks are AVKit's and keep their timing.
+    private func subtitleDelayMenu() -> UIMenu {
+        let step = SubtitleDelay.name(of: SubtitleDelay.step).replacingOccurrences(of: "+", with: "")
+        let earlier = UIAction(
+            title: String(localized: "Earlier"), subtitle: step, image: UIImage(systemName: "minus.circle"),
+            attributes: subtitleDelay <= -SubtitleDelay.limit ? .disabled : []
+        ) { [weak self] _ in self?.changeSubtitleDelay(bySteps: -1) }
+        let later = UIAction(
+            title: String(localized: "Later"), subtitle: step, image: UIImage(systemName: "plus.circle"),
+            attributes: subtitleDelay >= SubtitleDelay.limit ? .disabled : []
+        ) { [weak self] _ in self?.changeSubtitleDelay(bySteps: 1) }
+        let reset = UIAction(
+            title: String(localized: "Reset"),
+            subtitle: String(localized: "Now \(SubtitleDelay.name(of: subtitleDelay))"),
+            image: UIImage(systemName: "arrow.counterclockwise")
+        ) { [weak self] _ in self?.changeSubtitleDelay(to: 0) }
+        return UIMenu(
+            title: String(localized: "Subtitle Delay"), image: UIImage(systemName: "timer"),
+            children: [earlier, later, reset])
+    }
+
+    private func changeSubtitleDelay(bySteps steps: Int) {
+        changeSubtitleDelay(to: SubtitleDelay.adjusted(subtitleDelay, bySteps: steps))
+    }
+
+    /// Applies `delay` at once, rebuilds the menu to show it and reports it to be remembered.
+    private func changeSubtitleDelay(to delay: Double) {
+        let delay = SubtitleDelay.clamped(delay)
+        guard delay != subtitleDelay else { return }
+        subtitleDelay = delay
+        Diagnostics.log(.video, "Subtitle delay \(SubtitleDelay.name(of: delay, locale: Locale(identifier: "en_US")))")
+        updateTransportBarMenus()
+        showSubtitles(at: player.currentTime().seconds)
+        onSubtitleDelayChange?(delay)
     }
 
     private func subtitleMenu() -> UIMenu {
@@ -504,7 +566,9 @@ extension NativeVideoPlayer {
     }
 
     private func showSubtitles(at time: Double) {
-        guard let index = selectedSubtitles, let text = subtitles[index].cues?.text(at: time) else {
+        guard let index = selectedSubtitles,
+            let text = subtitles[index].cues?.text(at: SubtitleDelay.cueTime(playbackTime: time, delay: subtitleDelay))
+        else {
             subtitleBackground.isHidden = true
             return
         }

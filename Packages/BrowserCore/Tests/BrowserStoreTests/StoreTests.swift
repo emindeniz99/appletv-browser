@@ -347,3 +347,59 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         #expect(store.scriptValues(owner: "extension:b").isEmpty)
     }
 }
+
+/// A subtitle delay is chosen once per video and must come back when the video opens again, in
+/// the profile's store; it must not grow without end, and Clear History must take it, since it
+/// tells what was watched.
+@MainActor @Suite struct SubtitleDelayStoreTests {
+
+    @Test("A delay is kept per video, replaced by a later one, and 0 removes it")
+    func delayPerVideo() {
+        let store = BrowserStore.inMemory()
+        #expect(store.subtitleDelay(forKey: "a") == 0)
+        store.setSubtitleDelay(-2, forKey: "a")
+        store.setSubtitleDelay(1.5, forKey: "b")
+        store.setSubtitleDelay(-2.5, forKey: "a")
+        #expect(store.subtitleDelay(forKey: "a") == -2.5)
+        #expect(store.subtitleDelay(forKey: "b") == 1.5)
+        #expect(store.subtitleDelayCount() == 2)
+        store.setSubtitleDelay(0, forKey: "a")
+        #expect(store.subtitleDelay(forKey: "a") == 0)
+        #expect(store.subtitleDelayCount() == 1)
+    }
+
+    @Test("A delay past the limit is stored clamped")
+    func clampsOnWrite() {
+        let store = BrowserStore.inMemory()
+        store.setSubtitleDelay(95, forKey: "a")
+        #expect(store.subtitleDelay(forKey: "a") == SubtitleDelay.limit)
+    }
+
+    @Test("Past the cap the oldest delays go and the newest stay")
+    func capKeepsNewest() {
+        let store = BrowserStore.inMemory()
+        let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        let total = SubtitleDelay.maxEntries + 5
+        for n in 0..<total {
+            store.setSubtitleDelay(1, forKey: "v\(n)", at: start + Double(n))
+        }
+        #expect(store.subtitleDelayCount() == SubtitleDelay.maxEntries)
+        #expect(store.subtitleDelay(forKey: "v4") == 0)
+        #expect(store.subtitleDelay(forKey: "v5") == 1)
+    }
+
+    @Test("Clear History (and so Clear History On Exit and Reset Everything) clears the delays")
+    func clearHistoryClearsDelays() {
+        let store = BrowserStore.inMemory()
+        store.setSubtitleDelay(-2, forKey: "a")
+        store.clearHistory()
+        #expect(store.subtitleDelayCount() == 0)
+    }
+
+    @Test("A delay survives reopening the store file")
+    func survivesReopening() {
+        let folder = TempFolder()
+        BrowserStore.open(at: folder.store).setSubtitleDelay(-2, forKey: "a")
+        #expect(BrowserStore.open(at: folder.store).subtitleDelay(forKey: "a") == -2)
+    }
+}
