@@ -301,6 +301,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         keepsNoHistory = webView != nil
         navigationTree = NavigationTree()
         treeKey = ""
+        ProfileStorage.current.pageSnapshots.remove(tab: id)
     }
 
     /// What `TabManager` saves of Tab History: nothing for a private tab or after Clear History.
@@ -322,6 +323,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Tab History: goes to the page `id` stands for. On WebKit's list it steps there as Back and
     /// Forward do; on another branch it loads the page again.
     func openFromHistory(_ id: Int) {
+        captureSnapshot()
         go(toNode: id)
     }
 
@@ -502,6 +504,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             load(source)
             return
         }
+        captureSnapshot()
         if let parent = navigationTree.backTarget, go(toNode: parent) { return }
         webView?.goBack()
     }
@@ -509,6 +512,7 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Forward follows the tree: to the current page's child visited most recently
     /// (`NavigationTree.forwardTarget`), else WebKit's own Forward.
     func goForward() {
+        captureSnapshot()
         if let child = navigationTree.forwardTarget, go(toNode: child) { return }
         webView?.goForward()
     }
@@ -759,11 +763,23 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
     }
 
+    /// The tab's picture for the menu's TABS row, and Tab History's for the page on screen
+    /// (`PageSnapshots`): a private tab's stays in memory.
     func captureSnapshot() {
         guard let webView, url != nil else { return }
+        let node = isReaderActive ? nil : navigationTree.current?.id
+        let page = webView.url
         Task {
             guard let image = await webView.snapshot(maxWidth: 640), webView === self.webView else { return }
             snapshot = image
+            // The page may have changed while WebKit drew it (Back pressed right after).
+            guard let node, webView.url == page, navigationTree.current?.id == node,
+                let data = PageThumbnail.jpeg(from: image)
+            else { return }
+            let snapshots = ProfileStorage.current.pageSnapshots
+            snapshots.store(data, tab: id, node: node, isPrivate: isPrivate)
+            snapshots.retain(nodes: Set(navigationTree.nodes.map(\.id)), of: id)
+            PageThumbnail.shared.didStore()
         }
     }
 
