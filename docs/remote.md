@@ -535,7 +535,9 @@ three directions of the
 - **Type:** the TV's prompt when it asks (a password field for a secure
   one; Fill and Fill and Go), an address or search with Open and Open in
   New Tab, and the favorites.
-- **Tabs:** the TV's normal tabs (select, close), New Tab and Tab History.
+- **Tabs:** the TV's normal tabs (select, close), New Tab, Tab History and
+  Favorites, a sheet to manage the favourites and bookmark files
+  ([Bookmarks on the phone](#bookmarks-on-the-phone)).
 - **Media:** Now Playing: the seek bar, back and forward 10 s, and
   play/pause (held: the menu with the media playing).
 
@@ -653,6 +655,10 @@ Phone to TV (`t`), over either transport:
 | `type` | `text`, `submit` | fills the TV's open text prompt; `submit` presses its Go button |
 | `tab` | `op`: `select`, `close` with `id`; `new` | tab list actions, normal tabs only |
 | `fav` | `id` | opens a favorite in the tab on screen |
+| `fav` | `op`: `add`; `rename` with `id` and `title` (1 to 200 characters once white space is collapsed); `move` with `id` and `to` (0 to 10,000, a place among the favourites); `delete` with `id` | changes the active profile's favourites ([Bookmarks on the phone](#bookmarks-on-the-phone)) |
+| `import` | `id` (1 to 32 letters, digits, `-`, `_`), `seq` (from 0), `data`, `last` | one part of a bookmark file; the server puts the parts together |
+| `import` | `id`, `op`: `add` or `cancel` | adds what the preview of that file listed, or forgets the file |
+| `export` | | the active profile's bookmarks as a bookmark file, for this phone only |
 | `media` | `op`: `toggle`, `skip` with `by`, `seek` with `to` | the native player, or else the page's main video |
 | `btn` | `b`: `back`, `menu`, `home`, `select`, `history`, `menuhold` | the Siri Remote's buttons, held Back and held Play/Pause (below) |
 | `zoom` | `op`: `out`, `in`, `reset` | Zoom Out, Zoom In and the zoom level of the menu's PAGE row |
@@ -677,10 +683,12 @@ list, `profile`, `profiles` and `pin` for [Profiles](#profiles)), and
 `notice` with a code when a command could not run (`no-prompt`,
 `tab-gone`, `favorite-gone`, `no-media`, `busy`, `no-page`, `no-site`,
 `dimmed`, `screen-changed`, `disabled`, `not-pressed`, `nothing-focused`,
-`clear-unsupported`, `locked`, `profile-gone`, and for a shared link
-`share-rejected`, `share-timeout`, `share-invalid`) or, with `warn: false`,
-when it finished (`cleared`, `reset`, `home-set`, and `opened` for a shared
-link).
+`clear-unsupported`, `locked`, `profile-gone`, `bookmarks-full`,
+`guest-bookmarks`, and for a shared link `share-rejected`,
+`share-timeout`, `share-invalid`) or, with `warn: false`, when it finished
+(`cleared`, `reset`, `home-set`, `favorite-added`, `favorite-exists`, and
+`opened` for a shared link). To the phone that asked: `import` (a bookmark
+file's `preview`, `done` or `failed`) and `export` (the file).
 With agent access, `ui` answers `ui`, `press` and `key`: `text`, and
 `result` or `error`. The answer to a press or key describes the screen 1.5 s
 later, once focus has settled; `settle` (0 to 1.5) asks for less. The e2e
@@ -822,6 +830,78 @@ names one (`OPEN_ON_TV_SHORTCUT_URL`).
   Removing a phone drops its waiting links.
 - The diagnostics log says what happened to each link, never the link,
   the site, the phone's name or its address.
+
+## Bookmarks on the phone
+
+Comparison candidates C31 and C38 (owner, 2026-11-09). Tabs > Favorites
+opens a sheet on the active profile's favourites and bookmark files. In
+Guest it says Guest keeps no bookmarks, and the TV refuses every command
+below with `guest-bookmarks`; opening a favourite still works. A session
+locked to a profile's PIN gets none of it (`locked`, `SessionLocks`), and
+nor does any phone while the profile waits for its PIN on the TV.
+
+**Favourites.** Add the Page on the TV makes the page on screen a
+favourite, first, as the TV's Favorite does (dimmed without a page; a
+private tab's page is never added: the phone does not know it, and the TV
+answers `no-page`). Each favourite has Move Up, Move Down, Rename and
+Delete, which asks first and deletes the bookmark, as Delete in Bookmarks
+does. Every edit names the favourite by its id, so a list the phone has
+not refreshed yet changes nothing it did not mean: a gone id answers
+`favorite-gone`. A move permutes the favourites among their own places in
+the bookmarks (`FavoriteOrder`), so other bookmarks keep theirs. A renamed
+favourite's tile shows the new title rather than the site's short name.
+Each change is on the TV's start page at once and in the next state.
+
+**Import.** Import… picks a file on the phone: a bookmark file exported
+from Safari, Chrome, Firefox or Edge (the Netscape format), or a plain
+list with one `URL name` per line. The phone leaves out `ICON` attributes
+(a browser's export can carry every site's icon as a `data:` address),
+refuses a file over 1 MB after that, and sends it in parts of at most
+12 KB of JSON, pausing 0.6 s after every 50 parts to stay under the
+message rate. The server puts the parts together (`BookmarkUploads`): in
+order, at most 1 MB, at most 30 s between parts, one file per session and
+two sessions at a time; a broken upload answers
+`{"t":"import","op":"failed","id","code"}` once (`import-failed`,
+`import-too-large`, `busy`) and never reaches the app. The app reads the
+whole file (`BookmarkFile` in BrowserCore) and answers with a preview of
+what it would add, changing nothing: `{"t":"import","op":"preview","id",
+"favorites","bookmarks","duplicates","skipped","full"}`. Add sends `op:
+add`; the TV merges the file again against the bookmarks as they are then
+and answers `done` with the same counts. A preview waits five minutes, and
+a profile switch drops it (`import-gone`).
+
+- The TV keeps no folders. The links directly in the browser's bar folder
+  become favourites: the folder marked `PERSONAL_TOOLBAR_FOLDER="true"`
+  (Chrome, Firefox, Edge, this app's export), or Safari's Favorites, which
+  its export does not mark (the first top-level folder of a file with
+  Safari's Reading List, or one named Favorites). Links in folders under
+  the bar, and all others, become bookmarks only. Every line of a list
+  becomes a favourite.
+- Only `http` and `https` addresses with a host, at most 2,048
+  characters, come in; bookmarklets and the like count as `skipped`.
+  Titles become one line of at most 200 characters (the site's name when
+  empty). At most 5,000 links are read from a file.
+- An address the profile has (by `URL.normalizedForComparison`, as the
+  TV's Favorite compares), or one earlier in the file, counts as
+  `duplicates` and is not added. New bookmarks go after the others, in
+  the file's order.
+- They are added while the bookmarks fit their share of the defaults
+  budget, 1,500 and 328 KB ([`storage.md`](storage.md#userdefaults-budget));
+  the rest count as `full` and the panel says "Skipped, storage full".
+  Nothing saved is changed or dropped.
+
+**Export.** Export asks for `{"t":"export"}`; the TV answers this phone
+only with `{"t":"export","name":"bookmarks-<date>.html","data","count",
+"favorites"}`: every bookmark of the profile in the Netscape format, the
+favourites in a folder named Favorites (in the TV's language) marked as
+the bar's, with each `ADD_DATE`. Save File saves it (a `download` link on
+a `blob:` address), and Share hands it to the iPhone's share sheet where
+the browser can share files. Read back by Import, it gives the same
+bookmarks. JSON and a text list are not offered: the HTML file carries
+all the TV keeps (title, address, favourite, date added).
+
+The diagnostics log gets counts only: links read, added, already there,
+without room; never an address or a title from a file.
 
 ## This Site on the phone
 
