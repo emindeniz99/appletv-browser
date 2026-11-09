@@ -2170,6 +2170,45 @@ own Top and Bottom scroll the web view's scroll view, which moved a page
 locked with `overflow: hidden` before Clear Overlays too; a body pinned
 with `position: fixed` does not move that way.
 
+### Let Clicks Through
+
+Settings > Browsing > Let Clicks Through, and This Site > Page's row of
+the same name (Default, On, Off; a private tab's choice in memory for
+private tabs only), off by default (C27, after jacknjill's Nebula
+branch). Some pages lay an invisible layer over the whole screen that
+takes the first click meant for the page and opens an ad. With the option
+on, `ClickCatchers.script` runs in the main frame in WebKit's client world
+from the end of the document, at once and every 1.5 s: it hit-tests five
+points of the viewport, and each positioned element found there or above
+it that covers 60% of the viewport gets `pointer-events: none !important`
+when `ClickCatchers.verdict` says it is a catcher. Nothing is hidden; the
+layer paints nothing anyway.
+
+The verdict runs Clear Overlays' (`ClearOverlays.verdict`) first and keeps
+everything it keeps: small layers, full screen, the page's largest video
+and a layer lying on it (a player's own click layer), the page's own
+content, layers below the content or over nothing. Then it keeps a modal
+by its element or role (`<dialog open>`, `role=dialog` or `alertdialog`,
+`aria-modal`, in the layer or inside it; a name like "overlay" does not
+count), a layer holding a control (`ClickCatchers.controlSelector`: links,
+buttons, fields, labels, players, frames, `[onclick]`, `[role=button]`,
+`[tabindex]` and the like), and a layer that draws anything (text, an
+image, SVG or canvas, a background colour or image, a border, a shadow, a
+backdrop filter, in it or in its first 60 descendants; an `opacity: 0`
+layer draws nothing). A dimmed backdrop is visible, so it is Clear
+Overlays' job. What is left is defused. Turning the option off stops the
+sweep and gives each layer its own pointer-events back; a change applies
+to open pages at once. The log says `Let Clicks Through: 1 invisible layer
+over the page let clicks through`, without the address.
+
+Off by default because a page may use such a layer on purpose (a click
+anywhere to start, a swipe area) and only trying sites would show it is
+always safe; none was tried. Frames are not swept, and a layer drawn as a
+pseudo-element is not seen. In the simulator (tvOS 27.2, 2026-11-09):
+`/click-catcher` with the option on reported `pe=none` and the click
+reached the Target button; with it off the layer took the click;
+`?kind=dialog` kept `pe=auto` (`PlaybackHardening`, three tests).
+
 ### Checked on the Apple TV
 
 Release build `66212df`, tvOS 27.2, 2026-11-07, test server on the Mac's LAN
@@ -2287,6 +2326,37 @@ own AVPlayerViewController
   the page's media is resumed and the page video moves to the native
   position. For a video in a subframe this runs in that frame through
   `evaluateJavaScript:inFrame:inContentWorld:completionHandler:`.
+- Then a short ladder checks that the video came back (`HandbackReattach`
+  in BrowserCore, C16, after jacknjill's Nebula branch). Two kinds did
+  not: a live stream, left paused at the moment the player opened, and a
+  video whose player tore it down when the page went hidden under the
+  native player (see Page media, "What the page is told") and loaded it
+  again at a moment its host refused it (busy, or a token that ran out):
+  the page showed a black box with a load error, and moving its time did
+  nothing. A live stream (the player's item had an indefinite
+  duration) is not moved to the player's time, which means nothing in the
+  page; it goes to its live edge (`seekable.end`) and plays again when the
+  player was playing as it closed. Any other video is back once it has its
+  picture (`readyState` 2) and stays paused, as before. While it is not
+  back, the video is loaded again at about 1.5, 4 and 9 s (a `preload=none`
+  one switched to `auto`, a video seeking with its data on the way left
+  until the next step) and, once its metadata is in, moved to the player's
+  position or the live edge; a last look at 12 s only reports. A video
+  gone from the page is replaced by the page's largest one, for a player
+  that made a new element. The ladder stops as soon as the video is back,
+  never acts while the page's media is suspended (the menu, another tab,
+  the player again), and ends with a new document. The log names the
+  outcome without an address: `Hand-back: the page's live stream went to
+  its live edge`, `… came back after 2 reloads`, `… did not come back
+  after 3 reloads`. In the simulator (tvOS 27.2, 2026-11-09):
+  `/reattach?kind=live` stayed paused after the player before, and played
+  at the live edge after; `/reattach?kind=reset` (torn down under the
+  player while its host refused it for 4 s) showed its picture at the
+  player's position after
+  (`PlaybackHardening.testLiveStreamPlaysAgainAfterTheNativePlayer`,
+  `testBrokenVideoComesBackAfterTheNativePlayer`). A `load()` on a
+  `preload=none` video does not free it in tvOS 27.2: WebKit loads it
+  again anyway (`readyState` back to 4).
 - The page gets no `webkitbeginfullscreen` or `webkitendfullscreen`. In
   tvOS 27.2, on the Apple TV and in the simulator, a `webkitendfullscreen`
   dispatched from script on a video makes WebKit stop drawing it: the
@@ -2326,9 +2396,23 @@ own AVPlayerViewController
   shows it. An untouched speed leaves the page's rate alone, so a page at a
   rate the menu lacks (1.75×) keeps it. Resetting to 1× was the other
   choice; it would throw away a speed the user just picked.
-- `<track kind=subtitles|captions>` files are fetched from an ephemeral
-  session and parsed by `WebVTT` in BrowserCore; tracks a page built in
-  script send their cues. The player draws the current cue over the video
+- Subtitles come from what WebKit has loaded whenever it has them
+  (`PageTextTrack.collect`): the cues of a track built in script, and of a
+  `<track>` whose file is in (its `readyState` 2), are sent with the video.
+  Only a `<track>` without loaded cues (a disabled one) has its http(s)
+  file fetched, from an ephemeral session, and parsed by `WebVTT` in
+  BrowserCore. Before 2026-11-09 every `<track>` file was fetched, so one
+  the page made itself (a `blob:` address, which exists only inside the
+  page) was not offered while WebKit held its cues
+  ([`2026-11-09-blob-subtitles-missing.md`](bugs/2026-11-09-blob-subtitles-missing.md))
+  (`/script-cues`, `PlaybackHardening.testBlobSubtitlesShowInTheNativePlayer`).
+  Reading cues stops after 250 ms for all tracks together
+  (`PageTextTrack.cueBudget`), checked every 50 cues, at most 5,000 cues a
+  track: Play Video waits for the answer, and a heavy page must not hold it
+  up. A track cut short that has a file is fetched whole instead; one built
+  in script keeps the cues read so far; the log says `Reading the page's
+  subtitle cues stopped after 250 ms`. Cues a page adds after the player
+  opened are not seen. The player draws the current cue over the video
   and adds a Subtitles menu (Off and each track) to the transport bar.
 - The cue follows the user's caption style (Settings > Accessibility >
   Subtitles and Captioning > Style), read from MediaAccessibility's
@@ -2396,6 +2480,28 @@ own AVPlayerViewController
   as Referer and no cookie. A video in a same-origin frame that Play Video
   reaches from the main frame still takes the page as its document: same
   origin, so only the path differs from a browser's.
+- Redirects (C17, after jacknjill's Nebula branch, `MediaRequest.redirectHeaders`,
+  `MediaRedirects`): no media request carries `Origin`, and once a
+  redirect goes to another host the requests carry no Referer and no
+  cookie matched to the first host. Hosts that hand out signed media
+  addresses behind a redirector refuse a request with either. A redirect
+  within the host keeps everything, so hotlink protection there still sees
+  the page. AVFoundation sends the asset's header option with every
+  request, redirects included: in the simulator (tvOS 27.2, 2026-11-09,
+  `/redirect-video?to=other`) the MP4 on the other host got the page's full
+  address as Referer. AVPlayer has no redirect callback short of a resource
+  loader, so before playing the browser asks for the first byte itself
+  (3 s at most, the request cancelled once its headers are in): same-host
+  hops are followed, and at the first hop to another host the player gets
+  that address, with the headers and cookies for it. After that hop the
+  chain is AVPlayer's, without a Referer to carry; a playlist on the first
+  host whose segments redirect elsewhere one by one still sends the
+  Referer there. The subtitle and playlist-sniff requests (URLSession,
+  which keeps hand-set headers on a redirect too) apply the rule on every
+  hop through a task delegate. No `Origin` was seen from AVFoundation or
+  URLSession. `PlaybackHardening.testRedirectToAnotherHostDropsTheReferer`
+  and `testRedirectWithinTheHostKeepsTheReferer` read what the test server
+  received.
 - An address whose path names no media type (`.txt`, `.php`, none) is read
   first: up to 1 KB (`Range: bytes=0-1023`), with the same Referer, cookies
   and agent, from an ephemeral session, 4 s at most. When it opens with
@@ -2843,6 +2949,23 @@ suspended as before, so a hidden page cannot start a sound unseen. Rules:
 In the simulator (2026-11-08) `/audio?autoplay=1` in one tab kept sending
 `audio=playing` reports with `hidden=true` after `/find` opened in a new
 tab; with Pause the Media its reports stopped when `/find` opened.
+
+**What the page is told about its visibility.** jacknjill's Nebula branch
+holds `document.hidden` false on video pages and replays
+`visibilitychange`, for players that tear their stream down when the page
+goes hidden. Measured in the simulator (tvOS 27.2, 2026-11-09, `/visibility`,
+a playing muted video): under the native player the page gets
+`visibilitychange` with `hidden=true` (AVKit's full-screen presentation
+takes the browser's view out of the window) and `hidden=false` when it
+closes; under the menu it gets nothing; with the app in the background
+`hidden=true`, and `hidden=false` back in front. A tab behind another is
+hidden too, and WebKit plays its sound on regardless (the measurement
+above), which is what Keep Playing needs. So nothing pretends the page is
+visible: under the player the page's media is suspended anyway, and a
+player that tore its video down there is what the hand-back ladder brings
+back ([Video](#video)). Left open: a site that pauses its own audio on
+`visibilitychange` stops under Keep Playing; no such site was found or
+tried.
 
 **Now Playing has one owner: WebKit.** WebKit's GPU process publishes the
 page's media to MediaRemote on its own, as a player under the app

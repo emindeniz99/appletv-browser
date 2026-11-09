@@ -66,6 +66,21 @@ public enum MediaRequest {
         return ["Referer": value]
     }
 
+    /// The headers a media request keeps when the server redirects it from `from` to `to`
+    /// (owner, 2026-11-09, after jacknjill's Nebula branch): `Origin` never goes with a media
+    /// request, and a redirect to another host drops `Referer` too. Hosts that hand out signed
+    /// media addresses behind a redirector refuse a request that carries either. A `Cookie` set
+    /// by hand was matched to the first host (`cookies(_:for:pageURL:frameURL:)`), so it stays
+    /// behind too. A redirect within the host keeps the Referer, so hotlink protection there still
+    /// sees the page. Header names are matched without regard to case.
+    public static func redirectHeaders(_ headers: [String: String], from: URL, to: URL) -> [String: String] {
+        let otherHost = from.host()?.lowercased() != to.host()?.lowercased()
+        return headers.filter { name, _ in
+            let name = name.lowercased()
+            return name != "origin" && !(otherHost && (name == "referer" || name == "cookie"))
+        }
+    }
+
     /// True when a request for `mediaURL` may carry the tab's cookies: the video, the page and,
     /// for a video in a frame, that frame (`frameURL`) are http(s) and one site, and the request
     /// does not drop from https to plain http. A frame from another site gets no cookies, even

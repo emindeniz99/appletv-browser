@@ -108,6 +108,11 @@ final class BrowserSettings {
     var fullScreenPlayer: FullScreenPlayer {
         didSet { defaults.set(fullScreenPlayer.rawValue, forKey: Keys.fullScreenPlayer) }
     }
+    /// Let Clicks Through: invisible layers over the whole page that catch clicks get
+    /// `pointer-events: none` (`ClickCatchers`). Off by default; a site may choose its own.
+    var clickThroughLayers: Bool {
+        didSet { defaults.set(clickThroughLayers, forKey: Keys.clickThroughLayers) }
+    }
     /// Answer Cookie Banners: autoconsent rejects consent pop-ups (`CookieBanners`), from the
     /// next page on. A site can be switched off on its own.
     var answerCookieBanners: Bool {
@@ -187,6 +192,7 @@ final class BrowserSettings {
         static let pageMargins = "settings.pageMargins"
         static let tabSwitchMedia = "settings.tabSwitchMedia"
         static let fullScreenPlayer = "settings.fullScreenPlayer"
+        static let clickThroughLayers = "settings.clickThroughLayers"
         static let blockAllCookies = "settings.blockAllCookies"
         static let hideNowPlaying = "settings.hideNowPlaying"
         /// The iCloud bookmark sync switch, which is gone; deleted at launch.
@@ -232,6 +238,7 @@ final class BrowserSettings {
             Keys.pageMargins: PageMargins.fullScreen.rawValue,
             Keys.tabSwitchMedia: TabSwitchMedia.pause.rawValue,
             Keys.fullScreenPlayer: FullScreenPlayer.native.rawValue,
+            Keys.clickThroughLayers: false,
             Keys.blockAllCookies: false,
         ])
         searchEngine = SearchEngine(rawValue: defaults.string(forKey: Keys.searchEngine) ?? "") ?? .default
@@ -277,6 +284,7 @@ final class BrowserSettings {
         tabSwitchMedia = TabSwitchMedia(rawValue: defaults.string(forKey: Keys.tabSwitchMedia) ?? "") ?? .pause
         fullScreenPlayer =
             FullScreenPlayer(rawValue: defaults.string(forKey: Keys.fullScreenPlayer) ?? "") ?? .native
+        clickThroughLayers = defaults.bool(forKey: Keys.clickThroughLayers)
         defaults.removeObject(forKey: Keys.removedICloudSync)
         sitePreferences =
             defaults.data(forKey: Keys.sitePreferences).flatMap {
@@ -344,6 +352,12 @@ final class BrowserSettings {
     /// What the page's own full-screen request opens: the site's choice, else Settings'.
     func fullScreenPlayer(for url: URL?, isPrivate: Bool) -> FullScreenPlayer {
         sitePreferences(for: url, isPrivate: isPrivate).fullScreen(settings: fullScreenPlayer)
+    }
+
+    /// Whether invisible click-catching layers on the page let clicks through: the site's
+    /// choice, else Settings'.
+    func clicksThrough(for url: URL?, isPrivate: Bool) -> Bool {
+        sitePreferences(for: url, isPrivate: isPrivate).clicksThrough(settings: clickThroughLayers)
     }
 
     /// What Default means for `site`'s own record: Settings, or a parent site's own choice.

@@ -74,6 +74,11 @@ def index(handler, query):
         for path, title in [
             ("/video", "Video: MP4 with a WebVTT track"),
             ("/watchdog", "A playing video whose script restarts it whenever it pauses (the native player must keep it paused)"),
+            ("/reattach?kind=reset", "The page's video after the native player closes: a player that frees it while paused (?kind=live: a live stream)"),
+            ("/redirect-video?to=other", "A video whose address redirects to the server's other host (?to=same; &kind=hls)"),
+            ("/click-catcher", "An invisible layer over the page that catches the first click (?kind=dim, dialog, banner, player)"),
+            ("/visibility", "Reports visibilitychange, pagehide, blur and the video's state (what a page is told under the player, the menu, another tab)"),
+            ("/script-cues", "Subtitles made in script: a <track> with a blob: file and an addTextTrack track (?kind=data)"),
             ("/frame-video", "Video in a same-origin frame"),
             ("/blob-video", "Video from a blob: URL"),
             ("/fullscreen", "Custom players whose button and double click call requestFullscreen on a container"),
@@ -2154,6 +2159,173 @@ def watchdog(handler, query):
     )
 
 
+# When the server started: the live stream (/live/index.m3u8) counts its segments from here.
+LIVE_START = time.time()
+
+# Reports a playback page's state to /<name>/report every second: the video's pause state, time,
+# readyState, networkState and error, its live edge, and `extra()`'s fields.
+PLAYBACK_REPORT = (
+    "function wbReport(name, v, extra) { setInterval(function() {"
+    " var q = {paused: v.paused, t: v.currentTime.toFixed(1), ready: v.readyState, net: v.networkState,"
+    " err: v.error ? v.error.code : 0, live: v.duration === Infinity,"
+    " edge: v.seekable.length ? v.seekable.end(v.seekable.length - 1).toFixed(1) : -1};"
+    " var more = extra ? extra() : {}; for (var k in more) { q[k] = more[k]; }"
+    " document.getElementById('s').textContent = JSON.stringify(q);"
+    " fetch('/' + name + '/report?' + new URLSearchParams(q)); }, 1000); }"
+)
+
+
+@route("/reattach")
+def reattach(handler, query):
+    # The page's video after the native player hands it back (C16). ?kind=reset: a player that
+    # tears its paused stream down when the page goes hidden (it does under the native player)
+    # and sets the source again, while its host refuses that address for 4 s (/flaky/arm, as with
+    # a source that is busy or whose token ran out), which leaves the video with a load error and
+    # no picture. The native player keeps the first address, which still answers. After the native player
+    # closes, the browser's ladder must load it again and show it at the player's position.
+    # (`load()` on a `preload=none` video does not free it on tvOS 27.2: WebKit loads it again
+    # anyway, so the error is what leaves the black box here.)
+    # ?kind=live: a live HLS stream (/live/index.m3u8); after the player closes, the page's video
+    # must play again at the live edge. The state goes to /reattach/report every second.
+    kind = "live" if query.get("kind", [""])[0] == "live" else "reset"
+    if kind == "live":
+        video = "<video id=v playsinline muted autoplay width=640 src=/live/index.m3u8></video>"
+        script = "var resets = 0;"
+    else:
+        # Started from script, not `autoplay`: the attribute would make WebKit play it again.
+        video = "<video id=v playsinline muted width=640 src=/flaky.mp4?reattach=reset></video>"
+        script = (
+            "var resets = 0; v.play().catch(function() {});"
+            " document.addEventListener('visibilitychange', function() {"
+            " if (document.hidden && v.paused && !resets) { resets++; fetch('/flaky/arm').then(function() {"
+            " v.src = '/flaky.mp4?reattach=reset&reload=1'; }); } });"
+        )
+    return page(
+        "Hand-back re-attach",
+        f"{video}<p id=s></p><script>var v = document.getElementById('v');{script}{PLAYBACK_REPORT}"
+        f"wbReport('reattach', v, function() {{ return {{kind: '{kind}', resets: resets}}; }});</script>"
+        "<p>Expect: after the native player closes, <code>ready</code> reaches 2 or more at the player's "
+        "position (reset), or the video plays again near <code>edge</code> (live).</p>",
+    )
+
+
+@route("/redirect-video")
+def redirect_video(handler, query):
+    # The video's address answers 302 (C17): ?to=same to this host, ?to=other to the server's other
+    # name. ?kind=hls plays the HLS copy, whose variant and segments then load from where the
+    # master was redirected. /test-state's "media" list shows each request's Referer and Origin.
+    to = "other" if query.get("to", [""])[0] == "other" else "same"
+    name = "master.m3u8" if query.get("kind", [""])[0] == "hls" else "test.mp4"
+    return page(
+        "Video behind a redirect",
+        f'<video id=v playsinline controls preload=none width=640 src="/redirect-media/{name}?to={to}"></video>'
+        "<p>Expect: Play Video plays. The request to <code>/redirect-media/</code> carries the page as "
+        "Referer; after a redirect to the other host the requests carry no Referer and no Origin; after one "
+        "to this host they keep the Referer. No media request carries an Origin.</p>",
+    )
+
+
+@route("/click-catcher")
+def click_catcher(handler, query):
+    # An invisible layer over the whole page that catches the first click to open an ad (C27), over
+    # a large Target button in the middle of the screen, where the pointer starts. ?kind=transparent
+    # (the catcher), dim (a visible dark backdrop: Clear Overlays' job, not this one), dialog (a
+    # transparent full-screen layer holding a dialog with a button), banner (a cookie banner with
+    # buttons in a full-screen wrapper), player (a full-screen video with a transparent click layer
+    # over it). A click reports `got=target` or `got=catcher`; every second `pe` reports the
+    # layer's computed pointer-events.
+    kinds = ["transparent", "dim", "dialog", "banner", "player"]
+    kind = query.get("kind", ["transparent"])[0]
+    kind = kind if kind in kinds else "transparent"
+    cover = "position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483647"
+    inner = ""
+    if kind == "dim":
+        cover += ";background:rgba(0,0,0,0.5)"
+    elif kind == "dialog":
+        inner = (
+            '<div role=dialog style="position:absolute;top:40px;left:40px;background:#fff;padding:20px">'
+            "Sign up? <button>No thanks</button></div>"
+        )
+    elif kind == "banner":
+        inner = (
+            '<div style="position:absolute;bottom:0;left:0;right:0;background:#eee;padding:20px">We use cookies. '
+            "<button>Accept all</button><button>Reject all</button></div>"
+        )
+    under = (
+        '<button id=target style="position:fixed;left:30%;top:30%;width:40%;height:40%;font-size:60px" '
+        "onclick=\"report('target')\">Target</button>"
+    )
+    if kind == "player":
+        under = (
+            '<video id=target playsinline muted loop autoplay src=/test.mp4?catcher=player '
+            'style="position:fixed;top:0;left:0;width:100vw;height:100vh;background:#000"></video>'
+        )
+    links = " · ".join(f'<a href="/click-catcher?kind={k}">{k}</a>' for k in kinds)
+    return page(
+        "Click catcher",
+        f"<p>{links}</p><p id=s></p>{under}"
+        f'<div id=catcher onclick="report(\'catcher\')" style="{cover}">{inner}</div>'
+        "<script>var c = document.getElementById('catcher');"
+        f"function report(got) {{ fetch('/click-catcher/report?kind={kind}&got=' + got + '&pe=' +"
+        " getComputedStyle(c).pointerEvents); }"
+        f"setInterval(function() {{ var pe = getComputedStyle(c).pointerEvents;"
+        " document.getElementById('s').textContent = 'pointer-events: ' + pe;"
+        f" fetch('/click-catcher/report?kind={kind}&pe=' + pe); }}, 1000);</script>",
+    )
+
+
+@route("/visibility")
+def visibility(handler, query):
+    # What a page is told about its own visibility (the "page told it's visible" idea, item 4a):
+    # every visibilitychange, pagehide, pageshow, blur, focus, freeze and resume goes to
+    # /visibility/report as an event with document.hidden and the video's state; the video's
+    # state goes there every second too. ?sound=1 plays the video with sound (Keep Playing keeps
+    # only a tab with sound going).
+    muted = "" if query.get("sound", [""])[0] == "1" else " muted"
+    return page(
+        "Visibility",
+        f"<video id=v playsinline{muted} loop autoplay width=640 src=/test.mp4?visibility=1></video><p id=s></p>"
+        "<script>var v = document.getElementById('v');"
+        "function send(event) { fetch('/visibility/report?' + new URLSearchParams({event: event,"
+        " hidden: document.hidden, state: document.visibilityState, paused: v.paused,"
+        " t: v.currentTime.toFixed(1)})); }"
+        "['visibilitychange', 'pagehide', 'pageshow', 'freeze', 'resume'].forEach(function(type) {"
+        " document.addEventListener(type, function() { send(type); }); window.addEventListener(type, function() {"
+        " send('window-' + type); }); });"
+        "window.addEventListener('blur', function() { send('blur'); });"
+        "window.addEventListener('focus', function() { send('focus'); });"
+        f"{PLAYBACK_REPORT}"
+        "wbReport('visibility', v, function() { return {hidden: document.hidden}; });</script>",
+    )
+
+
+@route("/script-cues")
+def script_cues(handler, query):
+    # Subtitles a page made in script (item 4b): a <track> whose file is a blob: address (the page
+    # built the WebVTT itself; ?kind=data uses a data: address instead), shown, and a track from
+    # addTextTrack with cues added one by one. The native player must show "Blob line one" (or "Data
+    # line one", from 0.5 to 25 s) and offer "Script track" in its Subtitles menu.
+    kind = "data" if query.get("kind", [""])[0] == "data" else "blob"
+    word = kind.title()
+    # The first line stays up most of the video, so it shows wherever the player starts.
+    vtt = f"WEBVTT\\n\\n00:00:00.500 --> 00:00:25.000\\n{word} line one\\n\\n00:00:25.000 --> 00:00:29.000\\n{word} line two\\n"
+    source = (
+        f"URL.createObjectURL(new Blob(['{vtt}'], {{type: 'text/vtt'}}))"
+        if kind == "blob" else f"'data:text/vtt;charset=utf-8,' + encodeURIComponent('{vtt}')"
+    )
+    return page(
+        "Subtitles made in script",
+        "<video id=v playsinline controls width=640 src=/test.mp4?cues=script></video><p id=s></p>"
+        "<script>var v = document.getElementById('v');"
+        f"var t = document.createElement('track'); t.kind = 'subtitles'; t.label = '{word} track'; t.srclang = 'en';"
+        f"t.default = true; t.src = {source}; v.appendChild(t); t.track.mode = 'showing';"
+        "var s = v.addTextTrack('subtitles', 'Script track', 'de'); s.mode = 'hidden';"
+        "s.addCue(new VTTCue(1, 6, 'Script line one')); s.addCue(new VTTCue(7, 14, 'Script line two'));"
+        "setInterval(function() { var q = 'ready=' + t.readyState + '&cues=' + (t.track.cues ? t.track.cues.length : 0);"
+        " document.getElementById('s').textContent = q; fetch('/script-cues/report?' + q); }, 1000);</script>",
+    )
+
+
 # Test credentials for the sign-in pages; nothing real.
 AUTH_USER, AUTH_PASSWORD = "wb", "test"
 AUTH_REALM = "WB test area"
@@ -2188,11 +2360,12 @@ class Handler(BaseHTTPRequestHandler):
     def log_request(self, code="-", size="-"):
         cookie = self.headers.get("Cookie")
         referer = self.headers.get("Referer")
-        # Global Privacy Control, only when the browser sends it.
+        # Global Privacy Control and Origin, only when the browser sends them.
         gpc = f" gpc={self.headers.get('Sec-GPC')}" if self.headers.get("Sec-GPC") else ""
+        origin = f" origin={self.headers.get('Origin')!r}" if self.headers.get("Origin") else ""
         print(
             f"{self.command} {self.path} -> {code} cookie={cookie!r} referer={referer!r} "
-            f"ua={(self.headers.get('User-Agent') or '')[:60]!r}{gpc}",
+            f"ua={(self.headers.get('User-Agent') or '')[:60]!r}{gpc}{origin}",
             flush=True,
         )
 
@@ -2224,6 +2397,28 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/watchdog/report":
             STATE["watchdog"] = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": round(time.time(), 1)}
             return self.send(204, "")
+        if url.path in ("/reattach/report", "/click-catcher/report", "/visibility/report", "/script-cues/report"):
+            # The playback pages' reports, for /test-state: the latest under the page's name, and
+            # the visibility page's events as a list.
+            report = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": round(time.time(), 2)}
+            name = url.path.split("/")[1]
+            if name == "visibility" and "event" in report:
+                STATE.setdefault("visibility-events", []).append(report)
+            else:
+                STATE[name] = report
+            return self.send(204, "")
+        if url.path.startswith(("/redirect-media/", "/redirected/")):
+            return self.send_redirect_media(url)
+        if url.path.startswith("/live/"):
+            return self.send_live(os.path.basename(url.path))
+        if url.path == "/flaky/arm":
+            # /flaky.mp4?...&reload=1 is refused for the next 4 s (/reattach?kind=reset).
+            STATE["flaky-until"] = time.time() + 4
+            return self.send(204, "")
+        if url.path == "/flaky.mp4":
+            if "reload=1" in url.query and time.time() < STATE.get("flaky-until", 0):
+                return self.send(503, "Busy.", "text/plain")
+            return self.send_video()
         if url.path == "/test-state":
             if "reset" in parse_qs(url.query):
                 STATE.clear()
@@ -2383,6 +2578,71 @@ class Handler(BaseHTTPRequestHandler):
         STATE[f"auth-{kind}-refused"] = STATE.get(f"auth-{kind}-refused", 0) + 1
         body = page("Sign-in required", "<p>The server's own 401 page: no user name and password were accepted.</p>")
         self.send(401, body, headers=[("WWW-Authenticate", challenge)])
+
+    def send_redirect_media(self, url):
+        """/redirect-media/<file>?to=same|other answers 302 to /redirected/<file> on this host or
+        on the server's other name (another host); /redirected/ serves the test MP4 and the HLS
+        copy. Every request is kept in /test-state's "media" list with the Referer, Origin and
+        Host it carried, so a test can see what the native player sent after each redirect."""
+        STATE.setdefault("media", []).append(
+            {
+                "path": url.path,
+                "host": self.headers.get("Host") or "",
+                "referer": self.headers.get("Referer") or "",
+                "origin": self.headers.get("Origin") or "",
+                "session": self.headers.get("X-Playback-Session-Id") or "",
+                "agent": (self.headers.get("User-Agent") or "")[:50],
+                "at": round(time.time(), 2),
+            }
+        )
+        del STATE["media"][:-300]
+        name = os.path.basename(url.path)
+        if url.path.startswith("/redirect-media/"):
+            port = (self.headers.get("Host") or "").rpartition(":")[2]
+            to = parse_qs(url.query).get("to", ["same"])[0]
+            host = self.headers.get("Host") or "127.0.0.1"
+            if to == "other":
+                host = other_host(self) + (f":{port}" if port.isdigit() else "")
+            target = "/redirected/test.mp4" if name == "test.mp4" else f"/redirected/hls/{name}"
+            return self.send(302, "", headers=[("Location", f"http://{host}{target}")])
+        if name == "test.mp4":
+            return self.send_video()
+        return self.send_hls(name)
+
+    def send_live(self, name):
+        """A live HLS stream made of the test video's full segments played in a loop: a window of
+        three segments that moves on by one every segment's length, with a discontinuity where the
+        loop starts again, and no end tag."""
+        try:
+            with open(os.path.join(HLS, "index.m3u8")) as f:
+                lines = f.read().splitlines()
+        except OSError:
+            return self.send(404, "No HLS copy; run the server once with ffmpeg on PATH.", "text/plain")
+        segments = []
+        for i, line in enumerate(lines):
+            if line.startswith("#EXTINF:"):
+                length = float(line[8:].split(",")[0])
+                if length >= 6 and i + 1 < len(lines):
+                    segments.append((lines[i + 1], length))
+        if not segments:
+            return self.send(404, "No segments.", "text/plain")
+        if name.endswith(".ts"):
+            match = re.fullmatch(r"(\d+)\.ts", name)
+            if not match:
+                return self.send(404, "No such segment.", "text/plain")
+            return self.send_hls(segments[int(match.group(1)) % len(segments)][0])
+        length = segments[0][1]
+        newest = int((time.time() - LIVE_START) // length) + 2
+        first = max(0, newest - 2)
+        out = [
+            "#EXTM3U", "#EXT-X-VERSION:3", f"#EXT-X-TARGETDURATION:{int(length) + 1}",
+            f"#EXT-X-MEDIA-SEQUENCE:{first}", f"#EXT-X-DISCONTINUITY-SEQUENCE:{first // len(segments)}",
+        ]
+        for sequence in range(first, newest + 1):
+            if sequence > first and sequence % len(segments) == 0:
+                out.append("#EXT-X-DISCONTINUITY")
+            out += [f"#EXTINF:{segments[sequence % len(segments)][1]:.6f},", f"{sequence}.ts"]
+        self.send(200, "\n".join(out) + "\n", "application/vnd.apple.mpegurl")
 
     def send_hls(self, name):
         path = os.path.join(HLS, name)
