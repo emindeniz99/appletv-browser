@@ -372,6 +372,14 @@ struct SettingsView: View {
                         about: "How you switch between Cursor, Scroll and Drag mode."
                     )
                     .accessibilityIdentifier("settings.modeSwitch")
+                    if WebKitRuntime.clickInteraction != nil {
+                        SettingToggle(
+                            "Trusted Clicks", isOn: $settings.trustedClicks,
+                            about:
+                                "Clicks reach the page as your own, for sites that ignore the browser's clicks. Experimental: turn it off if clicks stop working."
+                        )
+                        .accessibilityIdentifier("settings.trustedClicks")
+                    }
                     Button("Remote Controls Guide", action: onShowControls)
                         .accessibilityIdentifier("settings.controlsGuide")
                 }

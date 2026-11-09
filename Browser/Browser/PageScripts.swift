@@ -569,14 +569,15 @@ enum PageScripts {
     ///
     /// The click itself is `PageFunctions.mouseClick`: the full pointer and mouse sequence at the
     /// point, `detail` set to 1, or 2 for the second click of a double click (which then also
-    /// sends `dblclick`).
-    static func click(x: Double, y: Double, detail: Int = 1) -> String {
+    /// sends `dblclick`). With `dispatch` false the script answers as usual but sends no events,
+    /// and the browser has WebKit click instead (Trusted Clicks, `TrustedClick` in BrowserCore).
+    static func click(x: Double, y: Double, detail: Int = 1, dispatch: Bool = true) -> String {
         """
         (function(x,y){
           x -= window.scrollX;
           y -= window.scrollY;
           var fields = true;
-        \(clickBody(detail: detail))
+        \(clickBody(detail: detail, dispatch: dispatch))
         })(\(x),\(y));
         """
     }
@@ -695,8 +696,9 @@ enum PageScripts {
     }
 
     /// The click at viewport point (x, y) of the frame it runs in, with `fields` saying whether a
-    /// text field, sign-in form or `<select>` gets the browser's prompt.
-    private static func clickBody(detail: Int) -> String {
+    /// text field, sign-in form or `<select>` gets the browser's prompt. Without `dispatch` it
+    /// finds and answers the same but sends no mouse events.
+    private static func clickBody(detail: Int, dispatch: Bool = true) -> String {
         """
           // A sign-in form: the clicked field is its only visible password field, or the
           // text field just before it. Returns the username (may be null) and password inputs.
@@ -760,7 +762,7 @@ enum PageScripts {
               return JSON.stringify({kind:'text', value:value || '', inputType: field.isContentEditable ? 'text' : (tag === 'textarea' ? 'textarea' : type || 'text'), label:label || '', hasForm: !!field.form, autocomplete: (field.getAttribute('autocomplete') || '').toLowerCase(), origin: location.origin});
             }
           }
-          try { (\(PageFunctions.mouseClick))(e, view, x, y, \(detail)); } catch (err) {}
+          if (\(dispatch)) { try { (\(PageFunctions.mouseClick))(e, view, x, y, \(detail)); } catch (err) {} }
           if (field && field.tagName.toLowerCase() === 'input') { return JSON.stringify({kind:'toggle'}); }
           return JSON.stringify({kind:'click'});
         """

@@ -1713,9 +1713,13 @@ final class BrowserViewController: UIViewController {
             override
             ?? (settings.modeSwitch == .doubleClick
                 ? 1 : clickCounter.register(at: CACurrentMediaTime(), point: cursor.hotspot))
+        // Settings > Siri Remote > Trusted Clicks: WebKit clicks at the pointer as the user.
+        let asUserAt =
+            settings.trustedClicks && WebKitRuntime.clickInteraction != nil
+            ? convert(cursor.hotspot, from: view, to: webView) : nil
         isClickInFlight = true
         Task {
-            let json = await tab.click(x: Double(point.x), y: Double(point.y), detail: detail)
+            let json = await tab.click(x: Double(point.x), y: Double(point.y), detail: detail, asUserAt: asUserAt)
             isClickInFlight = false
             pointerFreeze.release()
             guard tab === currentTab, presentedViewController == nil else { return }

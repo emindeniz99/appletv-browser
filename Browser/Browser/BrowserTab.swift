@@ -686,7 +686,20 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Runs the click at the point under the pointer and, while it lands on a frame from another
     /// origin, runs it again in that frame (`PageScripts.frameClick`), up to
     /// `FrameClickTarget.maxDepth` frames deep. Returns the last click script's answer.
-    func click(x: Double, y: Double, detail: Int) async -> String? {
+    ///
+    /// With `asUserAt` (Trusted Clicks, a point in the web view's coordinates) the script finds
+    /// what is under the pointer without dispatching, and WebKit clicks there itself when
+    /// `TrustedClick` says so; if WebKit cannot, the script clicks as before.
+    func click(x: Double, y: Double, detail: Int, asUserAt viewPoint: CGPoint? = nil) async -> String? {
+        // The script only dispatches for `click` and `toggle`, so for any other answer the run
+        // without dispatching already did all the script would have done.
+        if let viewPoint, detail == 1, let webView {
+            let found = await evaluatePointer(
+                PageScripts.click(x: x, y: y, detail: detail, dispatch: false), fallback: .client)
+            let kind = TrustedClick.kind(ofClickResult: found)
+            guard TrustedClick.dispatchesNatively(kind: kind, detail: detail) else { return found }
+            if await webView.clickAsUser(at: viewPoint) { return kind == "frame" ? #"{"kind":"click"}"# : found }
+        }
         var result = await evaluatePointer(PageScripts.click(x: x, y: y, detail: detail), fallback: .client)
         var depth = 0
         while let target = FrameClickTarget(clickResult: result), depth < FrameClickTarget.maxDepth {

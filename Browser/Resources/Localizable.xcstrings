@@ -1994,6 +1994,16 @@
         }
       }
     },
+    "Clicks reach the page as your own, for sites that ignore the browser's clicks. Experimental: turn it off if clicks stop working." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tıklamalar sayfaya sizin tıklamanız olarak ulaşır; tarayıcının tıklamalarını yok sayan siteler için. Deneysel: tıklamalar çalışmazsa kapatın."
+          }
+        }
+      }
+    },
     "Close" : {
       "localizations" : {
         "tr" : {
@@ -6873,6 +6883,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "İzleme Parametreleri"
+          }
+        }
+      }
+    },
+    "Trusted Clicks" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güvenilir Tıklamalar"
           }
         }
       }
