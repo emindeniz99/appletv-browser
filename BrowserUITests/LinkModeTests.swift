@@ -70,7 +70,7 @@ nonisolated final class LinkModeTests: XCTestCase {
         let state = pageState(app)
         XCTAssertGreaterThan(state.list, 0, "the panel did not scroll with the ring")
         XCTAssertEqual(state.page, 0, "the page scrolled, not the panel")
-        XCUIRemote.shared.press(.menu)
+        closeMenu(app)
         XCUIRemote.shared.press(.down, forDuration: 2)
         Thread.sleep(forTimeInterval: 1)
         let held = itemNumber(ringLabel(app))
@@ -85,8 +85,11 @@ nonisolated final class LinkModeTests: XCTestCase {
     @MainActor
     func testFieldOpensThePromptAndCoveredLinkIsSkipped() {
         let app = launch(page: "/links?kind=form")
-        // The form is at the top, above the pointer's starting place.
-        XCTAssertTrue(press(.up, app, until: ["Your name"], presses: 10), "Up never reached the field")
+        // The form's row is at the top, above the pointer's starting place in the middle; Up lands
+        // on its element nearest the middle (Send), Left walks the row to the field.
+        XCTAssertTrue(
+            press(.up, app, until: ["Your name", "Agree", "One", "Send"], presses: 10), "Up never reached the form")
+        XCTAssertTrue(press(.left, app, until: ["Your name"], presses: 5), "Left never reached the field")
         var seen: Set<String> = []
         for _ in 0..<4 {
             XCUIRemote.shared.press(.down)
@@ -95,7 +98,7 @@ nonisolated final class LinkModeTests: XCTestCase {
         }
         XCTAssertTrue(seen.contains("After the cover"), "Down never reached the link under the box: \(seen)")
         XCTAssertFalse(seen.contains("Covered link"), "the ring landed on the covered link")
-        XCTAssertTrue(press(.up, app, until: ["Your name"], presses: 10), "Up never got back to the field")
+        XCTAssertTrue(press(.up, app, until: ["Your name"], presses: 5), "Up never got back to the field")
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 5), "no text prompt for the field")
     }
@@ -113,7 +116,7 @@ nonisolated final class LinkModeTests: XCTestCase {
             XCUIRemote.shared.press(.select)
             Thread.sleep(forTimeInterval: 1)
             XCTAssertEqual(pageState(app).clicked, "frame-b", "the frame's button was not clicked on \(page)")
-            XCUIRemote.shared.press(.menu)
+            closeMenu(app)
             XCUIRemote.shared.press(.down)
             expectRing(app, "After the frame", "Down out of the frame on \(page)")
         }
@@ -142,6 +145,17 @@ nonisolated final class LinkModeTests: XCTestCase {
         return app
     }
 
+    /// Closes the menu `pageState` left open and waits until the page holds focus again, so the
+    /// next press reaches the page and not the closing menu.
+    @MainActor
+    private func closeMenu(_ app: XCUIApplication) {
+        XCUIRemote.shared.press(.menu)
+        let surface = app.descendants(matching: .any)["browser.surface"]
+        let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasFocus == true"), object: surface)
+        XCTAssertEqual(XCTWaiter().wait(for: [focused], timeout: 5), .completed, "the page did not get focus back")
+        Thread.sleep(forTimeInterval: 0.5)
+    }
+
     @MainActor
     private func ringLabel(_ app: XCUIApplication) -> String {
         let ring = app.descendants(matching: .any)["browser.linkRing"]
@@ -153,11 +167,15 @@ nonisolated final class LinkModeTests: XCTestCase {
     private func press(
         _ button: XCUIRemote.Button, _ app: XCUIApplication, until labels: Set<String>, presses: Int = 12
     ) -> Bool {
+        var seen: [String] = []
         for _ in 0..<presses {
             XCUIRemote.shared.press(button)
             Thread.sleep(forTimeInterval: 0.5)
-            if labels.contains(ringLabel(app)) { return true }
+            let label = ringLabel(app)
+            if labels.contains(label) { return true }
+            seen.append(label)
         }
+        print("LinkModeTests: \(button) never reached \(labels); the ring went \(seen)")
         return false
     }
 
