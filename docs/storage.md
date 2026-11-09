@@ -512,6 +512,18 @@ logged. Clear History, Reset Everything and Clear History On Exit drop
 every tree with the lists; a live tab then starts its tree again from
 what WebKit's list still holds in memory.
 
+Tab History's page snapshots (`PageSnapshots`, [`engine.md`](engine.md#tab-history))
+are JPEGs of 320 × 180, some 15 KB each, one per tab and node. A normal
+tab's go to the profile's Caches (`Profiles/<id>/TabSnapshots`, named
+`<tab>-<node>.jpg`), which tvOS may empty, held to 50 MB per profile: past
+it the ones written longest ago go first. A private tab's stay in memory
+(12 MB at most, oldest first), are never written, and go with the tab;
+Guest has no folder, so every Guest snapshot stays in memory. A tab's
+snapshots go when it closes (a reopened tab starts a new history), when
+its tree lets a page go, and with Clear History; at launch, once the
+session is back, files of tabs that are gone are removed. Deleting a
+profile removes the folder with the rest of its Caches.
+
 In the simulator (tvOS 27.2, 2026-11-07), `/session-storage` (visit 1,
 then it moves on to `/find`), then a kill and relaunch: the restored list
 was 1,274 bytes and the session storage 100; the tab showed `/find` with
