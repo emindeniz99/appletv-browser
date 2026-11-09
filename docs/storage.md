@@ -74,6 +74,7 @@ files before any store is made.
 | Full history, no count limit | the store, `Library/Caches/Profiles/<id>/Store/browser.store` |
 | The full tab session, every normal tab | the store |
 | Where the native player stopped in each video, the newest 500, with the page, title and length for Continue Watching | the store |
+| The subtitle delay chosen for each video, the newest 500, other than 0 | the store |
 | WebKit's HTTP cache, site icons, favourites' large icons, the diagnostics log | `Library/Caches` |
 | The code of installed userscripts (with their `@require` files) and extensions (the downloaded file) | `Library/Caches/Profiles/<id>/AddOns/Userscripts/<script id>/` and `Library/Caches/Profiles/<id>/AddOns/Extensions/<extension id>.bin`, each pinned by SHA-256 in its record (see [Userscripts and extensions](#userscripts-and-extensions)) |
 | What userscripts (`GM_setValue`) and extensions (`storage.local`, `storage.sync`) store, at most 256 KB, 64 KB per value and 500 keys each | the store, `Library/Caches/Profiles/<id>/Store/browser.store` |
@@ -85,8 +86,8 @@ lives in memory only (`PrivateSession`, `PrivateSiteChoices` in
 BrowserCore, which has no encoded form) and goes with the last private
 tab. Recently Closed
 lives in memory only, as before, and so does each tab's scroll position (`ScrollRestore`). With
-Settings > Privacy > Clear History On Exit on, the history and the video
-positions are deleted from the store whenever the app goes to the
+Settings > Privacy > Clear History On Exit on, the history, the video
+positions and the subtitle delays are deleted from the store whenever the app goes to the
 background ([`privacy.md`](privacy.md)). The Small items step's settings
 (Touch Surface, On Launch, which keeps the old `settings.restoreTabs` key,
 Clear History On Exit and Fit Narrow Pages to Width) are a few bytes each
@@ -116,7 +117,7 @@ after signing in to a local test site that sets a 30-day cookie and writes
 | Media and network scratch files | `tmp/` | yes |
 | Settings, bookmarks, per-site zoom and choices, fallback tabs | `Library/Preferences/<bundle id>.p.<profile id>.plist` (the profile's `UserDefaults` suite) | no |
 | The profiles list, the paired phones, the phone remote's switches, block list fetch state, the install marker | `Library/Preferences/<bundle id>.plist` (the standard suite, device-wide) | no |
-| History, the full tab session, video positions | `Library/Caches/Profiles/<id>/Store/browser.store`, with `-wal` and `-shm` | yes |
+| History, the full tab session, video positions and subtitle delays | `Library/Caches/Profiles/<id>/Store/browser.store`, with `-wal` and `-shm` | yes |
 | Tab snapshots | memory only | n/a |
 | Private tabs | memory only (non-persistent data store) | n/a |
 
@@ -424,7 +425,7 @@ their switches are stored.
 
 `BrowserStore` (a library next to BrowserCore in `Packages/BrowserCore`, so
 the Top Shelf extension does not link SwiftData) keeps history, the full
-tab session and video positions in a SwiftData store at `Library/Caches/Profiles/<id>/Store/browser.store`, with
+tab session, video positions and subtitle delays in a SwiftData store at `Library/Caches/Profiles/<id>/Store/browser.store`, with
 an explicit URL and no CloudKit. It runs on the main context: every call is
 a small indexed query or one session write.
 
