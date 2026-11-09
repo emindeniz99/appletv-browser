@@ -9,20 +9,6 @@
     "privacy-2": "32cffb5aa314f502a3b53cdf8a73a0bbf08c7d874785cda36b0606b6ced38c43"
   },
   "causes": {
-    "scriptlet: exception written differently from its rule, turns nothing off": {
-      "severity": "changed",
-      "count": 8,
-      "rules": [
-        "0a78c27cfce532f4",
-        "173fafef90a9d7b7",
-        "53ea104d42501e07",
-        "a2677fa6515db62e",
-        "a93b601e979a19fd",
-        "b76b4478f29a2161",
-        "ca6ca7e6255bc4d3",
-        "ec9526dbea877f56"
-      ]
-    },
     "network: content type $xmlhttprequest lost": {
       "severity": "changed",
       "count": 5,

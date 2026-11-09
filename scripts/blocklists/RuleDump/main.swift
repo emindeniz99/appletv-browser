@@ -9,8 +9,10 @@
 //
 //  1. `ConverterInput` and `Badfilter`, which run before the converter (`drop`, and `routed` for a
 //     hiding rule `ConverterInput.hidingRule` rewrote);
-//  2. the converter's rewrite into AdGuard syntax (`RuleConverter.convertRule`) and its parse
-//     (`RuleFactory.createRule`), per line (`out`);
+//  2. the converter's rewrite into AdGuard syntax (`RuleConverter.convertRule`), with each
+//     scriptlet call written with the library's name for it (`ScriptletNames`, as
+//     `SafariListConverter` writes the advanced rules), and its parse (`RuleFactory.createRule`),
+//     per line (`out`);
 //  3. for an advanced rule: whether the whole group's conversion (`SafariListConverter`) wrote it
 //     to the advanced rules (`inAdvanced`), and what the app's engine reads back from that text
 //     (`engine`: `FilterRuleStorage` parses it a second time), down to the scriptlet name and
@@ -99,7 +101,7 @@ func dump(group: URL, library: ScriptletLibrary, out: URL, json: URL?) throws {
     // A line can appear in several lists; one of its copies surviving is what counts.
     let keptSet = Set(afterBadfilter)
 
-    let converted = SafariListConverter.convertNow(text)
+    let converted = SafariListConverter.convertNow(text, library: library)
     if let json { try Data(converted.json.utf8).write(to: json) }
     var advanced: [String: Int] = [:]
     for line in converted.advanced.components(separatedBy: "\n") where !line.isEmpty {
@@ -152,7 +154,7 @@ func dump(group: URL, library: ScriptletLibrary, out: URL, json: URL?) throws {
         var outputs: [[String: Any]] = []
         let input = routed.trimmingCharacters(in: .whitespacesAndNewlines)
         for convertedLine in RuleConverter.convertRule(ruleText: input) {
-            guard let convertedLine else {
+            guard let convertedLine = convertedLine.map({ ScriptletNames.canonical($0, library: library) }) else {
                 outputs.append(["error": "the converter's rewrite returned nothing"])
                 continue
             }

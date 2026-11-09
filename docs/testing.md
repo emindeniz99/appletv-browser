@@ -446,7 +446,7 @@ What it found on the 2026-11-08 lists, and what is left in the baseline:
 | Cause | Rules | Status |
 | --- | ---: | --- |
 | Hiding selectors WebKit rejects in the JSON, and valid selectors lost with them | 344, 520 | fixed (`b519419`, [`2026-11-08-hiding-rule-parse-failure.md`](bugs/2026-11-08-hiding-rule-parse-failure.md)) |
-| Scriptlet exception written with another alias than its rule (`#@#+js(set, …)` for `+js(set-constant, …)`): the engine matches exceptions by text, so it turns nothing off | 8 | open |
+| Scriptlet exception written with another alias than its rule (`#@#+js(set, …)` for `+js(set-constant, …)`): the engine matches exceptions by text, so it turns nothing off | 8 | fixed (`a2e5bf5`, [`2026-11-08-scriptlet-exception-alias.md`](bugs/2026-11-08-scriptlet-exception-alias.md)) |
 | Rule mixing page-level options and content types (`@@…$script,xhr,ghide`, `$xhr,popup`): the converter keeps only the page-level part | 12 | open |
 | uBO scriptlet rule with a regex domain: the rewrite takes the first `(` of the line, so the name is garbage and the rule is skipped | 5 | open, known |
 | `$denyallow` with uBO's `from=`, and uBO's `$top`: dropped as unsupported | 29 | open |

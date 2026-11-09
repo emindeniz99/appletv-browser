@@ -224,10 +224,12 @@ const canonicalNames = (() => {
   for (const entry of data.scriptlets) for (const name of entry.names) map.set(name, entry.names[0]!);
   return map;
 })();
-function canonical(call: ScriptletCall, syntax: string): string {
+function canonicalName(call: ScriptletCall, syntax: string): string | undefined {
   const names = syntax === 'ubo' ? [`ubo-${call.name}`, `ubo-${call.name}.js`, call.name] : [call.name];
-  const name = names.map((n) => canonicalNames.get(n)).find((n) => n !== undefined) ?? `?${call.name}`;
-  return JSON.stringify([name, call.args]);
+  return names.map((n) => canonicalNames.get(n)).find((n) => n !== undefined);
+}
+function canonical(call: ScriptletCall, syntax: string): string {
+  return JSON.stringify([canonicalName(call, syntax) ?? `?${call.name}`, call.args]);
 }
 
 /**
@@ -322,7 +324,13 @@ function compareScriptlet(group: string, ref: CosmeticReading, rec: DumpRecord) 
     note(group, 'dropped', 'scriptlet: the engine cannot read it', rule, engine?.error ?? engine?.scriptletError);
     return;
   }
-  if (bareName(engine.name ?? '') !== bareName(call.name)) {
+  // The pipeline writes a scriptlet the library has with the library's name for it
+  // (`ScriptletNames`); one it lacks keeps the list's.
+  const engineName = engine.name ?? '';
+  const known = canonicalNames.get(engineName);
+  const sameName =
+    known !== undefined ? known === canonicalName(call, ref.syntax) : bareName(engineName) === bareName(call.name);
+  if (!sameName) {
     note(group, 'changed', 'scriptlet: name differs', rule, `${call.name} -> ${engine.name}`);
     return;
   }

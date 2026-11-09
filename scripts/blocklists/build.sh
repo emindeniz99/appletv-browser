@@ -27,5 +27,6 @@ swift build --quiet -c release --package-path "${REPO}/scripts/blocklists" --scr
 
 "${WORK}/builder/release/blocklist-builder" \
     --converter-label "${CONVERTER_LABEL}" \
+    --library "${REPO}/Browser/Resources/AdGuard/scriptlets/scriptlets.corelibs.json" \
     --output "${OUTPUT}" \
     --work "${WORK}/lists"

@@ -13,7 +13,7 @@ import Testing
 
     @Test("A network rule and a cosmetic rule become WebKit rules")
     func converts() async throws {
-        let result = try await SafariListConverter().convert("||ads.example.com^\nexample.com##.banner")
+        let result = try await SafariListConverter(library: nil).convert("||ads.example.com^\nexample.com##.banner")
         let rules = try rules(result.json)
         #expect(result.rules == 2)
         #expect(rules.count == 2)
@@ -23,7 +23,7 @@ import Testing
 
     @Test("Rules are written for Safari 26: :has() is a native selector there")
     func safariVersion() throws {
-        let result = SafariListConverter.convertNow("example.com##div:has(> a.sponsored)")
+        let result = SafariListConverter.convertNow("example.com##div:has(> a.sponsored)", library: nil)
         #expect(result.rules == 1)
         let selector = try rules(result.json).first.flatMap { ($0["action"] as? [String: Any])?["selector"] as? String }
         #expect(selector == "div:has(> a.sponsored)")
@@ -35,7 +35,7 @@ import Testing
     @Test("A $badfilter cancels the rule it names, not the third-party rule written to replace it")
     func badfilterKeepsThirdPartyReplacement() throws {
         let text = "||ads.pinterest.com^\n||ads.pinterest.com^$badfilter\n||ads.pinterest.com^$3p"
-        let converted = try rules(SafariListConverter.convertNow(text).json)
+        let converted = try rules(SafariListConverter.convertNow(text, library: nil).json)
         #expect(converted.count == 1)
         let trigger = try #require(converted.first?["trigger"] as? [String: Any])
         #expect((trigger["url-filter"] as? String)?.contains("ads\\.pinterest\\.com") == true)
@@ -48,7 +48,7 @@ import Testing
             "||ads.tiktok.com^", "||ads.tiktok.com^$badfilter", "||tracker.example^$third-party",
             "||tracker.example^$3p,badfilter", "||tracker.example/pixel^$script", "||kept.example^",
         ].joined(separator: "\n")
-        let converted = try rules(SafariListConverter.convertNow(text).json)
+        let converted = try rules(SafariListConverter.convertNow(text, library: nil).json)
         let filters = converted.compactMap { ($0["trigger"] as? [String: Any])?["url-filter"] as? String }
         #expect(!filters.contains { $0.contains("tiktok") })
         #expect(!filters.contains { $0.hasSuffix("tracker\\.example[/:]") }, "\(filters)")
@@ -68,7 +68,7 @@ import Testing
             "example.com##div:has(span:matches-css-before(content: /Ad/))", "example.com##.nav {top:0;}",
             "example.com##div:has(> div:has(> .ad))",
         ].joined(separator: "\n")
-        let result = SafariListConverter.convertNow(text)
+        let result = SafariListConverter.convertNow(text, library: nil)
         let selectors = try rules(result.json).compactMap {
             ($0["action"] as? [String: Any])?["selector"] as? String
         }
@@ -83,7 +83,7 @@ import Testing
     @Test("The lines that crash the converter are dropped, and the rest still convert")
     func crashLinesDropped() throws {
         let text = "[##.x\nexample.com#%#//scriptlet(\n||ads.example.com^"
-        let result = SafariListConverter.convertNow(text)
+        let result = SafariListConverter.convertNow(text, library: nil)
         #expect(result.rules == 1)
     }
 }

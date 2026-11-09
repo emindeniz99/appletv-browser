@@ -64,7 +64,7 @@ final class BlocklistLibrary {
     }
 
     /// Turns a group's text into JSON on the TV.
-    @ObservationIgnored var converter: (any ListConverter)? = SafariListConverter()
+    @ObservationIgnored var converter: (any ListConverter)? = SafariListConverter(library: AdvancedBlocker.library)
 
     /// The standard suite: the device's state, and the launch arguments.
     @ObservationIgnored private let device: UserDefaults

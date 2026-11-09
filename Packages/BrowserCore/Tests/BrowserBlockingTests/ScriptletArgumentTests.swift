@@ -36,7 +36,7 @@ import Testing
     /// The arguments the scriptlet function gets on a page of example.com, after the whole
     /// pipeline the app runs.
     private func received(_ rule: String) async throws -> [String] {
-        let converted = SafariListConverter.convertNow(rule)
+        let converted = SafariListConverter.convertNow(rule, library: library)
         let engine = try await AdvancedRulesEngine.make(rules: converted.advanced, in: folder).engine
         let rules = engine.rules(for: try #require(URL(string: "https://example.com/")))
         let script = try #require(AdvancedRulesScript.pageWorld(rules, library: library), "no scriptlet for \(rule)")
