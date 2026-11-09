@@ -8,7 +8,8 @@
 //  advanced rules the JSON cannot hold (blocklist-<group>-advanced.txt), blocklist-catalog-*.json
 //  and blocklist-manifest.json. Run it through build.sh.
 //
-//  usage: blocklist-builder --converter-label <text> --output <dir> --work <dir>
+//  usage: blocklist-builder --converter-label <text> --library <scriptlets.corelibs.json> --output <dir>
+//         --work <dir>
 //
 
 import BrowserBlocking
@@ -45,7 +46,7 @@ func fetch(_ url: URL, maxBytes: Int) async throws -> (data: Data, response: HTT
 /// Converts `text` as the app does on the TV, and checks the JSON is what WebKit expects: an
 /// array with the stated number of rules.
 func convert(_ text: String, label: String) async throws -> ConvertedRules {
-    let result = try await SafariListConverter().convert(text)
+    let result = try await SafariListConverter(library: library).convert(text)
     guard let array = try JSONSerialization.jsonObject(with: Data(result.json.utf8)) as? [Any],
         array.count == result.rules
     else { throw Failure("the converter's output for \(label) is not an array of \(result.rules) rules") }
@@ -55,6 +56,11 @@ func convert(_ text: String, label: String) async throws -> ConvertedRules {
 func megabytes(_ bytes: Int) -> String { String(format: "%.1f MB", Double(bytes) / 1_048_576) }
 
 let converterLabel = try argument("--converter-label")
+// The app's scriptlet library: the advanced rules' scriptlet calls are written with its names.
+let libraryData = try Data(contentsOf: URL(fileURLWithPath: try argument("--library")))
+guard let library = ScriptletLibrary(corelibsJSON: libraryData) else {
+    throw Failure("the scriptlet library is not AdGuard's corelibs JSON")
+}
 let output = URL(fileURLWithPath: try argument("--output"), isDirectory: true)
 let work = URL(fileURLWithPath: try argument("--work"), isDirectory: true)
 let fileManager = FileManager.default

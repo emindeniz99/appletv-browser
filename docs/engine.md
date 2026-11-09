@@ -1614,6 +1614,19 @@ remove-node-text rule emptied every inline script with an "x" in it
 syntaxes through the converter, the engine and the page script to the
 arguments the scriptlet function receives.
 
+uBO and AdGuard turn a scriptlet off with an exception (`#@#+js(…)`,
+`#@%#//scriptlet(…)`) that names the same scriptlet and arguments, whatever
+alias or quotes either side uses. The engine pairs an exception with its
+rule by text (`RuleFactory.filterOutExceptions`), so `SafariListConverter`
+writes every scriptlet call of the advanced rules one way
+(`ScriptletNames`): the first name of its entry in the scriptlet library
+the app ships (`set`, `ubo-set.js` and `set-constant.js` all become
+`set-constant`; uBO reads `google-ima` as `google-ima.js`), and each
+argument quoted as the converter quotes uBO's. A name the library lacks
+stays as the list wrote it, and so does a call that would not parse back to
+the same arguments. Before this, 8 exceptions in the `ads` group turned
+nothing off ([`2026-11-08-scriptlet-exception-alias.md`](bugs/2026-11-08-scriptlet-exception-alias.md)).
+
 `-WBTestAdvancedRules '<rule>'` (once per rule) adds a rule in either syntax
 to the advanced rules for one launch, through the same converter, for test
 pages that need a rule no list has for the test server

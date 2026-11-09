@@ -11,8 +11,17 @@ import Testing
     private let folder = FileManager.default.temporaryDirectory.appending(
         path: "AdvancedRulesEngineTests-\(UUID().uuidString)")
 
+    /// AdGuard's real library, as the app ships it: its aliases are what the converter's output
+    /// is written with.
+    static let library: ScriptletLibrary? = {
+        let corelibs = URL(filePath: #filePath).deletingLastPathComponent().appending(
+            path: "../../../../Browser/Resources/AdGuard/scriptlets/scriptlets.corelibs.json")
+        return (try? Data(contentsOf: corelibs.standardized)).flatMap { ScriptletLibrary(corelibsJSON: $0) }
+    }()
+
     private func engine(_ lines: [String]) async throws -> AdvancedRulesEngine {
-        let converted = SafariListConverter.convertNow(lines.joined(separator: "\n"))
+        let library = try #require(Self.library)
+        let converted = SafariListConverter.convertNow(lines.joined(separator: "\n"), library: library)
         return try await AdvancedRulesEngine.make(rules: converted.advanced, in: folder).engine
     }
 
@@ -45,6 +54,45 @@ import Testing
         #expect(names.first?.contains("abort-on-property-read") == true)
     }
 
+    /// uBO and AdGuard pair an exception with its rule by the scriptlet and its arguments, whatever
+    /// name either side uses (docs/bugs/2026-11-08-scriptlet-exception-alias.md). The engine pairs
+    /// them by text, so each alias must reach it written one way.
+    @Test(
+        "An exception written with another alias of the scriptlet turns the rule off",
+        arguments: [
+            ("set-constant", "set"), ("set", "set-constant.js"), ("abort-on-property-read", "aopr"),
+            ("abort-current-script", "acis"), ("google-ima.js", "google-ima"), ("no-fetch-if", "prevent-fetch"),
+        ])
+    func exceptionByAlias(rule: String, exception: String) async throws {
+        let engine = try await engine([
+            "example.com##+js(\(rule), ads, false)",
+            "example.com#@#+js(\(exception), ads, false)",
+        ])
+        #expect(engine.rules(for: URL(string: "https://example.com/")!).scriptlets.isEmpty)
+    }
+
+    @Test("An exception in AdGuard's syntax turns off a uBO rule for the same scriptlet and arguments")
+    func exceptionAcrossSyntaxes() async throws {
+        let engine = try await engine([
+            "example.com##+js(acis, atob)",
+            "example.com#@%#//scriptlet('ubo-acis.js', 'atob')",
+        ])
+        #expect(engine.rules(for: URL(string: "https://example.com/")!).scriptlets.isEmpty)
+    }
+
+    @Test("An exception with other arguments leaves the rule on, whichever alias it uses")
+    func exceptionWithOtherArguments() async throws {
+        let engine = try await engine([
+            "example.com##+js(set-constant, ads, false)",
+            "example.com#@#+js(set, ads, true)",
+            "example.com#@#+js(set-constant, ads, true)",
+            "example.com#@%#//scriptlet('set-constant', 'ads')",
+        ])
+        let page = engine.rules(for: URL(string: "https://example.com/")!)
+        #expect(page.scriptlets.count == 1)
+        #expect(page.scriptlets.first?.args == ["ads", "false"])
+    }
+
     @Test("Raw JavaScript rules match but are not run, only counted")
     func rawScriptsSkipped() async throws {
         let engine = try await engine(["example.com#%#window.adsAllowed = true;"])
@@ -55,7 +103,9 @@ import Testing
 
     @Test("A second launch loads the saved engine; a file that no longer matches its checksum is rebuilt, not read")
     func savedEngine() async throws {
-        let rules = SafariListConverter.convertNow("example.com##+js(set-constant, ads, false)").advanced
+        let rules = SafariListConverter.convertNow(
+            "example.com##+js(set-constant, ads, false)", library: try #require(Self.library)
+        ).advanced
         let page = URL(string: "https://example.com/")!
         let first = try await AdvancedRulesEngine.make(rules: rules, in: folder)
         #expect(!first.loaded)
@@ -82,9 +132,7 @@ import Testing
 
     @Test("YouTube's player response is pruned by uBlock's json-prune rule, with AdGuard's real library")
     func youTubeJSONPrune() async throws {
-        let corelibs = URL(filePath: #filePath).deletingLastPathComponent().appending(
-            path: "../../../../Browser/Resources/AdGuard/scriptlets/scriptlets.corelibs.json")
-        let library = try #require(ScriptletLibrary(corelibsJSON: try Data(contentsOf: corelibs.standardized)))
+        let library = try #require(Self.library)
         let engine = try await engine([
             "m.youtube.com##+js(json-prune, playerResponse.adPlacements playerResponse.playerAds adPlacements playerAds)"
         ])

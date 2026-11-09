@@ -155,7 +155,9 @@ enum AdvancedBlocker {
         var seen: Set<Substring> = []
         var lines = parts.flatMap { $0.split(separator: "\n") }.filter { seen.insert($0).inserted }
         if !TestMode.advancedRules.isEmpty {
-            let converted = SafariListConverter.convertNow(TestMode.advancedRules.joined(separator: "\n")).advanced
+            let converted = SafariListConverter.convertNow(
+                TestMode.advancedRules.joined(separator: "\n"), library: library
+            ).advanced
             lines += converted.split(separator: "\n").filter { seen.insert($0).inserted }
             Diagnostics.log(
                 .engine, "Advanced rules from -WBTestAdvancedRules: \(TestMode.advancedRules.count) given, \(converted)"

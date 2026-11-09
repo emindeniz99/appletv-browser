@@ -52,6 +52,8 @@ public struct ScriptletLibrary: Sendable {
 
     public let version: String
     private let functions: [String: String]
+    /// Each name, to the first name of its entry.
+    private let canonicalNames: [String: String]
 
     /// Nil for data that is not the corelibs JSON.
     public init?(corelibsJSON data: Data) {
@@ -59,18 +61,33 @@ public struct ScriptletLibrary: Sendable {
             let version = root["version"] as? String, let entries = root["scriptlets"] as? [[String: Any]]
         else { return nil }
         var functions: [String: String] = [:]
+        var canonicalNames: [String: String] = [:]
         for entry in entries {
-            guard let names = entry["names"] as? [String], let code = entry["scriptlet"] as? String,
-                names.allSatisfy({ !Self.excluded.contains($0) })
+            guard let names = entry["names"] as? [String], let first = names.first,
+                let code = entry["scriptlet"] as? String, names.allSatisfy({ !Self.excluded.contains($0) })
             else { continue }
-            for name in names { functions[name] = code }
+            for name in names {
+                functions[name] = code
+                canonicalNames[name] = first
+            }
         }
         guard !functions.isEmpty else { return nil }
         self.version = version
         self.functions = functions
+        self.canonicalNames = canonicalNames
     }
 
     public func function(named name: String) -> String? { functions[name] }
+
+    /// The first name of the entry that has `name` (`ubo-aopr.js` and `ubo-aopr` are
+    /// `abort-on-property-read`), so every alias of a scriptlet can be written one way. uBO reads
+    /// a name without `.js` as the one with it, so `ubo-google-ima` is `ubo-google-ima.js`. Nil
+    /// for a name the library does not have.
+    public func canonicalName(_ name: String) -> String? {
+        if let canonical = canonicalNames[name] { return canonical }
+        guard name.hasPrefix("ubo-"), !name.hasSuffix(".js") else { return nil }
+        return canonicalNames[name + ".js"]
+    }
 
     /// The call of one scriptlet, as the library's own `invoke` writes it for an extension:
     /// the function, called with its source description and its arguments. Nil for a name the
