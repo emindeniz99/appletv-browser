@@ -392,6 +392,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
             BrowserWebView.ClientScript(source: PageScripts.frameRegistry, messageName: PageScripts.frameBridgeName),
             BrowserWebView.ClientScript(
                 source: "// The advanced-rule guard's handler.", messageName: AdvancedRuleGuard.messageName),
+            BrowserWebView.ClientScript(
+                source: "// Let Clicks Through's handler.", messageName: ClickCatchers.messageName),
         ]
         + (CookieBanners.script.map {
             [BrowserWebView.ClientScript(source: $0, messageName: CookieBanners.messageName)]
@@ -434,7 +436,23 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         if refreshUserAgent() { return true }
         if url != nil { applyDarkPages(settings.isDarkPages(for: url, isPrivate: isPrivate)) }
         applyReading()
+        applyClickThrough()
         return false
+    }
+
+    /// Let Clicks Through as the page has it: what `PageAddOns` gave the document, then what
+    /// `applyClickThrough` changed.
+    @ObservationIgnored private var pageClicksThrough = false
+
+    /// Let Clicks Through changed in Settings or This Site: the page on screen follows at once.
+    /// Turned on, the sweep starts; turned off, it stops and the layers get their clicks back
+    /// (`ClickCatchers.stopScript`).
+    func applyClickThrough() {
+        guard let webView, let url else { return }
+        let wanted = settings.clicksThrough(for: url, isPrivate: isPrivate)
+        guard wanted != pageClicksThrough else { return }
+        pageClicksThrough = wanted
+        Task { _ = await webView.evaluateIsolated(wanted ? ClickCatchers.script : ClickCatchers.stopScript) }
     }
 
     /// Reading changed in Settings or This Site: the page on screen follows at once, without a
@@ -931,6 +949,42 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         _ = await webView?.evaluate(PageScripts.restoreVideo(id: video.id, time: time, rate: rate), in: frame)
     }
 
+    /// The hand-back ladder running for this tab (`HandbackReattach`); a new hand-back or a new
+    /// document ends it.
+    @ObservationIgnored private var reattachTask: Task<Void, Never>?
+
+    /// After the native player closed: checks that the page's video came back, and while it has
+    /// not, loads it again a few times (`HandbackReattach`: a live stream goes to its live edge and
+    /// plays when `play`; any other video shows its picture at `time`, paused). Each step waits
+    /// for its time. The ladder never acts while the page's media is suspended (the menu, a panel,
+    /// another tab, the player again) or once `stillWanted` says no: it stops there.
+    func reattachVideo(
+        _ video: PageVideo, time: Double?, live: Bool, play: Bool, in frame: WebKitFrameInfo?,
+        stillWanted: @escaping () -> Bool
+    ) {
+        reattachTask?.cancel()
+        reattachTask = Task { [weak self] in
+            let start = Date()
+            for (step, at) in HandbackReattach.schedule.enumerated() {
+                let wait = at - Date().timeIntervalSince(start)
+                if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+                guard !Task.isCancelled, let self, let webView = self.webView else { return }
+                guard self.mediaSuspensions.isEmpty, stillWanted() else {
+                    Diagnostics.log(.video, "Hand-back: stopped at step \(step); the page's media is suspended")
+                    return
+                }
+                let script = PageScripts.reattachVideo(id: video.id, step: step, time: time, live: live, play: play)
+                let report = HandbackReattach.Report(json: await webView.evaluate(script, in: frame))
+                guard !Task.isCancelled else { return }
+                let outcome = HandbackReattach.outcome(of: report, step: step)
+                if let line = HandbackReattach.logLine(for: outcome, live: report?.live ?? live) {
+                    Diagnostics.log(.video, line)
+                }
+                guard outcome == .next else { return }
+            }
+        }
+    }
+
     /// Sends a Now Playing command to the element `item` stands for, in its frame
     /// (`AppNowPlaying`). Counts as the user's media gesture, so Autoplay > Block lets it play.
     func send(_ command: PageMediaCommand, to item: PageMediaSession.Item) {
@@ -1333,6 +1387,11 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         case AdvancedRuleGuard.messageName:
             guard frame.isMainFrame, let report = AdvancedRuleGuard.Report(body: body) else { return }
             stopOverBroadRules(report, on: webView.url ?? url)
+        case ClickCatchers.messageName:
+            guard frame.isMainFrame, let count = ClickCatchers.defusedCount(message: body) else { return }
+            Diagnostics.log(
+                .engine,
+                "Let Clicks Through: \(count) invisible layer\(count == 1 ? "" : "s") over the page let clicks through")
         case PageScripts.frameBridgeName:
             guard !frame.isMainFrame, let body = body as? [String: Any], let path = body["path"] as? String,
                 FrameClickTarget.isPath(path)
@@ -1415,8 +1474,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         if webView.drawsMinimumFontSize { injected.minimumFontSize = 0 }
         pageReading =
             WebKitRuntime.canReplaceUserScripts && WebKitRuntime.clientWorldScripts != nil ? injected : .standard
+        pageClicksThrough =
+            WebKitRuntime.canReplaceUserScripts && WebKitRuntime.clientWorldScripts != nil
+            && settings.clicksThrough(for: webView.url, isPrivate: isPrivate)
         media.clear()
         mediaFrames = [:]
+        reattachTask?.cancel()
+        reattachTask = nil
         delegate?.tabMediaDidChange(self)
         streams.clear()
         probeBudget.reset()

@@ -57,6 +57,10 @@ final class NativeVideoPlayer: NSObject {
         var handbackTime: Double?
         /// The speed chosen in the player's speed menu when it closed.
         var rate: Float?
+        /// The item was a live stream (its duration indefinite once ready).
+        var isLive = false
+        /// The player was playing when it closed.
+        var wasPlaying = false
     }
 
     /// One subtitle track: a WebVTT file to fetch, or cues the page already had.
@@ -307,13 +311,15 @@ final class NativeVideoPlayer: NSObject {
         failureObserver = nil
         let time = player.currentTime().seconds
         let duration = player.currentItem?.duration.seconds
+        let isLive = player.currentItem.map { $0.status == .readyToPlay && $0.duration.isIndefinite } ?? false
+        let wasPlaying = player.rate != 0
         player.pause()
         onCheckpoint = nil
         onFinish?(
             Ending(
                 time: time, duration: knownDuration,
                 handbackTime: NativePlayback.handbackTime(nativeTime: time, duration: duration),
-                rate: controller.selectedSpeed?.rate ?? player.defaultRate))
+                rate: controller.selectedSpeed?.rate ?? player.defaultRate, isLive: isLive, wasPlaying: wasPlaying))
         onFinish = nil
         restoreUserInterface = nil
     }
@@ -519,7 +525,7 @@ extension NativeVideoPlayer {
 
     /// The cues of a WebVTT file, or nil when it cannot be fetched or is not WebVTT.
     private static func fetchCues(_ request: URLRequest) async -> [SubtitleCue]? {
-        guard let (data, response) = try? await subtitleSession.data(for: request),
+        guard let (data, response) = try? await subtitleSession.data(for: request, delegate: MediaRedirects.headerRule),
             (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true
         else { return nil }
         return WebVTT.parse(String(decoding: data, as: UTF8.self))
