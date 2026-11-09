@@ -794,6 +794,114 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         }
     }
 
+    // MARK: Link mode
+
+    /// Where an element the link ring can reach lives, and so where its scripts run.
+    enum LinkOwner {
+        /// The main frame or one of its same-origin frames, in the pointer world.
+        case main
+        /// A frame from another origin, in its client world.
+        case frame(WebKitFrameInfo, path: String)
+    }
+
+    /// One element the ring can reach (`PageFunctions.linkTargets`).
+    struct LinkCandidate {
+        var owner: LinkOwner
+        /// Its index in its frame's last list.
+        var index: Int
+        /// Its box in the main frame's viewport, in CSS pixels.
+        var rect: CGRect
+        /// Off screen or under a bar: a scroll brings it out.
+        var isHidden: Bool
+        /// Whether its frame says the ring is on it.
+        var isCurrent: Bool
+        /// A frame's content box in page coordinates (CSS pixels from the page's top left) and
+        /// the frame's own viewport width, to map the frame's answers into the page.
+        var frameBox: CGRect?
+        var frameWidth: CGFloat
+    }
+
+    /// Frames from other origins asked for their links on each move, at most.
+    static let linkFramesAsked = 6
+
+    /// Every element the link ring can reach in the main frame and, through `runInFrame`, in up to
+    /// `linkFramesAsked` frames from other origins that are near the screen, nested ones
+    /// included. Boxes come back in the main viewport's CSS pixels; also the main viewport's size
+    /// and scroll position. Nil when the page did not answer.
+    func scanLinks() async -> (candidates: [LinkCandidate], viewport: CGSize, scroll: CGPoint)? {
+        guard let top = LinkTargets(json: await evaluatePointer(PageScripts.linkTargets, fallback: .client)) else {
+            return nil
+        }
+        let viewport = CGRect(origin: .zero, size: top.viewport)
+        var candidates = top.items.enumerated().map { index, item in
+            LinkCandidate(
+                owner: .main, index: index, rect: item.rect, isHidden: item.isHidden, isCurrent: index == top.current,
+                frameBox: nil, frameWidth: 0)
+        }
+        var queue = top.frames.map { (path: $0.path, box: $0.box) }
+        var asked = 0
+        while !queue.isEmpty, asked < Self.linkFramesAsked {
+            let (path, box) = queue.removeFirst()
+            asked += 1
+            guard let (frame, answer) = await runInFrame(path: path, PageScripts.frameLinkTargets(path: path)),
+                let targets = LinkTargets(json: answer)
+            else { continue }
+            let width = targets.viewport.width
+            let pageBox = box.offsetBy(dx: top.scroll.x, dy: top.scroll.y)
+            for (index, item) in targets.items.enumerated() {
+                let rect = LinkTargets.map(item.rect, fromFrameOf: width, into: box)
+                candidates.append(
+                    LinkCandidate(
+                        owner: .frame(frame, path: path), index: index, rect: rect,
+                        isHidden: item.isHidden || !viewport.intersects(rect), isCurrent: index == targets.current,
+                        frameBox: pageBox, frameWidth: width))
+            }
+            queue += targets.frames.map { (path: $0.path, box: LinkTargets.map($0.box, fromFrameOf: width, into: box)) }
+        }
+        return (candidates, top.viewport, top.scroll)
+    }
+
+    /// Puts the ring on `candidate`: its frame keeps it as the ring's element and scrolls its own
+    /// scrolling boxes to show it. Answers its box in page coordinates and its name, or nil when
+    /// it has gone.
+    func revealLink(_ candidate: LinkCandidate) async -> (pageRect: CGRect, name: String)? {
+        switch candidate.owner {
+        case .main:
+            let answer = await evaluatePointer(
+                PageScripts.linkReveal(index: candidate.index, path: nil), fallback: .client)
+            return Self.pageRect(LinkReveal(json: answer), in: candidate)
+        case .frame(let frame, let path):
+            let answer = await webView?.evaluateIsolated(
+                PageScripts.linkReveal(index: candidate.index, path: path), in: frame)
+            return Self.pageRect(LinkReveal(json: answer), in: candidate)
+        }
+    }
+
+    /// The ring's element's box now, in page coordinates, or nil when it has gone.
+    func linkRect(of candidate: LinkCandidate) async -> (pageRect: CGRect, name: String)? {
+        switch candidate.owner {
+        case .main:
+            return Self.pageRect(
+                LinkReveal(json: await evaluatePointer(PageScripts.linkRect(path: nil), fallback: .client)),
+                in: candidate)
+        case .frame(let frame, let path):
+            let answer = await webView?.evaluateIsolated(PageScripts.linkRect(path: path), in: frame)
+            return Self.pageRect(LinkReveal(json: answer), in: candidate)
+        }
+    }
+
+    /// A frame's answer in page coordinates: the main frame adds its scroll position; a frame
+    /// from another origin is mapped through its box (`LinkTargets.map`).
+    private static func pageRect(_ reveal: LinkReveal?, in candidate: LinkCandidate) -> (
+        pageRect: CGRect, name: String
+    )? {
+        guard let reveal else { return nil }
+        guard let box = candidate.frameBox else {
+            return (reveal.rect.offsetBy(dx: reveal.scroll.x, dy: reveal.scroll.y), reveal.name)
+        }
+        return (LinkTargets.map(reveal.rect, fromFrameOf: candidate.frameWidth, into: box), reveal.name)
+    }
+
     /// The tab's picture for the menu's TABS row, and Tab History's for the page on screen
     /// (`PageSnapshots`): a private tab's stays in memory.
     func captureSnapshot() {

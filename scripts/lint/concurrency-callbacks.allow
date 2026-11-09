@@ -21,6 +21,8 @@ Browser/Browser/BrowserViewController.swift | assume-isolated | MainActor.assume
 # UserDefaults.sizeLimitExceededNotification observer, queue: .main (the system may post it
 # from any thread; the queue moves it).
 Browser/Browser/BrowserViewController.swift | assume-isolated | ) { [weak self] _ in MainActor.assumeIsolated { self?.defaultsPassedSizeLimit() } }
+# voiceOverStatusDidChangeNotification observer, queue: .main.
+Browser/Browser/BrowserViewController.swift | assume-isolated | ) { [weak self] _ in MainActor.assumeIsolated { self?.applyLinkMode() } }
 # KVO of WKWebView's title, URL, progress and history flags: WebKit changes them on the main
 # thread only (its API is main-thread only).
 Browser/Engine/BrowserWebView.swift | assume-isolated | MainActor.assumeIsolated {

@@ -1,0 +1,193 @@
+import BrowserCore
+import CoreGraphics
+import Testing
+
+/// Link mode's rules: which element the ring moves to, when the page scrolls instead, where it
+/// scrolls to, and how swipes become moves. A wrong pick here is the ring jumping somewhere the
+/// user did not point, which on a TV means pressing back and forth to undo it.
+@Suite struct LinkNavigationTests {
+    private let screen = CGRect(x: 0, y: 0, width: 960, height: 540)
+
+    /// A 3 × 3 grid of 100 × 40 boxes, 20 apart, row-major: index = row × 3 + column.
+    private var grid: [CGRect] {
+        (0..<3).flatMap { row in
+            (0..<3).map { column in CGRect(x: 100 + column * 120, y: 100 + row * 60, width: 100, height: 40) }
+        }
+    }
+
+    private func step(_ from: CGRect, _ direction: LinkDirection, _ candidates: [CGRect], skip: Int? = nil)
+        -> LinkNavigation.Step
+    {
+        LinkNavigation.step(from: from, direction: direction, candidates: candidates, viewport: screen, skip: skip)
+    }
+
+    @Test("In a grid each arrow goes to the neighbour on that side")
+    func gridNeighbours() {
+        let cells = grid
+        #expect(step(cells[4], .right, cells, skip: 4) == .focus(5))
+        #expect(step(cells[4], .left, cells, skip: 4) == .focus(3))
+        #expect(step(cells[4], .up, cells, skip: 4) == .focus(1))
+        #expect(step(cells[4], .down, cells, skip: 4) == .focus(7))
+        #expect(step(cells[0], .down, cells, skip: 0) == .focus(3))
+    }
+
+    @Test("Past the grid's edge there is nothing that way: the page scrolls")
+    func gridEdge() {
+        let cells = grid
+        #expect(step(cells[2], .right, cells, skip: 2) == .scroll)
+        #expect(step(cells[6], .down, cells, skip: 6) == .scroll)
+    }
+
+    @Test("Inline links on one line a pixel or two apart are neighbours, not the line below")
+    func sameLine() {
+        let a = CGRect(x: 100, y: 200, width: 80, height: 20)
+        let b = CGRect(x: 190, y: 202, width: 80, height: 20)
+        let below = CGRect(x: 100, y: 240, width: 80, height: 20)
+        #expect(step(a, .down, [b, below]) == .focus(1))
+        #expect(step(a, .right, [b, below]) == .focus(0))
+    }
+
+    @Test("Right keeps to the row even when a box in the next row is nearer")
+    func rightStaysInRow() {
+        let origin = CGRect(x: 0, y: 100, width: 100, height: 40)
+        let sameRowFar = CGRect(x: 400, y: 100, width: 100, height: 40)
+        let nextRowNear = CGRect(x: 120, y: 160, width: 100, height: 40)
+        #expect(step(origin, .right, [nextRowNear, sameRowFar]) == .focus(1))
+    }
+
+    @Test("Down prefers the box straight below over one beside it at the same height")
+    func downPrefersStraight() {
+        let origin = CGRect(x: 100, y: 100, width: 100, height: 40)
+        let straight = CGRect(x: 100, y: 160, width: 100, height: 40)
+        let beside = CGRect(x: 260, y: 160, width: 100, height: 40)
+        #expect(step(origin, .down, [beside, straight]) == .focus(1))
+    }
+
+    @Test("A card that holds the ring's link is not 'below' it")
+    func containerIsNotBelow() {
+        let link = CGRect(x: 120, y: 120, width: 60, height: 20)
+        let card = CGRect(x: 100, y: 100, width: 300, height: 200)
+        #expect(step(link, .down, [card]) == .scroll)
+    }
+
+    @Test("From the hidden pointer's point (no ring yet) the arrows still find the nearest box that way")
+    func fromPoint() {
+        let point = CGRect(x: 300, y: 270, width: 0, height: 0)
+        let above = CGRect(x: 280, y: 100, width: 100, height: 40)
+        let below = CGRect(x: 280, y: 400, width: 100, height: 40)
+        #expect(step(point, .down, [above, below]) == .focus(1))
+        #expect(step(point, .up, [above, below]) == .focus(0))
+    }
+
+    @Test("A link just past the bottom edge is reached; one far below makes the page scroll first")
+    func farCandidates() {
+        let origin = CGRect(x: 100, y: 480, width: 100, height: 40)
+        let justBelow = CGRect(x: 100, y: 560, width: 100, height: 40)
+        let farBelow = CGRect(x: 100, y: 540 + 300, width: 100, height: 40)
+        #expect(step(origin, .down, [justBelow]) == .focus(0))
+        // 300 points past a 540-point screen's edge is more than half a screen: show the text between.
+        #expect(step(origin, .down, [farBelow]) == .scroll)
+    }
+
+    @Test("The start is the visible candidate nearest the pointer; ones off screen or under a bar are skipped")
+    func nearest() {
+        let rects = [
+            CGRect(x: 0, y: 0, width: 50, height: 20), CGRect(x: 400, y: 260, width: 50, height: 20),
+            CGRect(x: 420, y: 250, width: 50, height: 20),
+        ]
+        #expect(
+            LinkNavigation.nearest(to: CGPoint(x: 430, y: 265), candidates: rects, visible: [true, true, true]) == 1)
+        #expect(
+            LinkNavigation.nearest(to: CGPoint(x: 430, y: 265), candidates: rects, visible: [true, false, false]) == 0)
+        #expect(LinkNavigation.nearest(to: .zero, candidates: rects, visible: [false, false, false]) == nil)
+    }
+
+    @Test("The ring is kept in the middle band: a fifth of the height off the top and bottom")
+    func safeArea() {
+        let safe = LinkNavigation.safeArea(in: CGRect(x: 0, y: 0, width: 1920, height: 1080))
+        #expect(safe.minY == 216 && safe.maxY == 864)
+        #expect(abs(safe.minX - 115.2) < 0.001)
+    }
+
+    @Test("The page scrolls only as far as needed, and a box taller than the band shows its top")
+    func revealDelta() {
+        let safe = CGRect(x: 100, y: 200, width: 1700, height: 600)
+        #expect(LinkNavigation.revealDelta(rect: CGRect(x: 300, y: 300, width: 100, height: 40), safe: safe) == .zero)
+        #expect(
+            LinkNavigation.revealDelta(rect: CGRect(x: 300, y: 900, width: 100, height: 40), safe: safe)
+                == CGPoint(x: 0, y: 140))
+        #expect(
+            LinkNavigation.revealDelta(rect: CGRect(x: 300, y: 50, width: 100, height: 40), safe: safe)
+                == CGPoint(x: 0, y: -150))
+        // 900 tall: its top goes to the band's top, not its bottom to the band's bottom.
+        #expect(
+            LinkNavigation.revealDelta(rect: CGRect(x: 300, y: 700, width: 100, height: 900), safe: safe)
+                == CGPoint(x: 0, y: 500))
+    }
+}
+
+@Suite struct LinkSwipeTests {
+    @Test("A swipe of a fifth of the surface is one move; a long one is several")
+    func steps() {
+        var swipe = LinkSwipe()
+        swipe.begin()
+        #expect(swipe.move(dx: 0, dy: 200) == nil)
+        #expect(swipe.move(dx: 0, dy: 70) == .down)
+        var moves: [LinkDirection] = []
+        for _ in 0..<12 { if let move = swipe.move(dx: -50, dy: 0) { moves.append(move) } }
+        #expect(moves == [.left, .left])
+    }
+
+    @Test("A diagonal brush moves nothing, and a new touch starts from zero")
+    func diagonalAndReset() {
+        var swipe = LinkSwipe()
+        #expect(swipe.move(dx: 200, dy: 200) == nil)
+        #expect(swipe.move(dx: 100, dy: 100) == nil)
+        swipe.begin()
+        #expect(swipe.move(dx: 0, dy: -259) == nil)
+        #expect(swipe.move(dx: 0, dy: -1) == .up)
+    }
+}
+
+@Suite struct LinkTargetsTests {
+    @Test("The page's answer is read, items of no size dropped and the ring's index kept on its element")
+    func parse() throws {
+        let json = """
+            {"vw":980,"vh":551,"sx":0,"sy":1200,"cur":2,
+             "items":[{"l":10,"t":20,"r":110,"b":60,"k":"l"},{"l":5,"t":5,"r":5,"b":9},
+                      {"l":10,"t":600,"r":110,"b":640,"o":1,"k":"f"}],
+             "frames":[{"path":"0","l":300,"t":100,"w":600,"h":300},{"path":"0);alert(1","l":0,"t":0,"w":10,"h":10}]}
+            """
+        let targets = try #require(LinkTargets(json: json))
+        #expect(targets.viewport == CGSize(width: 980, height: 551))
+        #expect(targets.scroll == CGPoint(x: 0, y: 1200))
+        #expect(targets.items.count == 2)
+        #expect(
+            targets.items[1]
+                == LinkTargets.Item(rect: CGRect(x: 10, y: 600, width: 100, height: 40), isHidden: true, kind: "f"))
+        // Item 2 of the answer is item 1 here, since the empty one went.
+        #expect(targets.current == 1)
+        // A frame path is pasted into the frame's script, so only a real path passes.
+        #expect(targets.frames == [LinkTargets.Frame(path: "0", box: CGRect(x: 300, y: 100, width: 600, height: 300))])
+        #expect(LinkTargets(json: #"{"kind":"wrongFrame"}"#) == nil)
+        #expect(LinkTargets(json: nil) == nil)
+    }
+
+    @Test("A frame's boxes map into the page through the frame's box and its scale")
+    func mapThroughFrame() {
+        // A frame 400 CSS pixels wide shown 600 wide (page zoom 150%) at (300, 100).
+        let mapped = LinkTargets.map(
+            CGRect(x: 20, y: 40, width: 100, height: 20), fromFrameOf: 400,
+            into: CGRect(x: 300, y: 100, width: 600, height: 300))
+        #expect(mapped == CGRect(x: 330, y: 160, width: 150, height: 30))
+    }
+
+    @Test("The reveal answer gives the box, scroll and name; an empty answer means the element is gone")
+    func reveal() throws {
+        let reveal = try #require(
+            LinkReveal(json: #"{"l":1,"t":2,"r":11,"b":22,"sx":0,"sy":300,"vw":980,"n":"Row 2"}"#))
+        #expect(reveal.rect == CGRect(x: 1, y: 2, width: 10, height: 20))
+        #expect(reveal.scroll.y == 300 && reveal.viewportWidth == 980 && reveal.name == "Row 2")
+        #expect(LinkReveal(json: "") == nil)
+    }
+}

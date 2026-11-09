@@ -1994,12 +1994,12 @@
         }
       }
     },
-    "Clicks Only keeps the pointer still when your thumb brushes the surface; the arrows move it." : {
+    "Clicks Only keeps the pointer still when your thumb brushes the surface; the arrows move it. Links hides the pointer: the arrows and swipes jump between links, buttons and fields." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yalnızca Tıklama, başparmağınız yüzeye değdiğinde imleci yerinde tutar; imleci oklar taşır."
+            "value" : "Yalnızca Tıklama, başparmağınız yüzeye değdiğinde imleci yerinde tutar; imleci oklar taşır. Bağlantılar imleci gizler: oklar ve kaydırma bağlantılar, düğmeler ve alanlar arasında atlar."
           }
         }
       }
@@ -3753,6 +3753,27 @@
         }
       }
     },
+    "Link Mode" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantı Modu"
+          }
+        }
+      }
+    },
+    "Links" : {
+      "comment" : "Input mode\nTouch Surface setting: the arrows jump between links",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantılar"
+          }
+        }
+      }
+    },
     "Lists turned off keep blocking until the Apple TV has converted the lists without them." : {
       "localizations" : {
         "tr" : {
@@ -4977,6 +4998,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Daha fazla seçenek için bir yer imini basılı tutun."
+          }
+        }
+      }
+    },
+    "Press the arrows or swipe to move between links and buttons, click to open the highlighted one. Play/Pause opens the menu." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantılar ve düğmeler arasında gezinmek için okları kullanın ya da kaydırın, vurgulananı açmak için tıklayın. Oynat/Duraklat menüyü açar."
           }
         }
       }

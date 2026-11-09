@@ -199,6 +199,23 @@ final class BrowserViewController: UIViewController {
     /// The small ring Scroll Mode shows at its anchor, so the user sees what will scroll.
     private let scrollAnchorMarker = UIView()
 
+    /// Link mode (Touch Surface: Links, `LinkNavigation`): the ring around the element the arrows
+    /// moved to, which element that is (with its tab and page), and a number that changes with
+    /// each move, so a late answer about an older ring is dropped.
+    private let linkRing = LinkRingView()
+    private var linkFocus: (tab: BrowserTab, url: URL?, candidate: BrowserTab.LinkCandidate)?
+    private var linkFocusSerial = 0
+    /// One move asks the page at a time; presses that come meanwhile wait here, two at most.
+    private var isLinkMoveInFlight = false
+    private var pendingLinkMoves: [LinkDirection?] = []
+    /// Swipes on the touch surface in link mode, counted into moves.
+    private var linkSwipe = LinkSwipe()
+    /// The arrow held in link mode: past `linkRepeatDelay` it moves the ring again every
+    /// `linkRepeatInterval`, so a long list does not need a press per row.
+    private var heldLinkArrow: (press: UIPress, direction: LinkDirection, since: CFTimeInterval, last: CFTimeInterval)?
+    private let linkRepeatDelay: CFTimeInterval = 0.45
+    private let linkRepeatInterval: CFTimeInterval = 0.16
+
     private lazy var selectHold: UILongPressGestureRecognizer = {
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(handleSelectHold(_:)))
         hold.allowedPressTypes = [NSNumber(value: UIPress.PressType.select.rawValue)]
@@ -246,6 +263,8 @@ final class BrowserViewController: UIViewController {
         surface.isAccessibilityElement = true
         surface.accessibilityIdentifier = "browser.surface"
         view.addSubview(surface)
+        // Over the page, under the status capsule, the toasts and the start page.
+        view.addSubview(linkRing)
 
         progressBar.translatesAutoresizingMaskIntoConstraints = false
         progressBar.progressTintColor = .systemBlue
@@ -321,6 +340,7 @@ final class BrowserViewController: UIViewController {
             { [settings] in settings.modeSwitch }, skipFirst: true,
             onChange: { [weak self] _ in self?.applyModeSwitch() })
         applyModeSwitch()
+        applyLinkMode()
         playPauseTap.require(toFail: playPauseHold)
         view.addGestureRecognizer(playPauseTap)
         view.addGestureRecognizer(playPauseHold)
@@ -342,7 +362,11 @@ final class BrowserViewController: UIViewController {
                 self?.progressBar.progressTintColor = theme.uiColor
                 self?.cursor.grabIconColor = theme.labelIsDark ? .black : .white
                 self?.cursor.accentColor = theme.uiColor
+                self?.linkRing.accentColor = theme.uiColor
             })
+        observe(
+            { [settings] in settings.touchSurface }, skipFirst: true,
+            onChange: { [weak self] _ in self?.applyLinkMode() })
         observe(
             { [settings] in settings.pageMargins }, skipFirst: true,
             onChange: { [weak self] margins in
@@ -374,6 +398,10 @@ final class BrowserViewController: UIViewController {
         NotificationCenter.default.addObserver(
             forName: UserDefaults.sizeLimitExceededNotification, object: nil, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.defaultsPassedSizeLimit() } }
+        // The pointer means nothing to someone who cannot see it: VoiceOver gets link mode.
+        NotificationCenter.default.addObserver(
+            forName: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.applyLinkMode() } }
 
         tabManager.restoreSession()
         Task {
@@ -640,6 +668,7 @@ final class BrowserViewController: UIViewController {
             observedTab?.webView?.exitFullscreen()
             observedTab = tab
             cancelGrab()
+            clearLinkFocus()
             inPageVideoTab?.webView?.reachesScreenEdges = false
             inPageVideoTab = nil
             tabObservation?.cancel()
@@ -694,9 +723,15 @@ final class BrowserViewController: UIViewController {
             url: tab.url, isPrivate: tab.isPrivate, isLoading: tab.isLoading, blocked: tab.blockedCount,
             blockingOff: !tab.isStartPage && ContentBlocker.isEnabled
                 && ContentBlocker.isBlockingOff(for: tab.url, isPrivate: tab.isPrivate),
-            mode: mode.label, siteColor: tab.isStartPage ? nil : tab.siteColor)
+            mode: isLinkMode ? String(localized: "Links", comment: "Input mode") : mode.label,
+            siteColor: tab.isStartPage ? nil : tab.siteColor)
         surface.accessibilityLabel = hud.accessibilityLabel
         switch mode {
+        case .cursor where isLinkMode:
+            surface.accessibilityHint = String(
+                localized:
+                    "Press the arrows or swipe to move between links and buttons, click to open the highlighted one. Play/Pause opens the menu."
+            )
         case .cursor:
             surface.accessibilityHint = String(
                 localized: "Swipe to move the pointer, click to open what it points at. Play/Pause opens the menu.")
@@ -705,7 +740,7 @@ final class BrowserViewController: UIViewController {
         case .drag:
             surface.accessibilityHint = String(localized: "Swipe to drag what the pointer holds. Click to drop it.")
         }
-        let key = "\(tab.url?.host ?? "")|\(tab.isLoading)|\(mode)"
+        let key = "\(tab.url?.host ?? "")|\(tab.isLoading)|\(mode)|\(isLinkMode)"
         if key != lastHUDKey, !isStartPageVisible {
             lastHUDKey = key
             hud.flash(keepVisible: tab.isLoading)
@@ -762,6 +797,7 @@ final class BrowserViewController: UIViewController {
             startPageHost = host
             surface.isCovered = true
             cursor.isHidden = true
+            linkRing.hide()
             hud.alpha = 0
         } else if let host = startPageHost {
             startPageHost = nil
@@ -796,13 +832,12 @@ final class BrowserViewController: UIViewController {
         showScrollAnchorMarker()
         if !heldArrows.isEmpty { arrowTouchGuard.arrowsReleased(at: CACurrentMediaTime()) }
         heldArrows.removeAll()
-        UIView.animate(withDuration: 0.2) {
-            self.cursor.alpha = newMode == .scroll ? 0 : 1
-        }
         cursor.isHidden = isStartPageVisible
         cursor.isGrabbing = newMode == .drag
+        applyLinkMode()
         if announce {
             switch newMode {
+            case .cursor where isLinkMode: toast.show(String(localized: "Link Mode"))
             case .cursor: toast.show(String(localized: "Cursor Mode"))
             case .scroll: toast.show(String(localized: "Scroll Mode — swipe to scroll"))
             case .drag: toast.show(String(localized: "Dragging — click to drop"), duration: 2.4)
@@ -928,6 +963,10 @@ final class BrowserViewController: UIViewController {
             tab.reload()
             return
         }
+        if isLinkMode {
+            activateLink()
+            return
+        }
         performClick()
     }
 
@@ -962,16 +1001,24 @@ final class BrowserViewController: UIViewController {
         if presentedViewController == nil { presentMenu() }
     }
 
-    /// A held Select on a page with nothing to drag: pointer, then Clicks Only, then Scroll mode,
-    /// then the pointer again (`ModeCycle`). The touch setting is Settings > Siri Remote > Touch
-    /// Surface.
+    /// A held Select on a page with nothing to drag: pointer, then link mode, then Clicks Only,
+    /// then Scroll mode, then the pointer again (`ModeCycle`). The touch setting is Settings >
+    /// Siri Remote > Touch Surface.
     private func cycleMode() {
-        let now = ModeCycle.current(isScrolling: mode == .scroll, touchMovesPointer: touchMovesPointer)
-        switch now.next {
+        let voiceOver = UIAccessibility.isVoiceOverRunning
+        let now = ModeCycle.current(isScrolling: mode == .scroll, surface: surfaceStep)
+        switch now.next(voiceOver: voiceOver) {
         case .pointer:
             settings.touchSurface = .movePointer
             setMode(.cursor, announce: false)
             toast.show(String(localized: "Touch Surface: \(settings.touchSurface.localizedName)"))
+        case .links:
+            if mode == .drag { endGrab() }
+            // VoiceOver is in link mode whatever the setting says; the setting stays the user's.
+            if !voiceOver { settings.touchSurface = .links }
+            setMode(.cursor, announce: false)
+            applyLinkMode()
+            toast.show(String(localized: "Touch Surface: \(TouchSurface.links.localizedName)"))
         case .clicksOnly:
             if mode == .drag { endGrab() }
             settings.touchSurface = .clicksOnly
@@ -1096,9 +1143,14 @@ final class BrowserViewController: UIViewController {
             // (`ArrowPress`, owner 2026-11-08). Page Up and Page Down always jump.
             let arrow = ArrowPress.action(
                 isScrollMode: mode == .scroll, isDragging: mode == .drag,
-                arrowsMovePointer: settings.arrowButtons == .movePointer, touchMovesPointer: touchMovesPointer)
+                arrowsMovePointer: settings.arrowButtons == .movePointer, touchMovesPointer: touchMovesPointer,
+                linkMode: isLinkMode)
             if arrow == .movePointer, type != .pageUp, type != .pageDown {
                 beginArrowMove(press)
+                return true
+            }
+            if arrow == .moveRing, let direction = Self.linkDirection(of: type) {
+                beginLinkArrow(press, direction: direction)
                 return true
             }
             // The jump is a share of what scrolls: the screen for the page, the element's box for a
@@ -1183,6 +1235,7 @@ final class BrowserViewController: UIViewController {
     }
 
     private func releaseArrows(_ presses: Set<UIPress>) {
+        if let held = heldLinkArrow, presses.contains(held.press) { heldLinkArrow = nil }
         var released = false
         for press in presses where heldArrows.ended(press) { released = true }
         if released { arrowTouchGuard.arrowsReleased(at: CACurrentMediaTime()) }
@@ -1209,7 +1262,8 @@ final class BrowserViewController: UIViewController {
     }
 
     /// Whether a swipe moves the pointer (Settings > Touch Surface). Scroll mode scrolls anyway.
-    private var touchMovesPointer: Bool { settings.touchSurface == .movePointer }
+    /// Never under VoiceOver, which gets link mode.
+    private var touchMovesPointer: Bool { surfaceStep == .pointer }
 
     /// Cursor Speed, with Normal (1.6) as 1.
     private var arrowScale: Double { settings.cursorSpeed / 1.6 }
@@ -1224,6 +1278,247 @@ final class BrowserViewController: UIViewController {
         moveCursor(by: CGPoint(x: direction.dx * distance, y: direction.dy * distance))
     }
 
+    // MARK: Link mode
+
+    /// Where Touch Surface puts the page in the held-Select cycle; link mode while VoiceOver runs,
+    /// whatever the setting says.
+    private var surfaceStep: ModeCycle {
+        UIAccessibility.isVoiceOverRunning ? .links : settings.touchSurface.cycleStep
+    }
+
+    /// Link mode: the pointer is hidden and the arrows and swipes move the ring
+    /// (`LinkNavigation`). Scroll and Drag mode are not link mode, whatever Touch Surface says.
+    private var isLinkMode: Bool { mode == .cursor && surfaceStep == .links }
+
+    /// Shows or hides what link mode draws after the mode or the setting changed: the pointer
+    /// goes, and the ring comes onto the element nearest where the pointer was; leaving link
+    /// mode hides the ring and brings the pointer back where the ring was.
+    private func applyLinkMode() {
+        let on = isLinkMode && !isStartPageVisible
+        UIView.animate(withDuration: 0.2) {
+            self.cursor.alpha = self.mode == .scroll || on ? 0 : 1
+        }
+        if on {
+            if !linkRing.isShown { moveLinkFocus(nil) }
+        } else {
+            linkRing.hide()
+            heldLinkArrow = nil
+            pendingLinkMoves.removeAll()
+        }
+        syncContent()
+    }
+
+    private static func linkDirection(of type: UIPress.PressType) -> LinkDirection? {
+        switch type {
+        case .upArrow: .up
+        case .downArrow: .down
+        case .leftArrow: .left
+        case .rightArrow: .right
+        default: nil
+        }
+    }
+
+    /// An arrow in link mode: the ring moves at once; held, it moves on (`repeatHeldLinkArrow`).
+    private func beginLinkArrow(_ press: UIPress, direction: LinkDirection) {
+        linkSwipe.begin()
+        let now = CACurrentMediaTime()
+        heldLinkArrow = (press, direction, now, now)
+        moveLinkFocus(direction)
+    }
+
+    /// A held arrow moves the ring again every `linkRepeatInterval` once held `linkRepeatDelay`,
+    /// one move at a time. A release that never arrived (the press ended, or a screen came up)
+    /// lets go of it, as `releaseLostArrows` does for the pointer.
+    private func repeatHeldLinkArrow(at now: CFTimeInterval) {
+        guard let held = heldLinkArrow else { return }
+        if presentedViewController != nil || isStartPageVisible || !isLinkMode || held.press.phase == .ended
+            || held.press.phase == .cancelled
+        {
+            heldLinkArrow = nil
+            return
+        }
+        guard now - held.since > linkRepeatDelay, now - held.last > linkRepeatInterval, !isLinkMoveInFlight else {
+            return
+        }
+        heldLinkArrow?.last = now
+        moveLinkFocus(held.direction)
+    }
+
+    /// Moves the ring `direction`, or with nil onto the element on screen nearest the hidden
+    /// pointer (entering link mode, or Select with no ring). The page is asked for what can be
+    /// reached each time, so a page that changed since is read afresh. One move at a time.
+    private func moveLinkFocus(_ direction: LinkDirection?) {
+        guard isLinkMode, !isStartPageVisible, presentedViewController == nil, let tab = currentTab,
+            let webView = tab.webView
+        else { return }
+        guard !isLinkMoveInFlight else {
+            if pendingLinkMoves.count < 2 { pendingLinkMoves.append(direction) }
+            return
+        }
+        isLinkMoveInFlight = true
+        let url = tab.url
+        let pointer = cursor.hotspot
+        Task { [weak self] in
+            let scan = await tab.scanLinks()
+            guard let self else { return }
+            if let scan, tab === self.currentTab, tab.url == url, self.isLinkMode, self.presentedViewController == nil {
+                await self.applyLinkMove(direction, scan: scan, tab: tab, webView: webView, pointer: pointer)
+            }
+            self.isLinkMoveInFlight = false
+            if !self.pendingLinkMoves.isEmpty { self.moveLinkFocus(self.pendingLinkMoves.removeFirst()) }
+        }
+    }
+
+    private func applyLinkMove(
+        _ direction: LinkDirection?, scan: (candidates: [BrowserTab.LinkCandidate], viewport: CGSize, scroll: CGPoint),
+        tab: BrowserTab, webView: BrowserWebView, pointer: CGPoint
+    ) async {
+        let viewport = CGRect(origin: .zero, size: scan.viewport)
+        let rects = scan.candidates.map(\.rect)
+        let page = pagePoint(for: pointer, in: webView)
+        let pointerInViewport = CGPoint(x: page.x - scan.scroll.x, y: page.y - scan.scroll.y)
+        // The ring's element, if its frame still lists it.
+        let current = linkFocus.flatMap { focus in
+            focus.tab === tab
+                ? scan.candidates.firstIndex(where: { $0.isCurrent && Self.sameOwner($0.owner, focus.candidate.owner) })
+                : nil
+        }
+        let index: Int?
+        if let direction {
+            // From the ring's element while it is on screen, else from where the ring was last seen.
+            var origin = CGRect(origin: pointerInViewport, size: .zero)
+            if let current, viewport.intersects(rects[current]) { origin = rects[current] }
+            switch LinkNavigation.step(
+                from: origin, direction: direction, candidates: rects, viewport: viewport, skip: current)
+            {
+            case .focus(let found):
+                index = found
+            case .scroll:
+                let share: CGPoint =
+                    switch direction {
+                    case .up: CGPoint(x: 0, y: -0.6)
+                    case .down: CGPoint(x: 0, y: 0.6)
+                    case .left: CGPoint(x: -0.5, y: 0)
+                    case .right: CGPoint(x: 0.5, y: 0)
+                    }
+                jumpScroll(share: share, page: webView.scrollView.bounds.size)
+                scheduleLinkRefresh(after: 0.45)
+                return
+            }
+        } else {
+            index = LinkNavigation.nearest(
+                to: pointerInViewport, candidates: rects, visible: scan.candidates.map { !$0.isHidden })
+        }
+        guard let index else { return }
+        await focusLink(scan.candidates[index], tab: tab, webView: webView)
+    }
+
+    private static func sameOwner(_ a: BrowserTab.LinkOwner, _ b: BrowserTab.LinkOwner) -> Bool {
+        switch (a, b) {
+        case (.main, .main): true
+        case (.frame(_, let one), .frame(_, let other)): one == other
+        default: false
+        }
+    }
+
+    /// Puts the ring on `candidate`: the page scrolls its own boxes to show it, then the browser
+    /// scrolls the page so it sits in the middle band (`LinkNavigation.safeArea`), and the ring and
+    /// the hidden pointer go to it. Select then clicks there, through the usual click.
+    private func focusLink(_ candidate: BrowserTab.LinkCandidate, tab: BrowserTab, webView: BrowserWebView) async {
+        guard let shown = await tab.revealLink(candidate), tab === currentTab, isLinkMode else { return }
+        linkFocus = (tab, tab.url, candidate)
+        linkFocusSerial += 1
+        let screen = screenRect(forPage: shown.pageRect, in: webView)
+        let delta = LinkNavigation.revealDelta(rect: screen, safe: LinkNavigation.safeArea(in: view.bounds))
+        let applied = delta == .zero ? .zero : scrollPageView(by: delta, animated: true)
+        let ring = screen.offsetBy(dx: -applied.x, dy: -applied.y)
+        linkRing.show(around: ring, name: shown.name, animated: true)
+        placeLinkPointer(on: ring)
+        if UIAccessibility.isVoiceOverRunning, !shown.name.isEmpty {
+            UIAccessibility.post(notification: .announcement, argument: shown.name)
+        }
+        if applied != .zero { scheduleLinkRefresh(after: 0.45) }
+    }
+
+    /// Select in link mode: clicks the ring's element where it is now (it may have moved since
+    /// the ring did), through the click the pointer uses, so fields open the keyboard prompt and
+    /// frames from other origins get the click. With no ring yet it only shows the ring.
+    private func activateLink() {
+        guard let focus = linkFocus, let tab = currentTab, focus.tab === tab, let webView = tab.webView else {
+            moveLinkFocus(nil)
+            return
+        }
+        let serial = linkFocusSerial
+        Task {
+            let now = await tab.linkRect(of: focus.candidate)
+            guard tab === currentTab, isLinkMode, serial == linkFocusSerial, presentedViewController == nil else {
+                return
+            }
+            guard let now else {
+                // The element went away: show the ring on what is there now instead of clicking blind.
+                clearLinkFocus()
+                moveLinkFocus(nil)
+                return
+            }
+            let ring = screenRect(forPage: now.pageRect, in: webView)
+            if view.bounds.intersects(ring) {
+                linkRing.show(around: ring, name: now.name, animated: true)
+                placeLinkPointer(on: ring)
+            }
+            performClick()
+        }
+    }
+
+    /// Checks where the ring's element is now and moves the ring there: after a page change (its
+    /// `changed` message), a scroll, or a jump. An element that went away takes the ring with
+    /// it; one scrolled off screen hides the ring, and the next arrow starts where it was.
+    private func refreshLinkRing() {
+        guard isLinkMode, !isStartPageVisible, let focus = linkFocus, let tab = currentTab, focus.tab === tab,
+            let webView = tab.webView
+        else { return }
+        let serial = linkFocusSerial
+        Task {
+            let now = await tab.linkRect(of: focus.candidate)
+            guard tab === currentTab, isLinkMode, serial == linkFocusSerial, !isStartPageVisible else { return }
+            guard let now else {
+                clearLinkFocus()
+                return
+            }
+            let ring = screenRect(forPage: now.pageRect, in: webView)
+            if view.bounds.intersects(ring) {
+                linkRing.show(around: ring, name: now.name, animated: true)
+                placeLinkPointer(on: ring)
+            } else {
+                linkRing.hide()
+            }
+        }
+    }
+
+    private func scheduleLinkRefresh(after delay: TimeInterval) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.refreshLinkRing() }
+    }
+
+    private func clearLinkFocus() {
+        linkFocus = nil
+        linkFocusSerial += 1
+        linkRing.hide()
+    }
+
+    /// The hidden pointer goes to the middle of the ring's element (its part on screen), so
+    /// Select, Play/Pause held over a video and a held Select's grab all aim at it.
+    private func placeLinkPointer(on rect: CGRect) {
+        let visible = rect.intersection(view.bounds.insetBy(dx: 4, dy: 4))
+        guard !visible.isNull, !visible.isEmpty else { return }
+        cursor.hotspot = CGPoint(x: visible.midX, y: visible.midY)
+    }
+
+    /// Page rectangle `rect` (CSS pixels from the page's top left) on screen.
+    private func screenRect(forPage rect: CGRect, in webView: BrowserWebView) -> CGRect {
+        let topLeft = screenPoint(forPage: rect.origin, in: webView)
+        let bottomRight = screenPoint(forPage: CGPoint(x: rect.maxX, y: rect.maxY), in: webView)
+        return CGRect(x: topLeft.x, y: topLeft.y, width: bottomRight.x - topLeft.x, height: bottomRight.y - topLeft.y)
+    }
+
     // MARK: Remote input — touches
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -1233,6 +1528,7 @@ final class BrowserViewController: UIViewController {
         }
         isTouching = true
         touchPointer.begin()
+        linkSwipe.begin()
         lastTouchPoint = touch.location(in: view)
         lastTouchTimestamp = touch.timestamp
         scrollVelocity = .zero
@@ -1249,6 +1545,15 @@ final class BrowserViewController: UIViewController {
         // one pressing Select (until its click is sent). With Touch Surface on Clicks Only, touch
         // never moves it.
         let now = CACurrentMediaTime()
+        // Link mode: a swipe of a fifth of the surface moves the ring once (`LinkSwipe`); not
+        // while Select is down or an arrow holds the ring.
+        if isLinkMode {
+            lastTouchPoint = point
+            lastTouchTimestamp = touch.timestamp
+            guard !pointerFreeze.isFrozen(at: now), heldLinkArrow == nil else { return }
+            if let direction = linkSwipe.move(dx: Double(delta.x), dy: Double(delta.y)) { moveLinkFocus(direction) }
+            return
+        }
         let isPointerMove = mode != .scroll
         if pointerFreeze.isFrozen(at: now)
             || (isPointerMove
@@ -1502,8 +1807,9 @@ final class BrowserViewController: UIViewController {
     /// Moves the page's own scroll view by `delta` points, within its range: the scroll of a page
     /// with nothing scrollable under the anchor, what a scrolling element left over, and the
     /// pointer pushed against a screen edge.
-    private func scrollPageView(by delta: CGPoint, animated: Bool) {
-        guard let scrollView = currentTab?.webView?.scrollView else { return }
+    @discardableResult
+    private func scrollPageView(by delta: CGPoint, animated: Bool) -> CGPoint {
+        guard let scrollView = currentTab?.webView?.scrollView else { return .zero }
         let inset = scrollView.adjustedContentInset
         let range = PageGeometry.scrollRange(
             contentSize: scrollView.contentSize, boundsSize: scrollView.bounds.size,
@@ -1514,7 +1820,7 @@ final class BrowserViewController: UIViewController {
             y: max(range.min.y, min(range.max.y, current.y + delta.y)))
         if target == current {
             if !animated { scrollVelocity = .zero }
-            return
+            return .zero
         }
         if animated {
             UIView.animate(
@@ -1529,6 +1835,7 @@ final class BrowserViewController: UIViewController {
             scrollView.contentOffset = target
         }
         hoverNeedsCheck = true
+        return CGPoint(x: target.x - current.x, y: target.y - current.y)
     }
 
     /// Top and Bottom in the menu: the page's main scroll view, animated, to its first or last
@@ -1554,6 +1861,7 @@ final class BrowserViewController: UIViewController {
         followCoveringScreen()
         // A screen over the page gets the arrows' releases, so nothing it covers stays held.
         releaseLostArrows(all: presentedViewController != nil || isStartPageVisible)
+        repeatHeldLinkArrow(at: link.timestamp)
         guard presentedViewController == nil, !isStartPageVisible else { return }
         let dt = max(link.targetTimestamp - link.timestamp, 1.0 / 120.0)
 
@@ -1601,7 +1909,7 @@ final class BrowserViewController: UIViewController {
 
         // Snap to Links, once the pointer has come to rest after the user moved it.
         let now = link.timestamp
-        if mode == .cursor, settings.snapToLinks, !hasLookedForSnap, !isTouching, heldArrows.isEmpty,
+        if mode == .cursor, !isLinkMode, settings.snapToLinks, !hasLookedForSnap, !isTouching, heldArrows.isEmpty,
             !pointerFreeze.isFrozen(at: now),
             snapTask == nil, now - lastPointerMove > PointerMagnet.restDelay
         {
@@ -1610,7 +1918,7 @@ final class BrowserViewController: UIViewController {
         }
 
         // Adaptive pointer: check what's under the cursor at up to ~8 Hz, one query at a time.
-        if mode == .cursor, hoverNeedsCheck, hoverTask == nil, now - lastHoverCheck > 0.12 {
+        if mode == .cursor, !isLinkMode, hoverNeedsCheck, hoverTask == nil, now - lastHoverCheck > 0.12 {
             hoverNeedsCheck = false
             lastHoverCheck = now
             updateHover()
@@ -2931,13 +3239,17 @@ extension BrowserViewController: BrowserTabDelegate {
         if mode == .drag, tab === grabTab, tab.url != grabURL { cancelGrab() }
         // The page under the pointer may have changed, so refresh its hover state.
         hoverNeedsCheck = true
+        // Another page: the ring's element is gone with the old one.
+        if let focus = linkFocus, focus.tab === tab, focus.url != tab.url { clearLinkFocus() }
         syncContent()
     }
 
     /// The page changed under a pointer that may not have moved: check what it is over again.
+    /// In link mode the ring follows its element (a scroll, a menu that opened), or goes.
     func tabPageDidChange(_ tab: BrowserTab) {
         guard tab === currentTab else { return }
         hoverNeedsCheck = true
+        refreshLinkRing()
     }
 
     func tab(_ tab: BrowserTab, requestsNativePlaybackOf video: PageVideo, in frame: WebKitFrameInfo) {

@@ -106,6 +106,7 @@ def index(handler, query):
             ("/narrow", "A fixed 1000-pixel centred column (Fit to Width)"),
             ("/reflow", "A responsive grid with media-query markers and a wide table (page zoom that reflows)"),
             ("/scrollers", "A side panel that scrolls on its own, a long page, a frame with its own scroller (?cross=1: another origin)"),
+            ("/links", "Link mode: a sticky bar, a grid and a long page (?kind=list: a scrolling panel; form: fields and a covered link; frame: a frame, ?cross=1 from another origin)"),
             ("/stuck-overlay", "A pop-up hidden by a block list left its backdrop and locked scrolling (Clear Overlays; ?kind=fixed, passthrough, pseudo, dialog, shadow)"),
             ("/readability", "px, rem and em text, thin grey text, fixed and sticky bars, a cookie dialog and a mini player (Reading)"),
             ("/next?to=/find", "A page that moves on by itself (session saving)"),
@@ -1460,6 +1461,90 @@ def scroller_frame(handler, query):
         "<script>setInterval(function(){parent.postMessage({scroller:'frame='+Math.round(scrollY)+"
         "'&framebox='+Math.round(document.getElementById('box').scrollTop)},'*')},1000);</script>"
         "</body></html>"
+    )
+
+
+LINKS_REPORT = (
+    # Every page of /links reports the last click, the page's scroll and its list panel's scroll in
+    # its title ("Links clicked=r2c2 page=0 list=0"), which a UI test reads from the menu's header,
+    # and to the log (/beacon?links=). Links have data-id and href="#"; the click is kept from
+    # navigating. A frame's buttons report through postMessage, so another origin's frame can too.
+    "<script>var clicked='none';function update(){var p=document.getElementById('panel');"
+    "document.title='Links clicked='+clicked+' page='+Math.round(scrollY)+' list='+(p?Math.round(p.scrollTop):0)}"
+    "function report(id){clicked=id;update();fetch('/beacon?links='+encodeURIComponent(id))}"
+    "document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-id]');"
+    "if(t&&t.tagName!=='INPUT'&&t.tagName!=='SELECT'){e.preventDefault();report(t.getAttribute('data-id'))}});"
+    "addEventListener('message',function(e){if(e.data&&e.data.linkClicked){report(e.data.linkClicked)}});"
+    "update();setInterval(update,300);</script>"
+)
+
+
+@route("/links")
+def links(handler, query):
+    # Link mode (Settings > Siri Remote > Touch Surface > Links): the arrows move a ring between
+    # links. ?kind=grid (default): a sticky bar of three links over a 3 x 3 grid of links, then a
+    # long page with a link every twelve paragraphs. ?kind=list: forty links in a panel that scrolls
+    # on its own. ?kind=form: a field, a select, a checkbox, a button, and a link covered by a box
+    # (the ring must skip it). ?kind=frame: a link, a frame with two buttons, a link; ?cross=1 loads
+    # the frame from the server's other name (another origin).
+    kind = query.get("kind", ["grid"])[0]
+    if kind == "list":
+        items = "".join(f'<a href="#" data-id="item-{i}">Item {i}</a>' for i in range(1, 41))
+        body = (
+            "<style>#panel{width:640px;height:520px;overflow:auto;border:3px solid #99c}"
+            "#panel a{display:block;padding:12px 16px}</style>"
+            f'<div id="panel">{items}</div>'
+        )
+    elif kind == "form":
+        body = (
+            '<form onsubmit="report(\'submit\');return false">'
+            '<input id="name" placeholder="Your name"> <select data-id="choice"><option>One</option><option>Two</option></select> '
+            '<label><input type="checkbox" data-id="agree"> Agree</label> '
+            '<button type="submit" data-id="send">Send</button></form>'
+            '<div style="position:relative;height:90px;margin:20px 0">'
+            '<a href="#" data-id="covered" style="position:absolute;left:0;top:20px">Covered link</a>'
+            '<div style="position:absolute;left:0;top:0;width:420px;height:90px;background:#ccc">A box over the link</div></div>'
+            '<p><a href="#" data-id="after-cover">After the cover</a></p>'
+        )
+    elif kind == "frame":
+        port = handler.server.server_port
+        src = f"//{other_host(handler)}:{port}/links-frame" if query.get("cross", ["0"])[0] == "1" else "/links-frame"
+        body = (
+            '<p><a href="#" data-id="before-frame">Before the frame</a></p>'
+            f'<iframe src="{src}" style="width:760px;height:220px;border:4px solid #888"></iframe>'
+            '<p><a href="#" data-id="after-frame">After the frame</a></p>'
+        )
+    else:
+        cells = "".join(
+            f'<a href="#" data-id="r{r}c{c}">r{r}c{c}</a>' for r in range(1, 4) for c in range(1, 4)
+        )
+        filler = []
+        for i in range(1, 61):
+            filler.append(f"<p>Paragraph {i} of plain text between the links, long enough to wrap once on a wide screen "
+                          "so that the page is several screens tall.</p>")
+            if i % 12 == 0:
+                filler.append(f'<p><a href="#" data-id="deep-{i // 12}">Deep link {i // 12}</a></p>')
+        body = (
+            "<style>#bar{position:sticky;top:0;background:#223;padding:14px 0;z-index:5}"
+            "#bar a{color:#fff;margin-right:40px}"
+            ".grid{display:grid;grid-template-columns:repeat(3,260px);gap:30px 40px;margin:30px 0}"
+            ".grid a{display:block;padding:18px;border:2px solid #99c;text-align:center}</style>"
+            '<div id="bar"><a href="#" data-id="home">Home</a><a href="#" data-id="news">News</a>'
+            '<a href="#" data-id="help">Help</a></div>'
+            f'<div class="grid">{cells}</div>' + "".join(filler)
+        )
+    return page("Link mode", body + LINKS_REPORT)
+
+
+@route("/links-frame")
+def links_frame(handler, query):
+    # The frame of /links?kind=frame: two buttons that tell the page which was clicked.
+    return (
+        "<!doctype html><html><head><meta charset=utf-8><style>body{font:28px sans-serif;margin:20px}"
+        "button{font-size:28px;margin:12px}</style></head><body>"
+        '<button data-id="frame-a">Frame button A</button><button data-id="frame-b">Frame button B</button>'
+        "<script>document.addEventListener('click',function(e){var t=e.target.closest('[data-id]');"
+        "if(t){parent.postMessage({linkClicked:t.getAttribute('data-id')},'*')}});</script></body></html>"
     )
 
 

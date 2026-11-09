@@ -355,7 +355,7 @@ struct SettingsView: View {
                         "Touch Surface", selection: $settings.touchSurface,
                         choices: TouchSurface.allCases.map { ($0.localizedName, $0) },
                         about:
-                            "Clicks Only keeps the pointer still when your thumb brushes the surface; the arrows move it."
+                            "Clicks Only keeps the pointer still when your thumb brushes the surface; the arrows move it. Links hides the pointer: the arrows and swipes jump between links, buttons and fields."
                     )
                     .accessibilityIdentifier("settings.touchSurface")
                     SettingToggle(

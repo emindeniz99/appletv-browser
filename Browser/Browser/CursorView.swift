@@ -126,6 +126,79 @@ final class CursorView: UIView {
     }
 }
 
+/// Link mode's ring: a thick rounded frame in the accent colour around the element the arrows
+/// moved to, with a dark outline and shadow so it shows on light and dark pages alike. It sits
+/// over the page as a view of the browser, not in the page, so no page style can hide or restyle
+/// it, and it reaches elements in frames from other origins. Its accessibility label is the
+/// element's name, which UI tests read and VoiceOver can speak.
+final class LinkRingView: UIView {
+    /// Room between the element's box and the ring's inner edge.
+    static let padding: CGFloat = 6
+
+    private let outline = UIView()
+
+    var accentColor: UIColor = .systemBlue {
+        didSet { layer.borderColor = accentColor.cgColor }
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        backgroundColor = .clear
+        layer.borderWidth = 6
+        layer.cornerRadius = 12
+        layer.borderColor = accentColor.cgColor
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.7
+        layer.shadowRadius = 6
+        layer.shadowOffset = .zero
+        outline.frame = bounds
+        outline.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        outline.layer.borderWidth = 1.5
+        outline.layer.cornerRadius = 12
+        outline.layer.borderColor = UIColor.black.withAlphaComponent(0.6).cgColor
+        outline.isUserInteractionEnabled = false
+        addSubview(outline)
+        isAccessibilityElement = true
+        accessibilityIdentifier = "browser.linkRing"
+        alpha = 0
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    /// Shows the ring around `rect` (screen points), sliding from where it was; `animated` false
+    /// for a ring that was hidden, so it does not fly in from its old place.
+    func show(around rect: CGRect, name: String, animated: Bool) {
+        let target = rect.insetBy(dx: -Self.padding, dy: -Self.padding)
+        accessibilityLabel = name
+        let wasHidden = alpha == 0
+        if animated, !wasHidden {
+            UIView.animate(withDuration: 0.18, delay: 0, options: [.curveEaseOut, .beginFromCurrentState]) {
+                self.frame = target
+                self.alpha = 1
+            }
+        } else {
+            frame = target
+            UIView.animate(withDuration: 0.12) { self.alpha = 1 }
+        }
+    }
+
+    /// Moves the ring by the page's scroll, in step with the scroll's animation.
+    func follow(_ rect: CGRect, duration: TimeInterval) {
+        let target = rect.insetBy(dx: -Self.padding, dy: -Self.padding)
+        UIView.animate(withDuration: duration, delay: 0, options: [.curveEaseOut, .beginFromCurrentState]) {
+            self.frame = target
+        }
+    }
+
+    func hide() {
+        guard alpha > 0 else { return }
+        UIView.animate(withDuration: 0.12) { self.alpha = 0 }
+    }
+
+    var isShown: Bool { alpha > 0 }
+}
+
 /// Floating capsule at the top of the screen: private pill, security, host, blocked count and
 /// input mode. A private tab also tints the capsule purple; a normal tab takes its site's colour
 /// where that is dark enough for the capsule's white text.

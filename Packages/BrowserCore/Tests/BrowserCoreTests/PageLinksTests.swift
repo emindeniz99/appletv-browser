@@ -1,0 +1,389 @@
+import BrowserCore
+import Foundation
+import JavaScriptCore
+import Testing
+
+/// Link mode's page side runs in WebKit, but what it lists and what it leaves out are plain
+/// JavaScript rules. These tests run them in JavaScriptCore against a small stand-in DOM: elements
+/// with fixed boxes, computed styles, attributes, shadow roots and frames, a hit test that returns
+/// the last element in document order under a point, and scroll boxes that move their children.
+/// A rule that lists a hidden or covered element puts the ring on nothing; one that drops a
+/// usable element makes it unreachable without the pointer.
+private func context() throws -> JSContext {
+    let context = try #require(JSContext())
+    context.exceptionHandler = { _, exception in
+        Issue.record("JavaScript threw: \(exception?.toString() ?? "?")")
+    }
+    context.evaluateScript(
+        #"""
+        function parseSimple(sel) {
+          var m = /^([a-zA-Z0-9-]*)(?:\[([a-z-]+)(?:=(.+))?\])?$/.exec(sel.trim());
+          return m ? {tag: m[1].toUpperCase(), attr: m[2] || null, value: m[3] === undefined ? null : m[3]} : null;
+        }
+        function El(tag, props, kids) {
+          props = props || {};
+          var e = {tagName: tag.toUpperCase(), nodeType: 1, attrs: props.attrs || {}, kids: kids || [],
+                   box: props.rect || null, lines: props.lines || null, disabled: !!props.disabled,
+                   scrollTop: 0, scrollLeft: 0, clientTop: 0, clientLeft: 0, innerText: props.text || '',
+                   offsetWidth: props.rect ? props.rect[2] : 0,
+                   style: {visibility: 'visible', opacity: '1', overflowX: 'visible', overflowY: 'visible',
+                           position: 'static', cursor: 'auto', pointerEvents: 'auto'}};
+          for (var k in (props.style || {})) { e.style[k] = props.style[k]; }
+          if (props.scroll) { e.scrollHeight = props.scroll[1]; e.scrollWidth = props.scroll[0]; }
+          e.clientWidth = e.box ? e.box[2] : 0;
+          e.clientHeight = e.box ? e.box[3] : 0;
+          if (e.scrollHeight === undefined) { e.scrollHeight = e.clientHeight; e.scrollWidth = e.clientWidth; }
+          e.getAttribute = function(n) { return Object.prototype.hasOwnProperty.call(this.attrs, n) ? this.attrs[n] : null; };
+          e.hasAttribute = function(n) { return this.getAttribute(n) !== null; };
+          e.shift = function() {
+            var x = 0, y = 0;
+            for (var p = this.parentNode; p && p.nodeType === 1; p = p.parentNode) { x += p.scrollLeft; y += p.scrollTop; }
+            return [x, y];
+          };
+          e.getBoundingClientRect = function() {
+            if (!this.box) { return {left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0}; }
+            var s = this.shift(), b = this.box;
+            return {left: b[0] - s[0], top: b[1] - s[1], right: b[0] + b[2] - s[0], bottom: b[1] + b[3] - s[1], width: b[2], height: b[3]};
+          };
+          e.getClientRects = function() {
+            if (!this.box) { return []; }
+            if (!this.lines) { return [this.getBoundingClientRect()]; }
+            var s = this.shift();
+            return this.lines.map(function(b) {
+              return {left: b[0] - s[0], top: b[1] - s[1], right: b[0] + b[2] - s[0], bottom: b[1] + b[3] - s[1], width: b[2], height: b[3]};
+            });
+          };
+          e.matches = function(selector) {
+            var self = this;
+            return selector.split(',').some(function(part) {
+              var p = parseSimple(part);
+              if (!p) { return false; }
+              if (p.tag && p.tag !== self.tagName) { return false; }
+              if (p.attr) {
+                var v = self.getAttribute(p.attr);
+                if (v === null) { return false; }
+                if (p.value !== null && v !== p.value) { return false; }
+              }
+              return true;
+            });
+          };
+          e.contains = function(o) { for (; o; o = o.parentNode || o.host) { if (o === this) { return true; } } return false; };
+          e.getRootNode = function() { var n = this; while (n.parentNode) { n = n.parentNode; } return n; };
+          e.scrollBy = function(o) { this.scrollLeft += o.left || 0; this.scrollTop += o.top || 0; };
+          e.querySelector = function(sel) {
+            var all = descendants(this), p = parseSimple(sel);
+            for (var i = 0; i < all.length; i++) { if (all[i].matches(sel)) { return all[i]; } }
+            return null;
+          };
+          e.isConnected = true;
+          if (props.shadow) { e.shadowRoot = makeRoot(props.shadow, 11); e.shadowRoot.host = e; }
+          for (var i = 0; i < e.kids.length; i++) { e.kids[i].parentNode = e; }
+          return e;
+        }
+        function descendants(node) {
+          var out = [];
+          (node.kids || []).forEach(function(k) { out.push(k); out = out.concat(descendants(k)); });
+          return out;
+        }
+        function makeRoot(kids, type) {
+          var root = {nodeType: type, kids: kids};
+          kids.forEach(function(k) { k.parentNode = root; });
+          root.querySelectorAll = function() { return descendants(root); };
+          root.elementFromPoint = function(x, y) {
+            var all = descendants(root), hit = null;
+            for (var i = 0; i < all.length; i++) {
+              var el = all[i];
+              if (el.style.pointerEvents === 'none' || el.style.visibility === 'hidden') { continue; }
+              var r = el.getBoundingClientRect();
+              if (r.width > 0 && x >= r.left && x < r.right && y >= r.top && y < r.bottom) { hit = el; }
+            }
+            if (hit && hit.shadowRoot) { return hit; }
+            return hit;
+          };
+          return root;
+        }
+        // A window of w × h whose document holds `kids` inside <html><body>.
+        function Win(w, h, kids) {
+          var body = El('body', {rect: [0, 0, w, h]}, kids);
+          var html = El('html', {rect: [0, 0, w, h]}, [body]);
+          var doc = makeRoot([html], 9);
+          var win = {innerWidth: w, innerHeight: h, scrollX: 0, scrollY: 0, length: 0, document: doc, frameElement: null};
+          win.top = win;
+          win.parent = win;
+          win.getComputedStyle = function(el) { return el.style; };
+          doc.defaultView = win;
+          doc.documentElement = html;
+          doc.body = body;
+          doc.scrollingElement = html;
+          function own(n) { n.ownerDocument = doc; (n.kids || []).forEach(own); if (n.shadowRoot) { n.shadowRoot.kids.forEach(own); } }
+          own(html);
+          return win;
+        }
+        // Frame element `frame` shows window `inner`: same origin unless `cross`.
+        function attach(outer, frame, inner, cross) {
+          var index = outer.length;
+          outer[index] = inner;
+          outer.length = index + 1;
+          inner.parent = outer;
+          inner.top = outer.top;
+          frame.contentWindow = inner;
+          if (cross) {
+            Object.defineProperty(frame, 'contentDocument', {get: function() { throw new Error('cross-origin'); }});
+          } else {
+            frame.contentDocument = inner.document;
+            inner.frameElement = frame;
+          }
+        }
+        """#)
+    return context
+}
+
+private struct Listed: Equatable {
+    var rects: [[Double]]
+    var hidden: [Bool]
+    var kinds: [String]
+    var names: [String]
+}
+
+/// Runs `linkTargets` on the window `setup` builds (its last expression), and returns the items
+/// with each element's `id` attribute.
+private func list(_ setup: String) throws -> (Listed, JSValue) {
+    let context = try context()
+    let script = """
+        (function(){
+          var win = (function(){ \(setup) })();
+          var res = (\(PageFunctions.linkTargets))(win, '\(PageFunctions.linkSelector)', '\(PageFunctions.linkWeakSelector)',
+            \(PageFunctions.framePath));
+          return {rects: res.items.map(function(m) { return [m.l, m.t, m.r, m.b]; }),
+                  hidden: res.items.map(function(m) { return !!m.o; }),
+                  kinds: res.items.map(function(m) { return m.k; }),
+                  names: res.els.map(function(e) { return e.getAttribute('id') || ''; }),
+                  frames: res.frames};
+        })()
+        """
+    let value = try #require(context.evaluateScript(script))
+    let listed = Listed(
+        rects: (value.forProperty("rects").toArray() as? [[Double]]) ?? [],
+        hidden: (value.forProperty("hidden").toArray() as? [Bool]) ?? [],
+        kinds: (value.forProperty("kinds").toArray() as? [String]) ?? [],
+        names: (value.forProperty("names").toArray() as? [String]) ?? [])
+    return (listed, value)
+}
+
+@Suite struct LinkTargetsScriptTests {
+    @Test("Links, buttons, fields and players are listed with their kind; things that cannot be used are not")
+    func whatIsListed() throws {
+        let (listed, _) = try list(
+            """
+            return Win(1000, 600, [
+              El('a', {rect: [10, 10, 100, 30], attrs: {href: '/a', id: 'link'}}),
+              El('a', {rect: [10, 50, 100, 30], attrs: {id: 'anchor-without-href'}}),
+              El('button', {rect: [10, 90, 100, 30], attrs: {id: 'button'}}),
+              El('button', {rect: [10, 130, 100, 30], attrs: {id: 'disabled'}, disabled: true}),
+              El('button', {rect: [10, 170, 100, 30], attrs: {id: 'aria-disabled', 'aria-disabled': 'true'}}),
+              El('input', {rect: [10, 210, 200, 30], attrs: {id: 'field', type: 'search'}}),
+              El('input', {rect: [10, 250, 20, 20], attrs: {id: 'box', type: 'checkbox'}}),
+              El('input', {attrs: {id: 'hidden-input', type: 'hidden'}}),
+              El('select', {rect: [300, 10, 100, 30], attrs: {id: 'select'}}),
+              El('video', {rect: [300, 60, 320, 180], attrs: {id: 'video'}}),
+              El('button', {rect: [300, 300, 100, 30], attrs: {id: 'invisible'}, style: {visibility: 'hidden'}}),
+              El('button', {rect: [300, 340, 1, 1], attrs: {id: 'pixel'}}),
+            ]);
+            """)
+        #expect(listed.names == ["link", "button", "field", "box", "select", "video"])
+        #expect(listed.kinds == ["l", "b", "f", "b", "f", "m"])
+        #expect(listed.hidden.allSatisfy { !$0 })
+    }
+
+    @Test("Transparent, inert and clipped-away elements are left out; a fixed element escapes its parent's clip")
+    func hiddenByAncestors() throws {
+        let (listed, _) = try list(
+            """
+            return Win(1000, 600, [
+              El('div', {rect: [0, 0, 300, 100], style: {opacity: '0'}}, [El('a', {rect: [10, 10, 80, 20], attrs: {href: '#', id: 'faded'}})]),
+              El('div', {rect: [0, 100, 300, 100], attrs: {inert: ''}}, [El('a', {rect: [10, 110, 80, 20], attrs: {href: '#', id: 'inert'}})]),
+              El('ul', {rect: [400, 0, 200, 0], style: {overflowY: 'hidden'}}, [
+                El('a', {rect: [400, 10, 80, 20], attrs: {href: '#', id: 'closed-menu'}}),
+                El('a', {rect: [400, 30, 80, 20], attrs: {href: '#', id: 'closed-fixed'}, style: {position: 'fixed'}}),
+              ]),
+              El('div', {rect: [0, 300, 200, 50], style: {overflowX: 'hidden'}}, [
+                El('a', {rect: [10, 310, 80, 20], attrs: {href: '#', id: 'slide-1'}}),
+                El('a', {rect: [210, 310, 80, 20], attrs: {href: '#', id: 'slide-2'}}),
+              ]),
+            ]);
+            """)
+        #expect(listed.names == ["closed-fixed", "slide-1"])
+    }
+
+    @Test("Something covering an element on screen hides it, unless it is a small fixed or sticky bar")
+    func covered() throws {
+        let (listed, _) = try list(
+            """
+            return Win(1000, 600, [
+              El('a', {rect: [10, 20, 80, 20], attrs: {href: '#', id: 'under-header'}}),
+              El('a', {rect: [10, 300, 80, 20], attrs: {href: '#', id: 'under-dialog'}}),
+              El('header', {rect: [0, 0, 1000, 60], style: {position: 'sticky'}}),
+              El('div', {rect: [0, 200, 1000, 400], style: {position: 'fixed'}}, [
+                El('button', {rect: [400, 400, 100, 40], attrs: {id: 'dialog-button'}}),
+              ]),
+            ]);
+            """)
+        // The header is 60 of 600 points: under it is kept, marked hidden (a scroll brings it out).
+        // The dialog's box is 400 of 600: under it is gone, and the ring stays in the dialog.
+        #expect(listed.names == ["under-header", "dialog-button"])
+        #expect(listed.hidden == [true, false])
+    }
+
+    @Test("Off screen is kept and marked; more than three screens away is not listed")
+    func offScreen() throws {
+        let (listed, _) = try list(
+            """
+            return Win(1000, 600, [
+              El('a', {rect: [10, 700, 80, 20], attrs: {href: '#', id: 'next-screen'}}),
+              El('a', {rect: [10, 600 * 3 + 50, 80, 20], attrs: {href: '#', id: 'far'}}),
+            ]);
+            """)
+        #expect(listed.names == ["next-screen"])
+        #expect(listed.hidden == [true])
+    }
+
+    @Test("A long list in its own scroll box: items scrolled out of the box are kept, marked, not taken as covered")
+    func scrollBox() throws {
+        let (listed, _) = try list(
+            """
+            var items = [];
+            for (var i = 0; i < 10; i++) { items.push(El('a', {rect: [10, 100 + i * 50, 200, 40], attrs: {href: '#', id: 'item-' + i}})); }
+            return Win(1000, 600, [
+              El('div', {rect: [0, 100, 300, 200], scroll: [300, 500], style: {overflowY: 'auto'}}, items),
+              El('p', {rect: [0, 300, 1000, 300]}),
+            ]);
+            """)
+        #expect(listed.names.count == 10)
+        // Items 0 to 3 show in the 200-point box; the rest sit under the paragraph after it on
+        // screen, which a hit test would have taken as covering them.
+        #expect(listed.hidden == [false, false, false, false] + Array(repeating: true, count: 6))
+    }
+
+    @Test(
+        "onclick and tabindex count unless the tabindex is negative or the element fills the screen; a pointer cursor counts once"
+    )
+    func weakAndCursor() throws {
+        let (listed, _) = try list(
+            """
+            return Win(1000, 600, [
+              El('div', {rect: [10, 10, 100, 30], attrs: {onclick: 'go()', id: 'onclick'}}),
+              El('div', {rect: [10, 50, 100, 30], attrs: {tabindex: '0', id: 'tabindex'}}),
+              El('div', {rect: [10, 90, 100, 30], attrs: {tabindex: '-1', id: 'programmatic'}}),
+              El('div', {rect: [0, 0, 1000, 600], attrs: {onclick: 'x()', id: 'wrapper'}, style: {pointerEvents: 'none'}}),
+              El('div', {rect: [300, 10, 200, 60], attrs: {id: 'card'}, style: {cursor: 'pointer'}}, [
+                El('span', {rect: [310, 20, 50, 20], attrs: {id: 'card-text'}, style: {cursor: 'pointer'}}),
+              ]),
+            ]);
+            """)
+        #expect(listed.names == ["onclick", "tabindex", "card"])
+    }
+
+    @Test("A label is skipped when its control is drawn, kept when the control is hidden (a styled checkbox)")
+    func labels() throws {
+        let (listed, _) = try list(
+            """
+            var shown = El('input', {rect: [120, 10, 20, 20], attrs: {type: 'checkbox', id: 'shown-box'}});
+            var styled = El('input', {attrs: {type: 'checkbox', id: 'styled-box'}});
+            var a = El('label', {rect: [10, 10, 100, 20], attrs: {id: 'label-a'}});
+            var b = El('label', {rect: [10, 50, 100, 20], attrs: {id: 'label-b'}});
+            a.control = shown;
+            b.control = styled;
+            return Win(1000, 600, [a, shown, b, styled]);
+            """)
+        #expect(listed.names == ["shown-box", "label-b"])
+    }
+
+    @Test("Shadow roots and same-origin frames are walked; their boxes come back in the page's pixels")
+    func shadowAndFrames() throws {
+        let (listed, _) = try list(
+            """
+            var inner = Win(400, 200, [El('a', {rect: [20, 30, 100, 20], attrs: {href: '#', id: 'in-frame'}})]);
+            var frame = El('iframe', {rect: [300, 100, 432, 232],
+              style: {borderLeftWidth: '6', paddingLeft: '10', borderTopWidth: '6', paddingTop: '10', borderRightWidth: '6', paddingRight: '10'}});
+            var host = El('my-widget', {rect: [10, 400, 200, 50], shadow: [El('button', {rect: [20, 410, 80, 30], attrs: {id: 'in-shadow'}})]});
+            var win = Win(1000, 600, [frame, host]);
+            attach(win, frame, inner, false);
+            return win;
+            """)
+        #expect(listed.names == ["in-frame", "in-shadow"])
+        // The frame's content starts 16 points in (6 border, 10 padding), at scale 1.
+        #expect(listed.rects.first == [336, 146, 436, 166])
+    }
+
+    @Test("A frame from another origin is listed with its path and content box, for the browser to ask")
+    func crossOriginFrame() throws {
+        let (_, value) = try list(
+            """
+            var inner = Win(400, 200, []);
+            var frame = El('iframe', {rect: [300, 100, 400, 200]});
+            var win = Win(1000, 600, [El('a', {rect: [10, 10, 80, 20], attrs: {href: '#'}}), frame]);
+            attach(win, frame, inner, true);
+            return win;
+            """)
+        let frames = value.forProperty("frames").toArray() as? [[String: Any]] ?? []
+        #expect(frames.count == 1)
+        #expect(frames.first?["path"] as? String == "0")
+        #expect((frames.first?["l"] as? NSNumber)?.doubleValue == 300)
+        #expect((frames.first?["w"] as? NSNumber)?.doubleValue == 400)
+    }
+}
+
+@Suite struct LinkRevealScriptTests {
+    @Test("A list item below its scroll box's edge is scrolled just inside it, and nothing else moves")
+    func revealInScrollBox() throws {
+        let context = try context()
+        let result = try #require(
+            context.evaluateScript(
+                """
+                (function(){
+                  var items = [];
+                  for (var i = 0; i < 10; i++) { items.push(El('a', {rect: [10, 100 + i * 50, 200, 40], attrs: {href: '#'}})); }
+                  var box = El('div', {rect: [0, 100, 300, 200], scroll: [300, 500], style: {overflowY: 'auto'}}, items);
+                  var win = Win(1000, 600, [box]);
+                  (\(PageFunctions.revealInside))(\(PageFunctions.scrollChain), \(PageFunctions.linkBox), items[7], 24);
+                  var r = items[7].getBoundingClientRect();
+                  return [box.scrollTop, r.top, r.bottom, win.document.documentElement.scrollTop];
+                })()
+                """))
+        let numbers = result.toArray() as? [Double] ?? []
+        // Item 7 starts at 450 and ends at 490; the box shows 100 to 300, so it moves up by
+        // 490 - 300 + 24 = 214, leaving its bottom 24 points above the box's.
+        #expect(numbers == [214, 236, 276, 0])
+    }
+
+    @Test("The ring's box is a wrapped link's first line, mapped out of a same-origin frame")
+    func linkBoxFirstLineInFrame() throws {
+        let context = try context()
+        let result = try #require(
+            context.evaluateScript(
+                """
+                (function(){
+                  var link = El('a', {rect: [20, 30, 300, 50], lines: [[200, 30, 120, 20], [20, 60, 80, 20]]});
+                  var inner = Win(400, 200, [link]);
+                  var frame = El('iframe', {rect: [100, 100, 800, 400]});
+                  var win = Win(1000, 600, [frame]);
+                  attach(win, frame, inner, false);
+                  var b = (\(PageFunctions.linkBox))(link, null);
+                  return [b.l, b.t, b.r, b.b];
+                })()
+                """))
+        // The frame is 400 pixels wide drawn 800 wide: scale 2, offset (100, 100).
+        #expect(result.toArray() as? [Double] == [500, 160, 740, 200])
+    }
+
+    @Test("The name is the label, else the text with spaces collapsed, else an image's alt")
+    func names() throws {
+        let context = try context()
+        func name(_ setup: String) -> String {
+            context.evaluateScript("(\(PageFunctions.linkName))(\(setup))")?.toString() ?? ""
+        }
+        #expect(name("El('a', {attrs: {'aria-label': 'Home page'}, text: 'ignored'})") == "Home page")
+        #expect(name("El('a', {text: '  Row 2,\\n   column 3 '})") == "Row 2, column 3")
+        #expect(name("El('a', {}, [El('img', {attrs: {alt: 'Logo'}})])") == "Logo")
+    }
+}

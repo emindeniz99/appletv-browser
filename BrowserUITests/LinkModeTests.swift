@@ -1,0 +1,219 @@
+//
+//  LinkModeTests.swift
+//  BrowserUITests
+//
+//  Link mode (Settings > Siri Remote > Touch Surface > Links): the arrows move a ring between the
+//  page's links, buttons and fields, and Select clicks what it holds. The ring is a view of the
+//  browser whose accessibility label is its element's name (`browser.linkRing`), so these tests
+//  read where it is; the `/links` pages put the last click and their scroll positions in their
+//  title, which the menu's header shows.
+//
+//  Needs the test server: `/usr/bin/python3 scripts/test-server.py --port 8200` from the
+//  repository (TEST_RUNNER_WB_SERVER overrides the address). Simulator only. See docs/testing.md.
+//
+
+import XCTest
+
+nonisolated final class LinkModeTests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    /// The arrows go where they point on a grid, from the sticky bar down into it, and Select
+    /// clicks the element under the ring through the browser's click.
+    @MainActor
+    func testArrowsMoveTheRingAcrossAGridAndSelectClicks() {
+        let app = launch(page: "/links")
+        // The pointer starts in the middle of the screen; Up walks to the bar at the top.
+        XCTAssertTrue(press(.up, app, until: ["Home", "News", "Help"]), "Up never reached the sticky bar")
+        XCTAssertTrue(press(.left, app, until: ["Home"]), "Left did not reach Home")
+        XCUIRemote.shared.press(.down)
+        expectRing(app, "r1c1", "Down from Home: the cell under it")
+        XCUIRemote.shared.press(.right)
+        expectRing(app, "r1c2", "Right in the first row")
+        XCUIRemote.shared.press(.down)
+        expectRing(app, "r2c2", "Down in the second column")
+        XCUIRemote.shared.press(.left)
+        expectRing(app, "r2c1", "Left in the second row")
+        XCUIRemote.shared.press(.right)
+        expectRing(app, "r2c2", "Right back")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(pageState(app).clicked, "r2c2", "Select did not click the ringed cell")
+    }
+
+    /// Down past the screen scrolls the page, and the ring stays in the middle band of the screen,
+    /// never under the sticky bar.
+    @MainActor
+    func testRingStaysOnScreenWhileThePageScrolls() {
+        let app = launch(page: "/links")
+        XCTAssertTrue(press(.up, app, until: ["Home", "News", "Help"]), "Up never reached the sticky bar")
+        XCTAssertTrue(press(.down, app, until: ["Deep link 2"], presses: 30), "Down never reached Deep link 2")
+        let ring = app.descendants(matching: .any)["browser.linkRing"]
+        let screen = app.windows.firstMatch.frame
+        XCTAssertGreaterThan(ring.frame.minY, screen.height * 0.2 - 20, "the ring sits in the top band: \(ring.frame)")
+        XCTAssertLessThan(ring.frame.maxY, screen.height * 0.8 + 20, "the ring sits in the bottom band: \(ring.frame)")
+        XCTAssertGreaterThan(pageState(app).page, 0, "the page did not scroll")
+    }
+
+    /// A list in its own scrolling panel: the ring walks down it and the panel scrolls with it,
+    /// not the page; holding Down keeps moving; Select clicks the item.
+    @MainActor
+    func testLongListInAPanelScrollsWithTheRing() {
+        let app = launch(page: "/links?kind=list")
+        XCTAssertTrue(press(.up, app, until: ["Item 1"], presses: 30), "Up never reached Item 1")
+        for _ in 0..<14 {
+            XCUIRemote.shared.press(.down)
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+        expectRing(app, "Item 15", "fourteen presses down from Item 1")
+        let state = pageState(app)
+        XCTAssertGreaterThan(state.list, 0, "the panel did not scroll with the ring")
+        XCTAssertEqual(state.page, 0, "the page scrolled, not the panel")
+        closeMenu(app)
+        XCUIRemote.shared.press(.down, forDuration: 2)
+        Thread.sleep(forTimeInterval: 1)
+        let held = itemNumber(ringLabel(app))
+        XCTAssertGreaterThan(held, 18, "holding Down for two seconds moved the ring too little: Item \(held)")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(pageState(app).clicked, "item-\(held)", "Select did not click the ringed item")
+    }
+
+    /// A text field opens the TV keyboard's prompt, as a click with the pointer does, and the
+    /// ring never lands on a link that a box covers.
+    @MainActor
+    func testFieldOpensThePromptAndCoveredLinkIsSkipped() {
+        let app = launch(page: "/links?kind=form")
+        // The form's row is at the top, above the pointer's starting place in the middle; Up lands
+        // on its element nearest the middle (Send), Left walks the row to the field.
+        XCTAssertTrue(
+            press(.up, app, until: ["Your name", "Agree", "One", "Send"], presses: 10), "Up never reached the form")
+        XCTAssertTrue(press(.left, app, until: ["Your name"], presses: 5), "Left never reached the field")
+        var seen: Set<String> = []
+        for _ in 0..<4 {
+            XCUIRemote.shared.press(.down)
+            Thread.sleep(forTimeInterval: 0.5)
+            seen.insert(ringLabel(app))
+        }
+        XCTAssertTrue(seen.contains("After the cover"), "Down never reached the link under the box: \(seen)")
+        XCTAssertFalse(seen.contains("Covered link"), "the ring landed on the covered link")
+        XCTAssertTrue(press(.up, app, until: ["Your name"], presses: 5), "Up never got back to the field")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 5), "no text prompt for the field")
+    }
+
+    /// The ring moves into a frame and clicks its button, from the same origin and from another.
+    @MainActor
+    func testRingReachesFrames() {
+        for page in ["/links?kind=frame", "/links?kind=frame&cross=1"] {
+            let app = launch(page: page)
+            XCTAssertTrue(press(.up, app, until: ["Before the frame"], presses: 10), "no Before the frame on \(page)")
+            XCUIRemote.shared.press(.down)
+            expectRing(app, "Frame button A", "Down into the frame on \(page)")
+            XCUIRemote.shared.press(.right)
+            expectRing(app, "Frame button B", "Right in the frame on \(page)")
+            XCUIRemote.shared.press(.select)
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertEqual(pageState(app).clicked, "frame-b", "the frame's button was not clicked on \(page)")
+            closeMenu(app)
+            XCUIRemote.shared.press(.down)
+            expectRing(app, "After the frame", "Down out of the frame on \(page)")
+        }
+    }
+
+    // MARK: Helpers
+
+    private var server: String {
+        ProcessInfo.processInfo.environment["WB_SERVER"] ?? "http://127.0.0.1:8200"
+    }
+
+    /// Launches the app afresh in link mode on `page`.
+    @MainActor
+    private func launch(page: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-settings.touchSurface", "links",
+            "-WBOpenURL", server + page,
+        ]
+        app.launchEnvironment = Monkey.appEnvironment()
+        app.launch()
+        let surface = app.descendants(matching: .any)["browser.surface"]
+        XCTAssertTrue(surface.waitForExistence(timeout: 10), "no page")
+        // Let the page finish loading and lay out.
+        Thread.sleep(forTimeInterval: 2)
+        return app
+    }
+
+    /// Closes the menu `pageState` left open and waits until the page holds focus again, so the
+    /// next press reaches the page and not the closing menu.
+    @MainActor
+    private func closeMenu(_ app: XCUIApplication) {
+        XCUIRemote.shared.press(.menu)
+        let surface = app.descendants(matching: .any)["browser.surface"]
+        let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasFocus == true"), object: surface)
+        XCTAssertEqual(XCTWaiter().wait(for: [focused], timeout: 5), .completed, "the page did not get focus back")
+        Thread.sleep(forTimeInterval: 0.5)
+    }
+
+    @MainActor
+    private func ringLabel(_ app: XCUIApplication) -> String {
+        let ring = app.descendants(matching: .any)["browser.linkRing"]
+        return ring.exists ? ring.label : ""
+    }
+
+    /// Presses `button` until the ring's label is one of `labels`, at most `presses` times.
+    @MainActor
+    private func press(
+        _ button: XCUIRemote.Button, _ app: XCUIApplication, until labels: Set<String>, presses: Int = 12
+    ) -> Bool {
+        var seen: [String] = []
+        for _ in 0..<presses {
+            XCUIRemote.shared.press(button)
+            Thread.sleep(forTimeInterval: 0.5)
+            let label = ringLabel(app)
+            if labels.contains(label) { return true }
+            seen.append(label)
+        }
+        print("LinkModeTests: \(button) never reached \(labels); the ring went \(seen)")
+        return false
+    }
+
+    @MainActor
+    private func expectRing(
+        _ app: XCUIApplication, _ label: String, _ what: String, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let ring = app.descendants(matching: .any)["browser.linkRing"]
+        let match = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: ring)
+        let result = XCTWaiter().wait(for: [match], timeout: 3)
+        XCTAssertEqual(
+            result, .completed, "\(what): the ring is on '\(ringLabel(app))', not '\(label)'", file: file, line: line)
+    }
+
+    private func itemNumber(_ label: String) -> Int {
+        Int(label.split(separator: " ").last ?? "") ?? -1
+    }
+
+    /// The `/links` page's title, read from the menu's header: the last click, the page's scroll
+    /// and its panel's. The menu stays open; Menu closes it.
+    @MainActor
+    private func pageState(_ app: XCUIApplication) -> (clicked: String, page: Int, list: Int) {
+        XCUIRemote.shared.press(.playPause)
+        let title = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Links clicked='")).firstMatch
+        guard title.waitForExistence(timeout: 4) else { return ("", -1, -1) }
+        var clicked = ""
+        var page = -1
+        var list = -1
+        for part in title.label.split(separator: " ") {
+            let pair = part.split(separator: "=", maxSplits: 1).map(String.init)
+            guard pair.count == 2 else { continue }
+            switch pair[0] {
+            case "clicked": clicked = pair[1]
+            case "page": page = Int(pair[1]) ?? -1
+            case "list": list = Int(pair[1]) ?? -1
+            default: break
+            }
+        }
+        return (clicked, page, list)
+    }
+}

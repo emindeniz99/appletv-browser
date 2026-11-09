@@ -1,0 +1,184 @@
+//
+//  LinkNavigation.swift
+//  BrowserCore
+//
+//  Link mode (Settings > Siri Remote > Touch Surface > Links, candidate C1): the arrows and
+//  swipes on the touch surface move a ring from one link, button, field or player of the page to
+//  the next one in that direction, as tvOS moves focus and an Android TV's D-pad does; Select
+//  clicks what the ring holds. The page reports what can be reached (`PageFunctions.linkTargets`)
+//  in its top viewport's CSS pixels; these rules pick the next one, decide when the page should
+//  scroll instead, and where the page scrolls to keep the ring in view.
+//
+//  The distance is the CSS Spatial Navigation draft's (W3C, "find the shortest distance"), with
+//  the weights Chromium's spatial navigation uses: a candidate off to the side costs 30 times its
+//  sideways distance when moving left or right (stay in the row) and twice when moving up or down
+//  (lines of text drift sideways).
+//
+
+import CoreGraphics
+
+/// An arrow, or a swipe that crossed `LinkSwipe.step`.
+public enum LinkDirection: String, Sendable, CaseIterable {
+    case up, down, left, right
+
+    /// Whether the direction moves along the x axis.
+    public var isHorizontal: Bool { self == .left || self == .right }
+}
+
+public enum LinkNavigation {
+    /// What an arrow does in link mode.
+    public enum Step: Equatable, Sendable {
+        /// Move the ring to candidate `index`.
+        case focus(Int)
+        /// Nothing worth reaching close by that way: jump the page, as Scroll mode's arrows do.
+        case scroll
+    }
+
+    /// Sideways distance weights (see the file header).
+    static let sidewaysWeightAcross: CGFloat = 30
+    static let sidewaysWeightAlong: CGFloat = 2
+
+    /// A candidate further past the screen's edge than this share of the screen is not jumped to:
+    /// the page scrolls instead, so text between links is shown on the way rather than skipped.
+    public static let farShare: CGFloat = 0.5
+
+    /// The next candidate from `origin` in `direction`, or `.scroll` when there is none, or the
+    /// best one lies more than `farShare` of the viewport past its edge. All rectangles are in
+    /// the same coordinates (the top viewport's CSS pixels); `viewport` is the visible part.
+    /// `origin` is the ring's element, or a point (an empty rectangle) where the hidden pointer is.
+    public static func step(
+        from origin: CGRect, direction: LinkDirection, candidates: [CGRect], viewport: CGRect, skip: Int? = nil
+    ) -> Step {
+        var best: (index: Int, score: CGFloat)?
+        for (index, rect) in candidates.enumerated() where index != skip {
+            guard let score = distance(from: origin, to: rect, direction) else { continue }
+            if score < best?.score ?? .infinity { best = (index, score) }
+        }
+        guard let best else { return .scroll }
+        let rect = candidates[best.index]
+        if beyond(viewport, rect: rect, direction) > farShare * extent(of: viewport, direction) { return .scroll }
+        return .focus(best.index)
+    }
+
+    /// The candidate to start from when there is no ring yet: the one on screen nearest `point`.
+    /// `visible` says which candidates are on screen and not under a bar.
+    public static func nearest(to point: CGPoint, candidates: [CGRect], visible: [Bool]) -> Int? {
+        var best: (index: Int, distance: CGFloat)?
+        for (index, rect) in candidates.enumerated() where index < visible.count && visible[index] {
+            let dx = max(rect.minX - point.x, 0, point.x - rect.maxX)
+            let dy = max(rect.minY - point.y, 0, point.y - rect.maxY)
+            let distance = hypot(dx, dy)
+            if distance < best?.distance ?? .infinity { best = (index, distance) }
+        }
+        return best?.index
+    }
+
+    /// The score of `candidate` seen from `origin` moving in `direction`; lower is nearer. Nil when
+    /// the candidate does not lie that way: its near edge must be past the origin's far edge, less
+    /// a tolerance of 30% of the smaller of the two (inline links on one line differ by a pixel
+    /// or two, and a link must not count as "below" its neighbour on the same line), and its
+    /// middle past the origin's middle.
+    public static func distance(from origin: CGRect, to candidate: CGRect, _ direction: LinkDirection) -> CGFloat? {
+        let along: CGFloat
+        let sideways: CGFloat
+        let overlap: CGFloat
+        if direction.isHorizontal {
+            let tolerance = 0.3 * min(origin.width, candidate.width)
+            let ahead =
+                direction == .right
+                ? candidate.minX >= origin.maxX - tolerance && candidate.midX > origin.midX
+                : candidate.maxX <= origin.minX + tolerance && candidate.midX < origin.midX
+            guard ahead else { return nil }
+            along = max(0, direction == .right ? candidate.minX - origin.maxX : origin.minX - candidate.maxX)
+            sideways = max(0, candidate.minY - origin.maxY, origin.minY - candidate.maxY)
+            overlap = max(0, min(origin.maxY, candidate.maxY) - max(origin.minY, candidate.minY))
+        } else {
+            let tolerance = 0.3 * min(origin.height, candidate.height)
+            let ahead =
+                direction == .down
+                ? candidate.minY >= origin.maxY - tolerance && candidate.midY > origin.midY
+                : candidate.maxY <= origin.minY + tolerance && candidate.midY < origin.midY
+            guard ahead else { return nil }
+            along = max(0, direction == .down ? candidate.minY - origin.maxY : origin.minY - candidate.maxY)
+            sideways = max(0, candidate.minX - origin.maxX, origin.minX - candidate.maxX)
+            overlap = max(0, min(origin.maxX, candidate.maxX) - max(origin.minX, candidate.minX))
+        }
+        let weight = direction.isHorizontal ? sidewaysWeightAcross : sidewaysWeightAlong
+        return hypot(along, sideways) + along + sideways * weight - overlap.squareRoot()
+    }
+
+    /// How far past `viewport`'s edge in `direction` the rectangle's near edge lies; 0 or less
+    /// when some of it is on screen that way.
+    static func beyond(_ viewport: CGRect, rect: CGRect, _ direction: LinkDirection) -> CGFloat {
+        switch direction {
+        case .down: rect.minY - viewport.maxY
+        case .up: viewport.minY - rect.maxY
+        case .right: rect.minX - viewport.maxX
+        case .left: viewport.minX - rect.maxX
+        }
+    }
+
+    static func extent(of viewport: CGRect, _ direction: LinkDirection) -> CGFloat {
+        direction.isHorizontal ? viewport.width : viewport.height
+    }
+
+    /// The part of the screen the ring is kept in: a fifth of the height off the top and the
+    /// bottom, so a sticky header or a cookie bar does not cover it, and a little off each side.
+    /// A list then scrolls under a ring that stays in the middle band, as tvOS lists do.
+    public static func safeArea(in bounds: CGRect) -> CGRect {
+        bounds.insetBy(dx: bounds.width * 0.06, dy: bounds.height * 0.2)
+    }
+
+    /// How far the page must scroll (positive: content moves up, as a content offset grows) to
+    /// bring `rect` inside `safe`: nothing when it is inside; to the nearest edge otherwise; its
+    /// top (or leading) edge when it is taller (or wider) than `safe`.
+    public static func revealDelta(rect: CGRect, safe: CGRect) -> CGPoint {
+        CGPoint(
+            x: axisDelta(low: rect.minX, high: rect.maxX, safeLow: safe.minX, safeHigh: safe.maxX),
+            y: axisDelta(low: rect.minY, high: rect.maxY, safeLow: safe.minY, safeHigh: safe.maxY))
+    }
+
+    private static func axisDelta(low: CGFloat, high: CGFloat, safeLow: CGFloat, safeHigh: CGFloat) -> CGFloat {
+        if low < safeLow { return low - safeLow }
+        if high > safeHigh { return min(high - safeHigh, low - safeLow) }
+        return 0
+    }
+}
+
+/// Swipes on the touch surface in link mode: each `step` touch points of travel along one axis
+/// is one move, so a long swipe moves the ring several times, as tvOS's focus does. The other
+/// axis must not be more than half as long, so a diagonal brush moves nothing.
+public struct LinkSwipe: Sendable {
+    /// About a fifth of the touch surface's width.
+    public static let step: Double = 260
+
+    private var x: Double = 0
+    private var y: Double = 0
+
+    public init() {}
+
+    /// A new touch: start counting from zero.
+    public mutating func begin() {
+        x = 0
+        y = 0
+    }
+
+    /// Adds a touch move; returns the direction once the travel along one axis reaches `step`.
+    public mutating func move(dx: Double, dy: Double) -> LinkDirection? {
+        x += dx
+        y += dy
+        if abs(x) >= Self.step, abs(x) >= 2 * abs(y) {
+            let direction: LinkDirection = x > 0 ? .right : .left
+            x -= x > 0 ? Self.step : -Self.step
+            y = 0
+            return direction
+        }
+        if abs(y) >= Self.step, abs(y) >= 2 * abs(x) {
+            let direction: LinkDirection = y > 0 ? .down : .up
+            y -= y > 0 ? Self.step : -Self.step
+            x = 0
+            return direction
+        }
+        return nil
+    }
+}

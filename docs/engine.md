@@ -413,6 +413,81 @@ so the value was empty).
   the pop-up rule work as before; a field in a same-origin frame now opens
   the prompt and is filled.
 
+### Link mode
+
+Settings > Siri Remote > Touch Surface > Links (candidate C1, owner's
+choice of 2026-11-09). The pointer is hidden; the arrows, and swipes on the
+touch surface, move a ring from one link, button, field or player to the
+next in that direction, as tvOS moves focus. Select clicks what the ring
+holds. A held Select reaches it from the pointer
+([`remote-controls.md`](remote-controls.md#link-mode)). While VoiceOver
+runs, the page is in link mode whatever the setting says.
+
+- **What the ring reaches** (`PageFunctions.linkTargets`, run in the
+  pointer world on every move, so a page that changed is read afresh):
+  links, buttons, fields, `<select>`, `<summary>`, `<video>`, `<audio
+  controls>`, editable elements and the clickable ARIA roles; elements with
+  `onclick` or a `tabindex` of 0 or more; and the outermost element with a
+  pointer cursor (a card made clickable by script). Open shadow roots,
+  closed ones in the pointer world, and same-origin frames are walked. Left
+  out: disabled and `inert` elements, ones not drawn (`visibility: hidden`,
+  an opacity under 0.05 on them or an ancestor, no box of 2 by 2 pixels),
+  ones an `overflow: hidden` ancestor clips away entirely (a closed menu, a
+  carousel's other slides), a `<label>` whose control is drawn, `onclick`
+  and pointer-cursor elements larger than 60% of the screen, and elements
+  on screen that something else covers. Covered by a fixed or sticky bar
+  under 40% of the screen's height (a header, a cookie bar) does not count:
+  a scroll brings the element out. A dialog's full-screen backdrop does, so
+  the ring stays in the dialog. Elements in a box that scrolls on its own
+  but scrolled out of it are kept, as are elements off screen. Only two
+  screens above and three below are listed, at most 6,000 elements looked
+  at.
+- **Frames from other origins.** The main frame lists each one near the
+  screen with its path and content box; the tab asks up to six of them for
+  their own list in their client world (`frameLinkTargets`, through the
+  frame registry the click uses) and maps their boxes into the page
+  (`LinkTargets.map`), nested ones too.
+- **The next element** (`LinkNavigation.step`, in BrowserCore with
+  tests): only elements whose near edge is past the ring's far edge (less
+  30% of the smaller height or width) and whose middle is past its middle
+  count, so a neighbour on the same line is not "below". The score is the
+  CSS Spatial Navigation draft's distance with Chromium's weights: a
+  sideways offset costs 30 times its size moving left or right, twice
+  moving up or down. Nothing that way, or the best more than half a screen
+  past the edge: the page jumps as Scroll mode's arrows do (`jumpScroll`),
+  so text between distant links is shown on the way. With no ring yet, or
+  the ring's element off screen, the move starts from the hidden pointer,
+  which stays where the ring was last.
+- **Keeping it in view.** The page's own scrolling boxes around the element
+  scroll first, just enough to show it 24 pixels inside
+  (`PageFunctions.revealInside`, instant); then the browser scrolls the
+  page so the ring sits in the middle band of the screen, a fifth of the
+  height off the top and the bottom (`LinkNavigation.safeArea`), out from
+  under sticky headers. A list then scrolls under a ring that stays put.
+- **The ring** (`LinkRingView`): a 6-point accent-coloured frame with a
+  dark outline and shadow, drawn by the browser over the page, so no page
+  style hides it and it reaches frames from other origins. Its
+  accessibility label is the element's name (`PageFunctions.linkName`);
+  under VoiceOver each move also posts it as an announcement. It follows
+  its element when the page reports a change (the bootstrap's `changed`
+  message), goes when the element does, and hides when the element is
+  scrolled off screen.
+- **Select** checks where the element is now and clicks the middle of its
+  first line box through the pointer's click (`performClick`), so a text
+  field opens the keyboard prompt, a `<select>` its sheet, and a frame from
+  another origin gets the click by its path. The hidden pointer sits on
+  the element, so a held Play/Pause plays a ringed video and a held Select
+  grabs a ringed slider (Drag mode shows the pointer until the drop).
+- **Holding an arrow** moves the ring again every 0.16 s after 0.45 s,
+  one move at a time; a swipe of 260 touch points along one axis (about a
+  fifth of the surface) is one move (`LinkSwipe`).
+
+Arrow Buttons does not apply in link mode, and Snap to Links and the hover
+test are off. Not covered: the phone's touchpad still moves the hidden
+pointer (its click then clicks the ring's element), hover-only menus (the
+ring sends no mouse moves), and the per-site choice of link mode that C1
+suggests.
+
 ### Drag mode
 
 Click & hold on something that is dragged grabs it: a range input,
