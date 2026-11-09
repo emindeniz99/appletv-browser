@@ -374,6 +374,14 @@ struct SettingsView: View {
                         about: "How you switch between Cursor, Scroll and Drag mode."
                     )
                     .accessibilityIdentifier("settings.modeSwitch")
+                    if WebKitRuntime.hoverInteraction != nil {
+                        SettingToggle(
+                            "Hover", isOn: $settings.pageHover,
+                            about:
+                                "Pages see the pointer as a mouse: menus, tooltips and player controls open when it moves over them."
+                        )
+                        .accessibilityIdentifier("settings.pageHover")
+                    }
                     if WebKitRuntime.clickInteraction != nil {
                         SettingToggle(
                             "Trusted Clicks", isOn: $settings.trustedClicks,

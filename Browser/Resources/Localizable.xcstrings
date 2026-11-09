@@ -3402,6 +3402,16 @@
         }
       }
     },
+    "Hover" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Üzerine Gelme"
+          }
+        }
+      }
+    },
     "How you switch between Cursor, Scroll and Drag mode." : {
       "localizations" : {
         "tr" : {
@@ -4722,6 +4732,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sayfalar yalnızca HTTPS ile açılır. HTTPS sunmayan bir site hata gösterir ve bir kez HTTP ile açma seçeneği sunar."
+          }
+        }
+      }
+    },
+    "Pages see the pointer as a mouse: menus, tooltips and player controls open when it moves over them." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayfalar imleci fare olarak görür: menüler, ipuçları ve oynatıcı denetimleri imleç üzerine gelince açılır."
           }
         }
       }

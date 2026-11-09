@@ -436,6 +436,15 @@ enum WebKitRuntime {
         return webKitClass("_WKTextExtractionInteraction", adopting: WebKitTextExtractionInteraction.self)
             as? WebKitTextExtractionInteraction.Type
     }
+
+    /// The interaction class for Hover (`PointerHover` in BrowserCore): the same parts as
+    /// `clickInteraction`, on tvOS 27 or later, where WebKit's interactions have the hover action
+    /// (`_WKTextExtractionActionHover`, 27.0 in WebKit's headers). Before 27 the action does not
+    /// exist, and no hover is sent.
+    static var hoverInteraction: WebKitTextExtractionInteraction.Type? {
+        guard #available(tvOS 27.0, *) else { return nil }
+        return clickInteraction
+    }
 }
 
 // MARK: - Classes we call

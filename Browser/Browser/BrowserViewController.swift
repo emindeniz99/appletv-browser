@@ -144,6 +144,9 @@ final class BrowserViewController: UIViewController {
     private var focusGuard = FocusGuard()
     /// The hover query waiting for the page; a new one starts only after it answers.
     private var hoverTask: Task<Void, Never>?
+    /// Hover: when WebKit is told where the pointer is (`HoverPacer`), and the tab it was told.
+    private var hoverPacer = HoverPacer()
+    private weak var hoverTab: BrowserTab?
     /// When the user last moved the pointer, and whether Snap to Links has looked since.
     private var lastPointerMove: CFTimeInterval = 0
     private var lastPointerHeading = CGVector.zero
@@ -1923,6 +1926,8 @@ final class BrowserViewController: UIViewController {
             lastHoverCheck = now
             updateHover()
         }
+
+        reportHover(at: now)
     }
 
     // MARK: Page interaction
@@ -1961,6 +1966,43 @@ final class BrowserViewController: UIViewController {
             guard tab === self.currentTab else { return }
             self.cursor.isHoveringInteractive = result == "1"
         }
+    }
+
+    /// Hover (Settings > Siri Remote > Hover): tells WebKit where the pointer is, so the page
+    /// hovers as under a mouse (`PointerHover`). Coalesced by `HoverPacer`: one call at a time,
+    /// asynchronous, never one per touch. When the pointer goes (Scroll mode, the setting turned
+    /// off) the mouse leaves the page.
+    private func reportHover(at now: CFTimeInterval) {
+        guard let tab = currentTab, let webView = tab.webView else { return }
+        if tab !== hoverTab {
+            hoverTab = tab
+            hoverPacer.forget()
+        }
+        // A drag sends its own moves with the button down; a leave now would tell the grabbed
+        // element the mouse went away. The hover stays where the drag began.
+        guard mode != .drag, let report = hoverPacer.next(pointer: hoverPoint(in: webView), at: now) else { return }
+        Task { [weak self] in
+            await webView.hoverAsUser(report)
+            self?.hoverPacer.finished()
+        }
+    }
+
+    /// Where the page should be hovered, in `webView`'s coordinates, or nil for nowhere: the
+    /// pointer in Cursor mode, and in link mode the ring's element (the hidden pointer sits at
+    /// its middle, `placeLinkPointer`) while the ring shows.
+    private func hoverPoint(in webView: BrowserWebView) -> CGPoint? {
+        guard settings.pageHover, WebKitRuntime.hoverInteraction != nil, mode == .cursor, !isStartPageVisible,
+            !cursor.isHidden, !isLinkMode || linkRing.isShown
+        else { return nil }
+        return convert(cursor.hotspot, from: view, to: webView)
+    }
+
+    /// Before a click, the mouse moves to where it clicks, as a real one has: the last report may
+    /// be up to `HoverPacer.interval` behind the pointer. Nothing when WebKit already has it.
+    private func hoverBeforeClick(in webView: BrowserWebView) async {
+        guard let point = hoverPoint(in: webView), !hoverPacer.hasReported(point) else { return }
+        hoverPacer.noteReported(point)
+        await webView.hoverAsUser(.move(point))
     }
 
     /// The screen point of page point `page` (CSS pixels): the inverse of `pagePoint`.
@@ -2027,6 +2069,7 @@ final class BrowserViewController: UIViewController {
             ? convert(cursor.hotspot, from: view, to: webView) : nil
         isClickInFlight = true
         Task {
+            await hoverBeforeClick(in: webView)
             let json = await tab.click(x: Double(point.x), y: Double(point.y), detail: detail, asUserAt: asUserAt)
             isClickInFlight = false
             pointerFreeze.release()
@@ -3239,6 +3282,7 @@ extension BrowserViewController: BrowserTabDelegate {
         if mode == .drag, tab === grabTab, tab.url != grabURL { cancelGrab() }
         // The page under the pointer may have changed, so refresh its hover state.
         hoverNeedsCheck = true
+        hoverPacer.forget()
         // Another page: the ring's element is gone with the old one.
         if let focus = linkFocus, focus.tab === tab, focus.url != tab.url { clearLinkFocus() }
         syncContent()
