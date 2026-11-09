@@ -170,6 +170,15 @@ enum WebKitRuntime {
         .init(
             className: "WKBackForwardListItem", proto: WebKitBackForwardListItem.self, isRequired: false,
             feature: "Tab History"),
+        .init(
+            className: "WKWebView", proto: WebKitWebViewInteraction.self, isRequired: false,
+            feature: "Trusted Clicks (the script's click instead)"),
+        .init(
+            className: "_WKTextExtractionInteraction", proto: WebKitTextExtractionInteraction.self, isRequired: false,
+            feature: "Trusted Clicks (the script's click instead)"),
+        .init(
+            className: "_WKTextExtractionInteractionResult", proto: WebKitTextExtractionInteractionResult.self,
+            isRequired: false, feature: "Trusted Clicks (the script's click instead)"),
     ]
 
     /// The path that loaded WebKit, or nil when the class was already present or nothing loaded.
@@ -416,6 +425,17 @@ enum WebKitRuntime {
             && passes("WKPreferences", WebKitElementFullscreen.self)
             && passes("WKWebView", WebKitWebViewFullscreen.self)
     }
+
+    /// The interaction class for Trusted Clicks, when WebKit can click as the user
+    /// (`TrustedClick` in BrowserCore): the web view's `_performInteraction:completionHandler:`,
+    /// the interaction and the result it hands back all passed the check.
+    static var clickInteraction: WebKitTextExtractionInteraction.Type? {
+        guard isAvailable, passes("WKWebView", WebKitWebViewInteraction.self),
+            passes("_WKTextExtractionInteractionResult", WebKitTextExtractionInteractionResult.self)
+        else { return nil }
+        return webKitClass("_WKTextExtractionInteraction", adopting: WebKitTextExtractionInteraction.self)
+            as? WebKitTextExtractionInteraction.Type
+    }
 }
 
 // MARK: - Classes we call
@@ -492,6 +512,37 @@ enum WebKitRuntime {
 @objc protocol WebKitWebViewViewScale: NSObjectProtocol {
     @objc(_viewScale) var viewScale: CGFloat { get }
     @objc(_setViewScale:) func setViewScale(_ scale: CGFloat)
+}
+
+/// `-[WKWebView _performInteraction:completionHandler:]`, private WebKit API (WKWebViewPrivate.h
+/// in WebKit's open source; the text extraction interactions WebKit offers to agents), checked
+/// on its own: without it Trusted Clicks fall back to the script's click. A click interaction
+/// with a location makes WebKit hit-test that point, frames from other origins included, and
+/// dispatch pointerdown, mousedown, mouseup and click there as trusted events with the user's
+/// activation (`TrustedClick` in BrowserCore). The completion gets a
+/// `_WKTextExtractionInteractionResult`. Type encodings read in the tvOS 27.2 simulator:
+/// `v32@0:8@16@?24`.
+@objc protocol WebKitWebViewInteraction: NSObjectProtocol {
+    @objc(_performInteraction:completionHandler:)
+    func performInteraction(
+        _ interaction: WebKitTextExtractionInteraction, completionHandler: @escaping (AnyObject?) -> Void)
+}
+
+/// `_WKTextExtractionInteraction`, private WebKit API (_WKTextExtraction.h). Action 0 is
+/// `_WKTextExtractionActionClick`. The location is a point in the web view's own coordinates,
+/// as on screen: a page scrolled by 400 points was clicked where its button showed, not 400
+/// points lower (docs/research/2026-11-09-trusted-click.md). Encodings: `initWithAction:`
+/// `@24@0:8q16`, `setLocation:` `v32@0:8{CGPoint=dd}16`.
+@objc protocol WebKitTextExtractionInteraction: NSObjectProtocol {
+    @objc(initWithAction:) init(action: Int)
+    @objc(setLocation:) func setLocation(_ location: CGPoint)
+}
+
+/// `_WKTextExtractionInteractionResult` (_WKTextExtraction.h), what `_performInteraction:`
+/// hands back: `error` is nil when the interaction ran. Read as an object, not as `NSError`,
+/// since nothing here relies on its class.
+@objc protocol WebKitTextExtractionInteractionResult: NSObjectProtocol {
+    @objc(error) var error: AnyObject? { get }
 }
 
 /// `WKWebViewConfiguration` (WKWebViewConfiguration.h).
