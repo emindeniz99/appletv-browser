@@ -1,0 +1,321 @@
+//
+//  PlaybackHardening.swift
+//  BrowserUITests
+//
+//  Playback ideas from the comparison with other TV browsers (docs/research/2026-11-08-comparison.md,
+//  C16, C17, C27, and the subtitle and visibility checks): the page's video coming back after the
+//  native player closes, the native player's headers on a redirect, invisible layers that catch
+//  clicks, and subtitles a page made in script. Each test reads what the page or the server saw
+//  from the test server (`/test-state`), because nothing of the page shows while the player covers
+//  it.
+//
+//  Needs the test server: `/usr/bin/python3 scripts/test-server.py --port 8200`
+//  (TEST_RUNNER_WB_SERVER overrides the address). Simulator only, like PlayerAndSignIn.
+//
+
+import XCTest
+
+nonisolated final class PlaybackHardening: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    // MARK: Hand-back (C16)
+
+    /// A player that tears its paused stream down when the page goes hidden (it does under the
+    /// native player) and sets the source again while its host refuses it left a black box with a
+    /// load error after the player closed: the browser moved the time of a video with nothing
+    /// loaded. The hand-back ladder loads it again and shows it at the player's position.
+    @MainActor
+    func testBrokenVideoComesBackAfterTheNativePlayer() throws {
+        resetState()
+        let app = launch(page: "/reattach?kind=reset")
+        XCTAssertNotNil(waitForReport("reattach") { $0["paused"] == "false" }, "the page's video does not play")
+        openNativePlayer(app)
+        // Hidden under the player, the page sets its video's source again, and the load fails.
+        let broken = waitForReport("reattach", timeout: 10) { $0["resets"] == "1" && $0["err"] != "0" }
+        XCTAssertNotNil(broken, "the test page's video did not break under the player")
+        // The host answers again 4 s after it refused.
+        Thread.sleep(forTimeInterval: 5)
+        pressMenu(app, until: [Self.surface])
+        let back = waitForReport("reattach", timeout: 15) { Int($0["ready"] ?? "") ?? 0 >= 2 && $0["err"] == "0" }
+        let report = try XCTUnwrap(back, "the page's video did not come back: \(state()?["reattach"] ?? "nothing")")
+        XCTAssertGreaterThan(Double(report["t"] ?? "") ?? 0, 3, "the video is not at the player's position")
+        XCTAssertEqual(report["paused"], "true", "a video handed back stays paused, as before")
+    }
+
+    /// A live stream is useless paused at the moment the player opened: after the player closes,
+    /// the page's video plays again at the live edge.
+    @MainActor
+    func testLiveStreamPlaysAgainAfterTheNativePlayer() throws {
+        resetState()
+        let app = launch(page: "/reattach?kind=live")
+        XCTAssertNotNil(
+            waitForReport("reattach", timeout: 20) { $0["paused"] == "false" && $0["live"] == "true" },
+            "the live stream does not play in the page")
+        openNativePlayer(app)
+        Thread.sleep(forTimeInterval: 8)
+        let under = try XCTUnwrap(report("reattach"), "the page stopped reporting")
+        XCTAssertEqual(under["paused"], "true", "the page's live video plays under the native player")
+        pressMenu(app, until: [Self.surface])
+        let back = waitForReport("reattach", timeout: 15) { $0["paused"] == "false" }
+        XCTAssertNotNil(back, "the live stream stayed paused: \(state()?["reattach"] ?? "nothing")")
+    }
+
+    // MARK: Redirects (C17)
+
+    /// A redirect to another host: the native player's requests there carry no Referer and no
+    /// Origin. Some media hosts behind a redirector refuse any request that carries either.
+    @MainActor
+    func testRedirectToAnotherHostDropsTheReferer() throws {
+        let app = launch(page: "/redirect-video?to=other")
+        resetState()
+        openNativePlayer(app)
+        let requests = try waitForMedia { $0.contains { ($0["path"] ?? "").hasPrefix("/redirected/") } }
+        pressMenu(app, until: [Self.surface])
+        let first = try XCTUnwrap(requests.first { $0["path"] == "/redirect-media/test.mp4" }, "\(requests)")
+        XCTAssertEqual(first["referer"], server + "/redirect-video?to=other", "the first request lost the page")
+        let moved = requests.filter { ($0["path"] ?? "").hasPrefix("/redirected/") }
+        XCTAssertFalse(moved.isEmpty)
+        for request in moved {
+            XCTAssertNotEqual(request["host"], URL(string: server)?.host.map { "\($0):\(port)" })
+            XCTAssertEqual(request["referer"], "", "a Referer went to the other host: \(request)")
+        }
+        for request in requests { XCTAssertEqual(request["origin"], "", "an Origin was sent: \(request)") }
+    }
+
+    /// A redirect within the host keeps the Referer, as before: hotlink protection on the same host
+    /// still sees the page.
+    @MainActor
+    func testRedirectWithinTheHostKeepsTheReferer() throws {
+        let app = launch(page: "/redirect-video?to=same&kind=hls")
+        resetState()
+        openNativePlayer(app)
+        let requests = try waitForMedia { $0.contains { ($0["path"] ?? "").hasSuffix(".ts") } }
+        pressMenu(app, until: [Self.surface])
+        let moved = requests.filter { ($0["path"] ?? "").hasPrefix("/redirected/") }
+        XCTAssertFalse(moved.isEmpty)
+        for request in moved {
+            XCTAssertEqual(request["referer"], server + "/redirect-video?to=same&kind=hls", "\(request)")
+        }
+        for request in requests { XCTAssertEqual(request["origin"], "", "an Origin was sent: \(request)") }
+    }
+
+    // MARK: Click catchers (C27)
+
+    /// With Let Clicks Through on, an invisible layer over the whole page no longer takes the
+    /// click meant for what is under it.
+    @MainActor
+    func testInvisibleCatcherLetsTheClickThrough() throws {
+        resetState()
+        let app = launch(page: "/click-catcher", arguments: ["-settings.clickThroughLayers", "YES"])
+        XCTAssertNotNil(waitForReport("click-catcher") { $0["pe"] == "none" }, "the catcher was not defused")
+        XCUIRemote.shared.press(.select)
+        XCTAssertNotNil(waitForReport("click-catcher") { $0["got"] == "target" }, "the click did not reach the page")
+        _ = app
+    }
+
+    /// Real overlays keep their clicks with the option on: a transparent layer holding a dialog
+    /// with a button, a cookie banner's wrapper, a visible dark backdrop (Clear Overlays' job), and
+    /// a player's own click layer over a full-screen video.
+    @MainActor
+    func testRealOverlaysKeepTheirClicks() throws {
+        for kind in ["dialog", "banner", "dim", "player"] {
+            resetState()
+            let app = launch(page: "/click-catcher?kind=\(kind)", arguments: ["-settings.clickThroughLayers", "YES"])
+            XCTAssertNotNil(waitForReport("click-catcher") { $0["kind"] == kind }, "the \(kind) page does not report")
+            Thread.sleep(forTimeInterval: 3)
+            XCTAssertEqual(report("click-catcher")?["pe"], "auto", "the \(kind) layer was defused")
+            app.terminate()
+        }
+    }
+
+    /// Off by default: the page is left as it is, catcher included.
+    @MainActor
+    func testCatcherStaysWhenTheSettingIsOff() throws {
+        resetState()
+        _ = launch(page: "/click-catcher")
+        Thread.sleep(forTimeInterval: 3)
+        XCUIRemote.shared.press(.select)
+        XCTAssertNotNil(waitForReport("click-catcher") { $0["got"] == "catcher" }, "the catcher did not get the click")
+    }
+
+    // MARK: Subtitles made in script (4b)
+
+    /// A `<track>` whose file the page made itself (a `blob:` address) only exists inside the page;
+    /// the native player shows its cues as WebKit loaded them.
+    @MainActor
+    func testBlobSubtitlesShowInTheNativePlayer() throws {
+        resetState()
+        let app = launch(page: "/script-cues")
+        // WebKit loads the blob: file on its own time; Play Video before that finds no cues.
+        XCTAssertNotNil(waitForReport("script-cues") { $0["ready"] == "2" }, "WebKit did not load the blob: track")
+        openNativePlayer(app)
+        let line = app.staticTexts["Blob line one"].firstMatch
+        let shown = line.waitForExistence(timeout: 8)
+        if !shown { print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END") }
+        XCTAssertTrue(shown, "the page's blob: subtitles do not show")
+        pressMenu(app, until: [Self.surface])
+    }
+
+    // MARK: Helpers
+
+    static let surface = "browser.surface"
+
+    private var server: String {
+        ProcessInfo.processInfo.environment["WB_SERVER"] ?? "http://127.0.0.1:8200"
+    }
+
+    private var port: Int { URL(string: server)?.port ?? 80 }
+
+    @MainActor
+    private func launch(page: String, arguments: [String] = []) -> XCUIApplication {
+        XCTAssertNotNil(state(), "No test server answers at \(server); start scripts/test-server.py (docs/testing.md)")
+        let app = XCUIApplication()
+        app.launchArguments =
+            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBOpenURL", server + page] + arguments
+        app.launchEnvironment = Monkey.appEnvironment()
+        app.launch()
+        expectFocus(app, on: Self.surface, "the page after launch", timeout: 10)
+        Thread.sleep(forTimeInterval: 1.5)
+        return app
+    }
+
+    /// Opens the native player with the menu's Play Video (a held Play/Pause over playing media
+    /// would pause it instead).
+    @MainActor
+    private func openNativePlayer(_ app: XCUIApplication) {
+        XCUIRemote.shared.press(.playPause)
+        let slot = app.buttons["menu.context"].firstMatch
+        XCTAssertTrue(slot.waitForExistence(timeout: 5), "no Play Video in the menu")
+        moveFocus(app, to: slot)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(slot.waitForNonExistence(timeout: 5), "the menu did not close for the player")
+        expectFocus(app, notOn: Self.surface, "the native player", timeout: 10)
+    }
+
+    // MARK: Test server state
+
+    /// `/test-state` from the server.
+    private func state(reset: Bool = false) -> [String: Any]? {
+        guard let url = URL(string: server + "/test-state" + (reset ? "?reset=1" : "")) else { return nil }
+        let done = XCTestExpectation(description: "test state")
+        let box = Box()
+        let task = URLSession.shared.dataTask(with: url) { data, _, _ in
+            box.value = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            done.fulfill()
+        }
+        task.resume()
+        _ = XCTWaiter().wait(for: [done], timeout: 5)
+        task.cancel()
+        return box.value
+    }
+
+    nonisolated private final class Box: @unchecked Sendable {
+        var value: [String: Any]?
+    }
+
+    private func resetState() { _ = state(reset: true) }
+
+    /// A page's latest report (`/<name>/report`), if it is less than 3 s old.
+    private func report(_ name: String) -> [String: String]? {
+        guard let report = state()?[name] as? [String: Any], let at = report["at"] as? Double,
+            Date().timeIntervalSince1970 - at < 3
+        else { return nil }
+        return report.compactMapValues { $0 as? String }
+    }
+
+    private func waitForReport(
+        _ name: String, timeout: TimeInterval = 10, _ accepts: ([String: String]) -> Bool
+    ) -> [String: String]? {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if let report = report(name), accepts(report) { return report }
+            Thread.sleep(forTimeInterval: 0.5)
+        } while Date() < deadline
+        return nil
+    }
+
+    /// The media requests the server saw (`/redirect-media/`, `/redirected/`), once `accepts`
+    /// takes them.
+    private func waitForMedia(
+        timeout: TimeInterval = 15, _ accepts: ([[String: String]]) -> Bool
+    ) throws -> [[String: String]] {
+        let deadline = Date().addingTimeInterval(timeout)
+        var seen: [[String: String]] = []
+        repeat {
+            seen = (state()?["media"] as? [[String: Any]] ?? []).map { $0.compactMapValues { $0 as? String } }
+            if accepts(seen) { return seen }
+            Thread.sleep(forTimeInterval: 0.5)
+        } while Date() < deadline
+        XCTFail("the native player's requests did not arrive: \(seen)")
+        return seen
+    }
+
+    // MARK: Focus (as in PlayerAndSignIn)
+
+    @MainActor
+    private func focusedElement(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+    }
+
+    @MainActor
+    private func moveFocus(_ app: XCUIApplication, to target: XCUIElement) {
+        for _ in 0..<24 {
+            if target.hasFocus { return }
+            let from = focusedElement(app)
+            guard from.exists else { break }
+            let a = from.frame
+            let b = target.frame
+            let button: XCUIRemote.Button =
+                b.minY >= a.maxY - 4 ? .down : b.maxY <= a.minY + 4 ? .up : b.midX > a.midX ? .right : .left
+            XCUIRemote.shared.press(button)
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        XCTAssertTrue(target.hasFocus, "could not move focus to \(target.identifier) \(target.label)")
+    }
+
+    /// Presses Menu, at most six times, until one of `identifiers` holds focus (the native
+    /// player may first hide its controls).
+    @MainActor
+    private func pressMenu(_ app: XCUIApplication, until identifiers: Set<String>) {
+        for _ in 0..<6 {
+            XCUIRemote.shared.press(.menu)
+            let deadline = Date().addingTimeInterval(3)
+            repeat {
+                let focused = focusedElement(app)
+                if focused.exists, identifiers.contains(focused.identifier) { return }
+                Thread.sleep(forTimeInterval: 0.25)
+            } while Date() < deadline
+        }
+        expectFocus(app, on: identifiers.first ?? "", "after Menu", timeout: 0.5)
+    }
+
+    @MainActor
+    private func expectFocus(_ app: XCUIApplication, on identifier: String, _ what: String, timeout: TimeInterval = 5) {
+        waitForFocus(app, what, timeout: timeout) { $0 == identifier }
+    }
+
+    @MainActor
+    private func expectFocus(_ app: XCUIApplication, notOn excluded: String, _ what: String, timeout: TimeInterval = 5)
+    {
+        waitForFocus(app, what, timeout: timeout) { $0 != excluded }
+    }
+
+    @MainActor
+    private func waitForFocus(_ app: XCUIApplication, _ what: String, timeout: TimeInterval, accepts: (String) -> Bool)
+    {
+        let deadline = Date().addingTimeInterval(timeout)
+        var seen = "nothing"
+        repeat {
+            let element = focusedElement(app)
+            if element.exists {
+                seen = "\(element.identifier)|\(element.label)"
+                if accepts(element.identifier) { return }
+            }
+            Thread.sleep(forTimeInterval: 0.25)
+        } while Date() < deadline
+        print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END")
+        XCTFail("Focus is wrong on \(what): \(seen) holds it")
+    }
+}
