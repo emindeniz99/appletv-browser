@@ -91,6 +91,12 @@ final class TabManager {
         } else {
             saveSession()
         }
+        // Tab History's snapshots of tabs that are gone (closed before a crash, a session not
+        // restored), once launch is over.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            guard let self else { return }
+            ProfileStorage.current.pageSnapshots.retain(tabs: Set(tabs.map(\.id)))
+        }
     }
 
     private func fallbackSession() -> SavedSession? {
@@ -199,6 +205,8 @@ final class TabManager {
         guard let index = tabs.firstIndex(where: { $0 === tab }) else { return }
         let wasSelected = tab.id == selectedID
         remember(tab)
+        // A reopened tab starts a new history, so its snapshots have nothing to show.
+        ProfileStorage.current.pageSnapshots.remove(tab: tab.id)
         tab.stop()
         tab.webView?.removeFromSuperview()
         tabs.remove(at: index)
@@ -219,6 +227,7 @@ final class TabManager {
     func closeAll() {
         tabs.reversed().forEach(remember)
         for tab in tabs {
+            ProfileStorage.current.pageSnapshots.remove(tab: tab.id)
             tab.stop()
             tab.webView?.removeFromSuperview()
         }
@@ -235,6 +244,8 @@ final class TabManager {
     func closeForProfileSwitch() {
         pendingSave?.cancel()
         for tab in tabs {
+            // Normal tabs come back with the profile, their snapshots with them; private ones end.
+            if tab.isPrivate { ProfileStorage.current.pageSnapshots.remove(tab: tab.id) }
             tab.stop()
             tab.webView?.removeFromSuperview()
         }
@@ -289,9 +300,11 @@ final class TabManager {
         recentlyClosed.removeAll()
     }
 
-    /// Clear History: the tabs' saved Back and Forward lists go too, from the store at once.
+    /// Clear History: the tabs' saved Back and Forward lists go too, from the store at once, and
+    /// every Tab History snapshot with them.
     func forgetTabHistory() {
         for tab in tabs { tab.forgetHistory() }
+        ProfileStorage.current.pageSnapshots.removeAll()
         saveSession()
     }
 

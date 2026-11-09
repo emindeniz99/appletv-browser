@@ -275,6 +275,10 @@ public struct ProfilePaths: Sendable, Equatable {
     public var cachesExtensions: String { cachesFolder + "/AddOns/Extensions" }
     public var cachesExtensionRuleLists: String { cachesFolder + "/ExtensionRuleLists" }
 
+    /// Tab History's page snapshots of normal tabs (`PageSnapshots`); private tabs keep theirs in
+    /// memory.
+    public var cachesTabSnapshots: String { cachesFolder + "/TabSnapshots" }
+
     /// The Keychain service of the cookie copy (`CookieVault`).
     public func cookieBackupService(bundleID: String) -> String { "\(bundleID).cookie-backup.\(id)" }
 

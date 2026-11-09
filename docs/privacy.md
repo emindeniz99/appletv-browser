@@ -349,7 +349,10 @@ Private tabs follow both choices and can change them for private tabs only
 
 Tab History's tree (`NavigationTree`) of a private tab lives in memory only:
 it is never written to the store or the log and goes with the tab
-([`storage.md`](storage.md#tab-history)).
+([`storage.md`](storage.md#tab-history)). So do its page snapshots
+(`PageSnapshots`): they stay in memory, never on disk, and go with the tab
+(`TabHistoryTests.testPrivateTabLeavesNoSnapshotOnDisk` checks the app's
+Caches in the simulator).
 
 Open one with Private Tab in the menu or on the start page, or New Private
 Tab in the tab overview. A link a private tab opens in a new tab stays

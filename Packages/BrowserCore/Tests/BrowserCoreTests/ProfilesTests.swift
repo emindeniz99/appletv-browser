@@ -125,6 +125,7 @@ import Testing
             for path in [
                 paths.cachesStoreFile, paths.cachesSiteData, paths.cachesNetworkCache, paths.cachesCacheStorage,
                 paths.cachesUserscripts, paths.cachesExtensions, paths.cachesExtensionRuleLists,
+                paths.cachesTabSnapshots,
             ] {
                 #expect(path.hasPrefix("Profiles/\(id)/"), "\(path) is under the profile's one folder")
             }

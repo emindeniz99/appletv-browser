@@ -159,6 +159,18 @@ Presses to reach a page on another branch, in the Branches tree (from
 (Left, Left, Up, Up), B three (Left, Left, Up), C eight Downs in Recent or
 three letters typed ("red").
 
+**Chosen (owner, 2026-11-09) and built:** B, the tree map, with C's
+type-to-search and B's detail panel; Back and Forward follow the tree, as
+git's `HEAD~1` does; a snapshot per page, kept on disk for normal tabs and
+in memory for private ones; Play/Pause opens the page in a new tab and
+switches to it. What was built and how it behaves:
+[`engine.md`'s Tab History](../engine.md#tab-history). The answers to the
+open questions below: 1, B plus C's search; 2, yes, Back goes to the tree
+parent ([Back and Forward follow the tree](../engine.md#back-and-forward-follow-the-tree));
+3, snapshots, best effort; 4 and 5, not built (A was not chosen); 6, a new
+tab, switched to; 7, open (the phone lists the map's pages as its screen
+list today).
+
 ### Recommendation
 
 A, with two parts of the others: C's type-to-filter (letters or dictation

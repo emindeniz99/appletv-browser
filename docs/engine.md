@@ -582,8 +582,9 @@ them from any button.
 
 Owner's request, 2026-11-08: going A → B, Back to A, then C loses B from
 WebKit's back and forward list; the tab should keep it. Each tab now keeps
-its history as a tree (`NavigationTree` in BrowserCore, tested), and WebKit
-stays the authority for Back and Forward:
+its history as a tree (`NavigationTree` in BrowserCore, tested). The tree
+follows WebKit's list, and Back and Forward follow the tree (owner,
+2026-11-09; [Back and Forward follow the tree](#back-and-forward-follow-the-tree)):
 
 - On every change of the page, its title or Back and Forward, the tab
   reads WebKit's list (`backForwardList`, `backList`, `forwardList`, an
@@ -597,18 +598,97 @@ stays the authority for Back and Forward:
 - Each node keeps its address, title, when it was first opened and the
   last ten times it was opened again (Back, Forward, a choice in Tab
   History).
-- Tab History (LIBRARY, or Select held on the menu's Back or Forward, or
-  `BrowserAction.tabHistory` for the phone's held Back later) lists the
-  pages Back and Forward reach, oldest first, the current one marked, then
-  each branch under "Opened from …", indented by depth, each row with its
-  time: "14:32" today, "Yesterday 21:05", the weekday this week, else the
-  date. Choosing a page on WebKit's list goes there with
-  `goToBackForwardListItem:`, as Back and Forward would; choosing one on a
-  branch loads its address, and the entry that comes in is that node again,
-  with a revisit, not a copy under the current page.
+- Tab History opens from LIBRARY, from Select held on the menu's Back or
+  Forward, and from the phone's held Back (`BrowserAction.tabHistory`). It
+  is a tree map, direction B of the 2026-11-08 mockup with C's search
+  (owner, 2026-11-09; [`design/README.md`](design/README.md#tab-history-on-the-tv-2026-11-08)),
+  laid out by `TabHistoryMap` in BrowserCore (tested):
+  - WebKit's list is the main line (lane 0), solid up to the current page
+    and dotted after it. Every other page sits on a branch line: a branch
+    starts at a child the earlier lines left out and follows, page by page,
+    the child visited most recently. A branch starts one column after the
+    page it forked from, on the nearest lane above that fork that is free
+    over its columns. A dashed mark and a label ("Today", "Yesterday", the
+    weekday, the date) show where the main line's pages change day.
+  - A straight run of five or more plain pages (not a line's first or last
+    page, not the current page, not a fork) folds into a pill ("··· 5");
+    Select unfolds it in place, with focus on its last page.
+  - Focus starts on the current page. Left and Right follow a line: Left
+    from a branch's first page goes to its fork, Right from a line's last
+    page onto a branch that forks there. Up and Down go to the line above
+    or below: to what is straight above or below if anything is, else to
+    the nearest column. So every item of a column is one press from the
+    next, and every page can be reached (a test walks a jumbled 120-step
+    tree from the current page and reaches every item). Where nothing is
+    in that direction the focused page gives a small bump.
+  - The panel under the map shows the focused page: its snapshot (below),
+    else the site's colour and letter; its title and address; where it is
+    for Back and Forward ("Now", "‹ 2", "1 ›", or a branch chip); when it
+    was first opened; and how many visits, with the last. The hint bar
+    says what Select does ("Go back 2 pages", "Open this page — Back then
+    goes to …", "Show these 5 pages").
+  - Select goes to the page (`NavigationTree.choose`): along WebKit's list
+    with `goToBackForwardListItem:` when the list holds it, else by loading
+    its address, and the entry that comes in is that node again, with a
+    revisit, not a copy under the current page. Play/Pause opens the page
+    in a new tab after this one and switches to it; from a private tab the
+    new tab is private.
+  - Up from the top line reaches the search field (it takes focus from
+    nowhere else, so Up on the map stays on the map). Typing or Siri
+    dictation filters the pages by title and site, ignoring case, accents
+    and Turkish's dotless ı (`NavigationTree.matches`): the rest dim, runs
+    holding a match unfold, and Down (or Done) returns to the map on the
+    match visited most recently. While a search is on, every arrow goes to
+    the nearest match in that direction. Menu clears the search first, then
+    closes Tab History.
+  - The map is one focusable button that takes the move commands
+    (`onMoveCommand`), so focus moves as `TabHistoryMap` says rather than
+    as the focus engine guesses; its accessibility label and value name the
+    focused page. Every page is also an accessibility element that can be
+    activated, so the phone's screen list can open any of them.
 - At most 200 nodes per tab and 64 KB stored: past either, the leaves off
   WebKit's list visited longest ago go. Storage and private tabs:
   [`storage.md`](storage.md#tab-history).
+- Each page gets a snapshot, best effort (`PageSnapshots` in BrowserCore,
+  tested): the tab's picture made 320 × 180, JPEG at quality 0.6 (some
+  15 KB), taken 0.4 s after a load finishes, when the menu or Tab History
+  opens, when the tab is left for another, and before Back, Forward or a
+  choice in Tab History leave the page. One that WebKit finishes after the
+  page changed is dropped. Where they are kept:
+  [`storage.md`](storage.md#tab-history).
+
+#### Back and Forward follow the tree
+
+Owner's decision, 2026-11-09: Back and Forward work like git's `HEAD~1`.
+Back goes to the current page's parent in the tree (the page it was first
+opened from, `NavigationTree.backTarget`); Forward goes to the current
+page's child visited most recently (`forwardTarget`). The remote's Back on
+a page, the menu's Back and Forward, and the phone's Back (the phone has
+no Forward) all call `BrowserTab.goBack` and `goForward`, so they follow
+the same rule.
+
+How the tab gets there (`NavigationTree.route`):
+
+- When WebKit's list holds the target, the tab steps there on the list:
+  `goBack`/`goForward` for one step, `goToBackForwardListItem:` for more.
+  The page comes from WebKit's cache, scroll position and form state
+  included. The step counts WebKit's own entries, the ones that are not web
+  pages too, and the tab checks the entry there is the target's address
+  before it steps; when it is not, it loads the address instead.
+- Otherwise the tab loads the target's address, and the entry that comes in
+  is that node again (a revisit), so the tree keeps its shape.
+- A page with no parent in the tree (the first page the tab knows) uses
+  WebKit's own Back; one with no child, WebKit's own Forward. The menu's
+  Back and Forward are lit when either the tree or WebKit has a target.
+
+Browsing in a line keeps the two the same: a new page's parent is the entry
+before it on WebKit's list, so Back is WebKit's Back, from its cache. They
+differ only after a page was chosen on another branch. Going A → B, Back,
+C, then choosing B in Tab History puts B after C on WebKit's list; WebKit's
+own Back would return to C, the tree's Back goes to A (B's parent), two
+steps back on the list. Forward from A then goes to B, the child visited
+last, not to C. Tested in BrowserCore (`NavigationTreeTests`) and in the
+simulator (`TabHistoryTests.testBackAfterBranchGoesToTreeParent`).
 
 ### Settings
 
