@@ -128,6 +128,18 @@ Record the tvOS build (Settings > General > About) with every result.
 21. **Send Enter.** Page 10: A and C submit, B, D and E do not.
 22. **Settings lists.** Every Settings choice row pushes its list (the
     accent colours with their dots), and picking one comes back.
+22a. **Hover.** Test page 18h (`/hover`) with Settings > Siri Remote >
+    Hover on (the default): swipe the pointer over the CSS menu, the
+    script menu, the tooltip, the navigation link, the player and both
+    menus in the frame. Each opens while the pointer is on it and closes
+    when it leaves; the player's controls hide 2 s after the pointer stops
+    on it. `curl …/hover/state` shows `T` (trusted) for the events. Then
+    switch to Scroll mode over an open menu: it closes. Note any stutter
+    in the pointer while swiping fast, any crash
+    (`scripts/device/crashes.sh`) and any `Hover failed` line in the
+    diagnostics log. Turn Hover off: nothing opens. Put the setting back.
+    In link mode (Touch Surface > Links), the ring on the navigation link
+    opens its menu and Down moves into it.
 
 ## Look and language
 

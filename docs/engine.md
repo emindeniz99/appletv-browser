@@ -269,7 +269,8 @@ remote input against every screen, with the free slots.
   one. It stays put when it is already on one, never pulls toward an element
   behind its last move (a row of arrow taps was pulled back after every tap
   on the TV), and drops an answer that comes back after the pointer moved.
-- **Hover refresh.** Besides after each move, the hover state is checked
+- **Hover refresh.** Besides after each move, the hover test (the
+  pointer's tint over something clickable) is checked
   again after a navigation, a tab switch, the end of an animated scroll, and
   when the page reports a change: the bootstrap watches DOM mutations and
   scrolls anywhere in the page and sends one `changed` message per burst,
@@ -343,7 +344,8 @@ a frame's box was 1864 wide for an `innerWidth` of 900 plus 32 of border and
 padding. Under reflow zoom both are CSS pixels and the scale is 1.
 A frame from another origin stops the walk at the frame. After Nebula's
 `resolvedElementScriptForPoint`. A click goes on into a frame from another
-origin (next section); hover, Snap to Links and drag still stop at it.
+origin (next section); the hover test, Snap to Links and drag still stop
+at it. [Hover](#hover) itself is WebKit's and reaches into such frames.
 
 Closed shadow roots: on tvOS 27 the pointer scripts (the hover test, Snap
 to Links, the click and the fill, select and Send Enter scripts that act on
@@ -483,10 +485,14 @@ runs, the page is in link mode whatever the setting says.
   fifth of the surface) is one move (`LinkSwipe`).
 
 Arrow Buttons does not apply in link mode, and Snap to Links and the hover
-test are off. Not covered: the phone's touchpad still moves the hidden
-pointer (its click then clicks the ring's element), hover-only menus (the
-ring sends no mouse moves), and the per-site choice of link mode that C1
-suggests.
+test are off. With [Hover](#hover) on, the ring hovers its element: the
+hidden pointer sits in its middle and WebKit's mouse goes there, so a
+navigation link whose menu opens on `:hover` opens it, and the next arrow
+can move the ring into the menu (the simulator, `/hover`). A menu whose
+trigger is no link, button or field is not reachable this way. Not
+covered: the phone's touchpad still moves the hidden pointer (its click
+then clicks the ring's element), and the per-site choice of link mode that
+C1 suggests.
 
 ### Drag mode
 
@@ -520,7 +526,8 @@ is true, WebKit's own `window.open` goes through and `requestFullscreen`
 resolves, in the page and in frames from another origin (measured in the
 tvOS 27.2 simulator,
 [research](research/2026-11-09-trusted-click.md)). Trusted Clicks, below,
-makes the click itself trusted; drags stay synthetic.
+makes the click itself trusted; drags stay synthetic. Hover, below, is
+WebKit's own mouse move, so its events are trusted.
 
 ### Trusted clicks
 
@@ -547,6 +554,58 @@ enters frames from other origins itself and sends `pointerdown`,
   page zoom too. The touch routes other browsers tried crash the app on
   tvOS 27.2 ([research](research/2026-11-09-trusted-click.md)). Not yet
   tried on an Apple TV.
+
+### Hover
+
+Settings > Siri Remote > Hover (per profile, on by default; shown only on a
+WebKit that has it). The pointer is a picture the browser draws, so before
+this the page never learned where it was: CSS `:hover` menus, `mouseenter`
+menus, tooltips and players that show their controls on `mousemove` stayed
+shut. Now WebKit moves its own mouse to the pointer:
+`BrowserWebView.hoverAsUser(_:)` hands
+`-[WKWebView _performInteraction:completionHandler:]` (private API, the
+route Trusted Clicks use) a `_WKTextExtractionInteraction` whose action is
+hover (7, `PointerHover` in BrowserCore) and whose location is the pointer
+in the web view's coordinates. WebKit runs `EventHandler::handleMouseMoveEvent`
+there with no button down, as for a real mouse.
+
+- The page gets `pointerover`, `pointerenter`, `mouseover`, `mouseenter`,
+  `pointermove`, `mousemove` and the matching out and leave events, all with
+  `isTrusted` true, and `:hover` follows, in frames from another origin too.
+  After a scroll under a resting pointer WebKit sends its own move, as on a
+  desktop.
+- **Pacing** (`HoverPacer`): one call at a time, at most 20 a second, of the
+  newest position, from the display-link tick; none while the pointer rests,
+  so a player's controls hide when it stops on them. Never one per touch and
+  never synchronous: another tvOS browser that checked hover synchronously on
+  every touch crashed on tvOS 27. A call took 17 ms (median; 22 ms at the
+  95th percentile) in the simulator.
+- **Leaving.** When the pointer goes (Scroll mode, the start page, the
+  setting turned off, the ring hidden in link mode) the mouse moves to a
+  point outside the web view (`PointerHover.outside`), where nothing is hit:
+  everything loses `:hover` and gets its out and leave events. A new page or
+  another tab under a resting pointer is told where it is. Drag mode sends
+  nothing: the drag's own moves carry the button, and a leave would tell the
+  grabbed element the mouse went away.
+- **Clicks.** Before a click the mouse moves to the click point if the last
+  report was elsewhere (`hoverBeforeClick`), as a real mouse has moved before
+  it presses. The click script's own over and move events still follow
+  (untrusted); Trusted Clicks' WebKit click moves the mouse itself.
+- **Link mode**: the ring hovers its element ([Link mode](#link-mode)).
+- tvOS 26 has no hover action (WebKit's header says 27.0), so
+  `WebKitRuntime.hoverInteraction` is nil there, the setting is hidden and
+  pages get no hover, as before. A failing call is logged once per launch
+  (`Hover failed`).
+- WebKit writes a `TextExtraction` line to the system log for each
+  interaction, so up to 20 a second while the pointer moves.
+
+Why on by default, with a switch: it is what a mouse does, and in the
+simulator 358 of 358 moves in a stress run completed with no error or crash.
+The switch is there because the route is private and new in tvOS 27, and has
+not been tried on an Apple TV; and because a page that opens a large menu
+under a resting pointer now does so, as it would for a mouse. Measured in the
+tvOS 27.2 simulator ([research](research/2026-11-09-pointer-hover.md));
+`/hover` on the test server and `mise run wb -- hover-check` check it.
 
 ### Focus
 
@@ -3264,6 +3323,8 @@ with the test page and the expected result for each.
   was driven with arrow presses), subtitles at TV distance, and whether
   Picture in Picture starts.
 - Memory with four live web views, and web content process crashes.
+- Hover on the device: the WebKit move per pointer report, and that menus
+  open and close under real touches ([Hover](#hover)).
 - Remote input timing: hover and click latency with real touches, and the
   Select freeze with a real thumb (pyatv cannot slide while it presses).
 - The tvOS 26 floor: no tvOS 26 device or simulator exists here.
