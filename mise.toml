@@ -40,8 +40,8 @@ description = "The milestone check: lint, every package test, the UI test classe
 run = "scripts/full-check.sh"
 
 [tasks.lint]
-description = "Every check that needs no build: swift-format, the concurrency lint, the glass focus lint, the scripts' types, the built loader and the docs lint"
-depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:ts", "lint:loader", "lint:docs"]
+description = "Every check that needs no build: swift-format, the concurrency lint, the glass focus lint, the project file order, the scripts' types, the built loader and the docs lint"
+depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:pbxproj", "lint:ts", "lint:loader", "lint:docs"]
 
 [tasks."lint:swift"]
 description = "swift-format, failing on any finding"
@@ -54,6 +54,10 @@ run = "python -I scripts/lint/concurrency-callbacks.py"
 [tasks."lint:glass"]
 description = "Glass patterns that flash focusable buttons white (scripts/lint/glass-focus.py, docs/bugs/2026-11-08-menu-flash.md)"
 run = "python -I scripts/lint/glass-focus.py"
+
+[tasks."lint:pbxproj"]
+description = "The project file is in the order Xcode writes it, so opening Xcode changes nothing (scripts/lint/pbxproj-order.py; -- --fix rewrites it)"
+run = "python -I scripts/lint/pbxproj-order.py"
 
 [tasks."lint:docs"]
 description = "Bugs and roadmap items as one file each: names, status lines, fix commits, and every path to them (scripts/docs/entries.py)"
@@ -156,10 +160,11 @@ description = "The owner's hold on the Apple TV: start, stop, or claim it when t
 run = "uv run --locked --script scripts/device/owner-hold.py"
 
 [tasks."test:scripts"]
-description = "The scripts' own tests: the reference rule reader behind rule-compare and the simulator pool (bun test), the owner-hold rule, the String Catalog merge driver and the docs lint (unittest)"
+description = "The scripts' own tests: the reference rule reader behind rule-compare and the simulator pool (bun test), the owner-hold rule, the String Catalog merge driver, the docs lint and the project file order (unittest)"
 run = [
   "bun test scripts/blocklists scripts/sim",
   "python -I -m unittest discover -s scripts/device",
   "python -I -m unittest discover -s scripts/git",
   "python -I -m unittest discover -s scripts/docs",
+  "python -I -m unittest discover -s scripts/lint",
 ]

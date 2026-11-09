@@ -708,13 +708,13 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = BrowserRemote;
 		};
-		9D4A2E63F5C07B8A3E2D6C52 /* BrowserRemote */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = BrowserRemote;
-		};
 		9A30EC32F7417A40732A2C36 /* BrowserCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = BrowserCore;
+		};
+		9D4A2E63F5C07B8A3E2D6C52 /* BrowserRemote */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = BrowserRemote;
 		};
 		A2839A20BF1470D74B89976E /* BrowserCore */ = {
 			isa = XCSwiftPackageProductDependency;

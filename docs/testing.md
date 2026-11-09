@@ -335,6 +335,22 @@ the driver's tests: real git merges in a scratch repository on top of the
 app's own catalog, where two neighbouring new strings conflict without the
 driver and merge with it.
 
+### Project file order
+
+Xcode rewrites `Browser.xcodeproj/project.pbxproj` whenever it opens the
+project. It sorts the objects in each `/* Begin … section */` by ID and
+sorts a `membershipExceptions` list case-insensitively. An entry added in
+any other order comes back as a change nobody made. That change marks the
+build stamp `-dirty` and blocks fast-forwards. It happened with the
+exception list (8de3fb3) and with a package product dependency on
+2026-11-09.
+
+`lint:pbxproj` (`scripts/lint/pbxproj-order.py`, part of `mise run lint`)
+fails on either kind of misordering. `mise run lint:pbxproj -- --fix` writes
+Xcode's order: applied to the misordered file, the result matched Xcode's
+own rewrite byte for byte. So after editing the project file by hand, run
+the fix rather than opening Xcode to tidy it.
+
 ## Block lists
 
 The app bundles its ad and tracker block lists, built from their sources
