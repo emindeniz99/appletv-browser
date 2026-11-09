@@ -13,8 +13,9 @@
 //   enrols with the code's secret (protocol v2) and keeps the phone's own credential, and runs the
 //   panel the TV sends; a press in the panel opens the TV's menu; the profile picture in the panel
 //   opens Profiles, whose Guest switches the TV and back; the PIN sheet opens from a `pin` in the
-//   state and sends one digit per key; after a reload it connects with that credential and does
-//   not pair again;
+//   state and sends one digit per key; Tabs > Favorites adds the TV's page, imports a bookmark
+//   file and edits, exports and deletes favourites (checkBookmarks); after a reload it connects
+//   with that credential and does not pair again;
 // - the code is one-time: a second page with the same code is told it was already used;
 // - a wrong hash, a copy on another origin, and a wrong secret get no session (the last one also
 //   makes the loader forget the pairing);
@@ -443,6 +444,9 @@ async function checkProfiles(page: Page) {
   const followed = await page.until(`${closed('profilesSheet')} && ${chipNames(guestName)}`, 8000);
   check('Profiles lists Guest, and a tap on it switches the TV, with the panel still connected',
     listedGuest && !!guest && followed !== null, JSON.stringify(watcher.state?.profile));
+  const guestRefusal = watcher.next((m) => m.t === 'notice' && m.code === 'guest-bookmarks', 4000);
+  watcher.send({ t: 'export' });
+  check('Guest keeps no bookmarks: an export from the phone is refused', !!(await guestRefusal));
   await choose('default');
   const back = await watcher.until((s) => s.profile?.id === 'default', 15000);
   check('the default profile comes back from the panel the same way', !!back && (await page.until(isOpen, 5000)) !== null);
@@ -464,6 +468,113 @@ async function checkProfiles(page: Page) {
     `${filled} filled, sent ${JSON.stringify(sent)}`);
   await page.run("tvRemote.onmessage({ t: 'state', tabs: [], favorites: [], profiles: [] }); return true;");
   check('a state without pin closes the PIN sheet', (await page.until(closed('pinSheet'), 5000)) !== null);
+}
+
+/** Favorites and bookmark files in the panel (docs/remote.md, Bookmarks on the phone), from Tabs >
+ *  Favorites: Add the Page on the TV; a bookmark file in three parts (a comment pads it past one
+ *  message, and a 40 KB icon the phone must strip) whose preview counts two new favourites, one
+ *  already there and one bookmarklet, and only Add changes the TV; rename, move up, export (the
+ *  saved file holds the new title, the new order and the bar folder) and delete after the question.
+ *  Everything it adds it deletes again. Texts are read by id and data attributes, never by their
+ *  words: the panel follows the Mac's language. */
+async function checkBookmarks(page: Page) {
+  watcher.close();
+  watcher.state = null;
+  await watcher.open();
+  await watcher.until(() => true);
+  const seen = (): State | null => watcher.state;
+  const favorites = () => seen()?.favorites ?? [];
+  const stamp = Date.now();
+  const onTV = `${loaderOrigin}/?favorite-${stamp}`;
+  const a = `http://a.example/?e2e-${stamp}`;
+  const b = `http://b.example/?e2e-${stamp}`;
+  watcher.send({ t: 'open', text: onTV, newTab: true });
+  await watcher.until((s) => s.page?.url === onTV);
+  const tvTab = seen()?.tabs?.find((tab) => tab.active)?.id;
+
+  await page.run("[...document.querySelectorAll('[role=tab]')].find((tab) => tab.querySelector('.lucide-layers')).click(); return true;");
+  await page.until("document.getElementById('favoritesButton')", 5000);
+  await page.run("document.getElementById('favoritesButton').click(); return true;");
+  const sheet = await page.until("document.getElementById('favAddPage') && !document.getElementById('favAddPage').disabled", 5000);
+  await page.run("document.getElementById('favAddPage').click(); return true;");
+  const added = await watcher.until((s) => s.favorites.some((f) => f.url === onTV), 8000);
+  check('Tabs > Favorites adds the page on the TV as a favourite', sheet !== null && !!added,
+    `${favorites().length} favorites`);
+
+  const before = favorites().map((f) => f.url);
+  const file = ['<!DOCTYPE NETSCAPE-Bookmark-file-1>', `<!-- ${'x'.repeat(25000)} -->`, '<DL><p>',
+    '<DT><H3 PERSONAL_TOOLBAR_FOLDER="true">Bookmarks bar</H3>', '<DL><p>',
+    `<DT><A HREF="${a}" ICON="data:image/png;base64,${'A'.repeat(40000)}">Imported A</A>`,
+    `<DT><A HREF="${b}">Imported B</A>`, `<DT><A HREF="${onTV}">Already there</A>`,
+    '<DT><A HREF="javascript:void(0)">A bookmarklet</A>', '</DL><p>', '</DL><p>'].join('\n');
+  const parts: unknown[] = await page.run(`
+    const sent = []; const original = tvRemote.send; tvRemote.send = (m) => { if (m.t === 'import') sent.push(m.seq); return original.call(tvRemote, m); };
+    const input = document.querySelector('#favoritesSheet input[type=file]');
+    const files = new DataTransfer(); files.items.add(new File([${JSON.stringify(file)}], 'e2e-bookmarks.html', { type: 'text/html' }));
+    input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true }));
+    for (let i = 0; i < 50 && !document.querySelector('#importStatus[data-phase=preview], #importStatus[data-phase=failed]'); i++) {
+      await new Promise((done) => setTimeout(done, 100));
+    }
+    tvRemote.send = original;
+    return sent;`);
+  const counts = await page.run(`return Object.fromEntries([...document.querySelectorAll('#importStatus [data-count]')]
+    .map((row) => [row.dataset.count, Number(row.querySelector('dd').textContent)]));`);
+  check('a bookmark file goes in parts, icons left out, and the TV previews it: 2 new, 1 already there, 1 skipped',
+    JSON.stringify(parts) === "[0,1,2]" && counts.favorites === 2 && counts.duplicates === 1 && counts.skipped === 1
+      && Object.keys(counts).length === 3
+      && JSON.stringify(favorites().map((f) => f.url)) === JSON.stringify(before),
+    `parts ${JSON.stringify(parts)}, preview ${JSON.stringify(counts)}`);
+  await page.run("document.getElementById('importAdd')?.click(); return true;");
+  const merged = await watcher.until((s) => s.favorites.some((f) => f.url === a) && s.favorites.some((f) => f.url === b), 8000);
+  const done = await page.until("document.querySelector('#importStatus[data-phase=done]')", 5000);
+  check('Add merges it into the profile: the new favourites after the others, in the file\'s order',
+    !!merged && done !== null && JSON.stringify(favorites().map((f) => f.url)) === JSON.stringify([...before, a, b]),
+    JSON.stringify(favorites().map((f) => f.url).slice(-3)));
+  await page.run("document.getElementById('importClose')?.click(); return true;");
+
+  const id = (url: string) => favorites().find((f) => f.url === url)?.id ?? '';
+  const press = (url: string, action: string) =>
+    page.run(`document.querySelector('[data-fav="${id(url)}"] [data-action=${action}]').click(); return true;`);
+  await press(a, 'rename');
+  await page.until("document.getElementById('favRenameText')", 5000);
+  await page.run(`const input = document.getElementById('favRenameText');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '  Renamed A ');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise((done) => setTimeout(done, 100));
+    document.getElementById('favRenameSave').click(); return true;`);
+  const renamed = await watcher.until((s) => s.favorites.find((f) => f.url === a)?.title === 'Renamed A', 8000);
+  check('a rename from the phone reaches the TV, trimmed', !!renamed, favorites().find((f) => f.url === a)?.title);
+  await page.until(`document.querySelector('[data-fav="${id(b)}"] [data-action=up]')`, 5000);
+  await press(b, 'up');
+  const moved = await watcher.until((s) => s.favorites.findIndex((f) => f.url === b) < s.favorites.findIndex((f) => f.url === a), 8000);
+  check('Move Up puts the favourite one place earlier on the TV', !!moved);
+
+  // The loader's CSP allows no fetch of a blob: address, so the file is read from the Blob the
+  // panel hands to URL.createObjectURL for its Save link.
+  await page.run(`const original = URL.createObjectURL; window.__exported = null;
+    URL.createObjectURL = (blob) => { window.__exported = blob; return original.call(URL, blob); };
+    document.getElementById('exportButton').click(); return true;`);
+  await page.until("document.getElementById('exportSave') && window.__exported", 8000);
+  const exported = String(await page.run(`const link = document.getElementById('exportSave');
+    return link.download + '\\n' + await window.__exported.text();`));
+  const bar = exported.slice(exported.indexOf('PERSONAL_TOOLBAR_FOLDER="true"'));
+  check('Export gives a Netscape bookmark file with the favourites in the bar folder, as the TV has them now',
+    /^bookmarks-\d{4}-\d{2}-\d{2}\.html\n<!DOCTYPE NETSCAPE-Bookmark-file-1>/.test(exported) && bar.includes('>Renamed A</A>')
+      && bar.indexOf(b.replace(/&/g, '&amp;')) < bar.indexOf(a.replace(/&/g, '&amp;')) && bar.indexOf(b) > 0,
+    exported.slice(0, 60).replace(/\n/g, ' '));
+
+  for (const url of [a, b, onTV]) {
+    await press(url, 'delete');
+    await page.until("document.querySelector('[role=alertdialog] .btn.danger')", 5000);
+    await page.run("document.querySelector('[role=alertdialog] .btn.danger').click(); return true;");
+    await watcher.until((s) => !s.favorites.some((f) => f.url === url), 8000);
+    await page.until("!document.querySelector('[role=alertdialog]') || !!document.querySelector('[role=alertdialog]').closest('[data-exiting]')", 3000);
+  }
+  check('Delete, after its question, removes each favourite from the TV: nothing this check added is left',
+    JSON.stringify(favorites().map((f) => f.url)) === JSON.stringify(before.filter((url) => url !== onTV)),
+    `${favorites().length} favorites`);
+  await page.run("document.querySelector('#favoritesSheet').closest('[role=dialog]')?.querySelector('.sheet-head button')?.click(); return true;");
+  if (tvTab) watcher.send({ t: 'tab', op: 'close', id: tvTab });
 }
 
 // 1. The public copy, over WebTransport.
@@ -492,6 +603,7 @@ timing.section('secure transport');
       (await page.until("document.getElementById('name')", 3000)) !== null);
     await pressMenu(page, 'secure transport');
     await checkProfiles(page);
+    await checkBookmarks(page);
     await checkOpenOnTV(page);
     // Opened again: the credential connects, and the TV does not pair the phone a second time.
     const again = tvLog().length;
@@ -745,6 +857,10 @@ timing.section('PIN lock');
   const refusal = phone.next((m) => m.t === 'notice' && m.code === 'locked', 4000);
   phone.send({ t: 'tab', op: 'new' });
   check('anything but a PIN key from a locked session answers locked', !!(await refusal));
+  const exportRefused = phone.next((m) => m.t === 'notice' && m.code === 'locked', 4000);
+  phone.send({ t: 'export' });
+  const exportAnswer = phone.next((m) => m.t === 'export', 2000);
+  check('a locked session gets no bookmarks: export answers locked, and no file', !!(await exportRefused) && !(await exportAnswer));
 
   const hello = phone.hello?.secure as { port: number; certs: string[] } | undefined;
   const page = new Page(`${loaderOrigin}/#${fragment({ ...pairing, w: port ?? webPort, p: hello?.port ?? secure.port,

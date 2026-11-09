@@ -1,0 +1,7 @@
+# Favourites exported as one "URL name" per line
+https://www.youtube.com/ YouTube
+https://www.bbc.com/iplayer	BBC iPlayer
+
+http://radio.example/live    Radio   live
+not-an-address Nothing here
+https://plain.example/

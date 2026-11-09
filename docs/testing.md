@@ -1732,7 +1732,14 @@ status pill opens Profiles, whose Guest switches the TV (the watcher sees
 it) and the default profile back, and a `pin` handed to the page opens
 the PIN sheet with four dots and sends one digit per key (a closing
 sheet counts as closed: its exit animation may never run in a window
-nobody sees); opened again, it connects with its
+nobody sees), and on Guest an export is refused (`guest-bookmarks`);
+Tabs > Favorites adds the page on the TV as a favourite, a bookmark file
+handed to the sheet's file input goes in three parts without its 40 KB
+icon, the TV's preview counts two new, one already there and one
+bookmarklet without changing anything, and Add merges it after the other
+favourites; Rename, Move Up, Export (the saved file has the new title, the
+new order and the bar folder) and Delete after its question each reach
+the TV, and nothing the check added is left; opened again, it connects with its
 credential and is not paired twice; a wrong hash gets no session and the
 TV sees no request; a copy on another origin and a wrong secret are
 refused, which the app's diagnostics log must say (the loader forgets a
@@ -1745,7 +1752,8 @@ gone, and, in the full tier, a link without the key, with another key,
 with an old time or not an address sends nothing, The Tab on Screen loads
 it in the tab on screen, Forget Shortcut Keys refuses the old key, and a
 link shared while the phone is locked to a profile's PIN waits on the
-lock screen and opens once after the PIN is typed;
+lock screen and opens once after the PIN is typed, and the locked
+session's export answers `locked` with no file;
 the Phone Remote screen shows a new code, which the
 script reads off a simulator screenshot (agent access opens the screen,
 `scripts/remote/qr-read.swift` decodes the QR code); the TV's own copy

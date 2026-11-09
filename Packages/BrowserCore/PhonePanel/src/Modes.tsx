@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Button, Form, Input, Label, TextField } from 'react-aria-components';
-import { ArrowDown, ArrowUp, ChevronsUpDown, History, Lock, Minus, Pause, Play, Plus, RotateCcw, RotateCw, Scan, Tv, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronsUpDown, History, Lock, Minus, Pause, Play, Plus, RotateCcw, RotateCw, Scan, Star, Tv, X } from 'lucide-react';
 import { queue } from './motion';
 import { send, toast, useStore } from './store';
 import { t } from './strings';
@@ -216,7 +216,7 @@ export function TypeMode() {
 
 // ---- Tabs -----------------------------------------------------------------------------------
 
-export function TabsMode({ onHistory }: { onHistory: () => void }) {
+export function TabsMode({ onHistory, onFavorites }: { onHistory: () => void; onFavorites: () => void }) {
   const { state } = useStore();
   const tabs = state?.tabs ?? [];
   const privateOnTV = !state?.page && !!state?.site?.isPrivate;
@@ -244,6 +244,7 @@ export function TabsMode({ onHistory }: { onHistory: () => void }) {
       <div className="btns">
         <Button className="btn" id="newTab" onPress={() => send({ t: 'tab', op: 'new' })}><Plus aria-hidden />{t('newTab')}</Button>
         <Button className="btn" isDisabled={!state?.site} onPress={onHistory}><History aria-hidden />{t('tabHistory')}</Button>
+        <Button className="btn" id="favoritesButton" onPress={onFavorites}><Star aria-hidden />{t('favorites')}</Button>
       </div>
       <p className="tiny muted">{t('tabHistoryHint')}</p>
     </div>

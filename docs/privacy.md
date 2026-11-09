@@ -497,6 +497,10 @@ What a paired phone is told:
 - the normal tabs (title and address); private tabs are left out
   entirely, not just their pages;
 - the favorites;
+- when that phone asks for an export, every bookmark of the active
+  profile, as a file sent to it alone; never in Guest, which keeps none,
+  and never to a session locked to a profile's PIN
+  ([`remote.md`](remote.md#bookmarks-on-the-phone));
 - that the TV is asking for text, with the field's label (no label in a
   private tab), and whether it hides what is typed. Never what a field
   holds;
@@ -520,7 +524,10 @@ What a paired phone is told:
 
 What it can do: move the pointer, click, scroll, type into the TV's open
 prompt, open an address or search, switch, open and close normal tabs,
-open favorites, play, pause, skip and seek, press Back, Menu, Home and
+open favorites, add the page on screen as a favorite, rename, move and
+delete favorites, import a bookmark file into the active profile (it
+sees a preview of the counts first, and nothing changes until it says
+Add), play, pause, skip and seek, press Back, Menu, Home and
 Select, change the page's zoom and This Site's choices, and press any
 control on a screen without the pointer, Settings' included, as the Siri
 Remote can. It drives whichever profile is active and can switch
@@ -548,7 +555,9 @@ there disconnects only that phone; Forget All Phones disconnects every
 phone and replaces the code. The diagnostics log records the server
 starting and stopping, a phone paired (with the transport) or removed,
 with the number paired, and refused requests (the reason only, no name, address or
-secret). On the phone, the loader keeps its credential in the
+secret), and for a bookmark file only counts (links read, added, already
+there, without room), never an address or title from it. The file itself
+stays in memory until it is added or dropped. On the phone, the loader keeps its credential in the
 `localStorage` of the page's origin, never in the page's address: for Add
 to Home Screen the address holds only a one-time transfer secret for ten
 minutes at most ([`remote.md`](remote.md#add-to-home-screen)). A phone

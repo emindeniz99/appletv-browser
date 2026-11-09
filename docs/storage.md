@@ -286,7 +286,12 @@ far below the 512 KB warning, measured as the app encodes them:
 A typical bookmark (a 35-character title, an 80-character URL) takes about
 225 bytes, so 1,500 fit. Past the share a new favourite is refused with a
 toast, and nothing the user saved is dropped, not even from a list an older
-build let grow past it. Per-site zoom is kept most recently set first, so a
+build let grow past it. A bookmark file imported from the phone adds its
+new bookmarks after the others while they fit, by the same rule
+(`BookmarkImport`, counted once and checked against `DefaultsBudget.fits`
+in a test); the phone hears how many were left out for lack of room
+([`remote.md`](remote.md#bookmarks-on-the-phone)). A rename from the phone
+that makes a title longer is refused the same way. Per-site zoom is kept most recently set first, so a
 new site pushes out the one zoomed longest ago. The settings themselves take
 about 1 KB. A test checks that the shares and the settings' room add up to
 400 KB at most.

@@ -323,7 +323,8 @@ candidates table in
 [`research/2026-11-08-comparison.md`](research/2026-11-08-comparison.md#candidates)
 (`c01-…` for C1), which gives where it came from, effort, risk and licence.
 `mise run roadmap -- candidates` lists them. The top ten there are C24, C10,
-C11, C1, C2, C31, C36, C4, C13 with C14, and C38.
+C11, C1, C2, C31 (done: [bookmarks on the phone](roadmap/done/2026-11-09-phone-bookmarks.md)),
+C36, C4, C13 with C14, and C38 (done, the same).
 
 ### Moved here by the owner
 

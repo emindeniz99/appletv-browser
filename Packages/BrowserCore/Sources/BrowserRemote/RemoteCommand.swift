@@ -30,6 +30,10 @@ public enum RemoteCommand: Sendable, Equatable {
     case closeTab(UUID)
     case newTab
     case openFavorite(UUID)
+    /// Changes the favourites (`fav` with `op`; docs/remote.md, Bookmarks on the phone).
+    case favorite(FavoriteEdit)
+    /// Bookmark import and export (`import`, `export`).
+    case bookmarks(BookmarkTransfer)
     case media(Media)
     /// Keeps the connection open; does nothing.
     case keepAlive
@@ -60,6 +64,36 @@ public enum RemoteCommand: Sendable, Equatable {
         case delete
         case cancel
     }
+
+    /// A change to the favourites, each naming the favourite by its id, so a list the phone has
+    /// not refreshed yet cannot change the wrong one.
+    public enum FavoriteEdit: Sendable, Equatable {
+        /// The page on screen becomes a favourite.
+        case addPage
+        case rename(UUID, title: String)
+        /// To place `to` among the favourites (the TV clamps it to the list).
+        case move(UUID, to: Int)
+        case delete(UUID)
+    }
+
+    public enum BookmarkTransfer: Sendable, Equatable {
+        /// One part of a file (`import` with `seq` and `data`). The server puts the parts together
+        /// (`BookmarkUploads`); the app gets only `file`.
+        case part(BookmarkUploads.Part)
+        /// A whole file from the phone. Only the server makes it; no message parses to it.
+        case file(id: String, text: String)
+        /// Add what the preview of file `id` listed.
+        case add(id: String)
+        /// Forget file `id` without adding anything.
+        case cancel(id: String)
+        /// The active profile's bookmarks as a bookmark file, for this phone.
+        case export
+    }
+
+    /// A favourite's title from the phone: one line, at most this many characters.
+    public static let maxTitle = 200
+    /// The farthest place a move may name; the TV keeps at most 1,500 bookmarks.
+    public static let maxPlace = 10_000
 
     /// The longest profile id the TV makes is 8 characters ("default", "guest", 8 hex digits).
     public static let maxProfileID = 16
@@ -140,8 +174,18 @@ public enum RemoteCommand: Sendable, Equatable {
             default: return nil
             }
         case "fav":
-            guard let id = Self.uuid(message["id"]) else { return nil }
-            self = .openFavorite(id)
+            guard let op = message["op"] else {
+                guard let id = Self.uuid(message["id"]) else { return nil }
+                self = .openFavorite(id)
+                return
+            }
+            guard let edit = Self.favoriteEdit(op as? String, message) else { return nil }
+            self = .favorite(edit)
+        case "import":
+            guard let transfer = Self.importMessage(message) else { return nil }
+            self = .bookmarks(transfer)
+        case "export":
+            self = .bookmarks(.export)
         case "btn":
             guard let button = (message["b"] as? String).flatMap(Button.init(rawValue:)) else { return nil }
             self = .button(button)
@@ -238,6 +282,42 @@ public enum RemoteCommand: Sendable, Equatable {
     }
 
     private static func uuid(_ value: Any?) -> UUID? { (value as? String).flatMap(UUID.init(uuidString:)) }
+
+    private static func favoriteEdit(_ op: String?, _ message: [String: Any]) -> FavoriteEdit? {
+        if op == "add" { return .addPage }
+        guard let id = uuid(message["id"]) else { return nil }
+        switch op {
+        case "rename": return title(message["title"]).map { .rename(id, title: $0) }
+        case "move":
+            guard let to = integer(message["to"]), (0...maxPlace).contains(to) else { return nil }
+            return .move(id, to: to)
+        case "delete": return .delete(id)
+        default: return nil
+        }
+    }
+
+    /// A title: control characters and runs of white space become one space, the ends are
+    /// trimmed; empty or past `maxTitle` is refused rather than cut, so the phone hears of it.
+    static func title(_ value: Any?) -> String? {
+        guard let text = value as? String, text.count <= maxTitle * 4 else { return nil }
+        let words = text.unicodeScalars.split {
+            CharacterSet.whitespacesAndNewlines.contains($0) || CharacterSet.controlCharacters.contains($0)
+        }
+        let clean = words.map { String(String.UnicodeScalarView($0)) }.joined(separator: " ")
+        return clean.isEmpty || clean.count > maxTitle ? nil : clean
+    }
+
+    private static func importMessage(_ message: [String: Any]) -> BookmarkTransfer? {
+        guard let id = BookmarkUploads.id(message["id"]) else { return nil }
+        switch message["op"] as? String {
+        case "add": return .add(id: id)
+        case "cancel": return .cancel(id: id)
+        case nil:
+            guard let seq = integer(message["seq"]), seq >= 0, let data = message["data"] as? String else { return nil }
+            return .part(BookmarkUploads.Part(id: id, seq: seq, data: data, last: isTrue(message["last"])))
+        default: return nil
+        }
+    }
 }
 
 /// This Site's choices the phone can set (docs/remote.md, the Page tab). The values are the

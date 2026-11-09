@@ -1,6 +1,7 @@
 // A small store around the TV connection, read with useSyncExternalStore: the connection's
-// status, the TV's last state (with when it came, for the playhead), the last notice, and the
-// Home Screen address the loader keeps ready. Components never hold a copy of the TV's state.
+// status, the TV's last state (with when it came, for the playhead), the last notice, the
+// Home Screen address the loader keeps ready, and a bookmark file on its way in or out.
+// Components never hold a copy of the TV's state.
 
 import { useSyncExternalStore } from 'react';
 import { known, t } from './strings';
@@ -12,6 +13,29 @@ export interface Notice {
   warn: boolean;
 }
 
+/** What the TV counted in a bookmark file: what it would add (a preview) or added. */
+export interface ImportReport {
+  favorites: number;
+  bookmarks: number;
+  duplicates: number;
+  skipped: number;
+  full: number;
+}
+
+/** A bookmark file sent to the TV (docs/remote.md, Bookmarks on the phone). */
+export type Importing = { id: string; name: string } & (
+  | { phase: 'sending' | 'adding' }
+  | { phase: 'preview' | 'done'; report: ImportReport }
+  | { phase: 'failed'; code: string }
+);
+
+/** The profile's bookmarks as a file, ready to save. */
+export interface Exported {
+  name: string;
+  data: string;
+  count: number;
+}
+
 export interface Snapshot {
   status: Status;
   state: State | null;
@@ -21,6 +45,9 @@ export interface Snapshot {
   homeAddress: string;
   /** Open on TV's link: its site and how it went (the loader sends it). */
   share: { host: string; status: ShareStatus };
+  importing: Importing | null;
+  /** 'waiting' between Export and the TV's answer. */
+  exported: Exported | 'waiting' | null;
 }
 
 const remote = (window as unknown as { tvRemote: TVRemote }).tvRemote;
@@ -32,6 +59,8 @@ let snapshot: Snapshot = {
   notice: null,
   homeAddress: remote.home?.address ?? '',
   share: { host: remote.share?.host ?? '', status: remote.share?.status ?? 'idle' },
+  importing: null,
+  exported: null,
 };
 const listeners = new Set<() => void>();
 
@@ -71,6 +100,12 @@ remote.onmessage = (message) => {
     update({ state: message as State, stateAt: performance.now() });
   } else if (message.t === 'notice' && typeof message.code === 'string') {
     toast(known(message.code) ? t(message.code) : message.code, message.warn !== false);
+    // Export refused (Guest, locked, busy): stop waiting for the file.
+    if (snapshot.exported === 'waiting' && message.warn !== false) update({ exported: null });
+  } else if (message.t === 'import') {
+    importMessage(message);
+  } else if (message.t === 'export' && typeof message.data === 'string') {
+    update({ exported: { name: String(message.name || 'bookmarks.html'), data: message.data, count: Number(message.count) || 0 } });
   }
 };
 if (remote.home) remote.home.onchange = () => update({ homeAddress: remote.home?.address ?? '' });
@@ -78,3 +113,99 @@ if (remote.share) remote.share.onchange = () => update({ share: { host: remote.s
 
 // The TV closes a phone that has been silent for 45 s.
 setInterval(() => send({ t: 'k' }), 15000);
+
+// ---- Bookmark files --------------------------------------------------------------------------
+
+/** The TV's limit for a file (BookmarkUploads.maxBytes); bigger ones are not read at all. */
+const MAX_FILE = 1024 * 1024;
+const MAX_READ = 32 * 1024 * 1024;
+/** A message holds 16 KB at most; each part stays under this as JSON. */
+const MAX_PART_BYTES = 12000;
+
+function count(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+function importMessage(message: Message): void {
+  const current = snapshot.importing;
+  if (!current || message.id !== current.id) return;
+  const { id, name } = current;
+  if (message.op === 'preview' || message.op === 'done') {
+    const report = { favorites: count(message.favorites), bookmarks: count(message.bookmarks),
+      duplicates: count(message.duplicates), skipped: count(message.skipped), full: count(message.full) };
+    update({ importing: { id, name, phase: message.op, report } });
+  } else if (message.op === 'failed') {
+    update({ importing: { id, name, phase: 'failed', code: String(message.code ?? 'import-failed') } });
+  }
+}
+
+/** The file in parts of at most MAX_PART_BYTES as JSON, never between the halves of a surrogate pair. */
+function parts(text: string, id: string): Message[] {
+  const encoder = new TextEncoder();
+  const out: Message[] = [];
+  let at = 0;
+  do {
+    let size = 10000;
+    for (;;) {
+      let end = Math.min(text.length, at + size);
+      const code = text.charCodeAt(end - 1);
+      if (end < text.length && code >= 0xd800 && code <= 0xdbff) end -= 1;
+      const message = { t: 'import', id, seq: out.length, data: text.slice(at, end), last: end >= text.length };
+      if (encoder.encode(JSON.stringify(message)).length <= MAX_PART_BYTES || size <= 64) {
+        out.push(message);
+        at = end;
+        break;
+      }
+      size = Math.floor(size / 2);
+    }
+  } while (at < text.length);
+  return out;
+}
+
+/** Sends a bookmark file the user picked; the TV answers with a preview (`importing`). */
+export async function importFile(file: File): Promise<void> {
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  const id = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const name = file.name || 'bookmarks';
+  const fail = (code: string) => update({ importing: { id, name, phase: 'failed', code } });
+  if (file.size > MAX_READ) return fail('import-too-large');
+  update({ importing: { id, name, phase: 'sending' } });
+  let text: string;
+  try {
+    text = await file.text();
+  } catch {
+    return fail('import-failed');
+  }
+  // A browser's export can carry every site's icon as a data: address; the TV keeps none.
+  text = text.replace(/\s(?:ICON|ICON_URI)\s*=\s*("[^"]*"|'[^']*')/gi, '');
+  if (new TextEncoder().encode(text).length > MAX_FILE) return fail('import-too-large');
+  const all = parts(text, id);
+  for (let i = 0; i < all.length; i++) {
+    if (snapshot.importing?.id !== id) return;
+    if (!send(all[i])) return fail('import-failed');
+    // The TV takes 240 messages at once and 120 a second after that.
+    if (i % 50 === 49) await new Promise((done) => setTimeout(done, 600));
+  }
+}
+
+/** Adds what the preview listed. */
+export function addImport(): void {
+  const current = snapshot.importing;
+  if (current?.phase !== 'preview') return;
+  if (send({ t: 'import', id: current.id, op: 'add' })) update({ importing: { id: current.id, name: current.name, phase: 'adding' } });
+}
+
+/** Forgets the file: the TV drops a preview it holds. */
+export function closeImport(): void {
+  const current = snapshot.importing;
+  if (current?.phase === 'preview') send({ t: 'import', id: current.id, op: 'cancel' });
+  update({ importing: null });
+}
+
+export function requestExport(): void {
+  update({ exported: send({ t: 'export' }) ? 'waiting' : null });
+}
+
+export function closeExport(): void {
+  update({ exported: null });
+}

@@ -129,6 +129,8 @@ public final class RemoteServer: @unchecked Sendable {
     private var nextID = 1
     /// Each session's lock while the active profile has a PIN (`SessionLocks`).
     private var locks = SessionLocks()
+    /// Bookmark files on their way from the phones, one per session (`BookmarkUploads`).
+    private var uploads = BookmarkUploads()
     private var requests = RateLimiter(capacity: 30, refill: 3)
     private var failures = RateLimiter(capacity: 5, refill: 5.0 / 60)
     /// Failed pairings across the whole TV. Only a typed short code obeys it: while it is used up,
@@ -567,6 +569,7 @@ public final class RemoteServer: @unchecked Sendable {
     /// takes its request with it.
     private func closed(_ link: PhoneLink) {
         locks.forget(link.id)
+        uploads.forget(link.id)
         if case .pending(let request) = link.holder, pending.removeValue(forKey: request) != nil {
             onEvent(.approvalEnded(id: request))
         }
@@ -805,7 +808,22 @@ public final class RemoteServer: @unchecked Sendable {
                 if allowed != .keepAlive { enqueue(allowed, from: link.id) }
                 return
             }
+            if case .bookmarks(.part(let part)) = command { return upload(part, from: link) }
             if command != .keepAlive { enqueue(command, from: link.id) }
+        }
+    }
+
+    /// A part of a bookmark file: the app gets the whole file once its last part is in, and only
+    /// then; a file that fails is answered here, once.
+    private func upload(_ part: BookmarkUploads.Part, from link: PhoneLink) {
+        switch uploads.receive(part, from: link.id, now: now) {
+        case .waiting:
+            return
+        case .complete(let text):
+            enqueue(.bookmarks(.file(id: part.id, text: text)), from: link.id)
+        case .failed(let code):
+            onEvent(.refused("bookmark file: \(code)"))
+            reply(["t": "import", "op": "failed", "id": part.id, "code": code], to: link)
         }
     }
 
