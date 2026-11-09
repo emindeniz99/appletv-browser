@@ -47,12 +47,12 @@ import Testing
     @Test("Every notice code the TV can send has a sentence")
     func everyNotice() throws {
         let english = try Self.table("const en = {", in: try Self.read("strings.ts"))
-        let codes: Set = [
+        let codes = Set([
             "no-prompt", "tab-gone", "favorite-gone", "no-media", "busy", "no-page", "no-site", "dimmed",
             "screen-changed", "disabled", "not-pressed", "nothing-focused", "clear-unsupported", "cleared",
             "reset", "home-set", "opened", ShareNotice.rejected, ShareNotice.timeout, ShareNotice.invalid, "locked",
             "profile-gone",
-        ]
+        ]).union(BookmarkNotice.all)
         #expect(codes.subtracting(english).isEmpty, "\(codes.subtracting(english).sorted())")
     }
 

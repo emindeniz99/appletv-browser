@@ -371,6 +371,52 @@ private final class Received: Sendable {
         #expect(free.count == 3 && free.last == .newTab)
     }
 
+    @Test(
+        "A bookmark file sent in parts reaches the app whole, once; a broken one is answered once and never reaches it")
+    func bookmarkFile() async throws {
+        let (server, port, received) = try await start()
+        defer { server.stop() }
+        let (client, challenge) = try await pair(port: port)
+        var counter = 0
+        func send(_ object: [String: Any]) {
+            counter += 1
+            client.send(frame(object, challenge: challenge, counter: counter))
+        }
+        send(["t": "import", "id": "f1", "seq": 0, "data": "<DL><p>"])
+        send(["t": "import", "id": "f1", "seq": 1, "data": #"<DT><A HREF="https://a.example/">A</A>"#])
+        send(["t": "import", "id": "f1", "seq": 2, "data": "</DL>", "last": true])
+        let whole = await waitFor(received, count: 1)
+        #expect(whole == [.bookmarks(.file(id: "f1", text: #"<DL><p><DT><A HREF="https://a.example/">A</A></DL>"#))])
+
+        send(["t": "import", "id": "f2", "seq": 0, "data": "<DL>"])
+        send(["t": "import", "id": "f2", "seq": 2, "data": "lost one"])
+        send(["t": "import", "id": "f2", "seq": 3, "data": "</DL>", "last": true])
+        let failed = try #require(await nextMessage(client, key: pairing.key))
+        #expect(failed["t"] as? String == "import" && failed["op"] as? String == "failed")
+        #expect(failed["id"] as? String == "f2" && failed["code"] as? String == BookmarkUploads.Failure.broken)
+        send(["t": "export"])
+        let after = await waitFor(received, count: 2)
+        #expect(after == [whole[0], .bookmarks(.export)], "nothing of the broken file reached the app")
+    }
+
+    @Test("A session locked to a profile's PIN can neither send a bookmark file, export nor edit a favourite")
+    func bookmarksLocked() async throws {
+        let (server, port, received) = try await start()
+        defer { server.stop() }
+        server.setSessionLocks(required: true, relock: true)
+        let (client, challenge) = try await pair(port: port)
+        let messages: [[String: Any]] = [
+            ["t": "import", "id": "f1", "seq": 0, "data": "<DL></DL>", "last": true], ["t": "export"],
+            ["t": "fav", "op": "delete", "id": UUID().uuidString], ["t": "fav", "op": "add"],
+        ]
+        for (index, message) in messages.enumerated() {
+            client.send(frame(message, challenge: challenge, counter: index + 1))
+            let refused = try #require(await nextMessage(client, key: pairing.key), "\(message)")
+            #expect(refused["code"] as? String == "locked", "\(message)")
+        }
+        #expect(received.commands.withLock { $0 }.isEmpty, "a locked session's bookmarks reached the app")
+    }
+
     @Test("Sealed commands arrive in order; moves between hops are added up; replays are dropped")
     func commands() async throws {
         let (server, port, received) = try await start()

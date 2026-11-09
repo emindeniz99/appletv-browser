@@ -126,6 +126,90 @@ final class LibraryStore {
         scheduleSave()
     }
 
+    // MARK: From the phone (PhoneBookmarks)
+
+    enum FavoriteAdd { case added, madeFavorite, exists, full }
+    enum FavoriteChange { case done, gone, full }
+
+    /// The page as a favourite, put first as the TV's own Favorite does: a new bookmark, or the
+    /// page's bookmark marked as a favourite. Refused past the bookmarks' share.
+    func addFavorite(title: String, url: URL) -> FavoriteAdd {
+        if let index = bookmarks.firstIndex(where: { $0.url.normalizedForComparison == url.normalizedForComparison }) {
+            guard !bookmarks[index].isFavorite else { return .exists }
+            bookmarks[index].isFavorite = true
+            scheduleSave()
+            return .madeFavorite
+        }
+        let bookmark = Bookmark(title: BookmarkFile.cleanTitle(title, url: url), url: url, isFavorite: true)
+        guard DefaultsBudget.canAdd(bookmark, to: bookmarks, in: DefaultsBudget.bookmarks) else { return .full }
+        bookmarks.insert(bookmark, at: 0)
+        scheduleSave()
+        return .added
+    }
+
+    /// A favourite's new title. The tile showed the site's short name over the title; it shows
+    /// the new title from now on. A longer title is refused when it would leave the share.
+    func renameFavorite(_ id: UUID, to title: String) -> FavoriteChange {
+        guard let index = bookmarks.firstIndex(where: { $0.id == id && $0.isFavorite }) else { return .gone }
+        var changed = bookmarks
+        changed[index].title = title
+        changed[index].icon?.name = nil
+        if title.utf8.count > bookmarks[index].title.utf8.count,
+            !DefaultsBudget.fits(changed, in: DefaultsBudget.bookmarks)
+        {
+            return .full
+        }
+        bookmarks = changed
+        scheduleSave()
+        return .done
+    }
+
+    /// Moves a favourite to place `to` among the favourites (`FavoriteOrder`); false when it is gone.
+    func moveFavorite(_ id: UUID, to place: Int) -> Bool {
+        guard let moved = FavoriteOrder.moved(bookmarks, isFavorite: \.isFavorite, id: id, to: place) else {
+            return false
+        }
+        bookmarks = moved
+        scheduleSave()
+        return true
+    }
+
+    /// Deletes a favourite's bookmark, as Delete in Bookmarks does; false when it is gone.
+    func deleteFavorite(_ id: UUID) -> Bool {
+        guard bookmarks.contains(where: { $0.id == id && $0.isFavorite }) else { return false }
+        bookmarks.removeAll { $0.id == id }
+        scheduleSave()
+        return true
+    }
+
+    /// What importing `parsed` would add now (`BookmarkImport`), changing nothing.
+    func importPreview(_ parsed: BookmarkFile.Parsed) -> BookmarkImport.Report {
+        BookmarkImport.merge(parsed, into: bookmarks, url: \.url, make: Self.bookmark).report
+    }
+
+    /// Adds `parsed` after the bookmarks there are, and saves at once.
+    func importBookmarks(_ parsed: BookmarkFile.Parsed) -> BookmarkImport.Report {
+        let (merged, report) = BookmarkImport.merge(parsed, into: bookmarks, url: \.url, make: Self.bookmark)
+        if report.added > 0 {
+            bookmarks = merged
+            saveNow()
+        }
+        return report
+    }
+
+    /// Every bookmark as a Netscape bookmark file, the favourites in the bar's folder.
+    func exportFile() -> String {
+        BookmarkFile.html(
+            bookmarks.map {
+                BookmarkEntry(title: $0.title, url: $0.url, isFavorite: $0.isFavorite, added: $0.dateAdded)
+            },
+            favoritesFolder: String(localized: "Favorites"))
+    }
+
+    private static func bookmark(_ entry: BookmarkEntry) -> Bookmark {
+        Bookmark(title: entry.title, url: entry.url, isFavorite: entry.isFavorite, dateAdded: entry.added ?? Date())
+    }
+
     // MARK: History
 
     func recordVisit(title: String, url: URL) {

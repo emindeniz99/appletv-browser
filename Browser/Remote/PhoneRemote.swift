@@ -144,6 +144,10 @@ final class PhoneRemote {
     @ObservationIgnored private var isReadingPageMedia = false
     @ObservationIgnored private var publishSoon = false
     @ObservationIgnored private let screen = PhoneScreen()
+    /// Favourites and bookmark files from the phone.
+    @ObservationIgnored private lazy var bookmarks = PhoneBookmarks { [weak self] message, client in
+        self?.server?.send(message, to: client)
+    }
 
     private init() {
         let arguments = ProcessInfo.processInfo.arguments
@@ -223,6 +227,7 @@ final class PhoneRemote {
             }
             pageMedia = nil
             sent = nil
+            bookmarks.profileChanged()
             // Another profile: every phone session locks again if it has a PIN, except the one
             // that typed the PIN for this switch.
             updateSessionLocks(relock: true)
@@ -809,6 +814,10 @@ final class PhoneRemote {
                 return notice("favorite-gone", to: client)
             }
             whenFree(browser, client) { browser in browser.currentTab?.load(favorite.url) }
+        case .favorite(let edit):
+            if let code = bookmarks.edit(edit, in: browser) { notice(code, to: client) }
+        case .bookmarks(let transfer):
+            bookmarks.transfer(transfer, from: client)
         case .media(let media):
             control(media, in: browser, client: client)
         case .button(let button):
@@ -1079,7 +1088,9 @@ final class PhoneRemote {
     }
 
     /// Codes that report something done rather than refused.
-    private static let doneNotices: Set<String> = ["cleared", "reset", "home-set", ShareNotice.opened]
+    private static let doneNotices: Set<String> = [
+        "cleared", "reset", "home-set", ShareNotice.opened, BookmarkNotice.added, BookmarkNotice.exists,
+    ]
 
     private func notice(_ code: String, to client: Int) {
         server?.send(["t": "notice", "code": code, "warn": !Self.doneNotices.contains(code)], to: client)

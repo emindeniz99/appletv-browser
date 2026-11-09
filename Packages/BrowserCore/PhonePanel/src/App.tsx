@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Tab, TabList, TabPanel, Tabs, type Key as TabKey } from 'react-aria-components';
 import { ALargeSmall, ChevronRight, ChevronsUpDown, CirclePlay, Keyboard, Layers, MousePointer2, TriangleAlert, X } from 'lucide-react';
+import { FavoritesSheet } from './Bookmarks';
 import { flush, savedSpeed, saveSpeed } from './motion';
 import { MediaMode, ScrollMode, TabsMode, TypeMode } from './Modes';
 import { PointerMode } from './Pointer';
@@ -17,7 +18,7 @@ import { t } from './strings';
 import { host, Toast } from './ui';
 
 type Mode = 'pointer' | 'scroll' | 'type' | 'tabs' | 'media';
-type SheetName = 'site' | 'phone' | 'home' | 'profiles' | 'shortcut' | null;
+type SheetName = 'site' | 'phone' | 'home' | 'profiles' | 'shortcut' | 'favorites' | null;
 
 /** "Not protected" was closed on this phone (owner, 2026-11-08: "seeing it once is enough"). It
  *  comes back when it matters again: the phone paired anew (a new pairing, or the TV forgot it), or
@@ -162,7 +163,7 @@ export function App() {
         <TabPanel id="pointer" className="mode"><PointerMode speed={speed} onHistory={openHistory} /></TabPanel>
         <TabPanel id="scroll" className="mode"><ScrollMode /></TabPanel>
         <TabPanel id="type" className="mode"><TypeMode /></TabPanel>
-        <TabPanel id="tabs" className="mode"><TabsMode onHistory={openHistory} /></TabPanel>
+        <TabPanel id="tabs" className="mode"><TabsMode onHistory={openHistory} onFavorites={() => setSheet('favorites')} /></TabPanel>
         <TabPanel id="media" className="mode"><MediaMode /></TabPanel>
         <TabList className="tabbar glass" aria-label={t('modes')}>
           {modes.map(([id, label, icon, badge]) => (
@@ -180,6 +181,7 @@ export function App() {
       <HomeSheet isOpen={sheet === 'home'} onClose={() => setSheet(null)} />
       <ShortcutSheet isOpen={sheet === 'shortcut'} onClose={() => setSheet(null)} />
       <ProfilesSheet isOpen={sheet === 'profiles'} onClose={() => setSheet(null)} />
+      <FavoritesSheet isOpen={sheet === 'favorites'} onClose={() => setSheet(null)} />
       <PinSheet />
     </div>
   );
