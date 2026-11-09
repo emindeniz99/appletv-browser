@@ -72,7 +72,8 @@ final class BrowserSettings {
     /// What switches between Cursor, Scroll and Drag mode.
     var modeSwitch: ModeSwitch { didSet { defaults.set(modeSwitch.rawValue, forKey: Keys.modeSwitch) } }
     var arrowButtons: ArrowButtons { didSet { defaults.set(arrowButtons.rawValue, forKey: Keys.arrowButtons) } }
-    /// Whether a swipe on the touch surface moves the pointer, or the surface only clicks.
+    /// Whether a swipe on the touch surface moves the pointer, the surface only clicks, or the
+    /// arrows and swipes move the link ring (link mode).
     var touchSurface: TouchSurface { didSet { defaults.set(touchSurface.rawValue, forKey: Keys.touchSurface) } }
     var defaultZoom: Double { didSet { defaults.set(defaultZoom, forKey: Keys.defaultZoom) } }
     /// Fit Narrow Pages: a page with a centred column much narrower than the screen is zoomed to
@@ -426,11 +427,24 @@ enum TouchSurface: String, CaseIterable {
     /// The surface never moves the pointer: the clickpad still clicks and holds, and the arrows
     /// move the pointer. For a thumb that brushes the surface while pressing the edges.
     case clicksOnly
+    /// Link mode: no pointer; the arrows and swipes move a ring between the page's links,
+    /// buttons and fields, and a click opens what it holds (`LinkNavigation`).
+    case links
 
     var localizedName: String {
         switch self {
         case .movePointer: String(localized: "Move Pointer", comment: "Touch Surface setting")
         case .clicksOnly: String(localized: "Clicks Only", comment: "Touch Surface setting")
+        case .links: String(localized: "Links", comment: "Touch Surface setting: the arrows jump between links")
+        }
+    }
+
+    /// The step of the held-Select cycle this setting is (`ModeCycle`).
+    var cycleStep: ModeCycle {
+        switch self {
+        case .movePointer: .pointer
+        case .clicksOnly: .clicksOnly
+        case .links: .links
         }
     }
 }

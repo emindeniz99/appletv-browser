@@ -555,6 +555,78 @@ enum PageScripts {
         """
     }
 
+    // MARK: Link mode
+
+    /// Every element the link ring can reach in this frame (`PageFunctions.linkTargets`), as
+    /// `LinkTargets` JSON with the frame's scroll position and the ring's element's index (`cur`).
+    /// The elements are kept on this world's `window` for `linkReveal`. Run in the pointer world
+    /// (the main frame and its same-origin frames) like the click.
+    static let linkTargets = """
+        (function(){
+          \(linkTargetsBody)
+        })();
+        """
+
+    /// `linkTargets` in the frame from another origin at `path`, in its client world; another
+    /// frame answers `{kind: 'wrongFrame'}` (`BrowserTab.runInFrame`).
+    static func frameLinkTargets(path: String) -> String {
+        """
+        (function(path){
+          if ((\(PageFunctions.framePath))(window) !== path) { return JSON.stringify({kind:'wrongFrame'}); }
+          \(linkTargetsBody)
+        })(\(JavaScript.stringLiteral(path)));
+        """
+    }
+
+    private static let linkTargetsBody = """
+        var res = (\(PageFunctions.linkTargets))(window, '\(PageFunctions.linkSelector)', '\(PageFunctions.linkWeakSelector)',
+          \(PageFunctions.framePath), \(PageFunctions.linkBox));
+          window.__wbLinks = res.els;
+          res.cur = window.__wbLinkFocus ? res.els.indexOf(window.__wbLinkFocus) : -1;
+          delete res.els;
+          res.sx = window.scrollX;
+          res.sy = window.scrollY;
+          return JSON.stringify(res);
+        """
+
+    /// Puts the ring on element `index` of the last `linkTargets`: keeps it as the ring's
+    /// element, scrolls the page's own scrolling boxes around it (`PageFunctions.revealInside`;
+    /// the browser scrolls the page itself) and answers its box (`LinkReveal`), or '' when the
+    /// element has gone. `path` names a frame from another origin; nil is the main frame.
+    static func linkReveal(index: Int, path: String?) -> String {
+        """
+        (function(i, path){
+          if (path !== null && (\(PageFunctions.framePath))(window) !== path) { return JSON.stringify({kind:'wrongFrame'}); }
+          var el = (window.__wbLinks || [])[i];
+          if (!el || !el.isConnected) { return ''; }
+          window.__wbLinkFocus = el;
+          try { (\(PageFunctions.revealInside))(\(PageFunctions.scrollChain), \(PageFunctions.linkBox), el, 24); } catch (err) {}
+          \(linkAnswer)
+        })(\(index), \(path.map(JavaScript.stringLiteral) ?? "null"));
+        """
+    }
+
+    /// The ring's element's box now (`LinkReveal`), or '' when it has gone or is no longer drawn.
+    static func linkRect(path: String?) -> String {
+        """
+        (function(path){
+          if (path !== null && (\(PageFunctions.framePath))(window) !== path) { return JSON.stringify({kind:'wrongFrame'}); }
+          var el = window.__wbLinkFocus;
+          if (!el || !el.isConnected) { return ''; }
+          \(linkAnswer)
+        })(\(path.map(JavaScript.stringLiteral) ?? "null"));
+        """
+    }
+
+    private static let linkAnswer = """
+        var b = (\(PageFunctions.linkBox))(el, null);
+          if (!b) { return ''; }
+          var name = '';
+          try { name = (\(PageFunctions.linkName))(el); } catch (err) {}
+          return JSON.stringify({l: b.l, t: b.t, r: b.r, b: b.b, sx: window.scrollX, sy: window.scrollY,
+                                 vw: window.innerWidth, n: name});
+        """
+
     /// Simulates a full mouse click at page point (x, y), in CSS pixels. Returns JSON describing
     /// what was hit so native code can present a keyboard or picker for form controls. A text
     /// field or sign-in form also reports the page's `location.origin`, which names the prompt

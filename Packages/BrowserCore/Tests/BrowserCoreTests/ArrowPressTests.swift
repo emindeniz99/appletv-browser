@@ -40,4 +40,24 @@ import Testing
             ArrowPress.action(isScrollMode: false, isDragging: true, arrowsMovePointer: false, touchMovesPointer: true)
                 == .scroll)
     }
+
+    @Test("Link mode: the arrows move the ring, whatever Arrow Buttons says; Scroll and Drag mode keep theirs")
+    func linkMode() {
+        for arrows in [true, false] {
+            #expect(
+                ArrowPress.action(
+                    isScrollMode: false, isDragging: false, arrowsMovePointer: arrows, touchMovesPointer: false,
+                    linkMode: true) == .moveRing)
+        }
+        #expect(
+            ArrowPress.action(
+                isScrollMode: true, isDragging: false, arrowsMovePointer: true, touchMovesPointer: false, linkMode: true
+            )
+                == .scroll)
+        #expect(
+            ArrowPress.action(
+                isScrollMode: false, isDragging: true, arrowsMovePointer: true, touchMovesPointer: false, linkMode: true
+            )
+                == .movePointer)
+    }
 }
