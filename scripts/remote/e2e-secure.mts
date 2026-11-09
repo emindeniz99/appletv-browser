@@ -520,7 +520,8 @@ async function checkBookmarks(page: Page) {
   const counts = await page.run(`return Object.fromEntries([...document.querySelectorAll('#importStatus [data-count]')]
     .map((row) => [row.dataset.count, Number(row.querySelector('dd').textContent)]));`);
   check('a bookmark file goes in parts, icons left out, and the TV previews it: 2 new, 1 already there, 1 skipped',
-    JSON.stringify(parts) === "[0,1,2]" && JSON.stringify(counts) === JSON.stringify({ favorites: 2, duplicates: 1, skipped: 1 })
+    JSON.stringify(parts) === "[0,1,2]" && counts.favorites === 2 && counts.duplicates === 1 && counts.skipped === 1
+      && Object.keys(counts).length === 3
       && JSON.stringify(favorites().map((f) => f.url)) === JSON.stringify(before),
     `parts ${JSON.stringify(parts)}, preview ${JSON.stringify(counts)}`);
   await page.run("document.getElementById('importAdd')?.click(); return true;");
@@ -548,10 +549,14 @@ async function checkBookmarks(page: Page) {
   const moved = await watcher.until((s) => s.favorites.findIndex((f) => f.url === b) < s.favorites.findIndex((f) => f.url === a), 8000);
   check('Move Up puts the favourite one place earlier on the TV', !!moved);
 
-  await page.run("document.getElementById('exportButton').click(); return true;");
-  await page.until("document.getElementById('exportSave')", 8000);
+  // The loader's CSP allows no fetch of a blob: address, so the file is read from the Blob the
+  // panel hands to URL.createObjectURL for its Save link.
+  await page.run(`const original = URL.createObjectURL; window.__exported = null;
+    URL.createObjectURL = (blob) => { window.__exported = blob; return original.call(URL, blob); };
+    document.getElementById('exportButton').click(); return true;`);
+  await page.until("document.getElementById('exportSave') && window.__exported", 8000);
   const exported = String(await page.run(`const link = document.getElementById('exportSave');
-    return link.download + '\\n' + await (await fetch(link.href)).text();`));
+    return link.download + '\\n' + await window.__exported.text();`));
   const bar = exported.slice(exported.indexOf('PERSONAL_TOOLBAR_FOLDER="true"'));
   check('Export gives a Netscape bookmark file with the favourites in the bar folder, as the TV has them now',
     /^bookmarks-\d{4}-\d{2}-\d{2}\.html\n<!DOCTYPE NETSCAPE-Bookmark-file-1>/.test(exported) && bar.includes('>Renamed A</A>')
