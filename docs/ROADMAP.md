@@ -42,6 +42,8 @@ These are choices or platform limits, not planned work:
   ignores them, and HTML drag and drop never starts from them. Drag mode
   finds what to grab by element type and cursor, not by the page's
   listeners.
+- Hover is WebKit's own mouse move and needs tvOS 27; on tvOS 26 pages get
+  no hover (menus and tooltips that open under a mouse stay shut).
 - Frequently Visited stays a sideways row.
 - Larger text is unchecked: most of the app's text uses fixed point sizes.
 - The tvOS 26 floor has no device or simulator to run on.

@@ -770,7 +770,7 @@ final class BrowserWebView: UIView {
         guard let interactionClass = WebKitRuntime.clickInteraction,
             let performer = (engine as AnyObject) as? WebKitWebViewInteraction
         else { return false }
-        let interaction = interactionClass.init(action: 0)
+        let interaction = interactionClass.init(action: PointerHover.clickAction)
         interaction.setLocation(engineView.convert(point, from: self))
         return await withCheckedContinuation { continuation in
             performer.performInteraction(interaction) { result in
@@ -780,6 +780,44 @@ final class BrowserWebView: UIView {
             }
         }
     }
+
+    /// Hover (`PointerHover` in BrowserCore): WebKit moves its mouse to `report`'s point, in
+    /// this view's coordinates, through `_performInteraction:` with the hover action (private
+    /// API, tvOS 27). The page gets the mouse's own over, enter, move, out and leave events, and
+    /// `:hover` follows. A point is kept inside the web view; a leave moves the mouse outside it
+    /// (`PointerHover.outside`), where nothing is hovered. True when WebKit ran the move.
+    @discardableResult
+    func hoverAsUser(_ report: HoverReport) async -> Bool {
+        guard let interactionClass = WebKitRuntime.hoverInteraction,
+            let performer = (engine as AnyObject) as? WebKitWebViewInteraction
+        else { return false }
+        let bounds = engineView.bounds
+        guard bounds.width > 2, bounds.height > 2 else { return false }
+        let location: CGPoint
+        switch report {
+        case .move(let point):
+            let local = engineView.convert(point, from: self)
+            location = CGPoint(
+                x: min(max(local.x, bounds.minX), bounds.maxX - 1), y: min(max(local.y, bounds.minY), bounds.maxY - 1))
+        case .leave:
+            location = PointerHover.outside
+        }
+        let interaction = interactionClass.init(action: PointerHover.hoverAction)
+        interaction.setLocation(location)
+        return await withCheckedContinuation { continuation in
+            performer.performInteraction(interaction) { result in
+                let error = (result as? WebKitTextExtractionInteractionResult)?.error
+                if let error, !Self.hoverFailureLogged {
+                    // Once per launch: a failing hover would otherwise log 20 times a second.
+                    Self.hoverFailureLogged = true
+                    Diagnostics.log(.input, "Hover failed: \(String(describing: error))")
+                }
+                continuation.resume(returning: result != nil && error == nil)
+            }
+        }
+    }
+
+    private static var hoverFailureLogged = false
 
     /// Runs `script` in `frame` (nil for the main frame) in WebKit's default client world, as
     /// `evaluateIsolated(_:)` does: the world the client scripts live in. A frame that has gone

@@ -13,6 +13,9 @@
 //   mise run wb -- move X Y                              put the page's pointer there
 //   mise run wb -- click [X Y]                           click the page (at X Y first)
 //                        (screen points, 1920 x 1080, as `ui` prints the pointer)
+//   mise run wb -- hover-check [--server URL]            with the test server's /hover page open,
+//                        move over its menus and check each opens and closes (default server
+//                        http://127.0.0.1:8000; docs/test-pages.md)
 //
 // The connection file (host, port, secret) is WB_AGENT_REMOTE, by default
 // ~/.config/wb-browser/agent-remote.json, mode 0600. It is never printed and never belongs in a
@@ -49,7 +52,7 @@ function fail(message: string, status = 2): never {
 
 function usage(): never {
   fail('usage: wb.mts launch --sim <udid> | launch --device <udid> --host <tv-ip> | ui [--all] | '
-    + 'press <identifier|label> [--nth N] | key playpause|menu | move X Y | click [X Y]');
+    + 'press <identifier|label> [--nth N] | key playpause|menu | move X Y | click [X Y] | hover-check [--server URL]');
 }
 
 // ---- launch ----------------------------------------------------------------------------------
@@ -183,25 +186,10 @@ if (command === 'launch') {
   print(reply);
   process.exitCode = reply.error ? 1 : 0;
 } else if (command === 'move' || command === 'click') {
-  // The page's pointer, in screen points (1920 x 1080). A move message moves it by that many
-  // points (at most 500), so step toward the target and read the position back until it is there.
   const target = rest.length >= 2 ? rest.slice(0, 2).map(Number) : null;
   if ((command === 'move' && !target) || (target && !target.every(Number.isFinite))) usage();
   const channel = await connect();
-  let reply = await ask(channel, { t: 'ui' });
-  for (let step = 0; target && step < 12; step += 1) {
-    const at = /pointer (-?\d+),(-?\d+)/.exec(reply.text);
-    if (!at) {
-      channel.close();
-      fail('No pointer on this screen (the menu or a panel is open).', 1);
-    }
-    const dx = target[0] - Number(at[1]);
-    const dy = target[1] - Number(at[2]);
-    if (Math.abs(dx) <= 3 && Math.abs(dy) <= 3) break;
-    channel.send({ t: 'm', dx: Math.max(-500, Math.min(500, dx)), dy: Math.max(-500, Math.min(500, dy)) });
-    await new Promise((done) => setTimeout(done, 150));
-    reply = await ask(channel, { t: 'ui' });
-  }
+  let reply = target ? await moveTo(channel, target[0], target[1]) : await ask(channel, { t: 'ui' });
   if (command === 'click') {
     channel.send({ t: 'c' });
     await new Promise((done) => setTimeout(done, 1000));
@@ -209,6 +197,92 @@ if (command === 'launch') {
   }
   channel.close();
   print(reply);
+} else if (command === 'hover-check') {
+  await hoverCheck();
 } else {
   usage();
+}
+
+/** Puts the page's pointer at (x, y), in screen points (1920 x 1080). A move message moves it by
+ * that many points (at most 500), so step toward the target and read the position back until it
+ * is there. Answers the last `ui` reply. */
+async function moveTo(channel: Channel, x: number, y: number): Promise<Message> {
+  let reply = await ask(channel, { t: 'ui' });
+  for (let step = 0; step < 12; step += 1) {
+    const at = /pointer (-?\d+),(-?\d+)/.exec(reply.text);
+    if (!at) {
+      channel.close();
+      fail('No pointer on this screen (the menu or a panel is open).', 1);
+    }
+    const dx = x - Number(at[1]);
+    const dy = y - Number(at[2]);
+    if (Math.abs(dx) <= 3 && Math.abs(dy) <= 3) break;
+    channel.send({ t: 'm', dx: Math.max(-500, Math.min(500, dx)), dy: Math.max(-500, Math.min(500, dy)) });
+    await new Promise((done) => setTimeout(done, 150));
+    reply = await ask(channel, { t: 'ui' });
+  }
+  return reply;
+}
+
+/** The /hover page's walk (docs/test-pages.md): the pointer goes over each menu, the tooltip,
+ * the player and the two menus in another origin's frame, and away again. Each must open while
+ * the pointer is over it, by trusted events, and close when it leaves; the player's controls hide
+ * 2 s after the last move. Exit 1 on the first that does not. */
+async function hoverCheck() {
+  const serverFlag = flag('server');
+  const server = typeof serverFlag === 'string' ? serverFlag.replace(/\/$/, '') : 'http://127.0.0.1:8000';
+  type State = Record<string, Record<string, string>>;
+  const state = async (): Promise<State> => (await fetch(`${server}/hover/state`)).json() as Promise<State>;
+  const channel = await connect();
+  const page = await ask(channel, { t: 'ui' });
+  if (!/page: "Hover" \S+\/hover /.test(page.text)) {
+    channel.close();
+    fail('Open the test server\'s /hover page first (launch with -- -WBOpenURL <server>/hover).', 1);
+  }
+  // Where to go, and what must then be open (1) or shut (0), by frame and name.
+  const away = { main: { css: '0', js: '0', tip: '0' }, frame: { fcss: '0', fjs: '0' } };
+  const steps: Array<{ name: string; at: [number, number]; want: Record<string, Record<string, string>>; trusted?: [string, string] }> = [
+    { name: 'away', at: [1700, 300], want: away },
+    { name: 'CSS menu', at: [280, 240], want: { main: { css: '1', cssHover: '1', js: '0', tip: '0' } }, trusted: ['main', 'css'] },
+    { name: 'mouseenter menu', at: [740, 240], want: { main: { css: '0', js: '1', jsHover: '1', tip: '0' } }, trusted: ['main', 'js'] },
+    { name: 'tooltip', at: [1200, 240], want: { main: { js: '0', tip: '1', tipHover: '1' } }, trusted: ['main', 'tip'] },
+    { name: 'navigation link', at: [740, 440], want: { main: { tip: '0', nav: '1', navHover: '1' } } },
+    { name: 'player', at: [500, 800], want: { main: { nav: '0', player: '1', playerHover: '1' } }, trusted: ['main', 'player'] },
+    { name: 'frame CSS menu', at: [1240, 680], want: { frame: { fcss: '1', fcssHover: '1', fjs: '0' } }, trusted: ['frame', 'fcss'] },
+    { name: 'frame mouseenter menu', at: [1640, 680], want: { frame: { fcss: '0', fjs: '1', fjsHover: '1' } }, trusted: ['frame', 'fjs'] },
+    { name: 'away again', at: [1700, 300], want: away },
+  ];
+  const differences = (have: State, want: Record<string, Record<string, string>>) =>
+    Object.entries(want).flatMap(([where, fields]) =>
+      Object.entries(fields).filter(([key, value]) => have[where]?.[key] !== value)
+        .map(([key, value]) => `${where}.${key} is ${have[where]?.[key] ?? 'missing'}, want ${value}`));
+  let failed = false;
+  for (const step of steps) {
+    await moveTo(channel, step.at[0], step.at[1]);
+    let have: State = {};
+    let wrong: string[] = [];
+    // The page reports every 250 ms; give the move and the report 2 s.
+    for (let waited = 0; waited <= 2000; waited += 250) {
+      await new Promise((done) => setTimeout(done, 250));
+      have = await state();
+      wrong = differences(have, step.want);
+      if (step.trusted && wrong.length === 0) {
+        const [where, name] = step.trusted;
+        const events = JSON.parse(have[where]?.events || '{}')[name] || {};
+        if (!String(events.mouseover || '').endsWith('T')) wrong = [`${where}.${name}: mouseover not trusted (${events.mouseover})`];
+      }
+      if (wrong.length === 0) break;
+    }
+    console.log(`${wrong.length ? 'FAIL' : 'ok  '} ${step.name} (${step.at.join(', ')})${wrong.length ? ': ' + wrong.join('; ') : ''}`);
+    failed ||= wrong.length > 0;
+  }
+  // A player hides its controls when the mouse rests on it: a resting pointer must not keep
+  // sending moves.
+  await moveTo(channel, 520, 800);
+  await new Promise((done) => setTimeout(done, 2800));
+  const rested = differences(await state(), { main: { player: '0', playerHover: '1' } });
+  console.log(`${rested.length ? 'FAIL' : 'ok  '} player controls hide 2 s after the pointer stops on it${rested.length ? ': ' + rested.join('; ') : ''}`);
+  failed ||= rested.length > 0;
+  channel.close();
+  process.exitCode = failed ? 1 : 0;
 }

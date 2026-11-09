@@ -141,6 +141,11 @@ final class BrowserSettings {
     /// checks `isTrusted` takes the click. Off by default: it rests on private WebKit API that has
     /// only been tried in the simulator (docs/research/2026-11-09-trusted-click.md).
     var trustedClicks: Bool { didSet { defaults.set(trustedClicks, forKey: Keys.trustedClicks) } }
+    /// Hover: WebKit moves its own mouse to the pointer (`PointerHover`), so menus, tooltips and
+    /// player controls that open under a mouse open under the pointer. On by default, as a mouse
+    /// behaves; the switch is there because it rests on private WebKit API
+    /// (docs/research/2026-11-09-pointer-hover.md).
+    var pageHover: Bool { didSet { defaults.set(pageHover, forKey: Keys.pageHover) } }
     /// Whether this profile's media stays out of the system's Now Playing.
     var hidesNowPlaying: Bool {
         NowPlayingPrivacy.hides(choice: hideNowPlaying, profileHasPIN: Profiles.shared.active?.hasPIN == true)
@@ -200,6 +205,7 @@ final class BrowserSettings {
         static let blockAllCookies = "settings.blockAllCookies"
         static let hideNowPlaying = "settings.hideNowPlaying"
         static let trustedClicks = "settings.trustedClicks"
+        static let pageHover = "settings.pageHover"
         /// The iCloud bookmark sync switch, which is gone; deleted at launch.
         static let removedICloudSync = "settings.iCloudSync"
         static let siteZooms = "settings.siteZoomList"
@@ -246,6 +252,7 @@ final class BrowserSettings {
             Keys.clickThroughLayers: false,
             Keys.blockAllCookies: false,
             Keys.trustedClicks: false,
+            Keys.pageHover: true,
         ])
         searchEngine = SearchEngine(rawValue: defaults.string(forKey: Keys.searchEngine) ?? "") ?? .default
         userAgentMode = UserAgentMode(rawValue: defaults.string(forKey: Keys.userAgent) ?? "") ?? .desktop
@@ -284,6 +291,7 @@ final class BrowserSettings {
         answerCookieBanners = defaults.bool(forKey: Keys.answerCookieBanners)
         blockAllCookies = defaults.bool(forKey: Keys.blockAllCookies)
         trustedClicks = defaults.bool(forKey: Keys.trustedClicks)
+        pageHover = defaults.bool(forKey: Keys.pageHover)
         // `bool(forKey:)` also reads a launch argument's "NO", which is a string.
         hideNowPlaying =
             defaults.object(forKey: Keys.hideNowPlaying) == nil ? nil : defaults.bool(forKey: Keys.hideNowPlaying)
