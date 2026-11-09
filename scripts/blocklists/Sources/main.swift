@@ -45,7 +45,7 @@ func fetch(_ url: URL, maxBytes: Int) async throws -> (data: Data, response: HTT
 
 /// Converts `text` as the app does on the TV, and checks the JSON is what WebKit expects: an
 /// array with the stated number of rules.
-func convert(_ text: String, label: String) async throws -> ConvertedRules {
+func convert(_ text: String, label: String, library: ScriptletLibrary) async throws -> ConvertedRules {
     let result = try await SafariListConverter(library: library).convert(text)
     guard let array = try JSONSerialization.jsonObject(with: Data(result.json.utf8)) as? [Any],
         array.count == result.rules
@@ -111,7 +111,7 @@ var texts: [String: String] = [:]
 for (list, raw, response, text) in fetched {
     let converted = list.group == HostPruning.group ? HostPruning.prune(text, covered: covered) : text
     texts[list.id] = converted
-    let alone = try await convert(converted, label: list.id)
+    let alone = try await convert(converted, label: list.id, library: library)
     sources.append(
         .init(
             id: list.id, title: list.title, url: list.url, fetched: now,
@@ -130,7 +130,7 @@ var manifestGroups: [BlocklistManifest.Group] = []
 for group in groups {
     let text = group.listIDs.compactMap { texts[$0] }.joined(separator: "\n")
     try text.write(to: work.appendingPathComponent("group-\(group.name).txt"), atomically: true, encoding: .utf8)
-    let result = try await convert(text, label: "group \(group.name)")
+    let result = try await convert(text, label: "group \(group.name)", library: library)
     guard result.rules <= BlocklistGrouping.ruleLimit else {
         throw Failure("group \(group.name) has \(result.rules) rules, over WebKit's limit")
     }
