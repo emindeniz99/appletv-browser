@@ -248,6 +248,20 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     a new phone?" with the number the phone shows; Allow pairs it, Deny
     says the TV did not allow it. See
     [`remote.md`](remote.md#add-to-home-screen).
+41. **Source A in the page.** In a private tab, open the film site from
+    the 2026-11-07 research (its real name is in the private notes, not
+    here), choose source A and click its player once. Expected: the time
+    moves past 00:00 and the sound keeps going. If it stays at 00:00,
+    the diagnostics log's `Page media stopped after …` line and the frame
+    probe's `pause` / `volumechange` lines say what stopped it. Open bug:
+    [`2026-11-08-source-a-stuck-at-zero.md`](bugs/2026-11-08-source-a-stuck-at-zero.md)
+    (the audio session mixes with WebKit's since `fix/open-bugs`, never
+    tried on the TV).
+42. **Why a page process ends.** Leave the exchange-rate page of
+    [`2026-11-07-page-process-keeps-ending.md`](bugs/2026-11-07-page-process-keeps-ending.md)
+    open for 5 minutes. Each `Web content process ended on … ; reloading`
+    line now gives the reason in brackets (`memory limit`, `crash`,
+    `CPU limit`); record it in the bug.
 
 ## Results
 
