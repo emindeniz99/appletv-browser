@@ -116,6 +116,7 @@ def index(handler, query):
             ("/drag", "Drag mode: a range slider, a box moved by mouse handlers, a canvas to draw on"),
             ("/dblclick", "Clicks with detail, double clicks, and a link set on mousemove"),
             ("/trusted-click", "Whether a click counts as the user's: isTrusted, user activation and window.open, in the page and in another origin's frame"),
+            ("/hover", "Hover: a CSS menu, a mouseenter menu, a tooltip, a player whose controls show on mousemove, and another origin's frame"),
             ("/late-button", "A button that appears under the resting pointer 3 s after the load (hover refresh)"),
             ("/frames", "A field and a button in a same-origin frame, and a button in a shadow root"),
             ("/storage", "localStorage and IndexedDB: written on the first visit, read back on later ones"),
@@ -2242,6 +2243,145 @@ def trusted_click_frame(handler, query):
     )
 
 
+HOVER_SCRIPT = """
+var where = WHERE, log = {}, last = '';
+function mark(name, e) {
+  var entry = log[name] || (log[name] = {});
+  entry[e.type] = (entry[e.type] || '') + (e.isTrusted ? 'T' : 'f');
+  if (entry[e.type].length > 6) { entry[e.type] = entry[e.type].slice(-6); }
+}
+function watch(name, el) {
+  ['pointerover', 'pointerenter', 'mouseover', 'mouseenter', 'pointermove', 'mousemove',
+   'pointerout', 'pointerleave', 'mouseout', 'mouseleave'].forEach(function(type) {
+    el.addEventListener(type, function(e) { if (e.target === el || !/enter|leave/.test(type)) { mark(name, e); } }, true);
+  });
+}
+function shown(id) {
+  var el = document.getElementById(id);
+  if (!el) { return 0; }
+  var st = getComputedStyle(el);
+  return st.display !== 'none' && st.visibility !== 'hidden' ? 1 : 0;
+}
+function hovered(id) { var el = document.getElementById(id); return el && el.matches(':hover') ? 1 : 0; }
+function state() {
+  var s = {where: where, page: document.documentElement.matches(':hover') ? 1 : 0};
+  OPENERS.forEach(function(pair) { s[pair[0]] = shown(pair[1]); s[pair[0] + 'Hover'] = hovered(pair[2]); });
+  return s;
+}
+function report() {
+  var s = state(), q = Object.keys(s).map(function(k) { return k + '=' + s[k]; }).join('&');
+  var line = q + '&events=' + encodeURIComponent(JSON.stringify(log));
+  var status = document.getElementById('status');
+  if (status) { status.textContent = q.replace(/&/g, ' '); }
+  if (line === last) { return; }
+  last = line;
+  fetch('/hover/report?' + line);
+}
+setInterval(report, 250);
+"""
+
+
+def hover_script(where, openers):
+    return HOVER_SCRIPT.replace("WHERE", json.dumps(where)).replace("OPENERS", json.dumps(openers))
+
+
+@route("/hover")
+def hover(handler, query):
+    # Hover the way a desktop mouse does it. Four things that open only under a mouse, at fixed
+    # places so a scripted check can move the pointer onto them (the web view fills the 1920 x 1080
+    # screen at 100% zoom, so CSS pixels are screen points):
+    #   css     (100, 200)-(460, 280): a CSS-only menu, its list shown by `#css-menu:hover .list`
+    #   js      (560, 200)-(920, 280): a menu that a mouseenter handler opens and mouseleave closes
+    #   tip     (1020, 200)-(1380, 280): a tooltip that mouseover shows and mouseout hides
+    #   nav     (560, 400)-(920, 480): a link whose wrapper's :hover shows a list of links below it,
+    #           as site navigation bars do (the one a link mode ring can reach)
+    #   player  (100, 600)-(920, 980): controls that each mousemove shows and 2 s without one hide
+    #   frame   (1020, 600)-(1820, 980): a frame from the server's other name (another origin)
+    #           with a CSS menu at its (40, 40)-(400, 120) and a mouseenter menu at (440, 40)-(760, 120)
+    # The free area (1500, 100)-(1900, 500) is where to move away to. Each frame reports what is
+    # open (1 or 0), whether its trigger matches :hover, and the last hover events it saw on each
+    # trigger with T or f for isTrusted, to /hover/report; GET /hover/state returns the latest per
+    # frame, ?reset=1 empties it.
+    port = handler.server.server_port
+    frame = f"//{other_host(handler)}:{port}/hover-frame"
+    openers = [["css", "css-list", "css-menu"], ["js", "js-list", "js-menu"], ["tip", "tip-box", "tip-target"],
+               ["nav", "nav-list", "nav"], ["player", "controls", "player"]]
+    return (
+        "<!doctype html><html><head><meta charset=utf-8><title>Hover</title><style>"
+        "body{font:26px -apple-system,sans-serif;margin:0;background:#fff;color:#111}"
+        "h1{position:fixed;left:100px;top:40px;margin:0;font-size:40px}"
+        ".box{position:fixed;width:360px;height:80px;line-height:80px;text-align:center;background:#dde;"
+        "border-radius:10px}"
+        ".list{display:none;position:absolute;left:0;top:80px;width:360px;background:#fff;border:2px solid #446;"
+        "text-align:left;line-height:56px}.list a{display:block;padding:0 20px}"
+        ".list a:hover{background:#cfe}"
+        "#css-menu{left:100px;top:200px}#css-menu:hover .list{display:block}#css-menu:hover{background:#bcf}"
+        "#js-menu{left:560px;top:200px}"
+        "#tip-target{left:1020px;top:200px}"
+        "#nav{left:560px;top:400px;background:none}#nav>a{display:block;background:#dde;border-radius:10px}"
+        "#nav:hover .list{display:block}#nav .list{z-index:2}"
+        "#tip-box{display:none;position:fixed;left:1020px;top:290px;width:360px;padding:12px;background:#333;"
+        "color:#fff;font-size:22px;line-height:30px}"
+        "#player{position:fixed;left:100px;top:600px;width:820px;height:380px;background:#123;color:#fff}"
+        "#controls{position:absolute;left:0;right:0;bottom:0;height:80px;background:rgba(255,255,255,.3);"
+        "line-height:80px;padding-left:20px;visibility:hidden}"
+        "#frame{position:fixed;left:1020px;top:600px;width:800px;height:380px;border:0;outline:4px solid #888}"
+        "#status{position:fixed;left:100px;top:1010px;font-size:20px;color:#555}"
+        "</style></head><body>"
+        "<h1>Hover</h1>"
+        "<div id=css-menu class=box>CSS menu<div id=css-list class=list><a href='#a'>Item A</a>"
+        "<a href='#b'>Item B</a><a href='#c'>Item C</a></div></div>"
+        "<div id=js-menu class=box>Script menu<div id=js-list class=list><a href='#d'>Item D</a>"
+        "<a href='#e'>Item E</a></div></div>"
+        "<div id=nav class=box><a href='#nav'>Navigation link</a><div id=nav-list class=list>"
+        "<a href='#n1'>Section 1</a><a href='#n2'>Section 2</a></div></div>"
+        "<div id=tip-target class=box>Tooltip</div><div id=tip-box>A tooltip shown on mouseover</div>"
+        "<div id=player>Player: controls show on mousemove<div id=controls>&#9654; 0:00 / 1:00</div></div>"
+        f'<iframe id=frame src="{frame}"></iframe>'
+        "<div id=status></div>"
+        f"<script>{hover_script('main', openers)}"
+        "var jsMenu = document.getElementById('js-menu'), jsList = document.getElementById('js-list');"
+        "jsMenu.addEventListener('mouseenter', function() { jsList.style.display = 'block'; });"
+        "jsMenu.addEventListener('mouseleave', function() { jsList.style.display = 'none'; });"
+        "var tip = document.getElementById('tip-target'), tipBox = document.getElementById('tip-box');"
+        "tip.addEventListener('mouseover', function() { tipBox.style.display = 'block'; });"
+        "tip.addEventListener('mouseout', function() { tipBox.style.display = 'none'; });"
+        "var player = document.getElementById('player'), controls = document.getElementById('controls');"
+        "var idle = null;"
+        "player.addEventListener('mousemove', function() {"
+        " controls.style.visibility = 'visible'; clearTimeout(idle);"
+        " idle = setTimeout(function() { controls.style.visibility = 'hidden'; }, 2000); });"
+        "watch('css', document.getElementById('css-menu')); watch('js', jsMenu); watch('tip', tip);"
+        "watch('player', player);"
+        "</script></body></html>"
+    )
+
+
+@route("/hover-frame")
+def hover_frame(handler, query):
+    openers = [["fcss", "fcss-list", "fcss-menu"], ["fjs", "fjs-list", "fjs-menu"]]
+    return (
+        "<!doctype html><html><head><meta charset=utf-8><style>"
+        "body{margin:0;font:24px sans-serif;background:#f4f4f4;height:100vh}"
+        ".box{position:absolute;top:40px;height:80px;line-height:80px;text-align:center;background:#dde}"
+        ".list{display:none;position:absolute;left:0;top:80px;right:0;background:#fff;border:2px solid #446;"
+        "line-height:50px}"
+        "#fcss-menu{left:40px;width:360px}#fcss-menu:hover .list{display:block}"
+        "#fjs-menu{left:440px;width:320px}"
+        "#status{position:absolute;left:40px;bottom:20px;font-size:18px;color:#555}"
+        "</style></head><body>"
+        "<div id=fcss-menu class=box>Frame CSS menu<div id=fcss-list class=list>Item F</div></div>"
+        "<div id=fjs-menu class=box>Frame script menu<div id=fjs-list class=list>Item G</div></div>"
+        "<div id=status></div>"
+        f"<script>{hover_script('frame', openers)}"
+        "var m = document.getElementById('fjs-menu'), l = document.getElementById('fjs-list');"
+        "m.addEventListener('mouseenter', function() { l.style.display = 'block'; });"
+        "m.addEventListener('mouseleave', function() { l.style.display = 'none'; });"
+        "watch('fcss', document.getElementById('fcss-menu')); watch('fjs', m);"
+        "</script></body></html>"
+    )
+
+
 @route("/watchdog")
 def watchdog(handler, query):
     # A page whose player has a watchdog: whenever its video pauses, the script plays it again 300
@@ -2507,6 +2647,14 @@ class Handler(BaseHTTPRequestHandler):
             if "reset" in parse_qs(url.query):
                 STATE.pop("trusted-click", None)
             return self.send(200, json.dumps(STATE.get("trusted-click", [])), "application/json")
+        if url.path == "/hover/report":
+            entry = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": round(time.time(), 2)}
+            STATE.setdefault("hover", {})[entry.get("where", "?")] = entry
+            return self.send(204, "")
+        if url.path == "/hover/state":
+            if "reset" in parse_qs(url.query):
+                STATE.pop("hover", None)
+            return self.send(200, json.dumps(STATE.get("hover", {})), "application/json")
         if url.path == "/watchdog/report":
             STATE["watchdog"] = {k: v[0] for k, v in parse_qs(url.query).items()} | {"at": round(time.time(), 1)}
             return self.send(204, "")
