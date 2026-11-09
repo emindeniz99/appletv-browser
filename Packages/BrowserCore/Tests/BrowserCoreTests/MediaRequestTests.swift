@@ -239,4 +239,41 @@ import Testing
         #expect(MediaRequest.sendsCookies(mediaURL: try url("https://media.bbc.co.uk/a.m3u8"), pageURL: bbc))
         #expect(!MediaRequest.sendsCookies(mediaURL: try url("https://evil.co.uk/a.m3u8"), pageURL: bbc))
     }
+
+    @Test("A redirect to another host drops the Referer: signed media hosts behind a redirector refuse it")
+    func redirectToAnotherHost() throws {
+        let headers = ["Referer": "https://www.example.com/watch?v=1", "User-Agent": "WB", "Cookie": "session=1"]
+        // The cookie was matched to the first host; the other host gets none of it.
+        let kept = MediaRequest.redirectHeaders(
+            headers, from: try url("https://www.example.com/r/1"), to: try url("https://storage.example.net/s?sig=x"))
+        #expect(kept == ["User-Agent": "WB"])
+        // Another host of the same site is another host: the rule is about the host, not the site.
+        let sameSite = MediaRequest.redirectHeaders(
+            headers, from: try url("https://www.example.com/r/1"), to: try url("https://cdn.example.com/a.mp4"))
+        #expect(sameSite["Referer"] == nil && sameSite["Cookie"] == nil)
+    }
+
+    @Test("A redirect within the host keeps the Referer, so hotlink protection there still sees the page")
+    func redirectWithinTheHost() throws {
+        let headers = ["Referer": "https://www.example.com/watch?v=1", "Cookie": "a=1"]
+        let kept = MediaRequest.redirectHeaders(
+            headers, from: try url("https://WWW.example.com/r/1"), to: try url("https://www.example.com/a.mp4"))
+        #expect(kept == headers)
+    }
+
+    @Test("Origin never goes with a media request, whatever the redirect and however the header is spelled")
+    func originNeverGoes() throws {
+        let headers = ["origin": "https://www.example.com", "ORIGIN": "x", "Referer": "https://www.example.com/"]
+        let same = MediaRequest.redirectHeaders(
+            headers, from: try url("https://www.example.com/r"), to: try url("https://www.example.com/a.mp4"))
+        #expect(same == ["Referer": "https://www.example.com/"])
+        let other = MediaRequest.redirectHeaders(
+            headers, from: try url("https://www.example.com/r"), to: try url("https://media.example.net/a.mp4"))
+        #expect(other.isEmpty)
+        // And the headers the player starts with never hold one.
+        #expect(
+            MediaRequest.headers(
+                mediaURL: try url("https://media.example.net/a.mp4"), referrerURL: try url("https://www.example.com/")
+            ).keys.map { $0.lowercased() } == ["referer"])
+    }
 }

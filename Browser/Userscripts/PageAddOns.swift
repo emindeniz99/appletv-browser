@@ -4,8 +4,8 @@
 //
 //  The scripts a page gets beyond the browser's base ones, decided at each main-frame
 //  navigation before its first request (`BrowserWebView.applyPageScripts`): the block lists'
-//  advanced rules, the user's site CSS and hidden elements, the reading choices, userscripts and
-//  extensions' content scripts. Each names its world;
+//  advanced rules, the user's site CSS and hidden elements, the reading choices, userscripts,
+//  extensions' content scripts and Let Clicks Through. Each names its world;
 //  none ever runs in a world other than the one it names.
 //
 
@@ -121,6 +121,12 @@ enum PageAddOns {
                     mainFrameOnly: injection.mainFrameOnly, world: world, handlerName: injection.handlerName))
         }
         scripts += ExtensionLibrary.shared.pageScripts(for: page, isPrivate: isPrivate)
+        // Let Clicks Through (Settings and This Site): the sweep for invisible click-catching
+        // layers, in the main frame, from the end of the document (`ClickCatchers`).
+        if BrowserSettings.shared.clicksThrough(for: page, isPrivate: isPrivate) {
+            scripts.append(
+                PageScript(source: ClickCatchers.script, injectionTime: 1, mainFrameOnly: true, world: .client))
+        }
         // Hide What's Playing from Other Devices: a neutral title on every media element, in every
         // frame (an embedded player is a frame), so WebKit publishes it instead of the page's
         // title or site. A private tab's title is empty in Now Playing already.
