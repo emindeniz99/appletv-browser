@@ -140,6 +140,32 @@ import Testing
         #expect(tree.route(to: id(tree, "a")) == .backForward(-2, url: url("a")))
     }
 
+    @Test("Where a page is for Back and Forward")
+    func relation() {
+        var tree = branched()
+        #expect(tree.relation(of: id(tree, "c")) == .current)
+        #expect(tree.relation(of: id(tree, "a")) == .back(1))
+        #expect(tree.relation(of: id(tree, "b")) == .branch)
+        tree.sync(list: list(["a", "c"]), current: 0, at: start + 40)
+        #expect(tree.relation(of: id(tree, "c")) == .forward(1))
+    }
+
+    @Test("Search finds pages by title or host, ignoring case and accents, the latest first")
+    func search() {
+        var tree = NavigationTree()
+        tree.sync(list: [NavigationTree.Entry(url: url("a"), title: "Kırmızı Mercimek Çorbası")], current: 0, at: start)
+        tree.sync(
+            list: [
+                NavigationTree.Entry(url: url("a"), title: "Kırmızı Mercimek Çorbası"),
+                NavigationTree.Entry(url: URL(string: "https://www.other.example/x")!, title: "Soup again"),
+            ], current: 1, at: start + 1)
+        #expect(tree.matches("corbasi").count == 1, "accents and case do not matter")
+        #expect(tree.matches("other.example") == [tree.path[1]], "the host counts; www. does not")
+        #expect(tree.matches("o").first == tree.path[1], "the page visited last comes first")
+        #expect(tree.matches("  ").isEmpty)
+        #expect(tree.matches("nothing here").isEmpty)
+    }
+
     @Test("Going to the same address again from the same page is the same node")
     func sameChildAgain() {
         var tree = NavigationTree()

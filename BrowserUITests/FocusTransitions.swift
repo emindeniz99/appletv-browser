@@ -1023,36 +1023,6 @@ nonisolated final class FocusTransitions: XCTestCase {
             "a private tab's Dark Pages reached a normal tab or outlived the app")
     }
 
-    /// Tab History keeps what WebKit's list drops (owner, 2026-11-08): `/branch?step=a` moves on
-    /// to step b, Back returns to a, which moves on to step c, so b is left on a branch. The panel
-    /// shows it with its time, and choosing it opens step b again.
-    @MainActor
-    func testTabHistoryShowsBranchAndOpensIt() {
-        let app = launch(page: "/branch?step=a")
-        XCTAssertTrue(waitForAddress(app, containing: "step=b"), "the page did not move on to step b")
-        openMenu(app)
-        choose(app, "menu.back")
-        expectFocus(app, on: Self.surface, "the page after Back")
-        XCTAssertTrue(waitForAddress(app, containing: "step=c"), "step a did not move on to step c")
-        openMenu(app)
-        choose(app, "menu.tabHistory")
-        // XCUITest reports the list's cell as focused, not the button in it: found by label.
-        let current = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Branch step c'")
-        XCTAssertTrue(
-            app.descendants(matching: .any).matching(current).firstMatch.waitForExistence(timeout: 5),
-            "Tab History did not open on the current page")
-        let branch = app.buttons.matching(
-            NSPredicate(format: "identifier == 'tabHistory.page' AND label CONTAINS 'step=b'")
-        ).firstMatch
-        XCTAssertTrue(branch.waitForExistence(timeout: 3), "step b is not in Tab History")
-        XCTAssertEqual(branch.value as? String, "Other Branch", "step b is not shown as a branch")
-        let onBranch = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Branch step b'")
-        XCTAssertTrue(pressDown(app, until: onBranch, presses: 8), "focus did not reach step b")
-        XCUIRemote.shared.press(.select)
-        expectFocus(app, on: Self.surface, "the page after choosing step b")
-        XCTAssertTrue(waitForAddress(app, containing: "step=b"), "choosing step b did not open it")
-    }
-
     /// Holding Select on the menu's Back opens Tab History, as a held Back button does in a
     /// desktop browser (the remote's own Back cannot be held: tvOS takes it).
     @MainActor
@@ -1063,7 +1033,9 @@ nonisolated final class FocusTransitions: XCTestCase {
         let back = app.buttons["menu.back"]
         moveFocus(app, to: back)
         XCUIRemote.shared.press(.select, forDuration: 1.2)
-        let current = NSPredicate(format: "hasFocus == true AND label BEGINSWITH 'Branch step b'")
+        // Tab History's map holds focus, on the current page (TabHistoryTests has the rest).
+        let current = NSPredicate(
+            format: "hasFocus == true AND identifier == 'tabHistory.map' AND label BEGINSWITH 'Branch step b'")
         XCTAssertTrue(
             app.descendants(matching: .any).matching(current).firstMatch.waitForExistence(timeout: 5),
             "holding Select on Back did not open Tab History on the current page")

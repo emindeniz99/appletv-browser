@@ -105,6 +105,7 @@ def index(handler, query):
             ("/readability", "px, rem and em text, thin grey text, fixed and sticky bars, a cookie dialog and a mini player (Reading)"),
             ("/next?to=/find", "A page that moves on by itself (session saving)"),
             ("/branch?step=a", "Moves on to step b, and to step c once you come back to it (Tab History's branches)"),
+            ("/hop?p=a&plan=b,~,c", "Walks a plan of pages and Backs, one a second, then stops (Tab History's tree map)"),
             ("/late-title", "A page that sets its title two seconds after it loaded (history titles)"),
             ("/drag", "Drag mode: a range slider, a box moved by mouse handlers, a canvas to draw on"),
             ("/dblclick", "Clicks with detail, double clicks, and a link set on mousemove"),
@@ -922,6 +923,33 @@ def branch(handler, query):
             "setTimeout(function() { location.href = '/branch?step=' + next; }, 1000); });</script>"
         )
     return page(f"Branch step {step}", f"<p>Step {step}.</p>{script}")
+
+
+@route("/hop")
+def hop(handler, query):
+    # Tab History's tree map, without typing: the first page takes a plan, a list of page names
+    # and "~" for Back, and the tab walks it one step a second, then stops. /hop?p=a&plan=b,~,c
+    # goes a, b, back to a, c, leaving b on a branch; the pages do nothing once the plan is done,
+    # so a test can go Back and Forward through them. The plan lives in the tab's sessionStorage.
+    name = query.get("p", ["a"])[0]
+    if not re.fullmatch(r"[a-z0-9]{1,12}", name):
+        name = "a"
+    plan = query.get("plan", [""])[0]
+    if not re.fullmatch(r"[a-z0-9~,]{0,400}", plan):
+        plan = ""
+    script = (
+        "<script>window.addEventListener('pageshow', function() {"
+        f"var given = {json.dumps(plan)};"
+        "if (given && !sessionStorage.getItem('hop-plan')) {"
+        "sessionStorage.setItem('hop-plan', given); sessionStorage.setItem('hop-at', '0'); }"
+        "var steps = (sessionStorage.getItem('hop-plan') || '').split(',').filter(Boolean);"
+        "var at = Number(sessionStorage.getItem('hop-at') || '0');"
+        "if (at >= steps.length) return;"
+        "setTimeout(function() { sessionStorage.setItem('hop-at', String(at + 1));"
+        "if (steps[at] === '~') history.back(); else location.href = '/hop?p=' + steps[at]; }, 900); });"
+        "</script>"
+    )
+    return page(f"Hop {name}", f"<p>Page {name}.</p>{script}")
 
 
 @route("/next")

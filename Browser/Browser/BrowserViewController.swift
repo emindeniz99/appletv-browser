@@ -2238,11 +2238,23 @@ final class BrowserViewController: UIViewController {
         case .tabHistory:
             // The menu's Tab History, a held Select on its Back or Forward, and the phone's held
             // Back (`RemoteCommand.Button.tabHistory`, `PhoneRemote.press`).
+            // The page on screen gets its snapshot first (the menu takes one as it opens; the
+            // phone's held Back does not pass through the menu).
+            tab.captureSnapshot()
             presentPanel(
                 TabHistoryView(
-                    tree: tab.navigationTree, isPrivate: tab.isPrivate,
+                    tree: tab.navigationTree, tabID: tab.id, isPrivate: tab.isPrivate,
                     onChoose: { [weak self, weak tab] id in
                         self?.dismiss(animated: true) { tab?.openFromHistory(id) }
+                    },
+                    onOpenInNewTab: { [weak self, weak tab] id in
+                        guard let url = tab?.navigationTree.node(id)?.url else { return }
+                        // Play/Pause: the page in a new tab, switched to; private from a private tab.
+                        self?.dismiss(animated: true) {
+                            guard let self else { return }
+                            self.tabManager.newTab(
+                                url: url, select: true, after: tab, isPrivate: tab?.isPrivate ?? false)
+                        }
                     },
                     dismiss: { [weak self] in self?.dismiss(animated: true) }))
         }

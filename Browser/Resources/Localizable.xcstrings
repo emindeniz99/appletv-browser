@@ -313,6 +313,16 @@
         }
       }
     },
+    "%@ — %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ — %2$@"
+          }
+        }
+      }
+    },
     "%@ — Not Secure" : {
       "localizations" : {
         "tr" : {
@@ -410,12 +420,62 @@
         }
       }
     },
+    "%lld back" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld geri"
+          }
+        }
+      }
+    },
     "%lld blocked" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld engellendi"
+          }
+        }
+      }
+    },
+    "%lld branches" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld branch"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld branches"
+                }
+              }
+            }
+          }
+        },
+        "tr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld dal"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld dal"
+                }
+              }
+            }
           }
         }
       }
@@ -461,6 +521,16 @@
         }
       }
     },
+    "%lld forward" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ileri"
+          }
+        }
+      }
+    },
     "%lld min left" : {
       "localizations" : {
         "tr" : {
@@ -494,6 +564,126 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld açık"
+          }
+        }
+      }
+    },
+    "%lld pages" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld page"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pages"
+                }
+              }
+            }
+          }
+        },
+        "tr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sayfa"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sayfa"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld pages match “%@”" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld page matches “%@”"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pages match “%@”"
+                }
+              }
+            }
+          }
+        },
+        "tr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "“%2$@” ile eşleşen %1$lld sayfa"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "“%2$@” ile eşleşen %1$lld sayfa"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld pages on %@" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld page on %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pages on %@"
+                }
+              }
+            }
+          }
+        },
+        "tr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%2$@ sitesinde %1$lld sayfa"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%2$@ sitesinde %1$lld sayfa"
+                }
+              }
+            }
           }
         }
       }
@@ -551,6 +741,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld izleyici engellendi"
+          }
+        }
+      }
+    },
+    "%lld visits, last %@" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld visit, last %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld visits, last %@"
+                }
+              }
+            }
+          }
+        },
+        "tr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld ziyaret, son: %2$@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%1$lld ziyaret, son: %2$@"
+                }
+              }
+            }
           }
         }
       }
@@ -958,6 +1188,16 @@
         }
       }
     },
+    "Another branch" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başka bir dal"
+          }
+        }
+      }
+    },
     "Answer Cookie Banners" : {
       "localizations" : {
         "tr" : {
@@ -1126,6 +1366,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Geri ve İleri"
+          }
+        }
+      }
+    },
+    "Back then goes to %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geri sonra şuraya gider: %@"
           }
         }
       }
@@ -1557,6 +1807,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Katmanları Temizle"
+          }
+        }
+      }
+    },
+    "Clear Search" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aramayı Temizle"
           }
         }
       }
@@ -2572,6 +2832,16 @@
         }
       }
     },
+    "Folded pages" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Katlanmış sayfalar"
+          }
+        }
+      }
+    },
     "For extensions that are mostly content scripts. The browser provides storage, messages and ports, translations, network rules and a little of tabs; an extension's popup and options page open here, as there is no toolbar." : {
       "localizations" : {
         "tr" : {
@@ -2694,12 +2964,92 @@
         }
       }
     },
+    "Go back %lld pages" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Go back %lld page"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Go back %lld pages"
+                }
+              }
+            }
+          }
+        },
+        "tr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sayfa geri git"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sayfa geri git"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Go back a page. On the start page, return to your page" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bir sayfa geri gider. Başlangıç sayfasında sayfanıza döner"
+          }
+        }
+      }
+    },
+    "Go forward %lld pages" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Go forward %lld page"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Go forward %lld pages"
+                }
+              }
+            }
+          }
+        },
+        "tr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sayfa ileri git"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sayfa ileri git"
+                }
+              }
+            }
           }
         }
       }
@@ -3881,6 +4231,26 @@
         }
       }
     },
+    "Nothing matches “%@”" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” ile eşleşen sayfa yok"
+          }
+        }
+      }
+    },
+    "Now" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şimdi"
+          }
+        }
+      }
+    },
     "OK" : {
       "localizations" : {
         "tr" : {
@@ -4022,6 +4392,16 @@
         }
       }
     },
+    "Open in New Tab" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni Sekmede Aç"
+          }
+        }
+      }
+    },
     "Open on Your Phone" : {
       "localizations" : {
         "tr" : {
@@ -4048,6 +4428,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Menüyü açar: adres çubuğu, sekmeler, favoriler ve araçlar"
+          }
+        }
+      }
+    },
+    "Open this page" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sayfayı aç"
+          }
+        }
+      }
+    },
+    "Opened %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Açıldı: %@"
           }
         }
       }
@@ -4181,6 +4581,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diğer Sayfalar"
+          }
+        }
+      }
+    },
+    "Other lines" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diğer hatlar"
           }
         }
       }
@@ -4608,6 +5018,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu tvOS sürümünde gizli sekmeler kullanılamıyor."
+          }
+        }
+      }
+    },
+    "Private · not saved" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizli · kaydedilmez"
           }
         }
       }
@@ -5379,6 +5799,46 @@
         }
       }
     },
+    "Show these %lld pages" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Show this %lld page"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Show these %lld pages"
+                }
+              }
+            }
+          }
+        },
+        "tr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Bu %lld sayfayı göster"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Bu %lld sayfayı göster"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Shown" : {
       "localizations" : {
         "tr" : {
@@ -5532,6 +5992,16 @@
         }
       }
     },
+    "Snapshot" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Görüntü"
+          }
+        }
+      }
+    },
     "Social Widgets" : {
       "comment" : "Block list kind",
       "localizations" : {
@@ -5579,6 +6049,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Başlangıç Sayfası"
+          }
+        }
+      }
+    },
+    "Stay here" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Burada kal"
           }
         }
       }
@@ -6197,6 +6677,16 @@
         }
       }
     },
+    "This page" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sayfa"
+          }
+        }
+      }
+    },
     "This page already fills the screen's width." : {
       "localizations" : {
         "tr" : {
@@ -6433,6 +6923,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "example.com gibi bir site yazın."
+          }
+        }
+      }
+    },
+    "Type or dictate" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yazın ya da söyleyin"
           }
         }
       }
@@ -6835,6 +7335,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "chrome.%@"
+          }
+        }
+      }
+    },
+    "closes Tab History" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sekme Geçmişi kapanır"
           }
         }
       }
@@ -7593,6 +8103,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Her profil kendi oturum açma bilgilerini, geçmişini, yer imlerini, sekmelerini ve ayarlarını saklar. Kilitleme süresi PIN'i olan profiller için geçerlidir."
+          }
+        }
+      }
+    },
+    "the run unfolds in place" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sayfalar yerinde açılır"
           }
         }
       }

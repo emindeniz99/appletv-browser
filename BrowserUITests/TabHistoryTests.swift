@@ -1,0 +1,348 @@
+//
+//  TabHistoryTests.swift
+//  BrowserUITests
+//
+//  Tab History's tree map (owner, 2026-11-09). The test server's `/hop` page walks a plan of pages
+//  and Backs, then stops, so the tab has a known tree: `plan=b,~,c` leaves b on a branch above a,
+//  beside c. The map is one focusable button whose label and value name the page focus is on
+//  (`tabHistory.map`), so these read focus there.
+//
+
+import XCTest
+
+// Like FocusTransitions: the class opts out of the app's default MainActor isolation, and each
+// test runs on the main actor.
+nonisolated final class TabHistoryTests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    /// The owner's complaint was the presses it took to reach a page: the map opens on the page on
+    /// screen, not on the first page of the tab.
+    @MainActor
+    func testOpensFocusedOnCurrentPage() {
+        let app = launchBranched()
+        openTabHistory(app)
+        expectMap(app, on: "Hop c", value: "This page", "Tab History did not open on the current page")
+        XCTAssertTrue(app.descendants(matching: .any)["tabHistory.current"].exists, "the current page is not marked")
+        XCTAssertEqual(
+            app.descendants(matching: .any).matching(identifier: "tabHistory.page").count, 2,
+            "a and b are not both on the map")
+    }
+
+    /// Up and Down go to the line above and below; Left and Right follow a line.
+    @MainActor
+    func testMovesAcrossLines() {
+        let app = launchBranched()
+        openTabHistory(app)
+        expectMap(app, on: "Hop c", value: "This page", "the start")
+        XCUIRemote.shared.press(.up)
+        expectMap(app, on: "Hop b", value: "Another branch", "Up did not reach the branch above")
+        XCUIRemote.shared.press(.down)
+        expectMap(app, on: "Hop c", value: "This page", "Down did not come back to the main line")
+        XCUIRemote.shared.press(.left)
+        expectMap(app, on: "Hop a", value: "1 back", "Left did not follow the line back")
+        XCUIRemote.shared.press(.right)
+        expectMap(app, on: "Hop c", value: "This page", "Right did not follow the line forward")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after Tab History")
+    }
+
+    /// Five plain pages in a row fold into a pill; Select opens it in place, on its last page.
+    @MainActor
+    func testPillOpens() {
+        let app = launch(page: "/hop?p=a&plan=b,c,d,e,f,g")
+        XCTAssertTrue(waitForAddress(app, containing: "p=g", timeout: 20), "the plan did not reach g")
+        openTabHistory(app)
+        expectMap(app, on: "Hop g", value: "This page", "the start")
+        XCUIRemote.shared.press(.left)
+        expectMap(app, on: "5 pages on 127.0.0.1", value: "Folded pages", "b to f are not one pill")
+        XCUIRemote.shared.press(.select)
+        expectMap(app, on: "Hop f", value: "1 back", "Select did not open the pill on its last page")
+        XCUIRemote.shared.press(.left)
+        expectMap(app, on: "Hop e", value: "2 back", "the opened run is not a line of pages")
+        XCTAssertEqual(
+            app.descendants(matching: .any).matching(identifier: "tabHistory.pill").count, 0, "the pill is still there")
+    }
+
+    /// The owner's rule (2026-11-09): after choosing a page on another branch, Back goes to that
+    /// page's parent in the tree (a), not to the page it was chosen from (c), which is where
+    /// WebKit's own Back would go.
+    @MainActor
+    func testBackAfterBranchGoesToTreeParent() {
+        let app = launchBranched()
+        openTabHistory(app)
+        XCUIRemote.shared.press(.up)
+        expectMap(app, on: "Hop b", value: "Another branch", "Up did not reach b")
+        XCUIRemote.shared.press(.select)
+        expectFocus(app, on: Self.surface, "the page after choosing b")
+        XCTAssertTrue(waitForAddress(app, containing: "p=b"), "choosing b did not open it")
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(waitForAddress(app, containing: "p=a"), "Back from b did not go to its parent a")
+        // Forward goes back down the tree to b, the child visited last.
+        openMenu(app)
+        choose(app, "menu.forward")
+        expectFocus(app, on: Self.surface, "the page after Forward")
+        XCTAssertTrue(waitForAddress(app, containing: "p=b"), "Forward from a did not go to b")
+    }
+
+    /// Play/Pause on a page opens it in a new tab and switches to it; the tab it came from stays.
+    @MainActor
+    func testPlayPauseOpensNewTab() {
+        let app = launchBranched()
+        openTabHistory(app)
+        XCUIRemote.shared.press(.up)
+        expectMap(app, on: "Hop b", value: "Another branch", "Up did not reach b")
+        XCUIRemote.shared.press(.playPause)
+        expectFocus(app, on: Self.surface, "the new tab's page")
+        XCTAssertTrue(waitForAddress(app, containing: "p=b"), "the new tab is not on b")
+        openMenu(app)
+        XCTAssertTrue(app.descendants(matching: .any)["menu.tab.1"].exists, "no second tab was opened")
+        XCUIRemote.shared.press(.menu)
+    }
+
+    /// Typing filters the pages: focus jumps to the match, the others dim, and Menu clears the
+    /// search before it closes the screen.
+    @MainActor
+    func testSearchFilters() {
+        let app = launchBranched()
+        openTabHistory(app)
+        expectMap(app, on: "Hop c", value: "This page", "the start")
+        // b is on the top line; Up from there reaches the search field.
+        XCUIRemote.shared.press(.up)
+        expectMap(app, on: "Hop b", value: "Another branch", "Up did not reach b")
+        XCUIRemote.shared.press(.up)
+        expectFocus(app, on: "tabHistory.search", "the search field from the top line")
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1.5)
+        app.typeText("hop a")
+        // Menu closes the keyboard and keeps the text; Down goes back to the map, on the match.
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: "tabHistory.search", "the search field after the keyboard closed")
+        XCUIRemote.shared.press(.down)
+        expectMap(app, on: "Hop a", value: "1 back", "focus did not jump to the match")
+        let summary = app.descendants(matching: .any)["tabHistory.summary"].firstMatch
+        XCTAssertTrue(summary.label.contains("1 page matches"), "the header says \(summary.label)")
+        // Moves go between matches only: there is no other one.
+        XCUIRemote.shared.press(.right)
+        expectMap(app, on: "Hop a", value: "1 back", "Right left the only match")
+        XCUIRemote.shared.press(.menu)
+        XCTAssertTrue(waitForLabel(summary, containing: "3 pages"), "Menu did not clear the search: \(summary.label)")
+        expectFocus(app, on: "tabHistory.map", "the map after clearing the search")
+        XCUIRemote.shared.press(.menu)
+        expectFocus(app, on: Self.surface, "the page after Tab History")
+    }
+
+    /// Snapshots of a normal tab's pages go to the profile's Caches; a private tab's never reach
+    /// the disk (owner, 2026-11-09). The normal half proves the check can see a snapshot at all.
+    @MainActor
+    func testPrivateTabLeavesNoSnapshotOnDisk() throws {
+        let container = try XCTUnwrap(appContainer(), "the app's data container was not found")
+        clearSnapshots(in: container)
+        let normal = launchBranched()
+        openTabHistory(normal)
+        XCTAssertTrue(waitForSnapshots(in: container), "a normal tab wrote no snapshot")
+        normal.terminate()
+
+        clearSnapshots(in: container)
+        let privateApp = launchBranched(arguments: ["-WBTestPrivate", "YES"])
+        openTabHistory(privateApp)
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertEqual(snapshotFiles(in: container), [], "a private tab wrote snapshots to disk")
+        XCUIRemote.shared.press(.menu)
+        // The page itself was shown with its snapshot from memory (best effort, not asserted).
+    }
+
+    // MARK: Helpers
+
+    static let surface = "browser.surface"
+
+    private var server: String {
+        ProcessInfo.processInfo.environment["WB_SERVER"] ?? "http://127.0.0.1:8200"
+    }
+
+    /// a, b, Back to a, c: b on a branch above a, c the current page.
+    @MainActor
+    private func launchBranched(arguments: [String] = []) -> XCUIApplication {
+        let app = launch(page: "/hop?p=a&plan=b,~,c", arguments: arguments)
+        XCTAssertTrue(waitForAddress(app, containing: "p=c", timeout: 15), "the plan did not reach c")
+        return app
+    }
+
+    @MainActor
+    private func launch(page: String, arguments: [String] = []) -> XCUIApplication {
+        expectServer()
+        let app = XCUIApplication()
+        app.launchArguments =
+            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO", "-WBOpenURL", server + page] + arguments
+        let extra = ProcessInfo.processInfo.environment["WB_LAUNCH_ARGS"] ?? ""
+        app.launchArguments += extra.split(separator: " ").map(String.init)
+        app.launchEnvironment = Monkey.appEnvironment()
+        app.launch()
+        expectFocus(app, on: Self.surface, "the page after launch", timeout: 10)
+        return app
+    }
+
+    @MainActor
+    private func expectServer() {
+        guard let url = URL(string: server + "/hop") else { return XCTFail("not a URL: \(server)") }
+        let answered = XCTestExpectation(description: "the test server answers /hop")
+        let request = URLSession.shared.dataTask(with: url) { data, response, _ in
+            if (response as? HTTPURLResponse)?.statusCode == 200,
+                String(data: data ?? Data(), encoding: .utf8)?.contains("Hop a") == true
+            {
+                answered.fulfill()
+            }
+        }
+        request.resume()
+        let result = XCTWaiter().wait(for: [answered], timeout: 5)
+        request.cancel()
+        XCTAssertEqual(
+            result, .completed,
+            "No test server with /hop answers at \(server). Start /usr/bin/python3 scripts/test-server.py "
+                + "--port 8200 from this checkout (docs/testing.md).")
+    }
+
+    @MainActor
+    private func openTabHistory(_ app: XCUIApplication) {
+        openMenu(app)
+        choose(app, "menu.tabHistory")
+        expectFocus(app, on: "tabHistory.map", "Tab History's map")
+    }
+
+    /// Waits until the map has focus on the page labelled `label` (and, given, with `value`).
+    @MainActor
+    private func expectMap(
+        _ app: XCUIApplication, on label: String, value: String? = nil, _ what: String,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let map = app.buttons["tabHistory.map"].firstMatch
+        let predicate =
+            value.map { NSPredicate(format: "hasFocus == true AND label == %@ AND value == %@", label, $0) }
+            ?? NSPredicate(format: "hasFocus == true AND label == %@", label)
+        let result = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: map)], timeout: 5)
+        if result != .completed {
+            print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END")
+            XCTFail(
+                "\(what): the map is on \(map.label) (\(map.value as? String ?? "-")), focus \(map.hasFocus)",
+                file: file, line: line)
+        }
+    }
+
+    @MainActor
+    private func openMenu(_ app: XCUIApplication) {
+        XCUIRemote.shared.press(.playPause)
+        if !app.descendants(matching: .any)["menu.address"].waitForExistence(timeout: 3) {
+            XCUIRemote.shared.press(.playPause)
+        }
+        expectFocus(app, on: "menu.address", "the menu")
+    }
+
+    /// Waits for the page's address to contain `text`, opening the menu to read it and closing it
+    /// again.
+    @MainActor
+    private func waitForAddress(_ app: XCUIApplication, containing text: String, timeout: TimeInterval = 8) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            Thread.sleep(forTimeInterval: 1.5)
+            openMenu(app)
+            let address = app.buttons["menu.address"].label
+            XCUIRemote.shared.press(.menu)
+            expectFocus(app, on: Self.surface, "the page after reading its address")
+            if address.contains(text) { return true }
+        } while Date() < deadline
+        return false
+    }
+
+    @MainActor
+    private func waitForLabel(_ element: XCUIElement, containing text: String) -> Bool {
+        let match = NSPredicate(format: "label CONTAINS %@", text)
+        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: match, object: element)], timeout: 5)
+            == .completed
+    }
+
+    @MainActor
+    private func choose(_ app: XCUIApplication, _ identifier: String) {
+        let target = app.descendants(matching: .any)[identifier].firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 3), "\(identifier) is not on screen")
+        for _ in 0..<24 {
+            if target.hasFocus { break }
+            let from = focusedElement(app)
+            guard from.exists else { break }
+            let a = from.frame
+            let b = target.frame
+            let button: XCUIRemote.Button =
+                b.minY >= a.maxY - 4 ? .down : b.maxY <= a.minY + 4 ? .up : b.midX > a.midX ? .right : .left
+            XCUIRemote.shared.press(button)
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        XCTAssertTrue(target.hasFocus, "could not move focus to \(identifier)")
+        XCUIRemote.shared.press(.select)
+    }
+
+    @MainActor
+    private func focusedElement(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+    }
+
+    @MainActor
+    private func expectFocus(
+        _ app: XCUIApplication, on identifier: String, _ what: String, timeout: TimeInterval = 5,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let deadline = Date().addingTimeInterval(timeout)
+        var seen = "nothing"
+        repeat {
+            let element = focusedElement(app)
+            if element.exists {
+                seen = "\(element.identifier)|\(element.label)"
+                if element.identifier == identifier { return }
+            }
+            Thread.sleep(forTimeInterval: 0.25)
+        } while Date() < deadline
+        print("WB-TREE-BEGIN\n\(app.debugDescription)\nWB-TREE-END")
+        XCTFail("Focus is wrong on \(what): \(seen) holds it", file: file, line: line)
+    }
+
+    // MARK: The app's files (simulator only)
+
+    /// The app's data container, found beside the test runner's own in the simulator.
+    private func appContainer() -> URL? {
+        let bundle = (Bundle(for: Self.self).bundleIdentifier ?? "").replacingOccurrences(of: ".uitests", with: "")
+        let applications = URL(fileURLWithPath: NSHomeDirectory()).deletingLastPathComponent()
+        let folders =
+            (try? FileManager.default.contentsOfDirectory(at: applications, includingPropertiesForKeys: nil)) ?? []
+        return folders.first { folder in
+            let metadata = folder.appending(path: ".com.apple.mobile_container_manager.metadata.plist")
+            let plist = NSDictionary(contentsOf: metadata)
+            return plist?["MCMMetadataIdentifier"] as? String == bundle
+        }
+    }
+
+    /// Every snapshot file in the container's profiles.
+    private func snapshotFiles(in container: URL) -> [String] {
+        let profiles = container.appending(path: "Library/Caches/Profiles")
+        let ids = (try? FileManager.default.contentsOfDirectory(atPath: profiles.path)) ?? []
+        return ids.flatMap { id in
+            let folder = profiles.appending(path: "\(id)/TabSnapshots")
+            return ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).map { "\(id)/\($0)" }
+        }
+    }
+
+    private func clearSnapshots(in container: URL) {
+        let profiles = container.appending(path: "Library/Caches/Profiles")
+        for id in (try? FileManager.default.contentsOfDirectory(atPath: profiles.path)) ?? [] {
+            try? FileManager.default.removeItem(at: profiles.appending(path: "\(id)/TabSnapshots"))
+        }
+        XCTAssertEqual(snapshotFiles(in: container), [], "the old snapshots could not be removed")
+    }
+
+    private func waitForSnapshots(in container: URL) -> Bool {
+        let deadline = Date().addingTimeInterval(8)
+        repeat {
+            if !snapshotFiles(in: container).isEmpty { return true }
+            Thread.sleep(forTimeInterval: 0.5)
+        } while Date() < deadline
+        return false
+    }
+}

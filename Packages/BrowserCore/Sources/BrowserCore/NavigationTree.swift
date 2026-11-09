@@ -68,6 +68,17 @@ public struct NavigationTree: Codable, Equatable, Sendable {
         case load(URL)
     }
 
+    /// Where a node is for Back and Forward on WebKit's list.
+    public enum Relation: Equatable, Sendable {
+        case current
+        /// This many steps back on WebKit's list.
+        case back(Int)
+        /// This many steps forward on WebKit's list.
+        case forward(Int)
+        /// Off WebKit's list: on another branch.
+        case branch
+    }
+
     /// The most nodes a tab keeps: past it the leaves visited longest ago go.
     public static let maxNodes = 200
     public static let maxRevisits = 10
@@ -229,6 +240,25 @@ public struct NavigationTree: Codable, Equatable, Sendable {
         }?.id
     }
 
+    /// Where node `id` is for Back and Forward on WebKit's list.
+    public func relation(of id: Int) -> Relation {
+        guard let index = path.firstIndex(of: id), let currentIndex else { return .branch }
+        if index == currentIndex { return .current }
+        return index < currentIndex ? .back(currentIndex - index) : .forward(index - currentIndex)
+    }
+
+    /// The nodes whose title or host holds `query`, ignoring case and accents, the one visited
+    /// most recently first. Empty for an empty query.
+    public func matches(_ query: String) -> [Int] {
+        let query = Self.folded(query.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !query.isEmpty else { return [] }
+        return nodes.filter { node in
+            Self.folded(node.title).contains(query) || Self.folded(URLResolver.displayHost(node.url)).contains(query)
+        }
+        .sorted { $0.lastVisited == $1.lastVisited ? $0.id < $1.id : $0.lastVisited > $1.lastVisited }
+        .map(\.id)
+    }
+
     /// The nodes off WebKit's list, as branches: each starts at a node whose parent is on the
     /// list (or has none) and holds its descendants, depth-first, with their depth under it. The
     /// branch used most recently comes first.
@@ -306,6 +336,13 @@ public struct NavigationTree: Codable, Equatable, Sendable {
     }
 
     // MARK: Helpers
+
+    /// Text as search compares it: no case, no accents, and Turkish's dotless ı as i, so "corbasi"
+    /// finds "Çorbası" whichever keyboard typed it.
+    private static func folded(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+            .replacingOccurrences(of: "ı", with: "i")
+    }
 
     private static func node(at index: Int?, in path: [Int]) -> Int? {
         index.flatMap { path.indices.contains($0) ? path[$0] : nil }
