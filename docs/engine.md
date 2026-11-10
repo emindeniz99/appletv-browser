@@ -2001,7 +2001,10 @@ How well real scripts run, measured with 30 from Greasy Fork:
 ### Extensions
 
 For extensions that are mostly content scripts. Install from a `.crx` or
-`.xpi` address (the sheet opens like a userscript's) or a `.crx`, `.xpi` or
+`.xpi` address or the Chrome Web Store's download address
+(`https://clients2.google.com/service/update2/crx?response=redirect&…`;
+the sheet opens like a userscript's, and the extension keeps that address,
+not the temporary `.crx` one it redirects to), or a `.crx`, `.xpi` or
 `.zip` address in Settings > Extensions.
 
 - **Archive** (`ExtensionArchive`). A CRX2 or CRX3 header is skipped (the
@@ -2023,42 +2026,120 @@ For extensions that are mostly content scripts. Install from a `.crx` or
   own user script. A file starts with a guard that throws in a frame the
   entry does not cover, so its top-level declarations keep their meaning (a
   leading `"use strict"` stays first). `document_idle` runs at document end.
-  `match_about_blank` is ignored.
+  `match_about_blank` is ignored. Scripts registered with
+  `scripting.registerContentScripts` (below) follow the manifest's, the same
+  way.
 - **The shim** (`ExtensionRuntime.shim`), on `chrome` (and `browser` for a
-  Firefox build): `runtime.id`, `getURL`, `getManifest`, `sendMessage` (to
-  the background and the open popup or options page; the first answer with
-  a value wins), `onMessage`, `connect` and `onConnect` (below),
-  `lastError`, `onInstalled` (`install` once), `onStartup` (once a launch);
-  `storage.local` and `storage.sync` (both on the TV, in the store in
-  Caches, separate areas) with `get` and its defaults object, `set`,
-  `remove`, `clear`, `getBytesInUse` and `onChanged` everywhere the
-  extension runs; `storage.session` in memory; `i18n.getMessage`,
-  `getUILanguage`; in the background and the extension's own pages,
-  `tabs.query` (`active`, `currentWindow`, `url`), `tabs.get`,
-  `tabs.sendMessage` (to every frame of the tab that has the extension, or
-  `frameId` or `documentId`; the first answer wins), `tabs.connect`,
-  `alarms` (timers in the page), `declarativeNetRequest` (below) and
-  `runtime.openOptionsPage`; `extension.getURL`. Calls take a callback or
-  return a promise. `browserAction`, `action`, `pageAction`, `commands`,
-  `contextMenus`, `menus`, `permissions` and `fontSettings` calls do nothing
-  (callbacks get nothing, `permissions.contains` true). Thirty-nine other
-  namespaces (`webRequest`, `notifications`, `cookies`, `scripting`,
-  `windows`…) throw "… is not supported by this browser", as does
-  `declarativeNetRequest` in a content script (Chrome does not give it one);
-  the other `tabs` methods (`create`, `executeScript`…) fail through
-  `lastError` or a rejected promise. Unknown names stay undefined, so
-  feature detection works. The install sheet lists the permissions as works,
-  does nothing or not supported, the namespaces the code calls that would
-  throw, the network rules (how many, how many not supported here) and the
-  pages.
+  Firefox build): `runtime.id`, `getURL`, `getManifest` (its `__MSG_`
+  values filled in, as Chrome and Firefox do), `sendMessage` (to the
+  background and the open popup or options page; the first answer with a
+  value wins), `onMessage`, `connect` and `onConnect` (below), `lastError`,
+  `onInstalled` (`install`, or `update` with `previousVersion` after
+  installing again), `onStartup` (once a launch); `storage.local` and
+  `storage.sync` (both on the TV, in the store in Caches, separate areas)
+  with `get` and its defaults object, `set`, `remove`, `clear`,
+  `getBytesInUse` and `onChanged` everywhere the extension runs;
+  `storage.session` in memory; `i18n.getMessage`, `getUILanguage`;
+  `extension.getURL`. In the background and the extension's own pages also:
+  `tabs.query` (`active`, `currentWindow`, `url`), `get`, `sendMessage` (to
+  every frame of the tab that has the extension, or `frameId` or
+  `documentId`; the first answer wins), `connect`, `create`, `update`
+  (`url`, `active`), `remove`, `reload`, `executeScript`, `insertCSS` and
+  `removeCSS`, `onUpdated` and `onRemoved`; `windows` as one full-screen
+  window (`create` opens a tab); `scripting`, `contextMenus` (`menus` for a
+  Firefox build), `notifications`, `permissions`, `webNavigation`, `idle`
+  (always `active`), `alarms` (timers in the page),
+  `declarativeNetRequest` and `runtime.openOptionsPage` (all below). Content
+  scripts get none of these, as in Chrome. `browserAction`, `action` and
+  `pageAction` calls do nothing except `onClicked` (This Site's Toolbar
+  Button); `commands`, `fontSettings` and `webRequest` calls do nothing
+  (callbacks get nothing; `webRequest` listeners are kept and never
+  called). Thirty-three other namespaces (`cookies`, `userScripts`, `offscreen`,
+  `privacy`, `downloads`…) throw "… is not supported by this browser", as
+  does `declarativeNetRequest` in a content script; the remaining `tabs`
+  methods (`captureVisibleTab`, `move`…) fail through `lastError` or a
+  rejected promise. The methods of `Object.prototype` answer on every such
+  namespace, so `chrome.webRequest.X.hasOwnProperty('Y')` is false, not an
+  error; unknown names stay undefined, so feature detection works. The
+  first call of each missing or do-nothing API goes to the diagnostics log
+  once per extension and launch (`Extension <name> called <api>, which this
+  browser does not have` or `… which does nothing here`). The install sheet
+  lists the permissions as works, does nothing or not supported
+  (`webRequest` in orange: a blocker built on it blocks nothing here), the
+  namespaces the code calls that would throw, the network rules (how many,
+  how many not supported here) and the pages.
+- **Scripting** (`ExtensionScripting`, `ExtensionAPI.swift`).
+  `scripting.executeScript` takes `files` or `func` with `args` (a
+  returned promise is awaited, up to 30 s) and answers
+  `[{frameId, documentId, result}]`; `insertCSS` and `removeCSS` take `css`
+  or `files`. MV2's `tabs.executeScript` (`code` or `file`), `insertCSS` and
+  `removeCSS` take the same path and answer one result per frame. The
+  target is the tab (the active one when MV2 leaves it out), its top frame,
+  or `frameIds`, `documentIds` or `allFrames`; a subframe can be reached
+  once the extension's content script has run in it. The extension needs a
+  host permission for the page, or `activeTab` there (a press on its
+  toolbar button or menu item in This Site gives it until the tab loads
+  another document); else Chrome's "Cannot access contents of the page"
+  error. Code runs in the extension's world, with the shim put there first,
+  so it reaches pages the manifest's scripts do not cover and tabs open
+  before the install (Dark Reader's case); `world: "MAIN"` runs it in the
+  page's, without API, and a promise there answers null. CSS goes in as a
+  constructed style sheet (a page's `style-src` cannot refuse it), one per
+  text, which `removeCSS` takes away. `registerContentScripts`,
+  `getRegisteredContentScripts`, `updateContentScripts` and
+  `unregisterContentScripts` keep Chrome's checks (a duplicate id, an id
+  starting with `_`, no `matches`, a file the extension lacks: the call
+  fails and changes nothing; at most 500); the scripts that persist are kept
+  in the store with the extension (a list over 64 KB only for the launch),
+  and installing again drops them, as in Chrome.
+- **Menus and the toolbar button** (`ExtensionMenus`,
+  `ExtensionCommandsSection`). `contextMenus.create`, `update`, `remove`
+  and `removeAll` keep the items (at most 100) in the store, across
+  launches, as Chrome keeps them; making an id twice fails only within one
+  run of the background. This Site lists, under Extension Commands with the
+  extension's name, the items for the page: visible, in the `all`, `page`,
+  `frame` or toolbar contexts (items only for a selection, a link, an
+  image, a video or a field never show), allowed by `documentUrlPatterns`,
+  a child as "Parent › Child", a checkbox or radio item with its check. An
+  extension with a toolbar button and no popup adds a Toolbar Button row.
+  A press closes the panel, gives the extension `activeTab` on the page, and
+  fires `contextMenus.onClicked` (and the item's `onclick`) with Chrome's
+  info (`menuItemId`, `pageUrl`, `frameId` 0, `checked` and `wasChecked`)
+  or `action.onClicked` with the tab, starting the background if it
+  stopped.
+- **Notifications and permissions.** `notifications.create` shows the
+  browser's toast, "Extension: title: message", and answers the id; nothing
+  fires its events. `permissions.request` and `contains` answer true for
+  what the manifest declares, required or optional
+  (`optional_permissions`, `optional_host_permissions`), since the TV has
+  no permission dialog; anything else is refused with Chrome's error
+  ("Only permissions specified in the manifest may be requested.").
+  `getAll` lists both; `remove` answers false.
+- **Tab and navigation events.** For a tab's main frame:
+  `webNavigation.onCommitted` and `tabs.onUpdated` (`loading`, the address)
+  when it commits a document, `webNavigation.onDOMContentLoaded`,
+  `onCompleted` and `tabs.onUpdated` (`complete`) when it finishes loading,
+  `tabs.onRemoved` when it closes. They go to every extension whose
+  background added a listener in its last run, starting a stopped
+  background as Chrome wakes a service worker; a private tab's go only to
+  extensions on in private tabs. `onBeforeNavigate`,
+  `onHistoryStateUpdated`, `tabs.onActivated` and frames' events never
+  fire. `webNavigation.getFrame` and `getAllFrames` list the top frame and
+  the frames the extension's content scripts reached.
 - **Background page** (`ExtensionBackground`): a hidden, one-point,
   transparent web view in the window (WebKit throttles one outside a
   window) with a non-persistent data store. It loads `wbext://<id>/` plus
   the manifest's page, or a page the browser makes for MV2 scripts or the
-  MV3 service worker (run as a page script, a module one as a module; no
-  `importScripts`). It starts at the first message from a content script,
-  waits for `load` before taking messages, and stops after five minutes
-  without one, persistent or not, so state kept only in memory is lost.
+  MV3 service worker (run as a page script, a module one as a module). A
+  classic worker gets `importScripts`: the files it names as string literals
+  load before it, in order, and other calls load theirs synchronously; a
+  real worker's `navigator.serviceWorker` is not there. It starts right
+  after an install (for `onInstalled`), at launch (8 s in, one every 2 s)
+  for an extension with no content scripts, at the first message from a
+  content script, a page or a This Site press, and for an event it listens
+  for. It waits for `load` before taking messages, and stops after five
+  minutes without one, persistent or not, so state kept only in memory is
+  lost.
   Its `fetch` of an http(s) address within the host permissions goes
   through the app without cookies, as an extension's would skip CORS in
   Chrome; anything else is WebKit's own.
@@ -2128,7 +2209,13 @@ For extensions that are mostly content scripts. Install from a `.crx` or
     `resourceTypes` every type but `main_frame` is covered, as in Chrome.
   - Skipped, with the reason: `redirect` and `modifyHeaders` rules;
     `requestMethods`, `tabIds` and `responseHeaders` conditions; rules past
-    30,000 static, 5,000 dynamic or session, or 1,000 regex rules. WebKit
+    30,000 static, 5,000 dynamic or session, or 1,000 regex rules; a rule
+    that would take the list past 150,000 WebKit rules (a rule becomes one
+    per request domain, and a second for frames), the limit past which
+    WebKit refuses the whole list (`WKErrorDomain 6`, simulator,
+    2026-11-10). The exceptions (`allow`, `allowAllRequests`) are counted
+    first, so the rules past a limit are blocks. uBlock Origin Lite's
+    default rulesets fit: 18,450 of 18,845 rules compile. WebKit
     has `redirect` and `modify-headers` actions, and a list made through
     `WKContentRuleListStore` with them compiles, but WebKit does not apply
     them there: in the simulator (tvOS 27.2, 2026-11-08) a script whose
@@ -2171,11 +2258,15 @@ nothing) and turned `/article` and the test pages dark. Its popup opens
 from Settings > Extensions with the page's host, and choosing Light there
 with the pointer turned the open `/article` light at once (simulator,
 2026-11-08; the popup reaches its background by `runtime.sendMessage`; it
-has no options page). Not provided for it: its
-keyboard shortcuts and context menu, and re-injection into tabs open
-before the install (`tabs.executeScript`): those tabs darken on their next
-load. What it
-stores lives in the store in Caches.
+has no options page). Not provided for it: its keyboard shortcuts. Since
+the compatibility round its `tabs.executeScript` reaches the tabs open
+before the install: two of them turned dark within a second of it
+(simulator, 2026-11-10). What it stores lives in the store in Caches, with
+every extension's storage, registered scripts and menu items: a Caches
+purge takes them, and the extension reads Needs Reinstalling.
+
+How 22 popular extensions run, measured before and after that round:
+[`extension-compat.md`](extension-compat.md).
 
 ### Hide an Element
 
@@ -3395,6 +3486,10 @@ with the test page and the expected result for each.
 - Remote input timing: hover and click latency with real touches, and the
   Select freeze with a real thumb (pyatv cannot slide while it presses).
 - The tvOS 26 floor: no tvOS 26 device or simulator exists here.
+- Extensions after the compatibility round: compiling a list near 150,000
+  rules (uBlock Origin Lite) and several background pages started at launch,
+  in the TV's memory; This Site's Extension Commands with the remote
+  ([`extension-compat.md`](extension-compat.md)).
 
 Everything here uses private API, and a tvOS update can remove or change any of
 it. If WebKit, a required class or a method the app calls on it disappears,

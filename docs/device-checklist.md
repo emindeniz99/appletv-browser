@@ -282,6 +282,18 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     open for 5 minutes. Each `Web content process ended on … ; reloading`
     line now gives the reason in brackets (`memory limit`, `crash`,
     `CPU limit`); record it in the bug.
+43. **Extensions after the compatibility round**
+    ([`extension-compat.md`](extension-compat.md)). In a profile of its own,
+    install from the test server (Mac's LAN address) WB Tabs with
+    `/ext-scripting` open, then WB Scripting; reload. Expected in the server
+    log: `ext=tabs-existing-…`, the `scripting-exec-`, `scripting-css-` and
+    `scripting-registered-` lines the page lists. This Site lists Mark This
+    Page, A Checkbox and Toolbar Button; each press logs its line, and Mark
+    This Page shows the toast. Then install uBlock Origin Lite from its Web
+    Store address and relaunch: the log's "network rules compiled" line
+    (note how long after launch it comes and the `memory` lines), and
+    `/trackers` with Block Ads & Trackers off says "blocked" twice. Delete
+    everything afterwards.
 
 ## Results
 
