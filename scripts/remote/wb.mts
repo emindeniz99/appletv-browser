@@ -30,6 +30,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { b64url, Channel, findPort, pairingKeys, ports, sleep, type Message } from './channel.mts';
+import { portArgs } from '../sim/ports.mts';
 
 const bundle = 'local.appletvbrowser';
 const configPath = process.env.WB_AGENT_REMOTE || join(homedir(), '.config/wb-browser/agent-remote.json');
@@ -99,7 +100,8 @@ async function launch() {
     } catch {}
     // `simctl launch --terminate-running-process` left the app in the background (testing.md).
     try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
-    execFileSync('xcrun', ['simctl', 'launch', sim, bundle, ...appArgs], { stdio: 'ignore' });
+    // The simulator's own ports (scripts/sim/ports.mts); the log names the one it took.
+    execFileSync('xcrun', ['simctl', 'launch', sim, bundle, ...portArgs(sim), ...appArgs], { stdio: 'ignore' });
     port = await simulatorPort(sim, logBefore);
   } else {
     execFileSync('xcrun', ['devicectl', 'device', 'process', 'launch', '--terminate-existing', '--device', device!,
@@ -127,7 +129,8 @@ function readConfig() {
 async function connect() {
   const config = readConfig();
   const { key, token } = pairingKeys(config.secret);
-  const port = config.port && ports.includes(config.port) ? config.port : await findPort(config.host, 3000);
+  // A simulator's port is outside the defaults (its own range): the launch wrote the one it found.
+  const port = Number.isInteger(config.port) && config.port > 1024 ? config.port : await findPort(config.host, 3000);
   if (!port) fail(`Nothing answers on ${config.host}:${ports.join('/')}: is the app in front?`, 1);
   const channel = new Channel({ host: config.host, port, key, token });
   try {

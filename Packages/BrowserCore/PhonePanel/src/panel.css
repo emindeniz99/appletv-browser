@@ -4,6 +4,7 @@
    marks state with data attributes ([data-pressed], [data-selected], [data-disabled] …). The
    tokens are the loader's (loader.css), so the pairing screens and the panel look the same. */
 @import "./library.css";
+@import "./diagnostics.css";
 
 /* ---- Tokens ---------------------------------------------------------------------------------- */
 :root {

@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Pool, PoolError, type Result, type Tools } from './pool.mts';
+import { pool, Pool, PoolError, portBases, type Result, type Tools } from './pool.mts';
 
 const hasDevlock = spawnSync('devlock', ['status'], { encoding: 'utf8' }).status === 0;
 
@@ -145,6 +145,19 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
     const udid = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
     new Pool('first-agent-task', mac.tools).release(udid);
     expect(mac.sim('WB-Pool-tv1').state).toBe('Shutdown');
+  });
+
+  test('each pool simulator gets its own phone-remote ports at every claim, so two apps never share them', async () => {
+    const mac = fakeMac(lockDir);
+    const first = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
+    const second = await new Pool('second-agent-task', mac.tools).claim('tv', 'two');
+    expect(mac.calls).toContain(`spawn ${first} defaults write -g WBRemotePortBase -int 47811`);
+    expect(mac.calls).toContain(`spawn ${second} defaults write -g WBRemotePortBase -int 47821`);
+    expect(Object.keys(portBases).sort()).toEqual(Object.values(pool).flat().sort());
+    // Three ports each: the ranges must not overlap, nor reach the default range of a TV.
+    const ranges = Object.values(portBases).map((base) => [base, base + 2]).sort((a, b) => a[0] - b[0]);
+    for (let i = 1; i < ranges.length; i++) expect(ranges[i][0]).toBeGreaterThan(ranges[i - 1][1]);
+    expect(ranges[0][0]).toBeGreaterThan(47803);
   });
 
   test('an iPhone simulator is always shut down on release', async () => {

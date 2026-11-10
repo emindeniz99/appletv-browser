@@ -533,6 +533,18 @@ What a paired phone is told:
 - when that phone backs up the active profile, the sections it chose, as
   a file sent to it alone ([Backups](#backups)); never in Guest and never
   to a locked session;
+- when that phone opens Library > Diagnostics, the TV's diagnostics log,
+  to it alone, with every address it may not see replaced: other
+  profiles' pages, every address in Guest, and the addresses of lines
+  older than the profile tags while any profile has a PIN
+  ([`remote.md`](remote.md#diagnostics-on-the-phone)); never to a locked
+  session;
+- when the owner presses Send to Phone in the TV's menu, the page on
+  screen or the link under the pointer, to every phone that may see the
+  active profile, also from a private tab: that is the owner's own
+  choice. The phone keeps the last 10 in its page's storage, never a
+  private tab's, and the TV's log says only that something was sent
+  ([`remote.md`](remote.md#send-to-phone));
 - the active profile and the profiles to switch to, by name and picture
   (Guest by the TV's word for it), never which ones have a PIN; while the
   TV shows its PIN pad, whose PIN it asks for and how many digits are

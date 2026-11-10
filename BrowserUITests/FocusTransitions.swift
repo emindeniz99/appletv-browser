@@ -1164,7 +1164,8 @@ nonisolated final class FocusTransitions: XCTestCase {
     private func launch(page: String?, arguments: [String] = []) -> XCUIApplication {
         if page != nil { expectServer() }
         let app = XCUIApplication()
-        app.launchArguments = ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"] + arguments
+        app.launchArguments =
+            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"] + PhoneClient.portArguments + arguments
         if let page { app.launchArguments += ["-WBOpenURL", server + page] }
         let extra = ProcessInfo.processInfo.environment["WB_LAUNCH_ARGS"] ?? ""
         app.launchArguments += extra.split(separator: " ").map(String.init)

@@ -414,6 +414,25 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     it shows "Not fetched yet", then "fetched …" after the refresh, and
     `/my-filters` says `custom=blocked`. Hold Select on it: Remove List
     removes it. Then add an address with `user:pw@` in it: refused.
+57. **Send to Phone on a real iPhone, Home and Shared.** With the iPhone
+    paired on the TV's own page (Home, plain HTTP): in a private tab, put
+    the pointer on a link and press Menu > Send to Phone; "Sent from the
+    TV" shows the link. Record what each button does: Open on This Phone
+    (a new Safari tab?), Copy (does `execCommand('copy')` reach the
+    clipboard over HTTP, or does the address show selected for a manual
+    copy?), and that Share is absent. Then the same from the Home Screen
+    copy (does Open leave the web app for Safari?), and on the public
+    loader (Shared, HTTPS), where Copy should use the clipboard and Share
+    should open the share sheet. This Site's card does the same for the
+    page on screen. Close the private tab afterwards. See
+    [`remote.md`](remote.md#send-to-phone).
+58. **The TV's log saved in Files.** Library > Diagnostics on the iPhone:
+    the build matches Settings > About; Save as File > Save File puts a
+    `.txt` in Files (record where Safari asks, and whether the Home Screen
+    copy can save at all), and its lines match `scripts/device/log.sh`
+    with other profiles' addresses replaced. Clear Log is not needed for
+    this check: answer Cancel. See
+    [`remote.md`](remote.md#diagnostics-on-the-phone).
 
 ## Results
 

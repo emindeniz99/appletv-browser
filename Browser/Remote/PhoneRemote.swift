@@ -86,6 +86,10 @@ final class PhoneRemote {
     static let shortcutLink: String? = ShortcutLink.of(
         PhoneRemote.argument("-WBOpenOnTVShortcutURL") ?? AppInfo.shortcutURL)
 
+    /// `-WBRemotePortBase <n>`, or the same key in a pool simulator's global defaults: the
+    /// remote's ports start at n (`RemotePorts`). Nil on the TV.
+    static var portBase: Int? { RemotePorts.base(UserDefaults.standard.object(forKey: RemotePorts.key)) }
+
     /// The public loader: `-WBRemoteLoaderURL` for this launch, else the build's.
     static let loaderURL: String? = {
         let arguments = ProcessInfo.processInfo.arguments
@@ -171,6 +175,10 @@ final class PhoneRemote {
     }
     /// Subtitle files from the phone for the native player.
     @ObservationIgnored private lazy var subtitles = PhoneSubtitles { [weak self] message, client in
+        self?.server?.send(message, to: client)
+    }
+    /// The diagnostics log on the phone.
+    @ObservationIgnored private lazy var diagnostics = PhoneDiagnostics { [weak self] message, client in
         self?.server?.send(message, to: client)
     }
     /// The profile the browser last attached in: a restore opens the same one again, which is not a
@@ -439,13 +447,16 @@ final class PhoneRemote {
                 ? "Server starting"
                 : "Server starting with the test secret\(agentAccess ? " and agent access" : "")"
                     + (TestMode.timeScale == 1 ? "" : " at time scale \(TestMode.timeScale)"))
+        // A simulator's own range (`RemotePorts`): simulators share the Mac's ports.
+        let ports = RemotePorts.ports(base: Self.portBase)
+        if ports != RemotePorts.defaults { Diagnostics.log(.remote, "Ports from \(ports[0]) (\(RemotePorts.key))") }
         let secure = Self.loaderURL.flatMap(LoaderOrigin.of).map { origin in
-            RemoteServer.SecureOptions(origins: [origin]) {
+            RemoteServer.SecureOptions(ports: ports, origins: [origin]) {
                 RemoteCertificates.current { Diagnostics.log(.remote, $0) }
             }
         }
         let server = RemoteServer(
-            keys: RemoteKeys(code: code, phones: credentials, usedCodes: usedCodes),
+            keys: RemoteKeys(code: code, phones: credentials, usedCodes: usedCodes), ports: ports,
             agentPhone: agentAccess ? Self.testPhone : nil,
             secure: secure,
             onCommand: { command, client in
@@ -763,6 +774,16 @@ final class PhoneRemote {
         browser.dismiss(animated: true) { [weak browser] in if let browser { open(browser) } }
     }
 
+    /// Send to Phone (`SendToPhone`): `message` to every connected phone that may see the active
+    /// profile; the names of the phones it reached, none when the server is off.
+    func sendToPhones(_ message: [String: any Sendable]) async -> [String] {
+        guard let server else { return [] }
+        let ids = await withCheckedContinuation { continuation in
+            server.sendToPhones(message) { continuation.resume(returning: $0) }
+        }
+        return ids.sorted().map(phoneName)
+    }
+
     private func phoneName(_ id: String) -> String {
         phoneList.phones.first { $0.id == id }?.displayName
             ?? String(localized: "Phone", comment: "A paired phone that sent no name")
@@ -863,6 +884,8 @@ final class PhoneRemote {
             control(media, in: browser, client: client)
         case .subtitles(let transfer):
             if let code = subtitles.perform(transfer, from: client, in: browser) { notice(code, to: client) }
+        case .diagnostics(let command):
+            diagnostics.perform(command, from: client)
         case .button(let button):
             press(button, in: browser, client: client)
         case .zoom(let zoom):

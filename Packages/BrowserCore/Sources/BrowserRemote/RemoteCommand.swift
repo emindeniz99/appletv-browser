@@ -49,6 +49,8 @@ public enum RemoteCommand: Sendable, Equatable {
     case media(Media)
     /// A subtitle file for the native player and its controls (`sub`; `SubtitleTransfer`).
     case subtitles(SubtitleTransfer)
+    /// The TV's diagnostics log for this phone, and Clear Log (`diag`; `DiagnosticsCommand`).
+    case diagnostics(DiagnosticsCommand)
     /// Keeps the connection open; does nothing.
     case keepAlive
     /// A Siri Remote button (`btn`).
@@ -218,6 +220,9 @@ public enum RemoteCommand: Sendable, Equatable {
         case "sub":
             guard let transfer = SubtitleTransfer(message) else { return nil }
             self = .subtitles(transfer)
+        case "diag":
+            guard let command = DiagnosticsCommand(message) else { return nil }
+            self = .diagnostics(command)
         case "btn":
             guard let button = (message["b"] as? String).flatMap(Button.init(rawValue:)) else { return nil }
             self = .button(button)

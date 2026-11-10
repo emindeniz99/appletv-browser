@@ -52,7 +52,13 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const nacl: Nacl = createRequire(import.meta.url)(
   join(here, '../../Packages/BrowserCore/Sources/BrowserRemote/Panel/nacl.js'));
 
+/** The ports the TV's remote may listen on: 47801 to 47803, or a simulator's own range once
+ *  `usePortBase` moved them (`-WBRemotePortBase`, scripts/sim/ports.mts). */
 export const ports = [47801, 47802, 47803];
+/** Moves `ports` to `base`, `base + 1` and `base + 2`, the range the app was launched with. */
+export function usePortBase(base: number): void {
+  ports.splice(0, ports.length, base, base + 1, base + 2);
+}
 /** The WebSocket protocol of loader protocol v2. */
 export const PROTOCOL = 'tvremote.v2';
 export const b64url = (bytes: Uint8Array): string => Buffer.from(bytes).toString('base64url');
@@ -99,8 +105,8 @@ export function raw(host: string, port: number, method: string, path: string,
 }
 
 /** The first port where the TV serves the panel, trying for `ms`; null when none answers. With a
- *  `token`, only a port whose WebSocket accepts it: simulators share the Mac's loopback, so
- *  another simulator's app can hold 47801 while the one under test serves 47802. */
+ *  `token`, only a port whose WebSocket accepts it: simulators share the Mac's loopback, so an app
+ *  launched without its simulator's range (`usePortBase`) can still hold one of these. */
 export async function findPort(host: string, ms = 20000, token: string | null = null): Promise<number | null> {
   for (let waited = 0; waited <= ms; waited += 500) {
     for (const port of ports) {
