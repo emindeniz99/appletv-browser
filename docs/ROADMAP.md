@@ -284,7 +284,8 @@ Apple TV and pushed before the next starts. Open bugs
          `feat/phone-send-diagnostics`,
          [done entry](roadmap/done/2026-11-10-phone-send-diagnostics.md).)
       8. Profiles on the phone: create, rename, delete, and copy one
-         profile into another.
+         profile into another (branch `feat/phone-profiles`,
+         [done entry](roadmap/done/2026-11-10-phone-profiles.md)).
 
 Need an explicit App ID (the app signs with a wildcard profile): Top Shelf
 and iCloud sync (Later, below), and saved passwords from iCloud Keychain on

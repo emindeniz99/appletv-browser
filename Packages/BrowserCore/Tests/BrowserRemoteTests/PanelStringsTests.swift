@@ -56,8 +56,25 @@ import Testing
         ]).union(BookmarkNotice.all).union(LibraryNotice.all).union(BackupNotice.all).union(SettingsNotice.all)
             .union(FiltersNotice.all)
             .union(SubtitleNotice.all)
-            .union(AddOnNotice.all).union(DiagnosticsNotice.all)
+            .union(AddOnNotice.all).union(DiagnosticsNotice.all).union(ProfileNotice.all)
         #expect(codes.subtracting(english).isEmpty, "\(codes.subtracting(english).sorted())")
+    }
+
+    @Test("Profiles on the phone offer the TV editor's twelve symbols and eight colours, in its order, and its limit")
+    func profilePictures() throws {
+        let source = try Self.read("Profiles.tsx")
+        let symbolsStart = try #require(source.range(of: "export const SYMBOLS: Record<string, LucideIcon> = {"))
+        let symbolsText = source[symbolsStart.upperBound...]
+        let symbolsEnd = try #require(symbolsText.range(of: "};"))
+        let symbols = String(symbolsText[..<symbolsEnd.lowerBound]).matches(of: try Regex(#"'([a-z.]+)'\s*:"#))
+            .compactMap { $0.output[1].substring.map(String.init) }
+        #expect(symbols == ProfileAvatar.symbols)
+        let colorsLine = try #require(source.split(separator: "\n").first { $0.hasPrefix("export const COLORS = [") })
+        let colors = String(colorsLine).matches(of: try Regex("'(#[0-9A-F]{6})'")).compactMap {
+            $0.output[1].substring.map(String.init)
+        }
+        #expect(colors == ProfileAvatar.colors)
+        #expect(source.contains("export const MAX_PROFILES = \(ProfileList.maxOthers + 1);"))
     }
 
     /// The keys of a `const NAME: Record<string, Key> = { … };` map in a panel file.

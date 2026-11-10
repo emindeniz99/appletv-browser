@@ -71,6 +71,8 @@ public enum RemoteCommand: Sendable, Equatable {
     case sessionPIN(PinKey)
     /// Switches to profile `id` (`profile`): at once, or after its PIN on the TV's pad.
     case profile(String)
+    /// Creates, edits, deletes or copies profiles (`prof`; `ProfileCommand`).
+    case profiles(ProfileCommand)
     /// A test agent's request (`AgentRequest`); only with agent access.
     case agent(AgentRequest)
 
@@ -263,6 +265,9 @@ public enum RemoteCommand: Sendable, Equatable {
                 id.unicodeScalars.allSatisfy({ $0.isASCII && CharacterSet.alphanumerics.contains($0) })
             else { return nil }
             self = .profile(id)
+        case "prof":
+            guard let command = ProfileCommand(message) else { return nil }
+            self = .profiles(command)
         case "ctl":
             guard let screen = Self.integer(message["id"]), let index = Self.integer(message["i"]),
                 (0..<RemoteScreen.maxControls).contains(index)

@@ -16,7 +16,7 @@ import { useStore } from './store';
 import { known, t, type Key } from './strings';
 import { Confirm, Sheet } from './ui';
 
-const SECTION_NAMES: Record<SectionId, Key> = {
+export const SECTION_NAMES: Record<SectionId, Key> = {
   settings: 'sectionSettings', bookmarks: 'sectionBookmarks', website: 'sectionWebsite', blockLists: 'sectionBlockLists',
   addOns: 'sectionAddOns', tabs: 'sectionTabs', history: 'sectionHistory', video: 'sectionVideo',
 };
@@ -29,7 +29,7 @@ const PART_NAMES: Record<string, Key> = {
 };
 
 /** "Favorites 12 · Other bookmarks 40", the parts above 0 in the TV's words; "Nothing yet" for none. */
-function partsLine(parts: Counts): string {
+export function partsLine(parts: Counts): string {
   const shown = Object.entries(parts).filter(([key, count]) => count > 0 && PART_NAMES[key]);
   return shown.length ? shown.map(([key, count]) => `${t(PART_NAMES[key])} ${count}`).join(' · ') : t('backupNothing');
 }
@@ -117,7 +117,7 @@ export function BackupSheet({ isOpen, onClose }: { isOpen: boolean; onClose: () 
 // ---- Restore ----------------------------------------------------------------------------------
 
 /** What one mode would do to a section (or, `done`, did), as short lines. */
-function effectLines(report: Counts, done = false): string[] {
+export function effectLines(report: Counts, done = false): string[] {
   const lines: [string, Key][] = done ? [
     ['added', 'restoreAdded'], ['changed', 'restoreChanged'], ['removed', 'restoreRemoved'], ['kept', 'restoreKept'],
     ['needsReinstall', 'restoreReinstall'], ['invalid', 'restoreSkippedInvalid'], ['full', 'restoreSkippedFull'],

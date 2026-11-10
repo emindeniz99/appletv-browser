@@ -1806,7 +1806,16 @@ its 40 KB icon, the TV's preview counts two new, one already there and one
 bookmarklet without changing anything, and Add merges it after the other
 favourites; Edit, Move Up, Export (the saved file has the new title, the
 new order and the bar folder) and Delete after its question each reach
-the TV, and nothing the check added is left; outside the quick tier,
+the TV, and nothing the check added is left; `checkManage`
+(`e2e-profiles.mts`, both tiers) adds a profile with a name, symbol and
+colour, renames it, copies the default profile's bookmarks into it with
+Merge (read back from a preview the TV makes from it) and deletes it, and
+in the PIN profile `checkManagePIN` finds an edit asking for the PIN on the
+phone's pad, a wrong PIN changing nothing, the right one saving and a
+second edit within the grant asking nothing; a sheet opened again in a
+window nobody sees can keep its `data-exiting` mark, so these checks press
+inside it anyway (`$open`) and wait for the edit sheet's `data-editing`
+before typing; outside the quick tier,
 `checkLibrary` (`e2e-library.mts`) makes each of the Library's edits from
 the phone and reads it back from the TV (typed addresses, Edit, Move to
 Top, Sort A–Z, Select's Remove from Favorites, Make Favorite and Delete,

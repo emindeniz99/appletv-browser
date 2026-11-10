@@ -434,6 +434,26 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     this check: answer Cancel. See
     [`remote.md`](remote.md#diagnostics-on-the-phone).
 
+60. **Profiles on a real iPhone.** On a paired iPhone, Profiles > Add
+    Profile…: the keyboard leaves the name field and Save in view, each of
+    the twelve symbols and eight colours is easy to hit and its choice is
+    clear, and the new profile shows on the TV's picker and in Settings >
+    Profiles at once. Edit… a profile with a PIN: the phone's pad opens,
+    a wrong PIN says so, the right one saves. Delete… the new profile. See
+    [`remote.md`](remote.md#profiles-on-the-phone).
+61. **Copy into the profile on the TV.** With the TV on a profile with an
+    open private tab, copy Bookmarks & Favorites and Settings from another
+    profile into it with Merge: the TV leaves and reopens the profile
+    (record how long it takes and what shows meanwhile), shows "Copied from
+    …", the private tab is gone, the start page has the new favourites,
+    and a phone left on the TV's Settings > Profiles screen sees nothing
+    stale.
+62. **Copy into a closed profile, then open it.** Copy Add-ons and Block
+    Lists from a profile that has an extension and a list the other lacks
+    into a profile not open on the TV; open that profile with the Siri
+    Remote: the list compiles (Settings > Ad Blocking), the extension runs
+    on a page, and its options open.
+
 ## Results
 
 First run on 2026-11-07: Apple TV 4K (2nd generation), tvOS 27.2

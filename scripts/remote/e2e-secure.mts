@@ -13,7 +13,8 @@
 //   enrols with the code's secret (protocol v2) and keeps the phone's own credential, and runs the
 //   panel the TV sends; a press in the panel opens the TV's menu; the profile picture in the panel
 //   opens Profiles, whose Guest switches the TV and back; the PIN sheet opens from a `pin` in the
-//   state and sends one digit per key; Tabs > Library adds the TV's page, imports a bookmark
+//   state and sends one digit per key; Profiles adds, renames, copies into and deletes a profile, and
+//   one with a PIN asks for it on the phone's pad before an edit (e2e-profiles.mts); Tabs > Library adds the TV's page, imports a bookmark
 //   file and edits, exports and deletes favourites (checkBookmarks), and outside the quick tier
 //   each page of the Library changes the TV, read back from it (checkLibrary, e2e-library.mts),
 //   and so do Settings and its search engines (checkSettings, e2e-settings.mts), My Filters:
@@ -47,6 +48,7 @@ import { Timing } from './timing.mts';
 import { checkLibrary } from './e2e-library.mts';
 import { checkAddOns } from './e2e-addons.mts';
 import { checkSettings } from './e2e-settings.mts';
+import { checkManage, checkManagePIN } from './e2e-profiles.mts';
 import { checkFilters } from './e2e-filters.mts';
 import { checkSubtitles, startTestServer } from './e2e-subtitles.mts';
 import { checkSendToPhone } from './e2e-sendphone.mts';
@@ -317,14 +319,44 @@ const bootText = "return (document.getElementById('boot') || {}).textContent || 
 const menuOpen = (s: State | null) =>
   (s?.screen?.sections || []).some((section) => section.controls.some((control) => control.l === 'Phone Remote'));
 
+/** The labels of the screen the phone lists, for a check's line: what was on the TV. */
+const screenLine = (s: State | null) => {
+  const labels = (s?.screen?.sections || []).flatMap((section) => section.controls.map((control) => control.l));
+  return s?.screen ? `screen ${s.screen.id}: ${labels.slice(0, 4).join(', ') || 'no controls'}` : 'no screen list';
+};
+
+/** The Remote Controls Guide, which a profile's first launch opens over the browser
+ *  (`settings.showHints`): the phone lists its Start Browsing. */
+const guideUp = (s: State | null) =>
+  (s?.screen?.sections || []).some((section) => section.controls.some((control) => control.l === 'Start Browsing'));
+
+/** A freshly installed app opens the default profile on the Remote Controls Guide. Over it the
+ *  TV's Play/Pause does nothing, from the remote and from the phone alike, so Menu from the phone
+ *  cannot open the menu until the guide is closed (docs/bugs/2026-11-08-e2e-failed-under-load.md:
+ *  this is what failed the first press after pairing in every run on a freshly claimed simulator).
+ *  The phone's Back closes it, as a person would. A simulator whose profile saw the guide in an
+ *  earlier run has none; that is printed, not checked. */
+async function closeGuide(page: Page) {
+  if (!(await watcher.until(guideUp, 3000))) {
+    console.log(`INFO  no Remote Controls Guide on screen (this profile saw it before): ${screenLine(watcher.state)}`);
+    return;
+  }
+  await page.run("document.getElementById('keyBack').click(); return true;");
+  const closed = await watcher.until((s) => !guideUp(s), 8000);
+  check('a fresh profile opens on the Remote Controls Guide, and Back in the panel closes it', !!closed,
+    screenLine(watcher.state));
+}
+
 /** Presses Menu in the panel and checks the TV's menu opened (the watcher sees its controls), then
- *  presses it again to close it. */
+ *  presses it again to close it. What was on screen before is printed: a screen over the browser
+ *  (the guide, an alert) keeps Play/Pause from opening the menu. */
 async function pressMenu(page: Page, transport: string) {
   const before = menuOpen(watcher.state);
+  const screenBefore = screenLine(watcher.state);
   await page.run("document.getElementById('keyMenu').click(); return true;");
   const opened = await watcher.until(menuOpen);
   check(`a press in the panel reaches the TV over the ${transport} (Menu opens the menu)`, !before && !!opened,
-    `menu open before: ${before}, after: ${menuOpen(watcher.state)}`);
+    `menu open before: ${before}, after: ${menuOpen(watcher.state)}; before the press ${screenBefore}`);
   await page.run("document.getElementById('keyMenu').click(); return true;");
   await watcher.until((s) => !menuOpen(s));
 }
@@ -643,8 +675,11 @@ timing.section('secure transport');
     check('the panel is not marked unprotected', (await page.run("return !document.getElementById('unprotected');")) === true);
     check('right after pairing, the panel asks once for a name for this phone',
       (await page.until("document.getElementById('name')", 3000)) !== null);
+    await closeGuide(page);
     await pressMenu(page, 'secure transport');
     await checkProfiles(page);
+    timing.section('profiles on the phone');
+    await checkManage({ page, watcher, check });
     await checkBookmarks(page);
     if (!quick) {
       timing.section('the Library');
@@ -1129,6 +1164,8 @@ timing.section('PIN lock');
   const more = await phone.until((s) => s.tabs.length > before, 10000);
   check('controls from the unlocked panel work: its new tab opens on the TV', !!open && !!more,
     `${before} -> ${phone.state?.tabs.length}`);
+  // Unlocked to use the profile is not unlocked to change it: an edit asks for the PIN again.
+  await checkManagePIN({ page, watcher: phone, check, id: 'e2e5ec00', pin: '1234' });
   page.close();
   phone.close();
   launchIn('-WBProfile', 'default');

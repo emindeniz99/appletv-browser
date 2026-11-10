@@ -90,7 +90,7 @@ final class PhoneBackup {
             case .success(let file):
                 pending[client] = Pending(id: id, file: file, at: now)
                 let current = ProfileBackup.contents(of: ProfileBackupStore(), sections: file.sections.sections)
-                let preview = ProfileBackup.preview(file.sections, current: current, context: Self.context)
+                let preview = ProfileBackup.preview(file.sections, current: current, context: Self.restoreContext)
                 Diagnostics.log(
                     .remote, "A phone sent a backup with \(file.sections.sections.sorted().map(\.rawValue))")
                 reply(Self.previewMessage(id: id, file: file, preview), client)
@@ -107,7 +107,8 @@ final class PhoneBackup {
                     let store = ProfileBackupStore()
                     let current = ProfileBackup.contents(of: store, sections: sections)
                     let plan = ProfileBackup.plan(
-                        file.file.sections, current: current, sections: sections, mode: mode, context: Self.context)
+                        file.file.sections, current: current, sections: sections, mode: mode,
+                        context: Self.restoreContext)
                     ProfileBackup.write(plan, to: store)
                     return plan
                 }
@@ -133,8 +134,9 @@ final class PhoneBackup {
         }
     }
 
-    /// What the restore checks a file against: this build's block lists.
-    private static var context: RestoreContext {
+    /// What the restore checks a file against: this build's block lists. A copy between profiles
+    /// checks against the same (`PhoneProfiles`).
+    static var restoreContext: RestoreContext {
         RestoreContext(blockLists: Set(BlocklistLibrary.shared.lists.map(\.id)))
     }
 
@@ -217,7 +219,7 @@ final class PhoneBackup {
     }
 
     /// Sections and counts only.
-    private static func logLine(_ plan: RestorePlan) -> String {
+    static func logLine(_ plan: RestorePlan) -> String {
         plan.report.keys.sorted().map { section in
             let fields = plan.report[section]?.fields ?? [:]
             return "\(section.rawValue) "

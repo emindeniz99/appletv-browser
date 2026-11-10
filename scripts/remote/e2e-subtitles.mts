@@ -110,9 +110,10 @@ export async function checkSubtitles({ page, watcher, check, act, testServer }: 
     await act({ t: 'press', id: 'menu.context' });
     return watcher.until((s) => (s.media as Media | null)?.native === true, 15000);
   };
-  /** The player paused after a seek to `seconds`, and the second it stopped on. AVPlayer's seek
-   *  lands on the key frame before (8.3 s for 10.3 s in the test video, a key frame every 250
-   *  frames), so the checks read the cue of the second it reports. */
+  /** The player paused after a seek to `seconds`, and the second it stopped on. The phone's seek
+   *  has no tolerance (docs/bugs/2026-11-10-phone-seek-keyframe.md): with AVPlayer's default it
+   *  landed on the key frame before (8.3 s for 10.3 s in the test video, a key frame every 250
+   *  frames); the check in it catches that. The cue checks read the second it reports. */
   const pauseAt = async (seconds: number): Promise<number | null> => {
     await watcher.until((s) => (s.media as Media | null)?.playing === true, 8000);
     watcher.send({ t: 'media', op: 'seek', to: seconds });
@@ -120,6 +121,9 @@ export async function checkSubtitles({ page, watcher, check, act, testServer }: 
     const paused = await watcher.until((s) => (s.media as Media | null)?.playing === false, 5000);
     await new Promise((done) => setTimeout(done, 1000));
     const time = (paused && media()?.time) || 0;
+    // Paused right after the seek: the playhead is where the seek put it, a few frames on at most.
+    check('a seek from the phone lands where it asked, not on the key frame before',
+      time >= seconds - 0.1 && time < seconds + 1, `asked ${seconds} s, at ${time.toFixed(2)} s`);
     return time >= 2 && time <= 28 ? Math.floor(time) : null;
   };
   const click = (id: string) => page.run(`document.getElementById('${id}').click(); return true;`);

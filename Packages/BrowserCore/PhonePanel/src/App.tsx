@@ -11,6 +11,7 @@ import { LibrarySheet } from './Library';
 import { flush, savedSpeed, saveSpeed } from './motion';
 import { MediaMode, ScrollMode, TabsMode, TypeMode } from './Modes';
 import { PointerMode } from './Pointer';
+import { ManagePinSheet, ProfileCopySheet, ProfileEditSheet } from './ProfileManage';
 import { Avatar, LockScreen, PinSheet, ProfilesSheet } from './Profiles';
 import { ShareBanner, ShortcutSheet } from './Share';
 import { HomeSheet, NameCard, PhoneSheet, SiteSheet } from './Sheets';
@@ -21,7 +22,8 @@ import { t } from './strings';
 import { host, Toast } from './ui';
 
 type Mode = 'pointer' | 'scroll' | 'type' | 'tabs' | 'media';
-type SheetName = 'site' | 'phone' | 'home' | 'profiles' | 'shortcut' | 'library' | 'backup' | 'restore' | null;
+type SheetName = 'site' | 'phone' | 'home' | 'profiles' | 'shortcut' | 'library' | 'backup' | 'restore' | 'profileEdit'
+  | 'profileCopy' | null;
 
 /** "Not protected" was closed on this phone (owner, 2026-11-08: "seeing it once is enough"). It
  *  comes back when it matters again: the phone paired anew (a new pairing, or the TV forgot it), or
@@ -90,6 +92,8 @@ export function App() {
   const { state } = useStore();
   const [mode, setMode] = useState<Mode>('pointer');
   const [sheet, setSheet] = useState<SheetName>(null);
+  /** The profile Edit or Copy Into Another acts on; null with Edit adds one. */
+  const [managed, setManaged] = useState<string | null>(null);
   const [askName, setAskName] = useState(transport.phone.justPaired);
   const [speed, setSpeed] = useState(savedSpeed);
 
@@ -186,10 +190,14 @@ export function App() {
       <HomeSheet isOpen={sheet === 'home'} onClose={() => setSheet(null)} />
       <ShortcutSheet isOpen={sheet === 'shortcut'} onClose={() => setSheet(null)} />
       <ProfilesSheet isOpen={sheet === 'profiles'} onClose={() => setSheet(null)}
-        onBackup={() => setSheet('backup')} onRestore={() => setSheet('restore')} />
+        onBackup={() => setSheet('backup')} onRestore={() => setSheet('restore')}
+        onEdit={(id) => { setManaged(id); setSheet('profileEdit'); }} onCopy={(id) => { setManaged(id); setSheet('profileCopy'); }} />
+      <ProfileEditSheet id={managed} isOpen={sheet === 'profileEdit'} onClose={() => setSheet('profiles')} />
+      <ProfileCopySheet from={managed} isOpen={sheet === 'profileCopy'} onClose={() => setSheet('profiles')} />
       <BackupSheet isOpen={sheet === 'backup'} onClose={() => setSheet(null)} />
       <RestoreSheet isOpen={sheet === 'restore'} onClose={() => setSheet(null)} />
       <LibrarySheet isOpen={sheet === 'library'} onClose={() => setSheet(null)} />
+      <ManagePinSheet />
       <PinSheet />
     </div>
   );
