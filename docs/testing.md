@@ -558,6 +558,22 @@ mise run sim -- release "$udid"                         # when done; --erase wip
   install's first launch gets one with every claim. What a task leaves in a
   system app stays (on the iPhone, Safari's history); `release --erase`
   wipes the whole simulator, and the next boot then takes longer.
+- **Its own phone-remote ports.** Simulators share the Mac's loopback, so
+  each pool simulator has a range of its own: WB-Pool-tv1 47811 to 47813,
+  WB-Pool-tv2 47821 to 47823, WB-Pool-ios1 47831 to 47833 (`portBases` in
+  `scripts/sim/pool.mts`; TCP for the page and the WebSocket, UDP for the
+  secure transport). A claim writes the base into the simulator's global
+  defaults (`simctl spawn <udid> defaults write -g WBRemotePortBase -int
+  <n>`), which every launch there reads, a UI test's or a launch by hand
+  included. The scripts also pass it as `-WBRemotePortBase <n>` and look
+  for the app only there: `scripts/sim/ports.mts <udid>` prints the base,
+  the pool's by the simulator's name, or for any other simulator one
+  from 48000 to 48990 derived from its UDID. `e2e`, `e2e-secure`,
+  `e2e:quick`, `wb -- launch` and the monkey pass it; `ui:only` hands it
+  to the UI tests as `TEST_RUNNER_WB_REMOTE_PORT_BASE`, which
+  `PhoneClient.portArguments` adds to the launch and `PhoneClient.connect`
+  uses. On the TV (`--device`) nothing is passed, and the remote keeps
+  47801.
 - **Booted or shut down.** `release` shuts the simulator down, except that
   one idle Apple TV simulator stays booted while at least half the Mac's
   memory is available (`sysctl kern.memorystatus_level` at 50 or more). A
@@ -920,6 +936,7 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBTestTimeScale <factor>` | with that secret, a factor in (0, 1]: the remote's and the profiles' waits at that fraction of their length (the code's rotation and graces, a shared link's question and queue, the typed code's approval, the PIN pad's waits, Lock After, the auto-answers; `TestTimeScale` in BrowserCore) |
 | `-WBPhoneRemoteCode <secret>` | with that secret: the first code's secret for this launch (random otherwise); it enrols one phone, listed until the launch ends, and is then replaced like any code |
 | `-WBAgentAccess YES` | with that secret: agent access (`ui`, `press`, `key`) for the test phone, which reads every label on screen, private tabs included ([`remote.md`](remote.md#threat-model)) |
+| `-WBRemotePortBase <n>` | the phone remote listens on n to n + 2 (TCP and UDP) instead of 47801 to 47803; the pool's simulators get it from their global defaults ([The simulator pool](#the-simulator-pool)) |
 | `-WBRemoteLoaderURL <address>` | the phone remote's public loader for this launch, in place of the build's: the Shared choice's code opens it, and the secure transport accepts sessions only from its origin |
 | `-WBTestPrivate YES` | outside pages open in private tabs; userscripts and `-WBPageProbe` run in private tabs |
 | `-WBPageProbe <expression>`, `-WBPageProbeDelay <seconds>` | evaluates the expression in each loaded page and logs the result |
@@ -1728,13 +1745,19 @@ Things that misled checks on 2026-11-07:
   large, so the test page divides the zoom back out.
 - Page Margins moves the page on screen, so a target the pointer reaches
   by fixed moves must be large: the test field fills its quadrant.
-- Simulators share the Mac's loopback, and the remote has only ports
-  47801 to 47803. A test app left running in another simulator holds one;
-  the script picks the port whose WebSocket says hello to its own token
-  (another app's answers an unknown token with 4401) and closes its
-  simulator app however it ends. `lsof -nP -iTCP:47801-47803 -sTCP:LISTEN`
-  shows who holds them. A relaunch can land on another port than the
-  first launch; the phones connect to the latest one.
+- Simulators share the Mac's loopback. Until 2026-11-10 every simulator's
+  app listened on 47801 to 47803, so a test app left running in another
+  simulator held one: `feat/my-filters`' `e2e-secure` failed its
+  secure-transport checks because the add-ons agent's app held the ports.
+  Since then each simulator has its own range ([The simulator
+  pool](#the-simulator-pool)), and the script still picks the port whose
+  WebSocket says hello to its own token and closes its simulator app
+  however it ends. `lsof -nP -iTCP:47801-48999 -sTCP:LISTEN` shows who
+  holds which. A relaunch can land on another port of the range than the
+  first launch; the phones connect to the latest one. Measured on
+  2026-11-10: WB-Pool-tv1's app on 47811 (TCP and UDP) and WB-Pool-tv2's
+  on 47821 at the same time, and `e2e-secure` in one passed its
+  secure-transport checks while the other's app kept its ports.
 - That search is a failed pairing on every other app it asks: two e2e runs
   at once locked each other out (2026-11-08, "Refused: locked out after
   failed pairings" in the diagnostics log, then sockets closed with 1006

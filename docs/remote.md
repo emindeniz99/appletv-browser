@@ -39,7 +39,11 @@ every interface, over plain HTTP: a page on a LAN address cannot get a
 certificate a phone trusts, which is why the traffic is encrypted inside
 the WebSocket instead (below). When the build names a public loader (This
 Network, below), it also listens on UDP port 47801 (or 47802, 47803) for
-QUIC, with the TV's own certificate.
+QUIC, with the TV's own certificate. A test launch can move all of them:
+`-WBRemotePortBase <n>` (or the same key in a simulator's global defaults)
+makes the range n to n + 2, over TCP and UDP (`RemotePorts`), so each
+simulator has its own ([`testing.md`](testing.md#the-simulator-pool)).
+Without it the TV keeps 47801.
 
 ## Pairing
 
@@ -674,6 +678,7 @@ Phone to TV (`t`), over either transport:
 | `restore` | `id`, `seq` (from 0), `data`, `last` | one part of a backup file to restore; the server puts the parts together |
 | `restore` | `id`, `op`: `apply` with `sections` and `mode` (`merge` or `replace`), or `cancel` | restores those sections of the previewed file, or forgets it |
 | `media` | `op`: `toggle`, `skip` with `by`, `seek` with `to` | the native player, or else the page's main video |
+| `diag` | `op`: `get` with `id`; `clear` | the diagnostics log for this phone only, or Clear Log ([Diagnostics on the phone](#diagnostics-on-the-phone)) |
 | `btn` | `b`: `back`, `menu`, `home`, `select`, `history`, `menuhold` | the Siri Remote's buttons, held Back and held Play/Pause (below) |
 | `zoom` | `op`: `out`, `in`, `reset` | Zoom Out, Zoom In and the zoom level of the menu's PAGE row |
 | `site` | `key` and `value` (a choice, or null for Default) | one of This Site's choices for the page's site (below) |
@@ -708,12 +713,14 @@ Settings `setting-gone`, `setting-invalid`, `guest-settings` and
 a shared link `share-rejected`, `share-timeout`, `share-invalid`) or,
 with `warn: false`, when it finished (`cleared`, `reset`, `home-set`,
 `favorite-added`, `favorite-exists`, `bookmark-added`, `history-cleared`,
-`websites-reset`, `engine-added`, and `opened` for a shared link). To the phone that
+`websites-reset`, `engine-added`, `diag-cleared`, and `opened` for a shared link).
+`sent` goes to every phone that may see the active profile when the TV's
+menu sends a page ([Send to Phone](#send-to-phone)). To the phone that
 asked: `import` (a bookmark file's `preview`, `done` or `failed`),
 `export` (the file), `lib` (one of the Library's lists), `set` (the
 settings' description), `backup`
-(`info`, `ready` and `part`s, or `failed`) and `restore` (`preview`,
-`done` or `failed`).
+(`info`, `ready` and `part`s, or `failed`), `restore` (`preview`,
+`done` or `failed`) and `diag` (`ready` and `part`s).
 With agent access, `ui` answers `ui`, `press` and `key`: `text`, and
 `result` or `error`. The answer to a press or key describes the screen 1.5 s
 later, once focus has settled; `settle` (0 to 1.5) asks for less. The e2e
@@ -1411,6 +1418,100 @@ file's name. `SubtitleRemoteTests` covers the messages, the locks and the
 limit; `e2e-secure.mts` sends a UTF-8 and a Windows-1254 file to the
 simulator's player and reads the line back off its screen
 (`e2e-subtitles.mts`).
+
+## Send to Phone
+
+Roadmap step 11, item 6 (owner, 2026-11-10): the TV's page opened,
+copied or shared on the phone.
+
+**From the TV.** The menu's Library row has Send to Phone (dimmed on the
+start page). It sends the link under the pointer when the pointer is on
+one (in link mode, the ring's element), else the page on screen, to every
+connected phone whose session may see the active profile
+(`RemoteServer.sendToPhones`; a session locked to a PIN gets nothing):
+`{"t":"sent","url","title","private"}`. A link is an `<a href>` or
+`<area href>` around the element under the pointer, in the main frame or
+a same-origin frame (`SendToPhone.script`, in the pointer world, where
+link mode keeps its ring); a frame from another origin is not searched,
+so there the page goes. Only an `http` or `https` address with a host, at
+most 8 KB, goes (`SentPage`); anything else gets the toast "Only web pages
+can be sent to a phone". The toast names the phone ("Sent to iPhone ·
+Safari") or the count; with no phone connected it says to scan the code
+in Menu > Phone Remote, and with every session waiting for the profile's
+PIN, to type it on the phone first.
+
+- In a private tab it works too: pressing the button is the owner's own
+  choice. The message is marked `private`, and the diagnostics log says
+  "Sent the page to 2 phones" for any tab, never the address.
+- The phone shows "Sent from the TV" at the top: the title, the site,
+  Open on This Phone, Copy and, where the browser has it, Share. This
+  phone > Sent to This Phone keeps the last 10 (`tvremote.sentToPhone` in
+  the page's own storage), never one from a private tab.
+
+**From the phone.** This Site (aA) starts with the TV's page: Open on
+This Phone, Copy and Share. Over a private tab the state has no address,
+so the sheet says to use Send to Phone in the TV's menu instead.
+
+What works where, by the page the panel runs in:
+
+| | The TV's own page (Home, `http://<tv>:47801`) | The public loader (Shared, HTTPS) |
+| --- | --- | --- |
+| Open on This Phone | a link to a new tab | the same |
+| Copy | `navigator.clipboard` is missing (not a secure context): a selected field and `execCommand('copy')`, which iOS Safari runs within a tap; where that fails, the address shows selected for the phone's own Copy | `navigator.clipboard.writeText` |
+| Share | absent (`navigator.share` needs a secure context) | the share sheet |
+
+The e2e harness's WKWebView treats `127.0.0.1` and `localhost` as secure
+contexts, so it checks the clipboard path; the HTTP fallbacks and the
+Home Screen copy need a real iPhone ([device checklist](device-checklist.md)
+57).
+
+## Diagnostics on the phone
+
+Roadmap step 11, item 7 (owner, 2026-11-10). Tabs > Library >
+Diagnostics shows the TV's diagnostics log
+([`storage.md`](storage.md#diagnostics-log)): the build the TV runs
+(Settings > About's), the line count, Reload, Save as File, and Clear Log
+after a question (as Settings > About has it; Guest gets
+`guest-diagnostics`). Then Unexpected Ends, newest first, with time and
+build: the crash marker's lines ("Previous run ended unexpectedly while
+in front", with the build of the run that ended), web content process
+ends and memory warnings (with the build of the launch before them).
+Then the whole log, newest first, 200 lines at a time, with a search (on
+the phone, case and accents ignored) and a filter by kind: launches, page
+failures, web content process ends, video, block lists, phone remote,
+memory and other (`DiagnosticsReader.kind`).
+
+**The wire.** `{"t":"diag","op":"get","id"}` is answered to that phone
+only with `{"t":"diag","op":"ready","id","build","parts","lines"}` and
+then `{"t":"diag","op":"part","id","seq","data","last"}`, 64 K characters
+each, of one JSON text: `{"entries":[{"l","k","u","b"}]}`, the line, its
+kind, `u` for an unexpected end and `b` its build, oldest first. Save as
+File joins the lines into `tv-diagnostics-<date>.txt` and hands it to the
+same `FileReady` as the bookmark export (a `download` link on a `blob:`
+address, Share where the browser can share files). The log is at most
+256 KB, so a few parts.
+
+**What a phone may see.** The log is device-wide, and a page line names
+scheme, host and path in any profile. Since this change, a line that
+names an address carries the place of the profile that wrote it,
+`[profile 2]` after the category (`DiagnosticsLog.line(_:_:at:profile:)`;
+the log names profiles by place, never by name). Before the log leaves
+the TV, `DiagnosticsReader` replaces each address a phone may not see:
+
+- another profile's line: "(another profile)";
+- a line from before the tags: shown when no profile has a PIN, else
+  "(address hidden)";
+- Guest: every address, its own lines' included;
+- a private tab's page is "(private tab)" already;
+- a session locked to a PIN gets `locked`, as every phone does while the
+  profile waits for its PIN on the TV.
+
+An address is a URL, a host name (two labels or more, the last of
+letters) or an IPv4 address; the reader is generous, so a file name such
+as `sample.user.js` is hidden too where it need not be. Deleting a profile
+moves the places after it up, so the log says "Deleted profile 3 (now)",
+and the reader follows the viewer's place back through each such line.
+`DiagnosticsReaderTests` holds all of this.
 
 ## This Site on the phone
 
