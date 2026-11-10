@@ -27,7 +27,8 @@
 //  600 KB each, 1.2 MB in all with each suite under 1 MB, then a heartbeat every 5 s for 60 s. A
 //  run that lives through it shows the 1 MB kill counts per suite, provided the control
 //  (`-WBStorageKillProbe one`, one suite of 1.2 MB) is killed. One that dies shows it counts the
-//  whole app. The next launch says which ended, since every launch first deletes the kill
+//  whole app. `-WBStorageKillProbe many` writes ten suites of 448 KB (4.5 MB) to look for a cap on
+//  the whole app above that. The next launch says which ended, since every launch first deletes the kill
 //  probe's suites when it finds them and logs what they held and the last heartbeat
 //  (`cleanUpKillProbe`).
 //
@@ -42,7 +43,7 @@ enum StorageProbe {
 
     private static let suites = ["local.appletvbrowser.probe.limit1", "local.appletvbrowser.probe.limit2"]
     private static let service = (Bundle.main.bundleIdentifier ?? "local.appletvbrowser") + ".storage-probe"
-    private static let killSuites = ["local.appletvbrowser.probe.kill1", "local.appletvbrowser.probe.kill2"]
+    private static let killSuites = (1...10).map { "local.appletvbrowser.probe.kill\($0)" }
     private static let step = 32 * 1024
 
     /// First thing at every launch: what a kill probe left means the 1 MB kill ended that run.
@@ -67,14 +68,16 @@ enum StorageProbe {
 
     /// `-WBStorageKillProbe YES`: two suites of 600 KB. `-WBStorageKillProbe one`, the control: one
     /// suite of 1.2 MB, which shows the kill happens at all, so that a run of the first that lives
-    /// means the kill counts per suite.
+    /// means the kill counts per suite. `-WBStorageKillProbe many`: ten suites of 448 KB, 4.5 MB in
+    /// all with each under the 512 KB warning, for a cap on the whole app above 1 MB.
     static func runKillProbeIfAsked() {
         guard let argument = UserDefaults.standard.string(forKey: "WBStorageKillProbe") else { return }
         let single = argument == "one"
-        guard single || UserDefaults.standard.bool(forKey: "WBStorageKillProbe") else { return }
-        let targets = single ? [killSuites[0]] : killSuites
-        let kilobytesEach = single ? 1_200 : 600
-        let mode = single ? "1 suite x 1.2 MB" : "2 suites x 600 KB"
+        let many = argument == "many"
+        guard single || many || UserDefaults.standard.bool(forKey: "WBStorageKillProbe") else { return }
+        let targets = single ? [killSuites[0]] : many ? killSuites : Array(killSuites.prefix(2))
+        let kilobytesEach = single ? 1_200 : many ? 448 : 600
+        let mode = single ? "1 suite x 1.2 MB" : many ? "10 suites x 448 KB" : "2 suites x 600 KB"
         isRunning = true
         Task {
             var warnings = 0
@@ -103,7 +106,9 @@ enum StorageProbe {
             let verdict =
                 single
                 ? "the 1 MB kill did not come for one suite either: this system does not enforce it"
-                : "the 1 MB kill counts per suite (if the control `one` is killed)"
+                : many
+                    ? "no cap on the whole app up to 4.5 MB while each suite stays under 512 KB"
+                    : "the 1 MB kill counts per suite (if the control `one` is killed)"
             log("kill: lived 60 s with \(mode): \(verdict); deleted them")
             await settle()
         }

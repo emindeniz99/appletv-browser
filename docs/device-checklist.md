@@ -98,7 +98,10 @@ Record the tvOS build (Settings > General > About) with every result.
     per suite, provided the control, `-WBStorageKillProbe one` (one suite
     of 1.2 MB), is killed. After a kill, open the app again normally: its
     log says `kill: found the kill probe's suites at launch`, with the mode
-    and the last heartbeat, and the suites are gone.
+    and the last heartbeat, and the suites are gone. Then `-WBStorageKillProbe
+    many` (ten suites of 448 KB, 4.5 MB in all): alive 60 s later means no
+    cap on the whole app up to 4.5 MB while each suite stays under the
+    warning.
 
 ## Video
 
