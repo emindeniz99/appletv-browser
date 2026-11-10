@@ -88,7 +88,7 @@ function Toggle({ id, label, value, onChange, disabled }: {
   id: string; label: string; value: boolean; onChange: (value: boolean) => void; disabled?: boolean;
 }) {
   return (
-    <Switch className="setting switch" id={id} isSelected={value} isDisabled={disabled} onChange={onChange}>
+    <Switch className="setting switch" data-toggle={id} isSelected={value} isDisabled={disabled} onChange={onChange}>
       <span className="grow">{label}</span>
       <span className="track" aria-hidden="true"><span className="thumb" /></span>
     </Switch>
@@ -237,8 +237,8 @@ function row(label: string, detail: string, badges: { key: Key; arg?: string; wa
           <span className="ellipsis">{label}</span>
           <span className="small muted ellipsis">{detail}</span>
           {badges.length > 0 && (
-            <span className="tiny">{badges.map((badge) => (
-              <span key={badge.key} className={badge.warn ? 'warn-text' : 'addon-badge'}>{t(badge.key, badge.arg)} </span>
+            <span className="tiny">{badges.map((badge, index) => (
+              <span key={badge.key} className={badge.warn ? 'warn-text' : 'addon-badge'}>{index ? ' · ' : ''}{t(badge.key, badge.arg)}</span>
             ))}</span>
           )}
         </span>
@@ -304,7 +304,6 @@ export function AddOnsPage({ detail, openDetail }: PageProps) {
       <ul className="list" id="addOnScripts">
         {scripts.map((script) => row(script.name, [script.version, fromText(script.from)].filter(Boolean).join(' · '), [
           ...(script.on ? [] : [{ key: 'off' as Key }]),
-          ...(script.builtin ? [{ key: 'addOnBuiltIn' as Key }] : []),
           ...(script.edited ? [{ key: 'addOnEdited' as Key }] : []),
           ...(script.broken ? [{ key: 'addOnNeedsReinstall' as Key, warn: true }] : []),
           ...(script.update ? [{ key: 'addOnUpdateTo' as Key, arg: script.update }] : []),
