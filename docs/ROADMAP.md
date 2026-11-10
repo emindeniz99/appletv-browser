@@ -280,7 +280,9 @@ Apple TV and pushed before the next starts. Open bugs
       6. Send to Phone: the TV's page opened, copied or shared on the
          phone.
       7. Diagnostics on the phone: the log shown on the phone and saved
-         as a file, with the crash list.
+         as a file, with the crash list. (6 and 7: branch
+         `feat/phone-send-diagnostics`,
+         [done entry](roadmap/done/2026-11-10-phone-send-diagnostics.md).)
       8. Profiles on the phone: create, rename, delete, and copy one
          profile into another.
 

@@ -809,7 +809,17 @@ video with no playable source, a memory warning and Keychain backup
 problems, and what the store and the size warning report. A page is written as scheme, host and path only; a private tab's
 page is written as "(private tab)". Past 128 KB the file becomes `wb.1.log`
 and a new one starts, so the log never takes more than 256 KB. Settings >
-About shows its size and has Clear Log.
+About shows its size and has Clear Log, and so does the phone's Library >
+Diagnostics ([`remote.md`](remote.md#diagnostics-on-the-phone)).
+
+A line that names an address (a URL, a host or an IPv4 address) carries
+the active profile's place after its category, as the log names profiles
+everywhere: `2026-11-10T09:12:45Z navigation [profile 2] Load failed on
+https://a.example/x: …`. The phone's copy of the log hides the addresses
+of other profiles' lines, all of them in Guest, and those of older lines
+without a tag while any profile has a PIN (`DiagnosticsReader`).
+Deleting a profile writes `Deleted profile N (now)`, since the places
+after it move up; the reader follows them through that line.
 
 A crash leaves no line of its own, so the app keeps a crash marker,
 `running.json` in the same folder, while it is in front: written at launch

@@ -358,6 +358,20 @@ private final class Received: Sendable {
         server.broadcast(["t": "state", "tabs": ["secret"]])
         #expect(await nextState(first) != nil)
 
+        // Send to Phone reaches the unlocked session only, and says which phones it reached.
+        let reached = Mutex<Set<String>?>(nil)
+        server.sendToPhones(["t": "sent", "url": "https://a.example/"]) { phones in reached.withLock { $0 = phones } }
+        let sent = try #require(await nextMessage(first, key: pairing.key))
+        #expect(sent["t"] as? String == "sent")
+        for _ in 0..<100 where reached.withLock({ $0 }) == nil { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(reached.withLock { $0 } == ["p"])
+        // The locked session's next frame is the locked state that follows, not the page.
+        server.broadcast(["t": "state", "tabs": [String]()], locked: ["t": "state", "phoneLocked": true])
+        let secondFrame = try #require(await second.nextFrame())
+        let secondNext = try #require(open(secondFrame.payload))
+        #expect(secondNext["phoneLocked"] as? Bool == true, "the locked session got the page: \(secondNext)")
+        _ = await nextState(first)
+
         // Lock After, the TV's sleep or a switch to another profile with a PIN: locked again.
         server.setSessionLocks(required: true, relock: true)
         first.send(frame(["t": "tab", "op": "new"], challenge: firstChallenge, counter: 4))

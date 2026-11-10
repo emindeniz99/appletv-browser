@@ -15,6 +15,7 @@ import { ManagePinSheet, ProfileCopySheet, ProfileEditSheet } from './ProfileMan
 import { Avatar, LockScreen, PinSheet, ProfilesSheet } from './Profiles';
 import { ShareBanner, ShortcutSheet } from './Share';
 import { HomeSheet, NameCard, PhoneSheet, SiteSheet } from './Sheets';
+import { SentCard } from './SendToPhone';
 import { send, toast, transport, useStore } from './store';
 import { startWithRule } from './filtersData';
 import { t } from './strings';
@@ -163,6 +164,7 @@ export function App() {
           </div>
         )}
         <ShareBanner />
+        <SentCard />
         {askName && <NameCard onDone={() => setAskName(false)} />}
       </div>
       <Tabs className="modes" selectedKey={mode} onSelectionChange={(key: TabKey) => setMode(key as Mode)}>

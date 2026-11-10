@@ -10,6 +10,7 @@ import type { Setting } from './types';
 import { Confirm, Sheet } from './ui';
 import { ZoomRow } from './Modes';
 import { ShortcutRows } from './Share';
+import { PageOnPhone, SentList } from './SendToPhone';
 
 // ---- This Site ------------------------------------------------------------------------------
 
@@ -79,6 +80,7 @@ export function SiteSheet({ isOpen, onClose, onAddRule }: {
   const actions = site?.actions ?? {};
   return (
     <Sheet title={t('thisSiteButton')} isOpen={isOpen} onClose={onClose} id="siteSheet">
+      <PageOnPhone />
       {!site ? <p className="muted">{t('noPage')}</p> : (
         <>
           <div className="card glass">
@@ -150,6 +152,7 @@ export function PhoneSheet({ isOpen, onClose, speed, setSpeed, onRename, onHome,
         <span className="tiny muted">{t('unpairHint')}</span>
       </div>
       <ShortcutRows onAdd={onShortcut} />
+      <SentList />
     </Sheet>
   );
 }

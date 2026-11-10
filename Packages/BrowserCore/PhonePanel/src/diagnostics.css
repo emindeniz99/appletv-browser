@@ -1,0 +1,12 @@
+/* Library > Diagnostics (LibraryDiagnostics.tsx) and Send to Phone (SendToPhone.tsx). Built into
+   app.css through panel.css. */
+
+.diag-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.diag-kinds .btn { flex: none; gap: 6px; }
+.diag-kinds .btn[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent); }
+.diag-line { gap: 4px; padding: 10px 12px; border-radius: 16px; }
+.diag-end { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; border-top: 0.5px solid var(--edge); }
+.diag-end:first-child { border-top: 0; }
+.diag-text { overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+#sentList .list > li { min-height: 44px; }
+#sentList .main { flex: 1; min-width: 0; color: inherit; text-decoration: none; }

@@ -5,7 +5,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from 'react-aria-components';
-import { Bookmark, ChevronRight, Globe, History, ListFilter, Puzzle, Settings, Star } from 'lucide-react';
+import { Activity, Bookmark, ChevronRight, Globe, History, ListFilter, Puzzle, Settings, Star } from 'lucide-react';
 import { useStore } from './store';
 import { t, type Key } from './strings';
 import { Sheet } from './ui';
@@ -14,6 +14,7 @@ import { HistoryPage } from './LibraryHistory';
 import { WebsitesPage } from './LibraryWebsites';
 import { SettingsPage, settingsDetailTitle } from './LibrarySettings';
 import { AddOnsPage, addOnTitle } from './AddOns';
+import { DiagnosticsPage } from './LibraryDiagnostics';
 import type { PageProps } from './LibraryParts';
 import { FiltersPage } from './LibraryFilters';
 import { hasPendingRule } from './filtersData';
@@ -35,6 +36,9 @@ const PAGES: {
     detailTitle: settingsDetailTitle, guest: true },
   { id: 'addons', title: 'addOns', hint: 'addOnsHint', icon: <Puzzle aria-hidden />, Page: AddOnsPage, detailTitle: addOnTitle },
   { id: 'filters', title: 'filtersTitle', hint: 'libFiltersHint', icon: <ListFilter aria-hidden />, Page: FiltersPage },
+  // The TV's log; Guest reads it too, with no address in it.
+  { id: 'diagnostics', title: 'libDiagnostics', hint: 'libDiagnosticsHint', icon: <Activity aria-hidden />,
+    Page: DiagnosticsPage, guest: true },
 ];
 
 export function LibrarySheet({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {

@@ -56,7 +56,7 @@ import Testing
         ]).union(BookmarkNotice.all).union(LibraryNotice.all).union(BackupNotice.all).union(SettingsNotice.all)
             .union(FiltersNotice.all)
             .union(SubtitleNotice.all)
-            .union(AddOnNotice.all).union(ProfileNotice.all)
+            .union(AddOnNotice.all).union(DiagnosticsNotice.all).union(ProfileNotice.all)
         #expect(codes.subtracting(english).isEmpty, "\(codes.subtracting(english).sorted())")
     }
 
