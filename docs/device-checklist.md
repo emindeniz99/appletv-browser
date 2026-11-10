@@ -343,6 +343,28 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     keyword (record how slow it is), change Google's keyword, make the new
     engine the default, then delete it: Google is the default again. See
     [`engine.md`](engine.md#search-engines-and-keywords).
+50. **My Filters' conversion and compile on the TV.** In a private tab,
+    with the test server running: from the phone, Library > My Filters,
+    save `##.wb-own-ad` and `/my-filters/blocked.js`, then open
+    `/my-filters` on the TV (`own=hidden script=blocked`). Read the
+    diagnostics log: `Converted My Filters` (its time) and `Block list
+    mine: compiled` with the footprint. Then add `@@/my-filters/custom.js`
+    and save: every group compiles again with the exceptions after its
+    rules. Record how long until `Block lists ready` and the app's
+    footprint at most, and check that pages stay blocked meanwhile (the
+    old lists stay attached). Clear the text afterwards; the groups
+    compile once more without the exceptions. See
+    [`engine.md`](engine.md#my-filters).
+51. **My Filters with the TV keyboard.** Settings > Ad Blocking > My
+    Filters with the Siri Remote: Add Rule…, type `example.com##.ad` with
+    the on-screen keyboard and with dictation (record how slow it is and
+    whether dictation mangles `#` and `^`), edit the line, delete it, and
+    turn the switch off and on. The phone's page follows each change.
+52. **A list added by address on the TV.** Settings > Ad Blocking > Add a
+    List by Address…, type `http://<mac>.local:8000/filters/custom.txt`:
+    it shows "Not fetched yet", then "fetched …" after the refresh, and
+    `/my-filters` says `custom=blocked`. Hold Select on it: Remove List
+    removes it. Then add an address with `user:pw@` in it: refused.
 
 ## Results
 

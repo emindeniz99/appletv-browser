@@ -64,6 +64,9 @@ files before any store is made.
 | Sites with Answer Cookie Banners off, 100 sites | `UserDefaults` key `cookieBanners.offSites`, 4 KB share |
 | Sites that keep their tracking parameters, 100 sites | `UserDefaults` key `trackingParameters.keptSites`, 4 KB share |
 | Which block lists are on, per profile | `UserDefaults` key `blocking.lists` in the profile's suite (the standard suite for the default profile), 3.5 KB share |
+| My Filters, per profile: the rules as written, their switch, the digest of the text in use | `UserDefaults` key `blocking.myFilters` in the profile's suite, 32 KB share (30 KB of text) |
+| Lists added by address, per profile: address, name, switch, 10 at most | `UserDefaults` key `blocking.customLists` in the profile's suite, 4 KB share |
+| What My Filters convert to (JSON, advanced rules, the exceptions for the other groups), shared by content | `Library/Caches/Blocklists/groups`, beside the converted groups |
 | Each fetched list's ETag, version and last fetch, each group's compile time, the lists waiting for a conversion: the device's, shared by every profile | `UserDefaults` key `blocking.listState` in the standard suite, 4.5 KB share |
 | A copy of the persistent cookies, per profile | the Keychain, at most 256 KB for the default profile and 128 KB for each other one; deleted at the first launch after a reinstall |
 | Each profile's PIN verifier and its count of wrong PINs | the Keychain, this device only (see [The PIN verifier](#the-pin-verifier)) |
@@ -265,7 +268,7 @@ and `PINRecord` in BrowserCore) keeps one generic password per profile:
 
 ## UserDefaults budget
 
-`DefaultsBudget` in BrowserCore keeps the app's defaults at 400 KB at most,
+`DefaultsBudget` in BrowserCore keeps the app's defaults at 436 KB at most,
 far below the 512 KB warning, measured as the app encodes them:
 
 | Share | Items | Bytes | Largest item |
@@ -284,6 +287,8 @@ far below the 512 KB warning, measured as the app encodes them:
 | Per-site CSS and hidden elements | 60 | 3 KB | 512 bytes |
 | The phone remote's paired phones | 8 | 3 KB | 384 bytes |
 | Search engines and changed keywords (each profile's suite) | 27 | 3 KB | 640 bytes |
+| My Filters (each profile's suite) | 1 | 32 KB | 32 KB |
+| Lists added by address (each profile's suite) | 10 | 4 KB | 640 bytes |
 | Left for the settings | | 10 KB | |
 
 A typical bookmark (a 35-character title, an 80-character URL) takes about
@@ -326,6 +331,23 @@ settings room went from 32 to 16 KB to make room for both shares, and to
 14 KB for the paired phones and 13 KB when they gained their details
 (2026-11-08), and 10 KB for the search engines (2026-11-10); the settings
 take about 1 KB.
+
+My Filters and the lists added by address took 36 KB on 2026-11-10, and
+the total went from 400 to 436 KB: every share was sized for what it
+holds, and the bookmarks' 328 KB is what 1,500 typical bookmarks take, so
+nothing could give room. 436 KB still leaves 76 KB under the warning.
+My Filters is one record (`MyFilters`, one-letter keys): the text, its
+switch and the digest of the text in use. uBlock Origin's and AdGuard's
+own rules are usually a few KB, tens to a few hundred rules of about 40
+bytes; 30 KB of text (`MyFilters.maxTextBytes`) is about 750 such rules,
+and the share's last 2 KB is for the JSON escapes of quotes and
+backslashes. A save past either is refused, nothing trimmed, and a test
+fills the text with ordinary rules and with quotes to check both limits. A
+longer set of rules belongs in a list added by address. A list added by
+address (`CustomBlocklist`: `u` its address, at most 512 characters, `n`
+a name of at most 60, `on`) takes about 120 bytes; ten at their longest
+would not fit 4 KB, so an add past the share is refused (a test adds them
+until one is).
 
 A profile's search engines (`SearchEngines` in BrowserCore) store only
 what differs from the built-in list: each engine of the user's (`i` its
@@ -464,7 +486,7 @@ an unlisted setting, and finds none of them in the file's bytes.
 | Settings | yes | the profile's own settings that differ from the defaults: 36 keys, each with the values Settings offers, the search engines among them | the suite's own domain (`persistentDomain`), never a registered default or a launch argument |
 | Bookmarks & Favorites | yes | every bookmark, with its favourite flag, date and icon record | `library.bookmarks` |
 | Website Settings | yes | per-site zoom, This Site's choices, the sites with ad blocking off, cookie banners off, tracking parameters kept | `settings.siteZoomList`, `settings.sitePreferences`, `blocking.offSites`, `cookieBanners.offSites`, `trackingParameters.keptSites` |
-| Block Lists | yes | which lists the profile turned on or off | `blocking.lists` (the profile's choices only) |
+| Block Lists | yes | which lists the profile turned on or off, My Filters' text and switch, the lists added by address | `blocking.lists` (the profile's choices only), `blocking.myFilters` (not which text last converted, the device's business), `blocking.customLists` |
 | Add-ons | yes | userscripts with `script.user.js`, their `@require` files, `resources.json` and `@resource` files; extensions with their downloaded file and their `local:` and `sync:` values; per-site CSS and hidden elements | `userscripts.installed`, `extensions.installed`, `addOns.siteRules`, the profile's `AddOns` folder, the store |
 | Open Tabs | no | each normal tab's address and title, and which one is selected | the store's session |
 | History | no | every page, with its title, last visit and visit count | the store |
@@ -557,8 +579,15 @@ the browser leaves the profile as for a switch (its tabs saved, its
 private tabs closed), the plan is written into the suite, the store and
 the add-on folders, and the profile opens again, so every library and
 list is made from what was written and none writes its old values back.
-Block lists compile again when their choice changed; add-ons apply from
-the next page load. The saved tabs come back even with On Launch set to
+Block lists compile again when their choice changed; My Filters convert
+again when the profile opens (a restore never marks a text converted), and
+lists added by address are fetched at the refresh that follows. My
+Filters' text goes through a save's checks (line breaks, the share), and
+each list added by address through an add's (`CustomBlocklists.valid`).
+Merge keeps the profile's rules and switch and adds each line of the
+file's it lacks while they fit, and the lists it lacks; Replace takes the
+file's. A file made before these had no such fields, and a restore of it
+leaves them alone. Add-ons apply from the next page load. The saved tabs come back even with On Launch set to
 Home Page. The TV shows "Restored from a backup".
 
 ## The store in Caches

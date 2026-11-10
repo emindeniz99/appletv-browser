@@ -431,6 +431,15 @@ list does not parse, and the converter joins up to 250 selectors into one
 rule, so one bad selector loses the rest; the summary counts those rules
 per group.
 
+`exception-scope.swift`, next to it, asks WebKit how far an exception
+reaches: it loads the test server's `/my-filters` with a block, a hiding
+rule and `ignore-previous-rules` rules in several arrangements (another
+list, before, after) and prints what the page reports. My Filters'
+exceptions go after every group's rules because of its answer
+([`engine.md`](engine.md#my-filters)). Run it with the test server up:
+`xcrun swiftc -O -o <dir>/exception-scope scripts/blocklists/exception-scope.swift`,
+then `<dir>/exception-scope http://127.0.0.1:8000`.
+
 Each disagreement gets a cause and a kind: `changed` (the rule means
 something else on the page), `misread` (the pipeline runs a rule its own
 syntax rejects), `dropped` (the reference reads it, the pipeline loses it)

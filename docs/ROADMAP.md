@@ -267,7 +267,8 @@ Apple TV and pushed before the next starts. Open bugs
          install from a link or a file; a userscript editor; per-site
          CSS; unhide hidden elements.
       2. My Filters: your own block and hide rules, and a list added by
-         address.
+         address. (Branch `feat/my-filters`,
+         [done entry](roadmap/done/2026-11-10-my-filters.md).)
       3. A subtitle file from the phone for the video that is playing.
       4. Every setting on the phone, with search.
       5. Custom search engines and keywords. (4 and 5: branch
