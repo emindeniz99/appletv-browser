@@ -36,6 +36,12 @@ to the minimum. Described in [`storage.md`](../../storage.md#the-store).
   stored: their 328 KB share went from 1,500 to 10,000 bookmarks. The
   per-site lists as compressed JSON (`CompactJSON`). Backups keep their
   JSON file and read and write both through the same codecs.
+- **Add-on code** (asked for on 2026-11-10, after the rest): a copy in ten
+  suites per profile (`FileVault`, LZMA, files cut into 400 KB chunks)
+  with a 3 MB share of its own, put back at launch after a purge and
+  following every change. Not the Keychain, whose items outlive the app.
+  An add-on too large for the share stays in Caches only, logged and
+  marked Only in Cache in Settings.
 - The SQLite store in Caches is deleted at launch, not read.
 
 Checked: BrowserStore's tests, all of them with the new store (the opening
@@ -48,7 +54,9 @@ trim, the shelf's placement); BrowserCore's `CompactBlobTests`,
 `ProfileBackupTests`, filled with text that does not compress; and
 `mise run test` in full. In the tvOS 27.2 simulator `StorageSurvivalTests`
 opened a page, emptied Caches (`-WBTestPurgeCaches YES`) and found the tab
-and the page in Frequently Visited after the relaunch. Sizes and times are
+and the page in Frequently Visited after the relaunch, and installed a
+userscript and an extension, emptied Caches and saw both run
+(`FileVaultTests` covers the copy's chunks, share and damage). Sizes and times are
 in [`storage.md`](../../storage.md#measured). Not seen on the Apple TV: the
 probes' answers, a purge, and the store's times there (device checklist
 10b to 10e).

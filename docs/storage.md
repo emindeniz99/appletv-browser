@@ -65,6 +65,7 @@ files before any store is made.
 | The subtitle delay chosen for each video, the newest 500, other than 0 | the store, key `delays` |
 | The subtitle files sent from the phone: in memory the newest 20 and at most 8 MB; written, the newest that fit 192 KB compressed | the store, key `subtitles` |
 | What userscripts (`GM_setValue`) and extensions (`storage.local`, `storage.sync`) store, at most 256 KB, 64 KB per value and 500 keys each | the store, key `scripts` |
+| A copy of the code of installed userscripts (with their `@require` and `@resource` files) and extensions (the downloaded file), within 3 MB per profile | `UserDefaults` suites `<bundle id>.p.<id>.addons0` to `.addons9` ([Add-on code](#add-on-code)); the working copy is in `Library/Caches/Profiles/<id>/AddOns/` |
 | Per-site zoom, 200 sites (This Site's zoom buttons and Fit to Width write here too) | `UserDefaults` key `settings.siteZoomList`, compressed JSON (`CompactJSON`), 8 KB share as JSON |
 | This Site's other choices (Request As, Dark Pages, Pointer Mode, Autoplay, Pop-ups, JavaScript, Strict Security, Referrer), 200 sites | `UserDefaults` key `settings.sitePreferences`, compressed JSON, 8 KB share as JSON |
 | Fallback tabs: the selected tab and the 20 opened most recently, address and title only | `UserDefaults` key `tabs.fallback`, 8 KB share |
@@ -86,7 +87,6 @@ files before any store is made.
 | Fine to lose | Where |
 | --- | --- |
 | WebKit's HTTP cache, site icons, favourites' large icons, the diagnostics log | `Library/Caches` |
-| The code of installed userscripts (with their `@require` files) and extensions (the downloaded file) | `Library/Caches/Profiles/<id>/AddOns/Userscripts/<script id>/` and `Library/Caches/Profiles/<id>/AddOns/Extensions/<extension id>.bin`, each pinned by SHA-256 in its record (see [Userscripts and extensions](#userscripts-and-extensions)) |
 | Local storage and IndexedDB of normal tabs | `Library/Caches/Profiles/<id>/WebKit/WebsiteData` (the only place they survive a relaunch on the TV; see [Site storage on the Apple TV](#site-storage-on-the-apple-tv)) |
 | Compiled block lists (77 MB for the first three groups; the `hosts` group was not measured), the refreshed catalogs and lists, groups converted on the TV, and the advanced-rule engine, for every profile together: profiles with the same lists on share one set ([engine.md](engine.md#block-lists-and-profiles)) | `Library/Caches/ContentRuleLists`, `Library/Caches/Blocklists`; the app compiles again from its bundled lists |
 
@@ -126,6 +126,8 @@ after signing in to a local test site that sets a 30-day cookie and writes
 | Media and network scratch files | `tmp/` | yes |
 | Settings, bookmarks, per-site zoom and choices, fallback tabs | `Library/Preferences/<bundle id>.p.<profile id>.plist` (the profile's `UserDefaults` suite) | no |
 | History, the full tab session, video positions, subtitle delays and files from the phone, what add-ons store | `Library/Preferences/<bundle id>.p.<profile id>.store0.plist` to `.store3.plist` (the store's suites) | no |
+| The copy of the add-on code | `Library/Preferences/<bundle id>.p.<profile id>.addons0.plist` to `.addons9.plist` | no |
+| The add-on code the app reads | `Library/Caches/Profiles/<id>/AddOns/Userscripts/<script id>/`, `.../AddOns/Extensions/<extension id>.bin` | yes; put back from the copy at the next launch |
 | The profiles list, the paired phones, the phone remote's switches, block list fetch state, the install marker | `Library/Preferences/<bundle id>.plist` (the standard suite, device-wide) | no |
 | Tab snapshots | memory only | n/a |
 | Private tabs | memory only (non-persistent data store) | n/a |
@@ -458,6 +460,10 @@ which key grew.
 
 ## Userscripts and extensions
 
+Since 2026-11-10 the code also has a copy in UserDefaults that a launch
+puts back after a purge ([Add-on code](#add-on-code)); what follows
+describes the working copy in Caches.
+
 Their records must survive, so they sit in `UserDefaults`; their code is too
 large for it and lives in the profile's `AddOns` folder under Caches. The first build kept it in
 `Library/Application Support`: that worked in the simulator, but on the
@@ -516,6 +522,51 @@ in memory only.
 
 Built-in userscripts (AdGuard Popup Blocker) live in the app bundle; only
 their switches are stored.
+
+## Add-on code
+
+`FileVault` (BrowserStore) keeps a copy of each profile's add-on code, the
+folders `AddOns/Userscripts` and `AddOns/Extensions` under its Caches, in
+ten suites of its own, `<bundle id>.p.<id>.addons0` to `.addons9`, each
+held under 450 KB (`StoreShelf`). Not the Keychain: its items outlive the
+app (there is no setting to delete them with it), so a deleted app would
+leave megabytes there for good; UserDefaults suites go with the app
+(owner, 2026-11-10). The Keychain keeps only secrets: PIN verifiers,
+phone credentials and the cookie copy.
+
+- **Blobs.** Each file is one LZMA `CompactBlob`, cut into chunks of
+  400 KB (`<name>#0`, `#1`, ...), so a file larger than a suite fits too.
+  An index blob keeps each file's size, modification time and chunk
+  count, so a copy compresses only what changed.
+- **Share.** 3 MB per profile, apart from the store's, so a large
+  extension never pushes history out (`AddOnCopy.share`; 128 KB under the
+  app-wide rule). Add-ons go in from the smallest while they fit; one that
+  does not stays in Caches only, as before: the log says `Add-on <name>
+  (<KB>) is larger than the add-ons' share in UserDefaults; it stays in
+  Caches only`, and Settings > Userscripts and Settings > Extensions mark
+  it Only in Cache. Lost to a purge, it reads Needs Reinstalling.
+- **Putting back.** The first time a profile's userscripts or extensions
+  are read in a launch, every file of the copy missing from Caches is
+  written back with its old modification time (`Restored <n> add-on files
+  from UserDefaults`). The app then checks each file against its record's
+  SHA-256 at first use, as before.
+- **Following changes.** A change to the add-ons (`addOnsDidChange`: an
+  install, an edit, a removal) copies what changed a second later, off
+  the main actor, and going to the background copies at once. A restore
+  from a backup or a copy into a profile writes the files into Caches; the
+  profile's next opening copies them.
+- **Guest** has no folders and no copy. Backups read and write the files
+  in Caches, as before.
+- **Sizes.** The test userscript and extension (785 and 2,386 bytes, the
+  extension a zip) took a 2,971-byte plist. A file that does not compress
+  (900 KB of random bytes in `FileVaultTests`) takes about what it
+  weighs; extensions are zips, so they take about their size. The
+  coordinator's 8x profile held 2.5 MB of real add-on code, 370 KB with
+  LZMA.
+- **Checked** in the tvOS 27.2 simulator (`StorageSurvivalTests`): a
+  userscript and an extension installed from the test server, Caches
+  emptied (`-WBTestPurgeCaches YES`), and after the relaunch both ran on
+  their pages, the log saying `Restored 2 add-on files from UserDefaults`.
 
 ## Backup
 
