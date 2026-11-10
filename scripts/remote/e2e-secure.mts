@@ -16,7 +16,9 @@
 //   state and sends one digit per key; Tabs > Library adds the TV's page, imports a bookmark
 //   file and edits, exports and deletes favourites (checkBookmarks), and outside the quick tier
 //   each page of the Library changes the TV, read back from it (checkLibrary, e2e-library.mts),
-//   and so do Settings and its search engines (checkSettings, e2e-settings.mts);
+//   and so do Settings and its search engines (checkSettings, e2e-settings.mts), and a subtitle
+//   file sent from Media to the TV's player, UTF-8 and Windows-1254, read back off the TV's
+//   screen (checkSubtitles, e2e-subtitles.mts, with the test server for its video);
 //   after a reload it connects with that credential and does not pair again;
 // - the code is one-time: a second page with the same code is told it was already used;
 // - a wrong hash, a copy on another origin, and a wrong secret get no session (the last one also
@@ -41,6 +43,7 @@ import { Timing } from './timing.mts';
 import { checkLibrary } from './e2e-library.mts';
 import { checkAddOns } from './e2e-addons.mts';
 import { checkSettings } from './e2e-settings.mts';
+import { checkSubtitles, startTestServer } from './e2e-subtitles.mts';
 
 const args: Record<string, string | true> = Object.fromEntries(process.argv.slice(2).reduce<[string, string | true][]>((pairs, arg, i, all) => {
   if (arg.startsWith('--')) pairs.push([arg.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
@@ -640,6 +643,16 @@ timing.section('secure transport');
       await checkSettings({ page, watcher, check, origin: loaderOrigin });
       timing.section('Add-ons on the phone');
       await checkAddOns({ page, watcher, check, root, work, sim: sim! });
+      timing.section('subtitles from the phone');
+      const server = await startTestServer(root);
+      check('the test server answers, for the subtitle check\'s video', !!server);
+      if (server) {
+        try {
+          await checkSubtitles({ page, watcher, check, act, testServer: server.origin });
+        } finally {
+          server.stop();
+        }
+      }
     }
     await checkOpenOnTV(page);
     // Opened again: the credential connects, and the TV does not pair the phone a second time.

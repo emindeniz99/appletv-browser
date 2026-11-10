@@ -76,6 +76,7 @@ files before any store is made.
 | The full tab session, every normal tab | the store |
 | Where the native player stopped in each video, the newest 500, with the page, title and length for Continue Watching | the store |
 | The subtitle delay chosen for each video, the newest 500, other than 0 | the store |
+| The subtitle file sent from the phone for each video, its name and cues, the newest 20 and at most 8 MB in all | the store |
 | WebKit's HTTP cache, site icons, favourites' large icons, the diagnostics log | `Library/Caches` |
 | The code of installed userscripts (with their `@require` files) and extensions (the downloaded file) | `Library/Caches/Profiles/<id>/AddOns/Userscripts/<script id>/` and `Library/Caches/Profiles/<id>/AddOns/Extensions/<extension id>.bin`, each pinned by SHA-256 in its record (see [Userscripts and extensions](#userscripts-and-extensions)) |
 | What userscripts (`GM_setValue`) and extensions (`storage.local`, `storage.sync`) store, at most 256 KB, 64 KB per value and 500 keys each | the store, `Library/Caches/Profiles/<id>/Store/browser.store` |
@@ -88,7 +89,7 @@ BrowserCore, which has no encoded form) and goes with the last private
 tab. Recently Closed
 lives in memory only, as before, and so does each tab's scroll position (`ScrollRestore`). With
 Settings > Privacy > Clear History On Exit on, the history, the video
-positions and the subtitle delays are deleted from the store whenever the app goes to the
+positions, the subtitle delays and the subtitle files from the phone are deleted from the store whenever the app goes to the
 background ([`privacy.md`](privacy.md)). The Small items step's settings
 (Touch Surface, On Launch, which keeps the old `settings.restoreTabs` key,
 Clear History On Exit and Fit Narrow Pages to Width) are a few bytes each
@@ -118,7 +119,7 @@ after signing in to a local test site that sets a 30-day cookie and writes
 | Media and network scratch files | `tmp/` | yes |
 | Settings, bookmarks, per-site zoom and choices, fallback tabs | `Library/Preferences/<bundle id>.p.<profile id>.plist` (the profile's `UserDefaults` suite) | no |
 | The profiles list, the paired phones, the phone remote's switches, block list fetch state, the install marker | `Library/Preferences/<bundle id>.plist` (the standard suite, device-wide) | no |
-| History, the full tab session, video positions and subtitle delays | `Library/Caches/Profiles/<id>/Store/browser.store`, with `-wal` and `-shm` | yes |
+| History, the full tab session, video positions, subtitle delays and subtitle files from the phone | `Library/Caches/Profiles/<id>/Store/browser.store`, with `-wal` and `-shm` | yes |
 | Tab snapshots | memory only | n/a |
 | Private tabs | memory only (non-persistent data store) | n/a |
 
@@ -483,8 +484,13 @@ verifiers, paired phones and their credentials, the TV's certificate,
 agent access, the device's block-list fetch state, private tabs, Recently
 Closed, Back and Forward lists and session storage, tab snapshots,
 favourites' icon images, the advanced rules the guard stopped on a site,
-an extension's session network rules, and what userscripts and
-extensions store from private tabs (in memory only). Guest has no backup.
+an extension's session network rules, what userscripts and extensions
+store from private tabs (in memory only), and the subtitle files sent from
+the phone. The subtitle files stay out by decision (2026-11-10): the Video
+section carries a few numbers per video, where it stopped and how its
+subtitles were moved, and a subtitle file is the content itself, up to
+2 MB each and 8 MB for the 20 kept, which would take a third of the file's
+24 MB; the phone that sent a file has it still. Guest has no backup.
 
 What add-ons store, a userscript's allowed hosts and an extension's
 dynamic network rules joined the Add-ons section on 2026-11-10
@@ -581,7 +587,7 @@ Home Page. The TV shows "Restored from a backup".
 
 `BrowserStore` (a library next to BrowserCore in `Packages/BrowserCore`, so
 the Top Shelf extension does not link SwiftData) keeps history, the full
-tab session, video positions and subtitle delays in a SwiftData store at `Library/Caches/Profiles/<id>/Store/browser.store`, with
+tab session, video positions, subtitle delays and subtitle files from the phone in a SwiftData store at `Library/Caches/Profiles/<id>/Store/browser.store`, with
 an explicit URL and no CloudKit. It runs on the main context: every call is
 a small indexed query or one session write.
 
@@ -634,6 +640,20 @@ a small indexed query or one session write.
   their defaults to an existing store. Private tabs neither read nor
   write them. Clear History, and so Reset Everything, deletes them with the
   visits, since they show what was watched.
+- **Subtitle files from the phone.** A file sent from the phone remote for
+  the video in the native player ([`engine.md`](engine.md#video)) is kept
+  under the same key as the video's position (`SubtitleFileRecord`: the
+  key, the file's name, its cues as JSON and their size). The store keeps
+  the 20 written most recently and at most 8 MB of cues in all
+  (`SubtitleFile.maxEntries`, `maxStoredBytes`), deleting the oldest past
+  either; the file just written stays whatever its size. A two-hour film's
+  file is 50 to 150 KB, so 8 MB is about 50 films and the 20 fit easily;
+  the byte cap is for a few files near the 2 MB the phone may send. Like
+  a position, a file says which film was watched: Clear History, Clear
+  History On Exit and each of the Library's history deletes take it (the
+  pages or the time they take). Private tabs keep theirs in memory
+  (`PrivateSession.subtitleFiles`), with the same caps. Not in a backup
+  ([Backup](#backup)).
 - **CloudKit later.** Every property has a default, nothing is
   `@Attribute(.unique)` and there are no relationships, the shapes SwiftData
   can mirror to CloudKit. Uniqueness is kept by the code that writes.

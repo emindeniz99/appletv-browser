@@ -165,6 +165,10 @@ final class PhoneRemote {
     @ObservationIgnored private lazy var addOns = PhoneAddOns { [weak self] message, client in
         self?.server?.send(message, to: client)
     }
+    /// Subtitle files from the phone for the native player.
+    @ObservationIgnored private lazy var subtitles = PhoneSubtitles { [weak self] message, client in
+        self?.server?.send(message, to: client)
+    }
     /// The profile the browser last attached in: a restore opens the same one again, which is not a
     /// switch to another person, so it locks no session.
     @ObservationIgnored private var attachedProfile: String?
@@ -851,6 +855,8 @@ final class PhoneRemote {
             addOns.perform(command, from: client, in: browser)
         case .media(let media):
             control(media, in: browser, client: client)
+        case .subtitles(let transfer):
+            if let code = subtitles.perform(transfer, from: client, in: browser) { notice(code, to: client) }
         case .button(let button):
             press(button, in: browser, client: client)
         case .zoom(let zoom):
@@ -1155,11 +1161,13 @@ final class PhoneRemote {
 
     private func currentMedia(_ browser: BrowserViewController) -> RemoteState.Media? {
         if let player = browser.nativePlayer?.controller.player, let item = player.currentItem {
-            return RemoteState.Media(
+            var media = RemoteState.Media(
                 title: browser.currentTab?.displayTitle, playing: player.rate != 0,
                 time: player.currentTime().seconds.isFinite ? player.currentTime().seconds : 0,
                 duration: item.duration.seconds, rate: Double(player.rate == 0 ? player.defaultRate : player.rate),
                 native: true)
+            media.subtitle = PhoneSubtitles.state(of: browser.nativePlayer)
+            return media
         }
         return pageMedia
     }

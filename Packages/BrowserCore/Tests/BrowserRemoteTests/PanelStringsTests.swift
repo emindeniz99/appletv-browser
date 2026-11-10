@@ -53,8 +53,9 @@ import Testing
             "screen-changed", "disabled", "not-pressed", "nothing-focused", "clear-unsupported", "cleared",
             "reset", "home-set", "opened", ShareNotice.rejected, ShareNotice.timeout, ShareNotice.invalid, "locked",
             "profile-gone",
-        ]).union(BookmarkNotice.all).union(LibraryNotice.all).union(BackupNotice.all).union(SettingsNotice.all).union(
-            AddOnNotice.all)
+        ]).union(BookmarkNotice.all).union(LibraryNotice.all).union(BackupNotice.all).union(SettingsNotice.all)
+            .union(SubtitleNotice.all)
+            .union(AddOnNotice.all)
         #expect(codes.subtracting(english).isEmpty, "\(codes.subtracting(english).sorted())")
     }
 

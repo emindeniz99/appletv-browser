@@ -132,6 +132,20 @@ Record the tvOS build (Settings > General > About) with every result.
 
 ## Input and accessibility
 
+17d. **A subtitle file from the iPhone's Files.** On the iPhone, open
+    page 1y (`/subtitle-file`, the Mac's LAN address) in Safari and save
+    `turkish-1254.srt` and `sample.ass` to Files. Play Video on the TV, then
+    the phone remote's Media > Add Subtitles…: the picker should offer
+    `.srt` and `.ass` files (record whether any is dimmed; the panel asks
+    for `.srt`, `.vtt`, `.ass`, `.ssa`, `text/plain` and `text/vtt`), and
+    the line should show on the TV with its Turkish letters. Do it again
+    from the Home Screen copy. Then a real film's file: an old Turkish
+    `.srt` (Windows-1254, often from a subtitle site's archive) for a
+    film the TV plays: the letters `ğ ş ı İ` read right, the lines are in
+    time (or the phone's delay buttons bring them in time), and the lines
+    read well from the couch. Note how long a 100 KB file takes to send.
+    Played again the next day, the film should bring the file back. See
+    [`remote.md`](remote.md#subtitles-from-the-phone).
 18. **AutoFill bound to the site.** With an iCloud Keychain login saved for
     the test site's address, click the user name field on page 8: the
     keyboard should offer that login. Offering unrelated logins, or none,

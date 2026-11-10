@@ -269,7 +269,9 @@ Apple TV and pushed before the next starts. Open bugs
          [done entry](roadmap/done/2026-11-10-phone-addons.md).)
       2. My Filters: your own block and hide rules, and a list added by
          address.
-      3. A subtitle file from the phone for the video that is playing.
+      3. A subtitle file from the phone for the video that is playing
+         (branch `feat/phone-subtitle-file`,
+         [done entry](roadmap/done/2026-11-10-phone-subtitle-file.md)).
       4. Every setting on the phone, with search.
       5. Custom search engines and keywords. (4 and 5: branch
          `feat/phone-settings`,

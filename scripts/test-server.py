@@ -83,6 +83,7 @@ def index(handler, query):
             ("/visibility", "Reports visibilitychange, pagehide, blur and the video's state (what a page is told under the player, the menu, another tab)"),
             ("/frame-rate", "A 25 frames a second video (?fps=30: the usual 30) for Match Frame Rate"),
             ("/subtitle-delay", "A video whose WebVTT cues come 2 s late: each names the second it belongs to (Subtitle Delay)"),
+            ("/subtitle-file", "A video without subtitles, and subtitle files to send from the phone: SRT in UTF-8, Windows-1254, UTF-16, and ASS"),
             ("/script-cues", "Subtitles made in script: a <track> with a blob: file and an addTextTrack track (?kind=data)"),
             ("/frame-video", "Video in a same-origin frame"),
             ("/blob-video", "Video from a blob: URL"),
@@ -2784,6 +2785,46 @@ def subtitle_delay(handler, query):
     )
 
 
+# Subtitle files to send from the phone (/subtitle-file): one cue a second, "Cue N" from N to N + 1,
+# so the line on screen names the second of the test video. The Turkish files spell out the letters
+# where Windows-1254 and Windows-1252 differ.
+def subrip(text_of, end=30):
+    return "".join(
+        f"{n + 1}\r\n00:00:{n:02d},000 --> 00:00:{n + 1:02d},000\r\n{text_of(n)}\r\n\r\n" for n in range(end)
+    )
+
+
+SUBTITLE_FILES = {
+    "sample.srt": (subrip(lambda n: f"<i>Cue {n}</i>").encode("utf-8"), "application/x-subrip"),
+    "turkish-1254.srt": (subrip(lambda n: f"Şişli {n} ığdır İğne").encode("cp1254"), "application/x-subrip"),
+    "turkish-utf16.srt": (b"\xff\xfe" + subrip(lambda n: f"Ağaç {n} ışık").encode("utf-16-le"), "application/x-subrip"),
+    "sample.ass": (
+        (
+            "[Script Info]\nScriptType: v4.00+\n\n[Events]\n"
+            "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+            + "".join(f"Dialogue: 0,0:00:{n:02d}.00,0:00:{n + 1:02d}.00,Default,,0,0,0,,{{\\i1}}ASS {n}\n" for n in range(30))
+        ).encode("utf-8"),
+        "text/plain; charset=utf-8",
+    ),
+}
+
+
+@route("/subtitle-file")
+def subtitle_file(handler, query):
+    # A subtitle file from the phone (docs/engine.md): the video has no track of its own, so the
+    # only subtitles in the native player are the file the phone sends. On an iPhone, open this page
+    # in Safari and save a file to Files, then pick it in the phone remote's Media > Add Subtitles.
+    links = "".join(f'<li><a href="/subtitles/{name}" download>{name}</a></li>' for name in SUBTITLE_FILES)
+    return page(
+        "Subtitle file from the phone",
+        '<video id=v controls playsinline width=960 src="/test.mp4?subs=phone"></video>'
+        f"<ul>{links}</ul>"
+        "<p>Expect: Play Video, then the phone's Media > Add Subtitles with one of these files: the player "
+        "shows \"Cue N\" (or the Turkish line with its N) while the picture's counter reads N, and its "
+        "Subtitles menu lists the file by its name. Played again, the video brings the file back.</p>",
+    )
+
+
 @route("/script-cues")
 def script_cues(handler, query):
     # Subtitles a page made in script (item 4b): a <track> whose file is a blob: address (the page
@@ -2983,6 +3024,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, VTT, "text/vtt; charset=utf-8")
         if url.path == "/late.vtt":
             return self.send(200, LATE_VTT, "text/vtt; charset=utf-8")
+        if url.path.startswith("/subtitles/") and url.path[len("/subtitles/"):] in SUBTITLE_FILES:
+            data, kind = SUBTITLE_FILES[url.path[len("/subtitles/"):]]
+            return self.send(200, data, kind)
         if url.path in ("/userscripts/sample.user.js", "/userscripts/sample.meta.js"):
             text = sample_userscript(self.headers.get("Host", "127.0.0.1"))
             if url.path.endswith(".meta.js"):

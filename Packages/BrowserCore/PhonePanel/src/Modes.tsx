@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, ChevronsUpDown, History, Lock, Minus, Pause, Play, 
 import { queue } from './motion';
 import { send, toast, useStore } from './store';
 import { t } from './strings';
+import { SubtitlesCard } from './Subtitles';
 import { formatTime, HoldButton, host } from './ui';
 
 /** The page zoom row: Zoom Out, the level (a tap is 100%), Zoom In, and optionally Fit to Width. */
@@ -323,6 +324,7 @@ export function MediaMode() {
         </div>
         <p className="tiny muted centered">{t('holdMenuHint')}</p>
       </div>
+      <SubtitlesCard />
     </div>
   );
 }
