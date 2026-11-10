@@ -148,6 +148,11 @@ final class PhoneRemote {
     @ObservationIgnored private lazy var bookmarks = PhoneBookmarks { [weak self] message, client in
         self?.server?.send(message, to: client)
     }
+    /// The Library: bookmarks, history and Website Settings from the phone.
+    @ObservationIgnored private lazy var library = PhoneLibrary(
+        reply: { [weak self] message, client in self?.server?.send(message, to: client) },
+        clearAllHistory: { [weak self] in self?.browser?.clearHistory() },
+        websitesChanged: { [weak self] in self?.browser?.applySiteSettings(to: nil, reload: false) })
 
     private init() {
         let arguments = ProcessInfo.processInfo.arguments
@@ -818,6 +823,8 @@ final class PhoneRemote {
             if let code = bookmarks.edit(edit, in: browser) { notice(code, to: client) }
         case .bookmarks(let transfer):
             bookmarks.transfer(transfer, from: client)
+        case .library(let command):
+            library.perform(command, from: client)
         case .media(let media):
             control(media, in: browser, client: client)
         case .button(let button):
@@ -1186,6 +1193,7 @@ final class PhoneRemote {
             screen: screen.current, profile: Self.activeProfile, profiles: Self.switchableProfiles,
             pin: Self.pinPad, locked: ProfileLockState.isLocked)
         state.network = network.rawValue
+        if !ProfileLockState.isLocked { state.library = PhoneLibrary.revisions() }
         let now = ProcessInfo.processInfo.systemUptime
         var withoutMedia = state
         withoutMedia.media = sent?.media
