@@ -2728,6 +2728,77 @@ own AVPlayerViewController
   (`PlaybackHardening.testSubtitleDelayMovesTheShownCue`); a private tab's
   delay came back in that tab and was not in the store after a relaunch
   (`testSubtitleDelayInAPrivateTabIsNotStored`).
+- A subtitle file from the phone (roadmap step 11, item 3; owner,
+  2026-11-10; VLC and Infuse do the same): the phone remote's Media >
+  Add Subtitles… sends an `.srt`, `.vtt`, `.ass` or `.ssa` file from
+  Files to the video in the native player
+  ([`remote.md`](remote.md#subtitles-from-the-phone)). The phone sends the
+  file's bytes and the TV reads them (`SubtitleFile` in BrowserCore): the
+  encoding first (`SubtitleText`), then the format by the content, not the
+  name (`WEBVTT` is WebVTT, `[Script Info]` or `[Events]` SubStation, the
+  rest SubRip). The cues become the player's own track, last in its
+  Subtitles menu under the file's name, shown at once; a second file
+  replaces the first. Subtitle Delay applies to it like any track, and
+  its menu shows once the video has a track, so a video without page
+  subtitles gets it too. The file is at most 2 MB (a two-hour film's
+  SubRip file is 50 to 150 KB, twice that in UTF-16; the limit keeps a
+  wrong pick, a video or an archive, out of the TV's memory).
+  - Encoding: a byte order mark says UTF-8 or UTF-16 (little- or
+    big-endian); bytes that are valid UTF-8 are UTF-8; anything else is a
+    Windows code page. Windows-1254 (Turkish) and Windows-1252 (western
+    European) differ in six letters: `D0 DD DE F0 FD FE` are `Ğ İ Ş ğ ı ş`
+    in 1254 and `Ð Ý Þ ð ý þ` in 1252, and 1254 lacks `Ž ž` (`8E 9E`). A
+    file with any of the six and neither of those two is read as 1254;
+    without them the text is the same either way. ISO-8859-9 files read
+    correctly as 1254. Icelandic and Faroese files, which use `ð þ ý`,
+    would read as Turkish. The code pages are tables in the code, not
+    CoreFoundation's converters, which refuse a byte a page leaves
+    undefined. UTF-16 without a byte order mark is not recognised and
+    fails as unreadable.
+  - SubRip is read as players read it: numbers missing or wrong, blank
+    lines missing between blocks or doubled inside one, Windows line ends,
+    a fraction after a comma or a full stop with one to three digits,
+    hours past 99, SubRip's `X1:… Y1:…` positions after the end time.
+    `<i>`, `<b>`, `<u>`, `<s>` and `<font …>` and override blocks
+    (`{\an8}`) go, `\N` is a line break, any other `<` or `{` stays as
+    text. Overlapping cues both show, one per line. A cue that ends before
+    it starts, or has no text, is left out. SubStation (`.ass`, `.ssa`)
+    reads the `[Events]` section's `Dialogue:` lines by its `Format:`
+    line, with override blocks removed; a cue in drawing mode (`\p1`) is
+    a shape and is left out; styles, layers and positions are not read.
+    That conversion took about 60 lines, so it is in.
+  - The file is remembered under the video's key (`PlaybackResume.key`,
+    the same as its position and its delay): in the profile's store for a
+    normal tab (`SubtitleFileRecord`, the newest 20 and 8 MB in all), in
+    memory for a private tab (`PrivateSession.subtitleFiles`, gone with
+    the last private tab; Guest's tabs are private). When the same video
+    plays again the file is back as its track and shown, ahead of the
+    page's own starting choice. Clear History, Clear History On Exit and
+    the Library's history deletes take it with the positions
+    ([`storage.md`](storage.md#the-store-in-caches)). Remove on the phone
+    takes it out of the player and forgets it.
+  - The site's own player gets no file. A `<track>` (or `addTextTrack`)
+    added to the playing video shows only where the site's player draws
+    the video's tracks; players that draw their own captions, or set every
+    track's mode themselves, would not show it, a video in another
+    origin's frame cannot be reached, and Subtitle Delay and Off live in
+    the native player. So the TV shows a toast, "To add subtitles from the
+    phone, play the video with Play Video.", and the phone hears
+    `subtitles-no-player`. Opening the native player by itself for the
+    file would be the next step (not built).
+  - The log says `Subtitles from a phone: SRT, Windows-1254, 812 cues`,
+    never the file's name, which names the film.
+  - In the simulator (tvOS 27.2, 2026-11-10, `/subtitle-file`, through
+    `e2e-secure.mts`): before Play Video the file was refused with
+    `subtitles-no-player`; in the player a UTF-8 SubRip file of 30 cues
+    was added and shown, and paused at 8.33 s the TV showed "Cue 8"
+    without its italics; Later twice from the phone (+1.0 s) showed
+    "Cue 7", a tap on the delay "Cue 8" again; the switch hid and showed
+    the line; a Windows-1254 file replaced it and showed "Şişli 8 ığdır
+    İğne"; closed and played again the video had that file back, shown;
+    after Remove, played again, it had none. The seek asked for 10.3 s
+    and the player stopped on the key frame before
+    ([`2026-11-10-phone-seek-keyframe.md`](bugs/2026-11-10-phone-seek-keyframe.md)).
 - A player that hides the video's tracks and draws the cues itself shows
   that captions are on only on its own button. When no track shows and the
   page has a captions button marked on (`PageVideo.pageCaptionsSelector`:
