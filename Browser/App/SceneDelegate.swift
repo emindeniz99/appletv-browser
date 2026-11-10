@@ -23,7 +23,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
         switch Profiles.shared.launchChoice() {
         case .open(let id):
-            ProfileSwitch.show(id, in: window)
+            // Only a profile without a PIN, or the one a test launch names (`ProfileLaunch`).
+            ProfileSwitch.show(id, in: window, locked: false)
         case .picker(let focus):
             window.rootViewController = ProfilePickerHost.atLaunch(focus: focus)
         }

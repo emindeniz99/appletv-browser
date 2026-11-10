@@ -424,7 +424,8 @@ final class BrowserViewController: UIViewController {
         super.viewDidAppear(animated)
         if !BrowserWebView.isEngineAvailable {
             presentEngineUnavailableAlert()
-        } else if settings.showHints, !ProfileContext.current.isGuest {
+        } else if settings.showHints, !ProfileContext.current.isGuest, !ProfileLockState.isLocked {
+            // Not over the locked picker: the guide waits for the profile's next launch.
             // Guest's settings start from the defaults every time: it would open on the guide.
             settings.showHints = false
             presentPanel(ControlsGuideView(dismiss: { [weak self] in self?.dismiss(animated: true) }))

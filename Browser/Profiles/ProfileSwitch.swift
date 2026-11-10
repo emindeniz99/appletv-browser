@@ -20,14 +20,15 @@ enum ProfileSwitch {
     /// True while a switch runs, so a second choice cannot start another.
     private(set) static var isSwitching = false
 
-    /// Opens profile `id` in `window`, leaving the one open before (if any).
-    static func open(_ id: String, in window: UIWindow) async {
+    /// Opens profile `id` in `window`, leaving the one open before (if any). `locked`: behind the
+    /// locked picker, for a profile with a PIN nobody typed (`ProfileOpening`).
+    static func open(_ id: String, in window: UIWindow, locked: Bool) async {
         guard !isSwitching else { return }
         isSwitching = true
         defer { isSwitching = false }
         let old = window.rootViewController as? BrowserViewController
         if let old { await old.leaveProfile() }
-        show(id, in: window)
+        show(id, in: window, locked: locked)
         if old != nil {
             Diagnostics.log(.storage, "Switched to profile \(Profiles.shared.number(of: id))")
         }
@@ -45,16 +46,27 @@ enum ProfileSwitch {
         await old.leaveProfile()
         let result = write()
         TabManager.restoresNextSession = true
-        show(ProfileContext.current.id, in: window)
+        // Unlocked before stays unlocked; a profile that locked meanwhile (Lock After while the
+        // write ran) opens behind its picker again, which went with the old browser.
+        let again = ProfileOpening.unchosen(
+            ProfileContext.current.id, in: Profiles.shared.list, pinTyped: !ProfileLockState.isLocked)
+        show(again.id, in: window, locked: again.locked)
         return result
     }
 
     /// Makes `id` the active profile and its browser the window's root; nothing was open before
-    /// (a launch, or the picker at launch).
-    static func show(_ id: String, in window: UIWindow) {
+    /// (a launch, or the picker at launch). With `locked` the locked picker is over its pages from
+    /// the first frame, its own card focused, as after Lock After: they never show before the PIN.
+    static func show(_ id: String, in window: UIWindow, locked: Bool) {
+        // Before the browser is made, so the phone remote it attaches to sends nothing of it.
+        ProfileLockState.isLocked = locked
         ProfileContext.activate(id)
         let browser = BrowserViewController()
         window.rootViewController = browser
+        if locked {
+            browser.presentProfilePicker(.locked(active: id), animated: false)
+            Diagnostics.log(.storage, "Profile \(Profiles.shared.number(of: id)) opened locked behind the picker")
+        }
         SiriRouter.browserDidLoad(browser)
         if let target = pendingTarget {
             pendingTarget = nil

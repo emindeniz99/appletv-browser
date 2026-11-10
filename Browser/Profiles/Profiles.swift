@@ -66,8 +66,10 @@ final class Profiles {
                 Diagnostics.log(.storage, "-WBProfile could not make its profile (\(problem)); opening the last one")
             }
         }
-        if let forced = TestMode.profile, ProfileList.isValidID(forced), list.profile(forced) != nil,
-            let pin = TestMode.profilePIN
+        // The default profile too: a test of what opens after the open profile is deleted needs
+        // a default profile with a PIN.
+        if let forced = TestMode.profile, ProfileList.isValidID(forced) || forced == Profile.defaultID,
+            list.profile(forced) != nil, let pin = TestMode.profilePIN
         {
             if pin == "none" {
                 ProfilePIN.remove(for: forced)

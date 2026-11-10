@@ -196,3 +196,13 @@ export async function checkManagePIN({ page, watcher, check, id, pin }: {
     && (await page.run("return !$live('#managePinSheet');")) === true, `${nameOf()}`);
   await page.run("$open('#profilesSheet .sheet-head button[aria-label]:last-child')?.click(); return true;");
 }
+
+/** Deletes profile `id` from the panel: its row's "…", Delete…, and the question's Delete. True
+ *  when the question came up and was answered. */
+export async function deleteFromPhone(page: LibraryPage, id: string): Promise<boolean> {
+  await page.run(LIVE);
+  await rowItem(page, id, 'delete');
+  const asked = await page.until("$live('[role=alertdialog] .btn.danger')", 5000);
+  await page.run("$live('[role=alertdialog] .btn.danger')?.click(); return true;");
+  return asked !== null;
+}
