@@ -102,7 +102,8 @@ enum UserscriptInstaller {
     /// local test server).
     private static func dependency(_ address: String, of url: URL?) throws -> URL {
         guard let dependency = URL(string: address, relativeTo: url)?.absoluteURL,
-            dependency.scheme == "https" || (dependency.scheme == "http" && url != nil && dependency.host() == url?.host())
+            dependency.scheme == "https"
+                || (dependency.scheme == "http" && url != nil && dependency.host() == url?.host())
         else { throw UserscriptFetchError.insecureRequire(address) }
         return dependency
     }

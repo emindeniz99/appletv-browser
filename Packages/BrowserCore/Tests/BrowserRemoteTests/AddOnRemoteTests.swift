@@ -19,24 +19,40 @@ import Testing
             (["op": "template"], .template),
             (["op": "switch", "kind": "script", "id": id, "on": false], .setEnabled(.script, id: id, on: false)),
             (["op": "switch", "kind": "ext", "id": ext, "priv": true], .setPrivate(.ext, id: ext, on: true)),
-            (["op": "switch", "kind": "script", "id": "builtin.popup-blocker", "on": true],
-             .setEnabled(.script, id: "builtin.popup-blocker", on: true)),
+            (
+                ["op": "switch", "kind": "script", "id": "builtin.popup-blocker", "on": true],
+                .setEnabled(.script, id: "builtin.popup-blocker", on: true)
+            ),
             (["op": "delete", "kind": "ext", "id": ext], .delete(.ext, id: ext)),
-            (["op": "update", "kind": "script", "id": id, "request": "r1"], .checkUpdate(.script, id: id, request: "r1")),
+            (
+                ["op": "update", "kind": "script", "id": id, "request": "r1"],
+                .checkUpdate(.script, id: id, request: "r1")
+            ),
             (["op": "page", "id": ext, "page": "options"], .openPage(id: ext, page: .options)),
-            (["op": "install", "id": "r2", "url": "  http://127.0.0.1:8200/addons/phone.user.js "],
-             .install(address: "http://127.0.0.1:8200/addons/phone.user.js", request: "r2")),
+            (
+                ["op": "install", "id": "r2", "url": "  http://127.0.0.1:8200/addons/phone.user.js "],
+                .install(address: "http://127.0.0.1:8200/addons/phone.user.js", request: "r2")
+            ),
             (["op": "code", "id": id], .code(id: id)),
-            (["op": "begin", "id": "u1", "purpose": "file", "name": "dark.crx", "base64": true],
-             .begin(upload: "u1", purpose: .install(fileName: "dark.crx", base64: true))),
-            (["op": "begin", "id": "u2", "purpose": "save", "script": id], .begin(upload: "u2", purpose: .save(script: id))),
+            (
+                ["op": "begin", "id": "u1", "purpose": "file", "name": "dark.crx", "base64": true],
+                .begin(upload: "u1", purpose: .install(fileName: "dark.crx", base64: true))
+            ),
+            (
+                ["op": "begin", "id": "u2", "purpose": "save", "script": id],
+                .begin(upload: "u2", purpose: .save(script: id))
+            ),
             (["op": "begin", "id": "u3", "purpose": "new"], .begin(upload: "u3", purpose: .create)),
-            (["op": "css", "site": "Example.com", "css": "body { color: red }"],
-             .css(site: "example.com", css: "body { color: red }")),
+            (
+                ["op": "css", "site": "Example.com", "css": "body { color: red }"],
+                .css(site: "example.com", css: "body { color: red }")
+            ),
             (["op": "css", "site": "example.com", "css": ""], .css(site: "example.com", css: "")),
             (["op": "unhide", "site": "example.com", "all": true], .unhide(site: "example.com", ids: nil)),
-            (["op": "unhide", "site": "example.com", "ids": [site.uuidString, site.uuidString]],
-             .unhide(site: "example.com", ids: [site])),
+            (
+                ["op": "unhide", "site": "example.com", "ids": [site.uuidString, site.uuidString]],
+                .unhide(site: "example.com", ids: [site])
+            ),
         ]
         for (fields, command) in cases {
             var message = fields
@@ -88,7 +104,9 @@ import Testing
         }
         #expect(RemoteCommand(["t": "addon", "id": "u1", "seq": -1, "data": "a"]) == nil)
         #expect(RemoteCommand(["t": "addon", "id": "u1", "seq": 0]) == nil)
-        #expect(RemoteCommand(["t": "addons", "op": "file", "id": "u1", "text": "x"]) == nil, "only the server makes a file")
+        #expect(
+            RemoteCommand(["t": "addons", "op": "file", "id": "u1", "text": "x"]) == nil, "only the server makes a file"
+        )
     }
 
     @Test("A locked session reaches none of it (SessionLocks)")
@@ -115,9 +133,13 @@ import Testing
         var uploads = BookmarkUploads(AddOnUploads.kind)
         #expect(uploads.receive(.init(id: "u", seq: 0, data: "ab", last: false), from: 1, now: 0) == .waiting)
         #expect(uploads.receive(.init(id: "u", seq: 1, data: "cd", last: true), from: 1, now: 1) == .complete("abcd"))
-        #expect(uploads.receive(.init(id: "v", seq: 1, data: "x", last: true), from: 1, now: 2) == .failed(AddOnNotice.broken))
+        #expect(
+            uploads.receive(.init(id: "v", seq: 1, data: "x", last: true), from: 1, now: 2)
+                == .failed(AddOnNotice.broken))
         let small = BookmarkUploads.Kind(maxBytes: 3, tooLarge: AddOnNotice.tooLarge, broken: AddOnNotice.broken)
         var limited = BookmarkUploads(small)
-        #expect(limited.receive(.init(id: "w", seq: 0, data: "abcd", last: true), from: 1, now: 0) == .failed(AddOnNotice.tooLarge))
+        #expect(
+            limited.receive(.init(id: "w", seq: 0, data: "abcd", last: true), from: 1, now: 0)
+                == .failed(AddOnNotice.tooLarge))
     }
 }

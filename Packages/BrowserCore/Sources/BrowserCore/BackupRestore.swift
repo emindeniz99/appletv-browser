@@ -800,8 +800,9 @@ extension ProfileBackup {
 
     /// A file's name as a record keeps it: one line, at most `UserscriptEdit.maxFileName` characters.
     private static func cleanFileName(_ name: String) -> String {
-        String(name.filter { !$0.isNewline && $0.unicodeScalars.allSatisfy { $0.value >= 32 } }
-            .prefix(UserscriptEdit.maxFileName))
+        String(
+            name.filter { !$0.isNewline && $0.unicodeScalars.allSatisfy { $0.value >= 32 } }
+                .prefix(UserscriptEdit.maxFileName))
     }
 
     private static func isJSON(_ text: String) -> Bool {

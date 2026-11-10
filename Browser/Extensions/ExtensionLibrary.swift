@@ -276,7 +276,9 @@ enum ExtensionInstaller {
         }
         let code = archive.files.filter { $0.key.hasSuffix(".js") }.values.map { String(decoding: $0, as: UTF8.self) }
             .joined(separator: "\n")
-        let id = sourceURL.map { ExtensionID.make(from: $0.absoluteString) } ?? ExtensionID.forFile(manifestName: manifest.name)
+        let id =
+            sourceURL.map { ExtensionID.make(from: $0.absoluteString) }
+            ?? ExtensionID.forFile(manifestName: manifest.name)
         let rules = manifest.rulesets.filter(\.enabled).flatMap { ruleset in
             archive.files[ruleset.path].flatMap(DeclarativeNetRequest.rules(in:)) ?? []
         }

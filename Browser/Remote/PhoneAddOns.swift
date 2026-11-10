@@ -166,12 +166,14 @@ final class PhoneAddOns {
             case .full: return notice(Notice.cssFull, to: client)
             case .invalid: return notice(LibraryNotice.siteGone, to: client)
             }
+            Diagnostics.log(.remote, "A phone saved a site's CSS (\(css.utf8.count) bytes)")
             Self.applyNow(site: site, in: browser)
         case .unhide(let site, let ids):
             guard PageAddOns.siteRules.unhide(ids.map(Set.init), on: site) > 0 else {
                 return notice(LibraryNotice.siteGone, to: client)
             }
             notice(Notice.unhidden, to: client)
+            Diagnostics.log(.remote, "A phone showed hidden elements again")
             Self.applyNow(site: site, in: browser)
         }
     }
@@ -232,7 +234,8 @@ final class PhoneAddOns {
                 }
             case .success(.approve(_, let changed)):
                 Diagnostics.log(
-                    .remote, "A phone's edit changes \(changed.map(\.rawValue).joined(separator: ", ")): the sheet asks")
+                    .remote, "A phone's edit changes \(changed.map(\.rawValue).joined(separator: ", ")): the sheet asks"
+                )
                 sheet(.code(source: text, origin: .edit, replacing: record), request: id, client: client, in: browser)
             }
         }
@@ -255,7 +258,8 @@ final class PhoneAddOns {
             var message: [String: any Sendable] = ["t": "addons", "op": "sheet", "id": request, "open": false]
             if let installed { message["installed"] = installed }
             self?.reply(message, client)
-            Diagnostics.log(.remote, "The install sheet a phone asked for closed: \(installed == nil ? "nothing" : "installed")")
+            Diagnostics.log(
+                .remote, "The install sheet a phone asked for closed: \(installed == nil ? "nothing" : "installed")")
         }
         guard shown else { return notice(Notice.sheetOpen, to: client) }
         reply(["t": "addons", "op": "sheet", "id": request, "open": true], client)
@@ -303,7 +307,9 @@ final class PhoneAddOns {
     private static func from(sourceURL: String?, fileName: String?, builtIn: Bool) -> [String: any Sendable] {
         if builtIn { return ["k": "builtin"] }
         if let fileName { return ["k": "file", "v": fileName] }
-        if let sourceURL, let url = URL(string: sourceURL), let host = url.host() { return ["k": "address", "v": host] }
+        if let sourceURL, let url = URL(string: sourceURL), let host = url.host() {
+            return ["k": "address", "v": host]
+        }
         return ["k": "phone"]
     }
 

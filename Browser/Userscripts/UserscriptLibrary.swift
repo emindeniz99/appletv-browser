@@ -350,7 +350,8 @@ final class UserscriptLibrary {
         broken.remove(id)
         if let index = scripts.firstIndex(where: { $0.id == id }) { scripts[index] = record }
         save()
-        Diagnostics.log(.engine, "Userscript \(record.name) \(record.version) edited on the phone (\(record.bytes) bytes)")
+        Diagnostics.log(
+            .engine, "Userscript \(record.name) \(record.version) edited on the phone (\(record.bytes) bytes)")
         return record
     }
 

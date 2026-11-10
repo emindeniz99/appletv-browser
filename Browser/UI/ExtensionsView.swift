@@ -294,7 +294,8 @@ private struct ExtensionDetailView: View {
                     LabeledContent("Version", value: item.version)
                     LabeledContent(
                         "From",
-                        value: item.fileName.map { String(localized: "A file from the phone: \($0)") } ?? item.sourceURL)
+                        value: item.fileName.map { String(localized: "A file from the phone: \($0)") } ?? item.sourceURL
+                    )
                     LabeledContent("Size", value: item.bytes.formatted(.byteCount(style: .file)))
                     LabeledContent("SHA-256", value: item.sha256)
                     LabeledContent("ID", value: item.id)
