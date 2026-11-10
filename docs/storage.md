@@ -405,7 +405,11 @@ show the sheet first.
 
 The two records share one 5 KB share (12 items, 1 KB each; a userscript with
 two `@require` files takes about 600 bytes, and each `@resource` adds about
-200). The `@resource` files sit beside the script as `resource-<n>`, pinned
+200). An add-on installed from a file picked on the phone keeps the file's
+name (at most 80 characters) instead of an address, and a script edited on
+the phone carries `edited: true`; its edited code replaces
+`script.user.js` with a new SHA-256 in the record, as an install does, so
+it is checked and backed up the same way. The `@resource` files sit beside the script as `resource-<n>`, pinned
 like `@require` files. Past it, the install sheet says
 there is no room. The share came out of the fallback tabs', which held 21
 typical tabs in 3 KB of its 16. Site rules have their own 3 KB, which holds
@@ -465,7 +469,7 @@ an unlisted setting, and finds none of them in the file's bytes.
 | Bookmarks & Favorites | yes | every bookmark, with its favourite flag, date and icon record | `library.bookmarks` |
 | Website Settings | yes | per-site zoom, This Site's choices, the sites with ad blocking off, cookie banners off, tracking parameters kept | `settings.siteZoomList`, `settings.sitePreferences`, `blocking.offSites`, `cookieBanners.offSites`, `trackingParameters.keptSites` |
 | Block Lists | yes | which lists the profile turned on or off | `blocking.lists` (the profile's choices only) |
-| Add-ons | yes | userscripts with `script.user.js`, their `@require` files, `resources.json` and `@resource` files; extensions with their downloaded file and their `local:` and `sync:` values; per-site CSS and hidden elements | `userscripts.installed`, `extensions.installed`, `addOns.siteRules`, the profile's `AddOns` folder, the store |
+| Add-ons | yes | userscripts with `script.user.js` (edited code as it is now, with its edited mark), their `@require` files, `resources.json` and `@resource` files, what they store (`GM_setValue`) and the hosts they were allowed or refused; extensions with their downloaded file, their `local:` and `sync:` values and their network rules (`dynamic` and `rulesets`); per-site CSS and hidden elements | `userscripts.installed`, `extensions.installed`, `addOns.siteRules`, the profile's `AddOns` folder, the store (`userscript:`, `userscript-connect:`, `extension:` and `extension-rules:` owners) |
 | Open Tabs | no | each normal tab's address and title, and which one is selected | the store's session |
 | History | no | every page, with its title, last visit and visit count | the store |
 | Video Positions & Subtitle Delays | no | the 500 positions and 500 delays, with the page and title Continue Watching shows | the store |
@@ -475,10 +479,18 @@ verifiers, paired phones and their credentials, the TV's certificate,
 agent access, the device's block-list fetch state, private tabs, Recently
 Closed, Back and Forward lists and session storage, tab snapshots,
 favourites' icon images, the advanced rules the guard stopped on a site,
-what userscripts store (`GM_setValue`), the hosts a userscript was allowed
-to reach, and an extension's dynamic network rules. The last four are left
-out because the owner's list did not name them; adding one is a line in
-`ProfileBackup.contents`. Guest has no backup.
+an extension's session network rules, and what userscripts and
+extensions store from private tabs (in memory only). Guest has no backup.
+
+What add-ons store, a userscript's allowed hosts and an extension's
+dynamic network rules joined the Add-ons section on 2026-11-10
+(`feat/phone-addons`): left out, a restored script started over (its
+counters at 0, every host asked about again) and an extension lost its
+own blocking rules though its code came back. A restore checks each as
+the app checks a write: values are JSON within `ScriptStorageBudget`, a
+host is a site with the answer `true` or `false`, `dynamic` reads as a
+list of rules and `rulesets` as the choices object; anything else is
+skipped and counted (`ProfileBackupTests.addOnValuesChecked`).
 
 **The file.** One JSON document, keys sorted: `format`
 (`web-browser-profile-backup`), `version` (1), `build` (the build stamp),

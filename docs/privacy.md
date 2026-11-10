@@ -123,6 +123,16 @@ Built-in scripts are off until you turn them on. Updates never install by
 themselves: a daily check only reads each script's version, and Check for
 Updates shows the sheet for the new one.
 
+The phone remote's Add-ons page ([`remote.md`](remote.md#add-ons-on-the-phone))
+installs only through the same sheet on the TV: an address, a file from
+the phone, a new script and an edit that changes what a script may run on,
+use or reach all open it, and the owner confirms it there. Only an edit
+that leaves those unchanged is saved without it. The phone gets the
+add-ons' names, versions, the host or file name they came from, and the
+site rules saved for normal tabs; never the hosts a script was allowed to
+reach, what add-ons store, or a private tab's site or the rules it keeps
+in memory.
+
 - Private tabs run no userscript or extension until you turn it on for that
   script or extension. What one stores from a private tab stays in memory
   for the run.
