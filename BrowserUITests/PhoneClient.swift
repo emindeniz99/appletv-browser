@@ -5,8 +5,9 @@
 //  A phone for the UI tests: the remote's WebSocket as the TV's own copy of the loader opens it
 //  (docs/remote.md), with BrowserRemote's own sealing, so a test can pair real phones with the app
 //  in the simulator and check which of them the TV still accepts. The simulator shares the Mac's
-//  loopback, so another simulator's app may hold 47801: a port counts only when its hello opens
-//  under the key that was offered.
+//  loopback, so the app gets this simulator's own ports (`portArguments`, from
+//  TEST_RUNNER_WB_REMOTE_PORT_BASE, which scripts/ui/only.sh sets), and a port counts only when its
+//  hello opens under the key that was offered.
 //
 
 import BrowserRemote
@@ -30,9 +31,16 @@ final class PhoneClient {
         self.challenge = hello["ch"] as? String ?? ""
     }
 
+    /// This simulator's first phone-remote port (`RemotePorts`), when the run names one.
+    static let portBase = RemotePorts.base(ProcessInfo.processInfo.environment["WB_REMOTE_PORT_BASE"])
+    /// The launch arguments that put the app on those ports; none without a base.
+    static var portArguments: [String] { portBase.map { ["-\(RemotePorts.key)", String($0)] } ?? [] }
+
     /// A socket opened with `secret`'s token on the first port that answers it with a hello, or
     /// nil when none does (the TV closed it: an unknown token gets 4401 at once).
-    static func connect(_ secret: RemotePairing, ports: [UInt16] = [47_801, 47_802, 47_803]) async -> PhoneClient? {
+    static func connect(_ secret: RemotePairing, ports: [UInt16] = RemotePorts.ports(base: portBase)) async
+        -> PhoneClient?
+    {
         for port in ports {
             let task = URLSession.shared.webSocketTask(
                 with: URL(string: "ws://127.0.0.1:\(port)/ws")!,

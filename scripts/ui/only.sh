@@ -64,5 +64,10 @@ for port in range(8300, 8400, 2):
     echo "test server: $TEST_RUNNER_WB_SERVER (this checkout)"
 fi
 
+# This simulator's own phone-remote ports (scripts/sim/ports.mts): the tests launch the app on them
+# and connect there, so an app in another simulator cannot answer for this one.
+TEST_RUNNER_WB_REMOTE_PORT_BASE=$(bun "$root/scripts/sim/ports.mts" "$sim")
+export TEST_RUNNER_WB_REMOTE_PORT_BASE
+
 devlock run native-tests "ui:only ${only[*]#-only-testing:} ($(basename "$root"))" 1800 -- \
     timeout 1800 xcodebuild "${xcode[@]}" test-without-building "${only[@]}"

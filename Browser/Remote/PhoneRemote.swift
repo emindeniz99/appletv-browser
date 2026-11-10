@@ -86,6 +86,10 @@ final class PhoneRemote {
     static let shortcutLink: String? = ShortcutLink.of(
         PhoneRemote.argument("-WBOpenOnTVShortcutURL") ?? AppInfo.shortcutURL)
 
+    /// `-WBRemotePortBase <n>`, or the same key in a pool simulator's global defaults: the
+    /// remote's ports start at n (`RemotePorts`). Nil on the TV.
+    static var portBase: Int? { RemotePorts.base(UserDefaults.standard.object(forKey: RemotePorts.key)) }
+
     /// The public loader: `-WBRemoteLoaderURL` for this launch, else the build's.
     static let loaderURL: String? = {
         let arguments = ProcessInfo.processInfo.arguments
@@ -431,13 +435,16 @@ final class PhoneRemote {
                 ? "Server starting"
                 : "Server starting with the test secret\(agentAccess ? " and agent access" : "")"
                     + (TestMode.timeScale == 1 ? "" : " at time scale \(TestMode.timeScale)"))
+        // A simulator's own range (`RemotePorts`): simulators share the Mac's ports.
+        let ports = RemotePorts.ports(base: Self.portBase)
+        if ports != RemotePorts.defaults { Diagnostics.log(.remote, "Ports from \(ports[0]) (\(RemotePorts.key))") }
         let secure = Self.loaderURL.flatMap(LoaderOrigin.of).map { origin in
-            RemoteServer.SecureOptions(origins: [origin]) {
+            RemoteServer.SecureOptions(ports: ports, origins: [origin]) {
                 RemoteCertificates.current { Diagnostics.log(.remote, $0) }
             }
         }
         let server = RemoteServer(
-            keys: RemoteKeys(code: code, phones: credentials, usedCodes: usedCodes),
+            keys: RemoteKeys(code: code, phones: credentials, usedCodes: usedCodes), ports: ports,
             agentPhone: agentAccess ? Self.testPhone : nil,
             secure: secure,
             onCommand: { command, client in

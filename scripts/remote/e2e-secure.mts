@@ -38,7 +38,8 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { b64url, Channel, findPort, pairingKeys, shortCodeOf, sleep, type Message, type State } from './channel.mts';
+import { b64url, Channel, findPort, pairingKeys, ports, shortCodeOf, sleep, usePortBase, type Message, type State } from './channel.mts';
+import { portArgs, simulatorPortBase } from '../sim/ports.mts';
 import { Timing } from './timing.mts';
 import { checkLibrary } from './e2e-library.mts';
 import { checkSettings } from './e2e-settings.mts';
@@ -60,6 +61,10 @@ if (quick) {
     + 'the typed code, backup and restore, offline');
 }
 const bundle = 'local.appletvbrowser';
+// The simulator's own ports (scripts/sim/ports.mts), passed at every launch: an app left running in
+// another simulator keeps its own range and cannot answer here.
+usePortBase(simulatorPortBase(sim));
+const portLaunchArgs = portArgs(sim);
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../..');
 const site = join(root, 'Packages/BrowserCore/Loader/site');
@@ -133,7 +138,7 @@ const secret = new Uint8Array(randomBytes(32));
 const { key, token } = pairingKeys(secret);
 const code = new Uint8Array(randomBytes(32));
 try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
-execFileSync('xcrun', ['simctl', 'launch', sim, bundle, '-WBPhoneRemoteSecret', b64url(secret),
+execFileSync('xcrun', ['simctl', 'launch', sim, bundle, ...portLaunchArgs, '-WBPhoneRemoteSecret', b64url(secret),
   '-WBPhoneRemoteCode', b64url(code), '-WBAgentAccess', 'YES', '-WBPhoneRemoteAutoApprove', 'allow,deny',
   '-WBRemoteLoaderURL', `${loaderOrigin}/`,
   // The default profile: a run stopped in check 7 leaves a test profile with a PIN as the last one.
@@ -144,7 +149,7 @@ execFileSync('xcrun', ['simctl', 'launch', sim, bundle, '-WBPhoneRemoteSecret', 
   { stdio: 'ignore' });
 
 const webPort = await findPort('127.0.0.1', 20000, token);
-check('the TV serves its own copy of the loader', !!webPort, webPort ? `port ${webPort}` : 'no answer on 47801-47803');
+check('the TV serves its own copy of the loader', !!webPort, webPort ? `port ${webPort}` : `no answer on ${ports.join('/')}`);
 if (!webPort) finish(true);
 
 // The watcher: the WebSocket's hello names the secure transport's port and certificates.
@@ -893,7 +898,7 @@ async function checkBackupRestore() {
   watcher.close();
   const launch = (profile: string) => {
     try { execFileSync('xcrun', ['simctl', 'terminate', sim!, bundle], { stdio: 'ignore' }); } catch {}
-    execFileSync('xcrun', ['simctl', 'launch', sim!, bundle, '-WBPhoneRemoteSecret', b64url(secret),
+    execFileSync('xcrun', ['simctl', 'launch', sim!, bundle, ...portLaunchArgs, '-WBPhoneRemoteSecret', b64url(secret),
       '-WBPhoneRemoteCode', b64url(code), '-WBAgentAccess', 'YES', '-WBRemoteLoaderURL', `${loaderOrigin}/`,
       '-WBProfile', profile, ...(profile === 'default' ? [] : ['-WBProfilePIN', 'none']), '-WBTestTimeScale', '0.5'],
       { stdio: 'ignore' });
@@ -1057,7 +1062,7 @@ timing.section('PIN lock');
   watcher.close();
   const launchIn = (...extra: string[]) => {
     try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
-    execFileSync('xcrun', ['simctl', 'launch', sim, bundle, '-WBPhoneRemoteSecret', b64url(secret),
+    execFileSync('xcrun', ['simctl', 'launch', sim, bundle, ...portLaunchArgs, '-WBPhoneRemoteSecret', b64url(secret),
       '-WBPhoneRemoteCode', b64url(code), '-WBRemoteLoaderURL', `${loaderOrigin}/`, ...extra], { stdio: 'ignore' });
   };
   launchIn('-WBProfile', 'e2e5ec00', '-WBProfilePIN', '1234');

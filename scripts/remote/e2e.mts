@@ -32,7 +32,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { OutgoingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { b64url, Channel, closeCode, enrol, findPort, pairingKeys, PROTOCOL, raw as rawRequest, sleep, type Message, type State } from './channel.mts';
+import { b64url, Channel, closeCode, enrol, findPort, pairingKeys, ports, PROTOCOL, raw as rawRequest, sleep, usePortBase, type Message, type State } from './channel.mts';
+import { simulatorPortBase } from '../sim/ports.mts';
 import { Timing } from './timing.mts';
 
 const args: Record<string, string | true> = Object.fromEntries(process.argv.slice(2).reduce<[string, string | true][]>((pairs, arg, i, all) => {
@@ -46,6 +47,9 @@ const device = args.device === undefined ? undefined : String(args.device);
 /** The quick tier (`mise run e2e:quick`, docs/testing.md#two-tiers): the core paths only. */
 const quick = args.quick === true;
 if (quick) console.log('QUICK  core paths only; skipped: the remote\'s buttons and screen list, Add to Home Screen\'s transfer secret, profiles');
+// A simulator's own ports (scripts/sim/ports.mts): another simulator's app cannot hold them.
+const portArgs = sim ? ['-WBRemotePortBase', String(simulatorPortBase(sim))] : [];
+if (sim) usePortBase(simulatorPortBase(sim));
 
 const results: { name: string; ok: boolean }[] = [];
 const timing = new Timing();
@@ -81,7 +85,7 @@ const code = new Uint8Array(randomBytes(32));
 timing.section('launch');
 function launch(extra: string[] = []) {
   const appArgs = ['-WBPhoneRemoteSecret', b64url(secret), '-WBPhoneRemoteCode', b64url(code),
-    '-WBPhoneRemoteTransferSeconds', '4', ...extra];
+    '-WBPhoneRemoteTransferSeconds', '4', ...portArgs, ...extra];
   if (sim) {
     try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
     // In a simulator, the default profile unless the call names one: a profile with a PIN that
@@ -117,7 +121,7 @@ const raw = (port: number, method: string, path: string, headers: OutgoingHttpHe
   rawRequest(tvHost, port, method, path, headers);
 
 let port = await findPort(tvHost, 20000, token);
-check('the TV serves the panel', !!port, port ? `port ${port}` : 'no answer on 47801-47803');
+check('the TV serves the panel', !!port, port ? `port ${port}` : `no answer on ${ports.join('/')}`);
 if (!port) finish(true);
 const origin = `http://${tvHost}:${port}`;
 
@@ -582,7 +586,7 @@ check('a message under a wrong key closes the socket', phone.closed === 1008, `c
 timing.section('relaunch');
 launch(['-WBAgentAccess', 'YES']);
 port = await findPort(tvHost, 20000, token);
-check('the TV serves the panel again after the relaunch', !!port, port ? `port ${port}` : 'no answer on 47801-47803');
+check('the TV serves the panel again after the relaunch', !!port, port ? `port ${port}` : `no answer on ${ports.join('/')}`);
 if (!port) finish(true);
 
 // ---- Add to Home Screen: a one-time transfer secret from a paired phone ------------------------

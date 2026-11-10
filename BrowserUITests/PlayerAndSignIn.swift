@@ -154,7 +154,8 @@ nonisolated final class PlayerAndSignIn: XCTestCase {
     ) -> XCUIApplication {
         XCTAssertNotNil(state(), "No test server answers at \(server); start scripts/test-server.py (docs/testing.md)")
         let app = XCUIApplication()
-        app.launchArguments = ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"] + arguments
+        app.launchArguments =
+            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"] + PhoneClient.portArguments + arguments
         if let target = address ?? page.map({ server + $0 }) { app.launchArguments += ["-WBOpenURL", target] }
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()

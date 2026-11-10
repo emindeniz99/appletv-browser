@@ -29,8 +29,8 @@ import Network
 import Synchronization
 
 public final class RemoteServer: @unchecked Sendable {
-    /// The ports tried in turn; the first free one is used.
-    public static let defaultPorts: [UInt16] = [47_801, 47_802, 47_803]
+    /// The ports tried in turn; the first free one is used (`RemotePorts`).
+    public static let defaultPorts: [UInt16] = RemotePorts.defaults
     public static let maxConnections = 8
     public static let maxSockets = 4
     /// The most secure sessions at once (one per QUIC connection).

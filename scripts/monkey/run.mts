@@ -29,7 +29,8 @@ import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, st
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { b64url, Channel, findPort, pairingKeys, sleep, type Message, type State } from '../remote/channel.mts';
+import { b64url, Channel, findPort, pairingKeys, sleep, usePortBase, type Message, type State } from '../remote/channel.mts';
+import { simulatorPortBase } from '../sim/ports.mts';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const bundle = 'local.appletvbrowser';
@@ -164,7 +165,10 @@ const launchArgs = [
   '-settings.showHints', 'NO', '-settings.restoreTabs', 'NO', '-settings.searchSuggestions', 'NO',
   '-WBLocalOnly', 'YES', '-WBOpenURL', `${server}/find`,
   '-WBPhoneRemoteSecret', b64url(secret), '-WBAgentAccess', 'YES',
+  // The simulator's own phone-remote ports (scripts/sim/ports.mts), which the phone below looks on.
+  '-WBRemotePortBase', String(simulatorPortBase(sim)),
 ];
+usePortBase(simulatorPortBase(sim));
 try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
 execFileSync('xcrun', ['simctl', 'launch', `--stdout=${join(out, 'app.out')}`, `--stderr=${join(out, 'app.err')}`,
   sim, bundle, ...launchArgs], {
