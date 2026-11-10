@@ -15,14 +15,14 @@ public enum URLResolver {
     }
 
     /// Turns whatever the user typed into a URL: a full URL, a bare domain, or a search.
-    public static func url(from input: String, engine: SearchEngine) -> URL {
+    public static func url(from input: String, engine: any WebSearch) -> URL {
         resolve(input, engine: engine).url
     }
 
     /// As `url(from:engine:)`, with the http address to fall back to. A bare host gets https first;
     /// localhost, IP addresses and `.local` hosts (LAN devices, which rarely serve https) get http
     /// and no fallback.
-    public static func resolve(_ input: String, engine: SearchEngine) -> Resolution {
+    public static func resolve(_ input: String, engine: any WebSearch) -> Resolution {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { return Resolution(url: engine.searchURL(for: ""), httpFallback: nil) }
 
@@ -63,7 +63,7 @@ public enum URLResolver {
     /// text, when it was taken as an address (not already a search) and the load failed because
     /// the host does not exist or nothing answered there, as for a word that only looks like a
     /// host ("node.js", "tv.show"). Nil for every other failure, where a search would not help.
-    public static func searchOffer(for input: String, engine: SearchEngine, errorDomain: String, code: Int)
+    public static func searchOffer(for input: String, engine: any WebSearch, errorDomain: String, code: Int)
         -> String?
     {
         guard errorDomain == NSURLErrorDomain else { return nil }

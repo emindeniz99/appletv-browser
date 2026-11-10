@@ -28,9 +28,6 @@ extension SearchEngine {
         }
         return URL(string: string)
     }
-
-    /// Whether the engine has a suggestion endpoint at all; Settings says so when it has none.
-    public var offersSuggestions: Bool { suggestionURL(for: "a") != nil }
 }
 
 public enum SearchSuggestions {
@@ -43,7 +40,7 @@ public enum SearchSuggestions {
     /// The request to send for `query`, or nil when nothing may leave the device: suggestions
     /// are off, the tab is private, the input is too short, it is an address rather than a
     /// search, or the engine has no suggestion endpoint.
-    public static func request(for query: String, engine: SearchEngine, enabled: Bool, isPrivate: Bool)
+    public static func request(for query: String, engine: any WebSearch, enabled: Bool, isPrivate: Bool)
         -> URLRequest?
     {
         guard enabled, !isPrivate else { return nil }
