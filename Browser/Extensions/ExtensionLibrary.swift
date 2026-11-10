@@ -92,14 +92,15 @@ final class ExtensionLibrary {
     static func owner(_ id: String) -> String { "extension:" + id }
     /// What the host keeps for the extension besides its storage: registered content scripts and
     /// menu items.
-    static func hostOwner(_ id: String) -> String { "extension-host:" + id }
+    static func hostOwner(_ id: String) -> String { AddOnPaths.hostOwner(extension: id) }
 
     // MARK: Registered content scripts and menus
 
     @ObservationIgnored private var registered: [String: [RegisteredContentScript]] = [:]
     @ObservationIgnored private var menus: [String: ExtensionMenus] = [:]
-    private static let registeredKey = "registeredContentScripts"
-    private static let menusKey = "menus"
+    // The backup carries these two keys (`AddOnPaths.hostKeys`).
+    private static let registeredKey = AddOnPaths.registeredScriptsKey
+    private static let menusKey = AddOnPaths.menusKey
 
     /// `scripting.registerContentScripts`' scripts: those kept across launches from the store, and
     /// those of this launch.

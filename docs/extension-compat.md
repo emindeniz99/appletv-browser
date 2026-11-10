@@ -39,7 +39,15 @@ options page was opened from Settings > Extensions and screenshotted.
 - **Before**, batch 3 (uBlock Origin, Violentmonkey, Tampermonkey): plain
   `33c4ce2`, without the log; the first failing call there comes from the
   code.
-- **After:** the branch at `41f2bf3`.
+- **After:** the branch at `41f2bf3`, and checked again after merging
+  main (`a99a8eb`): uBlock Origin Lite, Dark Reader and WB Scripting's
+  Extension Commands as before.
+
+The simulator shut down once during the first batch, between 00:02:22 and
+00:03:40 UTC on 2026-11-10 (the app's next launch logged that the previous
+run ended while in front), about when unused iOS simulator runtimes were
+deleted and `simctl runtime scan-and-mount` ran. It was booted again and
+the batch's pages were measured after that.
 
 ## Results
 
@@ -161,4 +169,7 @@ Possible, and not built:
 What an extension stores (`storage.local` and `sync`, its dynamic rules,
 its registered content scripts and menu items) lives in the profile's
 store in Caches, like the downloaded file. A Caches purge by tvOS takes it
-all: the extension then reads as Needs Reinstalling and starts over.
+all: the extension then reads as Needs Reinstalling and starts over. A
+backup from the phone (Backup and Restore, [`storage.md`](storage.md))
+carries the file, `storage.local` and `sync`, the registered content
+scripts and the menu items; dynamic network rules stay out.

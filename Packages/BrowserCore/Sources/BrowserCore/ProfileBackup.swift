@@ -170,16 +170,30 @@ public struct BackupUserscript: Codable, Equatable, Sendable {
 }
 
 /// An extension with its downloaded file (nil when it was gone here: the record then comes back
-/// as Needs Reinstalling) and what it stored (`local:` and `sync:` keys, JSON text).
+/// as Needs Reinstalling), what it stored (`local:` and `sync:` keys, JSON text) and what the host
+/// keeps for it (`AddOnPaths.hostKeys`: registered content scripts, menu items; absent in older
+/// files).
 public struct BackupExtension: Codable, Equatable, Sendable {
     public var record: InstalledExtension
     public var file: Data?
     public var storage: [String: String]
+    public var host: [String: String]
 
-    public init(record: InstalledExtension, file: Data?, storage: [String: String]) {
+    public init(record: InstalledExtension, file: Data?, storage: [String: String], host: [String: String] = [:]) {
         self.record = record
         self.file = file
         self.storage = storage
+        self.host = host
+    }
+
+    private enum CodingKeys: String, CodingKey { case record, file, storage, host }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        record = try container.decode(InstalledExtension.self, forKey: .record)
+        file = try container.decodeIfPresent(Data.self, forKey: .file)
+        storage = try container.decode([String: String].self, forKey: .storage)
+        host = try container.decodeIfPresent([String: String].self, forKey: .host) ?? [:]
     }
 }
 
