@@ -315,6 +315,36 @@ import Testing
     }
 }
 
+/// declarativeNetRequest past WebKit's rule limit: the exceptions must survive, or the blocks kept
+/// break the sites the extension means to let through.
+@Suite struct NetworkRuleLimitTests {
+    @Test("Past the WebKit rule limit, a late allow rule is kept and a block that would pass the limit is skipped")
+    func exceptionsKept() throws {
+        let domains = (0..<(DeclarativeNetRequest.maxWebKitRules / 2)).map { "d\($0).test" }
+        let rules: [[String: Any]] = [
+            [
+                "id": 1, "action": ["type": "block"],
+                "condition": ["requestDomains": domains, "resourceTypes": ["script"]],
+            ],
+            [
+                "id": 2, "action": ["type": "block"],
+                "condition": ["requestDomains": domains, "resourceTypes": ["script"]],
+            ],
+            ["id": 3, "action": ["type": "block"], "condition": ["urlFilter": "late", "resourceTypes": ["script"]]],
+            ["id": 4, "action": ["type": "allow"], "condition": ["urlFilter": "keep", "resourceTypes": ["script"]]],
+        ]
+        let conversion = DeclarativeNetRequest.convert(rules)
+        // WebKit refuses a whole list past its limit, so no rule may push it over; the small block
+        // after the big one still fits.
+        #expect(conversion.skipped.map(\.id) == [2])
+        #expect(conversion.skipped.first?.reason == "too many rules")
+        #expect(conversion.converted == 3)
+        let list = try #require(
+            conversion.json.flatMap { try JSONSerialization.jsonObject(with: Data($0.utf8)) as? [Any] })
+        #expect(list.count <= DeclarativeNetRequest.maxWebKitRules)
+    }
+}
+
 /// Ports and the background-only APIs in the chrome.* layer, run in JavaScriptCore with a stand-in for
 /// the app's handler.
 @Suite struct ExtensionPortShimTests {

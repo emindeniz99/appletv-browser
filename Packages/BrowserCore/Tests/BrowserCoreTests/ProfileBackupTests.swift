@@ -127,6 +127,10 @@ private func sha(_ text: String) -> String { RuleListIdentifier.sha256(Data(text
         "dynamic": #"[{"id":1,"priority":1,"action":{"type":"block"},"condition":{"urlFilter":"||ads.example^"}}]"#,
         "rulesets": #"{"disabled":["extra"],"enabled":[]}"#,
     ]
+    profile.values["extension-host:\(ext.id)"] = [
+        "registeredContentScripts": #"[{"id":"reg","matches":["*://*/*"],"js":["a.js"]}]"#,
+        "menus": #"{"items":[{"id":"mark","title":"Mark"}]}"#,
+    ]
     profile.set(
         SiteStyleRules(rules: [SiteStyleRule(site: "news.example", kind: .hide, text: ".ad-banner")]),
         BackupKeys.siteRules)
@@ -195,6 +199,26 @@ private let every = Set(BackupSection.allCases)
         // The files went back where the library reads them, byte for byte.
         #expect(empty.files == original.files)
         #expect(plan.blockListsChanged, "the choice changed, so the lists compile again")
+    }
+
+    @Test(
+        "An extension's registered content scripts and menu items come back with it, since a restore fires no onInstalled"
+    )
+    func extensionHostState() throws {
+        let original = fullProfile()
+        let ext = try #require(
+            (original.stored[BackupKeys.extensions] as? Data).flatMap {
+                try? JSONDecoder().decode([InstalledExtension].self, from: $0)
+            }?.first)
+        let empty = MemoryProfile()
+        _ = restore(try backUp(original), into: empty)
+        let host = try #require(empty.values["extension-host:\(ext.id)"])
+        #expect(host == original.values["extension-host:\(ext.id)"])
+        #expect(host["menus"]?.contains("Mark") == true)
+        // A file from before the host state existed still reads, with none.
+        let old = #"{"record":\#(String(decoding: try JSONEncoder().encode(ext), as: UTF8.self)),"storage":{}}"#
+        let decoded = try JSONDecoder().decode(BackupExtension.self, from: Data(old.utf8))
+        #expect(decoded.host.isEmpty && decoded.file == nil)
     }
 
     @Test("Merge adds what is missing and keeps what is here; settings take the file's value")
@@ -411,6 +435,7 @@ private let every = Set(BackupSection.allCases)
         profile.values["extension:\(ext.id)"]?["session:token"] = "SESSION-STORAGE"
         // Only the two keys of the rules' owner travel; session rules live in memory.
         profile.values["extension-rules:\(ext.id)"]?["session"] = "SESSION-RULES"
+        profile.values["extension-host:\(ext.id)"]?["unknown"] = "HOST-UNKNOWN-KEY"
         let file = BackupFile(
             build: "test", created: date, profile: BackupProfileInfo(name: "Me"),
             sections: ProfileBackup.contents(of: profile, sections: every))
@@ -419,6 +444,7 @@ private let every = Set(BackupSection.allCases)
             "PAIRED-PHONE-NAME", "192.0.2.7", "PROFILES-LIST", "DEVICE-ETAG", "INSTALL-MARKER", "settings.phoneRemote",
             "AGENT-SECRET", "NEW-SETTING-VALUE", "PIN-SALT", "PIN-HASH", "TV-CERTIFICATE", "COOKIE-wbsession",
             "binarycookies", "SITE-LOCAL-STORAGE", "ALLOWED-HOST-ANSWER", "SESSION-STORAGE", "SESSION-RULES",
+            "HOST-UNKNOWN-KEY",
         ] {
             #expect(!text.contains(marker), "\(marker) reached the file")
         }

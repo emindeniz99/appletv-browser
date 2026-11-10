@@ -2019,6 +2019,154 @@ def extras_extension(crx):
     return data
 
 
+SCRIPTING_EXTENSION = {
+    "manifest.json": json.dumps({
+        "manifest_version": 3,
+        "name": "WB Scripting Extension",
+        "version": "1.0",
+        "description": "scripting, menus, the toolbar button, notifications, permissions and navigation events",
+        "background": {"service_worker": "background.js"},
+        "permissions": ["scripting", "contextMenus", "storage", "webNavigation", "activeTab"],
+        "optional_permissions": ["notifications"],
+        "host_permissions": ["http://*/*"],
+        "action": {"default_title": "WB Scripting"},
+    }),
+    "registered.js": """
+fetch('/beacon?ext=scripting-registered-ran');
+var box = document.getElementById('ext-box');
+if (box) { box.textContent = 'WB Scripting: registered script ran'; }
+""",
+    "inject.js": "window.wbInjected = (window.wbInjected || 0) + 1; document.title;",
+    "background.js": """
+var beacon = function (base, q) { fetch(new URL('/beacon?ext=scripting-' + q, base)).catch(function () {}); };
+chrome.runtime.onInstalled.addListener(function () {
+  chrome.scripting.registerContentScripts([{ id: 'reg', matches: ['http://*/ext-scripting*'], js: ['registered.js'],
+    runAt: 'document_end' }]);
+  chrome.contextMenus.create({ id: 'mark', title: 'Mark This Page', contexts: ['page'] });
+  chrome.contextMenus.create({ id: 'check', type: 'checkbox', title: 'A Checkbox', checked: false, contexts: ['all'] });
+  chrome.contextMenus.create({ id: 'link-only', title: 'Only for Links', contexts: ['link'] });
+});
+chrome.webNavigation.onCompleted.addListener(function (details) {
+  if (details.frameId !== 0 || details.url.indexOf('/ext-scripting') < 0) { return; }
+  var base = details.url, target = { tabId: details.tabId };
+  chrome.scripting.executeScript({ target: target, func: function (a, b) { return a + b; }, args: [2, 3] })
+    .then(function (r) { beacon(base, 'exec-func-' + r[0].result + '-frame-' + r[0].frameId); });
+  chrome.scripting.executeScript({ target: target, files: ['inject.js'] })
+    .then(function (r) { beacon(base, 'exec-file-' + encodeURIComponent(r[0].result)); });
+  chrome.scripting.executeScript({ target: target, func: function () {
+    return new Promise(function (done) { setTimeout(function () { done('later'); }, 300); }); } })
+    .then(function (r) { beacon(base, 'exec-promise-' + r[0].result); });
+  chrome.scripting.executeScript({ target: target, world: 'MAIN', func: function () { return typeof window.pageSecret; } })
+    .then(function (r) { beacon(base, 'exec-main-' + r[0].result); });
+  chrome.scripting.executeScript({ target: target, func: function () { return typeof window.pageSecret; } })
+    .then(function (r) { beacon(base, 'exec-isolated-' + r[0].result); });
+  chrome.scripting.executeScript({ target: target, files: ['missing.js'] })
+    .catch(function (e) { beacon(base, 'exec-missing-' + encodeURIComponent(e.message)); });
+  var outline = function () { return getComputedStyle(document.getElementById('ext-box')).outlineColor; };
+  chrome.scripting.insertCSS({ target: target, css: '#ext-box { outline: 9px solid rgb(1, 2, 3) !important; }' })
+    .then(function () { return chrome.scripting.executeScript({ target: target, func: outline }); })
+    .then(function (r) {
+      beacon(base, 'css-inserted-' + encodeURIComponent(r[0].result));
+      return chrome.scripting.removeCSS({ target: target, css: '#ext-box { outline: 9px solid rgb(1, 2, 3) !important; }' });
+    })
+    .then(function () { return chrome.scripting.executeScript({ target: target, func: outline }); })
+    .then(function (r) { beacon(base, 'css-removed-' + encodeURIComponent(r[0].result)); });
+  chrome.scripting.getRegisteredContentScripts().then(function (list) {
+    beacon(base, 'registered-' + list.map(function (s) { return s.id + ':' + s.runAt; }).join(','));
+  });
+  chrome.permissions.request({ permissions: ['notifications'] }).then(function (granted) {
+    beacon(base, 'permission-notifications-' + granted);
+    return chrome.permissions.request({ permissions: ['history'] });
+  }).catch(function (e) { beacon(base, 'permission-history-' + encodeURIComponent(e.message)); });
+});
+chrome.contextMenus.onClicked.addListener(function (info, tab) {
+  beacon(tab.url, 'menu-' + info.menuItemId + '-checked-' + info.checked + '-page-' + (info.pageUrl === tab.url));
+  chrome.notifications.create({ type: 'basic', title: 'WB Scripting', message: 'Menu ' + info.menuItemId + ' pressed',
+    iconUrl: 'icon.png' });
+});
+chrome.action.onClicked.addListener(function (tab) {
+  beacon(tab.url, 'action-clicked');
+  chrome.scripting.executeScript({ target: { tabId: tab.id }, func: function () {
+    document.getElementById('ext-box').textContent = 'WB Scripting: toolbar button pressed'; return 1; } });
+});
+""",
+}
+
+TABS_EXTENSION = {
+    "manifest.json": json.dumps({
+        "manifest_version": 2,
+        "name": "WB Tabs Extension",
+        "version": "1.0",
+        "description": "MV2 tabs.executeScript, insertCSS and removeCSS, also into tabs open before the install",
+        "background": {"scripts": ["background.js"]},
+        "permissions": ["tabs", "http://*/*"],
+    }),
+    "mv2.js": "document.documentElement.dataset.wbTabs = 'file'; location.pathname;",
+    "background.js": """
+var beacon = function (base, q) { fetch(new URL('/beacon?ext=tabs-' + q, base)).catch(function () {}); };
+// Tabs open before the install: Dark Reader's case.
+chrome.runtime.onInstalled.addListener(function () {
+  chrome.tabs.query({}, function (tabs) {
+    tabs.filter(function (t) { return t.url.indexOf('/ext-scripting') >= 0; }).forEach(function (t) {
+      chrome.tabs.executeScript(t.id, { code: 'document.title' }, function (results) {
+        beacon(t.url, 'existing-' + (chrome.runtime.lastError ? 'error' : encodeURIComponent(results[0])));
+      });
+    });
+  });
+});
+chrome.tabs.onUpdated.addListener(function (tabId, change, tab) {
+  if (change.status !== 'complete' || tab.url.indexOf('/ext-scripting') < 0) { return; }
+  chrome.tabs.executeScript(tabId, { file: 'mv2.js' }, function (results) { beacon(tab.url, 'file-' + encodeURIComponent(results[0])); });
+  chrome.tabs.insertCSS(tabId, { code: 'body { border-top: 7px solid rgb(4, 5, 6) !important; }' }, function () {
+    chrome.tabs.executeScript(tabId, { code: 'getComputedStyle(document.body).borderTopColor' }, function (results) {
+      beacon(tab.url, 'css-' + encodeURIComponent(results[0]));
+    });
+  });
+  chrome.tabs.executeScript(99999, { code: '1' }, function () {
+    beacon(tab.url, 'no-tab-' + encodeURIComponent(chrome.runtime.lastError && chrome.runtime.lastError.message));
+  });
+});
+""",
+}
+
+
+def zipped_extension(files):
+    import io
+    import struct
+    import zipfile
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, text in files.items():
+            archive.writestr(name, text)
+    return b"Cr24" + struct.pack("<II", 3, 0) + buffer.getvalue()
+
+
+@route("/ext-scripting")
+def scripting_page(handler, query):
+    return page(
+        "Extension scripting",
+        "<p id=ext-box style='border:4px solid #c00; padding:16px'>No extension ran here.</p>"
+        "<script>window.pageSecret = 'page';</script>"
+        '<p><a href="/extension/scripting.crx">Install WB Scripting Extension (.crx)</a> '
+        '<a href="/extension/tabs.crx">Install WB Tabs Extension (.crx)</a></p>'
+        "<p>Expect after installing WB Scripting and loading this page: the box says the registered script ran; "
+        "the log shows <code>ext=scripting-registered-ran</code>, <code>scripting-exec-func-5-frame-0</code>, "
+        "<code>scripting-exec-file-Extension%20scripting</code>, <code>scripting-exec-promise-later</code>, "
+        "<code>scripting-exec-main-string</code>, <code>scripting-exec-isolated-undefined</code>, "
+        "<code>scripting-exec-missing-Could%20not%20load%20file…</code>, "
+        "<code>scripting-css-inserted-rgb(1%2C%202%2C%203)</code>, a <code>scripting-css-removed-</code> line with "
+        "another colour, <code>scripting-registered-reg:document_end</code>, "
+        "<code>scripting-permission-notifications-true</code> and "
+        "<code>scripting-permission-history-Only%20permissions…</code>. This Site lists Mark This Page, A Checkbox "
+        "and Toolbar Button under WB Scripting Extension (never Only for Links); Mark This Page logs "
+        "<code>scripting-menu-mark-checked-undefined-page-true</code> and shows a toast, A Checkbox "
+        "<code>…-checked-true…</code>, Toolbar Button <code>scripting-action-clicked</code> and the box text changes. "
+        "WB Tabs, installed with this page open: <code>ext=tabs-existing-Extension%20scripting</code>; on each load "
+        "<code>tabs-file-%2Fext-scripting</code>, <code>tabs-css-rgb(4%2C%205%2C%206)</code> and "
+        "<code>tabs-no-tab-No%20tab%20with%20id%3A%2099999.</code></p>",
+    )
+
+
 @route("/ext-extras")
 def extras_page(handler, query):
     scripts = "".join(
@@ -2060,8 +2208,8 @@ def extension_page(handler, query):
         '<iframe src="/extension?frame=1" style="width:90%; height:240px"></iframe>'
         "<p>Expect after installing and reloading: the box turns green with a greeting and a green dot "
         "appears; the log shows <code>ext=top-content-ran</code>, <code>ext=top-world-isolated</code>, "
-        "<code>ext=top-i18n-Hello%20TV</code>, <code>ext=top-webrequest-webRequest.onBeforeRequest.addListener"
-        "%20is%20not%20supported…</code>, <code>ext=top-runs-N</code>, <code>ext=top-pong-N-tab-true</code>, "
+        "<code>ext=top-i18n-Hello%20TV</code>, <code>ext=top-webrequest-no-error</code> (its listener is "
+        "accepted and never called), <code>ext=top-runs-N</code>, <code>ext=top-pong-N-tab-true</code>, "
         "<code>ext=top-got-tab-message-frame0</code>, <code>ext=background-got-thanks</code>, "
         "<code>ext=top-resource-loaded</code>, and the same for <code>frame-</code>.</p>",
     )
@@ -2845,6 +2993,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, sample_extension(url.path.endswith(".crx")), kind)
         if url.path == "/extension/extras.crx":
             return self.send(200, extras_extension(True), "application/x-chrome-extension")
+        if url.path == "/extension/scripting.crx":
+            return self.send(200, zipped_extension(SCRIPTING_EXTENSION), "application/x-chrome-extension")
+        if url.path == "/extension/tabs.crx":
+            return self.send(200, zipped_extension(TABS_EXTENSION), "application/x-chrome-extension")
         if url.path == "/ext-extras/headers":
             return self.send(200, self.headers.get("X-WB-Extras", "none"), "text/plain")
         if url.path.startswith("/ext-extras/") and url.path.endswith(".js"):

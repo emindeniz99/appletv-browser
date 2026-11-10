@@ -432,8 +432,12 @@ and the newer versions it found (`userscripts:updates`), and an extension's
 network rules (`extension-rules:<id>`: `dynamic`, the rules
 `updateDynamicRules` added, and `rulesets`, the rulesets
 `updateEnabledRulesets` turned on and off; within `ScriptStorageBudget`, so
-about 64 KB of dynamic rules). Session rules stay in memory. Deleting the
-script or extension deletes its answers and rules.
+about 64 KB of dynamic rules), and what the extension host keeps for it
+(`extension-host:<id>`: `registeredContentScripts`, the persistent scripts
+`scripting.registerContentScripts` added, and `menus`, its `contextMenus`
+items). Session rules stay in memory. Deleting the script or extension
+deletes its answers, rules and host state; installing an extension again
+deletes its host state, as Chrome drops both on an update.
 
 An extension's compiled network rules live in the profile's `ExtensionRuleLists` folder under Caches,
 a WebKit content rule list store apart from the block lists' (one list per
@@ -469,7 +473,7 @@ an unlisted setting, and finds none of them in the file's bytes.
 | Bookmarks & Favorites | yes | every bookmark, with its favourite flag, date and icon record | `library.bookmarks` |
 | Website Settings | yes | per-site zoom, This Site's choices, the sites with ad blocking off, cookie banners off, tracking parameters kept | `settings.siteZoomList`, `settings.sitePreferences`, `blocking.offSites`, `cookieBanners.offSites`, `trackingParameters.keptSites` |
 | Block Lists | yes | which lists the profile turned on or off | `blocking.lists` (the profile's choices only) |
-| Add-ons | yes | userscripts with `script.user.js` (edited code as it is now, with its edited mark), their `@require` files, `resources.json` and `@resource` files, what they store (`GM_setValue`) and the hosts they were allowed or refused; extensions with their downloaded file, their `local:` and `sync:` values and their network rules (`dynamic` and `rulesets`); per-site CSS and hidden elements | `userscripts.installed`, `extensions.installed`, `addOns.siteRules`, the profile's `AddOns` folder, the store (`userscript:`, `userscript-connect:`, `extension:` and `extension-rules:` owners) |
+| Add-ons | yes | userscripts with `script.user.js` (edited code as it is now, with its edited mark), their `@require` files, `resources.json` and `@resource` files, what they store (`GM_setValue`) and the hosts they were allowed or refused; extensions with their downloaded file, their `local:` and `sync:` values, their network rules (`dynamic` and `rulesets`), and their registered content scripts and menu items (a restored extension hears no `onInstalled`, so it would not make them again); per-site CSS and hidden elements | `userscripts.installed`, `extensions.installed`, `addOns.siteRules`, the profile's `AddOns` folder, the store (`userscript:`, `userscript-connect:`, `extension:`, `extension-rules:` and `extension-host:` owners) |
 | Open Tabs | no | each normal tab's address and title, and which one is selected | the store's session |
 | History | no | every page, with its title, last visit and visit count | the store |
 | Video Positions & Subtitle Delays | no | the 500 positions and 500 delays, with the page and title Continue Watching shows | the store |

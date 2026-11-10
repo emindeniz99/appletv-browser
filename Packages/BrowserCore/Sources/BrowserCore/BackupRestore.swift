@@ -86,6 +86,13 @@ public enum AddOnPaths {
     /// The keys of `rulesOwner` a backup carries: the rules `updateDynamicRules` added and the
     /// rulesets `updateEnabledRulesets` turned on and off. Session rules live in memory.
     static let ruleKeys: Set<String> = ["dynamic", "rulesets"]
+    /// What the extension host keeps for an extension besides its storage (`ExtensionLibrary`):
+    /// its registered content scripts and menu items, under `hostKeys`. A restored extension
+    /// hears no `onInstalled`, so without them it would not make them again.
+    public static func hostOwner(extension id: String) -> String { "extension-host:" + id }
+    public static let registeredScriptsKey = "registeredContentScripts"
+    public static let menusKey = "menus"
+    static let hostKeys: Set<String> = [registeredScriptsKey, menusKey]
     /// What else a script or extension keeps in the store, which goes when it does.
     static func otherOwners(userscript id: String) -> [String] { [connectOwner(userscript: id)] }
     static func otherOwners(extension id: String) -> [String] { [rulesOwner(extension: id)] }
@@ -315,6 +322,8 @@ extension ProfileBackup {
                         record: record, file: source.addOnFile(AddOnPaths.extensionFile(record.id)),
                         storage: source.scriptValues(owner: AddOnPaths.owner(extension: record.id))
                             .filter { $0.key.hasPrefix("local:") || $0.key.hasPrefix("sync:") },
+                        host: source.scriptValues(owner: AddOnPaths.hostOwner(extension: record.id))
+                            .filter { AddOnPaths.hostKeys.contains($0.key) },
                         rules: nonEmpty(
                             source.scriptValues(owner: AddOnPaths.rulesOwner(extension: record.id))
                                 .filter { AddOnPaths.ruleKeys.contains($0.key) }))
@@ -921,7 +930,17 @@ extension ProfileBackup {
                     report.skip(.full)
                 }
             }
-            write.writtenExtensions.append(BackupExtension(record: record, file: item.file, storage: storage))
+            var host: [String: String] = [:]
+            for key in item.host.keys.sorted() where AddOnPaths.hostKeys.contains(key) {
+                guard let value = item.host[key] else { continue }
+                if ScriptStorageBudget.allows(setting: key, to: value, in: host) {
+                    host[key] = value
+                } else {
+                    report.skip(.full)
+                }
+            }
+            write.writtenExtensions.append(
+                BackupExtension(record: record, file: item.file, storage: storage, host: host))
             write.values[AddOnPaths.rulesOwner(extension: record.id)] = checkedRules(item.rules ?? [:], &report)
         }
         // Site rules: each checked as Hide an Element and per-site CSS check it.
@@ -1125,7 +1144,9 @@ extension ProfileBackup {
             }
             for id in addOns.removedExtensions {
                 sink.removeAddOnFiles(at: AddOnPaths.extensionFile(id))
-                for owner in [AddOnPaths.owner(extension: id)] + AddOnPaths.otherOwners(extension: id) {
+                for owner in [AddOnPaths.owner(extension: id), AddOnPaths.hostOwner(extension: id)]
+                    + AddOnPaths.otherOwners(extension: id)
+                {
                     sink.replaceScriptValues([:], owner: owner)
                 }
             }
@@ -1143,6 +1164,10 @@ extension ProfileBackup {
                 sink.removeAddOnFiles(at: AddOnPaths.extensionFile(id))
                 if let data = item.file { sink.writeAddOnFile(data, to: AddOnPaths.extensionFile(id)) }
                 sink.replaceScriptValues(item.storage, owner: AddOnPaths.owner(extension: id))
+                sink.replaceScriptValues(
+                    item.host.filter { AddOnPaths.hostKeys.contains($0.key) },
+                    owner: AddOnPaths.hostOwner(extension: id))
+                for owner in AddOnPaths.otherOwners(extension: id) { sink.replaceScriptValues([:], owner: owner) }
             }
             for owner in addOns.values.keys.sorted() {
                 sink.replaceScriptValues(addOns.values[owner] ?? [:], owner: owner)

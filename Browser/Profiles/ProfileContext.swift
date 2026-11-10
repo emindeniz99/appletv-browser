@@ -55,6 +55,7 @@ final class ProfileContext {
         ContentBlocker.isEnabled = current.settings.blockAds
         BlocklistLibrary.shared.reloadForProfile()
         Profiles.shared.didActivate(id)
+        ExtensionHost.startBackgroundsAfterLaunch()
         if storage.isGuest || Profiles.shared.active?.hasPIN == true {
             TopShelfPublisher.shared.stop()
         } else {
