@@ -31,6 +31,10 @@ final class ProfileContext {
     lazy var userscripts = UserscriptLibrary(defaults: storage.defaults, folder: storage.userscriptsFolder)
     lazy var extensions = ExtensionLibrary(defaults: storage.defaults, folder: storage.extensionsFolder)
 
+    /// Another profile's places, for a copy from the phone to read or write while that profile is
+    /// not open (`PhoneProfiles`); never activated, and gone with the copy.
+    static func detached(_ id: String) -> ProfileContext { ProfileContext(storage: ProfileStorage(id: id)) }
+
     var id: String { storage.id }
     var isGuest: Bool { storage.isGuest }
 

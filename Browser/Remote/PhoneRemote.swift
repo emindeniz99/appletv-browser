@@ -165,6 +165,10 @@ final class PhoneRemote {
     @ObservationIgnored private lazy var backup = PhoneBackup { [weak self] message, client in
         self?.server?.send(message, to: client)
     }
+    /// Profiles from the phone: create, edit, delete, copy, each behind its profile's PIN.
+    @ObservationIgnored private lazy var profileManager = PhoneProfiles { [weak self] message, client in
+        self?.server?.send(message, to: client)
+    }
     /// Add-ons from the phone: the list, switches, the install sheet, the editor, site CSS.
     @ObservationIgnored private lazy var addOns = PhoneAddOns { [weak self] message, client in
         self?.server?.send(message, to: client)
@@ -891,6 +895,8 @@ final class PhoneRemote {
             break
         case .profile(let id):
             switchProfile(to: id, in: browser, client: client)
+        case .profiles(let command):
+            profileManager.perform(command, from: client, in: browser)
         case .keepAlive:
             break
         case .agent(let request):
@@ -918,9 +924,16 @@ final class PhoneRemote {
         let required = Profiles.shared.active?.hasPIN == true
         server?.setSessionLocks(required: required, relock: relock)
         if relock || !required { sessionPads = [:] }
+        if relock { profileManager.relock() }
         sent = nil
         sentLocked = nil
         schedulePublish()
+    }
+
+    /// Profile `id`'s PIN was set, changed or removed on the TV: a phone types it again before it
+    /// edits, deletes or copies that profile.
+    func profilePINChanged(_ id: String) {
+        profileManager.pinChanged(id)
     }
 
     /// A PIN key from a locked session: the fourth digit checks the active profile's PIN with the

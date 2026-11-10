@@ -2389,6 +2389,17 @@
         }
       }
     },
+    "Copied from %@" : {
+      "comment" : "Toast after a profile copy from the phone",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ profilinden kopyalandı"
+          }
+        }
+      }
+    },
     "Couldn't Read the Extension" : {
       "localizations" : {
         "tr" : {

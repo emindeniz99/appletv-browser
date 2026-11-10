@@ -6,7 +6,7 @@ import Testing
 /// A profile in memory: its suite's values, its add-on files and the store's parts, readable and
 /// writable as the app's `ProfileBackupStore` is. It holds more than a backup may take (cookies,
 /// a PIN record, paired phones, the device's block-list state), as a real profile's places do.
-@MainActor private final class MemoryProfile: BackupSource, BackupSink {
+@MainActor final class MemoryProfile: BackupSource, BackupSink {
     var stored: [String: Any] = [:]
     var files: [String: Data] = [:]
     var values: [String: [String: String]] = [:]
@@ -83,7 +83,7 @@ private func sha(_ text: String) -> String { RuleListIdentifier.sha256(Data(text
 }
 
 /// A profile with something in every section.
-@MainActor private func fullProfile() -> MemoryProfile {
+@MainActor func fullProfile() -> MemoryProfile {
     let profile = MemoryProfile()
     profile.stored["settings.searchEngine"] = "duckDuckGo"
     profile.stored["settings.blockAds"] = NSNumber(value: false)

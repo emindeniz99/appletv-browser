@@ -4,22 +4,32 @@
 // a PIN: a switch is sent the same way for every profile, and the TV answers one with a PIN by
 // showing its pad, which the state then carries as a digit count. Digits go one per message.
 
+import { useState } from 'react';
 import { Button } from 'react-aria-components';
 import {
-  Archive, ArchiveRestore, Book, Check, CircleQuestionMark, Delete, EighthNote, Flame, Gamepad2, Heart, Leaf, Moon, PawPrint, Star, Sun, User, Zap,
+  Archive, ArchiveRestore, Book, Check, CircleQuestionMark, Delete, EighthNote, Flame, Gamepad2, Heart, Leaf, Moon, PawPrint, Plus, Star, Sun, User, Zap,
   type LucideIcon,
 } from 'lucide-react';
+import { RowMenu } from './LibraryParts';
+import { act } from './profilesData';
 import { send, useStore } from './store';
 import { t } from './strings';
 import type { PinPad, Profile } from './types';
-import { Sheet } from './ui';
+import { Confirm, Sheet } from './ui';
 
-/** The TV's avatar symbols (SF Symbols names, `ProfileAvatar.symbols`) drawn with Lucide's. */
-const SYMBOLS: Record<string, LucideIcon> = {
+/** The TV's avatar symbols (SF Symbols names, `ProfileAvatar.symbols`, in its order) drawn with
+ *  Lucide's. PanelStringsTests holds this list and COLORS to the TV's. */
+export const SYMBOLS: Record<string, LucideIcon> = {
   'person.fill': User, 'star.fill': Star, 'heart.fill': Heart, 'leaf.fill': Leaf, 'flame.fill': Flame, 'bolt.fill': Zap,
   'moon.fill': Moon, 'sun.max.fill': Sun, 'pawprint.fill': PawPrint, 'gamecontroller.fill': Gamepad2,
   'music.note': EighthNote, 'book.fill': Book,
 };
+
+/** The TV's eight colours (`ProfileAvatar.colors`), in its order. */
+export const COLORS = ['#1F5FBF', '#B3261E', '#1B7A3A', '#7E3BB0', '#A04F00', '#00707A', '#A3195B', '#4A4F57'];
+
+/** The TV keeps the default profile and four others (`ProfileList.maxOthers`). */
+export const MAX_PROFILES = 5;
 
 /** The TV sends `#rrggbb`; anything else gets Guest's grey rather than reaching the style. */
 const colour = (value: string | null | undefined): string => (value && /^#[0-9a-f]{6}$/i.test(value) ? value : '#525252');
@@ -37,12 +47,19 @@ export function Avatar({ profile, size = 28 }: { profile: Profile; size?: number
 
 // ---- Profiles -------------------------------------------------------------------------------
 
-export function ProfilesSheet({ isOpen, onClose, onBackup, onRestore }: {
+export function ProfilesSheet({ isOpen, onClose, onBackup, onRestore, onEdit, onCopy }: {
   isOpen: boolean; onClose: () => void; onBackup?: () => void; onRestore?: () => void;
+  /** Edit a profile, or (null) add one (ProfileManage.tsx). */
+  onEdit?: (id: string | null) => void;
+  onCopy?: (id: string) => void;
 }) {
   const { state } = useStore();
+  const [ask, setAsk] = useState<{ title: string; text: string; run: () => void } | null>(null);
   const active = state?.profile?.id;
   const profiles = state?.profiles ?? [];
+  // Guest manages nothing (the TV hides Settings > Profiles there too), and nothing manages Guest.
+  const manages = !!onEdit && !!onCopy && !state?.profile?.guest;
+  const real = profiles.filter((profile) => !profile.guest);
   return (
     <Sheet title={t('profiles')} isOpen={isOpen} onClose={onClose} id="profilesSheet">
       {profiles.length === 0 ? <p className="muted">{t('noProfiles')}</p> : (
@@ -50,7 +67,7 @@ export function ProfilesSheet({ isOpen, onClose, onBackup, onRestore }: {
           {profiles.map((profile) => {
             const current = profile.id === active;
             return (
-              <li key={profile.id}>
+              <li key={profile.id} className={manages && !profile.guest ? 'profile-row' : undefined}>
                 <Button className={`item glass profile${current ? ' active' : ''}`} data-profile={profile.id}
                   aria-label={current ? t('profileInUse', profile.name) : t('switchTo', profile.name)}
                   onPress={() => {
@@ -64,6 +81,22 @@ export function ProfilesSheet({ isOpen, onClose, onBackup, onRestore }: {
                   </span>
                   {current && <Check className="check" aria-hidden />}
                 </Button>
+                {manages && !profile.guest && (
+                  <span data-manage={profile.id}>
+                    <RowMenu label={profile.name} items={[
+                      { id: 'edit', label: t('profileEditItem'), run: () => onEdit?.(profile.id) },
+                      ...(real.length > 1 ? [{ id: 'copy', label: t('profileCopyItem'), run: () => onCopy?.(profile.id) }] : []),
+                      ...(profile.id === 'default' ? [] : [{
+                        id: 'delete', label: t('profileDeleteItem'), danger: true,
+                        run: () => setAsk({
+                          title: t('profileDeleteTitle', profile.name),
+                          text: `${t('profileDeleteText')}${current ? ` ${t('profileDeleteActive')}` : ''}`,
+                          run: () => act({ t: 'prof', op: 'delete', id: profile.id }),
+                        }),
+                      }]),
+                    ]} />
+                  </span>
+                )}
                 {/* Back Up and Restore, under the active profile; Guest keeps nothing (Backup.tsx). */}
                 {current && !profile.guest && onBackup && onRestore && (
                   <div className="btns" id="profileBackup">
@@ -76,7 +109,17 @@ export function ProfilesSheet({ isOpen, onClose, onBackup, onRestore }: {
           })}
         </ul>
       )}
+      {manages && (
+        <>
+          <Button className="btn wide" id="profileAdd" isDisabled={real.length >= MAX_PROFILES} onPress={() => onEdit?.(null)}>
+            <Plus aria-hidden />{t('profileAdd')}
+          </Button>
+          {real.length >= MAX_PROFILES && <p className="tiny muted">{t('profileFull')}</p>}
+        </>
+      )}
       <p className="small muted">{t('profilesHint')}</p>
+      {manages && <p className="tiny muted">{t('profileTVOnly')}</p>}
+      <Confirm ask={ask} onClose={() => setAsk(null)} />
     </Sheet>
   );
 }
@@ -103,12 +146,20 @@ function message(pin: PinPad): string {
   }
 }
 
-/** The dots and keys; each key sends one `pin` message. `cancel` is the button under the keys. */
-function PinPadBody({ pin, cancel, hint }: { pin: PinPad; cancel: string; hint: string }) {
+/** What the pad's keys do: by default each sends one `pin` message to the TV's pad. */
+export interface PadKeys { digit: (digit: number) => void; remove: () => void; cancel: () => void }
+const tvPad: PadKeys = {
+  digit: (digit) => send({ t: 'pin', digit }),
+  remove: () => send({ t: 'pin', delete: true }),
+  cancel: () => send({ t: 'pin', cancel: true }),
+};
+
+/** The dots and keys. `cancel` is the button under the keys. */
+export function PinPadBody({ pin, cancel, hint, keys = tvPad }: { pin: PinPad; cancel: string; hint: string; keys?: PadKeys }) {
   const waiting = pin.msg === 'wait';
   const key = (digit: number) => (
     <Button key={digit} className="btn round key pin-key" aria-label={String(digit)} isDisabled={waiting}
-      onPress={() => send({ t: 'pin', digit })}>{digit}</Button>
+      onPress={() => keys.digit(digit)}>{digit}</Button>
   );
   const progress = t('pinProgress', String(pin.digits));
   return (
@@ -125,9 +176,9 @@ function PinPadBody({ pin, cancel, hint }: { pin: PinPad; cancel: string; hint: 
         <span aria-hidden="true" />
         {key(0)}
         <Button className="btn round key pin-key" aria-label={t('pinDelete')} isDisabled={!pin.digits}
-          onPress={() => send({ t: 'pin', delete: true })}><Delete aria-hidden /></Button>
+          onPress={keys.remove}><Delete aria-hidden /></Button>
       </div>
-      <Button className="btn wide" onPress={() => send({ t: 'pin', cancel: true })}>{cancel}</Button>
+      <Button className="btn wide" onPress={keys.cancel}>{cancel}</Button>
       <p className="tiny muted centered">{hint}</p>
     </div>
   );

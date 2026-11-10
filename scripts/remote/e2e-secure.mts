@@ -13,7 +13,8 @@
 //   enrols with the code's secret (protocol v2) and keeps the phone's own credential, and runs the
 //   panel the TV sends; a press in the panel opens the TV's menu; the profile picture in the panel
 //   opens Profiles, whose Guest switches the TV and back; the PIN sheet opens from a `pin` in the
-//   state and sends one digit per key; Tabs > Library adds the TV's page, imports a bookmark
+//   state and sends one digit per key; Profiles adds, renames, copies into and deletes a profile, and
+//   one with a PIN asks for it on the phone's pad before an edit (e2e-profiles.mts); Tabs > Library adds the TV's page, imports a bookmark
 //   file and edits, exports and deletes favourites (checkBookmarks), and outside the quick tier
 //   each page of the Library changes the TV, read back from it (checkLibrary, e2e-library.mts),
 //   and so do Settings and its search engines (checkSettings, e2e-settings.mts), My Filters:
@@ -45,6 +46,7 @@ import { Timing } from './timing.mts';
 import { checkLibrary } from './e2e-library.mts';
 import { checkAddOns } from './e2e-addons.mts';
 import { checkSettings } from './e2e-settings.mts';
+import { checkManage, checkManagePIN } from './e2e-profiles.mts';
 import { checkFilters } from './e2e-filters.mts';
 import { checkSubtitles, startTestServer } from './e2e-subtitles.mts';
 
@@ -669,6 +671,8 @@ timing.section('secure transport');
     await closeGuide(page);
     await pressMenu(page, 'secure transport');
     await checkProfiles(page);
+    timing.section('profiles on the phone');
+    await checkManage({ page, watcher, check });
     await checkBookmarks(page);
     if (!quick) {
       timing.section('the Library');
@@ -1151,6 +1155,8 @@ timing.section('PIN lock');
   const more = await phone.until((s) => s.tabs.length > before, 10000);
   check('controls from the unlocked panel work: its new tab opens on the TV', !!open && !!more,
     `${before} -> ${phone.state?.tabs.length}`);
+  // Unlocked to use the profile is not unlocked to change it: an edit asks for the PIN again.
+  await checkManagePIN({ page, watcher: phone, check, id: 'e2e5ec00', pin: '1234' });
   page.close();
   phone.close();
   launchIn('-WBProfile', 'default');
