@@ -662,6 +662,8 @@ Phone to TV (`t`), over either transport:
 | `bm` | `op`: `add` with `url`, `title` (may be empty) and `fav`; `edit` with `id`, `title` and `url`; `delete` with `ids`; `favorite` with `ids` and `on`; `sort`; `deleteAll` with `scope` (`favorites` or `all`) | changes the bookmarks; `ids` holds 1 to 300 ids, applied together |
 | `hist` | `op`: `delete` with `ids`; `site` with `id` (an entry of the site); `clear` with `range` (`hour`, `today`, `yesterday`, `all`) | deletes from the profile's history |
 | `web` | `op: reset` with `sites` (1 to 200), or with `site` and `kind` (a `WebsiteSettingsIndex.Kind` name) | resets whole sites, or one setting of one site |
+| `set` | `op`: `get`; `set` with `id` (at most 64 ASCII letters, digits, `.`, `-`, `_`) and `value` (a JSON boolean for a switch, else a string of one line) | reads the settings' description for this phone only, or changes one setting ([Settings on the phone](#settings-on-the-phone)) |
+| `engine` | `op`: `add` with `name`, `url` (with `%s`) and `keyword` (may be left out); `edit` with `id`, `keyword` and, for a custom engine, `name` and `url` together; `delete` with `id` | edits the active profile's search engines |
 | `import` | `id` (1 to 32 letters, digits, `-`, `_`), `seq` (from 0), `data`, `last` | one part of a bookmark file; the server puts the parts together |
 | `import` | `id`, `op`: `add` or `cancel` | adds what the preview of that file listed, or forgets the file |
 | `export` | | the active profile's bookmarks as a bookmark file, for this phone only |
@@ -690,19 +692,24 @@ TV to phone: `state` (This Network's choice as `network`, `home` or
 `shared`; the page on screen, the normal tabs, favorites, an
 open prompt, Now Playing, `site` for This Site, `screen` for the screen
 list, `profile`, `profiles` and `pin` for [Profiles](#profiles), and
-`library` for [the Library](#the-library-on-the-phone)), and
+`library` for [the Library](#the-library-on-the-phone), `settings` for
+[Settings](#settings-on-the-phone)), and
 `notice` with a code when a command could not run (`no-prompt`,
 `tab-gone`, `favorite-gone`, `no-media`, `busy`, `no-page`, `no-site`,
 `dimmed`, `screen-changed`, `disabled`, `not-pressed`, `nothing-focused`,
 `clear-unsupported`, `locked`, `profile-gone`, `bookmarks-full`,
 `guest-bookmarks`, `guest-backup`, for the Library `bookmark-gone`, `bookmark-exists`,
-`bookmark-invalid`, `history-gone`, `site-gone`, `guest-library`, and for
+`bookmark-invalid`, `history-gone`, `site-gone`, `guest-library`, for
+Settings `setting-gone`, `setting-invalid`, `guest-settings` and
+`engine-` with a `SearchEngines.Refusal` (`engine-scheme`,
+`engine-keyword-taken`…), and for
 a shared link `share-rejected`, `share-timeout`, `share-invalid`) or,
 with `warn: false`, when it finished (`cleared`, `reset`, `home-set`,
 `favorite-added`, `favorite-exists`, `bookmark-added`, `history-cleared`,
-`websites-reset`, and `opened` for a shared link). To the phone that
+`websites-reset`, `engine-added`, and `opened` for a shared link). To the phone that
 asked: `import` (a bookmark file's `preview`, `done` or `failed`),
-`export` (the file), `lib` (one of the Library's lists), `backup`
+`export` (the file), `lib` (one of the Library's lists), `set` (the
+settings' description), `backup`
 (`info`, `ready` and `part`s, or `failed`) and `restore` (`preview`,
 `done` or `failed`).
 With agent access, `ui` answers `ui`, `press` and `key`: `text`, and
@@ -1109,6 +1116,85 @@ a switch to a profile with a PIN locks them all.
 
 The diagnostics log gets the sections and counts, never an address, a
 title or a setting's value.
+
+## Settings on the phone
+
+Tabs > Library > Settings (owner, 2026-11-10; branch `feat/phone-settings`,
+ROADMAP step 11, items 4 and 5): every setting the TV's Settings screen
+has that a phone may change, with search, and the search engines.
+
+**One description.** The TV sends the page everything it draws, in the
+TV's language, so the panel holds no list of settings, titles or values.
+`{"t":"set","op":"get"}` is answered to that phone only with
+`{"t":"set","op":"get","sections":[{"id","title","items":[...]}],
+"engines":{...}}`. Each item has `id`, `kind` (`switch`, `choice`,
+`number` or `text`), `title` and `about` (the screen's row and the line
+under it), `value` (a boolean for a switch, else a string), for a choice
+or a number its `choices` (`[{"v","name"}]`, in order: `{"v":"2.2",
+"name":"Fast"}`, `{"v":"125","name":"125%"}`), `hidden: true` when this
+tvOS lacks it (Hover, Trusted Clicks, Global Privacy Control) and
+`enabled: false` where the screen dims it (Search Suggestions for an
+engine without them, Block All Cookies without the cookie policy, the
+block lists while Block Ads & Trackers is off). The panel leaves hidden
+items out. The sections are the screen's: Search, Appearance, Reading,
+Browsing, Ad Blocking, Siri Remote, Privacy, then one per kind of block
+list with a switch per list (`blocklist.<list id>`). About 24 KB with the
+block lists of today's catalogs.
+
+The description is built next to `BrowserSettings`
+(`SettingsDescription.swift`) from BrowserCore's `SettingID`: a new
+setting is one more case there and its row, and the switch over the ids
+has no default, so the app does not build without the row.
+`SettingsCatalogTests` reads `BrowserSettings.swift` and the Settings
+screen's sources and fails on a stored key or a row that is neither a
+`SettingID` nor left out with a reason (`SettingsCatalog.leftOutKeys`,
+`leftOutRows`).
+
+**Changing.** `{"t":"set","op":"set","id","value"}` changes one
+setting at once. The TV holds the value to the item: a switch takes a
+boolean, a choice or a number one of its `choices`, the Home Page a line
+of at most 2,048 characters; anything else answers `setting-invalid`, an
+id the description lacks (TV only, hidden, not one of Guest's)
+`setting-gone`, a dimmed item `dimmed`. The value is written through the
+property the Settings screen binds to (`settings.cursorSpeed = 2.2`), so
+the same `didSet` and the browser's observers run: Block Ads recompiles
+or drops the block lists, Block All Cookies sets the cookie policy,
+Request Websites As reloads the agents, Touch Surface switches link mode,
+Cursor Speed takes effect with the next move. A block list's switch goes
+through `BlocklistLibrary.setEnabled`, as Settings > Ad Blocking's does.
+
+**Staying in step.** The state carries `settings`, a hash of the
+description (FNV-1a over its JSON, sorted keys): any change on the TV, from
+the screen, another phone or the Siri Remote's shortcuts (Dark Pages,
+Touch Surface), changes it and an open page asks again, as the Library's
+pages do. It is absent while the profile is locked.
+
+**Search Engines** is a row of Search that opens its own page: every
+engine with its keyword, the default ticked, and in each row's menu Make
+Default (`set` of `searchEngine`), Edit… (Change Keyword for a built-in
+engine) and Delete for the user's own; Add Engine… (name, address with
+`%s`, keyword) and a well-known engine with one press (YouTube, Wikipedia,
+IMDb, Vimeo, until added). The description's `engines` is `{"list":[{"id",
+"name","keyword","url","builtIn"}],"default","presets":[{"name","url",
+"keyword"}],"max":20,"editable"}`. The TV checks every edit
+(`SearchEngines` in BrowserCore, [`engine.md`](engine.md#search-engines-and-keywords))
+and answers a refusal with `engine-<reason>`; Add answers `engine-added`.
+
+**Stays on the TV** (`SettingsCatalog.leftOutRows`): the phone remote's
+switch, This Network, Ask Before Opening Shared Links and the paired
+phones; the profiles, their PINs, Ask at Launch and Lock After; agent
+access; and the buttons that clear or reset (Clear Cookies & Website
+Data, Clear Cache, Clear History, Reset Everything, Clear Log). Add-ons
+and Website Settings have pages of their own.
+
+**Who may.** Guest gets Guest's own Settings screen: Search Engine,
+Request Websites As, Dark Pages and Reading, kept in memory; its engines
+are the built-in ones and engine edits answer `guest-settings`. A session
+locked to a profile's PIN gets `locked`, and so does every phone while the
+profile waits for its PIN on the TV.
+
+The diagnostics log gets the id of a changed setting and the count of
+engines, never a value: a home page is an address.
 
 ## This Site on the phone
 

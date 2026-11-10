@@ -154,6 +154,10 @@ final class PhoneRemote {
         clearAllHistory: { [weak self] in self?.browser?.clearHistory() },
         websitesChanged: { [weak self] in self?.browser?.applySiteSettings(to: nil, reload: false) })
     /// Back Up and Restore from the phone.
+    /// The Settings page: every setting the phone may change, and the search engines.
+    @ObservationIgnored private lazy var settingsPage = PhoneSettings { [weak self] message, client in
+        self?.server?.send(message, to: client)
+    }
     @ObservationIgnored private lazy var backup = PhoneBackup { [weak self] message, client in
         self?.server?.send(message, to: client)
     }
@@ -839,6 +843,8 @@ final class PhoneRemote {
             bookmarks.transfer(transfer, from: client)
         case .library(let command):
             library.perform(command, from: client)
+        case .settings(let command):
+            settingsPage.perform(command, from: client)
         case .backup(let transfer):
             backup.transfer(transfer, from: client, in: browser)
         case .addOns(let command):
@@ -1211,7 +1217,10 @@ final class PhoneRemote {
             screen: screen.current, profile: Self.activeProfile, profiles: Self.switchableProfiles,
             pin: Self.pinPad, locked: ProfileLockState.isLocked)
         state.network = network.rawValue
-        if !ProfileLockState.isLocked { state.library = PhoneLibrary.revisions() }
+        if !ProfileLockState.isLocked {
+            state.library = PhoneLibrary.revisions()
+            state.settings = PhoneSettings.revision()
+        }
         let now = ProcessInfo.processInfo.systemUptime
         var withoutMedia = state
         withoutMedia.media = sent?.media

@@ -582,4 +582,49 @@ private let every = Set(BackupSection.allCases)
         #expect(back.record.isEdited && back.record.fileName == "edited.user.js" && back.record.sourceURL == nil)
         #expect(target.files["Userscripts/\(script.id)/script.user.js"] == Data(edited.utf8))
     }
+
+    @Test("Search engines, their keywords and a custom default come back as a normal load reads them")
+    func searchEngines() throws {
+        var engines = SearchEngines()
+        let id = try engines.add(name: "Films", template: "https://films.example/?q=%s", keyword: "f").get()
+        _ = engines.edit(id: "google", name: nil, template: nil, keyword: "gg")
+        engines.defaultID = id
+        let original = MemoryProfile()
+        original.stored["settings.searchEngine"] = id
+        original.stored["settings.searchEngines"] = String(decoding: try #require(engines.encoded), as: UTF8.self)
+        let file = try backUp(original, [.settings])
+        let empty = MemoryProfile()
+        _ = restore(file, into: empty, [.settings])
+        let read = SearchEngines(
+            defaultID: empty.stored["settings.searchEngine"] as? String,
+            stored: (empty.stored["settings.searchEngines"] as? String).map { Data($0.utf8) })
+        #expect(read == engines)
+        #expect(read.keywordSearch("f noir")?.engine.id == id)
+        #expect(read.keywordSearch("gg noir")?.engine.id == "google")
+
+        // A file's records go through the same reading: a record a load would drop is left out,
+        // a default that is not an engine id is skipped, and text that is no list at all too.
+        let json = """
+            {"format":"web-browser-profile-backup","version":1,"sections":{"settings":{
+              "settings.searchEngine":"custom-NOTHEX!!",
+              "settings.searchEngines":"[{\\"i\\":\\"custom-0000000a\\",\\"n\\":\\"Bad\\",\\"u\\":\\"javascript:%s\\"},{\\"i\\":\\"custom-0000000b\\",\\"n\\":\\"Good\\",\\"u\\":\\"https://good.example/?q=%s\\"}]"}}}
+            """
+        let damaged = try ProfileBackup.decode(Data(json.utf8)).get()
+        let target = MemoryProfile()
+        let plan = restore(damaged, into: target, [.settings])
+        let kept = SearchEngines(
+            defaultID: nil, stored: (target.stored["settings.searchEngines"] as? String).map { Data($0.utf8) })
+        #expect(kept.records.map(\.id) == ["custom-0000000b"])
+        #expect(target.stored["settings.searchEngine"] == nil)
+        #expect(plan.report[.settings]?.skipped[.invalid] == 1)
+        let garbage = try ProfileBackup.decode(
+            Data(
+                """
+                {"format":"web-browser-profile-backup","version":1,"sections":{"settings":{"settings.searchEngines":"not a list"}}}
+                """.utf8)
+        ).get()
+        let other = MemoryProfile()
+        _ = restore(garbage, into: other, [.settings])
+        #expect(other.stored["settings.searchEngines"] == nil)
+    }
 }

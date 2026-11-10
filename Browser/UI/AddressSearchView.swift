@@ -3,7 +3,8 @@
 //  Browser
 //
 //  The address bar: tvOS search keyboard (with dictation) plus your bookmarks and history,
-//  and, when the user turned them on, suggestions from the chosen search engine.
+//  and, when the user turned them on, suggestions from the chosen search engine. A first word
+//  that is an engine's keyword searches that engine for the rest (`SearchEngines`).
 //
 //  The field is UIKit's own search controller, and its text flows one way: from the field into
 //  `AddressQuery`, which the SwiftUI results read. Nothing ever writes the field while it is
@@ -108,7 +109,14 @@ struct AddressSearchResults: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                if !trimmed.isEmpty {
+                if let keyword = settings.searchEngines.keywordSearch(trimmed) {
+                    // `<keyword> <words>`: the keyword's engine, for the words after it.
+                    resultButton(
+                        icon: "magnifyingglass",
+                        title: String(localized: "Search \(keyword.engine.name) for “\(keyword.words)”"),
+                        subtitle: nil
+                    ) { onSubmit(trimmed) }
+                } else if !trimmed.isEmpty {
                     resultButton(
                         icon: looksLikeURL ? "globe" : "magnifyingglass",
                         title: looksLikeURL
@@ -174,7 +182,7 @@ struct AddressSearchResults: View {
     private func loadSuggestions(for query: String) async {
         guard
             let request = SearchSuggestions.request(
-                for: query, engine: settings.searchEngine, enabled: settings.searchSuggestions, isPrivate: isPrivate)
+                for: query, engines: settings.searchEngines, enabled: settings.searchSuggestions, isPrivate: isPrivate)
         else {
             suggestions = []
             return

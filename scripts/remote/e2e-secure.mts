@@ -15,7 +15,8 @@
 //   opens Profiles, whose Guest switches the TV and back; the PIN sheet opens from a `pin` in the
 //   state and sends one digit per key; Tabs > Library adds the TV's page, imports a bookmark
 //   file and edits, exports and deletes favourites (checkBookmarks), and outside the quick tier
-//   each page of the Library changes the TV, read back from it (checkLibrary, e2e-library.mts);
+//   each page of the Library changes the TV, read back from it (checkLibrary, e2e-library.mts),
+//   and so do Settings and its search engines (checkSettings, e2e-settings.mts);
 //   after a reload it connects with that credential and does not pair again;
 // - the code is one-time: a second page with the same code is told it was already used;
 // - a wrong hash, a copy on another origin, and a wrong secret get no session (the last one also
@@ -38,6 +39,7 @@ import { fileURLToPath } from 'node:url';
 import { b64url, Channel, findPort, pairingKeys, shortCodeOf, sleep, type Message, type State } from './channel.mts';
 import { Timing } from './timing.mts';
 import { checkLibrary } from './e2e-library.mts';
+import { checkSettings } from './e2e-settings.mts';
 
 const args: Record<string, string | true> = Object.fromEntries(process.argv.slice(2).reduce<[string, string | true][]>((pairs, arg, i, all) => {
   if (arg.startsWith('--')) pairs.push([arg.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
@@ -633,6 +635,8 @@ timing.section('secure transport');
     if (!quick) {
       timing.section('the Library');
       await checkLibrary({ page, watcher, check, origin: loaderOrigin });
+      timing.section('Settings on the phone');
+      await checkSettings({ page, watcher, check, origin: loaderOrigin });
     }
     await checkOpenOnTV(page);
     // Opened again: the credential connects, and the TV does not pair the phone a second time.

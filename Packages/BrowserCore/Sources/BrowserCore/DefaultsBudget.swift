@@ -16,8 +16,8 @@ public enum DefaultsBudget {
     /// The whole budget for the app's defaults, far below the 512 KB warning.
     public static let total = 400 * 1024
     /// Left for the settings themselves (about 1 KB today) and keys the system writes. It was
-    /// 16 KB until 3 KB of it went to `pairedPhones`.
-    public static let settingsRoom = 13 * 1024
+    /// 16 KB until 3 KB of it went to `pairedPhones`, and 13 KB until 3 KB went to `searchEngines`.
+    public static let settingsRoom = 10 * 1024
 
     /// Bookmarks, newest first. A typical one (a 35-character title, an 80-character URL) takes
     /// about 225 bytes, so 1,500 fit.
@@ -70,10 +70,17 @@ public enum DefaultsBudget {
     /// Their credentials are in the Keychain. As many as the server pairs (`RemoteKeys.maxPhones`).
     public static let pairedPhones = Share(maxItems: 8, maxBytes: 3 * 1024, maxItemBytes: 384)
 
+    /// A profile's search engines (`SearchEngines.records`): the user's own, a name of at most 40
+    /// characters and an address of at most 300, and a built-in engine's changed keyword. A typical
+    /// one (`YouTube`, its results address, `yt`) takes about 110 bytes, so the 20 allowed take
+    /// about 2.2 KB; a changed keyword about 25.
+    public static let searchEngines = Share(maxItems: 27, maxBytes: 3 * 1024, maxItemBytes: 640)
+
     /// Every share; with `settingsRoom` they add up to at most `total`.
     public static let shares = [
         bookmarks, fallbackSession, siteZooms, sitePreferences, blockingOffSites, disabledAdvancedRules,
         blocklistChoices, blocklistState, cookieBannerOffSites, trackingParameterSites, addOns, siteRules, pairedPhones,
+        searchEngines,
     ]
 
     public struct Share: Sendable {

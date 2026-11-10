@@ -1,0 +1,146 @@
+//
+//  SettingsCatalog.swift
+//  BrowserCore
+//
+//  Which of the TV's settings the phone shows and changes (docs/remote.md, Settings on the
+//  phone), and which it never does, with the reason. The app turns each `SettingID` into a row of
+//  the description it sends (`SettingsDescription`, next to `BrowserSettings`): its title, the
+//  line under it, its value and its allowed values in the TV's language. The phone draws only
+//  what the description holds, so a new TV setting reaches it by one more case here and its row.
+//
+//  `SettingsCatalogTests` reads the app's sources and holds every key `BrowserSettings` stores
+//  and every row of the Settings screen to this list: each one is here or in `leftOut`.
+//
+
+import Foundation
+
+/// How the phone shows a setting and what its value is on the wire.
+public enum SettingKind: String, Sendable, CaseIterable {
+    /// A JSON boolean.
+    case toggle = "switch"
+    /// One of the description's `choices`, by its value.
+    case choice
+    /// One of an ordered list of numbers (a zoom, a size), by its value: the phone steps it.
+    case number
+    /// One line of text.
+    case text
+}
+
+/// The sections of the description, in the order the TV's Settings screen has them.
+public enum SettingSection: String, Sendable, CaseIterable {
+    case search, appearance, reading, browsing, adBlocking, siriRemote, privacy
+}
+
+/// A setting the phone may change. The raw value is its id on the wire and, after `settings.`,
+/// its key in the profile's defaults.
+public enum SettingID: String, Sendable, CaseIterable {
+    case searchEngine, searchSuggestions, homePage
+    case accentTheme
+    case minimumFontSize, textSize, boldText, hideStickyBars
+    case userAgent, answerCookieBanners, darkPages, popups, restoreTabs, pageMargins, defaultZoom, fitNarrowPages
+    case tabSwitchMedia, fullScreenPlayer, clickThroughLayers
+    case blockAds
+    case cursorSpeed, scrollSpeed, arrowButtons, touchSurface, edgeScrolling, snapToLinks, modeSwitch, pageHover
+    case trustedClicks
+    case clearHistoryOnExit, httpsOnly, globalPrivacyControl, hideNowPlaying, blockAllCookies
+
+    /// The key `BrowserSettings` stores it under.
+    public var key: String { "settings." + rawValue }
+
+    public var kind: SettingKind {
+        switch self {
+        case .homePage: .text
+        case .minimumFontSize, .textSize, .defaultZoom: .number
+        case .searchEngine, .accentTheme, .userAgent, .restoreTabs, .pageMargins, .tabSwitchMedia, .fullScreenPlayer,
+            .cursorSpeed, .scrollSpeed, .arrowButtons, .touchSurface, .modeSwitch:
+            .choice
+        default: .toggle
+        }
+    }
+
+    public var section: SettingSection {
+        switch self {
+        case .searchEngine, .searchSuggestions, .homePage: .search
+        case .accentTheme: .appearance
+        case .minimumFontSize, .textSize, .boldText, .hideStickyBars: .reading
+        case .userAgent, .answerCookieBanners, .darkPages, .popups, .restoreTabs, .pageMargins, .defaultZoom,
+            .fitNarrowPages, .tabSwitchMedia, .fullScreenPlayer, .clickThroughLayers:
+            .browsing
+        case .blockAds: .adBlocking
+        case .cursorSpeed, .scrollSpeed, .arrowButtons, .touchSurface, .edgeScrolling, .snapToLinks, .modeSwitch,
+            .pageHover, .trustedClicks:
+            .siriRemote
+        case .clearHistoryOnExit, .httpsOnly, .globalPrivacyControl, .hideNowPlaying, .blockAllCookies: .privacy
+        }
+    }
+
+    /// The settings Guest's own Settings screen shows: its session's, kept in memory.
+    public var inGuest: Bool {
+        switch self {
+        case .searchEngine, .userAgent, .darkPages, .minimumFontSize, .textSize, .boldText, .hideStickyBars: true
+        default: false
+        }
+    }
+
+    /// The Settings screen's row for it: its accessibility identifier after `settings.`.
+    public var row: String {
+        switch self {
+        case .accentTheme: "accentColor"
+        case .popups: "openPopupsInNewTab"
+        case .restoreTabs: "onLaunch"
+        case .blockAds: "adBlocking"
+        default: rawValue
+        }
+    }
+}
+
+public enum SettingsCatalog {
+    /// A block list's switch of Settings > Ad Blocking: `blocklist.` and the list's id. They are
+    /// as many as the catalogs hold, so they are not `SettingID`s.
+    public static let blockListPrefix = "blocklist."
+
+    /// The keys `BrowserSettings` stores that the phone never changes as an item, and why.
+    public static let leftOutKeys: [String: String] = [
+        "settings.phoneRemote": "The phone remote's own switch: a phone may not turn the remote off. TV only.",
+        "settings.phoneRemoteNetwork": "This Network decides how phones reach the TV. TV only.",
+        "settings.askBeforeSharedLinks": "It guards the TV against links a phone sends. TV only.",
+        "settings.showHints": "Not on the Settings screen: the first-run hints, which the browser turns off itself.",
+        "settings.privateBrowsing": "Webby's old switch, read once at launch and removed.",
+        "settings.iCloudSync": "A removed switch, deleted at launch.",
+        "settings.siteZooms": "The old per-site zoom list, read once and removed.",
+        "settings.siteZoomList": "Per-site zoom: the Library's Websites page resets it.",
+        "settings.sitePreferences": "This Site's choices per site: the Library's Websites page resets them.",
+        "settings.searchEngines": "The engines' list: the description's engines, changed with `engine` commands.",
+    ]
+
+    /// The Settings screen's rows (accessibility identifiers after `settings.`) that are not a
+    /// setting the phone changes, and why.
+    public static let leftOutRows: [String: String] = [
+        "setHomePage": "An action on the page on screen: This Site's Set as Home Page on the phone does it.",
+        "userscripts": "Add-ons have their own page (roadmap step 11, item 1).",
+        "extensions": "Add-ons have their own page (roadmap step 11, item 1).",
+        "websiteSettings": "The Library's Websites page.",
+        "controlsGuide": "Opens a guide on the TV; nothing to set.",
+        "phoneRemote": "The phone remote's own security. TV only.",
+        "phoneRemoteNetwork": "The phone remote's own security. TV only.",
+        "askBeforeSharedLinks": "The phone remote's own security. TV only.",
+        "pairedPhone": "Paired phones: the phone remote's own security. TV only.",
+        "forgetPairedPhones": "Paired phones: the phone remote's own security. TV only.",
+        "clearWebsiteData": "Destructive: TV only.",
+        "clearCache": "An action, not a value: TV only.",
+        "clearHistory": "Destructive: TV only (the Library's History page clears history).",
+        "resetEverything": "Destructive: TV only.",
+        "resetConfirm": "The button of Reset Everything's question: destructive, TV only.",
+        "searchEngines": "The engines: the description's engines, changed with `engine` commands.",
+        "clearLog": "An action on the diagnostics log: TV only.",
+        "profile": "Profiles, their PINs and locks: TV only.",
+        "addProfile": "Profiles, their PINs and locks: TV only.",
+        "askAtLaunch": "Profiles, their PINs and locks: TV only.",
+        "lockAfter": "Profiles, their PINs and locks: TV only.",
+    ]
+
+    /// The ids of the settings in `section`, in the Settings screen's order.
+    public static func ids(in section: SettingSection, guest: Bool) -> [SettingID] {
+        SettingID.allCases.filter { $0.section == section && (!guest || $0.inGuest) }
+    }
+}

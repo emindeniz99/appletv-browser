@@ -1,0 +1,350 @@
+//
+//  SettingsDescription.swift
+//  Browser
+//
+//  The description of the settings the phone's Settings page shows and changes (docs/remote.md,
+//  Settings on the phone), kept next to `BrowserSettings` so the two change together. Each
+//  `SettingID` of BrowserCore's catalog becomes one item here: its title and the line under it in
+//  the TV's language, as the Settings screen words them, its value, its allowed values with their
+//  names, and whether it is hidden on this tvOS or dimmed. The switch over `SettingID` has no
+//  default, so a setting added to the catalog does not build until it has its row here.
+//
+//  A change from the phone is written through the same property the Settings screen binds to,
+//  so it runs the same `didSet` and the same observers (block lists recompiling, cookie policy,
+//  the browser's agent, Dark Pages, link mode), and is held to the same values the screen offers.
+//
+//  Settings > Ad Blocking's list switches are items too (`blocklist.<id>`), set through
+//  `BlocklistLibrary.setEnabled`, as that page does. The phone remote's own security, profiles,
+//  PINs and the destructive buttons are never items (`SettingsCatalog.leftOutRows`).
+//
+
+import BrowserCore
+import Foundation
+
+@MainActor
+enum SettingsDescription {
+    /// A value as the phone sends and gets it.
+    enum Value: Equatable {
+        case toggle(Bool)
+        case text(String)
+    }
+
+    struct Item {
+        let id: String
+        let kind: SettingKind
+        let title: String
+        var about: String?
+        var value: Value
+        /// For a choice or a number: each allowed value with its name.
+        var choices: [(value: String, name: String)] = []
+        var hidden = false
+        var enabled = true
+        /// Writes a value already checked against `choices` and the kind.
+        let write: (Value) -> Void
+    }
+
+    struct Section {
+        let id: String
+        let title: String
+        var items: [Item]
+    }
+
+    /// The longest Home Page the phone may type (a typed line's limit).
+    static let maxText = 2_048
+
+    // MARK: The description
+
+    /// Every section the active profile's Settings screen has, Guest's only in Guest.
+    static func sections(_ settings: BrowserSettings, guest: Bool) -> [Section] {
+        var sections: [Section] = SettingSection.allCases.compactMap { section in
+            let items = SettingsCatalog.ids(in: section, guest: guest).map { item($0, settings) }
+            return items.isEmpty ? nil : Section(id: section.rawValue, title: title(of: section), items: items)
+        }
+        if !guest { sections.append(contentsOf: blockListSections(settings)) }
+        return sections
+    }
+
+    /// The item for `id` in the description, if the profile's Settings screen has it.
+    static func find(_ id: String, _ settings: BrowserSettings, guest: Bool) -> Item? {
+        if let setting = SettingID(rawValue: id) {
+            return guest && !setting.inGuest ? nil : item(setting, settings)
+        }
+        guard !guest, id.hasPrefix(SettingsCatalog.blockListPrefix) else { return nil }
+        return blockListSections(settings).lazy.flatMap(\.items).first { $0.id == id }
+    }
+
+    /// Why `value` cannot be set for `id`, as a notice code, or nil once it is set.
+    static func change(_ id: String, to value: Value, _ settings: BrowserSettings, guest: Bool) -> String? {
+        guard let item = find(id, settings, guest: guest), !item.hidden else { return "setting-gone" }
+        guard item.enabled else { return "dimmed" }
+        switch (item.kind, value) {
+        case (.toggle, .toggle):
+            break
+        case (.choice, .text(let text)), (.number, .text(let text)):
+            guard item.choices.contains(where: { $0.value == text }) else { return "setting-invalid" }
+        case (.text, .text(let text)):
+            guard text.count <= maxText else { return "setting-invalid" }
+        default:
+            return "setting-invalid"
+        }
+        item.write(value)
+        return nil
+    }
+
+    private static func title(of section: SettingSection) -> String {
+        switch section {
+        case .search: String(localized: "Search")
+        case .appearance: String(localized: "Appearance")
+        case .reading: String(localized: "Reading")
+        case .browsing: String(localized: "Browsing")
+        case .adBlocking: String(localized: "Ad Blocking")
+        case .siriRemote: String(localized: "Siri Remote")
+        case .privacy: String(localized: "Privacy")
+        }
+    }
+
+    // MARK: Items
+
+    private static func item(_ id: SettingID, _ s: BrowserSettings) -> Item {
+        switch id {
+        case .searchEngine:
+            return choice(
+                id, String(localized: "Search Engine"), s, \.searchEngine,
+                s.searchEngines.entries.map { ($0.name, $0) }, wire: \.id)
+        case .searchSuggestions:
+            var item = toggle(id, String(localized: "Search Suggestions"), s, \.searchSuggestions)
+            item.enabled = s.searchEngine.offersSuggestions
+            item.about =
+                s.searchEngine.offersSuggestions
+                ? String(
+                    localized:
+                        "Suggestions send what you type to \(s.searchEngine.name) as you type. Private tabs never send them."
+                )
+                : String(localized: "\(s.searchEngine.name) offers no suggestions, so nothing is sent while you type.")
+            return item
+        case .homePage:
+            return Item(
+                id: id.rawValue, kind: .text, title: String(localized: "Home Page (blank = Start Page)"),
+                value: .text(s.homePage)
+            ) { value in
+                if case .text(let text) = value { s.homePage = text }
+            }
+        case .accentTheme:
+            return choice(
+                id, String(localized: "Accent Color"), s, \.accentTheme,
+                AccentTheme.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
+        case .minimumFontSize:
+            var item = choice(
+                id, String(localized: "Minimum Font Size"), s, \.minimumFontSize,
+                ReadingChoices.minimumFontSizes(fallback: nil).compactMap { name, value in value.map { (name, $0) } },
+                wire: { String($0) }, kind: .number)
+            item.about = String(localized: "Text drawn smaller than this grows to it.")
+            return item
+        case .textSize:
+            var item = choice(
+                id, String(localized: "Text Size"), s, \.textSize,
+                ReadingChoices.textSizes(fallback: nil).compactMap { name, value in value.map { (name, $0) } },
+                wire: { String($0) }, kind: .number)
+            item.about = String(localized: "Makes text larger or smaller and keeps the page's layout.")
+            return item
+        case .boldText:
+            return toggle(
+                id, String(localized: "Bolder Text"), s, \.boldText,
+                about: String(localized: "Thickens thin text and darkens faint text."))
+        case .hideStickyBars:
+            return toggle(
+                id, String(localized: "Hide Sticky Bars"), s, \.hideStickyBars,
+                about: String(
+                    localized: "Headers scroll away and bars along the bottom hide. Dialogs and players stay."))
+        case .userAgent:
+            var item = choice(
+                id, String(localized: "Request Websites As"), s, \.userAgentMode,
+                UserAgentMode.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
+            item.about = String(localized: "The device sites are told this is. They send a page made for it.")
+            return item
+        case .answerCookieBanners:
+            return toggle(id, String(localized: "Answer Cookie Banners"), s, \.answerCookieBanners)
+        case .darkPages:
+            return toggle(id, String(localized: "Dark Pages"), s, \.darkPages)
+        case .popups:
+            return toggle(id, String(localized: "Open Pop-ups in New Tabs"), s, \.openPopupsInNewTab)
+        case .restoreTabs:
+            return choice(
+                id, String(localized: "On Launch"), s, \.onLaunch, OnLaunch.allCases.map { ($0.localizedName, $0) },
+                wire: \.rawValue)
+        case .pageMargins:
+            var item = choice(
+                id, String(localized: "Page Margins"), s, \.pageMargins,
+                PageMargins.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
+            item.about = String(localized: "Safe Area keeps pages clear of the edges a TV may cut off.")
+            return item
+        case .defaultZoom:
+            return choice(
+                id, String(localized: "Default Page Zoom"), s, \.defaultZoom,
+                ZoomSteps.levels.map { (String(localized: "\(Int(($0 * 100).rounded()))%"), $0) },
+                wire: { String(Int(($0 * 100).rounded())) }, kind: .number)
+        case .fitNarrowPages:
+            return toggle(
+                id, String(localized: "Fit Narrow Pages to Width"), s, \.fitNarrowPages,
+                about: String(localized: "A page narrower than the screen is zoomed until it fills it."))
+        case .tabSwitchMedia:
+            var item = choice(
+                id, String(localized: "When You Switch Tabs"), s, \.tabSwitchMedia,
+                TabSwitchMedia.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
+            item.about = String(
+                localized: "Keep Playing lets a tab's music or radio go on while you browse in another tab.")
+            return item
+        case .fullScreenPlayer:
+            var item = choice(
+                id, String(localized: "Full-Screen Player"), s, \.fullScreenPlayer,
+                FullScreenPlayer.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
+            item.about = String(
+                localized:
+                    "What a site's full-screen button opens. Site's Player keeps the site's own controls; a video's own full-screen request still opens the Native Player, the only video full screen on Apple TV."
+            )
+            return item
+        case .clickThroughLayers:
+            return toggle(
+                id, String(localized: "Let Clicks Through"), s, \.clickThroughLayers,
+                about: String(
+                    localized:
+                        "An invisible layer over the whole page that catches clicks to open ads lets them through. Dialogs, players and anything with buttons stay."
+                ))
+        case .blockAds:
+            var item = toggle(id, String(localized: "Block Ads & Trackers"), s, \.blockAds)
+            if !ContentBlocker.isSupported {
+                item.enabled = false
+                item.about = String(localized: "This version of tvOS has no content blocker.")
+            }
+            return item
+        case .cursorSpeed:
+            return choice(
+                id, String(localized: "Cursor Speed"), s, \.cursorSpeed, SettingsView.speeds, wire: { String($0) })
+        case .scrollSpeed:
+            return choice(
+                id, String(localized: "Scroll Speed"), s, \.scrollSpeed, SettingsView.speeds, wire: { String($0) })
+        case .arrowButtons:
+            var item = choice(
+                id, String(localized: "Arrow Buttons"), s, \.arrowButtons,
+                ArrowButtons.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
+            item.about = String(
+                localized:
+                    "With Touch Surface set to Clicks Only: step the pointer, or jump the page. With Move Pointer the arrows scroll."
+            )
+            return item
+        case .touchSurface:
+            var item = choice(
+                id, String(localized: "Touch Surface"), s, \.touchSurface,
+                TouchSurface.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
+            item.about = String(
+                localized:
+                    "Clicks Only keeps the pointer still when your thumb brushes the surface; the arrows move it. Links hides the pointer: the arrows and swipes jump between links, buttons and fields."
+            )
+            return item
+        case .edgeScrolling:
+            return toggle(
+                id, String(localized: "Scroll at Screen Edges"), s, \.edgeScrolling,
+                about: String(localized: "Push the pointer to an edge to scroll that way"))
+        case .snapToLinks:
+            return toggle(
+                id, String(localized: "Snap to Links"), s, \.snapToLinks,
+                about: String(localized: "When the pointer stops near a link or button, it moves onto it."))
+        case .modeSwitch:
+            var item = choice(
+                id, String(localized: "Switch Modes With"), s, \.modeSwitch,
+                ModeSwitch.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
+            item.about = String(localized: "How you switch between Cursor, Scroll and Drag mode.")
+            return item
+        case .pageHover:
+            var item = toggle(
+                id, String(localized: "Hover"), s, \.pageHover,
+                about: String(
+                    localized:
+                        "Pages see the pointer as a mouse: menus, tooltips and player controls open when it moves over them."
+                ))
+            item.hidden = WebKitRuntime.hoverInteraction == nil
+            return item
+        case .trustedClicks:
+            var item = toggle(
+                id, String(localized: "Trusted Clicks"), s, \.trustedClicks,
+                about: String(
+                    localized:
+                        "Clicks reach the page as your own, for sites that ignore the browser's clicks. Experimental: turn it off if clicks stop working."
+                ))
+            item.hidden = WebKitRuntime.clickInteraction == nil
+            return item
+        case .clearHistoryOnExit:
+            return toggle(id, String(localized: "Clear History On Exit"), s, \.clearHistoryOnExit)
+        case .httpsOnly:
+            return toggle(id, String(localized: "HTTPS-Only"), s, \.httpsOnly)
+        case .globalPrivacyControl:
+            var item = toggle(id, String(localized: "Global Privacy Control"), s, \.globalPrivacyControl)
+            item.hidden = !WebKitRuntime.canSendGlobalPrivacyControl
+            return item
+        case .hideNowPlaying:
+            // The screen shows the effective value and writes the profile's own choice.
+            return Item(
+                id: id.rawValue, kind: .toggle, title: String(localized: "Hide What's Playing from Other Devices"),
+                about: String(
+                    localized:
+                        "Phones and the TV's Control Center show no title, site or picture for what plays in this profile. On by default for a profile with a PIN."
+                ),
+                value: .toggle(s.hidesNowPlaying)
+            ) { value in
+                if case .toggle(let on) = value { s.hideNowPlaying = on }
+            }
+        case .blockAllCookies:
+            var item = toggle(
+                id, String(localized: "Block All Cookies"), s, \.blockAllCookies,
+                about: String(localized: "No site can set a cookie, so sign-ins stop working."))
+            item.enabled = WebKitRuntime.canBlockCookies
+            return item
+        }
+    }
+
+    /// Settings > Ad Blocking's list switches, a section per kind, dimmed while Block Ads &
+    /// Trackers is off, as on that page.
+    private static func blockListSections(_ settings: BrowserSettings) -> [Section] {
+        let library = BlocklistLibrary.shared
+        let enabled = ContentBlocker.isSupported && settings.blockAds
+        return BlocklistKind.allCases.compactMap { kind in
+            let lists = library.lists.filter { $0.kind == kind }
+            guard !lists.isEmpty else { return nil }
+            return Section(
+                id: SettingsCatalog.blockListPrefix + kind.rawValue, title: kind.localizedName,
+                items: lists.map { list in
+                    Item(
+                        id: SettingsCatalog.blockListPrefix + list.id, kind: .toggle, title: list.title,
+                        about: list.url.host(), value: .toggle(library.isEnabled(list)), enabled: enabled
+                    ) { value in
+                        if case .toggle(let on) = value { library.setEnabled(on, for: list) }
+                    }
+                })
+        }
+    }
+
+    private static func toggle(
+        _ id: SettingID, _ title: String, _ s: BrowserSettings, _ path: ReferenceWritableKeyPath<BrowserSettings, Bool>,
+        about: String? = nil
+    ) -> Item {
+        Item(id: id.rawValue, kind: .toggle, title: title, about: about, value: .toggle(s[keyPath: path])) { value in
+            if case .toggle(let on) = value { s[keyPath: path] = on }
+        }
+    }
+
+    /// A choice (or a number) among `options`, sent by `wire`'s name for each.
+    private static func choice<V: Equatable>(
+        _ id: SettingID, _ title: String, _ s: BrowserSettings, _ path: ReferenceWritableKeyPath<BrowserSettings, V>,
+        _ options: [(String, V)], wire: @escaping (V) -> String, kind: SettingKind = .choice
+    ) -> Item {
+        Item(
+            id: id.rawValue, kind: kind, title: title, value: .text(wire(s[keyPath: path])),
+            choices: options.map { (value: wire($0.1), name: $0.0) }
+        ) { value in
+            guard case .text(let text) = value, let option = options.first(where: { wire($0.1) == text }) else {
+                return
+            }
+            s[keyPath: path] = option.1
+        }
+    }
+}

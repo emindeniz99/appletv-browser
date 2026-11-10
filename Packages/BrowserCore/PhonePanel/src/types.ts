@@ -157,4 +157,6 @@ export interface State {
   phoneLocked?: boolean;
   /** When the Library's lists last changed on the TV (libraryData.ts); absent in Guest and while locked. */
   library?: { bookmarks: number; history: number; websites: number; addOns?: number } | null;
+  /** Changes with the TV's description of its settings (settingsData.ts); absent while locked. */
+  settings?: number | null;
 }

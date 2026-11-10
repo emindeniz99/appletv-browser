@@ -270,7 +270,9 @@ Apple TV and pushed before the next starts. Open bugs
          address.
       3. A subtitle file from the phone for the video that is playing.
       4. Every setting on the phone, with search.
-      5. Custom search engines and keywords.
+      5. Custom search engines and keywords. (4 and 5: branch
+         `feat/phone-settings`,
+         [done entry](roadmap/done/2026-11-10-phone-settings.md).)
       6. Send to Phone: the TV's page opened, copied or shared on the
          phone.
       7. Diagnostics on the phone: the log shown on the phone and saved

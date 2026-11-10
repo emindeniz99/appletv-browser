@@ -12,7 +12,7 @@ public enum SpokenInput {
     /// Where a spoken address goes. Siri writes an address as "youtube.com", "YouTube dot com" or,
     /// in Turkish, "youtube nokta com", often with a full stop at the end. Anything that still
     /// is not an address becomes a search, as it would in the address bar. Nil when nothing was said.
-    public static func address(_ spoken: String, engine: SearchEngine) -> URL? {
+    public static func address(_ spoken: String, engine: any WebSearch) -> URL? {
         var text = spoken.trimmingCharacters(in: .whitespacesAndNewlines.union(trailingPunctuation))
         guard !text.isEmpty else { return nil }
         text = text.replacingOccurrences(
@@ -24,7 +24,7 @@ public enum SpokenInput {
     }
 
     /// The search page for spoken search text, or nil when nothing was said.
-    public static func search(_ spoken: String, engine: SearchEngine) -> URL? {
+    public static func search(_ spoken: String, engine: any WebSearch) -> URL? {
         let text = spoken.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
         return engine.searchURL(for: text)

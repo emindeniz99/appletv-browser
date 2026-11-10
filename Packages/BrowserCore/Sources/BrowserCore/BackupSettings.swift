@@ -50,6 +50,12 @@ public enum BackupSettings {
         case integer([Int])
         /// A line of text of at most this many characters.
         case text(Int)
+        /// The default search engine's id: a built-in raw value or a custom engine's
+        /// (`SearchEngines`); one whose engine is not there reads as Google, as at any load.
+        case searchEngine
+        /// The search engines' records as JSON text (`SearchEngines.records`), kept as a load
+        /// keeps them: records a load would drop are left out.
+        case searchEngines
     }
 
     /// Settings > Cursor Speed and Scroll Speed's choices (`SettingsView.speeds` in the app).
@@ -60,7 +66,8 @@ public enum BackupSettings {
     /// `TouchSurface`, `ModeSwitch`, `PageMargins`); the app checks them against those enums in
     /// debug builds (`ProfileBackupStore`).
     public static let rules: [String: Rule] = [
-        "settings.searchEngine": .choice(SearchEngine.allCases.map(\.rawValue)),
+        "settings.searchEngine": .searchEngine,
+        "settings.searchEngines": .searchEngines,
         "settings.userAgent": .choice(UserAgentMode.allCases.map(\.rawValue)),
         "settings.homePage": .text(BookmarkFile.maxURL),
         "settings.accentTheme": .choice(AccentTheme.allCases.map(\.rawValue)),
@@ -121,6 +128,13 @@ public enum BackupSettings {
         case (.text(let limit), .text(let text)):
             let clean = !text.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) }
             return clean && text.count <= limit ? value : nil
+        case (.searchEngine, .text(let id)):
+            return SearchEngines.isEngineID(id) ? value : nil
+        case (.searchEngines, .text(let text)):
+            // The load itself: what it keeps, written as the app writes it.
+            let engines = SearchEngines(defaultID: nil, stored: Data(text.utf8))
+            guard !engines.records.isEmpty, let data = engines.encoded else { return nil }
+            return .text(String(decoding: data, as: UTF8.self))
         default:
             return nil
         }
