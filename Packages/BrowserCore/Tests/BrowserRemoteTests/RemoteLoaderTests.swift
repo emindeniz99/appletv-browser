@@ -148,10 +148,15 @@ import Testing
         // writes an address itself.
         let panel = try Self.read("PhonePanel/src/Sheets.tsx")
         #expect(panel.contains("navigator.share({ url: homeAddress })") && panel.contains("window.open(homeAddress"))
+        // The calls that change or read back the address, not the word: the panel has its own
+        // History page (`lists.history.items`, "the TV's history.").
+        let addressWrite = try Regex(
+            #"\bhistory\s*\.\s*(pushState|replaceState|go|back|forward)\b|\bwindow\s*\.\s*history\b|\blocation\s*\.\s*(hash|href\s*=|assign|replace)\b"#)
+        #expect(source.firstMatch(of: addressWrite) != nil, "the pattern finds the loader's own write")
         let panelFolder = Self.package.appending(path: "PhonePanel/src")
         for file in try FileManager.default.contentsOfDirectory(atPath: panelFolder.path()) {
             let text = try String(contentsOf: panelFolder.appending(path: file), encoding: .utf8)
-            #expect(!text.contains("history.") && !text.contains("location.hash"), "\(file) writes an address")
+            #expect(text.firstMatch(of: addressWrite) == nil, "\(file) writes an address")
         }
         // A transfer address in a tab pairs nothing; only the Home Screen copy does.
         #expect(source.contains("if (params.has('x') && !standalone()) return 'transfer';"))
