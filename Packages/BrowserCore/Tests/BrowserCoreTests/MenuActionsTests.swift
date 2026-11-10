@@ -20,7 +20,7 @@ import Testing
         }
         let closes: [BrowserAction] = [
             .home, .back, .forward, .bookmarks, .history, .tabHistory, .newTab, .newPrivateTab, .settings, .controls,
-            .siteSettings, .tabs, .closeTab, .search, .selectTab(UUID()), .phoneRemote, .showQRCode,
+            .siteSettings, .tabs, .closeTab, .search, .selectTab(UUID()), .phoneRemote, .sendToPhone, .showQRCode,
         ]
         for action in closes {
             #expect(!action.menuBehavior.keepsMenuOpen, "\(action) goes somewhere; the menu must close")

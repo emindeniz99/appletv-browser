@@ -7,11 +7,13 @@
 //  afterwards with devicectl (docs/device-checklist.md). It lives in Caches, where tvOS may
 //  delete it like any cache, and keeps at most two files of `DiagnosticsLog.maxFileBytes`.
 //  Rules for lines and page addresses are DiagnosticsLog in BrowserCore; a private tab's page
-//  is never written.
+//  is never written. A line that names an address carries the active profile's place, so a phone
+//  of another profile reads it without the address (`DiagnosticsReader`, PhoneDiagnostics).
 //
 
 import BrowserCore
 import Foundation
+import Synchronization
 
 nonisolated enum Diagnostics {
 
@@ -26,8 +28,28 @@ nonisolated enum Diagnostics {
 
     /// Appends one line; the file write happens off the main thread.
     static func log(_ category: DiagnosticsLog.Category, _ message: String) {
-        let line = DiagnosticsLog.line(category, message, at: Date())
+        let line = DiagnosticsLog.line(category, message, at: Date(), profile: profilePlace.withLock { $0 })
         queue.async { append(Data(line.utf8)) }
+    }
+
+    /// The active profile's place (`Profiles.number(of:)`), which a line naming an address
+    /// carries; nil until a profile opens. Set by `Profiles` on the main thread, read by any.
+    private static let profilePlace = Mutex<Int?>(nil)
+
+    static func setProfilePlace(_ place: Int) {
+        profilePlace.withLock { $0 = place }
+    }
+
+    /// Both files' text, the old one first, for a phone (PhoneDiagnostics).
+    static func read() async -> String {
+        await withCheckedContinuation { continuation in
+            queue.async {
+                let text = [previous, current].compactMap { url in
+                    url.flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+                }
+                continuation.resume(returning: text.joined())
+            }
+        }
     }
 
     /// The bytes both files take, for Settings.

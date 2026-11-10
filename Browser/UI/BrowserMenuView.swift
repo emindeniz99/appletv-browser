@@ -411,6 +411,9 @@ struct BrowserMenuView: View {
             MenuButton("QR Code", "qrcode", .showQRCode, isEnabled: PageQRCode.payload(for: state.url) != nil),
             // Guest pairs no phone; a phone paired before still works.
             MenuButton("Phone Remote", "iphone", .phoneRemote, isEnabled: state.profile != nil),
+            MenuButton(
+                "Send to Phone", "iphone.and.arrow.forward", .sendToPhone,
+                isEnabled: !state.isStartPage && state.url != nil),
             MenuButton("Settings", "gearshape.fill", .settings),
             MenuButton("Help", "questionmark.circle", .controls),
         ]

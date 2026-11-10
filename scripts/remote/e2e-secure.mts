@@ -18,7 +18,8 @@
 //   each page of the Library changes the TV, read back from it (checkLibrary, e2e-library.mts),
 //   and so do Settings and its search engines (checkSettings, e2e-settings.mts), and a subtitle
 //   file sent from Media to the TV's player, UTF-8 and Windows-1254, read back off the TV's
-//   screen (checkSubtitles, e2e-subtitles.mts, with the test server for its video);
+//   screen (checkSubtitles, e2e-subtitles.mts, with the test server for its video), and Send to
+//   Phone and Diagnostics on the phone (checkSendToPhone, e2e-sendphone.mts);
 //   after a reload it connects with that credential and does not pair again;
 // - the code is one-time: a second page with the same code is told it was already used;
 // - a wrong hash, a copy on another origin, and a wrong secret get no session (the last one also
@@ -44,6 +45,7 @@ import { Timing } from './timing.mts';
 import { checkLibrary } from './e2e-library.mts';
 import { checkSettings } from './e2e-settings.mts';
 import { checkSubtitles, startTestServer } from './e2e-subtitles.mts';
+import { checkSendToPhone } from './e2e-sendphone.mts';
 
 const args: Record<string, string | true> = Object.fromEntries(process.argv.slice(2).reduce<[string, string | true][]>((pairs, arg, i, all) => {
   if (arg.startsWith('--')) pairs.push([arg.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
@@ -655,6 +657,8 @@ timing.section('secure transport');
           server.stop();
         }
       }
+      timing.section('Send to Phone and Diagnostics');
+      await checkSendToPhone({ page, watcher, check, act, sim, bundle, tvLog });
     }
     await checkOpenOnTV(page);
     // Opened again: the credential connects, and the TV does not pair the phone a second time.

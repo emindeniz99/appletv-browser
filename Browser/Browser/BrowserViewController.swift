@@ -1932,6 +1932,15 @@ final class BrowserViewController: UIViewController {
 
     // MARK: Page interaction
 
+    /// Where Send to Phone looks for a link: link mode's ring, else the pointer's point on the page;
+    /// nil without a pointer over a page (Scroll mode, the start page).
+    var sendToPhoneTarget: SendToPhone.Target? {
+        guard !isStartPageVisible, let webView = currentTab?.webView else { return nil }
+        if isLinkMode { return .ring }
+        guard mode != .scroll else { return nil }
+        return .point(pagePoint(for: cursor.hotspot, in: webView))
+    }
+
     /// Maps a screen point to CSS page coordinates. The engine draws the page into its scroll
     /// view at `zoomScale` points per CSS pixel; the page scripts subtract its scroll position.
     private func pagePoint(for screenPoint: CGPoint, in webView: BrowserWebView) -> CGPoint {
@@ -2592,6 +2601,8 @@ final class BrowserViewController: UIViewController {
             if let target = tabManager.tabs.first(where: { $0.id == id }) { tabManager.select(target) }
         case .phoneRemote:
             PhoneRemote.shared.present(from: self)
+        case .sendToPhone:
+            SendToPhone.run(in: self, tab: tab)
         case .profiles:
             presentProfilePicker(.overPage(active: ProfileContext.current.id))
         case .siteRequestAs, .sitePopups, .siteAutoplay, .siteJavaScript, .siteFullScreen:

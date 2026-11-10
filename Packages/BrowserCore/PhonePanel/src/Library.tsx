@@ -5,7 +5,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from 'react-aria-components';
-import { Bookmark, ChevronRight, Globe, History, Settings, Star } from 'lucide-react';
+import { Activity, Bookmark, ChevronRight, Globe, History, Settings, Star } from 'lucide-react';
 import { useStore } from './store';
 import { t, type Key } from './strings';
 import { Sheet } from './ui';
@@ -13,6 +13,7 @@ import { BookmarksPage, FavoritesPage } from './LibraryBookmarks';
 import { HistoryPage } from './LibraryHistory';
 import { WebsitesPage } from './LibraryWebsites';
 import { SettingsPage, settingsDetailTitle } from './LibrarySettings';
+import { DiagnosticsPage } from './LibraryDiagnostics';
 import type { PageProps } from './LibraryParts';
 
 
@@ -30,6 +31,9 @@ const PAGES: {
   { id: 'websites', title: 'libWebsites', hint: 'libWebsitesHint', icon: <Globe aria-hidden />, Page: WebsitesPage },
   { id: 'settings', title: 'libSettings', hint: 'libSettingsHint', icon: <Settings aria-hidden />, Page: SettingsPage,
     detailTitle: settingsDetailTitle, guest: true },
+  // The TV's log; Guest reads it too, with no address in it.
+  { id: 'diagnostics', title: 'libDiagnostics', hint: 'libDiagnosticsHint', icon: <Activity aria-hidden />,
+    Page: DiagnosticsPage, guest: true },
 ];
 
 export function LibrarySheet({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {

@@ -92,6 +92,7 @@ final class Profiles {
     /// Called by `ProfileContext.activate`. Guest is never the one launch opens again.
     func didActivate(_ id: String) {
         activeID = id
+        Diagnostics.setProfilePlace(number(of: id))
         if id != Profile.guestID { device.set(id, forKey: Keys.last) }
     }
 
@@ -128,13 +129,16 @@ final class Profiles {
     /// Deletes profile `id`, which is not the active one (the caller switches away first), in
     /// the order `ProfileRemoval` keeps: its store is closed before its folders go.
     func delete(_ id: String) async -> ProfileRemoval.Outcome {
+        let place = number(of: id)
         let outcome = await ProfileRemoval.run(id, active: activeID, host: ProfileRemover())
         if outcome != .refused {
             list.remove(id)
             if device.string(forKey: Keys.last) == id { device.removeObject(forKey: Keys.last) }
             if list.others.isEmpty { askAtLaunch = false }
             save()
-            Diagnostics.log(.storage, "Deleted a profile (\(outcome == .deleted ? "now" : "at the next launch"))")
+            // The places after it move up; the log's reader follows them through this line.
+            Diagnostics.setProfilePlace(number(of: activeID))
+            Diagnostics.log(.storage, DiagnosticsLog.deletedProfile(place, now: outcome == .deleted))
         }
         return outcome
     }

@@ -4349,6 +4349,16 @@
         }
       }
     },
+    "No phone is connected. Scan the code in Menu > Phone Remote with your phone." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlı telefon yok. Menü > Telefon Kumandası’ndaki kodu telefonunuzla tarayın."
+          }
+        }
+      }
+    },
     "No recently closed tabs" : {
       "localizations" : {
         "tr" : {
@@ -4648,6 +4658,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sayfa hazır olduğunda"
+          }
+        }
+      }
+    },
+    "Only web pages can be sent to a phone" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefona yalnızca web sayfaları gönderilebilir"
           }
         }
       }
@@ -6092,12 +6112,43 @@
         }
       }
     },
+    "Send to Phone" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefona Gönder"
+          }
+        }
+      }
+    },
     "Sent Enter" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enter gönderildi"
+          }
+        }
+      }
+    },
+    "Sent to %@" : {
+      "comment" : "Send to Phone reached one phone, by its name",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ cihazına gönderildi"
+          }
+        }
+      }
+    },
+    "Sent to %lld phones" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld telefona gönderildi"
           }
         }
       }
@@ -7397,6 +7448,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eklenecek CSS'i yazın."
+          }
+        }
+      }
+    },
+    "Type this profile's PIN on the phone first" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önce telefonda bu profilin PIN’ini girin"
           }
         }
       }

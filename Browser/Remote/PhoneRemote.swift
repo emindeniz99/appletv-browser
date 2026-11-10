@@ -169,6 +169,10 @@ final class PhoneRemote {
     @ObservationIgnored private lazy var subtitles = PhoneSubtitles { [weak self] message, client in
         self?.server?.send(message, to: client)
     }
+    /// The diagnostics log on the phone.
+    @ObservationIgnored private lazy var diagnostics = PhoneDiagnostics { [weak self] message, client in
+        self?.server?.send(message, to: client)
+    }
     /// The profile the browser last attached in: a restore opens the same one again, which is not a
     /// switch to another person, so it locks no session.
     @ObservationIgnored private var attachedProfile: String?
@@ -762,6 +766,16 @@ final class PhoneRemote {
         browser.dismiss(animated: true) { [weak browser] in if let browser { open(browser) } }
     }
 
+    /// Send to Phone (`SendToPhone`): `message` to every connected phone that may see the active
+    /// profile; the names of the phones it reached, none when the server is off.
+    func sendToPhones(_ message: [String: any Sendable]) async -> [String] {
+        guard let server else { return [] }
+        let ids = await withCheckedContinuation { continuation in
+            server.sendToPhones(message) { continuation.resume(returning: $0) }
+        }
+        return ids.sorted().map(phoneName)
+    }
+
     private func phoneName(_ id: String) -> String {
         phoneList.phones.first { $0.id == id }?.displayName
             ?? String(localized: "Phone", comment: "A paired phone that sent no name")
@@ -858,6 +872,8 @@ final class PhoneRemote {
             control(media, in: browser, client: client)
         case .subtitles(let transfer):
             if let code = subtitles.perform(transfer, from: client, in: browser) { notice(code, to: client) }
+        case .diagnostics(let command):
+            diagnostics.perform(command, from: client)
         case .button(let button):
             press(button, in: browser, client: client)
         case .zoom(let zoom):

@@ -41,8 +41,9 @@ export function ShareBanner() {
 }
 
 /** Copies `text` within the tap: the clipboard API on a secure page, else a selected field and
- *  execCommand (the TV's own page is plain HTTP, where `navigator.clipboard` is missing). */
-function copy(text: string): boolean {
+ *  execCommand (the TV's own page is plain HTTP, where `navigator.clipboard` is missing). Send to
+ *  Phone copies an address with it too. */
+export function copy(text: string): boolean {
   if (window.isSecureContext && navigator.clipboard) {
     navigator.clipboard.writeText(text).catch(() => {});
     return true;

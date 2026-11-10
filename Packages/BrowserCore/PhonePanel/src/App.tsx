@@ -14,6 +14,7 @@ import { PointerMode } from './Pointer';
 import { Avatar, LockScreen, PinSheet, ProfilesSheet } from './Profiles';
 import { ShareBanner, ShortcutSheet } from './Share';
 import { HomeSheet, NameCard, PhoneSheet, SiteSheet } from './Sheets';
+import { SentCard } from './SendToPhone';
 import { send, toast, transport, useStore } from './store';
 import { t } from './strings';
 import { host, Toast } from './ui';
@@ -158,6 +159,7 @@ export function App() {
           </div>
         )}
         <ShareBanner />
+        <SentCard />
         {askName && <NameCard onDone={() => setAskName(false)} />}
       </div>
       <Tabs className="modes" selectedKey={mode} onSelectionChange={(key: TabKey) => setMode(key as Mode)}>

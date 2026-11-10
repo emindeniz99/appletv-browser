@@ -468,6 +468,22 @@ public final class RemoteServer: @unchecked Sendable {
         queue.async { [self] in locks.unlock(clientID) }
     }
 
+    /// Sends `message` to every phone whose session may see the active profile (none locked to a
+    /// PIN, `SessionLocks`), then reports the ids of the phones it reached (Send to Phone).
+    public func sendToPhones(_ message: [String: any Sendable], reached: @escaping @Sendable (Set<String>) -> Void) {
+        queue.async { [self] in
+            var phones = Set<String>()
+            var links: [PhoneLink] = clients.values.filter { $0.channel != nil && Self.isPhone($0) }
+            links += secureClients.values.filter { Self.isPhone($0) } as [PhoneLink]
+            for link in links where !isLocked(link) {
+                if let client = link as? Client { send(message, to: client) }
+                if let client = link as? SecureClient { send(message, to: client) }
+                if case .phone(let id) = link.holder { phones.insert(id) }
+            }
+            reached(phones)
+        }
+    }
+
     /// Sends `message` to one phone.
     public func send(_ message: [String: any Sendable], to clientID: Int) {
         queue.async { [self] in
