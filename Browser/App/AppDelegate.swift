@@ -21,11 +21,14 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // First, so a crash of the last run is reported before this launch's line.
         Diagnostics.startRun(build: SettingsView.version)
         Diagnostics.log(.launch, "Launch \(SettingsView.version), tvOS \(UIDevice.current.systemVersion), \(engine)")
+        // Right after: a kill probe's leftovers say the 1 MB kill ended the last run.
+        StorageProbe.cleanUpKillProbe()
 
         // Before any store is made: nothing of a deleted profile or of the probe is open yet.
         Profiles.shared.deletePending()
         ProfileStorage.removeOldLayout()
-        DefaultsLimitProbe.runIfAsked()
+        StorageProbe.runIfAsked()
+        StorageProbe.runKillProbeIfAsked()
         BlocklistLibrary.shared.start()
         CookieBanners.prepare()
         TrackingParameterRemoval.prepare()

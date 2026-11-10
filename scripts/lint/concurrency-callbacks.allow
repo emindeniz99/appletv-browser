@@ -97,8 +97,9 @@ Browser/Browser/BrowserViewController.swift | focus-request | UIFocusSystem.focu
 
 # --- Profiles ---
 
-# The defaults-limit probe's size warning observer, queue: .main.
-Browser/Profiles/DefaultsLimitProbe.swift | assume-isolated | ) { _ in MainActor.assumeIsolated { count += 1 } }
+# The storage probe's size warning observers (the kill probe's, phase A and B's), queue: .main.
+Browser/Profiles/StorageProbe.swift | assume-isolated | ) { _ in MainActor.assumeIsolated { warnings += 1 } }
+Browser/Profiles/StorageProbe.swift | assume-isolated | ) { _ in MainActor.assumeIsolated { warnings += 1 } }
 # Guest's in-memory defaults: init(suiteName:) fails only for the app's own bundle id or
 # NSGlobalDomain, and this suite name is neither.
 Browser/Profiles/ProfileStorage.swift | force-unwrap | super.init(suiteName: "local.appletvbrowser.volatile")!
