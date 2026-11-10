@@ -98,7 +98,22 @@ Record the tvOS build (Settings > General > About) with every result.
     per suite, provided the control, `-WBStorageKillProbe one` (one suite
     of 1.2 MB), is killed. After a kill, open the app again normally: its
     log says `kill: found the kill probe's suites at launch`, with the mode
-    and the last heartbeat, and the suites are gone.
+    and the last heartbeat, and the suites are gone. If the TV kills the
+    two-suite run, the store's per-suite budget is wrong for it: launch with
+    `-WBStoreBudgetAppWide YES` until the default changes
+    ([`storage.md`](storage.md#the-store)).
+10d. **History, tabs and positions survive a purge.** With a few pages in
+    history, a video position on Continue Watching and three tabs, wait
+    5 s, then purge: a real one as in 8, or, with the owner's go-ahead,
+    `-WBTestPurgeCaches YES` (it also takes the owner's site storage,
+    add-on code and compiled block lists). After the relaunch the tabs, the
+    History panel and Continue Watching are as before, and the log's
+    `Store opened` line counts the history rows.
+10e. **The store's times on the TV.** Copy the log after a normal launch and
+    record its `Store opened in <n> ms, history in <n> ms` line. Then
+    launch with `-WBStoreBenchmark 1,8` while nobody uses the TV (the
+    screen does not answer for a while), wait 2 minutes, and record its
+    `benchmark` lines against the Mac's in [`storage.md`](storage.md#measured).
 
 ## Video
 

@@ -34,7 +34,7 @@ TV before we depend on it.
 | | Keychain backup of the cookies | current | persists | **pick** (owner, 2026-11-07): a copy restored at launch, since only the Keychain is promised to stay |
 | | Cookie copy in `NSUserDefaults` | old | eats the 500 KB budget | no; this app never had one |
 | Site data cache | WebKit's HTTP cache and Cache API in Caches | current | tvOS can empty Caches at any time | keep, treat as a cache |
-| Bigger local data | SwiftData | new | tvOS 17+; its file is in Caches, which tvOS may empty | **pick** (owner, 2026-11-07) for what may be lost: full history and the full tab session, in `Caches/Store/wb.store`, shaped for CloudKit later |
+| Bigger local data | SwiftData | new | tvOS 18+ for a custom data store | **pick** (owner, 2026-11-07; moved 2026-11-10): full history and the full tab session, first in a SQLite file in Caches, which tvOS may empty, now in a custom data store that keeps compressed columns in UserDefaults ([`storage.md`](storage.md#the-store)) |
 | | Core Data | old | | no |
 | Sync | CloudKit / iCloud key-value store | current | tvOS yes; needs an explicit App ID with the iCloud entitlement | **later**; Webby's bookmark sync removed in step 6 |
 | Remote input | UIKit presses and gestures, no `sendEvent:` swizzling | current | the tvOS 26/27 re-entrancy trap lives in swizzled `sendEvent:` | **pick**, remove swizzling where we can |

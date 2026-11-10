@@ -168,8 +168,9 @@ Possible, and not built:
 
 What an extension stores (`storage.local` and `sync`, its dynamic rules,
 its registered content scripts and menu items) lives in the profile's
-store in Caches, like the downloaded file. A Caches purge by tvOS takes it
-all: the extension then reads as Needs Reinstalling and starts over. A
+store in UserDefaults; the downloaded file lives in Caches. A Caches purge
+by tvOS takes the file: the extension then reads as Needs Reinstalling,
+while its stored values stay in the store. A
 backup from the phone (Backup and Restore, [`storage.md`](storage.md))
 carries the file, `storage.local` and `sync`, the registered content
 scripts and the menu items; dynamic network rules stay out.

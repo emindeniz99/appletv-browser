@@ -31,7 +31,7 @@ for each player; the simulator has no display modes, so the switch itself,
 the black and the menu at TV distance are device checklist items 17b and
 17c. Not seen on the Apple TV. An upgrade from a store written before the
 new record was not tried; a store that does not open is recreated empty,
-as before ([`storage.md`](../../storage.md#the-store-in-caches)).
+as before ([`storage.md`](../../storage.md#the-store)).
 
 Commits: `45c3a73` (both features, their tests and test pages), and the
 docs commit after it.

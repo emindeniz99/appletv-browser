@@ -6,7 +6,7 @@ Infuse let another device send an `.srt` to the video on the TV; here the
 owner picks one in the iPhone's Files. Described in
 [`engine.md`](../../engine.md#video) ("A subtitle file from the phone"),
 [`remote.md`](../../remote.md#subtitles-from-the-phone) and
-[`storage.md`](../../storage.md#the-store-in-caches).
+[`storage.md`](../../storage.md#the-store).
 
 - The phone remote's Media mode has Add Subtitles… while a video plays.
   It sends the file's bytes (not its text) as base64 in parts, at most
