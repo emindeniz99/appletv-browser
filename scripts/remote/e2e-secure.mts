@@ -39,6 +39,7 @@ import { fileURLToPath } from 'node:url';
 import { b64url, Channel, findPort, pairingKeys, shortCodeOf, sleep, type Message, type State } from './channel.mts';
 import { Timing } from './timing.mts';
 import { checkLibrary } from './e2e-library.mts';
+import { checkAddOns } from './e2e-addons.mts';
 import { checkSettings } from './e2e-settings.mts';
 
 const args: Record<string, string | true> = Object.fromEntries(process.argv.slice(2).reduce<[string, string | true][]>((pairs, arg, i, all) => {
@@ -637,6 +638,8 @@ timing.section('secure transport');
       await checkLibrary({ page, watcher, check, origin: loaderOrigin });
       timing.section('Settings on the phone');
       await checkSettings({ page, watcher, check, origin: loaderOrigin });
+      timing.section('Add-ons on the phone');
+      await checkAddOns({ page, watcher, check, root, work, sim: sim! });
     }
     await checkOpenOnTV(page);
     // Opened again: the credential connects, and the TV does not pair the phone a second time.
