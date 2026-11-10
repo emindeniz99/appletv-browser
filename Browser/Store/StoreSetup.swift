@@ -2,9 +2,9 @@
 //  StoreSetup.swift
 //  Browser
 //
-//  Opens the store in Caches once per launch (BrowserStore in the BrowserCore package) and
-//  writes anything but a plain open to the diagnostics log. What lives where is in
-//  docs/storage.md.
+//  Opens the profile's store (BrowserStore in the BrowserCore package) once per profile opening,
+//  and writes what its load found to the diagnostics log: per kind of blob, its rows, size and
+//  decode time, and any blob it skipped. What lives where is in docs/storage.md.
 //
 
 import BrowserCore
@@ -15,23 +15,65 @@ extension BrowserStore {
     /// The active profile's store (`ProfileContext`).
     static var shared: BrowserStore { ProfileContext.current.store }
 
-    /// The store of a profile: `Library/Caches/Store/wb.store` for the default profile,
-    /// `<id>.store` for another (`ProfileStorage`); tvOS may delete it, and everything in it may be
-    /// lost. Guest's lives in memory only.
+    /// The store of a profile, in its store suites (`ProfileStorage.storeShelf`); Guest's lives
+    /// in memory only.
     static func opened(for storage: ProfileStorage) -> BrowserStore {
-        guard let fileURL = storage.storeURL else { return BrowserStore.inMemory() }
-        let store = BrowserStore.open(at: fileURL)
-        switch store.opening {
-        case .opened:
-            break
-        case .created:
-            Diagnostics.log(.storage, "Store missing; created an empty one")
-        case .recreated(let error):
-            Diagnostics.log(.storage, "Store did not open; deleted and created an empty one: \(error)")
-        case .inMemory(let error):
-            Diagnostics.log(.storage, "Store could not be created; history and tabs stay in memory this run: \(error)")
-        }
+        guard let shelf = storage.storeShelf else { return BrowserStore.inMemory() }
+        let start = ContinuousClock.now
+        let store = BrowserStore.open(shelf: shelf, budget: StoreBudgetRule.current)
+        let opened = ContinuousClock.now - start
         store.onError = { Diagnostics.log(.storage, $0) }
+        store.whenHistoryLoaded { [weak store] in
+            guard let store else { return }
+            let total = ContinuousClock.now - start
+            let sizes = "\((store.storedBytes + 1023) / 1024) KB in \(store.storedSizes.count) blobs"
+            switch store.opening {
+            case .opened:
+                Diagnostics.log(
+                    .storage,
+                    "Store opened in \(opened.milliseconds) ms, history in \(total.milliseconds) ms; \(sizes): \(store.loadReport)"
+                )
+            case .created:
+                Diagnostics.log(.storage, "Store empty; created")
+            case .repaired(let skipped):
+                Diagnostics.log(
+                    .storage,
+                    "Store skipped \(skipped.count) damaged blobs: \(skipped.joined(separator: ", ")); \(sizes): \(store.loadReport)"
+                )
+            }
+        }
         return store
+    }
+}
+
+/// Which `StoreBudget` rule the stores follow. Per suite, as the tvOS 27.2 simulator counts both
+/// limits (2026-11-10, docs/storage.md); `-WBStoreBudgetAppWide YES` switches to the rule for a
+/// system that counts the 1 MB for the whole app, until the TV has answered.
+enum StoreBudgetRule {
+    @MainActor static var current: StoreBudget {
+        guard UserDefaults.standard.bool(forKey: "WBStoreBudgetAppWide") else { return .perSuite }
+        let profiles = Profiles.shared.list.profiles.map(\.id)
+        let active = ProfileStorage.current.id
+        let bundleID = ProfileStorage.bundleID
+        return StoreBudget(rule: .appWide) {
+            // Every suite of the app as stored: the device's, each profile's own, each store's.
+            var rest = StoreShelf.measuredBytes(ofSuite: bundleID)
+            var otherStores = 0
+            for id in profiles {
+                let paths = ProfilePaths(id: id)
+                rest += StoreShelf.measuredBytes(ofSuite: paths.suiteName(bundleID: bundleID))
+                guard id != active else { continue }
+                for suite in paths.storeSuiteNames(bundleID: bundleID, count: StoreShelf.suiteCount) {
+                    otherStores += StoreShelf.measuredBytes(ofSuite: suite)
+                }
+            }
+            return (rest + otherStores, otherStores)
+        }
+    }
+}
+
+extension Duration {
+    fileprivate var milliseconds: Int {
+        Int(components.seconds * 1000 + components.attoseconds / 1_000_000_000_000_000)
     }
 }

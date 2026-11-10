@@ -2,11 +2,10 @@
 //  Records.swift
 //  BrowserStore
 //
-//  What the store keeps. Shaped so SwiftData can mirror it to CloudKit once the app has an
-//  App ID: every property has a default, nothing is `@Attribute(.unique)` and there are no
-//  relationships. Uniqueness (one visit record per page, one tab record per tab) is kept by the
-//  code that writes them, not by the schema. CloudKit is not set up; the container uses
-//  `cloudKitDatabase: .none`.
+//  What the store keeps, as SwiftData models over `CompactDataStore` (compressed columns in
+//  UserDefaults; docs/storage.md, The store). There are no relationships and nothing is
+//  `@Attribute(.unique)`: uniqueness (one visit record per page, one tab record per tab) is kept by
+//  the code that writes them. The data store keeps no index; it holds every record in memory.
 //
 
 import Foundation
@@ -14,8 +13,10 @@ import SwiftData
 
 /// A visited page; one per `URL.normalizedForComparison`.
 @Model final class VisitRecord {
-    var id = UUID()
-    /// `URL.normalizedForComparison` of `address`.
+    /// The page's number, given in order and never stored twice (`BrowserStore.nextVisitNumber`):
+    /// what `HistoryEntry.id` is made from (`VisitID`), and which history segment holds the page.
+    var number = 0
+    /// `URL.normalizedForComparison` of `address`; not stored, made again from it at load.
     var key = ""
     /// The URL as visited last, `absoluteString`.
     var address = ""
@@ -23,10 +24,8 @@ import SwiftData
     var lastVisited = Date.distantPast
     var visitCount = 0
 
-    #Index<VisitRecord>([\.key], [\.lastVisited], [\.visitCount, \.lastVisited])
-
-    init(id: UUID, key: String, address: String, title: String, lastVisited: Date, visitCount: Int) {
-        self.id = id
+    init(number: Int, key: String, address: String, title: String, lastVisited: Date, visitCount: Int) {
+        self.number = number
         self.key = key
         self.address = address
         self.title = title
@@ -73,8 +72,6 @@ import SwiftData
     /// The video's length in seconds; 0 while unknown.
     var duration = 0.0
 
-    #Index<ResumeRecord>([\.key], [\.updated])
-
     init(key: String, position: Double, updated: Date) {
         self.key = key
         self.position = position
@@ -89,8 +86,6 @@ import SwiftData
     var key = ""
     var delay = 0.0
     var updated = Date.distantPast
-
-    #Index<SubtitleDelayRecord>([\.key], [\.updated])
 
     init(key: String, delay: Double, updated: Date) {
         self.key = key
@@ -110,8 +105,6 @@ import SwiftData
     var size = 0
     var updated = Date.distantPast
 
-    #Index<SubtitleFileRecord>([\.key], [\.updated])
-
     init(key: String, name: String, cues: Data, size: Int, updated: Date) {
         self.key = key
         self.name = name
@@ -123,17 +116,37 @@ import SwiftData
 
 /// One value a userscript (`GM_setValue`) or an extension (`storage.local`) stored. `owner` is
 /// `userscript:<id>` or `extension:<id>`, `value` the JSON text. Within `ScriptStorageBudget` per
-/// owner; fine to lose, like everything in this store.
+/// owner.
 @Model final class ScriptValueRecord {
     var owner = ""
     var key = ""
     var value = ""
 
-    #Index<ScriptValueRecord>([\.owner], [\.owner, \.key])
-
     init(owner: String, key: String, value: String) {
         self.owner = owner
         self.key = key
         self.value = value
+    }
+}
+
+/// A visit's `HistoryEntry.id`: its number in the last eight bytes of a fixed UUID, so the id stays
+/// the same across launches with nothing more stored.
+enum VisitID {
+    private static let prefix: [UInt8] = [0x57, 0x42, 0x56, 0x49, 0x53, 0x49, 0x54, 0x00]
+
+    static func uuid(_ number: Int) -> UUID {
+        let value = UInt64(bitPattern: Int64(number)).bigEndian
+        let bytes = prefix + withUnsafeBytes(of: value) { Array($0) }
+        return UUID(
+            uuid: (
+                bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7], bytes[8], bytes[9],
+                bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15]
+            ))
+    }
+
+    static func number(_ id: UUID) -> Int? {
+        let bytes = withUnsafeBytes(of: id.uuid) { Array($0) }
+        guard Array(bytes[0..<8]) == prefix else { return nil }
+        return Int(Int64(bitPattern: bytes[8..<16].reduce(0) { $0 << 8 | UInt64($1) }))
     }
 }

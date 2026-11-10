@@ -42,6 +42,23 @@ enum TestMode {
     static let timeScale = TestTimeScale.factor(
         argument: UserDefaults.standard.string(forKey: "WBTestTimeScale"), isTestLaunch: PhoneRemote.hasTestSecret)
 
+    /// `-WBTestPurgeCaches YES`: deletes everything in `Library/Caches` and `tmp` at launch, before
+    /// anything opens a file there, as tvOS may while the app is not running (docs/storage.md, What
+    /// a purge takes). For the UI test that history and tabs survive it, and for trying the same
+    /// on the TV. Returns how many items went, or nil when not asked.
+    static func purgeCachesIfAsked() -> Int? {
+        guard UserDefaults.standard.bool(forKey: "WBTestPurgeCaches") else { return nil }
+        let files = FileManager.default
+        let folders: [URL] = files.urls(for: .cachesDirectory, in: .userDomainMask) + [files.temporaryDirectory]
+        var removed = 0
+        for folder in folders {
+            for item in (try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] {
+                if (try? files.removeItem(at: item)) != nil { removed += 1 }
+            }
+        }
+        return removed
+    }
+
     /// `-WBLogPresses YES`: every remote press the window sees, the Siri Remote's Play/Pause and
     /// Select as GameController reports them, and what the browser did with Play/Pause, go to the
     /// diagnostics log (`PressLog`). Buttons and times only, nothing of the page.

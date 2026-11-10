@@ -15,7 +15,7 @@ Browser/Extensions/ExtensionBackground.swift | assume-isolated | MainActor.assum
 # didEnterBackground observer, queue: .main.
 Browser/Browser/BrowserViewController.swift | assume-isolated | ) { [weak self] _ in MainActor.assumeIsolated { self?.applicationDidEnterBackground() } }
 # willTerminate observer, queue: .main.
-Browser/Browser/BrowserViewController.swift | assume-isolated | ) { [weak self] _ in MainActor.assumeIsolated { self?.clearHistoryIfLeaving() } }
+Browser/Browser/BrowserViewController.swift | assume-isolated | MainActor.assumeIsolated {
 # didBecomeActive observer, queue: .main.
 Browser/Browser/BrowserViewController.swift | assume-isolated | MainActor.assumeIsolated {
 # UserDefaults.sizeLimitExceededNotification observer, queue: .main (the system may post it
@@ -64,9 +64,6 @@ Packages/BrowserCore/Sources/BrowserCore/TrackingParameters.swift | unchecked-se
 
 # --- Traps that cannot fire ---
 
-# An in-memory SwiftData store with a fixed schema has no file to fail on; the on-disk store
-# never throws to the app (BrowserStore.open falls back to this one).
-Packages/BrowserCore/Sources/BrowserStore/BrowserStore.swift | try-bang | let container = try! ModelContainer(for: schema, configurations: configuration)
 # The nonce and key lengths are fixed by the callers (RemoteChannel); a wrong length is a
 # programming error, not input.
 Packages/BrowserCore/Sources/BrowserRemote/SecretBox.swift | precondition | precondition(nonce.count == nonceLength && key.count == keyLength)
@@ -114,3 +111,28 @@ Browser/Remote/PhoneScreen.swift | view-window | (SceneDelegate.window ?? browse
 # CIQRCodeGenerator's documented input keys (Core Image filter reference).
 Packages/BrowserCore/Sources/BrowserCore/PageQRCode.swift | kvc-set | filter.setValue(Data(text.utf8), forKey: "inputMessage")
 Packages/BrowserCore/Sources/BrowserCore/PageQRCode.swift | kvc-set | filter.setValue("M", forKey: "inputCorrectionLevel")
+
+# --- The compact store (docs/storage.md, The store) ---
+
+# The schema is fixed and the data store's init cannot fail: its blobs were read and decoded before.
+Packages/BrowserCore/Sources/BrowserStore/BrowserStore.swift | try-bang | container = try! ModelContainer(for: Self.schema, configurations: [configuration])
+# SwiftData requires a Sendable configuration; it holds the backend, used from the main actor only.
+Packages/BrowserCore/Sources/BrowserStore/CompactStore.swift | unchecked-sendable | final class CompactConfiguration: DataStoreConfiguration, @unchecked Sendable {
+# Used from the main actor (the main context calls the data store there); its queues get copies.
+Packages/BrowserCore/Sources/BrowserStore/CompactStore.swift | unchecked-sendable | final class CompactBackend: @unchecked Sendable {
+# Every member is read and written under its NSLock.
+Packages/BrowserCore/Sources/BrowserStore/CompactStore.swift | unchecked-sendable | private final class LoadResults: @unchecked Sendable {
+# DispatchQueue.main.async and group.notify(queue: .main): the main queue.
+Packages/BrowserCore/Sources/BrowserStore/CompactStore.swift | assume-isolated | DispatchQueue.main.async { MainActor.assumeIsolated { body() } }
+Packages/BrowserCore/Sources/BrowserStore/CompactStore.swift | assume-isolated | pending.group.notify(queue: .main) { MainActor.assumeIsolated { body() } }
+# Inside DispatchQueue.main.async.
+Packages/BrowserCore/Sources/BrowserStore/CompactStore.swift | assume-isolated | MainActor.assumeIsolated {
+# Each entity's columns are declared once with their types (StoreTables); a mismatch is a bug the
+# store's tests hit at once.
+Packages/BrowserCore/Sources/BrowserStore/CompactTable.swift | as-bang | columns[name] as! Column<Value>
+# A DefaultSnapshot encodes into one keyed container of plain values (measured, SnapshotValues.swift);
+# these containers it never asks for, and an Encoder cannot throw from them.
+Packages/BrowserCore/Sources/BrowserStore/SnapshotValues.swift | fatal-error | func unkeyedContainer() -> any UnkeyedEncodingContainer { fatalError("A snapshot has no unkeyed container") }
+Packages/BrowserCore/Sources/BrowserStore/SnapshotValues.swift | fatal-error | func singleValueContainer() -> any SingleValueEncodingContainer { fatalError("A snapshot has no single value") }
+Packages/BrowserCore/Sources/BrowserStore/SnapshotValues.swift | fatal-error | { fatalError("A snapshot nests nothing: \(key.stringValue)") }
+Packages/BrowserCore/Sources/BrowserStore/SnapshotValues.swift | fatal-error | fatalError("A snapshot nests nothing")

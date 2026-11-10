@@ -16,6 +16,7 @@
 //
 
 import BrowserCore
+import BrowserStore
 import Foundation
 import Security
 
@@ -61,8 +62,12 @@ final class ProfileStorage {
         return Self.caches?.appending(path: relative, directoryHint: directory ? .isDirectory : .notDirectory)
     }
 
-    /// History, the tab session, video positions and script storage; nil means memory only.
-    var storeURL: URL? { caches(paths.cachesStoreFile, directory: false) }
+    /// The store's suites (history, the tab session, video positions, subtitle delays and files,
+    /// script storage); nil for Guest, whose store is memory only.
+    var storeShelf: StoreShelf? {
+        guard !isGuest else { return nil }
+        return StoreShelf(suiteNames: paths.storeSuiteNames(bundleID: Self.bundleID, count: StoreShelf.suiteCount))
+    }
     var userscriptsFolder: URL? { caches(paths.cachesUserscripts, directory: true) }
     var extensionsFolder: URL? { caches(paths.cachesExtensions, directory: true) }
     var extensionRuleListsFolder: URL? { caches(paths.cachesExtensionRuleLists, directory: true) }
@@ -98,6 +103,9 @@ final class ProfileStorage {
             try? fileManager.removeItem(at: url)
         }
         UserDefaults.standard.removePersistentDomain(forName: paths.suiteName(bundleID: bundleID))
+        for suite in paths.storeSuiteNames(bundleID: bundleID, count: StoreShelf.suiteCount) {
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+        }
     }
 
     /// The data places of builds before profiles, and the feasibility probe's folders and cookie
@@ -119,13 +127,22 @@ final class ProfileStorage {
             }
             if (try? fileManager.removeItem(at: url)) != nil { removed += 1 }
         }
+        // The SQLite store each profile kept in Caches before the compact store: not read
+        // (owner, 2026-11-10).
+        let profiles = caches?.appending(path: "Profiles", directoryHint: .isDirectory)
+        for id in (profiles.flatMap { try? fileManager.contentsOfDirectory(atPath: $0.path) }) ?? [] {
+            guard let url = caches?.appending(path: ProfilePaths(id: id).cachesOldStoreFolder),
+                fileManager.fileExists(atPath: url.path)
+            else { continue }
+            if (try? fileManager.removeItem(at: url)) != nil { removed += 1 }
+        }
         let oldCopy =
             [
                 kSecClass: kSecClassGenericPassword,
                 kSecAttrService: ProfilePaths.oldCookieBackupService(bundleID: bundleID),
             ] as CFDictionary
         if SecItemDelete(oldCopy) == errSecSuccess { removed += 1 }
-        if removed > 0 { Diagnostics.log(.storage, "Removed \(removed) places of the layout before profiles") }
+        if removed > 0 { Diagnostics.log(.storage, "Removed \(removed) places of earlier layouts") }
     }
 
     /// The probe's identifier store (research note), through WebKit. Only once a profile's store
