@@ -150,3 +150,17 @@ enum VisitID {
         return Int(Int64(bitPattern: bytes[8..<16].reduce(0) { $0 << 8 | UInt64($1) }))
     }
 }
+
+/// One value of what UserDefaults held before (docs/storage.md, Preferences): a setting, a
+/// per-site list, the bookmarks, the add-on records, keyed as the app named them in UserDefaults;
+/// `value` is the value as a binary property list (`StoreDefaults`). Every profile's store has
+/// them, and so does the device's store.
+@Model final class PreferenceRecord {
+    var key = ""
+    var value = Data()
+
+    init(key: String, value: Data) {
+        self.key = key
+        self.value = value
+    }
+}

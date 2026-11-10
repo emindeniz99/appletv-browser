@@ -259,6 +259,12 @@ public struct ProfilePaths: Sendable, Equatable {
         (0..<count).map { "\(suiteName(bundleID: bundleID)).store\($0)" }
     }
 
+    /// The device's store (the profiles list, the phone remote's switches and paired phones, the
+    /// block lists' fetch state): suites of its own, as a profile's store has.
+    public static func deviceStoreSuiteNames(bundleID: String, count: Int) -> [String] {
+        (0..<count).map { "\(bundleID).device.store\($0)" }
+    }
+
     /// The suites of the copy of the profile's add-on code (`FileVault`), beside the store's.
     public func addOnSuiteNames(bundleID: String, count: Int) -> [String] {
         (0..<count).map { "\(suiteName(bundleID: bundleID)).addons\($0)" }

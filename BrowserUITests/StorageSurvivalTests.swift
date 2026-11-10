@@ -6,7 +6,8 @@
 //  video positions used to live there and went with it; they now live in UserDefaults
 //  (docs/storage.md, The store). `-WBTestPurgeCaches YES` stands in for the purge: the app empties
 //  its Caches and tmp at launch, before it opens anything there. The tab must come back, and so
-//  must history, which the start page's Frequently Visited shows.
+//  must history, which the start page's Frequently Visited shows, and the preferences (a bookmark,
+//  a site's zoom), which live in the store too.
 //
 
 import XCTest
@@ -20,12 +21,29 @@ nonisolated final class StorageSurvivalTests: XCTestCase {
     func testTabsAndHistorySurviveEmptiedCaches() {
         let first = launch(["-settings.restoreTabs", "YES", "-WBOpenURL", server + "/hop?p=survive"])
         XCTAssertTrue(waitForAddress(first, containing: "p=survive"), "the page did not open")
+        // A bookmark and a per-site zoom: preferences, which live in the store too.
+        openMenu(first)
+        choose(first, "menu.toggleBookmark")
+        Thread.sleep(forTimeInterval: 1)
+        openMenu(first)
+        let zoomBefore = first.buttons["menu.zoomReset"].label
+        choose(first, "menu.zoomIn")
+        Thread.sleep(forTimeInterval: 1)
+        let zoomed = first.buttons["menu.zoomReset"].label
+        XCTAssertNotEqual(zoomed, zoomBefore, "Zoom In changed nothing")
+        XCUIRemote.shared.press(.menu)
         // The store writes 1.5 s after the last change, the session 2 s after the last load.
         Thread.sleep(forTimeInterval: 5)
         first.terminate()
 
         let restored = launch(["-settings.restoreTabs", "YES", "-WBTestPurgeCaches", "YES"])
         XCTAssertTrue(waitForAddress(restored, containing: "p=survive"), "the tab did not come back after the purge")
+        openMenu(restored)
+        XCTAssertEqual(restored.buttons["menu.zoomReset"].label, zoomed, "the site's zoom did not survive the purge")
+        choose(restored, "menu.bookmarks")
+        let bookmark = restored.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Hop survive")).firstMatch
+        XCTAssertTrue(bookmark.waitForExistence(timeout: 10), "the bookmark did not survive the purge")
         Thread.sleep(forTimeInterval: 3)
         restored.terminate()
 
@@ -89,6 +107,34 @@ nonisolated final class StorageSurvivalTests: XCTestCase {
         app.launchEnvironment = Monkey.appEnvironment()
         app.launch()
         return app
+    }
+
+    @MainActor
+    private func openMenu(_ app: XCUIApplication) {
+        XCUIRemote.shared.press(.playPause)
+        if !app.descendants(matching: .any)["menu.address"].waitForExistence(timeout: 3) {
+            XCUIRemote.shared.press(.playPause)
+        }
+        XCTAssertTrue(app.descendants(matching: .any)["menu.address"].waitForExistence(timeout: 3), "no menu")
+    }
+
+    /// Moves focus to `identifier` with the arrows, then presses it.
+    @MainActor
+    private func choose(_ app: XCUIApplication, _ identifier: String) {
+        let target = app.descendants(matching: .any)[identifier].firstMatch
+        XCTAssertTrue(target.waitForExistence(timeout: 3), "\(identifier) is not on screen")
+        for _ in 0..<24 where !target.hasFocus {
+            let from = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+            guard from.exists else { break }
+            let a = from.frame
+            let b = target.frame
+            let button: XCUIRemote.Button =
+                b.minY >= a.maxY - 4 ? .down : b.maxY <= a.minY + 4 ? .up : b.midX > a.midX ? .right : .left
+            XCUIRemote.shared.press(button)
+            Thread.sleep(forTimeInterval: 0.3)
+        }
+        XCTAssertTrue(target.hasFocus, "could not move focus to \(identifier)")
+        XCUIRemote.shared.press(.select)
     }
 
     /// Opens the menu to read the page's address until it contains `text`, closing it each time.

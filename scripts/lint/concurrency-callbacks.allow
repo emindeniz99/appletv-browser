@@ -139,3 +139,9 @@ Packages/BrowserCore/Sources/BrowserStore/SnapshotValues.swift | fatal-error | f
 # The add-on copy: an addOnsDidChange observer on queue .main, and DispatchQueue.main.async.
 Browser/Store/AddOnCopy.swift | assume-isolated | MainActor.assumeIsolated { syncSoon(ProfileStorage.current) }
 Browser/Store/AddOnCopy.swift | assume-isolated | DispatchQueue.main.async { MainActor.assumeIsolated { logged(report) } }
+# StoreDefaults: every member is read and written under its NSLock, as VolatileDefaults'.
+Packages/BrowserCore/Sources/BrowserStore/StoreDefaults.swift | unchecked-sendable | public final class StoreDefaults: UserDefaults, @unchecked Sendable {
+# init(suiteName:) fails only for the app's own bundle id and NSGlobalDomain.
+Packages/BrowserCore/Sources/BrowserStore/StoreDefaults.swift | force-unwrap | super.init(suiteName: "local.appletvbrowser.store-defaults")!
+# StoreDefaults.change calls persist on the main thread, or hops there with DispatchQueue.main.async.
+Packages/BrowserCore/Sources/BrowserStore/StoreDefaults.swift | assume-isolated | MainActor.assumeIsolated { self?.setPreference(data, forKey: key) }

@@ -26,16 +26,28 @@ final class ProfileStorage {
     /// until then the default profile's.
     private(set) static var current = ProfileStorage(id: Profile.defaultID)
 
+    /// The device's store: the profiles list and its switches, the phone remote's switches and
+    /// paired phones, the block lists' fetch state, as `PreferenceRecord`s (docs/storage.md,
+    /// Preferences). Opened at the first read, which is the launch's first.
+    static let deviceStore = BrowserStore.shared(
+        shelf: StoreShelf(
+            suiteNames: ProfilePaths.deviceStoreSuiteNames(bundleID: bundleID, count: StoreShelf.suiteCount)))
+
     /// Device-wide data: never a profile's.
-    static let device = UserDefaults.standard
+    static var device: UserDefaults { deviceStore.defaults }
 
     static let bundleID = Bundle.main.bundleIdentifier ?? "local.appletvbrowser"
 
     let id: String
     let paths: ProfilePaths
-    /// The profile's settings, bookmarks, per-site lists and installed add-ons' records: a suite
-    /// of its own, memory for Guest.
-    let defaults: UserDefaults
+    /// The profile's store: history, tabs, videos, add-on values, and its preferences. Memory for
+    /// Guest.
+    private(set) lazy var store: BrowserStore = BrowserStore.opened(for: self)
+
+    /// The profile's settings, bookmarks, per-site lists and installed add-ons' records: the
+    /// store's preferences (`StoreDefaults`), memory for Guest. Made with the store, so a read
+    /// always finds what the store holds.
+    private(set) lazy var defaults: UserDefaults = isGuest ? VolatileDefaults() : store.defaults
 
     var isGuest: Bool { id == Profile.guestID }
     var isDefault: Bool { id == Profile.defaultID }
@@ -43,12 +55,6 @@ final class ProfileStorage {
     init(id: String) {
         self.id = id
         paths = ProfilePaths(id: id)
-        if id == Profile.guestID {
-            defaults = VolatileDefaults()
-        } else {
-            // init(suiteName:) fails only for the app's own bundle id and NSGlobalDomain.
-            defaults = UserDefaults(suiteName: paths.suiteName(bundleID: Self.bundleID)) ?? VolatileDefaults()
-        }
     }
 
     static func activate(_ storage: ProfileStorage) { current = storage }
@@ -163,6 +169,17 @@ final class ProfileStorage {
                 fileManager.fileExists(atPath: url.path)
             else { continue }
             if (try? fileManager.removeItem(at: url)) != nil { removed += 1 }
+        }
+        // Each profile's own suite of the builds before its preferences moved into its store
+        // (owner, 2026-11-10: not read); the store's and add-on copy's suites stay.
+        let preferences = library?.appending(path: "Preferences", directoryHint: .isDirectory)
+        for file in (preferences.flatMap { try? fileManager.contentsOfDirectory(atPath: $0.path) }) ?? [] {
+            let suite = (file as NSString).deletingPathExtension
+            guard suite.hasPrefix(bundleID + ".p."), !suite.contains(".store"), !suite.contains(".addons"),
+                UserDefaults.standard.persistentDomain(forName: suite)?.isEmpty == false
+            else { continue }
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+            removed += 1
         }
         let oldCopy =
             [

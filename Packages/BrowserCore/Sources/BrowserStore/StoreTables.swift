@@ -54,6 +54,7 @@ enum StoreTables {
 
     static let codecs: [any EntityCodec] = [
         VisitCodec(), TabCodec(), ResumeCodec(), SubtitleDelayCodec(), SubtitleFileCodec(), ScriptValueCodec(),
+        PreferenceCodec(),
     ]
 }
 
@@ -557,5 +558,84 @@ struct ScriptValueCodec: EntityCodec {
                 return try ColumnPayload.encode(columns)
             }
         ]
+    }
+}
+
+// MARK: Preferences
+
+/// What UserDefaults held: one blob for the small values (a settings change rewrites a few KB) and
+/// one each for the large ones, so a bookmark does not rewrite the settings or the other way round.
+struct PreferenceCodec: EntityCodec {
+    let entity = entityName(PreferenceRecord.self)
+    static let blob = "prefs"
+    /// Keys whose values grow with use, each in a blob of its own.
+    static let largeKeys: Set<String> = [
+        "library.bookmarks", "blocking.myFilters", "userscripts.installed", "extensions.installed",
+        "settings.sitePreferences", "settings.siteZoomList", "tabs.fallback",
+    ]
+
+    static func blobName(_ key: String) -> String { largeKeys.contains(key) ? blob + "." + key : blob }
+
+    func makeTable() -> Table {
+        Table(
+            entity: entity, columns: ["key": Column(""), "value": Column.unordered(Data())],
+            keyPaths: [
+                \PreferenceRecord.key: "key", \PreferenceRecord.value: "value",
+                \PreferenceRecord.persistentModelID: Table.identifierName,
+            ])
+    }
+
+    func owns(_ name: String) -> Bool { name == Self.blob || name.hasPrefix(Self.blob + ".") }
+
+    func blobs(touchedBy values: [String: Any]) -> [String] { [Self.blobName(values["key"] as? String ?? "")] }
+
+    struct Values: Codable, Sendable, DecodedRows {
+        var k: [String] = []
+        var values: [Data] = []
+
+        enum CodingKeys: String, CodingKey { case k }
+
+        var count: Int { k.count }
+
+        func append(to table: Table) {
+            guard values.count == k.count else { return }
+            table.column("key", String.self).values += k
+            table.column("value", Data.self).values += values
+            table.adoptAppendedRows(k.count)
+        }
+    }
+
+    func decode(_ payload: Data) throws -> any DecodedRows {
+        var (columns, attachments) = try ColumnPayload.decode(Values.self, from: payload)
+        guard attachments.count == columns.k.count else { throw CompactBlob.Failure.wrongLength }
+        columns.values = attachments
+        return columns
+    }
+
+    func plans(for table: Table, blobs: Set<String>, limits: StoreLimits) -> [BlobPlan] {
+        let keys = table.column("key", String.self).values
+        let values = table.column("value", Data.self).values
+        return blobs.filter(owns).map { name in
+            BlobPlan(name: name, codec: .lzma) {
+                let rows = keys.indices.filter { Self.blobName(keys[$0]) == name }.sorted { keys[$0] < keys[$1] }
+                guard !rows.isEmpty else { return nil }
+                return try ColumnPayload.encode(Values(k: rows.map { keys[$0] }), attachments: rows.map { values[$0] })
+            }
+        }
+    }
+
+    /// Every value in `blobs` (a shelf's blobs), key to its property-list data: for reading another
+    /// profile's preferences without opening its store.
+    static func read(_ blobs: [String: Data]) -> [String: Data] {
+        var result: [String: Data] = [:]
+        let codec = PreferenceCodec()
+        for (name, blob) in blobs where codec.owns(name) {
+            guard let payload = try? CompactBlob.decode(blob),
+                let (columns, attachments) = try? ColumnPayload.decode(Values.self, from: payload),
+                attachments.count == columns.k.count
+            else { continue }
+            for (key, value) in zip(columns.k, attachments) { result[key] = value }
+        }
+        return result
     }
 }

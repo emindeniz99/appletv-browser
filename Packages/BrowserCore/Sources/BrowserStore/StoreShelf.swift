@@ -65,6 +65,18 @@ public final class StoreShelf: Sendable {
         return blobs
     }
 
+    /// Every blob of every suite, without taking them as this shelf's: for reading a store another
+    /// part of the app may have open.
+    func loadAllReadOnly() -> [String: Data] {
+        var blobs: [String: Data] = [:]
+        for suite in suiteNames {
+            for (key, value) in UserDefaults.standard.persistentDomain(forName: suite) ?? [:] {
+                if let data = value as? Data { blobs[key] = data }
+            }
+        }
+        return blobs
+    }
+
     /// Writes `blob` under `name`, or removes it when nil. It stays in its suite while that suite
     /// has room, else goes to the first that has; false when no suite has room (nothing changed).
     @discardableResult

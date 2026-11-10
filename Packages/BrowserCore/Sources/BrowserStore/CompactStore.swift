@@ -378,7 +378,11 @@ final class CompactBackend: @unchecked Sendable {
     func flush(wait: Bool) {
         timer?.cancel()
         timer = nil
-        guard let shelf, !dirty.isEmpty else { return }
+        guard let shelf, !dirty.isEmpty else {
+            // Nothing new, but writes already handed over must land before a waiting caller goes on.
+            if wait { writer.sync {} }
+            return
+        }
         let names = dirty
         dirty.removeAll()
         let limits = limits

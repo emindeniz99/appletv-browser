@@ -29,6 +29,7 @@
 
 import BrowserBlocking
 import BrowserCore
+import BrowserStore
 import Foundation
 import Observation
 import UIKit
@@ -212,8 +213,11 @@ final class BlocklistLibrary {
     /// the list, and leaves nothing.
     private func otherProfiles() -> [ProfileBlocklists] {
         Profiles.shared.list.profiles.filter { $0.id != ProfileStorage.current.id }.compactMap { profile in
-            let suite = ProfilePaths(id: profile.id).suiteName(bundleID: ProfileStorage.bundleID)
-            return UserDefaults(suiteName: suite).map(Self.profile(in:))
+            // Read from its store's preference blobs without opening the store.
+            guard let shelf = ProfileStorage(id: profile.id).storeShelf else { return nil }
+            let values = VolatileDefaults()
+            for (key, value) in BrowserStore.preferences(in: shelf) { values.set(value, forKey: key) }
+            return Self.profile(in: values)
         }
     }
 

@@ -20,7 +20,7 @@ extension BrowserStore {
     static func opened(for storage: ProfileStorage) -> BrowserStore {
         guard let shelf = storage.storeShelf else { return BrowserStore.inMemory() }
         let start = ContinuousClock.now
-        let store = BrowserStore.open(shelf: shelf, budget: StoreBudgetRule.current)
+        let store = BrowserStore.shared(shelf: shelf, budget: StoreBudgetRule.current)
         let opened = ContinuousClock.now - start
         store.onError = { Diagnostics.log(.storage, $0) }
         store.whenHistoryLoaded { [weak store] in

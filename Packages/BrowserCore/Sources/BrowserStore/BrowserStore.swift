@@ -42,11 +42,12 @@ import SwiftData
     private let container: ModelContainer
     let backend: CompactBackend
     private var historyHandlers: [() -> Void] = []
+    var madeDefaults: StoreDefaults?
     private var lastVisitNumber: Int?
 
     static let schema = Schema([
         VisitRecord.self, TabRecord.self, ResumeRecord.self, SubtitleDelayRecord.self, SubtitleFileRecord.self,
-        ScriptValueRecord.self,
+        ScriptValueRecord.self, PreferenceRecord.self,
     ])
 
     private init(backend: CompactBackend) {
@@ -78,6 +79,19 @@ import SwiftData
 
     private struct WeakBackend { weak var value: CompactBackend? }
     private static var openStores: [String: WeakBackend] = [:]
+    private struct WeakStore { weak var value: BrowserStore? }
+    private static var sharedStores: [String: WeakStore] = [:]
+
+    /// The store kept in `shelf`'s suites, the same instance for as long as one is in use: the app
+    /// reads a profile's preferences from wherever it is, and two stores on the same suites would
+    /// each write their own.
+    public static func shared(shelf: StoreShelf, budget: StoreBudget = .perSuite) -> BrowserStore {
+        let name = shelf.suiteNames.first ?? ""
+        if let live = sharedStores[name]?.value { return live }
+        let store = open(shelf: shelf, budget: budget)
+        sharedStores[name] = WeakStore(value: store)
+        return store
+    }
 
     /// A store that keeps nothing (Guest, tests).
     public static func inMemory() -> BrowserStore {
