@@ -22,6 +22,8 @@
 // - the TV's own copy (the Home network choice) enrols over the WebSocket with the new code, read
 //   off the Phone Remote screen in a screenshot (agent access opens it), and says it is not
 //   protected;
+// - Back Up and Restore: the panel backs up the default profile and restores the file into a test
+//   profile with Replace (checkBackupRestore);
 // - the public copy opens again with its host gone (its service worker).
 //
 // A second connection, the scripts' own WebSocket client (channel.mts), watches the TV's state to
@@ -48,7 +50,7 @@ if (!sim) {
 const quick = args.quick === true;
 if (quick) {
   console.log('QUICK  core paths only; skipped: the scroll strip, "Not protected" and This Network, Add to Home Screen, '
-    + 'the typed code, offline');
+    + 'the typed code, backup and restore, offline');
 }
 const bundle = 'local.appletvbrowser';
 const here = dirname(fileURLToPath(import.meta.url));
@@ -832,6 +834,168 @@ if (!quick) {
   check('Deny on the TV refuses the typed-code phone (4403), and it says so', told !== null
     && !since(mark).some((line) => line.includes('Phone paired')), await page.run(bootText));
   page.close();
+}
+
+timing.section('backup and restore');
+// 6b. Back Up and Restore from the phone (docs/remote.md, Backup and Restore): in the default
+//     profile the panel backs up a favourite and an open tab, the file is read for what it must and
+//     must not hold, and in a test profile the same panel restores it with Replace; the TV then has
+//     them there. A foreign file and a large one (the upload's speed) go first. The app is launched
+//     in each profile, and in the default one again for the checks after this.
+if (!quick) await checkBackupRestore();
+
+async function checkBackupRestore() {
+  watcher.close();
+  const launch = (profile: string) => {
+    try { execFileSync('xcrun', ['simctl', 'terminate', sim!, bundle], { stdio: 'ignore' }); } catch {}
+    execFileSync('xcrun', ['simctl', 'launch', sim!, bundle, '-WBPhoneRemoteSecret', b64url(secret),
+      '-WBPhoneRemoteCode', b64url(code), '-WBAgentAccess', 'YES', '-WBRemoteLoaderURL', `${loaderOrigin}/`,
+      '-WBProfile', profile, ...(profile === 'default' ? [] : ['-WBProfilePIN', 'none']), '-WBTestTimeScale', '0.5'],
+      { stdio: 'ignore' });
+  };
+  const connect = async () => {
+    const port = (await findPort('127.0.0.1', 20000, token)) ?? webPort!;
+    const tv = new Watcher(port);
+    // A launch can drop the first socket while the app comes to the front: try a few times.
+    for (let tries = 0; ; tries++) {
+      try {
+        await tv.open();
+        break;
+      } catch (error) {
+        if (tries === 4) throw error;
+        await sleep(1000);
+      }
+    }
+    await tv.until(() => true, 15000);
+    const hello = tv.hello?.secure as { port: number; certs: string[] } | undefined;
+    const page = new Page(`${loaderOrigin}/#${fragment({ ...pairing, w: port, p: hello?.port ?? secure!.port,
+      c: (hello?.certs ?? secure!.certs).join(',') })}`);
+    await page.until(`${isOpen} && document.getElementById('status')`, 20000);
+    // The panel asks once for a name after pairing; it is not part of this check.
+    await page.run("document.querySelector('#name .btn.plain')?.click(); return true;");
+    return { tv, page };
+  };
+  const openSheet = async (page: Page, button: string, sheet: string) => {
+    await page.run("document.getElementById('profile').click(); return true;");
+    await page.until(`document.getElementById('${button}')`, 5000);
+    await page.run(`document.getElementById('${button}').click(); return true;`);
+    return page.until(`document.getElementById('${sheet}')`, 5000);
+  };
+  const selected = (page: Page) => page.run(`return [...document.querySelectorAll('#backupSections [data-section]')]
+    .filter((row) => row.hasAttribute('data-selected')).map((row) => row.dataset.section);`);
+  const toggle = (page: Page, sheet: string, section: string) =>
+    page.run(`document.querySelector('#${sheet} [data-section=${section}] input').click(); return true;`);
+
+  // In the default profile: a page on the TV and a favourite to find in the file.
+  launch('default');
+  let { tv, page } = await connect();
+  const stamp = Date.now();
+  const onTV = `${loaderOrigin}/?backup-${stamp}`;
+  tv.send({ t: 'open', text: onTV, newTab: true });
+  await tv.until((s) => s.page?.url === onTV);
+  tv.send({ t: 'fav', op: 'add' });
+  const favorite = await tv.until((s) => s.favorites.some((f) => f.url === onTV), 8000);
+  await page.run(`window.__info = null; const original = tvRemote.onmessage;
+    tvRemote.onmessage = (m) => { if (m.t === 'backup' && m.op === 'info') window.__info = m; original(m); }; return true;`);
+  const sheet = await openSheet(page, 'backupButton', 'backupSheet');
+  const rows = await page.until("document.querySelectorAll('#backupSections [data-section]').length === 8", 8000);
+  const info = await page.run('return window.__info;') as { sections: { id: string; parts: Record<string, number> }[] } | null;
+  const favorites = info?.sections.find((section) => section.id === 'bookmarks')?.parts.favorites;
+  check('Profiles > Back Up This Profile lists the eight sections with what the TV counts in each',
+    !!favorite && sheet !== null && rows !== null && favorites === favorite?.favorites.length,
+    `${favorites} favorites counted, ${favorite?.favorites.length} on the TV`);
+  check('Settings, bookmarks, website settings, block lists and add-ons are on; tabs, history and videos off',
+    JSON.stringify(await selected(page)) === JSON.stringify(['settings', 'bookmarks', 'website', 'blockLists', 'addOns']),
+    JSON.stringify(await selected(page)));
+  const plain = await page.run("return !!document.getElementById('backupPrivacy') && !document.getElementById('backupHistoryWarning');");
+  await toggle(page, 'backupSheet', 'history');
+  const warned = await page.until("document.getElementById('backupHistoryWarning')", 3000);
+  await toggle(page, 'backupSheet', 'history');
+  check('the sheet says the file is not encrypted, and that it holds the history once History is on',
+    plain === true && warned !== null && (await page.until("!document.getElementById('backupHistoryWarning')", 3000)) !== null);
+  await toggle(page, 'backupSheet', 'tabs');
+  await page.run(`const original = URL.createObjectURL; window.__saved = null;
+    URL.createObjectURL = (blob) => { window.__saved = blob; return original.call(URL, blob); };
+    document.getElementById('backupMake').click(); return true;`);
+  const made = Date.now();
+  await page.until("document.getElementById('backupSave') && window.__saved", 30000);
+  const saved = String(await page.run(`const link = document.getElementById('backupSave');
+    return link ? link.download + '\\n' + await window.__saved.text() : '';`));
+  const name = saved.slice(0, saved.indexOf('\n'));
+  const text = saved.slice(saved.indexOf('\n') + 1);
+  let file: { format?: string; version?: number; sections?: Record<string, unknown> } = {};
+  try { file = JSON.parse(text); } catch {}
+  const sections = Object.keys(file.sections ?? {}).sort();
+  const bookmarks = (file.sections?.bookmarks ?? []) as { url: string }[];
+  const tabs = (file.sections?.tabs ?? []) as { url: string }[];
+  check('Back Up gives a JSON file named for the profile and the day, with the chosen sections, the favourite and the tab',
+    /^WebBrowser-[A-Za-z0-9-]+-\d{4}-\d{2}-\d{2}\.json$/.test(name) && file.format === 'web-browser-profile-backup'
+      && file.version === 1 && JSON.stringify(sections) === JSON.stringify(['addOns', 'blockLists', 'bookmarks', 'settings', 'tabs', 'website'])
+      && bookmarks.some((b) => b.url === onTV) && tabs.some((t) => t.url === onTV),
+    `${name}, ${text.length} bytes in ${Date.now() - made} ms, ${JSON.stringify(sections)}`);
+  check('the file holds no pairing, credential or cookie', ![b64url(secret), b64url(code), 'pairedPhones',
+    'binarycookies', 'wbsession', 'listState', 'profiles.list'].some((secretText) => text.includes(secretText)));
+  // The default profile is left as it was.
+  const id = tv.state?.favorites.find((f) => f.url === onTV)?.id;
+  if (id) tv.send({ t: 'fav', op: 'delete', id });
+  const tab = tv.state?.tabs.find((t) => t.url === onTV)?.id;
+  if (tab) tv.send({ t: 'tab', op: 'close', id: tab });
+  await tv.until((s) => !s.favorites.some((f) => f.url === onTV), 5000);
+  page.close();
+  tv.close();
+
+  // In a test profile: a foreign file, a large one, then the backup with Replace.
+  launch('e2eb4c00');
+  ({ tv, page } = await connect());
+  // Each upload waits for the TV's answer to it (a preview or a refusal), counted as it arrives.
+  await page.run(`window.__answers = 0; const original = tvRemote.onmessage;
+    tvRemote.onmessage = (m) => { original(m); if (m.t === 'restore' && (m.op === 'preview' || m.op === 'failed')) window.__answers++; };
+    return true;`);
+  const upload = (content: string, fileName: string, ms = 15000) => page.run(`
+    const answers = window.__answers;
+    const input = document.querySelector('#restoreSheet input[type=file]');
+    const files = new DataTransfer(); files.items.add(new File([${JSON.stringify(content)}], '${fileName}', { type: 'application/json' }));
+    input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true }));
+    const start = Date.now();
+    while (Date.now() - start < ${ms} && window.__answers === answers) await new Promise((done) => setTimeout(done, 50));
+    const took = Date.now() - start;
+    await new Promise((done) => setTimeout(done, 300));
+    return { ms: took, phase: document.querySelector('#restoreFile') ? 'preview' : document.querySelector('#restoreStatus')?.dataset.phase };`);
+  const restoreSheet = await openSheet(page, 'restoreButton', 'restoreSheet');
+  const foreign = await upload('<!DOCTYPE NETSCAPE-Bookmark-file-1><DL></DL>', 'bookmarks.json') as { phase?: string };
+  check('Restore refuses a file that is not a backup, and says so', restoreSheet !== null && foreign.phase === 'failed',
+    JSON.stringify(foreign));
+  // 8 MB the TV ignores (an unknown key), to time the upload the size cap rests on.
+  const large = JSON.stringify({ format: 'web-browser-profile-backup', version: 1, padding: 'x'.repeat(8 * 1024 * 1024),
+    sections: { settings: {} } });
+  const big = await upload(large, 'large.json', 60000) as { ms: number; phase?: string };
+  check('a large file goes in parts within the message rate and is read', big.phase === 'preview',
+    `8 MB in ${(big.ms / 1000).toFixed(1)} s, ${(8 / (big.ms / 1000)).toFixed(2)} MB/s`);
+  const mark = tvLog().length;
+  const preview = await upload(text, name) as { phase?: string };
+  const listed = await page.run("return [...document.querySelectorAll('#restoreSections [data-section]')].map((row) => row.dataset.section);");
+  check('the preview lists each section of the file, Merge chosen, and changes nothing on the TV yet',
+    preview.phase === 'preview' && JSON.stringify(listed) === JSON.stringify(['settings', 'bookmarks', 'website', 'blockLists', 'addOns', 'tabs'])
+      && (await page.run("return !!document.querySelector('#restoreSheet .choice-merge[data-selected]');")) === true
+      && !tv.state?.favorites.some((f) => f.url === onTV),
+    JSON.stringify(listed));
+  await page.run("document.querySelector('#restoreSheet .choice-replace input').click(); return true;");
+  await page.until("document.querySelector('#restoreSheet .choice-replace[data-selected]')", 3000);
+  await page.run("document.getElementById('restoreApply').click(); return true;");
+  await page.until("document.querySelector('[role=alertdialog] .btn.danger')", 5000);
+  await page.run("document.querySelector('[role=alertdialog] .btn.danger').click(); return true;");
+  const done = await page.until("document.querySelector('#restoreStatus[data-phase=done]')", 30000);
+  const restored = await tv.until((s) => s.favorites.some((f) => f.url === onTV) && s.tabs.some((t) => t.url === onTV), 15000);
+  check('after one confirmation Replace restores into the test profile: the favourite and the tab are there',
+    done !== null && !!restored && restored.profile?.id === 'e2eb4c00'
+      && await logged(mark, 'Restored a backup from a phone (replace)'),
+    `${tv.state?.favorites.length} favorites, ${tv.state?.tabs.length} tabs; ${since(mark).filter((l) => l.includes('backup')).join(' | ')}`);
+  check('the phone that restored is still connected and unlocked',
+    (await page.run(`return ${isOpen} && !document.getElementById('lockScreen');`)) === true);
+  page.close();
+  tv.close();
+  launch('default');
+  await findPort('127.0.0.1', 20000, token);
 }
 
 timing.section('PIN lock');
