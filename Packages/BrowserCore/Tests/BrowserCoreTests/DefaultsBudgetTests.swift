@@ -134,9 +134,11 @@ import Testing
             url: "https://example.com/" + String(repeating: "b", count: urlLength))
     }
 
-    @Test("Every share together leaves room for the settings, and the whole stays at 400 KB, far below 512 KB")
+    /// tvOS warns at 512 KB and ends the app at 1 MB. 436 KB leaves 76 KB for a key someone forgot
+    /// to budget; it was 400 KB until My Filters and the lists added by address (2026-11-10).
+    @Test("Every share together leaves room for the settings, and the whole stays at 436 KB, far below 512 KB")
     func allSharesFit() {
-        #expect(DefaultsBudget.total <= 400 * 1024)
+        #expect(DefaultsBudget.total <= 436 * 1024)
         #expect(
             DefaultsBudget.shares.map(\.maxBytes).reduce(0, +) + DefaultsBudget.settingsRoom <= DefaultsBudget.total)
         // The settings take about 1 KB; the room was 32 KB, then 16, then 13 for the paired phones,
