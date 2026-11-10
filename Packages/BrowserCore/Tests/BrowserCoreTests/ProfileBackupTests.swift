@@ -467,4 +467,44 @@ private let every = Set(BackupSection.allCases)
     func defaults() {
         #expect(BackupSection.allCases.filter { !$0.isOnByDefault } == [.tabs, .history, .video])
     }
+
+    @Test("A file near the 24 MB cap is made, read and planned in seconds, not minutes")
+    func nearTheCap() throws {
+        let profile = fullProfile()
+        let big = Data((0..<16_000_000).map { UInt8(truncatingIfNeeded: $0 &* 2_654_435_761 >> 7) })
+        var ext = try #require(
+            (profile.stored[BackupKeys.extensions] as? Data).flatMap {
+                try? JSONDecoder().decode([InstalledExtension].self, from: $0)
+            }?.first)
+        ext.sha256 = RuleListIdentifier.sha256(big)
+        profile.set([ext], BackupKeys.extensions)
+        profile.files["Extensions/\(ext.id).bin"] = big
+        profile.visits = (0..<20_000).map {
+            BackupVisit(
+                url: url("https://site\($0 % 300).example/articles/\($0)/a-page-title-of-some-length"),
+                title: "A page title of some length \($0)", lastVisited: date - Double($0), visitCount: 1 + $0 % 7)
+        }
+        let clock = ContinuousClock()
+        var data = Data()
+        let made = clock.measure {
+            let contents = ProfileBackup.contents(of: profile, sections: every)
+            data = ProfileBackup.encode(
+                BackupFile(build: "t", created: date, profile: .init(name: "Me"), sections: contents))
+        }
+        var file: BackupFile?
+        let read = clock.measure { file = try? ProfileBackup.decode(data).get() }
+        let target = MemoryProfile()
+        var plan: RestorePlan?
+        let planned = clock.measure {
+            if let file {
+                plan = ProfileBackup.plan(
+                    file.sections, current: ProfileBackup.contents(of: target, sections: every), sections: every,
+                    mode: .merge)
+            }
+        }
+        print("near the cap: \(data.count) bytes; made in \(made), read in \(read), planned in \(planned)")
+        #expect(data.count < ProfileBackup.maxFileBytes && data.count > 20_000_000)
+        #expect(plan?.report[.addOns]?.added == 3 && plan?.report[.history]?.added == 20_000)
+        for duration in [made, read, planned] { #expect(duration < .seconds(20), "\(duration)") }
+    }
 }
