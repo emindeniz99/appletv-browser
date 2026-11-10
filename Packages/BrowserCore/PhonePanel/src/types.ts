@@ -159,4 +159,6 @@ export interface State {
   library?: { bookmarks: number; history: number; websites: number } | null;
   /** Changes with the TV's description of its settings (settingsData.ts); absent while locked. */
   settings?: number | null;
+  /** Changes with My Filters and the lists added by address (filtersData.ts); absent while locked. */
+  filters?: number | null;
 }

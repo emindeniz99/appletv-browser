@@ -5,7 +5,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from 'react-aria-components';
-import { Bookmark, ChevronRight, Globe, History, Settings, Star } from 'lucide-react';
+import { Bookmark, ChevronRight, Globe, History, ListFilter, Settings, Star } from 'lucide-react';
 import { useStore } from './store';
 import { t, type Key } from './strings';
 import { Sheet } from './ui';
@@ -14,6 +14,8 @@ import { HistoryPage } from './LibraryHistory';
 import { WebsitesPage } from './LibraryWebsites';
 import { SettingsPage, settingsDetailTitle } from './LibrarySettings';
 import type { PageProps } from './LibraryParts';
+import { FiltersPage } from './LibraryFilters';
+import { hasPendingRule } from './filtersData';
 
 
 /** The root's rows, in this order. A new row (an Add-ons page, say) is one more entry here. */
@@ -30,6 +32,7 @@ const PAGES: {
   { id: 'websites', title: 'libWebsites', hint: 'libWebsitesHint', icon: <Globe aria-hidden />, Page: WebsitesPage },
   { id: 'settings', title: 'libSettings', hint: 'libSettingsHint', icon: <Settings aria-hidden />, Page: SettingsPage,
     detailTitle: settingsDetailTitle, guest: true },
+  { id: 'filters', title: 'filtersTitle', hint: 'libFiltersHint', icon: <ListFilter aria-hidden />, Page: FiltersPage },
 ];
 
 export function LibrarySheet({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
@@ -39,7 +42,8 @@ export function LibrarySheet({ isOpen, onClose }: { isOpen: boolean; onClose: ()
   // Each opening starts at the root; another profile has other lists.
   useEffect(() => {
     if (isOpen) {
-      setPage(null);
+      // The This Site sheet's Add Rule opens My Filters with the rule.
+      setPage(hasPendingRule() ? 'filters' : null);
       setDetail(null);
     }
   }, [isOpen]);

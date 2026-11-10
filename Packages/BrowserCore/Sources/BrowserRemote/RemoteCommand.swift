@@ -42,6 +42,8 @@ public enum RemoteCommand: Sendable, Equatable {
     /// The Settings page: the description, a setting's new value, the search engines (`set`,
     /// `engine`; `SettingsCommand`).
     case settings(SettingsCommand)
+    /// My Filters and the lists added by address (`filters`; `FiltersCommand`).
+    case filters(FiltersCommand)
     case media(Media)
     /// Keeps the connection open; does nothing.
     case keepAlive
@@ -203,6 +205,9 @@ public enum RemoteCommand: Sendable, Equatable {
         case "set", "engine":
             guard let command = SettingsCommand(message) else { return nil }
             self = .settings(command)
+        case "filters":
+            guard let command = FiltersCommand(message) else { return nil }
+            self = .filters(command)
         case "btn":
             guard let button = (message["b"] as? String).flatMap(Button.init(rawValue:)) else { return nil }
             self = .button(button)
