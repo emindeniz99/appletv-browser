@@ -119,6 +119,14 @@ private func sha(_ text: String) -> String { RuleListIdentifier.sha256(Data(text
     profile.set([ext], BackupKeys.extensions)
     profile.files["Extensions/\(ext.id).bin"] = extensionFile
     profile.values["extension:\(ext.id)"] = ["local:theme": "\"night\"", "sync:count": "3"]
+    // What the script stored, the host it was let reach, and the extension's own network rules:
+    // fragile in Caches, so they travel with the add-ons.
+    profile.values["userscript:\(script.id)"] = ["runs": "3", "seen": #"{"a":[1,2]}"#]
+    profile.values["userscript-connect:\(script.id)"] = ["api.example": "true", "tracker.example": "false"]
+    profile.values["extension-rules:\(ext.id)"] = [
+        "dynamic": #"[{"id":1,"priority":1,"action":{"type":"block"},"condition":{"urlFilter":"||ads.example^"}}]"#,
+        "rulesets": #"{"disabled":["extra"],"enabled":[]}"#,
+    ]
     profile.set(
         SiteStyleRules(rules: [SiteStyleRule(site: "news.example", kind: .hide, text: ".ad-banner")]),
         BackupKeys.siteRules)
@@ -401,7 +409,8 @@ private let every = Set(BackupSection.allCases)
                 try? JSONDecoder().decode([InstalledExtension].self, from: $0)
             }?.first)
         profile.values["extension:\(ext.id)"]?["session:token"] = "SESSION-STORAGE"
-        profile.values["extension-rules:\(ext.id)"] = ["dynamic": "DYNAMIC-RULES"]
+        // Only the two keys of the rules' owner travel; session rules live in memory.
+        profile.values["extension-rules:\(ext.id)"]?["session"] = "SESSION-RULES"
         let file = BackupFile(
             build: "test", created: date, profile: BackupProfileInfo(name: "Me"),
             sections: ProfileBackup.contents(of: profile, sections: every))
@@ -409,12 +418,13 @@ private let every = Set(BackupSection.allCases)
         for marker in [
             "PAIRED-PHONE-NAME", "192.0.2.7", "PROFILES-LIST", "DEVICE-ETAG", "INSTALL-MARKER", "settings.phoneRemote",
             "AGENT-SECRET", "NEW-SETTING-VALUE", "PIN-SALT", "PIN-HASH", "TV-CERTIFICATE", "COOKIE-wbsession",
-            "binarycookies", "SITE-LOCAL-STORAGE", "ALLOWED-HOST-ANSWER", "SESSION-STORAGE", "DYNAMIC-RULES",
+            "binarycookies", "SITE-LOCAL-STORAGE", "ALLOWED-HOST-ANSWER", "SESSION-STORAGE", "SESSION-RULES",
         ] {
             #expect(!text.contains(marker), "\(marker) reached the file")
         }
         // And the allowlisted parts are there, so the test is not passing on an empty file.
         #expect(text.contains("duckDuckGo") && text.contains("news.example") && text.contains("local:theme"))
+        #expect(text.contains("api.example") && text.contains("ads.example"), "the add-ons' hosts and rules are in")
     }
 
     @Test("Past the size cap the largest add-on goes first, and the oldest history after it")
@@ -506,5 +516,70 @@ private let every = Set(BackupSection.allCases)
         #expect(data.count < ProfileBackup.maxFileBytes && data.count > 20_000_000)
         #expect(plan?.report[.addOns]?.added == 3 && plan?.report[.history]?.added == 20_000)
         for duration in [made, read, planned] { #expect(duration < .seconds(20), "\(duration)") }
+    }
+
+    @Test("What a userscript stored, the hosts it may reach and an extension's network rules come back with it")
+    func addOnValues() throws {
+        let original = fullProfile()
+        let file = try backUp(original, [.addOns])
+        let target = MemoryProfile()
+        let plan = restore(file, into: target, [.addOns])
+        #expect(plan.report[.addOns]?.skipped.isEmpty == true, "\(String(describing: plan.report[.addOns]))")
+        let owners = original.values.keys.filter {
+            $0.hasPrefix("userscript:") || $0.hasPrefix("userscript-connect:") || $0.hasPrefix("extension-rules:")
+        }
+        #expect(owners.count == 3)
+        // Without them a restored script starts over (a counter at 0, every host asked again) and an
+        // extension's own blocking rules are gone, though its code came back.
+        for owner in owners { #expect(target.values[owner] == original.values[owner], "\(owner)") }
+    }
+
+    @Test("A stored value, an allowed host or a network rule the app would not have written is skipped")
+    func addOnValuesChecked() throws {
+        let source = MemoryProfile()
+        let script = addScript(to: source)
+        source.set([script], BackupKeys.userscripts)
+        var file = try backUp(source, [.addOns])
+        var item = try #require(file.sections.addOns?.userscripts.first)
+        item.storage = ["good": "1", "bad": "not json {", "big": "\"" + String(repeating: "x", count: 70_000) + "\""]
+        item.connect = ["api.example": "true", "evil.example/path": "true", "maybe.example": "perhaps"]
+        file.sections.addOns?.userscripts = [item]
+        let extensionFile = Data("crx".utf8)
+        let ext = InstalledExtension(
+            id: ExtensionID.make(from: "https://addons.example/x.crx"), name: "X", version: "1",
+            sourceURL: "https://addons.example/x.crx", sha256: RuleListIdentifier.sha256(extensionFile), bytes: 3,
+            isEnabled: true)
+        file.sections.addOns?.extensions = [
+            BackupExtension(
+                record: ext, file: extensionFile, storage: [:],
+                rules: ["dynamic": #"{"not":"a list"}"#, "rulesets": #"{"enabled":["a"]}"#, "session": "[]"])
+        ]
+        let target = MemoryProfile()
+        let plan = restore(file, into: target, [.addOns])
+        #expect(target.values["userscript:\(script.id)"] == ["good": "1"])
+        #expect(target.values["userscript-connect:\(script.id)"] == ["api.example": "true"])
+        #expect(target.values["extension-rules:\(ext.id)"] == ["rulesets": #"{"enabled":["a"]}"#])
+        #expect(plan.report[.addOns]?.skipped[.invalid] == 5, "\(String(describing: plan.report[.addOns]))")
+        #expect(plan.report[.addOns]?.skipped[.full] == 1, "the 70 KB value is past one value's 64 KB")
+    }
+
+    @Test("An edited script comes back as its edited code, still marked edited and from where it came")
+    func editedScript() throws {
+        let source = MemoryProfile()
+        var script = addScript(to: source, name: "Edited")
+        let edited = "// ==UserScript==\n// @name Edited\n// ==/UserScript==\nconsole.log('changed on the phone')"
+        source.files["Userscripts/\(script.id)/script.user.js"] = Data(edited.utf8)
+        script.sha256 = sha(edited)
+        script.bytes = edited.utf8.count
+        script.sourceURL = nil
+        script.fileName = "edited.user.js"
+        script.edited = true
+        source.set([script], BackupKeys.userscripts)
+        let target = MemoryProfile()
+        let plan = restore(try backUp(source, [.addOns]), into: target, [.addOns])
+        #expect(plan.report[.addOns]?.added == 1 && plan.report[.addOns]?.needsReinstall == 0)
+        let back = try #require(ProfileBackup.contents(of: target, sections: [.addOns]).addOns?.userscripts.first)
+        #expect(back.record.isEdited && back.record.fileName == "edited.user.js" && back.record.sourceURL == nil)
+        #expect(target.files["Userscripts/\(script.id)/script.user.js"] == Data(edited.utf8))
     }
 }
