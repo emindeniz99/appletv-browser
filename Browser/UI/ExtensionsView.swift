@@ -118,8 +118,10 @@ struct ExtensionInstallView: View {
                         .infoRow()
                 }
                 ForEach(support, id: \.permission) { item in
+                    // A blocker built on webRequest blocks nothing here, though it runs.
+                    let warns = item.support == .missing || item.permission.hasPrefix("webRequest")
                     LabeledContent(item.permission, value: supportText(item.support))
-                        .foregroundStyle(item.support == .missing ? .orange : .primary)
+                        .foregroundStyle(warns ? .orange : .primary)
                 }
                 ForEach(prepared.missingNamespaces, id: \.self) { name in
                     if !support.contains(where: { $0.permission == name }) {

@@ -23,10 +23,10 @@ public enum ExtensionRuntime {
     /// becomes an object whose calls throw a clear error. Names not here stay undefined, so
     /// feature detection (`if (chrome.dom)`) still works.
     static let missingNamespaces = [
-        "webRequest", "declarativeContent", "cookies", "downloads",
+        "declarativeContent", "cookies", "downloads",
         "history", "bookmarks", "tabCapture", "management", "identity", "proxy", "privacy",
         "sessions", "topSites", "devtools", "offscreen", "sidePanel", "debugger", "system", "tts",
-        "ttsEngine", "omnibox", "search", "pageCapture", "desktopCapture", "gcm", "idle", "power", "nativeMessaging",
+        "ttsEngine", "omnibox", "search", "pageCapture", "desktopCapture", "gcm", "power", "nativeMessaging",
         "readingList", "userScripts", "theme", "dns", "find", "sidebarAction", "contentSettings",
     ]
 
@@ -494,6 +494,14 @@ public enum ExtensionRuntime {
               getFrame: api(function (details) { return apiCall('webNavigation', 'getFrame', details || {}); }),
               getAllFrames: api(function (details) { return apiCall('webNavigation', 'getAllFrames', details || {}); })
             };
+            // Someone watching a TV counts as active; the state never changes.
+            var idle = {
+              queryState: api(function () { return 'active'; }),
+              setDetectionInterval: function () {},
+              getAutoLockDelay: api(function () { return 0; }),
+              onStateChanged: makeEvent(),
+              IdleState: { ACTIVE: 'active', IDLE: 'idle', LOCKED: 'locked' }
+            };
             // The toolbar button's onClicked works (This Site offers the button); its other calls do nothing.
             var actionClicked = makeEvent();
             var withClick = function (path) {
@@ -578,7 +586,7 @@ public enum ExtensionRuntime {
             if (IS_PRIVILEGED) {
               chrome.tabs = tabs; chrome.alarms = alarms; chrome.declarativeNetRequest = dnr; chrome.scripting = scripting;
               chrome.windows = windows; chrome.contextMenus = contextMenus; chrome.notifications = notifications;
-              chrome.permissions = permissions; chrome.webNavigation = webNavigation;
+              chrome.permissions = permissions; chrome.webNavigation = webNavigation; chrome.idle = idle;
               chrome.action = withClick('action'); chrome.browserAction = withClick('browserAction');
               chrome.pageAction = withClick('pageAction');
               if (\(context.isFirefoxBuild)) { chrome.menus = contextMenus; }

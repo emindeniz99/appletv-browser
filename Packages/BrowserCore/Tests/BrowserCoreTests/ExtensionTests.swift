@@ -150,8 +150,8 @@ import Testing
     @Test("The code scan names the namespaces that would throw")
     func scan() {
         let code =
-            "chrome.storage.local.get(); chrome.webRequest.onBeforeRequest.addListener(); browser.cookies.getAll(); chrome.browserAction.setIcon(); chrome.scripting.executeScript(); chrome.dom"
-        #expect(ExtensionManifest.missingNamespaces(in: code) == ["cookies", "webRequest"])
+            "chrome.storage.local.get(); chrome.webRequest.onBeforeRequest.addListener(); browser.cookies.getAll(); chrome.browserAction.setIcon(); chrome.scripting.executeScript(); chrome.downloads.download(); chrome.dom"
+        #expect(ExtensionManifest.missingNamespaces(in: code) == ["cookies", "downloads"])
     }
 
     @Test("Ids look like Chrome's and stay the same for the same address")
@@ -267,8 +267,12 @@ import Testing
         let (context, _) = try shim(background: true)
         #expect(
             context.evaluateScript(
-                "try { chrome.webRequest.onBeforeRequest.addListener(function(){}); 'no' } catch (e) { e.message }"
-            ).toString() == "webRequest.onBeforeRequest.addListener is not supported by this browser")
+                "try { chrome.cookies.getAll({}); 'no' } catch (e) { e.message }"
+            ).toString() == "cookies.getAll is not supported by this browser")
+        // webRequest listeners are accepted and never called, so the rest of a background runs.
+        #expect(
+            context.evaluateScript("chrome.webRequest.onBeforeRequest.addListener(function(){}, {urls: []}); 'ran on'")
+                .toString() == "ran on")
         #expect(
             context.evaluateScript("try { chrome.tabs.executeScript(1, {}); 'returned' } catch (e) { 'threw' }")
                 .toString() == "returned")

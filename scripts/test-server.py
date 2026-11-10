@@ -2156,8 +2156,8 @@ def extension_page(handler, query):
         '<iframe src="/extension?frame=1" style="width:90%; height:240px"></iframe>'
         "<p>Expect after installing and reloading: the box turns green with a greeting and a green dot "
         "appears; the log shows <code>ext=top-content-ran</code>, <code>ext=top-world-isolated</code>, "
-        "<code>ext=top-i18n-Hello%20TV</code>, <code>ext=top-webrequest-webRequest.onBeforeRequest.addListener"
-        "%20is%20not%20supported…</code>, <code>ext=top-runs-N</code>, <code>ext=top-pong-N-tab-true</code>, "
+        "<code>ext=top-i18n-Hello%20TV</code>, <code>ext=top-webrequest-no-error</code> (its listener is "
+        "accepted and never called), <code>ext=top-runs-N</code>, <code>ext=top-pong-N-tab-true</code>, "
         "<code>ext=top-got-tab-message-frame0</code>, <code>ext=background-got-thanks</code>, "
         "<code>ext=top-resource-loaded</code>, and the same for <code>frame-</code>.</p>",
     )

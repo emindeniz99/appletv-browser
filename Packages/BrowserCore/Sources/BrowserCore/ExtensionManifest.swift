@@ -226,13 +226,16 @@ public struct ExtensionManifest: Equatable, Sendable {
     /// The `chrome.*` namespaces the host provides.
     public static let supportedNamespaces: Set<String> = [
         "runtime", "storage", "i18n", "tabs", "alarms", "extension", "declarativeNetRequest", "scripting",
-        "contextMenus", "menus", "notifications", "permissions", "windows", "webNavigation",
+        "contextMenus", "menus", "notifications", "permissions", "windows", "webNavigation", "idle",
     ]
     /// Namespaces whose calls do nothing (a TV has no toolbar, shortcuts or font settings), so code
     /// that sets a badge or registers a shortcut keeps running. The toolbar button's `onClicked`
-    /// works: This Site offers the button.
+    /// works: This Site offers the button. `webRequest` listeners are accepted and never called:
+    /// WebKit gives an app no way to watch or block a page's requests, and an extension whose
+    /// background stopped at its first `addListener` lost everything else it does (Stylus,
+    /// Violentmonkey, Tampermonkey, I don't care about cookies).
     public static let ignoredNamespaces: Set<String> = [
-        "browserAction", "action", "pageAction", "commands", "fontSettings",
+        "browserAction", "action", "pageAction", "commands", "fontSettings", "webRequest",
     ]
 
     public static func support(ofNamespace name: String) -> Support {

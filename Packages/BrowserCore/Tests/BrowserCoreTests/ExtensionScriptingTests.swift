@@ -416,6 +416,8 @@ import Testing
         #expect(context.objectForKeyedSubscript("done").toString() == "2:https://a.test/")
         #expect(context.objectForKeyedSubscript("change").toString() == "2:complete")
         #expect(context.objectForKeyedSubscript("clicked").toInt32() == 6)
+        context.evaluateScript("chrome.idle.queryState(60, function (state) { window.idle = state; });")
+        #expect(context.objectForKeyedSubscript("idle").toString() == "active", "Stylus waits for this at start")
         // The badge and the icon still do nothing.
         #expect(context.evaluateScript("chrome.action.setBadgeText({ text: '1' }); 'ok'").toString() == "ok")
     }
@@ -448,13 +450,13 @@ import Testing
         let (context, posted) = try shim(background: true)
         context.evaluateScript(
             """
-            for (var i = 0; i < 3; i++) { try { chrome.webRequest.onBeforeRequest.addListener(function () {}); } catch (e) {} }
+            for (var i = 0; i < 3; i++) { try { chrome.cookies.getAll({}); } catch (e) {} }
             chrome.commands.getAll(function () {});
             """)
         let reports = posted.messages.filter { $0["op"] as? String == "unsupported" }.map {
             "\($0["name"]!):\($0["ignored"]!)"
         }
-        #expect(reports == ["webRequest.onBeforeRequest.addListener:0", "commands.getAll:1"])
+        #expect(reports == ["cookies.getAll:0", "commands.getAll:1"])
         let message = ExtensionMessage(body: [
             "op": "unsupported", "frame": "f", "name": "cookies.getAll", "ignored": false,
         ])
