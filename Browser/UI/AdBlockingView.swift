@@ -13,6 +13,10 @@ import SwiftUI
 struct AdBlockingView: View {
     @Bindable var settings: BrowserSettings
     let library: BlocklistLibrary
+    @State private var addingList = false
+    @State private var listAddress = ""
+    @State private var listName = ""
+    @State private var listRefusal: CustomBlocklists.Refusal?
 
     var body: some View {
         Form {
@@ -35,16 +39,78 @@ struct AdBlockingView: View {
                 compiledSection
             }
 
+            myFiltersSection
+
             ForEach(BlocklistKind.allCases, id: \.self) { kind in
                 let lists = library.lists.filter { $0.kind == kind }
-                if !lists.isEmpty {
-                    Section(kind.localizedName) {
+                if !lists.isEmpty || kind == .custom {
+                    Section {
                         ForEach(lists) { list in row(list) }
+                        if kind == .custom { addListButton }
+                    } header: {
+                        Text(kind.localizedName)
+                    } footer: {
+                        if kind == .custom {
+                            Text(
+                                "Lists added by their address are fetched and refreshed like the others. Hold Select on one to remove it."
+                            )
+                        }
                     }
                 }
             }
         }
         .navigationTitle("Ad Blocking")
+        .alert("Add a List by Address", isPresented: $addingList) {
+            TextField("https://example.com/filters.txt", text: $listAddress)
+                .keyboardType(.URL)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+            TextField("Name", text: $listName)
+            Button("Add") { addList() }
+            Button("Cancel", role: .cancel) {}
+        }
+        .alert(
+            "The list was not added",
+            isPresented: Binding(get: { listRefusal != nil }, set: { if !$0 { listRefusal = nil } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(listRefusal?.localizedDescription ?? "")
+        }
+    }
+
+    // MARK: My Filters and lists added by address
+
+    private var myFiltersSection: some View {
+        Section {
+            NavigationLink {
+                MyFiltersView(library: library, settings: settings)
+            } label: {
+                LabeledContent("My Filters", value: myFiltersDetail)
+            }
+            .accessibilityIdentifier("settings.myFilters")
+        }
+    }
+
+    private var myFiltersDetail: String {
+        let mine = library.mine
+        if library.myFiltersFailure != nil { return String(localized: "Not converted") }
+        guard mine.isEnabled else { return String(localized: "Off") }
+        return mine.ruleCount == 1 ? String(localized: "1 rule") : String(localized: "\(mine.ruleCount) rules")
+    }
+
+    private var addListButton: some View {
+        Button("Add a List by Address…") {
+            listAddress = ""
+            listName = ""
+            addingList = true
+        }
+        .disabled(library.custom.lists.count >= CustomBlocklists.maxLists)
+        .accessibilityIdentifier("adBlocking.addList")
+    }
+
+    private func addList() {
+        listRefusal = library.addCustomList(address: listAddress, name: listName)
     }
 
     // MARK: Compiled lists
@@ -134,7 +200,8 @@ struct AdBlockingView: View {
         }
         // What the compiled lists hold, against what is on: a list on but in no compiled list
         // waits for conversion; a list off but still in one keeps blocking.
-        let compiledIDs = Set(library.outcomes.compactMap(\.source).flatMap(\.listIDs))
+        let compiledIDs = Set(
+            library.outcomes.filter { $0.group.name != MyFilters.groupName }.compactMap(\.source).flatMap(\.listIDs))
         let enabledIDs = Set(library.enabledLists.map(\.id))
         if !enabledIDs.subtracting(compiledIDs).isEmpty {
             result.append(
@@ -174,9 +241,30 @@ struct AdBlockingView: View {
             }
         }
         .disabled(!ContentBlocker.isSupported || !settings.blockAds)
+        .contextMenu {
+            if list.kind == .custom {
+                Button("Remove List", role: .destructive) { _ = library.removeCustomList(list.id) }
+            }
+        }
+    }
+
+    /// A list added by address: when it was fetched here, or what stopped it.
+    private func customDetail(_ list: Blocklist) -> String {
+        guard let custom = library.custom.lists.first(where: { $0.id == list.id }) else { return "" }
+        var parts: [String] = []
+        if let problem = library.customListProblem(custom) {
+            parts.append(problem)
+        } else if let date = library.lastFetch(of: custom) {
+            parts.append(String(localized: "fetched \(date.formatted(date: .abbreviated, time: .shortened))"))
+        } else {
+            parts.append(String(localized: "Not fetched yet"))
+        }
+        parts.append(list.url.host() ?? "")
+        return parts.joined(separator: " · ")
     }
 
     private func listDetail(_ list: Blocklist) -> String {
+        if list.kind == .custom { return customDetail(list) }
         var parts: [String] = []
         if let rules = library.ruleCount(for: list) {
             parts.append(String(localized: "\(rules.formatted()) rules"))
@@ -204,6 +292,7 @@ extension BlocklistKind {
         case .social: String(localized: "Social Widgets", comment: "Block list kind")
         case .regional: String(localized: "Regional", comment: "Block list kind")
         case .other: String(localized: "Other", comment: "Block list kind")
+        case .custom: String(localized: "Added by Address", comment: "Block list kind")
         }
     }
 }
@@ -218,8 +307,23 @@ extension BlocklistGroup {
         case "privacy": base = String(localized: "Privacy", comment: "Block list kind")
         case "badware": base = String(localized: "Malware and Scams", comment: "Block list kind")
         case "annoyances": base = String(localized: "Annoyances", comment: "Block list kind")
+        case MyFilters.groupName: base = String(localized: "My Filters")
+        case BlocklistGrouping.customGroup: base = String(localized: "Added by Address", comment: "Block list kind")
         default: base = name
         }
         return parts.count > 1 ? "\(base) \(parts[1])" : base
+    }
+}
+
+extension CustomBlocklists.Refusal {
+    var localizedDescription: String {
+        switch self {
+        case .address: String(localized: "Type the list’s whole address, starting with https:// or http://.")
+        case .credentials: String(localized: "An address with a user name or password is not allowed.")
+        case .name: String(localized: "The name is too long.")
+        case .duplicate: String(localized: "That list is already here.")
+        case .full: String(localized: "There is no room for another list.")
+        case .gone: String(localized: "The list is gone.")
+        }
     }
 }

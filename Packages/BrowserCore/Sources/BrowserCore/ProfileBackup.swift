@@ -29,7 +29,7 @@ public enum BackupSection: String, CaseIterable, Codable, Sendable, Comparable {
     /// Per-site zoom, This Site's choices, and the sites with ad blocking, cookie banners or
     /// tracking-parameter removal off.
     case website
-    /// Which block lists are on.
+    /// Which block lists are on, My Filters and the lists added by address.
     case blockLists
     /// Userscripts with their code, values and allowed hosts, extensions with their file, storage
     /// and network rules, per-site CSS and hidden elements.
@@ -67,6 +67,10 @@ public enum BackupKeys {
     public static let trackingKept = "trackingParameters.keptSites"
     /// `BlocklistLibrary`: the profile's choices only, never the device's `blocking.listState`.
     public static let blockLists = "blocking.lists"
+    /// `BlocklistLibrary`: My Filters (`MyFilters`) and the lists added by address
+    /// (`CustomBlocklists`), in the block lists' section.
+    public static let myFilters = MyFilters.key
+    public static let customLists = CustomBlocklists.key
     /// `UserscriptLibrary`, `ExtensionLibrary`, `PageAddOns`.
     public static let userscripts = "userscripts.installed"
     public static let extensions = "extensions.installed"
@@ -315,6 +319,18 @@ public struct BackupVideo: Codable, Equatable, Sendable {
     }
 }
 
+/// My Filters in a backup: the text and its switch. Which text last converted is the device's
+/// business; a restore converts the text again.
+public struct BackupMyFilters: Codable, Equatable, Sendable {
+    public var text: String
+    public var isEnabled: Bool
+
+    public init(text: String, isEnabled: Bool = true) {
+        self.text = text
+        self.isEnabled = isEnabled
+    }
+}
+
 /// The chosen sections; a section left out is nil. Each array is read item by item, so one item
 /// a newer build wrote differently is skipped (and counted) rather than losing its section.
 public struct BackupContents: Codable, Equatable, Sendable {
@@ -322,6 +338,9 @@ public struct BackupContents: Codable, Equatable, Sendable {
     public var bookmarks: [BackupBookmark]?
     public var website: BackupWebsite?
     public var blockLists: [String: Bool]?
+    /// In the block lists' section, with `blockLists`; nil in a file made before they were.
+    public var myFilters: BackupMyFilters?
+    public var customLists: [CustomBlocklist]?
     public var addOns: BackupAddOns?
     public var tabs: [BackupTab]?
     public var history: [BackupVisit]?
@@ -333,7 +352,7 @@ public struct BackupContents: Codable, Equatable, Sendable {
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case settings, bookmarks, website, blockLists, addOns, tabs, history, video
+        case settings, bookmarks, website, blockLists, myFilters, customLists, addOns, tabs, history, video
     }
 
     public init(from decoder: any Decoder) throws {
@@ -364,6 +383,8 @@ public struct BackupContents: Codable, Equatable, Sendable {
             blockLists = read.values
             if read.dropped > 0 { unreadable[.blockLists, default: 0] += read.dropped }
         }
+        myFilters = section(.myFilters, .blockLists, BackupMyFilters.self)
+        customLists = list(.customLists, .blockLists, CustomBlocklist.self)
         addOns = section(.addOns, .addOns, BackupAddOns.self)
         if let dropped = addOns?.unreadable, dropped > 0 { unreadable[.addOns, default: 0] += dropped }
         tabs = list(.tabs, .tabs, BackupTab.self)
@@ -378,7 +399,7 @@ public struct BackupContents: Codable, Equatable, Sendable {
         if settings != nil { present.insert(.settings) }
         if bookmarks != nil { present.insert(.bookmarks) }
         if website != nil { present.insert(.website) }
-        if blockLists != nil { present.insert(.blockLists) }
+        if blockLists != nil || myFilters != nil || customLists != nil { present.insert(.blockLists) }
         if addOns != nil { present.insert(.addOns) }
         if tabs != nil { present.insert(.tabs) }
         if history != nil { present.insert(.history) }
@@ -392,7 +413,11 @@ public struct BackupContents: Codable, Equatable, Sendable {
         if sections.contains(.settings) { copy.settings = settings }
         if sections.contains(.bookmarks) { copy.bookmarks = bookmarks }
         if sections.contains(.website) { copy.website = website }
-        if sections.contains(.blockLists) { copy.blockLists = blockLists }
+        if sections.contains(.blockLists) {
+            copy.blockLists = blockLists
+            copy.myFilters = myFilters
+            copy.customLists = customLists
+        }
         if sections.contains(.addOns) { copy.addOns = addOns }
         if sections.contains(.tabs) { copy.tabs = tabs }
         if sections.contains(.history) { copy.history = history }

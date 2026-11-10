@@ -158,6 +158,10 @@ final class PhoneRemote {
     @ObservationIgnored private lazy var settingsPage = PhoneSettings { [weak self] message, client in
         self?.server?.send(message, to: client)
     }
+    /// My Filters and the lists added by address.
+    @ObservationIgnored private lazy var filtersPage = PhoneFilters { [weak self] message, client in
+        self?.server?.send(message, to: client)
+    }
     @ObservationIgnored private lazy var backup = PhoneBackup { [weak self] message, client in
         self?.server?.send(message, to: client)
     }
@@ -849,6 +853,8 @@ final class PhoneRemote {
             library.perform(command, from: client)
         case .settings(let command):
             settingsPage.perform(command, from: client)
+        case .filters(let command):
+            filtersPage.perform(command, from: client)
         case .backup(let transfer):
             backup.transfer(transfer, from: client, in: browser)
         case .addOns(let command):
@@ -1228,6 +1234,7 @@ final class PhoneRemote {
         if !ProfileLockState.isLocked {
             state.library = PhoneLibrary.revisions()
             state.settings = PhoneSettings.revision()
+            state.filters = PhoneFilters.revision()
         }
         let now = ProcessInfo.processInfo.systemUptime
         var withoutMedia = state

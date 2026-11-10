@@ -44,7 +44,11 @@ public enum BlocklistGrouping {
 
     /// The groups in the order they are compiled and attached. "hosts" comes last: it is pruned
     /// against the others (`HostPruning`).
-    public static let order = ["ads", "privacy", "badware", "annoyances", HostPruning.group]
+    public static let order = ["ads", "privacy", "badware", "annoyances", customGroup, HostPruning.group]
+
+    /// The group of the lists added by address. Its own, so adding one converts only it, and the
+    /// bundled groups stay as they were built.
+    public static let customGroup = "custom"
 
     /// The group a kind of list joins. Regional ad lists go with the ad lists, so the shared
     /// exceptions reach them; social widgets go with the other annoyances.
@@ -54,6 +58,7 @@ public enum BlocklistGrouping {
         case .privacy: "privacy"
         case .malware: "badware"
         case .annoyances, .social: "annoyances"
+        case .custom: customGroup
         }
     }
 
@@ -103,12 +108,21 @@ public enum BlocklistGrouping {
     /// every list of the other groups, its own excepted, sorted. Empty for any other group. The
     /// app prunes against exactly these, and the build against the other default lists, which are
     /// the other bundled groups' lists, so the same formula over the manifest's groups gives a
-    /// bundled hosts group's pruning.
+    /// bundled hosts group's pruning. Lists added by address are left out: pruning against them
+    /// would only drop a few duplicates, and would make the TV convert the hosts group (the
+    /// largest list there is) again for every list added.
     public static func prunedAgainst(
         group: String, listIDs: [String], among groups: [(name: String, listIDs: [String])]
     ) -> [String] {
         guard group == HostPruning.group || group.hasPrefix(HostPruning.group + "-") else { return [] }
-        let others = Set(groups.filter { $0.name != group }.flatMap(\.listIDs))
+        let others = Set(
+            groups.filter { $0.name != group && !isCustom($0.name) }.flatMap(\.listIDs)
+                .filter { !$0.hasPrefix(CustomBlocklist.idPrefix) })
         return others.subtracting(listIDs).sorted()
+    }
+
+    /// Whether `name` is the group of lists added by address, or one it continues in.
+    public static func isCustom(_ name: String) -> Bool {
+        name == customGroup || name.hasPrefix(customGroup + "-")
     }
 }

@@ -1198,6 +1198,62 @@ profile waits for its PIN on the TV.
 The diagnostics log gets the id of a changed setting and the count of
 engines, never a value: a home page is an address.
 
+## My Filters on the phone
+
+Tabs > Library > My Filters (owner, 2026-11-10; branch `feat/my-filters`,
+ROADMAP step 11, item 2): the active profile's own rules in a text box,
+where typing and pasting are easy, and its lists added by address. The TV
+keeps both and does everything that matters with them
+([`engine.md`](engine.md#my-filters)).
+
+**The rules.** A monospaced textarea with autocorrect, autocapitalize and
+spellcheck off, lines kept as written, a line count and the size against
+the TV's 30 KB, and Save. `{"t":"filters","op":"get"}` is answered to
+that phone only with `{"t":"filters","op":"get","text","on","rules",
+"status","max","maxLists","blocking","failure"?,"lists":[...]}`. `status`
+is `ok` (this text is in use), `converting`, `failed`, `empty` or
+`waiting` (saved, not converted yet: My Filters is off). `failure` has the
+notice `code`, and for a rule the converter could not read its `line` (as
+written, from 1), the `rule`, the converter's `reason` and how many
+`more` lines failed; the page shows the line under the box. A message
+carries at most 16 KB, so Save sends the text in parts, as a bookmark file
+goes: `{"t":"filters","id","seq","data","last"}`, put together by the
+server (`BookmarkUploads` with `FiltersCommand.uploads`, 30 KB, the same
+limit as `MyFilters.maxTextBytes`; a test holds them equal). A text past
+it answers `{"t":"filters","op":"failed","code":"filters-too-large"}`, a
+part out of order or late `filters-failed`. A whole text answers
+`filters-saved` (a `warn: false` notice), or `filters-too-large` when the
+record would not fit the share; how the conversion went comes with the
+next `get`. `{"t":"filters","op":"on","value":true|false}` is My Filters'
+switch; it and the lists' switches are dimmed while Block Ads & Trackers
+is off on the TV (`blocking`).
+
+**Lists added by address.** Each with its switch, when the TV last
+fetched it (`fetched`, seconds since 1970) or what stopped it
+(`problem`), and Remove in its menu; Add a List by Address asks for the
+address and a name. `{"t":"filters","op":"add","url","name"}` (512 and
+60 characters at most) answers `list-added` or `list-<refusal>`
+(`address`, `credentials`, `name`, `duplicate`, `full`, `gone`, BrowserCore's
+`CustomBlocklists.Refusal`; a test holds the two lists together);
+`{"t":"filters","op":"list","id","value"}` turns one on or off and
+`{"t":"filters","op":"remove","id"}` removes it. The same lists are in the
+Settings page's block lists, under Added by Address.
+
+**Quick add.** The This Site sheet's Add Rule for This Site opens My
+Filters with `<site>##` on a new line at the end of the box, the cursor
+after it. It is dimmed over a private tab, whose site the phone is not
+told.
+
+**Staying in step.** The state carries `filters`, a hash of what the page
+shows (the text's digest, the switches, the status and failure, the
+lists and their fetch times, Block Ads & Trackers, the profile): a save,
+a conversion that ends or a list fetched changes it, and an open page
+asks again. It is absent while the profile is locked; a locked session
+gets `locked` for every `filters` command. Guest's rules live in Guest's
+memory like the rest of its settings.
+
+The diagnostics log gets counts and list ids, never a rule or an address.
+
 ## Add-ons on the phone
 
 Library > Add-ons (owner, 2026-11-10; ROADMAP step 11, item 1; branch

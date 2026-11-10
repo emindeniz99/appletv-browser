@@ -268,7 +268,8 @@ Apple TV and pushed before the next starts. Open bugs
          CSS; unhide hidden elements. (Branch `feat/phone-addons`,
          [done entry](roadmap/done/2026-11-10-phone-addons.md).)
       2. My Filters: your own block and hide rules, and a list added by
-         address.
+         address. (Branch `feat/my-filters`,
+         [done entry](roadmap/done/2026-11-10-my-filters.md).)
       3. A subtitle file from the phone for the video that is playing
          (branch `feat/phone-subtitle-file`,
          [done entry](roadmap/done/2026-11-10-phone-subtitle-file.md)).

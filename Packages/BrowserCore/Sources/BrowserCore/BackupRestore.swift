@@ -218,12 +218,16 @@ public struct RestorePlan: Sendable {
     public var bookmarks: [BackupBookmark]?
     public var website: BackupWebsite?
     public var blockLists: [String: Bool]?
+    /// My Filters and the lists added by address afterwards; nil leaves them as they are.
+    public var myFilters: MyFilters?
+    public var customLists: CustomBlocklists?
     public var addOns: AddOnWrite?
     public var tabs: TabWrite?
     public var history: StoreWrite<BackupVisit>?
     public var video: VideoWrite?
     public var report: [BackupSection: SectionReport] = [:]
-    /// The block lists' choice changed, so they compile again.
+    /// The block lists' choice, My Filters or the lists added by address changed, so they convert
+    /// and compile again.
     public var blockListsChanged = false
 
     init(mode: RestoreMode) {
@@ -304,6 +308,9 @@ extension ProfileBackup {
         }
         if sections.contains(.blockLists) {
             contents.blockLists = stored(BackupKeys.blockLists, BlocklistChoices.self)?.overrides ?? [:]
+            let mine = stored(BackupKeys.myFilters, MyFilters.self) ?? MyFilters()
+            contents.myFilters = BackupMyFilters(text: mine.text, isEnabled: mine.isEnabled)
+            contents.customLists = stored(BackupKeys.customLists, CustomBlocklists.self)?.lists ?? []
         }
         if sections.contains(.addOns) {
             let nonEmpty = { (values: [String: String]) in values.isEmpty ? nil : values }
@@ -388,8 +395,15 @@ extension ProfileBackup {
                     "trackingKept": website.trackingKept.count,
                 ])
         }
-        if let lists = contents.blockLists {
-            put(.blockLists, ["on": lists.values.filter { $0 }.count, "off": lists.values.filter { !$0 }.count])
+        if contents.blockLists != nil || contents.myFilters != nil || contents.customLists != nil {
+            let lists = contents.blockLists ?? [:]
+            put(
+                .blockLists,
+                [
+                    "on": lists.values.filter { $0 }.count, "off": lists.values.filter { !$0 }.count,
+                    "rules": contents.myFilters.map { FilterListText.ruleCount(in: $0.text) } ?? 0,
+                    "customLists": contents.customLists?.count ?? 0,
+                ])
         }
         if let addOns = contents.addOns {
             put(
@@ -482,6 +496,17 @@ extension ProfileBackup {
                     file.blockLists ?? [:], current.blockLists ?? [:], replace: replace, context, &report)
                 plan.blockLists = lists
                 plan.blockListsChanged = lists != (current.blockLists ?? [:])
+                if let mine = file.myFilters {
+                    plan.myFilters = planMyFilters(mine, current.myFilters, replace: replace, &report)
+                    plan.blockListsChanged =
+                        plan.blockListsChanged || plan.myFilters.map { $0.text != current.myFilters?.text } ?? false
+                        || plan.myFilters.map { $0.isEnabled != current.myFilters?.isEnabled } ?? false
+                }
+                if let custom = file.customLists {
+                    let lists = planCustomLists(custom, current.customLists ?? [], replace: replace, &report)
+                    plan.customLists = lists
+                    plan.blockListsChanged = plan.blockListsChanged || lists.lists != (current.customLists ?? [])
+                }
             case .addOns:
                 plan.addOns = planAddOns(
                     file.addOns ?? BackupAddOns(), current.addOns ?? BackupAddOns(), replace: replace, &report)
@@ -696,6 +721,71 @@ extension ProfileBackup {
         }
         if replace { report.removed = current.keys.filter { result[$0] != current[$0] }.count }
         return result
+    }
+
+    /// My Filters from a file, through the checks a save makes: the text as a save normalizes it,
+    /// within the share. Replace takes the file's text and switch; Merge keeps this profile's
+    /// rules and switch and adds each line of the file's it lacks, while they fit. Either way
+    /// nothing is marked converted: the restore converts the text.
+    private static func planMyFilters(
+        _ file: BackupMyFilters, _ current: BackupMyFilters?, replace: Bool, _ report: inout SectionReport
+    ) -> MyFilters? {
+        let text = MyFilters.normalized(file.text)
+        let here = current.map { MyFilters.normalized($0.text) } ?? ""
+        let fileLines = text.split(whereSeparator: \.isNewline).map(String.init).filter {
+            !$0.trimmingCharacters(in: .whitespaces).isEmpty
+        }
+        if replace || here.isEmpty {
+            let mine = MyFilters(text: text, isEnabled: replace ? file.isEnabled : current?.isEnabled ?? file.isEnabled)
+            guard mine.fits() else {
+                report.skip(.full)
+                return nil
+            }
+            report.added += fileLines.count
+            if replace { report.removed += FilterListText.ruleCount(in: here) }
+            return mine
+        }
+        var lines = here.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
+        let present = Set(lines)
+        for line in fileLines {
+            guard !present.contains(line) else {
+                report.kept += 1
+                continue
+            }
+            let next = MyFilters(text: (lines + [line]).joined(separator: "\n"), isEnabled: current?.isEnabled ?? true)
+            guard next.fits() else {
+                report.skip(.full)
+                continue
+            }
+            lines.append(line)
+            report.added += 1
+        }
+        return MyFilters(text: lines.joined(separator: "\n"), isEnabled: current?.isEnabled ?? true)
+    }
+
+    /// The lists added by address from a file, each through the checks an add makes
+    /// (`CustomBlocklists.valid`). Merge adds the ones missing here; Replace takes the file's.
+    private static func planCustomLists(
+        _ file: [CustomBlocklist], _ current: [CustomBlocklist], replace: Bool, _ report: inout SectionReport
+    ) -> CustomBlocklists {
+        let valid = CustomBlocklists.valid(file)
+        report.skip(.invalid, file.count - valid.count)
+        var lists = replace ? [] : current
+        for list in valid {
+            if !replace, current.contains(where: { $0.id == list.id }) {
+                report.kept += 1
+                continue
+            }
+            let next = CustomBlocklists.valid(lists + [list])
+            guard next.count == lists.count + 1 else {
+                report.skip(.full)
+                continue
+            }
+            lists = next
+            report.added += 1
+        }
+        if replace { report.removed += current.filter { list in !lists.contains { $0.id == list.id } }.count }
+        return CustomBlocklists(lists: lists)
     }
 
     private static func isDigest(_ text: String) -> Bool { text.count == 64 && text.allSatisfy(\.isHexDigit) }
@@ -1135,6 +1225,8 @@ extension ProfileBackup {
             set(TrackingParameterSites(hosts: website.trackingKept), BackupKeys.trackingKept)
         }
         if let lists = plan.blockLists { set(BlocklistChoices(overrides: lists), BackupKeys.blockLists) }
+        if let mine = plan.myFilters { set(mine, BackupKeys.myFilters) }
+        if let custom = plan.customLists { set(custom, BackupKeys.customLists) }
         if let addOns = plan.addOns {
             for id in addOns.removedUserscripts {
                 sink.removeAddOnFiles(at: AddOnPaths.userscriptFolder(id))

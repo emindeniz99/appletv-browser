@@ -186,10 +186,15 @@ public struct GroupSource: Equatable, Sendable {
     public var advancedSHA256: String?
     /// The lists a hosts group was pruned against (`BlocklistGroup.prunedAgainst`).
     public var prunedAgainst: [String]
+    /// My Filters' exceptions, appended to this JSON when it compiles (`ExceptionTail.apply`).
+    /// Never stored with a group: the plan adds it for the profile whose rules they are.
+    public var tail: ExceptionTail?
+    /// For My Filters' own group: the exceptions it hands the other groups.
+    public var exceptions: ExceptionTail?
 
     public init(
         group: String, listIDs: [String], sha256: String, rules: Int, origin: Origin, advancedSHA256: String? = nil,
-        prunedAgainst: [String] = []
+        prunedAgainst: [String] = [], tail: ExceptionTail? = nil, exceptions: ExceptionTail? = nil
     ) {
         self.group = group
         self.listIDs = listIDs
@@ -198,9 +203,20 @@ public struct GroupSource: Equatable, Sendable {
         self.origin = origin
         self.advancedSHA256 = advancedSHA256
         self.prunedAgainst = prunedAgainst
+        self.tail = tail
+        self.exceptions = exceptions
     }
 
-    public var identifier: String { RuleListIdentifier.make(group: group, digest: sha256) }
+    /// The compiled list's name: after the JSON's digest, and with a tail after both digests, so
+    /// the same JSON with other exceptions compiles under another name.
+    public var identifier: String {
+        guard let tail else { return baseIdentifier }
+        return RuleListIdentifier.make(
+            group: group, digest: RuleListIdentifier.sha256(Data((sha256 + "+" + tail.sha256).utf8)))
+    }
+
+    /// The name of the JSON without a tail: what its files in Caches are named after.
+    public var baseIdentifier: String { RuleListIdentifier.make(group: group, digest: sha256) }
 
     /// Whether this JSON was made from exactly what `group` is: its name, its lists and, for the
     /// hosts group, the lists it was pruned against. Profiles whose groups match the same source

@@ -107,6 +107,7 @@ def index(handler, query):
             ("/dialogs", "alert, confirm and prompt (also ?kind=confirm, ?kind=prompt, ?frame=1, ?delay=5)"),
             ("/heavy", "Heavy JavaScript"),
             ("/trackers", "Tracker page (ad blocking)"),
+            ("/my-filters", "My Filters: an element to hide, a script to block, a script a list added by address blocks (/filters/custom.txt), and a tracker"),
             ("/find", "Find on Page: fixed text"),
             ("/article", "An article long enough for Reader"),
             ("/narrow", "A fixed 1000-pixel centred column (Fit to Width)"),
@@ -1008,6 +1009,34 @@ def trackers(handler, query):
         '<script src="https://www.googletagmanager.com/gtag/js?id=G-TEST" onload="mark(\'gtm\', true)" onerror="mark(\'gtm\', false)"></script>'
         '<script src="https://www.google-analytics.com/analytics.js" onload="mark(\'ga\', true)" onerror="mark(\'ga\', false)"></script>'
         "<p>Expect with Block Ads &amp; Trackers on: both blocked, and the status capsule counts 2.</p>",
+    )
+
+
+@route("/my-filters")
+def my_filters(handler, query):
+    # Each line says what came of one rule kind; the title sums them up for scripts
+    # (e2e-filters.mts), once every script has loaded or failed. Rules to try:
+    #   ##.wb-own-ad                 hides the first line (My Filters' hiding rule)
+    #   /my-filters/blocked.js       blocks the second (My Filters' block)
+    #   /filters/custom.txt          a list to add by address: it blocks the third
+    #   @@/my-filters/custom.js      My Filters' exception undoes that list's block
+    #   @@||google-analytics.com^    and a default list's block of the fourth
+    return page(
+        "My Filters",
+        "<p id=own class=wb-own-ad>A line My Filters can hide (##.wb-own-ad)</p>"
+        "<p id=script>/my-filters/blocked.js: waiting</p>"
+        "<p id=custom>/my-filters/custom.js: waiting</p>"
+        "<p id=ga>google-analytics.com: waiting</p>"
+        "<p>The list to add by address: <code>http://" + html.escape(handler.headers.get("Host") or "")
+        + "/filters/custom.txt</code></p>"
+        "<script>var seen = {}; function mark(id, ok) { seen[id] = ok ? 'loaded' : 'blocked';"
+        "document.getElementById(id).textContent = id + ': ' + seen[id]; done(); }"
+        "function done() { if (Object.keys(seen).length < 3) return; setTimeout(function () {"
+        "var own = getComputedStyle(document.getElementById('own')).display === 'none' ? 'hidden' : 'shown';"
+        "document.title = 'own=' + own + ' script=' + seen.script + ' custom=' + seen.custom + ' ga=' + seen.ga; }, 500); }</script>"
+        '<script src="/my-filters/blocked.js" onload="mark(\'script\', true)" onerror="mark(\'script\', false)"></script>'
+        '<script src="/my-filters/custom.js" onload="mark(\'custom\', true)" onerror="mark(\'custom\', false)"></script>'
+        '<script src="https://www.google-analytics.com/analytics.js" onload="mark(\'ga\', true)" onerror="mark(\'ga\', false)"></script>',
     )
 
 
@@ -2922,6 +2951,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.sign_in(parse_qs(url.query).get("user", [""])[0])
         if url.path == "/beacon":
             return self.send(204, "")
+        if url.path in ("/my-filters/blocked.js", "/my-filters/custom.js"):
+            # No cache: a check that loads the page again must ask again.
+            return self.send(200, "window.wbLoaded = (window.wbLoaded || 0) + 1;", "text/javascript")
+        if url.path == "/filters/custom.txt":
+            # A list to add by address (My Filters): one rule, for /my-filters.
+            return self.send(
+                200,
+                "! Title: WB test list\n! Expires: 1 hours\n! A list added by address blocks this script:\n"
+                "/my-filters/custom.js\n",
+                "text/plain; charset=utf-8",
+            )
         if url.path in ("/trusted-click/report", "/trusted-click/popup"):
             entry = {k: v[0] for k, v in parse_qs(url.query).items()}
             entry |= {"kind": url.path.rsplit("/", 1)[1], "host": self.headers.get("Host") or ""}

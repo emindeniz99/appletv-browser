@@ -653,4 +653,85 @@ private let every = Set(BackupSection.allCases)
         _ = restore(garbage, into: other, [.settings])
         #expect(other.stored["settings.searchEngines"] == nil)
     }
+
+    // MARK: My Filters and the lists added by address
+
+    private func filtersProfile() -> MemoryProfile {
+        let profile = MemoryProfile()
+        profile.set(
+            MyFilters(
+                text: "! mine\n||ads.example^\n@@||cdn.example/lib.js\nexample.com##.ad", isEnabled: false,
+                applied: String(repeating: "a", count: 64)), BackupKeys.myFilters)
+        profile.set(
+            CustomBlocklists(lists: [
+                CustomBlocklist(url: url("https://lists.example/a.txt"), name: "A"),
+                CustomBlocklist(url: url("http://127.0.0.1:8000/filters/custom.txt"), name: "Local", isEnabled: false),
+            ]), BackupKeys.customLists)
+        return profile
+    }
+
+    @Test("My Filters' text and switch and the lists added by address come back; the restore converts again")
+    func myFiltersRoundTrip() throws {
+        let original = filtersProfile()
+        let file = try backUp(original, [.blockLists])
+        #expect(file.sections.myFilters?.text.contains("@@||cdn.example/lib.js") == true)
+        #expect(ProfileBackup.summary(of: file.sections)[.blockLists]?.parts["rules"] == 3)
+        #expect(ProfileBackup.summary(of: file.sections)[.blockLists]?.parts["customLists"] == 2)
+        let empty = MemoryProfile()
+        let plan = restore(file, into: empty, [.blockLists], mode: .replace)
+        let mine = try JSONDecoder().decode(
+            MyFilters.self, from: try #require(empty.stored[BackupKeys.myFilters] as? Data))
+        #expect(mine.text == "! mine\n||ads.example^\n@@||cdn.example/lib.js\nexample.com##.ad")
+        #expect(!mine.isEnabled)
+        #expect(mine.applied == nil, "which text converted is the device's; the restore converts it again")
+        let custom = try JSONDecoder().decode(
+            CustomBlocklists.self, from: try #require(empty.stored[BackupKeys.customLists] as? Data))
+        #expect(custom.lists.map(\.name) == ["A", "Local"])
+        #expect(custom.lists.map(\.isEnabled) == [true, false])
+        #expect(plan.blockListsChanged, "new rules and lists convert and compile")
+    }
+
+    @Test("Merge keeps this profile's rules and switch and adds the file's missing lines and lists")
+    func myFiltersMerge() throws {
+        let file = try backUp(filtersProfile(), [.blockLists])
+        let target = MemoryProfile()
+        target.set(MyFilters(text: "||ads.example^\n||mine.example^"), BackupKeys.myFilters)
+        target.set(
+            CustomBlocklists(lists: [CustomBlocklist(url: url("https://lists.example/a.txt"), name: "Mine")]),
+            BackupKeys.customLists)
+        let plan = restore(file, into: target, [.blockLists])
+        let mine = try JSONDecoder().decode(
+            MyFilters.self, from: try #require(target.stored[BackupKeys.myFilters] as? Data))
+        #expect(mine.text == "||ads.example^\n||mine.example^\n! mine\n@@||cdn.example/lib.js\nexample.com##.ad")
+        #expect(mine.isEnabled, "the switch here stays")
+        let custom = try JSONDecoder().decode(
+            CustomBlocklists.self, from: try #require(target.stored[BackupKeys.customLists] as? Data))
+        #expect(custom.lists.map(\.name) == ["Mine", "Local"], "the list here keeps its own name")
+        #expect((plan.report[.blockLists]?.kept ?? 0) >= 2)
+    }
+
+    @Test("A file's rules and lists go through a save's and an add's checks: too long, credentials, bad addresses")
+    func myFiltersChecked() throws {
+        let long = String(repeating: "||ads.example^\\n", count: 3_000)
+        let json = """
+            {"format":"web-browser-profile-backup","version":1,"sections":{
+              "myFilters":{"text":"\(long)","isEnabled":true},
+              "customLists":[{"u":"https://user:pw@lists.example/a.txt","n":"A","on":true},
+                {"u":"javascript:alert(1)","n":"B","on":true},
+                {"u":"https://lists.example/c.txt","n":"C","on":true},
+                {"u":"https://lists.example/d.txt","n":7,"on":true}]}}
+            """
+        let file = try ProfileBackup.decode(Data(json.utf8)).get()
+        let target = MemoryProfile()
+        target.set(MyFilters(text: "||kept.example^"), BackupKeys.myFilters)
+        let plan = restore(file, into: target, [.blockLists], mode: .replace)
+        let mine = try JSONDecoder().decode(
+            MyFilters.self, from: try #require(target.stored[BackupKeys.myFilters] as? Data))
+        #expect(mine.text == "||kept.example^", "a text past the share is skipped, the rules here stay")
+        let custom = try JSONDecoder().decode(
+            CustomBlocklists.self, from: try #require(target.stored[BackupKeys.customLists] as? Data))
+        #expect(custom.lists.map(\.name) == ["C"])
+        #expect(plan.report[.blockLists]?.skipped[.full] == 1)
+        #expect((plan.report[.blockLists]?.skipped[.invalid] ?? 0) >= 3)
+    }
 }
