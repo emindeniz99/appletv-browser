@@ -37,6 +37,8 @@ public enum RemoteCommand: Sendable, Equatable {
     /// The Library: what the phone reads and the edits of bookmarks, history and Website Settings
     /// (`lib`, `bm`, `hist`, `web`; `LibraryCommand`).
     case library(LibraryCommand)
+    /// Back Up and Restore (`backup`, `restore`; `BackupTransfer`).
+    case backup(BackupTransfer)
     case media(Media)
     /// Keeps the connection open; does nothing.
     case keepAlive
@@ -192,6 +194,9 @@ public enum RemoteCommand: Sendable, Equatable {
         case "lib", "bm", "hist", "web":
             guard let command = LibraryCommand(message) else { return nil }
             self = .library(command)
+        case "backup", "restore":
+            guard let transfer = BackupTransfer(message) else { return nil }
+            self = .backup(transfer)
         case "btn":
             guard let button = (message["b"] as? String).flatMap(Button.init(rawValue:)) else { return nil }
             self = .button(button)

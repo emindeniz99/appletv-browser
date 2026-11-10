@@ -304,6 +304,22 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     3,003 entries). Delete All from a site, then Clear > Last Hour,
     and check the TV's History panel agrees.
 
+46. **Backup and Restore (iPhone and TV).** In Safari on the iPhone,
+    Profiles > Back Up This Profile… with History on: Save File should
+    offer the download and put `WebBrowser-<profile>-<date>.json` in Files
+    > Downloads under that name (record whether Safari adds or changes the
+    extension); Share should offer Save to Files. Do the same from the
+    Home Screen copy, where a download link may open a viewer instead of
+    saving: record what it does. Then Restore… and choose that file from
+    Files: the picker should offer it (record whether `.json` files are
+    dimmed), the preview should count what it holds, and Merge should add
+    nothing to the same profile. Last, a restore after a Caches purge:
+    back up with every section on, delete the app's `Library/Caches` with
+    the app stopped (or wait for tvOS to purge it), open the app, and
+    restore with Merge: history, tabs, Continue Watching and the add-ons'
+    code come back, and the add-ons stop saying Needs Reinstalling. See
+    [`remote.md`](remote.md#backup-and-restore).
+
 ## Results
 
 First run on 2026-11-07: Apple TV 4K (2nd generation), tvOS 27.2

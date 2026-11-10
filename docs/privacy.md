@@ -519,6 +519,9 @@ What a paired phone is told:
   a field's value, never a private tab's title, address or site on any
   screen, and while a private tab is on screen only the browser's own
   controls (those with an accessibility identifier);
+- when that phone backs up the active profile, the sections it chose, as
+  a file sent to it alone ([Backups](#backups)); never in Guest and never
+  to a locked session;
 - the active profile and the profiles to switch to, by name and picture
   (Guest by the TV's word for it), never which ones have a PIN; while the
   TV shows its PIN pad, whose PIN it asks for and how many digits are
@@ -530,7 +533,8 @@ prompt, open an address or search, switch, open and close normal tabs,
 open favorites, add the page on screen as a favorite, rename, move and
 delete favorites, import a bookmark file into the active profile (it
 sees a preview of the counts first, and nothing changes until it says
-Add), play, pause, skip and seek, press Back, Menu, Home and
+Add), restore a backup into the active profile (the same: a preview, then
+one confirmation), play, pause, skip and seek, press Back, Menu, Home and
 Select, change the page's zoom and This Site's choices, and press any
 control on a screen without the pointer, Settings' included, as the Siri
 Remote can. It drives whichever profile is active and can switch
@@ -574,3 +578,23 @@ phone with the labels and values of everything on screen, private tabs
 included, and can press any control. A normal launch, and any phone paired
 through the code, never can.
 
+### Backups
+
+A backup ([`storage.md`](storage.md#backup)) is a JSON file on the phone,
+**not encrypted**: anyone who gets the file reads the profile's bookmarks,
+settings, per-site choices and add-ons, and, when they were chosen, its
+open tabs, history and what it watched. The panel says so on the Back Up
+sheet, and says that the file holds the history while History is on. It
+holds no cookie, site data, PIN, paired phone or credential (a test reads
+the bytes of a backup of a profile that has all of them). The TV keeps
+the file it made only while it sends it, and a file to restore in memory
+only, until it is restored or cancelled, the phone sends another, or the
+profile changes; after ten minutes it can no longer be restored.
+
+A known limit, decided on 2026-11-10: the panel reaches the phone over
+plain HTTP at Home, where the page has no `crypto.subtle`, so the phone
+cannot encrypt. What would close it: a passphrase typed on the phone and
+sent to the TV, which derives a key from it (PBKDF2, as for the PIN, with
+far more rounds) and encrypts the file itself before it leaves (and
+decrypts an upload), so the file is never in the clear outside the TV. Not
+built yet.
