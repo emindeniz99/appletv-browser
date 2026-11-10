@@ -145,6 +145,9 @@ public enum ExtensionRuntime {
               return new Proxy(function () {}, {
                 get: function (target, key) {
                   if (typeof key === 'symbol' || key === 'then' || key === 'toJSON') { return undefined; }
+                  // Feature detection (`chrome.webRequest.OnBeforeSendHeadersOptions.hasOwnProperty('EXTRA_HEADERS')`)
+                  // gets the real method and a false answer, not an error.
+                  if (key in Object.prototype) { return Object.prototype[key]; }
                   return missing(path + '.' + String(key));
                 },
                 apply: function () { throw unsupported(path); }
@@ -154,6 +157,7 @@ public enum ExtensionRuntime {
               return new Proxy(function () {}, {
                 get: function (target, key) {
                   if (typeof key === 'symbol' || key === 'then' || key === 'toJSON') { return undefined; }
+                  if (key in Object.prototype) { return Object.prototype[key]; }
                   return ignored(path + '.' + String(key));
                 },
                 apply: function (target, self, args) {
@@ -720,12 +724,59 @@ public enum ExtensionRuntime {
     }
 
     /// The page the background runs in for `scripts` (MV2) or a service worker (MV3, approximated
-    /// as a page; a module worker loads as a module script).
-    public static func generatedBackgroundPage(scripts: [String], module: Bool = false) -> String {
-        let tags = scripts.map { path in
+    /// as a page; a module worker loads as a module script). A classic worker gets `importScripts`:
+    /// the files it names as string literals (`imports`, `importedScripts`) load before it, in
+    /// order, and any other call loads its files then, synchronously, as a worker would.
+    public static func generatedBackgroundPage(
+        scripts: [String], module: Bool = false, serviceWorker: Bool = false, imports: [String] = []
+    ) -> String {
+        func tag(_ path: String) -> String {
             "<script\(module ? " type=\"module\"" : "") src=\"/\(path.replacingOccurrences(of: "\"", with: "%22"))\"></script>"
         }
-        return "<!doctype html><html><head><meta charset=\"utf-8\"></head><body>\(tags.joined())</body></html>"
+        var head = ""
+        if serviceWorker, !module, let worker = scripts.first {
+            let preloaded = UserscriptRuntime.json(imports).replacingOccurrences(of: "<", with: "\\u003c")
+            let base = JavaScript.stringLiteral("/" + worker).replacingOccurrences(of: "<", with: "\\u003c")
+            head =
+                "<script>(function () { var loaded = Object.create(null); \(preloaded).forEach(function (p) { loaded[p] = true; });"
+                + " var base = new URL(\(base), location.href);"
+                + " self.importScripts = function () { for (var i = 0; i < arguments.length; i++) {"
+                + " var url = new URL(String(arguments[i]), base), key = decodeURIComponent(url.pathname).replace(/^\\/+/, '');"
+                + " if (loaded[key]) { continue; }"
+                + " var xhr = new XMLHttpRequest(); xhr.open('GET', url.href, false); xhr.send();"
+                + " if (xhr.status !== 200 && xhr.status !== 0 || !xhr.responseText) { throw new DOMException('Failed to load ' + url.href, 'NetworkError'); }"
+                + " loaded[key] = true; (0, eval)(xhr.responseText); } }; })();</script>"
+                + imports.map(tag).joined()
+        }
+        return
+            "<!doctype html><html><head><meta charset=\"utf-8\"></head><body>\(head)\(scripts.map(tag).joined())</body></html>"
+    }
+
+    /// The files a classic service worker's code names in `importScripts` as string literals, in
+    /// order, as paths in the archive (relative ones from the worker's folder).
+    public static func importedScripts(in code: String, worker: String) -> [String] {
+        guard let call = try? NSRegularExpression(pattern: #"\bimportScripts\s*\(([^()]*)\)"#),
+            let literal = try? NSRegularExpression(pattern: #"^\s*["']([^"'\\]+)["']\s*,?"#)
+        else { return [] }
+        let folder = worker.split(separator: "/").dropLast().map(String.init)
+        var paths: [String] = []
+        for match in call.matches(in: code, range: NSRange(code.startIndex..., in: code)) {
+            guard let range = Range(match.range(at: 1), in: code) else { continue }
+            var arguments = String(code[range])
+            while let found = literal.firstMatch(in: arguments, range: NSRange(arguments.startIndex..., in: arguments)),
+                let whole = Range(found.range, in: arguments), let name = Range(found.range(at: 1), in: arguments)
+            {
+                let path = String(arguments[name])
+                arguments.removeSubrange(whole)
+                var parts = path.hasPrefix("/") ? [] : folder
+                for part in path.split(separator: "/") {
+                    if part == ".." { _ = parts.popLast() } else if part != "." { parts.append(String(part)) }
+                }
+                let resolved = parts.joined(separator: "/")
+                if !resolved.isEmpty, !paths.contains(resolved), !resolved.contains("://") { paths.append(resolved) }
+            }
+        }
+        return paths
     }
 
     /// The script the app runs to call the shim's reply function.

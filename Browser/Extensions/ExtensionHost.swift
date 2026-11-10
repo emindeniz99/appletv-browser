@@ -512,7 +512,7 @@ enum ExtensionHost {
         background.touch()
         switch message.kind {
         case .ready:
-            background.didBecomeReady(installed: library.pendingInstallEvents.remove(id) != nil)
+            background.didBecomeReady(installed: library.pendingInstallEvents.removeValue(forKey: id))
         case .respond(let reply, let text):
             background.answer(reply, text: text)
         default:

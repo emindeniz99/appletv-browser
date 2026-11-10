@@ -165,6 +165,24 @@ public struct ExtensionManifest: Equatable, Sendable {
         return .success(manifest)
     }
 
+    /// manifest.json for `runtime.getManifest`, with every `__MSG_name__` value replaced by its
+    /// message, as Chrome and Firefox localize the manifest when they load it: Violentmonkey and
+    /// Tampermonkey show `getManifest().name` as their title.
+    public static func localizedJSON(_ data: Data, messages: ExtensionMessages) -> String {
+        func localize(_ value: Any) -> Any {
+            switch value {
+            case let text as String: messages.resolve(text)
+            case let array as [Any]: array.map(localize)
+            case let object as [String: Any]: object.mapValues(localize)
+            default: value
+            }
+        }
+        guard let object = try? JSONSerialization.jsonObject(with: data),
+            let localized = try? JSONSerialization.data(withJSONObject: localize(object))
+        else { return String(decoding: data, as: UTF8.self) }
+        return String(decoding: localized, as: UTF8.self)
+    }
+
     /// A path from the manifest as a path in the archive: no leading slash or `./`.
     static func normalize(_ path: String) -> String {
         var path = path

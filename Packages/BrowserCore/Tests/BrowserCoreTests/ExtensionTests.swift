@@ -135,6 +135,18 @@ import Testing
         #expect(turkish.message("none", substitutions: []) == nil)
     }
 
+    @Test("getManifest's copy has its messages filled in, as Chrome and Firefox localize the manifest")
+    func localizedManifest() throws {
+        let messages = ExtensionMessages(messages: ["extname": .init(message: "Monkey", placeholders: [:])])
+        let json =
+            #"{"name": "__MSG_extName__", "action": {"default_title": "__MSG_extName__"}, "version": "1", "x": [1]}"#
+        let text = ExtensionManifest.localizedJSON(Data(json.utf8), messages: messages)
+        let object = try #require(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        #expect(object["name"] as? String == "Monkey")
+        #expect((object["action"] as? [String: Any])?["default_title"] as? String == "Monkey")
+        #expect(object["x"] as? [Int] == [1])
+    }
+
     @Test("The code scan names the namespaces that would throw")
     func scan() {
         let code =

@@ -431,6 +431,18 @@ import Testing
         #expect(firefox.evaluateScript("browser.menus === browser.contextMenus").toBool())
     }
 
+    @Test(
+        "Feature detection on a missing namespace answers false instead of throwing, as Tampermonkey's background does it"
+    )
+    func featureDetection() throws {
+        let (context, posted) = try shim(background: true)
+        #expect(
+            context.evaluateScript(
+                "chrome.webRequest.OnBeforeSendHeadersOptions.hasOwnProperty('EXTRA_HEADERS') + ',' + ('x' in chrome.cookies)"
+            ).toString() == "false,false")
+        #expect(!posted.messages.contains { $0["op"] as? String == "unsupported" })
+    }
+
     @Test("The first call of an API the browser lacks is reported once, naming it")
     func reported() throws {
         let (context, posted) = try shim(background: true)
@@ -450,5 +462,35 @@ import Testing
         #expect(
             ExtensionMessage(body: ["op": "listen", "frame": "f", "event": "webRequest.onBeforeRequest"]) == nil,
             "an event the app never sends")
+    }
+}
+
+/// MV3 service workers run as a page here, where `importScripts` does not exist; I don't care about
+/// cookies and Enhancer for YouTube load their rules with it at the top of the worker and stopped
+/// there.
+@Suite struct ServiceWorkerImportTests {
+    @Test("Literal importScripts names are found in order, relative to the worker's folder")
+    func literals() {
+        let code = """
+            importScripts("rules.js"); importScripts('telemetry.js', "../shared/i18n.js");
+            if (x) { importScripts(dynamicName); } importScripts("/top.js", "rules.js");
+            """
+        #expect(
+            ExtensionRuntime.importedScripts(in: code, worker: "data/background.js")
+                == ["data/rules.js", "data/telemetry.js", "shared/i18n.js", "top.js"])
+    }
+
+    @Test("The worker's page loads the imports before the worker and defines importScripts; MV2 pages get neither")
+    func page() {
+        let worker = ExtensionRuntime.generatedBackgroundPage(
+            scripts: ["data/background.js"], serviceWorker: true, imports: ["data/rules.js"])
+        let rules = worker.range(of: "src=\"/data/rules.js\"")
+        let main = worker.range(of: "src=\"/data/background.js\"")
+        #expect(rules != nil && main != nil && rules!.lowerBound < main!.lowerBound)
+        #expect(worker.contains("self.importScripts = function"))
+        let mv2 = ExtensionRuntime.generatedBackgroundPage(scripts: ["a.js"])
+        #expect(!mv2.contains("importScripts"))
+        let module = ExtensionRuntime.generatedBackgroundPage(scripts: ["m.js"], module: true, serviceWorker: true)
+        #expect(!module.contains("importScripts") && module.contains("type=\"module\""))
     }
 }

@@ -42,15 +42,17 @@ final class ExtensionLibrary {
     struct Loaded {
         let record: InstalledExtension
         let manifest: ExtensionManifest
-        /// manifest.json as it came, for `runtime.getManifest`.
+        /// manifest.json with its messages filled in, for `runtime.getManifest`.
         let manifestJSON: String
         let messages: ExtensionMessages
         let files: [String: Data]
     }
 
     @ObservationIgnored private var loaded: [String: Loaded] = [:]
-    /// Extensions installed in this launch that have not yet had `runtime.onInstalled`.
-    @ObservationIgnored var pendingInstallEvents: Set<String> = []
+    /// Extensions installed in this launch that have not yet had `runtime.onInstalled`: its
+    /// details, `install`, or `update` with the version replaced (Chrome fires both, and
+    /// extensions make their menu items and rules in either).
+    @ObservationIgnored var pendingInstallEvents: [String: [String: String]] = [:]
 
     @ObservationIgnored private let defaults: UserDefaults
     private static let key = "extensions.installed"
@@ -172,7 +174,8 @@ final class ExtensionLibrary {
             return fail("its manifest does not read")
         }
         let result = Loaded(
-            record: record, manifest: manifest, manifestJSON: String(decoding: manifestData, as: UTF8.self),
+            record: record, manifest: manifest,
+            manifestJSON: ExtensionManifest.localizedJSON(manifestData, messages: messages),
             messages: messages, files: archive.files)
         loaded[id] = result
         return result
@@ -273,7 +276,11 @@ final class ExtensionLibrary {
         broken.remove(id)
         extensions.removeAll { $0.id == id }
         extensions.insert(record, at: 0)
-        if existing == nil { pendingInstallEvents.insert(id) }
+        pendingInstallEvents[id] =
+            existing.map { ["reason": "update", "previousVersion": $0.version] } ?? ["reason": "install"]
+        // As in Chrome, an update drops the registered content scripts and menu items: the
+        // extension makes them again in `onInstalled`, and they would fail as duplicates.
+        BrowserStore.shared.removeScriptValues(owner: Self.hostOwner(id))
         registered[id] = nil
         menus[id] = nil
         save()
