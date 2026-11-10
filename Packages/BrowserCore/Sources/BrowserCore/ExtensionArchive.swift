@@ -29,6 +29,8 @@ public struct ExtensionArchive: Sendable {
     /// The most bytes the files may take once unpacked.
     public static let maxUnpackedBytes = 64 * 1024 * 1024
     public static let maxFiles = 4_000
+    /// The most a packed extension may weigh, downloaded or sent from the phone.
+    public static let maxFileBytes = 32 * 1024 * 1024
 
     /// Path to contents, paths with `/` and no leading slash. Folders are not listed.
     public let files: [String: Data]

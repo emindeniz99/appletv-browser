@@ -1,0 +1,224 @@
+//
+//  BlocklistLibrary+Filters.swift
+//  Browser
+//
+//  My Filters and the lists added by address, for the active profile (docs/engine.md, My
+//  Filters; Lists added by address). Both are the profile's, in its suite; what they convert to
+//  is the device's, in Caches, named by content and shared like every group.
+//
+//  My Filters convert when they are saved, with the lists' converter and checks
+//  (`MyFiltersCheck.convert`): a text that does not convert is still saved, so the owner can fix
+//  it, but the rules in use stay the last ones that converted (`MyFilters.applied`), as a list
+//  whose new text did not convert keeps its last good JSON. A list added by address is fetched,
+//  refreshed and converted by the refresh, like a catalog list.
+//
+
+import BrowserBlocking
+import BrowserCore
+import Foundation
+
+extension BlocklistLibrary {
+    /// Posted when My Filters or the lists added by address change, or a conversion of My Filters
+    /// ends: the phone's page asks again.
+    static let filtersDidChange = Notification.Name("BlocklistLibraryFiltersDidChange")
+
+    // MARK: My Filters
+
+    /// Saves the active profile's rules and converts them. Refused (nothing saved) past the
+    /// share; otherwise saved even when they do not convert. The conversion's outcome lands in
+    /// `myFiltersFailure` and `mine.applied`.
+    @discardableResult
+    func saveMyFilters(_ text: String) -> MyFiltersFailure? {
+        var next = mine
+        next.text = MyFilters.normalized(text)
+        guard next.fits() else {
+            let failure = MyFiltersFailure.tooLarge(bytes: next.text.utf8.count)
+            Diagnostics.log(.storage, failure.message)
+            return failure
+        }
+        mine = next
+        saveMine()
+        Diagnostics.log(.storage, "My Filters saved: \(mine.ruleCount) rules, \(mine.text.utf8.count) bytes")
+        Task { await convertMyFiltersIfMissing() }
+        return nil
+    }
+
+    /// The switch of Settings > Ad Blocking > My Filters.
+    func setMyFiltersEnabled(_ on: Bool) {
+        guard mine.isEnabled != on else { return }
+        mine.isEnabled = on
+        saveMine()
+        apply()
+        Task { await convertMyFiltersIfMissing() }
+    }
+
+    /// Converts the active profile's rules when the ones in use are not them, or Caches lost what
+    /// they converted to (a purge, a restore). Runs once at a time; a save meanwhile is taken in
+    /// by the loop.
+    func convertMyFiltersIfMissing() async {
+        guard !isConvertingMyFilters else { return }
+        isConvertingMyFilters = true
+        defer {
+            isConvertingMyFilters = false
+            NotificationCenter.default.post(name: Self.filtersDidChange, object: nil)
+        }
+        while true {
+            let profile = ProfileStorage.current.id
+            let text = mine.text
+            await convertMyFilters(text)
+            guard profile == ProfileStorage.current.id, mine.text != text else { return }
+        }
+    }
+
+    /// One conversion of `text`, for the profile active now.
+    private func convertMyFilters(_ text: String) async {
+        let digest = MyFilters.digest(text)
+        let profile = ProfileStorage.current.id
+        // No rules: nothing to convert, and nothing applies.
+        guard FilterListText.ruleCount(in: text) > 0 else {
+            if mine.applied != nil || myFiltersFailure != nil {
+                mine.applied = nil
+                myFiltersFailure = nil
+                saveMine()
+                apply()
+            }
+            return
+        }
+        let listID = MyFilters.listID(digest)
+        let converted = updatedSources().first { $0.group == MyFilters.groupName && $0.listIDs == [listID] }
+        if converted != nil {
+            guard mine.applied != digest || myFiltersFailure != nil else { return }
+            myFiltersFailure = nil
+            mine.applied = digest
+            saveMine()
+            apply()
+            return
+        }
+        guard mine.isEnabled else { return }
+        guard let converter, let folder = Self.folder else { return }
+        let clock = ContinuousClock()
+        let start = clock.now
+        let output: MyFiltersCheck.Output
+        do {
+            output = try await MyFiltersCheck.convert(text, with: converter)
+        } catch {
+            guard profile == ProfileStorage.current.id, mine.text == text else { return }
+            myFiltersFailure = error
+            Diagnostics.log(.storage, error.message)
+            return
+        }
+        let json = Data(output.converted.json.utf8)
+        let advanced = Data(output.converted.advanced.utf8)
+        let exceptions = output.exceptions.map { (data: Data($0.json.utf8), rules: $0.rules) }
+        let tail = exceptions.map { ExceptionTail(sha256: RuleListIdentifier.sha256($0.data), rules: $0.rules) }
+        let source = GroupSource(
+            group: MyFilters.groupName, listIDs: [listID], sha256: RuleListIdentifier.sha256(json),
+            rules: output.converted.rules, origin: .updated,
+            advancedSHA256: advanced.isEmpty ? nil : RuleListIdentifier.sha256(advanced), exceptions: tail)
+        do {
+            try FileManager.default.createDirectory(
+                at: folder.appending(path: "groups", directoryHint: .isDirectory), withIntermediateDirectories: true)
+            try json.write(to: UpdatedGroups.file(for: source, in: folder), options: .atomic)
+            if !advanced.isEmpty {
+                try advanced.write(to: UpdatedGroups.advancedFile(for: source, in: folder), options: .atomic)
+            }
+            if let exceptions, let tail {
+                try exceptions.data.write(to: UpdatedGroups.exceptionsFile(tail, in: folder), options: .atomic)
+            }
+            let current = updatedSources().filter { !($0.group == source.group && $0.listIDs == source.listIDs) }
+            try UpdatedGroups.save(current + [source], in: folder)
+        } catch {
+            let failure = MyFiltersFailure.notConverted(.saveFailed("\(error)"))
+            if profile == ProfileStorage.current.id { myFiltersFailure = failure }
+            Diagnostics.log(.storage, failure.message)
+            return
+        }
+        Diagnostics.log(
+            .storage,
+            "Converted My Filters: \(output.converted.rules) WebKit rules, \(output.converted.advancedRules) advanced, "
+                + "\(tail?.rules ?? 0) exceptions for the lists, in "
+                + String(
+                    format: "%.2f",
+                    Double((clock.now - start).components.attoseconds) / 1e18
+                        + Double((clock.now - start).components.seconds)) + " s")
+        guard profile == ProfileStorage.current.id, mine.text == text else { return }
+        myFiltersFailure = nil
+        mine.applied = digest
+        saveMine()
+        pruneConvertedGroups()
+        apply()
+    }
+
+    private func saveMine() {
+        profileDefaults.set(try? JSONEncoder().encode(mine), forKey: MyFilters.key)
+        NotificationCenter.default.post(name: Self.filtersDidChange, object: nil)
+    }
+
+    // MARK: Lists added by address
+
+    /// Adds a list for the active profile, on; the refresh fetches and converts it.
+    func addCustomList(address: String, name: String) -> CustomBlocklists.Refusal? {
+        var next = custom
+        switch next.add(address: address, name: name, catalog: catalogLists) {
+        case .failure(let refusal):
+            return refusal
+        case .success(let list):
+            Diagnostics.log(.storage, "Added block list \(list.id) by its address")
+        }
+        changeCustom(next)
+        return nil
+    }
+
+    @discardableResult
+    func setCustomList(_ id: String, enabled: Bool) -> CustomBlocklists.Refusal? {
+        var next = custom
+        if let refusal = next.setEnabled(enabled, id: id) { return refusal }
+        changeCustom(next)
+        return nil
+    }
+
+    func removeCustomList(_ id: String) -> CustomBlocklists.Refusal? {
+        var next = custom
+        if let refusal = next.remove(id: id) { return refusal }
+        Diagnostics.log(.storage, "Removed block list \(id)")
+        changeCustom(next)
+        return nil
+    }
+
+    private func changeCustom(_ next: CustomBlocklists) {
+        custom = next
+        profileDefaults.set(try? JSONEncoder().encode(custom), forKey: CustomBlocklists.key)
+        rebuildLists()
+        NotificationCenter.default.post(name: Self.filtersDidChange, object: nil)
+        apply()
+        refreshIfDue()
+    }
+
+    /// Why the group of lists added by address did not convert at the last refresh, if it did not.
+    var customFailure: ConversionFailure? {
+        conversionFailures.first { BlocklistGrouping.isCustom($0.key) }?.value
+    }
+
+    /// When the list's text in use was fetched on this TV.
+    func lastFetch(of list: CustomBlocklist) -> Date? { state.fetchStates[list.id]?.lastSuccess }
+
+    /// What stands between a list added by address and blocking, for Settings and the phone: its
+    /// group's conversion failure when that names the list, else a fetch that failed since the
+    /// last good one; nil when there is none.
+    func customListProblem(_ list: CustomBlocklist) -> String? {
+        if let failure = customFailure {
+            switch failure {
+            case .noText(let id, _), .notFilterList(let id, _), .includeFailed(let id, _), .listNotInCatalog(let id):
+                if id == list.id { return failure.reason }
+            case .converterFailed, .overLimit, .saveFailed:
+                return failure.reason
+            }
+        }
+        guard list.isEnabled, let fetch = state.fetchStates[list.id], let attempt = fetch.lastAttempt,
+            attempt > (fetch.lastSuccess ?? .distantPast)
+        else { return nil }
+        return fetch.lastSuccess == nil
+            ? String(localized: "The list could not be fetched.")
+            : String(localized: "The last fetch failed; the list keeps its last good copy.")
+    }
+}

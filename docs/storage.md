@@ -64,6 +64,9 @@ files before any store is made.
 | Sites with Answer Cookie Banners off, 100 sites | `UserDefaults` key `cookieBanners.offSites`, 4 KB share |
 | Sites that keep their tracking parameters, 100 sites | `UserDefaults` key `trackingParameters.keptSites`, 4 KB share |
 | Which block lists are on, per profile | `UserDefaults` key `blocking.lists` in the profile's suite (the standard suite for the default profile), 3.5 KB share |
+| My Filters, per profile: the rules as written, their switch, the digest of the text in use | `UserDefaults` key `blocking.myFilters` in the profile's suite, 32 KB share (30 KB of text) |
+| Lists added by address, per profile: address, name, switch, 10 at most | `UserDefaults` key `blocking.customLists` in the profile's suite, 4 KB share |
+| What My Filters convert to (JSON, advanced rules, the exceptions for the other groups), shared by content | `Library/Caches/Blocklists/groups`, beside the converted groups |
 | Each fetched list's ETag, version and last fetch, each group's compile time, the lists waiting for a conversion: the device's, shared by every profile | `UserDefaults` key `blocking.listState` in the standard suite, 4.5 KB share |
 | A copy of the persistent cookies, per profile | the Keychain, at most 256 KB for the default profile and 128 KB for each other one; deleted at the first launch after a reinstall |
 | Each profile's PIN verifier and its count of wrong PINs | the Keychain, this device only (see [The PIN verifier](#the-pin-verifier)) |
@@ -266,7 +269,7 @@ and `PINRecord` in BrowserCore) keeps one generic password per profile:
 
 ## UserDefaults budget
 
-`DefaultsBudget` in BrowserCore keeps the app's defaults at 400 KB at most,
+`DefaultsBudget` in BrowserCore keeps the app's defaults at 436 KB at most,
 far below the 512 KB warning, measured as the app encodes them:
 
 | Share | Items | Bytes | Largest item |
@@ -285,6 +288,8 @@ far below the 512 KB warning, measured as the app encodes them:
 | Per-site CSS and hidden elements | 60 | 3 KB | 512 bytes |
 | The phone remote's paired phones | 8 | 3 KB | 384 bytes |
 | Search engines and changed keywords (each profile's suite) | 27 | 3 KB | 640 bytes |
+| My Filters (each profile's suite) | 1 | 32 KB | 32 KB |
+| Lists added by address (each profile's suite) | 10 | 4 KB | 640 bytes |
 | Left for the settings | | 10 KB | |
 
 A typical bookmark (a 35-character title, an 80-character URL) takes about
@@ -327,6 +332,23 @@ settings room went from 32 to 16 KB to make room for both shares, and to
 14 KB for the paired phones and 13 KB when they gained their details
 (2026-11-08), and 10 KB for the search engines (2026-11-10); the settings
 take about 1 KB.
+
+My Filters and the lists added by address took 36 KB on 2026-11-10, and
+the total went from 400 to 436 KB: every share was sized for what it
+holds, and the bookmarks' 328 KB is what 1,500 typical bookmarks take, so
+nothing could give room. 436 KB still leaves 76 KB under the warning.
+My Filters is one record (`MyFilters`, one-letter keys): the text, its
+switch and the digest of the text in use. uBlock Origin's and AdGuard's
+own rules are usually a few KB, tens to a few hundred rules of about 40
+bytes; 30 KB of text (`MyFilters.maxTextBytes`) is about 750 such rules,
+and the share's last 2 KB is for the JSON escapes of quotes and
+backslashes. A save past either is refused, nothing trimmed, and a test
+fills the text with ordinary rules and with quotes to check both limits. A
+longer set of rules belongs in a list added by address. A list added by
+address (`CustomBlocklist`: `u` its address, at most 512 characters, `n`
+a name of at most 60, `on`) takes about 120 bytes; ten at their longest
+would not fit 4 KB, so an add past the share is refused (a test adds them
+until one is).
 
 A profile's search engines (`SearchEngines` in BrowserCore) store only
 what differs from the built-in list: each engine of the user's (`i` its
@@ -406,7 +428,11 @@ show the sheet first.
 
 The two records share one 5 KB share (12 items, 1 KB each; a userscript with
 two `@require` files takes about 600 bytes, and each `@resource` adds about
-200). The `@resource` files sit beside the script as `resource-<n>`, pinned
+200). An add-on installed from a file picked on the phone keeps the file's
+name (at most 80 characters) instead of an address, and a script edited on
+the phone carries `edited: true`; its edited code replaces
+`script.user.js` with a new SHA-256 in the record, as an install does, so
+it is checked and backed up the same way. The `@resource` files sit beside the script as `resource-<n>`, pinned
 like `@require` files. Past it, the install sheet says
 there is no room. The share came out of the fallback tabs', which held 21
 typical tabs in 3 KB of its 16. Site rules have their own 3 KB, which holds
@@ -469,8 +495,8 @@ an unlisted setting, and finds none of them in the file's bytes.
 | Settings | yes | the profile's own settings that differ from the defaults: 36 keys, each with the values Settings offers, the search engines among them | the suite's own domain (`persistentDomain`), never a registered default or a launch argument |
 | Bookmarks & Favorites | yes | every bookmark, with its favourite flag, date and icon record | `library.bookmarks` |
 | Website Settings | yes | per-site zoom, This Site's choices, the sites with ad blocking off, cookie banners off, tracking parameters kept | `settings.siteZoomList`, `settings.sitePreferences`, `blocking.offSites`, `cookieBanners.offSites`, `trackingParameters.keptSites` |
-| Block Lists | yes | which lists the profile turned on or off | `blocking.lists` (the profile's choices only) |
-| Add-ons | yes | userscripts with `script.user.js`, their `@require` files, `resources.json` and `@resource` files; extensions with their downloaded file, their `local:` and `sync:` values, and their registered content scripts and menu items (a restored extension hears no `onInstalled`, so it would not make them again); per-site CSS and hidden elements | `userscripts.installed`, `extensions.installed`, `addOns.siteRules`, the profile's `AddOns` folder, the store |
+| Block Lists | yes | which lists the profile turned on or off, My Filters' text and switch, the lists added by address | `blocking.lists` (the profile's choices only), `blocking.myFilters` (not which text last converted, the device's business), `blocking.customLists` |
+| Add-ons | yes | userscripts with `script.user.js` (edited code as it is now, with its edited mark), their `@require` files, `resources.json` and `@resource` files, what they store (`GM_setValue`) and the hosts they were allowed or refused; extensions with their downloaded file, their `local:` and `sync:` values, their network rules (`dynamic` and `rulesets`), and their registered content scripts and menu items (a restored extension hears no `onInstalled`, so it would not make them again); per-site CSS and hidden elements | `userscripts.installed`, `extensions.installed`, `addOns.siteRules`, the profile's `AddOns` folder, the store (`userscript:`, `userscript-connect:`, `extension:`, `extension-rules:` and `extension-host:` owners) |
 | Open Tabs | no | each normal tab's address and title, and which one is selected | the store's session |
 | History | no | every page, with its title, last visit and visit count | the store |
 | Video Positions & Subtitle Delays | no | the 500 positions and 500 delays, with the page and title Continue Watching shows | the store |
@@ -480,15 +506,23 @@ verifiers, paired phones and their credentials, the TV's certificate,
 agent access, the device's block-list fetch state, private tabs, Recently
 Closed, Back and Forward lists and session storage, tab snapshots,
 favourites' icon images, the advanced rules the guard stopped on a site,
-what userscripts store (`GM_setValue`), the hosts a userscript was allowed
-to reach, an extension's dynamic network rules, and the subtitle files sent
-from the phone. Four of those are left out because the owner's list did not
-name them; adding one is a line in `ProfileBackup.contents`. The subtitle
-files stay out by decision (2026-11-10): the Video section carries a few
-numbers per video, where it stopped and how its subtitles were moved, and
-a subtitle file is the content itself, up to 2 MB each and 8 MB for the 20
-kept, which would take a third of the file's 24 MB; the phone that sent a
-file has it still. Guest has no backup.
+an extension's session network rules, what userscripts and extensions
+store from private tabs (in memory only), and the subtitle files sent from
+the phone. The subtitle files stay out by decision (2026-11-10): the Video
+section carries a few numbers per video, where it stopped and how its
+subtitles were moved, and a subtitle file is the content itself, up to
+2 MB each and 8 MB for the 20 kept, which would take a third of the file's
+24 MB; the phone that sent a file has it still. Guest has no backup.
+
+What add-ons store, a userscript's allowed hosts and an extension's
+dynamic network rules joined the Add-ons section on 2026-11-10
+(`feat/phone-addons`): left out, a restored script started over (its
+counters at 0, every host asked about again) and an extension lost its
+own blocking rules though its code came back. A restore checks each as
+the app checks a write: values are JSON within `ScriptStorageBudget`, a
+host is a site with the answer `true` or `false`, `dynamic` reads as a
+list of rules and `rulesets` as the choices object; anything else is
+skipped and counted (`ProfileBackupTests.addOnValuesChecked`).
 
 **The file.** One JSON document, keys sorted: `format`
 (`web-browser-profile-backup`), `version` (1), `build` (the build stamp),
@@ -567,8 +601,15 @@ the browser leaves the profile as for a switch (its tabs saved, its
 private tabs closed), the plan is written into the suite, the store and
 the add-on folders, and the profile opens again, so every library and
 list is made from what was written and none writes its old values back.
-Block lists compile again when their choice changed; add-ons apply from
-the next page load. The saved tabs come back even with On Launch set to
+Block lists compile again when their choice changed; My Filters convert
+again when the profile opens (a restore never marks a text converted), and
+lists added by address are fetched at the refresh that follows. My
+Filters' text goes through a save's checks (line breaks, the share), and
+each list added by address through an add's (`CustomBlocklists.valid`).
+Merge keeps the profile's rules and switch and adds each line of the
+file's it lacks while they fit, and the lists it lacks; Replace takes the
+file's. A file made before these had no such fields, and a restore of it
+leaves them alone. Add-ons apply from the next page load. The saved tabs come back even with On Launch set to
 Home Page. The TV shows "Restored from a backup".
 
 ## The store in Caches

@@ -1470,7 +1470,10 @@ grouped by kind (`BlocklistCatalog`). The owner's fifteen lists are on by
 default and exist even without a catalog. A list both catalogs name appears
 once: uBlock's copy of an AdGuard list gives way to AdGuard's Safari build,
 and the same address in both catalogs keeps uBlock's entry. The app bundles
-both catalogs and fetches them again every 7 days.
+both catalogs and fetches them again every 7 days. The page also has My
+Filters, the owner's own rules ([My Filters](#my-filters)), and an Added by
+Address section for lists added by their address
+([Lists added by address](#lists-added-by-address)).
 
 Each group uses, in order: JSON converted on the TV from exactly its lists,
 the bundled JSON built from exactly its lists, or the bundled group of the
@@ -1551,6 +1554,7 @@ compiled set is 77 MB in Caches and minutes of compiling on the TV:
 | What | Kept | Where |
 | --- | --- | --- |
 | Which lists are on | per profile | `blocking.lists` in the profile's suite; Guest's are the app's defaults, in memory |
+| My Filters, lists added by address | per profile | `blocking.myFilters`, `blocking.customLists` in the profile's suite ([My Filters](#my-filters)) |
 | Block Ads & Trackers, sites with blocking off | per profile | the profile's settings, `blocking.offSites` |
 | Catalogs, raw lists, validators, compile times | the device | `Caches/Blocklists`, `blocking.listState` in the standard suite |
 | Converted groups, compiled lists, advanced-rule engines | the device, shared by content | `Caches/Blocklists/groups`, `Caches/ContentRuleLists`, `Caches/Blocklists/advanced` |
@@ -1806,6 +1810,108 @@ every group's JSON and recompile about 144,000 rules (12 s on the TV),
 leaving the old state in force meanwhile. On the TV, `/trackers` loaded both
 scripts with blocking off and blocked both with it on again.
 
+### My Filters
+
+Settings > Ad Blocking > My Filters, and Library > My Filters on the
+phone ([`remote.md`](remote.md#my-filters-on-the-phone)), hold the owner's
+own rules, as uBlock Origin's "My filters" and AdGuard's "User rules" do:
+one text in the lists' syntax, comments and blank lines kept. Network
+rules, `##` hiding, `#@#` and `@@` exceptions, `$important`, and
+scriptlets in either syntax (`##+js(…)`, `#%#//scriptlet(…)`) all work.
+The text is a profile's (`MyFilters`, `blocking.myFilters` in its suite,
+30 KB of text; [`storage.md`](storage.md#userdefaults-budget)), with one
+switch for all of it.
+
+A save keeps the text and converts it with the lists' converter and
+advanced-rule engine into a group of its own, `mine`, compiled after the
+lists (`ProfileBlocklists.groups`), so a rule means here what it means in
+a list. The owner's rules are their own: their `trusted-` scriptlets run,
+as AdGuard runs a user rule's. Before converting, `MyFiltersCheck` reads
+each line as the converter will and names every one it cannot read, by its
+line number as written (`||x^$no-such-option`, raw JavaScript, uBO's HTML
+filtering); one such line stops the conversion. The text is still saved,
+so it can be fixed, but the rules in use stay the last ones that converted
+(`MyFilters.applied`), as a list keeps its last good JSON. Settings and the
+phone show the line and the converter's reason; the diagnostics log gives
+only the line number, since a rule may name a site. The converted JSON,
+advanced rules and exceptions live in `Caches/Blocklists/groups` with the
+converted groups, named by content and shared by profiles with the same
+text. A purge or a restore converts the text again when the profile opens.
+Converting a few rules takes milliseconds; compiling `mine` well under a
+second in the simulator.
+
+WebKit applies an `ignore-previous-rules` rule only to the rules before it
+in the same compiled list. Measured on the Mac's WebKit
+(`scripts/blocklists/exception-scope.swift` against the test server's
+`/my-filters`), which applies content rule lists with the same code as the
+TV's:
+
+| Lists | Blocked script | Hidden line |
+| --- | --- | --- |
+| A list with a block and a hiding rule | blocked | hidden |
+| The same, and the exceptions as a list of their own (either order) | blocked | hidden |
+| The exceptions before the rules, same list | blocked | hidden |
+| The exceptions after the rules, same list | loaded | hidden (the exception named the page by its address) |
+| A hiding rule for those pages only, the exception after it | | shown |
+| A hiding rule for every page, the converter's `$elemhide` exception (`.*` with `if-domain`) after it | | shown |
+
+So a group of its own cannot unblock what a list blocks. The `@@` rules of
+My Filters convert to `ignore-previous-rules` rules, which also go at the
+end of every other group's JSON (`ExceptionTail`); each group then compiles
+under a name made of both digests, so the same JSON with other exceptions
+is another compiled list, and the old one stays attached until the new one
+is in. A save that changes only blocks and hiding rules compiles `mine`
+alone; one that changes the exceptions compiles every group again (about
+18.5 s until the next load had them, in the simulator; the TV's time is device-checklist item 54). A group
+that the exceptions would push past 150,000 rules keeps its JSON without
+them, and the log says so. The `e2e-secure` check `checkFilters` shows it
+in the simulator with the real compiled lists: `@@/my-filters/custom.js`
+lets through what a list added by address blocks, and
+`@@||google-analytics.com^` what the default lists block.
+
+What this cannot do:
+
+- A `#@#selector` exception undoes the owner's own `##selector` rules and
+  the lists' advanced rules (the engine pairs them over every group), not
+  the lists' compiled hiding rules: the converter applies `#@#` by
+  rewriting the matching hiding rules' domains, which needs them in the
+  same input. `@@||site^$elemhide` (or `$document`) does reach them, since
+  it converts to an exception: it turns off all of a site's hiding.
+- A list's `$important` block normally beats a user's plain `@@`; here
+  the owner's exception comes after it in the compiled list and wins.
+- The converter drops a list's rule that an exception in the same input
+  overrides; the lists are converted without the owner's exceptions, so
+  that pruning does not happen and the exception does the work at load
+  time instead. The result is the same.
+- A scriptlet exception (`#@#+js(…)`) of the owner's turns off the lists'
+  scriptlet with the same call: the engine is built over every group's
+  advanced rules, My Filters' last (`MyFiltersTests`).
+
+My Filters follow Blocking on This Site and the global switch as the lists
+do: they are one of the compiled lists a tab attaches and detaches.
+
+### Lists added by address
+
+Under Ad Blocking's Added by Address section on the TV, and Library > My
+Filters on the phone, a filter list can be added by its http or https
+address and a name (`CustomBlocklists`, `blocking.customLists` in the
+profile's suite, ten lists, 4 KB). An address with a user name or
+password is refused: lists are fetched without credentials, and one in
+the address would sit in the settings and their backups. So is one a
+catalog already has (that list has its own switch).
+
+Each becomes a `Blocklist` of the `custom` kind, never trusted (its
+`trusted-` scriptlets are dropped) and on only in the profile that added
+it, and from there it is a catalog list: fetched, refreshed by its own `!
+Expires:` line, checked (size, not HTML, has rules) and converted on the
+TV with the same failure handling ([Refreshing](#refreshing)). Plain HTTP
+is allowed for these lists and their includes only. They form a group of
+their own, `custom`, with uBlock Unbreak as every group, so adding one
+converts only that group; the hosts group is not pruned against them, so
+the bundled hosts group still matches. The same address in two profiles is
+one list on the device. Settings shows when each was fetched, or what
+stopped it (`customListProblem`), and holding Select on one offers Remove.
+
 ### The counter
 
 The count comes from the private
@@ -2021,11 +2127,25 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
   here), `@connect` hosts, sizes and SHA-256. `@require` and `@resource`
   addresses with `#sha256=` must match. Resources are pinned like
   `@require` files and handed to the script in its injection.
+- **From the phone.** Library > Add-ons on the phone remote
+  ([`remote.md`](remote.md#add-ons-on-the-phone)) opens the same sheet for
+  a pasted address, a `.user.js` file from the phone (installed with no
+  address; the record keeps the file's name, and a relative `@require`
+  cannot resolve), and New Userscript. Its editor saves an installed
+  script's code without the sheet only when `UserscriptEdit.review` finds
+  the same patterns, `@noframes`, grants, `@connect` hosts, `@require` and
+  `@resource` files and world as in the installed code; any change opens
+  the sheet ("Edited on the phone: what it may do has changed"), whose
+  Install (Save Changes) keeps the script's id, switches and values. An
+  edited script is marked edited (`InstalledUserscript.edited`) until an
+  update or another install replaces its code; the sheet for an update
+  says the edits are replaced.
 - **Updates.** Check for Updates reads `@updateURL` (or `@downloadURL`, or
   the install address), and a newer `@version` (Greasemonkey's comparison)
   shows the sheet again. Once a day, 20 s after a launch when the last
   check is a day old, the app reads the same address for every installed
-  script; Settings then shows "Update to <version>" on each that has one,
+  script (one from a file or the phone too, when it names `@updateURL` or
+  `@downloadURL`); Settings then shows "Update to <version>" on each that has one,
   and a toast says how many. Nothing installs without the sheet.
 - **Built in.** AdGuard Popup Blocker 2.5.117, off by default. It grants
   `unsafeWindow`, so it runs among the page's scripts in every frame. On a
@@ -2047,7 +2167,11 @@ For extensions that are mostly content scripts. Install from a `.crx` or
 (`https://clients2.google.com/service/update2/crx?response=redirect&…`;
 the sheet opens like a userscript's, and the extension keeps that address,
 not the temporary `.crx` one it redirects to), or a `.crx`, `.xpi` or
-`.zip` address in Settings > Extensions.
+`.zip` address in Settings > Extensions, or from the phone's Add-ons page
+by address or as a file of up to 32 MB (`ExtensionArchive.maxFileBytes`,
+the same limit as a download). One from a file has no address: its id
+comes from its manifest's name (`ExtensionID.forFile`), so a newer file of
+the same extension installs over it, and it has no Check for Update.
 
 - **Archive** (`ExtensionArchive`). A CRX2 or CRX3 header is skipped (the
   signature is not checked); the ZIP is read from its central directory,
@@ -2325,10 +2449,24 @@ generated (four digits in a row, hashes, `css-`/`sc-` prefixes), else
 `UserDefaults`), applies to the site and its subdomains in normal and
 private tabs, and is injected as `selector { display: none !important; }`
 from the next load and at once on the page. This Site shows the count and
-Show Hidden Elements Again; Settings > Userscripts lists every rule. The
+Show Hidden Elements Again; Settings > Userscripts lists every rule, and
+the phone's Add-ons page lists them by site with Unhide and Unhide All,
+beside the site's CSS ([`remote.md`](remote.md#add-ons-on-the-phone)). A
+change from the phone reaches open pages of the site at once: the style
+element the page got at its load and the ones Hide an Element added are
+all marked `data-wb-site-rules`, and `SiteStyleRules.liveScript` replaces
+them with the site's rules as they are now. The
 picker starts over only when the pointer reaches another element: its own
 outline is a DOM change that makes the browser check the pointer again, and
 on the TV that first undid every Up.
+
+A rule like `example.com##.ad` made here would be cleaner as a line of
+My Filters ([My Filters](#my-filters)): one place for every hiding rule,
+the lists' syntax, `#@#` exceptions, and WebKit's own hiding instead of an
+injected style sheet. It stays in the site CSS for now (not migrated,
+2026-11-10): the picker's rules are This Site's to show and undo, and
+moving them would change Show Hidden Elements Again and the add-ons'
+backup section.
 
 Hit testing (`elementFromPoint`) cannot find three kinds of full-page
 backdrop, so pointing cannot select them. A layer with `pointer-events:

@@ -107,6 +107,7 @@ def index(handler, query):
             ("/dialogs", "alert, confirm and prompt (also ?kind=confirm, ?kind=prompt, ?frame=1, ?delay=5)"),
             ("/heavy", "Heavy JavaScript"),
             ("/trackers", "Tracker page (ad blocking)"),
+            ("/my-filters", "My Filters: an element to hide, a script to block, a script a list added by address blocks (/filters/custom.txt), and a tracker"),
             ("/find", "Find on Page: fixed text"),
             ("/article", "An article long enough for Reader"),
             ("/narrow", "A fixed 1000-pixel centred column (Fit to Width)"),
@@ -130,6 +131,7 @@ def index(handler, query):
             ("/cookie-banner", "A cookie consent pop-up with Accept all and Reject all (Answer Cookie Banners)"),
             ("/tracking-links", "Links with tracking parameters, and one through Google's /url redirect"),
             ("/userscripts", "Userscripts: a sample to install, what it may reach, and its stored count"),
+            ("/addons", "Add-ons on the phone: a script's box, a box for site CSS and an element to hide, each reported"),
             ("/extension", "Extensions: a sample extension to install, its content script, background page and storage"),
             ("/ext-extras", "Extension extras: ports, network rules, a popup and an options page"),
             ("/audio", "An audio-only page that reports its playback every 2 s (background audio, Now Playing)"),
@@ -1010,6 +1012,34 @@ def trackers(handler, query):
     )
 
 
+@route("/my-filters")
+def my_filters(handler, query):
+    # Each line says what came of one rule kind; the title sums them up for scripts
+    # (e2e-filters.mts), once every script has loaded or failed. Rules to try:
+    #   ##.wb-own-ad                 hides the first line (My Filters' hiding rule)
+    #   /my-filters/blocked.js       blocks the second (My Filters' block)
+    #   /filters/custom.txt          a list to add by address: it blocks the third
+    #   @@/my-filters/custom.js      My Filters' exception undoes that list's block
+    #   @@||google-analytics.com^    and a default list's block of the fourth
+    return page(
+        "My Filters",
+        "<p id=own class=wb-own-ad>A line My Filters can hide (##.wb-own-ad)</p>"
+        "<p id=script>/my-filters/blocked.js: waiting</p>"
+        "<p id=custom>/my-filters/custom.js: waiting</p>"
+        "<p id=ga>google-analytics.com: waiting</p>"
+        "<p>The list to add by address: <code>http://" + html.escape(handler.headers.get("Host") or "")
+        + "/filters/custom.txt</code></p>"
+        "<script>var seen = {}; function mark(id, ok) { seen[id] = ok ? 'loaded' : 'blocked';"
+        "document.getElementById(id).textContent = id + ': ' + seen[id]; done(); }"
+        "function done() { if (Object.keys(seen).length < 3) return; setTimeout(function () {"
+        "var own = getComputedStyle(document.getElementById('own')).display === 'none' ? 'hidden' : 'shown';"
+        "document.title = 'own=' + own + ' script=' + seen.script + ' custom=' + seen.custom + ' ga=' + seen.ga; }, 500); }</script>"
+        '<script src="/my-filters/blocked.js" onload="mark(\'script\', true)" onerror="mark(\'script\', false)"></script>'
+        '<script src="/my-filters/custom.js" onload="mark(\'custom\', true)" onerror="mark(\'custom\', false)"></script>'
+        '<script src="https://www.google-analytics.com/analytics.js" onload="mark(\'ga\', true)" onerror="mark(\'ga\', false)"></script>',
+    )
+
+
 @route("/cookie-banner")
 def cookie_banner(handler, query):
     # A consent pop-up no autoconsent rule knows, so only its heuristic finds it. Each button
@@ -1716,6 +1746,57 @@ def userscripts_gm2(handler, query):
         "form-multipart/form-data, cookie-true, anonymous-false, cookie-list-1, urlchange-gm2%3Fpushed%3D1; "
         "a toast for the notification; This Site lists the command, which logs menu-ran and opens /article "
         "in a background tab.</p></body></html>"
+    )
+
+
+# Add-ons on the phone (docs/remote.md): a userscript to install from the phone, and a page that
+# reports what it ran and how it looks, so a check needs no screenshot.
+PHONE_USERSCRIPT = """// ==UserScript==
+// @name         WB Phone Sample
+// @namespace    wb-test
+// @version      1.0
+// @description  Writes its mark into the page's script box
+// @match        http://*/addons*
+// @grant        none
+// ==/UserScript==
+var wbPhoneMark = 'v1';
+var box = document.getElementById('phone-box');
+if (box) { box.textContent = 'WB Phone Sample ran: ' + wbPhoneMark; box.dataset.ran = wbPhoneMark; }
+"""
+
+
+@route("/addons")
+def addons(handler, query):
+    # Every 300 ms, and at once when an element comes or goes, the page reports to the log
+    # (/beacon?addons=...) and in its title when one of three things changed: which version of
+    # the phone's script ran, the CSS box's colour, and whether the element to hide is shown. The element covers most
+    # of the screen, so Hide an Element finds it wherever the pointer is.
+    return page(
+        "Add-ons from the phone",
+        "<p id=phone-box style='border:4px solid #c00; padding:16px'>No script ran here.</p>"
+        "<p id=css-box style='color: rgb(200, 0, 0)'>Site CSS turns this text green.</p>"
+        "<div id=hide-me style='position:fixed; left:40px; right:40px; top:240px; bottom:40px; "
+        "background:#fde; border:4px dashed #c00'>Hide an Element hides this.</div>"
+        "<script>var last = {};"
+        "function report(key, value) { if (last[key] !== value) { last[key] = value;"
+        " fetch('/beacon?addons=' + key + '-' + encodeURIComponent(value) + '&at=' + Date.now()); } }"
+        "function check() {"
+        " var script = document.getElementById('phone-box').dataset.ran || 'none';"
+        " var css = getComputedStyle(document.getElementById('css-box')).color.replace(/ /g, '');"
+        " var hidden = String(getComputedStyle(document.getElementById('hide-me')).display === 'none');"
+        " report('script', script); report('css', css); report('hidden', hidden);"
+        # The same in the title, which the phone remote's state carries at once, with this
+        # document's start time to tell one load from the next.
+        " var title = 'Add-ons ' + Math.round(performance.timeOrigin) + ' script=' + script + ' css=' + css"
+        "   + ' hidden=' + hidden;"
+        # Only a new title: setting one is itself a change the observer sees.
+        " if (document.title !== title) { document.title = title; }"
+        "}"
+        # A style sheet added or removed is reported at once: WebKit may slow the timer of a page
+        # nobody touches, and a change from the phone must show without one.
+        "new MutationObserver(check).observe(document.documentElement, { childList: true, subtree: true });"
+        "setInterval(check, 300);</script>"
+        '<p><a href="/addons/phone.user.js">Install WB Phone Sample</a></p>',
     )
 
 
@@ -2870,6 +2951,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.sign_in(parse_qs(url.query).get("user", [""])[0])
         if url.path == "/beacon":
             return self.send(204, "")
+        if url.path in ("/my-filters/blocked.js", "/my-filters/custom.js"):
+            # No cache: a check that loads the page again must ask again.
+            return self.send(200, "window.wbLoaded = (window.wbLoaded || 0) + 1;", "text/javascript")
+        if url.path == "/filters/custom.txt":
+            # A list to add by address (My Filters): one rule, for /my-filters.
+            return self.send(
+                200,
+                "! Title: WB test list\n! Expires: 1 hours\n! A list added by address blocks this script:\n"
+                "/my-filters/custom.js\n",
+                "text/plain; charset=utf-8",
+            )
         if url.path in ("/trusted-click/report", "/trusted-click/popup"):
             entry = {k: v[0] for k, v in parse_qs(url.query).items()}
             entry |= {"kind": url.path.rsplit("/", 1)[1], "host": self.headers.get("Host") or ""}
@@ -3014,6 +3106,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, svg, "image/svg+xml")
         if url.path == "/userscripts/echo":
             return self.send(200, "GET;cookie=" + (self.headers.get("Cookie") or ""), "text/plain")
+        if url.path == "/addons/phone.user.js":
+            return self.send(200, PHONE_USERSCRIPT, "text/javascript; charset=utf-8")
         if url.path == "/userscripts/page.user.js":
             return self.send(200, PAGE_USERSCRIPT, "text/javascript; charset=utf-8")
         if url.path == "/userscripts/lib.js":

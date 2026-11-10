@@ -13,8 +13,10 @@
 import Foundation
 
 public enum DefaultsBudget {
-    /// The whole budget for the app's defaults, far below the 512 KB warning.
-    public static let total = 400 * 1024
+    /// The whole budget for the app's defaults, far below the 512 KB warning. It was 400 KB until
+    /// My Filters and the lists added by address took 36 KB (2026-11-10): every other share was
+    /// sized for what it holds, and the bookmarks' 1,500 would no longer fit.
+    public static let total = 436 * 1024
     /// Left for the settings themselves (about 1 KB today) and keys the system writes. It was
     /// 16 KB until 3 KB of it went to `pairedPhones`, and 13 KB until 3 KB went to `searchEngines`.
     public static let settingsRoom = 10 * 1024
@@ -76,11 +78,23 @@ public enum DefaultsBudget {
     /// about 2.2 KB; a changed keyword about 25.
     public static let searchEngines = Share(maxItems: 27, maxBytes: 3 * 1024, maxItemBytes: 640)
 
+    /// A profile's My Filters (`MyFilters`): one record, the text, its switch and a digest. uBlock
+    /// Origin's and AdGuard's own rules are usually a few KB, tens to a few hundred rules of about
+    /// 40 bytes; 30 KB of text (`MyFilters.maxTextBytes`) is about 750 such rules, and the rest
+    /// is for the JSON escapes of quotes and backslashes. A longer set belongs in a list added by
+    /// address.
+    public static let myFilters = Share(maxItems: 1, maxBytes: 32 * 1024, maxItemBytes: 32 * 1024)
+    /// A profile's lists added by address (`CustomBlocklists`): an address of at most 512
+    /// characters, a name of at most 60 and a switch. A typical one (a 70-character address, a
+    /// 20-character name) takes about 120 bytes; the 10 allowed at their longest about 6 KB, so a
+    /// long address or two pushes the last one out of a full list, refused at the add.
+    public static let customBlocklists = Share(maxItems: 10, maxBytes: 4 * 1024, maxItemBytes: 640)
+
     /// Every share; with `settingsRoom` they add up to at most `total`.
     public static let shares = [
         bookmarks, fallbackSession, siteZooms, sitePreferences, blockingOffSites, disabledAdvancedRules,
         blocklistChoices, blocklistState, cookieBannerOffSites, trackingParameterSites, addOns, siteRules, pairedPhones,
-        searchEngines,
+        searchEngines, myFilters, customBlocklists,
     ]
 
     public struct Share: Sendable {

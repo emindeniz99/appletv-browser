@@ -58,11 +58,17 @@ public struct InstalledUserscript: Codable, Equatable, Identifiable, Sendable {
     /// Off by default: a private tab runs no userscript unless this is on.
     public var runsInPrivateTabs: Bool
     public var isBuiltIn: Bool
+    /// The name of the file it came from when it was installed from a file picked on the phone
+    /// (`sourceURL` is then nil); nil otherwise. A script with neither was written on the phone.
+    public var fileName: String?
+    /// True once its code was edited on the phone: Check for Updates then asks before replacing
+    /// the edits. Nil (not written) for code as it was installed.
+    public var edited: Bool?
 
     public init(
         id: String, name: String, namespace: String, version: String, sourceURL: String?, sha256: String, bytes: Int,
         requires: [PinnedFile], resourcesSHA256: String? = nil, resourceBytes: Int? = nil, isEnabled: Bool,
-        runsInPrivateTabs: Bool = false, isBuiltIn: Bool = false
+        runsInPrivateTabs: Bool = false, isBuiltIn: Bool = false, fileName: String? = nil, edited: Bool? = nil
     ) {
         self.id = id
         self.name = name
@@ -77,7 +83,12 @@ public struct InstalledUserscript: Codable, Equatable, Identifiable, Sendable {
         self.isEnabled = isEnabled
         self.runsInPrivateTabs = runsInPrivateTabs
         self.isBuiltIn = isBuiltIn
+        self.fileName = fileName
+        self.edited = edited
     }
+
+    /// Its code was edited on the phone since it was installed.
+    public var isEdited: Bool { edited == true }
 
     /// Two scripts are the same script, for an update, when name and namespace match, as in
     /// Greasemonkey.

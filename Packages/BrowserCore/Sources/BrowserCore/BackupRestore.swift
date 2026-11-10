@@ -79,6 +79,13 @@ public enum AddOnPaths {
 
     static func owner(userscript id: String) -> String { "userscript:" + id }
     static func owner(extension id: String) -> String { "extension:" + id }
+    /// The hosts the user let a script's requests reach, or refused (`UserscriptLibrary.connectOwner`).
+    static func connectOwner(userscript id: String) -> String { "userscript-connect:" + id }
+    /// An extension's dynamic network rules and ruleset choices (`ExtensionRules.owner`).
+    static func rulesOwner(extension id: String) -> String { "extension-rules:" + id }
+    /// The keys of `rulesOwner` a backup carries: the rules `updateDynamicRules` added and the
+    /// rulesets `updateEnabledRulesets` turned on and off. Session rules live in memory.
+    static let ruleKeys: Set<String> = ["dynamic", "rulesets"]
     /// What the extension host keeps for an extension besides its storage (`ExtensionLibrary`):
     /// its registered content scripts and menu items, under `hostKeys`. A restored extension
     /// hears no `onInstalled`, so without them it would not make them again.
@@ -87,8 +94,8 @@ public enum AddOnPaths {
     public static let menusKey = "menus"
     static let hostKeys: Set<String> = [registeredScriptsKey, menusKey]
     /// What else a script or extension keeps in the store, which goes when it does.
-    static func otherOwners(userscript id: String) -> [String] { ["userscript-connect:" + id] }
-    static func otherOwners(extension id: String) -> [String] { ["extension-rules:" + id] }
+    static func otherOwners(userscript id: String) -> [String] { [connectOwner(userscript: id)] }
+    static func otherOwners(extension id: String) -> [String] { [rulesOwner(extension: id)] }
 }
 
 /// A section's store changes: clear it first (Replace), then add these.
@@ -135,6 +142,9 @@ public struct AddOnWrite: Sendable, Equatable {
     public var removedExtensions: [String] = []
     public var writtenUserscripts: [BackupUserscript] = []
     public var writtenExtensions: [BackupExtension] = []
+    /// What the store holds for an add-on after the restore, by owner (`userscript:<id>`,
+    /// `userscript-connect:<id>`, `extension-rules:<id>`): each replaces what the owner had.
+    public var values: [String: [String: String]] = [:]
 }
 
 public enum RestoreMode: String, Sendable, CaseIterable {
@@ -208,12 +218,16 @@ public struct RestorePlan: Sendable {
     public var bookmarks: [BackupBookmark]?
     public var website: BackupWebsite?
     public var blockLists: [String: Bool]?
+    /// My Filters and the lists added by address afterwards; nil leaves them as they are.
+    public var myFilters: MyFilters?
+    public var customLists: CustomBlocklists?
     public var addOns: AddOnWrite?
     public var tabs: TabWrite?
     public var history: StoreWrite<BackupVisit>?
     public var video: VideoWrite?
     public var report: [BackupSection: SectionReport] = [:]
-    /// The block lists' choice changed, so they compile again.
+    /// The block lists' choice, My Filters or the lists added by address changed, so they convert
+    /// and compile again.
     public var blockListsChanged = false
 
     init(mode: RestoreMode) {
@@ -294,11 +308,20 @@ extension ProfileBackup {
         }
         if sections.contains(.blockLists) {
             contents.blockLists = stored(BackupKeys.blockLists, BlocklistChoices.self)?.overrides ?? [:]
+            let mine = stored(BackupKeys.myFilters, MyFilters.self) ?? MyFilters()
+            contents.myFilters = BackupMyFilters(text: mine.text, isEnabled: mine.isEnabled)
+            contents.customLists = stored(BackupKeys.customLists, CustomBlocklists.self)?.lists ?? []
         }
         if sections.contains(.addOns) {
+            let nonEmpty = { (values: [String: String]) in values.isEmpty ? nil : values }
             let scripts = (stored(BackupKeys.userscripts, [InstalledUserscript].self) ?? [])
                 .filter { AddOnPaths.isUserscriptID($0.id) }
-                .map { BackupUserscript(record: $0, files: userscriptFiles($0, source)) }
+                .map { record in
+                    BackupUserscript(
+                        record: record, files: userscriptFiles(record, source),
+                        storage: nonEmpty(source.scriptValues(owner: AddOnPaths.owner(userscript: record.id))),
+                        connect: nonEmpty(source.scriptValues(owner: AddOnPaths.connectOwner(userscript: record.id))))
+                }
             let extensions = (stored(BackupKeys.extensions, [InstalledExtension].self) ?? [])
                 .filter { ExtensionID.isValid($0.id) }
                 .map { record in
@@ -307,7 +330,10 @@ extension ProfileBackup {
                         storage: source.scriptValues(owner: AddOnPaths.owner(extension: record.id))
                             .filter { $0.key.hasPrefix("local:") || $0.key.hasPrefix("sync:") },
                         host: source.scriptValues(owner: AddOnPaths.hostOwner(extension: record.id))
-                            .filter { AddOnPaths.hostKeys.contains($0.key) })
+                            .filter { AddOnPaths.hostKeys.contains($0.key) },
+                        rules: nonEmpty(
+                            source.scriptValues(owner: AddOnPaths.rulesOwner(extension: record.id))
+                                .filter { AddOnPaths.ruleKeys.contains($0.key) }))
                 }
             contents.addOns = BackupAddOns(
                 userscripts: scripts, extensions: extensions,
@@ -369,8 +395,15 @@ extension ProfileBackup {
                     "trackingKept": website.trackingKept.count,
                 ])
         }
-        if let lists = contents.blockLists {
-            put(.blockLists, ["on": lists.values.filter { $0 }.count, "off": lists.values.filter { !$0 }.count])
+        if contents.blockLists != nil || contents.myFilters != nil || contents.customLists != nil {
+            let lists = contents.blockLists ?? [:]
+            put(
+                .blockLists,
+                [
+                    "on": lists.values.filter { $0 }.count, "off": lists.values.filter { !$0 }.count,
+                    "rules": contents.myFilters.map { FilterListText.ruleCount(in: $0.text) } ?? 0,
+                    "customLists": contents.customLists?.count ?? 0,
+                ])
         }
         if let addOns = contents.addOns {
             put(
@@ -463,6 +496,17 @@ extension ProfileBackup {
                     file.blockLists ?? [:], current.blockLists ?? [:], replace: replace, context, &report)
                 plan.blockLists = lists
                 plan.blockListsChanged = lists != (current.blockLists ?? [:])
+                if let mine = file.myFilters {
+                    plan.myFilters = planMyFilters(mine, current.myFilters, replace: replace, &report)
+                    plan.blockListsChanged =
+                        plan.blockListsChanged || plan.myFilters.map { $0.text != current.myFilters?.text } ?? false
+                        || plan.myFilters.map { $0.isEnabled != current.myFilters?.isEnabled } ?? false
+                }
+                if let custom = file.customLists {
+                    let lists = planCustomLists(custom, current.customLists ?? [], replace: replace, &report)
+                    plan.customLists = lists
+                    plan.blockListsChanged = plan.blockListsChanged || lists.lists != (current.customLists ?? [])
+                }
             case .addOns:
                 plan.addOns = planAddOns(
                     file.addOns ?? BackupAddOns(), current.addOns ?? BackupAddOns(), replace: replace, &report)
@@ -679,6 +723,71 @@ extension ProfileBackup {
         return result
     }
 
+    /// My Filters from a file, through the checks a save makes: the text as a save normalizes it,
+    /// within the share. Replace takes the file's text and switch; Merge keeps this profile's
+    /// rules and switch and adds each line of the file's it lacks, while they fit. Either way
+    /// nothing is marked converted: the restore converts the text.
+    private static func planMyFilters(
+        _ file: BackupMyFilters, _ current: BackupMyFilters?, replace: Bool, _ report: inout SectionReport
+    ) -> MyFilters? {
+        let text = MyFilters.normalized(file.text)
+        let here = current.map { MyFilters.normalized($0.text) } ?? ""
+        let fileLines = text.split(whereSeparator: \.isNewline).map(String.init).filter {
+            !$0.trimmingCharacters(in: .whitespaces).isEmpty
+        }
+        if replace || here.isEmpty {
+            let mine = MyFilters(text: text, isEnabled: replace ? file.isEnabled : current?.isEnabled ?? file.isEnabled)
+            guard mine.fits() else {
+                report.skip(.full)
+                return nil
+            }
+            report.added += fileLines.count
+            if replace { report.removed += FilterListText.ruleCount(in: here) }
+            return mine
+        }
+        var lines = here.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
+        let present = Set(lines)
+        for line in fileLines {
+            guard !present.contains(line) else {
+                report.kept += 1
+                continue
+            }
+            let next = MyFilters(text: (lines + [line]).joined(separator: "\n"), isEnabled: current?.isEnabled ?? true)
+            guard next.fits() else {
+                report.skip(.full)
+                continue
+            }
+            lines.append(line)
+            report.added += 1
+        }
+        return MyFilters(text: lines.joined(separator: "\n"), isEnabled: current?.isEnabled ?? true)
+    }
+
+    /// The lists added by address from a file, each through the checks an add makes
+    /// (`CustomBlocklists.valid`). Merge adds the ones missing here; Replace takes the file's.
+    private static func planCustomLists(
+        _ file: [CustomBlocklist], _ current: [CustomBlocklist], replace: Bool, _ report: inout SectionReport
+    ) -> CustomBlocklists {
+        let valid = CustomBlocklists.valid(file)
+        report.skip(.invalid, file.count - valid.count)
+        var lists = replace ? [] : current
+        for list in valid {
+            if !replace, current.contains(where: { $0.id == list.id }) {
+                report.kept += 1
+                continue
+            }
+            let next = CustomBlocklists.valid(lists + [list])
+            guard next.count == lists.count + 1 else {
+                report.skip(.full)
+                continue
+            }
+            lists = next
+            report.added += 1
+        }
+        if replace { report.removed += current.filter { list in !lists.contains { $0.id == list.id } }.count }
+        return CustomBlocklists(lists: lists)
+    }
+
     private static func isDigest(_ text: String) -> Bool { text.count == 64 && text.allSatisfy(\.isHexDigit) }
 
     /// Whether a script's files are all there and each matches its record's digest: `.ok`, or
@@ -724,6 +833,81 @@ extension ProfileBackup {
             && items.allSatisfy { $0 <= share.maxItemBytes }
     }
 
+    /// A userscript's values and hosts from the file, each through the checks the app makes when a
+    /// script stores one: values are JSON within `ScriptStorageBudget`; a host is a site with the
+    /// answer `true` or `false`. The rest is skipped as not valid, or past the budget as no room.
+    private static func scriptValues(
+        _ script: BackupUserscript, id: String, into write: inout AddOnWrite, _ report: inout SectionReport
+    ) {
+        var values: [String: String] = [:]
+        for key in (script.storage ?? [:]).keys.sorted() {
+            guard let value = script.storage?[key] else { continue }
+            guard isJSON(value) else {
+                report.skip(.invalid)
+                continue
+            }
+            if ScriptStorageBudget.allows(setting: key, to: value, in: values) {
+                values[key] = value
+            } else {
+                report.skip(.full)
+            }
+        }
+        var hosts: [String: String] = [:]
+        for host in (script.connect ?? [:]).keys.sorted() {
+            guard let answer = script.connect?[host], isSite(host), answer == "true" || answer == "false" else {
+                report.skip(.invalid)
+                continue
+            }
+            if ScriptStorageBudget.allows(setting: host, to: answer, in: hosts) {
+                hosts[host] = answer
+            } else {
+                report.skip(.full)
+            }
+        }
+        write.values[AddOnPaths.owner(userscript: id)] = values
+        write.values[AddOnPaths.connectOwner(userscript: id)] = hosts
+    }
+
+    /// An extension's network rules from the file: `dynamic` a list of rules and `rulesets` the
+    /// choices object, as `ExtensionRules` writes them, within `ScriptStorageBudget`.
+    private static func checkedRules(_ rules: [String: String], _ report: inout SectionReport) -> [String: String] {
+        var kept: [String: String] = [:]
+        for key in rules.keys.sorted() {
+            guard let value = rules[key], AddOnPaths.ruleKeys.contains(key) else {
+                report.skip(.invalid)
+                continue
+            }
+            let data = Data(value.utf8)
+            let valid =
+                key == "dynamic"
+                ? DeclarativeNetRequest.rules(in: data) != nil
+                : ((try? JSONSerialization.jsonObject(with: data)) as? [String: [String]]).map {
+                    Set($0.keys).isSubset(of: ["enabled", "disabled"])
+                } ?? false
+            guard valid else {
+                report.skip(.invalid)
+                continue
+            }
+            if ScriptStorageBudget.allows(setting: key, to: value, in: kept) {
+                kept[key] = value
+            } else {
+                report.skip(.full)
+            }
+        }
+        return kept
+    }
+
+    /// A file's name as a record keeps it: one line, at most `UserscriptEdit.maxFileName` characters.
+    private static func cleanFileName(_ name: String) -> String {
+        String(
+            name.filter { !$0.isNewline && $0.unicodeScalars.allSatisfy { $0.value >= 32 } }
+                .prefix(UserscriptEdit.maxFileName))
+    }
+
+    private static func isJSON(_ text: String) -> Bool {
+        (try? JSONSerialization.jsonObject(with: Data(text.utf8), options: .fragmentsAllowed)) != nil
+    }
+
     private static func planAddOns(
         _ file: BackupAddOns, _ current: BackupAddOns, replace: Bool, _ report: inout SectionReport
     ) -> AddOnWrite {
@@ -760,6 +944,7 @@ extension ProfileBackup {
                     scripts[index].isEnabled = record.isEnabled
                     scripts[index].runsInPrivateTabs = record.runsInPrivateTabs
                     if scripts[index] != before { report.changed += 1 }
+                    scriptValues(script, id: record.id, into: &write, &report)
                 } else {
                     report.kept += 1
                 }
@@ -787,6 +972,7 @@ extension ProfileBackup {
                 break
             }
             record.sourceURL = record.sourceURL.flatMap { BookmarkFile.webURL($0)?.absoluteString }
+            record.fileName = record.fileName.map(cleanFileName)
             guard addOnsFit(scripts + [record], extensions) else {
                 report.skip(.full)
                 continue
@@ -798,10 +984,12 @@ extension ProfileBackup {
             } else {
                 report.needsReinstall += 1
             }
+            scriptValues(script, id: record.id, into: &write, &report)
         }
         var seenExtensions = Set<String>()
         for item in file.extensions {
-            let record = item.record
+            var record = item.record
+            record.fileName = record.fileName.map(cleanFileName)
             guard ExtensionID.isValid(record.id), seenExtensions.insert(record.id).inserted, isDigest(record.sha256)
             else {
                 report.skip(.invalid)
@@ -843,6 +1031,7 @@ extension ProfileBackup {
             }
             write.writtenExtensions.append(
                 BackupExtension(record: record, file: item.file, storage: storage, host: host))
+            write.values[AddOnPaths.rulesOwner(extension: record.id)] = checkedRules(item.rules ?? [:], &report)
         }
         // Site rules: each checked as Hide an Element and per-site CSS check it.
         var rules = SiteStyleRules(rules: replace ? [] : current.siteRules)
@@ -1036,6 +1225,8 @@ extension ProfileBackup {
             set(TrackingParameterSites(hosts: website.trackingKept), BackupKeys.trackingKept)
         }
         if let lists = plan.blockLists { set(BlocklistChoices(overrides: lists), BackupKeys.blockLists) }
+        if let mine = plan.myFilters { set(mine, BackupKeys.myFilters) }
+        if let custom = plan.customLists { set(custom, BackupKeys.customLists) }
         if let addOns = plan.addOns {
             for id in addOns.removedUserscripts {
                 sink.removeAddOnFiles(at: AddOnPaths.userscriptFolder(id))
@@ -1069,6 +1260,9 @@ extension ProfileBackup {
                     item.host.filter { AddOnPaths.hostKeys.contains($0.key) },
                     owner: AddOnPaths.hostOwner(extension: id))
                 for owner in AddOnPaths.otherOwners(extension: id) { sink.replaceScriptValues([:], owner: owner) }
+            }
+            for owner in addOns.values.keys.sorted() {
+                sink.replaceScriptValues(addOns.values[owner] ?? [:], owner: owner)
             }
             set(addOns.userscripts, BackupKeys.userscripts)
             set(addOns.extensions, BackupKeys.extensions)

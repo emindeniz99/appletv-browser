@@ -219,6 +219,10 @@ public struct RemoteState: Codable, Sendable, Equatable {
     /// engines, the profile), so an open Settings page asks again; absent while the profile is
     /// locked. Says nothing about the values.
     public var settings: Int? = nil
+    /// When My Filters or the lists added by address last changed on the TV (the rules, a switch,
+    /// a conversion that ended, a list fetched), so an open My Filters page asks again; absent
+    /// while the profile is locked.
+    public var filters: Int? = nil
 
     /// A tab as the browser knows it.
     public struct TabInput: Sendable {

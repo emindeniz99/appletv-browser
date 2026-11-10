@@ -107,7 +107,7 @@ export function sendIds(message: Message, ids: string[]): void {
 
 /** Loads a list when its page opens, and again when the TV says it changed, the profile changed or
  *  the connection came back. */
-export function useList(which: 'bookmarks' | 'history' | 'websites', load: () => void): void {
+export function useList(which: 'bookmarks' | 'history' | 'websites' | 'addOns', load: () => void): void {
   const { state, status } = useStore();
   const revision = state?.library?.[which];
   const profile = state?.profile?.id;

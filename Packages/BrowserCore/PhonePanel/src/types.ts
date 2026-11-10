@@ -159,7 +159,9 @@ export interface State {
   /** This phone's session waits for the active profile's PIN; nothing of the profile is sent. */
   phoneLocked?: boolean;
   /** When the Library's lists last changed on the TV (libraryData.ts); absent in Guest and while locked. */
-  library?: { bookmarks: number; history: number; websites: number } | null;
+  library?: { bookmarks: number; history: number; websites: number; addOns?: number } | null;
   /** Changes with the TV's description of its settings (settingsData.ts); absent while locked. */
   settings?: number | null;
+  /** Changes with My Filters and the lists added by address (filtersData.ts); absent while locked. */
+  filters?: number | null;
 }

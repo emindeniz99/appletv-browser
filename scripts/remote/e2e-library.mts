@@ -78,8 +78,8 @@ export async function checkLibrary({ page, watcher, check, origin }: {
   await click('#libraryButton');
   await page.until("$live('#libraryRoot')", 5000);
   const rows = await page.run("return [...document.querySelectorAll('#libraryRoot [data-page]')].map((row) => row.dataset.page);");
-  check('Tabs > Library opens on its root list: Favorites, Bookmarks, History, Websites, Settings',
-    JSON.stringify(rows) === '["favorites","bookmarks","history","websites","settings"]', JSON.stringify(rows));
+  check('Tabs > Library opens on its root list: Favorites, Bookmarks, History, Websites, Settings, Add-ons, My Filters, Diagnostics',
+    JSON.stringify(rows) === '["favorites","bookmarks","history","websites","settings","addons","filters","diagnostics"]', JSON.stringify(rows));
   const before = await bookmarks();
   const favoritesBefore = before.filter((bookmark) => bookmark.fav);
 

@@ -46,7 +46,7 @@ final class PhoneLibrary {
         let library = LibraryStore.shared
         return LibraryRevisions(
             bookmarks: library.bookmarksRevision & 0x7FFF_FFFF, history: library.historyRevision & 0x7FFF_FFFF,
-            websites: WebsiteSettings.fingerprint())
+            websites: WebsiteSettings.fingerprint(), addOns: PhoneAddOns.revision())
     }
 
     func perform(_ command: LibraryCommand, from client: Int) {

@@ -10,7 +10,10 @@ import BrowserCore
 import SwiftUI
 
 struct ExtensionInstallView: View {
-    let url: URL
+    /// The address it installs from; nil for a file picked on the phone (`file`).
+    let url: URL?
+    /// A file from the phone, read instead of fetching `url` (`InstallSheet`).
+    var file: (name: String, data: Data)? = nil
     let done: (_ installed: InstalledExtension?) -> Void
 
     private enum Phase {
@@ -28,7 +31,7 @@ struct ExtensionInstallView: View {
             case .loading:
                 VStack(spacing: 30) {
                     ProgressView()
-                    Text(url.absoluteString).foregroundStyle(.secondary).lineLimit(2)
+                    Text(url?.absoluteString ?? file?.name ?? "").foregroundStyle(.secondary).lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed(let message):
@@ -36,10 +39,11 @@ struct ExtensionInstallView: View {
                     Section {
                         Text(message)
                         Button("Close") { done(nil) }
+                            .accessibilityIdentifier("installSheet.close")
                     } header: {
                         Text("Couldn't Read the Extension")
                     } footer: {
-                        Text(url.absoluteString)
+                        Text(url?.absoluteString ?? file?.name ?? "")
                     }
                 }
             case .ready(let prepared):
@@ -48,7 +52,11 @@ struct ExtensionInstallView: View {
         }
         .task {
             do {
-                phase = .ready(try await ExtensionInstaller.prepare(from: url))
+                if let file {
+                    phase = .ready(try ExtensionInstaller.prepare(data: file.data, sourceURL: nil, fileName: file.name))
+                } else if let url {
+                    phase = .ready(try await ExtensionInstaller.prepare(from: url))
+                }
             } catch {
                 phase = .failed(ExtensionInstaller.message(for: error))
             }
@@ -61,7 +69,9 @@ struct ExtensionInstallView: View {
         return Form {
             Section {
                 Button(prepared.replaces == nil ? "Install" : "Install Again") { install(prepared) }
+                    .accessibilityIdentifier("installSheet.install")
                 Button("Cancel", role: .cancel) { done(nil) }
+                    .accessibilityIdentifier("installSheet.cancel")
             } header: {
                 Text("\(manifest.name) \(manifest.version)")
             } footer: {
@@ -137,7 +147,10 @@ struct ExtensionInstallView: View {
             }
 
             Section {
-                LabeledContent("From", value: prepared.sourceURL.host() ?? prepared.sourceURL.absoluteString)
+                LabeledContent(
+                    "From",
+                    value: prepared.sourceURL.map { $0.host() ?? $0.absoluteString }
+                        ?? String(localized: "A file from the phone: \(prepared.fileName ?? "")"))
                 LabeledContent("Size", value: prepared.data.count.formatted(.byteCount(style: .file)))
                 LabeledContent("Unpacked", value: prepared.unpackedBytes.formatted(.byteCount(style: .file)))
                 LabeledContent("SHA-256", value: String(prepared.sha256.prefix(16)) + "…")
@@ -281,7 +294,10 @@ private struct ExtensionDetailView: View {
                 }
                 Section("About") {
                     LabeledContent("Version", value: item.version)
-                    LabeledContent("From", value: item.sourceURL)
+                    LabeledContent(
+                        "From",
+                        value: item.fileName.map { String(localized: "A file from the phone: \($0)") } ?? item.sourceURL
+                    )
                     LabeledContent("Size", value: item.bytes.formatted(.byteCount(style: .file)))
                     LabeledContent("SHA-256", value: item.sha256)
                     LabeledContent("ID", value: item.id)

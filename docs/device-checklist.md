@@ -369,6 +369,51 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     (note how long after launch it comes and the `memory` lines), and
     `/trackers` with Block Ads & Trackers off says "blocked" twice. Delete
     everything afterwards.
+51. **Add-ons: a file from Files (iPhone).** Save a `.user.js` (the test
+    server's `/addons/phone.user.js`) and a `.crx` to Files on a paired
+    iPhone, then Library > Add-ons > Choose a File…: the picker offers
+    both (the page sets no type filter, since iOS does not know `.crx` or
+    `.xpi`), the panel shows the upload's progress, and the TV opens its
+    install sheet for each. Confirm one from the panel's list of the TV's
+    buttons and cancel the other with the Siri Remote: the panel says
+    which. Record how long a 5 MB extension takes to send. See
+    [`remote.md`](remote.md#add-ons-on-the-phone).
+52. **Add-ons: the editor with the iPhone keyboard.** Edit Code on a
+    script of a few hundred lines: the code shows in monospace without
+    wrapping, scrolls sideways, and typing quotes, `//` and `=>` gets no
+    autocorrection, capitals or smart quotes (iOS's Smart Punctuation is
+    a system setting the page cannot turn off: record whether quotes stay
+    straight). The keyboard does not hide Save; the line count follows.
+    New Userscript fills `@match` with the TV page's site.
+53. **Add-ons on the TV after a phone change.** With a page of a site open
+    on the TV, save CSS for it from the phone and unhide an element
+    hidden with Hide an Element: the page changes at once, without a
+    reload. Turn a script off and on, edit it (a code change only), and
+    reload: the TV runs the edited code. Then Check for Update on the
+    edited script: the phone asks first and the TV's sheet says the edits
+    are replaced.
+54. **My Filters' conversion and compile on the TV.** In a private tab,
+    with the test server running: from the phone, Library > My Filters,
+    save `##.wb-own-ad` and `/my-filters/blocked.js`, then open
+    `/my-filters` on the TV (`own=hidden script=blocked`). Read the
+    diagnostics log: `Converted My Filters` (its time) and `Block list
+    mine: compiled` with the footprint. Then add `@@/my-filters/custom.js`
+    and save: every group compiles again with the exceptions after its
+    rules. Record how long until `Block lists ready` and the app's
+    footprint at most, and check that pages stay blocked meanwhile (the
+    old lists stay attached). Clear the text afterwards; the groups
+    compile once more without the exceptions. See
+    [`engine.md`](engine.md#my-filters).
+55. **My Filters with the TV keyboard.** Settings > Ad Blocking > My
+    Filters with the Siri Remote: Add Rule…, type `example.com##.ad` with
+    the on-screen keyboard and with dictation (record how slow it is and
+    whether dictation mangles `#` and `^`), edit the line, delete it, and
+    turn the switch off and on. The phone's page follows each change.
+56. **A list added by address on the TV.** Settings > Ad Blocking > Add a
+    List by Address…, type `http://<mac>.local:8000/filters/custom.txt`:
+    it shows "Not fetched yet", then "fetched …" after the refresh, and
+    `/my-filters` says `custom=blocked`. Hold Select on it: Remove List
+    removes it. Then add an address with `user:pw@` in it: refused.
 
 ## Results
 

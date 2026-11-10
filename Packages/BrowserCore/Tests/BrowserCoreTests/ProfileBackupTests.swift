@@ -119,6 +119,14 @@ private func sha(_ text: String) -> String { RuleListIdentifier.sha256(Data(text
     profile.set([ext], BackupKeys.extensions)
     profile.files["Extensions/\(ext.id).bin"] = extensionFile
     profile.values["extension:\(ext.id)"] = ["local:theme": "\"night\"", "sync:count": "3"]
+    // What the script stored, the host it was let reach, and the extension's own network rules:
+    // fragile in Caches, so they travel with the add-ons.
+    profile.values["userscript:\(script.id)"] = ["runs": "3", "seen": #"{"a":[1,2]}"#]
+    profile.values["userscript-connect:\(script.id)"] = ["api.example": "true", "tracker.example": "false"]
+    profile.values["extension-rules:\(ext.id)"] = [
+        "dynamic": #"[{"id":1,"priority":1,"action":{"type":"block"},"condition":{"urlFilter":"||ads.example^"}}]"#,
+        "rulesets": #"{"disabled":["extra"],"enabled":[]}"#,
+    ]
     profile.values["extension-host:\(ext.id)"] = [
         "registeredContentScripts": #"[{"id":"reg","matches":["*://*/*"],"js":["a.js"]}]"#,
         "menus": #"{"items":[{"id":"mark","title":"Mark"}]}"#,
@@ -425,7 +433,8 @@ private let every = Set(BackupSection.allCases)
                 try? JSONDecoder().decode([InstalledExtension].self, from: $0)
             }?.first)
         profile.values["extension:\(ext.id)"]?["session:token"] = "SESSION-STORAGE"
-        profile.values["extension-rules:\(ext.id)"] = ["dynamic": "DYNAMIC-RULES"]
+        // Only the two keys of the rules' owner travel; session rules live in memory.
+        profile.values["extension-rules:\(ext.id)"]?["session"] = "SESSION-RULES"
         profile.values["extension-host:\(ext.id)"]?["unknown"] = "HOST-UNKNOWN-KEY"
         let file = BackupFile(
             build: "test", created: date, profile: BackupProfileInfo(name: "Me"),
@@ -434,13 +443,14 @@ private let every = Set(BackupSection.allCases)
         for marker in [
             "PAIRED-PHONE-NAME", "192.0.2.7", "PROFILES-LIST", "DEVICE-ETAG", "INSTALL-MARKER", "settings.phoneRemote",
             "AGENT-SECRET", "NEW-SETTING-VALUE", "PIN-SALT", "PIN-HASH", "TV-CERTIFICATE", "COOKIE-wbsession",
-            "binarycookies", "SITE-LOCAL-STORAGE", "ALLOWED-HOST-ANSWER", "SESSION-STORAGE", "DYNAMIC-RULES",
+            "binarycookies", "SITE-LOCAL-STORAGE", "ALLOWED-HOST-ANSWER", "SESSION-STORAGE", "SESSION-RULES",
             "HOST-UNKNOWN-KEY",
         ] {
             #expect(!text.contains(marker), "\(marker) reached the file")
         }
         // And the allowlisted parts are there, so the test is not passing on an empty file.
         #expect(text.contains("duckDuckGo") && text.contains("news.example") && text.contains("local:theme"))
+        #expect(text.contains("api.example") && text.contains("ads.example"), "the add-ons' hosts and rules are in")
     }
 
     @Test("Past the size cap the largest add-on goes first, and the oldest history after it")
@@ -534,6 +544,71 @@ private let every = Set(BackupSection.allCases)
         for duration in [made, read, planned] { #expect(duration < .seconds(20), "\(duration)") }
     }
 
+    @Test("What a userscript stored, the hosts it may reach and an extension's network rules come back with it")
+    func addOnValues() throws {
+        let original = fullProfile()
+        let file = try backUp(original, [.addOns])
+        let target = MemoryProfile()
+        let plan = restore(file, into: target, [.addOns])
+        #expect(plan.report[.addOns]?.skipped.isEmpty == true, "\(String(describing: plan.report[.addOns]))")
+        let owners = original.values.keys.filter {
+            $0.hasPrefix("userscript:") || $0.hasPrefix("userscript-connect:") || $0.hasPrefix("extension-rules:")
+        }
+        #expect(owners.count == 3)
+        // Without them a restored script starts over (a counter at 0, every host asked again) and an
+        // extension's own blocking rules are gone, though its code came back.
+        for owner in owners { #expect(target.values[owner] == original.values[owner], "\(owner)") }
+    }
+
+    @Test("A stored value, an allowed host or a network rule the app would not have written is skipped")
+    func addOnValuesChecked() throws {
+        let source = MemoryProfile()
+        let script = addScript(to: source)
+        source.set([script], BackupKeys.userscripts)
+        var file = try backUp(source, [.addOns])
+        var item = try #require(file.sections.addOns?.userscripts.first)
+        item.storage = ["good": "1", "bad": "not json {", "big": "\"" + String(repeating: "x", count: 70_000) + "\""]
+        item.connect = ["api.example": "true", "evil.example/path": "true", "maybe.example": "perhaps"]
+        file.sections.addOns?.userscripts = [item]
+        let extensionFile = Data("crx".utf8)
+        let ext = InstalledExtension(
+            id: ExtensionID.make(from: "https://addons.example/x.crx"), name: "X", version: "1",
+            sourceURL: "https://addons.example/x.crx", sha256: RuleListIdentifier.sha256(extensionFile), bytes: 3,
+            isEnabled: true)
+        file.sections.addOns?.extensions = [
+            BackupExtension(
+                record: ext, file: extensionFile, storage: [:],
+                rules: ["dynamic": #"{"not":"a list"}"#, "rulesets": #"{"enabled":["a"]}"#, "session": "[]"])
+        ]
+        let target = MemoryProfile()
+        let plan = restore(file, into: target, [.addOns])
+        #expect(target.values["userscript:\(script.id)"] == ["good": "1"])
+        #expect(target.values["userscript-connect:\(script.id)"] == ["api.example": "true"])
+        #expect(target.values["extension-rules:\(ext.id)"] == ["rulesets": #"{"enabled":["a"]}"#])
+        #expect(plan.report[.addOns]?.skipped[.invalid] == 5, "\(String(describing: plan.report[.addOns]))")
+        #expect(plan.report[.addOns]?.skipped[.full] == 1, "the 70 KB value is past one value's 64 KB")
+    }
+
+    @Test("An edited script comes back as its edited code, still marked edited and from where it came")
+    func editedScript() throws {
+        let source = MemoryProfile()
+        var script = addScript(to: source, name: "Edited")
+        let edited = "// ==UserScript==\n// @name Edited\n// ==/UserScript==\nconsole.log('changed on the phone')"
+        source.files["Userscripts/\(script.id)/script.user.js"] = Data(edited.utf8)
+        script.sha256 = sha(edited)
+        script.bytes = edited.utf8.count
+        script.sourceURL = nil
+        script.fileName = "edited.user.js"
+        script.edited = true
+        source.set([script], BackupKeys.userscripts)
+        let target = MemoryProfile()
+        let plan = restore(try backUp(source, [.addOns]), into: target, [.addOns])
+        #expect(plan.report[.addOns]?.added == 1 && plan.report[.addOns]?.needsReinstall == 0)
+        let back = try #require(ProfileBackup.contents(of: target, sections: [.addOns]).addOns?.userscripts.first)
+        #expect(back.record.isEdited && back.record.fileName == "edited.user.js" && back.record.sourceURL == nil)
+        #expect(target.files["Userscripts/\(script.id)/script.user.js"] == Data(edited.utf8))
+    }
+
     @Test("Search engines, their keywords and a custom default come back as a normal load reads them")
     func searchEngines() throws {
         var engines = SearchEngines()
@@ -577,5 +652,86 @@ private let every = Set(BackupSection.allCases)
         let other = MemoryProfile()
         _ = restore(garbage, into: other, [.settings])
         #expect(other.stored["settings.searchEngines"] == nil)
+    }
+
+    // MARK: My Filters and the lists added by address
+
+    private func filtersProfile() -> MemoryProfile {
+        let profile = MemoryProfile()
+        profile.set(
+            MyFilters(
+                text: "! mine\n||ads.example^\n@@||cdn.example/lib.js\nexample.com##.ad", isEnabled: false,
+                applied: String(repeating: "a", count: 64)), BackupKeys.myFilters)
+        profile.set(
+            CustomBlocklists(lists: [
+                CustomBlocklist(url: url("https://lists.example/a.txt"), name: "A"),
+                CustomBlocklist(url: url("http://127.0.0.1:8000/filters/custom.txt"), name: "Local", isEnabled: false),
+            ]), BackupKeys.customLists)
+        return profile
+    }
+
+    @Test("My Filters' text and switch and the lists added by address come back; the restore converts again")
+    func myFiltersRoundTrip() throws {
+        let original = filtersProfile()
+        let file = try backUp(original, [.blockLists])
+        #expect(file.sections.myFilters?.text.contains("@@||cdn.example/lib.js") == true)
+        #expect(ProfileBackup.summary(of: file.sections)[.blockLists]?.parts["rules"] == 3)
+        #expect(ProfileBackup.summary(of: file.sections)[.blockLists]?.parts["customLists"] == 2)
+        let empty = MemoryProfile()
+        let plan = restore(file, into: empty, [.blockLists], mode: .replace)
+        let mine = try JSONDecoder().decode(
+            MyFilters.self, from: try #require(empty.stored[BackupKeys.myFilters] as? Data))
+        #expect(mine.text == "! mine\n||ads.example^\n@@||cdn.example/lib.js\nexample.com##.ad")
+        #expect(!mine.isEnabled)
+        #expect(mine.applied == nil, "which text converted is the device's; the restore converts it again")
+        let custom = try JSONDecoder().decode(
+            CustomBlocklists.self, from: try #require(empty.stored[BackupKeys.customLists] as? Data))
+        #expect(custom.lists.map(\.name) == ["A", "Local"])
+        #expect(custom.lists.map(\.isEnabled) == [true, false])
+        #expect(plan.blockListsChanged, "new rules and lists convert and compile")
+    }
+
+    @Test("Merge keeps this profile's rules and switch and adds the file's missing lines and lists")
+    func myFiltersMerge() throws {
+        let file = try backUp(filtersProfile(), [.blockLists])
+        let target = MemoryProfile()
+        target.set(MyFilters(text: "||ads.example^\n||mine.example^"), BackupKeys.myFilters)
+        target.set(
+            CustomBlocklists(lists: [CustomBlocklist(url: url("https://lists.example/a.txt"), name: "Mine")]),
+            BackupKeys.customLists)
+        let plan = restore(file, into: target, [.blockLists])
+        let mine = try JSONDecoder().decode(
+            MyFilters.self, from: try #require(target.stored[BackupKeys.myFilters] as? Data))
+        #expect(mine.text == "||ads.example^\n||mine.example^\n! mine\n@@||cdn.example/lib.js\nexample.com##.ad")
+        #expect(mine.isEnabled, "the switch here stays")
+        let custom = try JSONDecoder().decode(
+            CustomBlocklists.self, from: try #require(target.stored[BackupKeys.customLists] as? Data))
+        #expect(custom.lists.map(\.name) == ["Mine", "Local"], "the list here keeps its own name")
+        #expect((plan.report[.blockLists]?.kept ?? 0) >= 2)
+    }
+
+    @Test("A file's rules and lists go through a save's and an add's checks: too long, credentials, bad addresses")
+    func myFiltersChecked() throws {
+        let long = String(repeating: "||ads.example^\\n", count: 3_000)
+        let json = """
+            {"format":"web-browser-profile-backup","version":1,"sections":{
+              "myFilters":{"text":"\(long)","isEnabled":true},
+              "customLists":[{"u":"https://user:pw@lists.example/a.txt","n":"A","on":true},
+                {"u":"javascript:alert(1)","n":"B","on":true},
+                {"u":"https://lists.example/c.txt","n":"C","on":true},
+                {"u":"https://lists.example/d.txt","n":7,"on":true}]}}
+            """
+        let file = try ProfileBackup.decode(Data(json.utf8)).get()
+        let target = MemoryProfile()
+        target.set(MyFilters(text: "||kept.example^"), BackupKeys.myFilters)
+        let plan = restore(file, into: target, [.blockLists], mode: .replace)
+        let mine = try JSONDecoder().decode(
+            MyFilters.self, from: try #require(target.stored[BackupKeys.myFilters] as? Data))
+        #expect(mine.text == "||kept.example^", "a text past the share is skipped, the rules here stay")
+        let custom = try JSONDecoder().decode(
+            CustomBlocklists.self, from: try #require(target.stored[BackupKeys.customLists] as? Data))
+        #expect(custom.lists.map(\.name) == ["C"])
+        #expect(plan.report[.blockLists]?.skipped[.full] == 1)
+        #expect((plan.report[.blockLists]?.skipped[.invalid] ?? 0) >= 3)
     }
 }

@@ -240,7 +240,7 @@ function Trackpad({ speed, offline }: { speed: number; offline: boolean }) {
  *  and its place in it, so a tap on a list the TV has since replaced presses nothing. A row shows
  *  its title, the line under it on the TV (`h`) and its value; the TV's focus is a tint, a selected
  *  choice a check. Buttons the TV marks destructive (`x`) come last in their section, in red. */
-function ScreenList({ screen }: { screen: Screen }) {
+export function ScreenList({ screen, id = 'screen' }: { screen: Screen; id?: string }) {
   let place = 0;
   const sections = screen.sections.map((section) => ({
     title: section.title,
@@ -268,7 +268,7 @@ function ScreenList({ screen }: { screen: Screen }) {
     );
   };
   return (
-    <div className="screenlist" id="screen">
+    <div className="screenlist" id={id}>
       <p className="small hint-line">{t('screenHint')}</p>
       <div className="screenlist-body scroll">
         {sections.map((section, s) => {

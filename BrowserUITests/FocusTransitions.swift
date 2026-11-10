@@ -812,6 +812,58 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertNil(again, "the old code still pairs a phone")
     }
 
+    /// My Filters on the TV (docs/engine.md, My Filters): Settings > Ad Blocking > My Filters lists
+    /// the rules one row per line, and a rule typed with the TV keyboard in Add Rule… becomes a row
+    /// and counts; the row's Delete Rule takes it away again. Typing is slow with a Siri Remote,
+    /// but it must be possible without a phone.
+    @MainActor
+    func testMyFiltersWithTheTVKeyboard() throws {
+        let app = launch(page: nil, arguments: ["-WBProfile", "default"])
+        openMenu(app)
+        choose(app, "menu.settings")
+        let adBlocking = NSPredicate(
+            format: "hasFocus == true AND (identifier == 'settings.adBlocking' OR label BEGINSWITH 'Ad Blocking')")
+        XCTAssertTrue(pressDown(app, until: adBlocking, presses: 40), "focus did not reach Ad Blocking")
+        XCUIRemote.shared.press(.select)
+        let mine = NSPredicate(
+            format: "hasFocus == true AND (identifier == 'settings.myFilters' OR label BEGINSWITH 'My Filters')")
+        XCTAssertTrue(pressDown(app, until: mine, presses: 12), "Ad Blocking has no My Filters row")
+        XCUIRemote.shared.press(.select)
+        let add = NSPredicate(
+            format: "hasFocus == true AND (identifier == 'myFilters.add' OR label BEGINSWITH 'Add Rule')")
+        XCTAssertTrue(pressDown(app, until: add, presses: 6), "My Filters has no Add Rule… button")
+        XCUIRemote.shared.press(.select)
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Add Rule asks for the rule")
+        moveFocus(app, to: field)
+        XCUIRemote.shared.press(.select)
+        Thread.sleep(forTimeInterval: 1)
+        app.typeText("##.wb-ui-test")
+        XCUIRemote.shared.press(.menu)
+        let save = app.buttons["Save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        moveFocus(app, to: save)
+        XCUIRemote.shared.press(.select)
+        // A run stopped halfway leaves its rule; every copy goes, and the count follows.
+        let rows = app.buttons.matching(NSPredicate(format: "label CONTAINS '##.wb-ui-test'"))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5), "the typed rule is not a row")
+        XCTAssertTrue(
+            app.staticTexts.matching(NSPredicate(format: "label MATCHES '[0-9]+ rules?' OR label == 'Converting…'"))
+                .firstMatch.waitForExistence(timeout: 5), "the rules are not counted")
+        let onRow = NSPredicate(format: "hasFocus == true AND label CONTAINS '##.wb-ui-test'")
+        for _ in 0..<3 where rows.firstMatch.exists {
+            XCTAssertTrue(
+                press(.down, app, until: onRow) || press(.up, app, until: onRow), "focus did not reach the rule's row")
+            XCUIRemote.shared.press(.select)
+            let delete = app.buttons["Delete Rule"].firstMatch
+            XCTAssertTrue(delete.waitForExistence(timeout: 5), "the row offers Delete Rule")
+            moveFocus(app, to: delete)
+            XCUIRemote.shared.press(.select)
+            Thread.sleep(forTimeInterval: 1)
+        }
+        XCTAssertFalse(rows.firstMatch.exists, "the deleted rule is still a row")
+    }
+
     /// A paired phone can be renamed on the TV (owner, 2026-11-08: tell the phones apart): the row
     /// offers Rename, the name typed replaces the phone's own, and the row shows its details.
     @MainActor

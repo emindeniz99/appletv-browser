@@ -15,7 +15,11 @@ import Observation
 
 /// An extension fetched for the install sheet; nothing of it has run.
 struct PreparedExtension {
-    let sourceURL: URL
+    /// The address it was fetched from; nil for a file picked on the phone (`fileName`).
+    let sourceURL: URL?
+    let fileName: String?
+    /// The id it installs under: from its address, or from its manifest's name for a file.
+    let id: String
     let data: Data
     let archive: ExtensionArchive
     let manifest: ExtensionManifest
@@ -256,12 +260,13 @@ final class ExtensionLibrary {
     /// and stored data.
     @discardableResult
     func install(_ prepared: PreparedExtension) throws -> InstalledExtension {
-        let id = ExtensionID.make(from: prepared.sourceURL.absoluteString)
+        let id = prepared.id
         let existing = record(id)
         let record = InstalledExtension(
             id: id, name: prepared.manifest.name, version: prepared.manifest.version,
-            sourceURL: prepared.sourceURL.absoluteString, sha256: prepared.sha256, bytes: prepared.data.count,
-            isEnabled: existing?.isEnabled ?? true, runsInPrivateTabs: existing?.runsInPrivateTabs ?? false)
+            sourceURL: prepared.sourceURL?.absoluteString ?? "", sha256: prepared.sha256, bytes: prepared.data.count,
+            isEnabled: existing?.isEnabled ?? true, runsInPrivateTabs: existing?.runsInPrivateTabs ?? false,
+            fileName: prepared.fileName.map { String($0.prefix(UserscriptEdit.maxFileName)) })
         guard hasRoom(for: record) else { throw InstallError.full }
         guard let url = file(for: id) else { throw InstallError.files("no Caches folder") }
         do {
@@ -321,8 +326,8 @@ final class ExtensionLibrary {
 }
 
 enum ExtensionInstaller {
-    /// The most a downloaded extension may weigh.
-    static let maxBytes = 32 * 1024 * 1024
+    /// The most a downloaded extension, or one sent from the phone, may weigh.
+    static let maxBytes = ExtensionArchive.maxFileBytes
 
     /// Fetches and reads the extension at `url` for the install sheet.
     static func prepare(from url: URL) async throws -> PreparedExtension {
@@ -333,6 +338,11 @@ enum ExtensionInstaller {
             throw UserscriptFetchError.badResponse(url, http.statusCode)
         }
         guard data.count <= maxBytes else { throw UserscriptFetchError.tooLarge(url) }
+        return try prepare(data: data, sourceURL: url, fileName: nil)
+    }
+
+    /// Reads a downloaded file, or one picked on the phone (`fileName`, no address), for the sheet.
+    static func prepare(data: Data, sourceURL: URL?, fileName: String?) throws -> PreparedExtension {
         let archive = try ExtensionArchive(data: data)
         guard let manifestData = archive.files["manifest.json"] else { throw ExtensionPrepareError.noManifest }
         let messages = ExtensionMessages(
@@ -345,13 +355,15 @@ enum ExtensionInstaller {
         }
         let code = archive.files.filter { $0.key.hasSuffix(".js") }.values.map { String(decoding: $0, as: UTF8.self) }
             .joined(separator: "\n")
-        let id = ExtensionID.make(from: url.absoluteString)
+        let id =
+            sourceURL.map { ExtensionID.make(from: $0.absoluteString) }
+            ?? ExtensionID.forFile(manifestName: manifest.name)
         let rules = manifest.rulesets.filter(\.enabled).flatMap { ruleset in
             archive.files[ruleset.path].flatMap(DeclarativeNetRequest.rules(in:)) ?? []
         }
         let conversion = DeclarativeNetRequest.convert(rules)
         return PreparedExtension(
-            sourceURL: url, data: data, archive: archive, manifest: manifest,
+            sourceURL: sourceURL, fileName: fileName, id: id, data: data, archive: archive, manifest: manifest,
             missingNamespaces: ExtensionManifest.missingNamespaces(in: code),
             networkRules: (rules.count, conversion.skipped.count),
             replaces: ExtensionLibrary.shared.record(id))
