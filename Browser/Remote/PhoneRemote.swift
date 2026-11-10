@@ -1162,7 +1162,11 @@ final class PhoneRemote {
     private func seek(_ player: AVPlayer, to seconds: Double) {
         var target = max(0, seconds)
         if let duration = player.currentItem?.duration.seconds, duration.isFinite { target = min(target, duration) }
-        player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
+        // No tolerance, as the player's resume seeks: the default lets AVFoundation stop at the key
+        // frame before, seconds short on a video with sparse key frames
+        // (docs/bugs/2026-11-10-phone-seek-keyframe.md).
+        player.seek(
+            to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
     }
 
     private func currentMedia(_ browser: BrowserViewController) -> RemoteState.Media? {
