@@ -91,7 +91,8 @@ import Testing
         #expect(!manifest.isWebAccessible("img/a.png", from: URL(string: "https://other.test/")))
         #expect(!manifest.isWebAccessible("content.js", from: URL(string: "https://example.com/p")))
         let support = Dictionary(uniqueKeysWithValues: manifest.permissionSupport.map { ($0.permission, $0.support) })
-        #expect(support == ["storage": .works, "tabs": .works, "contextMenus": .ignored, "notifications": .missing])
+        // Menus show in This Site and notifications as a toast (docs/extension-compat.md).
+        #expect(support == ["storage": .works, "tabs": .works, "contextMenus": .works, "notifications": .works])
     }
 
     @Test("MV2: background scripts, string resources for every page, host patterns among the permissions")
@@ -134,11 +135,23 @@ import Testing
         #expect(turkish.message("none", substitutions: []) == nil)
     }
 
+    @Test("getManifest's copy has its messages filled in, as Chrome and Firefox localize the manifest")
+    func localizedManifest() throws {
+        let messages = ExtensionMessages(messages: ["extname": .init(message: "Monkey", placeholders: [:])])
+        let json =
+            #"{"name": "__MSG_extName__", "action": {"default_title": "__MSG_extName__"}, "version": "1", "x": [1]}"#
+        let text = ExtensionManifest.localizedJSON(Data(json.utf8), messages: messages)
+        let object = try #require(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        #expect(object["name"] as? String == "Monkey")
+        #expect((object["action"] as? [String: Any])?["default_title"] as? String == "Monkey")
+        #expect(object["x"] as? [Int] == [1])
+    }
+
     @Test("The code scan names the namespaces that would throw")
     func scan() {
         let code =
-            "chrome.storage.local.get(); chrome.webRequest.onBeforeRequest.addListener(); browser.notifications.create(); chrome.browserAction.setIcon(); chrome.dom"
-        #expect(ExtensionManifest.missingNamespaces(in: code) == ["notifications", "webRequest"])
+            "chrome.storage.local.get(); chrome.webRequest.onBeforeRequest.addListener(); browser.cookies.getAll(); chrome.browserAction.setIcon(); chrome.scripting.executeScript(); chrome.downloads.download(); chrome.dom"
+        #expect(ExtensionManifest.missingNamespaces(in: code) == ["cookies", "downloads"])
     }
 
     @Test("Ids look like Chrome's and stay the same for the same address")
@@ -254,8 +267,12 @@ import Testing
         let (context, _) = try shim(background: true)
         #expect(
             context.evaluateScript(
-                "try { chrome.webRequest.onBeforeRequest.addListener(function(){}); 'no' } catch (e) { e.message }"
-            ).toString() == "webRequest.onBeforeRequest.addListener is not supported by this browser")
+                "try { chrome.cookies.getAll({}); 'no' } catch (e) { e.message }"
+            ).toString() == "cookies.getAll is not supported by this browser")
+        // webRequest listeners are accepted and never called, so the rest of a background runs.
+        #expect(
+            context.evaluateScript("chrome.webRequest.onBeforeRequest.addListener(function(){}, {urls: []}); 'ran on'")
+                .toString() == "ran on")
         #expect(
             context.evaluateScript("try { chrome.tabs.executeScript(1, {}); 'returned' } catch (e) { 'threw' }")
                 .toString() == "returned")

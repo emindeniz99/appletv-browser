@@ -55,3 +55,7 @@
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .filters-box { min-height: 260px; resize: vertical; white-space: pre; overflow-x: auto; font-size: 14px; line-height: 1.45; }
 .filters-rule { display: block; overflow-x: auto; white-space: pre; padding: 6px 8px; border-radius: 8px; background: var(--glass-press); }
+.code-area { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8125rem; line-height: 1.4;
+  min-height: 12rem; resize: vertical; white-space: pre; overflow: auto; tab-size: 2; }
+.addon-badge { color: var(--accent); }
+.addon-screen { max-height: 22rem; display: flex; flex-direction: column; }

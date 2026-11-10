@@ -49,7 +49,12 @@ final class ExtensionSchemeHandler: NSObject, WebKitURLSchemeHandler {
             switch loaded.manifest.background {
             case .scripts(let scripts): page = ExtensionRuntime.generatedBackgroundPage(scripts: scripts)
             case .serviceWorker(let worker, let module):
-                page = ExtensionRuntime.generatedBackgroundPage(scripts: [worker], module: module)
+                let code = loaded.files[worker].map { String(decoding: $0, as: UTF8.self) } ?? ""
+                let imports =
+                    module
+                    ? [] : ExtensionRuntime.importedScripts(in: code, worker: worker).filter { loaded.files[$0] != nil }
+                page = ExtensionRuntime.generatedBackgroundPage(
+                    scripts: [worker], module: module, serviceWorker: true, imports: imports)
             default: page = ExtensionRuntime.generatedBackgroundPage(scripts: [])
             }
             return respond(task, status: 200, data: Data(page.utf8), type: "text/html")

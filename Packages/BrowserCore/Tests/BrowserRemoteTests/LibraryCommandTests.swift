@@ -158,9 +158,10 @@ import Testing
     func revisionsInState() throws {
         var state = RemoteState.make(tabs: [], selected: nil, favorites: [], prompt: nil, media: nil)
         #expect(state.message["library"] == nil)
-        state.library = LibraryRevisions(bookmarks: 3, history: 4, websites: 5)
+        state.library = LibraryRevisions(bookmarks: 3, history: 4, websites: 5, addOns: 6)
         let library = try #require(state.message["library"] as? [String: any Sendable])
-        #expect(Set(library.keys) == ["bookmarks", "history", "websites"])
+        #expect(Set(library.keys) == ["bookmarks", "history", "websites", "addOns"])
+        #expect(library["addOns"] as? Int == 6)
         #expect(library["history"] as? Int == 4)
     }
 }

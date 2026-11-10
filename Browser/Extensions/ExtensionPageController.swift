@@ -22,14 +22,18 @@ private final class PagePanelSurface: UIView {
 
 @MainActor
 final class ExtensionPageController: UIViewController, WebKitScriptMessageHandler, WebKitNavigationDelegate {
-    enum Kind {
+    enum Kind: Equatable {
         case popup
         case options
+        /// Another page of the extension, which it opened with `tabs.create`; sized as the options
+        /// page.
+        case page(String)
 
         var title: String {
             switch self {
             case .popup: String(localized: "Popup")
             case .options: String(localized: "Options")
+            case .page: String(localized: "Page")
             }
         }
     }
@@ -68,13 +72,23 @@ final class ExtensionPageController: UIViewController, WebKitScriptMessageHandle
     static func present(extensionID: String, kind: Kind) -> Bool {
         guard WebKitRuntime.canHostExtensions, let loaded = ExtensionLibrary.shared.load(extensionID),
             loaded.record.isEnabled,
-            let path = kind == .popup ? loaded.manifest.popupPage : loaded.manifest.optionsPage,
+            let path = Self.path(of: kind, in: loaded),
             let top = topViewController
         else { return false }
         let controller = ExtensionPageController(loaded: loaded, kind: kind, path: path)
         guard controller.engine != nil else { return false }
         top.present(controller, animated: true)
         return true
+    }
+
+    private static func path(of kind: Kind, in loaded: ExtensionLibrary.Loaded) -> String? {
+        switch kind {
+        case .popup: loaded.manifest.popupPage
+        case .options: loaded.manifest.optionsPage
+        case .page(let path):
+            // Only a page that is in its files; the query and fragment stay on the address.
+            loaded.files[String(path.prefix { $0 != "?" && $0 != "#" })] != nil ? path : nil
+        }
     }
 
     private static var topViewController: UIViewController? {

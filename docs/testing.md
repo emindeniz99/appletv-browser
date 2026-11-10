@@ -662,7 +662,17 @@ symbols), so install from a deep link instead.
 
 Userscript and extension errors go to the diagnostics log
 (`Userscript <name> stopped with an error`, `Extension <name>: …`), and
-every install, background start and stop is logged.
+every install, background start and stop is logged, with the first call of
+each API an extension lacks (`Extension <name> called <api>, …`).
+
+A store extension installs the same way from its download address: the
+Web Store's `https://clients2.google.com/service/update2/crx?response=redirect&prodversion=131.0&acceptformat=crx2,crx3&x=id%3D<id>%26uc`
+or AMO's `https://addons.mozilla.org/firefox/downloads/latest/<slug>/latest.xpi`.
+When the app is not in front, the simulator first asks "Open in “Web
+Browser”?"; Select answers it, and a second Select presses Install. The
+extension compatibility round ([`extension-compat.md`](extension-compat.md))
+ran this way, one profile (`-WBProfile <id>`) per batch of nine, since the
+add-ons' share holds about that many.
 
 ## The Apple TV
 

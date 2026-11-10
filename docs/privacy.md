@@ -123,6 +123,16 @@ Built-in scripts are off until you turn them on. Updates never install by
 themselves: a daily check only reads each script's version, and Check for
 Updates shows the sheet for the new one.
 
+The phone remote's Add-ons page ([`remote.md`](remote.md#add-ons-on-the-phone))
+installs only through the same sheet on the TV: an address, a file from
+the phone, a new script and an edit that changes what a script may run on,
+use or reach all open it, and the owner confirms it there. Only an edit
+that leaves those unchanged is saved without it. The phone gets the
+add-ons' names, versions, the host or file name they came from, and the
+site rules saved for normal tabs; never the hosts a script was allowed to
+reach, what add-ons store, or a private tab's site or the rules it keeps
+in memory.
+
 - Private tabs run no userscript or extension until you turn it on for that
   script or extension. What one stores from a private tab stays in memory
   for the run.
@@ -189,6 +199,7 @@ Updates shows the sheet for the new one.
 | Each normal tab's Back and Forward list (WebKit's `interactionState`: the addresses, titles and form state of the pages behind and ahead) and its session storage, at most 64 KB each | the store in `Caches/Store`, with the tab ([`storage.md`](storage.md#tab-history)) | The list: Clear History, Reset Everything, Clear History On Exit, closing the tab. Session storage: Clear Cookies & Website Data and any Clear Site Data in a normal tab. Private tabs: never written |
 | Where the native player stopped in each video of normal tabs, the newest 500, with the page's address and title and the video's length (the start page's Continue Watching row) | the store in `Caches/Store` | Clear History, Reset Everything and Clear History On Exit; watching a video to the end |
 | The subtitle delay chosen in the native player for each video of normal tabs, the newest 500, under the same key as the position (the page's address, and the video's site and path without its query) | the store in `Caches/Store` | Clear History, Reset Everything and Clear History On Exit; Reset in the player's Subtitle Delay menu. Private tabs: memory only, until the last private tab closes |
+| A subtitle file sent from the phone for a video of normal tabs (its name and cues), the newest 20 and 8 MB in all, under the same key as the position | the store in `Caches/Store` | Clear History, Reset Everything, Clear History On Exit and the Library's history deletes; Remove on the phone. Never in a backup, never named in the log. Private tabs and Guest: memory only, until the last private tab closes; over a private tab the phone is not told the file's name |
 | What the page's audio and video are doing (play state, time, rate, per element) | memory, per tab | the next page in that tab, closing the tab. Never written to disk or the log |
 | The stream addresses the page loaded (`.m3u8`, `.mpd`, `.mp4`, `.m4v`, `.mov` from `fetch` and `XMLHttpRequest`, and the `src` of `<video>` elements), with the kind, the host of the frame that loaded them (as WebKit reports it) and the time, the newest 50 per tab | memory, per tab | the next page in that tab (a committed navigation), closing the tab, quitting the app. Never written to disk or the log, private tabs included |
 | Each subframe's place in the page's frame tree (its index in each parent, `1.0`) with WebKit's handle for that frame, so a click can go into a frame from another origin | memory, per tab | the next page in that tab, closing the tab. Never written to disk or the log |

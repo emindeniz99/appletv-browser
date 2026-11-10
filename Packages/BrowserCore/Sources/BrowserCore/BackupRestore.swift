@@ -79,9 +79,23 @@ public enum AddOnPaths {
 
     static func owner(userscript id: String) -> String { "userscript:" + id }
     static func owner(extension id: String) -> String { "extension:" + id }
+    /// The hosts the user let a script's requests reach, or refused (`UserscriptLibrary.connectOwner`).
+    static func connectOwner(userscript id: String) -> String { "userscript-connect:" + id }
+    /// An extension's dynamic network rules and ruleset choices (`ExtensionRules.owner`).
+    static func rulesOwner(extension id: String) -> String { "extension-rules:" + id }
+    /// The keys of `rulesOwner` a backup carries: the rules `updateDynamicRules` added and the
+    /// rulesets `updateEnabledRulesets` turned on and off. Session rules live in memory.
+    static let ruleKeys: Set<String> = ["dynamic", "rulesets"]
+    /// What the extension host keeps for an extension besides its storage (`ExtensionLibrary`):
+    /// its registered content scripts and menu items, under `hostKeys`. A restored extension
+    /// hears no `onInstalled`, so without them it would not make them again.
+    public static func hostOwner(extension id: String) -> String { "extension-host:" + id }
+    public static let registeredScriptsKey = "registeredContentScripts"
+    public static let menusKey = "menus"
+    static let hostKeys: Set<String> = [registeredScriptsKey, menusKey]
     /// What else a script or extension keeps in the store, which goes when it does.
-    static func otherOwners(userscript id: String) -> [String] { ["userscript-connect:" + id] }
-    static func otherOwners(extension id: String) -> [String] { ["extension-rules:" + id] }
+    static func otherOwners(userscript id: String) -> [String] { [connectOwner(userscript: id)] }
+    static func otherOwners(extension id: String) -> [String] { [rulesOwner(extension: id)] }
 }
 
 /// A section's store changes: clear it first (Replace), then add these.
@@ -128,6 +142,9 @@ public struct AddOnWrite: Sendable, Equatable {
     public var removedExtensions: [String] = []
     public var writtenUserscripts: [BackupUserscript] = []
     public var writtenExtensions: [BackupExtension] = []
+    /// What the store holds for an add-on after the restore, by owner (`userscript:<id>`,
+    /// `userscript-connect:<id>`, `extension-rules:<id>`): each replaces what the owner had.
+    public var values: [String: [String: String]] = [:]
 }
 
 public enum RestoreMode: String, Sendable, CaseIterable {
@@ -296,16 +313,27 @@ extension ProfileBackup {
             contents.customLists = stored(BackupKeys.customLists, CustomBlocklists.self)?.lists ?? []
         }
         if sections.contains(.addOns) {
+            let nonEmpty = { (values: [String: String]) in values.isEmpty ? nil : values }
             let scripts = (stored(BackupKeys.userscripts, [InstalledUserscript].self) ?? [])
                 .filter { AddOnPaths.isUserscriptID($0.id) }
-                .map { BackupUserscript(record: $0, files: userscriptFiles($0, source)) }
+                .map { record in
+                    BackupUserscript(
+                        record: record, files: userscriptFiles(record, source),
+                        storage: nonEmpty(source.scriptValues(owner: AddOnPaths.owner(userscript: record.id))),
+                        connect: nonEmpty(source.scriptValues(owner: AddOnPaths.connectOwner(userscript: record.id))))
+                }
             let extensions = (stored(BackupKeys.extensions, [InstalledExtension].self) ?? [])
                 .filter { ExtensionID.isValid($0.id) }
                 .map { record in
                     BackupExtension(
                         record: record, file: source.addOnFile(AddOnPaths.extensionFile(record.id)),
                         storage: source.scriptValues(owner: AddOnPaths.owner(extension: record.id))
-                            .filter { $0.key.hasPrefix("local:") || $0.key.hasPrefix("sync:") })
+                            .filter { $0.key.hasPrefix("local:") || $0.key.hasPrefix("sync:") },
+                        host: source.scriptValues(owner: AddOnPaths.hostOwner(extension: record.id))
+                            .filter { AddOnPaths.hostKeys.contains($0.key) },
+                        rules: nonEmpty(
+                            source.scriptValues(owner: AddOnPaths.rulesOwner(extension: record.id))
+                                .filter { AddOnPaths.ruleKeys.contains($0.key) }))
                 }
             contents.addOns = BackupAddOns(
                 userscripts: scripts, extensions: extensions,
@@ -805,6 +833,81 @@ extension ProfileBackup {
             && items.allSatisfy { $0 <= share.maxItemBytes }
     }
 
+    /// A userscript's values and hosts from the file, each through the checks the app makes when a
+    /// script stores one: values are JSON within `ScriptStorageBudget`; a host is a site with the
+    /// answer `true` or `false`. The rest is skipped as not valid, or past the budget as no room.
+    private static func scriptValues(
+        _ script: BackupUserscript, id: String, into write: inout AddOnWrite, _ report: inout SectionReport
+    ) {
+        var values: [String: String] = [:]
+        for key in (script.storage ?? [:]).keys.sorted() {
+            guard let value = script.storage?[key] else { continue }
+            guard isJSON(value) else {
+                report.skip(.invalid)
+                continue
+            }
+            if ScriptStorageBudget.allows(setting: key, to: value, in: values) {
+                values[key] = value
+            } else {
+                report.skip(.full)
+            }
+        }
+        var hosts: [String: String] = [:]
+        for host in (script.connect ?? [:]).keys.sorted() {
+            guard let answer = script.connect?[host], isSite(host), answer == "true" || answer == "false" else {
+                report.skip(.invalid)
+                continue
+            }
+            if ScriptStorageBudget.allows(setting: host, to: answer, in: hosts) {
+                hosts[host] = answer
+            } else {
+                report.skip(.full)
+            }
+        }
+        write.values[AddOnPaths.owner(userscript: id)] = values
+        write.values[AddOnPaths.connectOwner(userscript: id)] = hosts
+    }
+
+    /// An extension's network rules from the file: `dynamic` a list of rules and `rulesets` the
+    /// choices object, as `ExtensionRules` writes them, within `ScriptStorageBudget`.
+    private static func checkedRules(_ rules: [String: String], _ report: inout SectionReport) -> [String: String] {
+        var kept: [String: String] = [:]
+        for key in rules.keys.sorted() {
+            guard let value = rules[key], AddOnPaths.ruleKeys.contains(key) else {
+                report.skip(.invalid)
+                continue
+            }
+            let data = Data(value.utf8)
+            let valid =
+                key == "dynamic"
+                ? DeclarativeNetRequest.rules(in: data) != nil
+                : ((try? JSONSerialization.jsonObject(with: data)) as? [String: [String]]).map {
+                    Set($0.keys).isSubset(of: ["enabled", "disabled"])
+                } ?? false
+            guard valid else {
+                report.skip(.invalid)
+                continue
+            }
+            if ScriptStorageBudget.allows(setting: key, to: value, in: kept) {
+                kept[key] = value
+            } else {
+                report.skip(.full)
+            }
+        }
+        return kept
+    }
+
+    /// A file's name as a record keeps it: one line, at most `UserscriptEdit.maxFileName` characters.
+    private static func cleanFileName(_ name: String) -> String {
+        String(
+            name.filter { !$0.isNewline && $0.unicodeScalars.allSatisfy { $0.value >= 32 } }
+                .prefix(UserscriptEdit.maxFileName))
+    }
+
+    private static func isJSON(_ text: String) -> Bool {
+        (try? JSONSerialization.jsonObject(with: Data(text.utf8), options: .fragmentsAllowed)) != nil
+    }
+
     private static func planAddOns(
         _ file: BackupAddOns, _ current: BackupAddOns, replace: Bool, _ report: inout SectionReport
     ) -> AddOnWrite {
@@ -841,6 +944,7 @@ extension ProfileBackup {
                     scripts[index].isEnabled = record.isEnabled
                     scripts[index].runsInPrivateTabs = record.runsInPrivateTabs
                     if scripts[index] != before { report.changed += 1 }
+                    scriptValues(script, id: record.id, into: &write, &report)
                 } else {
                     report.kept += 1
                 }
@@ -868,6 +972,7 @@ extension ProfileBackup {
                 break
             }
             record.sourceURL = record.sourceURL.flatMap { BookmarkFile.webURL($0)?.absoluteString }
+            record.fileName = record.fileName.map(cleanFileName)
             guard addOnsFit(scripts + [record], extensions) else {
                 report.skip(.full)
                 continue
@@ -879,10 +984,12 @@ extension ProfileBackup {
             } else {
                 report.needsReinstall += 1
             }
+            scriptValues(script, id: record.id, into: &write, &report)
         }
         var seenExtensions = Set<String>()
         for item in file.extensions {
-            let record = item.record
+            var record = item.record
+            record.fileName = record.fileName.map(cleanFileName)
             guard ExtensionID.isValid(record.id), seenExtensions.insert(record.id).inserted, isDigest(record.sha256)
             else {
                 report.skip(.invalid)
@@ -913,7 +1020,18 @@ extension ProfileBackup {
                     report.skip(.full)
                 }
             }
-            write.writtenExtensions.append(BackupExtension(record: record, file: item.file, storage: storage))
+            var host: [String: String] = [:]
+            for key in item.host.keys.sorted() where AddOnPaths.hostKeys.contains(key) {
+                guard let value = item.host[key] else { continue }
+                if ScriptStorageBudget.allows(setting: key, to: value, in: host) {
+                    host[key] = value
+                } else {
+                    report.skip(.full)
+                }
+            }
+            write.writtenExtensions.append(
+                BackupExtension(record: record, file: item.file, storage: storage, host: host))
+            write.values[AddOnPaths.rulesOwner(extension: record.id)] = checkedRules(item.rules ?? [:], &report)
         }
         // Site rules: each checked as Hide an Element and per-site CSS check it.
         var rules = SiteStyleRules(rules: replace ? [] : current.siteRules)
@@ -1118,7 +1236,9 @@ extension ProfileBackup {
             }
             for id in addOns.removedExtensions {
                 sink.removeAddOnFiles(at: AddOnPaths.extensionFile(id))
-                for owner in [AddOnPaths.owner(extension: id)] + AddOnPaths.otherOwners(extension: id) {
+                for owner in [AddOnPaths.owner(extension: id), AddOnPaths.hostOwner(extension: id)]
+                    + AddOnPaths.otherOwners(extension: id)
+                {
                     sink.replaceScriptValues([:], owner: owner)
                 }
             }
@@ -1136,7 +1256,13 @@ extension ProfileBackup {
                 sink.removeAddOnFiles(at: AddOnPaths.extensionFile(id))
                 if let data = item.file { sink.writeAddOnFile(data, to: AddOnPaths.extensionFile(id)) }
                 sink.replaceScriptValues(item.storage, owner: AddOnPaths.owner(extension: id))
+                sink.replaceScriptValues(
+                    item.host.filter { AddOnPaths.hostKeys.contains($0.key) },
+                    owner: AddOnPaths.hostOwner(extension: id))
                 for owner in AddOnPaths.otherOwners(extension: id) { sink.replaceScriptValues([:], owner: owner) }
+            }
+            for owner in addOns.values.keys.sorted() {
+                sink.replaceScriptValues(addOns.values[owner] ?? [:], owner: owner)
             }
             set(addOns.userscripts, BackupKeys.userscripts)
             set(addOns.extensions, BackupKeys.extensions)

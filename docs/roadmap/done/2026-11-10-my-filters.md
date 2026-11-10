@@ -64,8 +64,8 @@ checks while another agent's simulator app held the remote's ports; it
 passed once that app was stopped.
 
 Not checked: the conversion and compile times and memory on the TV, and
-the TV keyboard and dictation with rule syntax (device checklist 50 to
-52); the phone page on a real iPhone.
+the TV keyboard and dictation with rule syntax (device checklist 54 to
+56); the phone page on a real iPhone.
 
 Questions for the owner:
 

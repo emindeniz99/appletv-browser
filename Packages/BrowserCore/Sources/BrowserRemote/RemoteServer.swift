@@ -135,6 +135,10 @@ public final class RemoteServer: @unchecked Sendable {
     private var restores = BookmarkUploads(BackupTransfer.uploads)
     /// My Filters' text, the same way (`FiltersCommand.uploads`).
     private var filterUploads = BookmarkUploads(FiltersCommand.uploads)
+    /// Add-on files and the editor's code, the same way (`AddOnUploads.kind`).
+    private var addOnUploads = BookmarkUploads(AddOnUploads.kind)
+    /// Subtitle files for the native player, the same way (`SubtitleTransfer.uploads`).
+    private var subtitleFiles = BookmarkUploads(SubtitleTransfer.uploads)
     private var requests = RateLimiter(capacity: 30, refill: 3)
     private var failures = RateLimiter(capacity: 5, refill: 5.0 / 60)
     /// Failed pairings across the whole TV. Only a typed short code obeys it: while it is used up,
@@ -576,6 +580,8 @@ public final class RemoteServer: @unchecked Sendable {
         uploads.forget(link.id)
         restores.forget(link.id)
         filterUploads.forget(link.id)
+        addOnUploads.forget(link.id)
+        subtitleFiles.forget(link.id)
         if case .pending(let request) = link.holder, pending.removeValue(forKey: request) != nil {
             onEvent(.approvalEnded(id: request))
         }
@@ -817,6 +823,10 @@ public final class RemoteServer: @unchecked Sendable {
             if case .bookmarks(.part(let part)) = command { return upload(part, from: link) }
             if case .backup(.part(let part)) = command { return restoreUpload(part, from: link) }
             if case .filters(.part(let part)) = command { return filtersUpload(part, from: link) }
+            if case .addOns(.part(let part)) = command { return addOnUpload(part, from: link) }
+            if case .subtitles(.part(let part, let name)) = command {
+                return subtitleUpload(part, name: name, from: link)
+            }
             if command != .keepAlive { enqueue(command, from: link.id) }
         }
     }
@@ -859,6 +869,40 @@ public final class RemoteServer: @unchecked Sendable {
             onEvent(.refused("filters: \(code)"))
             reply(["t": "filters", "op": "failed", "id": part.id, "code": code], to: link)
         }
+    }
+
+    /// A part of an add-on's file or the editor's code, as `upload` does for a bookmark file.
+    private func addOnUpload(_ part: BookmarkUploads.Part, from link: PhoneLink) {
+        switch addOnUploads.receive(part, from: link.id, now: now) {
+        case .waiting:
+            return
+        case .complete(let text):
+            enqueue(.addOns(.file(id: part.id, text: text)), from: link.id)
+        case .failed(let code):
+            onEvent(.refused("add-on file: \(code)"))
+            reply(["t": "addon", "op": "failed", "id": part.id, "code": code], to: link)
+        }
+    }
+
+    /// A part of a subtitle file, as `upload` does for a bookmark file. The parts carry base64; the
+    /// app gets the bytes.
+    private func subtitleUpload(_ part: BookmarkUploads.Part, name: String?, from link: PhoneLink) {
+        switch subtitleFiles.receive(part, from: link.id, now: now) {
+        case .waiting:
+            return
+        case .complete(let text):
+            guard let data = Data(base64Encoded: text) else {
+                return subtitleFailed(part.id, SubtitleNotice.broken, link)
+            }
+            enqueue(.subtitles(.file(id: part.id, name: name, data: data)), from: link.id)
+        case .failed(let code):
+            subtitleFailed(part.id, code, link)
+        }
+    }
+
+    private func subtitleFailed(_ id: String, _ code: String, _ link: PhoneLink) {
+        onEvent(.refused("subtitle file: \(code)"))
+        reply(["t": "sub", "op": "failed", "id": id, "code": code], to: link)
     }
 
     /// Whether a holder's session may enrol: the code on screen, the grace code, a transfer.

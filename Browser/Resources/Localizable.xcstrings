@@ -901,6 +901,16 @@
         }
       }
     },
+    "A file from the phone: %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefondan bir dosya: %@"
+          }
+        }
+      }
+    },
     "A first compile of these lists takes about %@ s on this Apple TV." : {
       "localizations" : {
         "tr" : {
@@ -2889,6 +2899,16 @@
         }
       }
     },
+    "Edited on the phone: what it may do has changed. Check it before you save." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefonda düzenlendi: yapabilecekleri değişti. Kaydetmeden önce gözden geçirin."
+          }
+        }
+      }
+    },
     "Edit…" : {
       "localizations" : {
         "tr" : {
@@ -2966,6 +2986,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ hariç"
+          }
+        }
+      }
+    },
+    "Extension Commands" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklenti Komutları"
           }
         }
       }
@@ -3122,12 +3152,12 @@
         }
       }
     },
-    "For extensions that are mostly content scripts. The browser provides storage, messages and ports, translations, network rules and a little of tabs; an extension's popup and options page open here, as there is no toolbar." : {
+    "For extensions that are mostly content scripts. The browser provides storage, messages and ports, translations, network rules, scripting, most of tabs, notifications as a message on screen and menus in This Site; an extension's popup and options page open here, as there is no toolbar." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Çoğunlukla içerik betiklerinden oluşan eklentiler için. Tarayıcı depolama, mesajlaşma ve bağlantı noktaları, çeviriler, ağ kuralları ve sekmelerin bir kısmını sağlar; araç çubuğu olmadığından eklentinin açılır penceresi ve seçenekler sayfası burada açılır."
+            "value" : "Çoğunlukla içerik betiklerinden oluşan eklentiler için. Tarayıcı depolama, mesajlaşma ve bağlantı noktaları, çeviriler, ağ kuralları, betik ekleme, sekmelerin çoğunu, ekranda bir mesaj olarak bildirimleri ve Bu Site'de menüleri sağlar; araç çubuğu olmadığından eklentinin açılır penceresi ve seçenekler sayfası burada açılır."
           }
         }
       }
@@ -6057,6 +6087,26 @@
         }
       }
     },
+    "Save Changes" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Değişiklikleri Kaydet"
+          }
+        }
+      }
+    },
+    "Save Userscript" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kullanıcı Betiğini Kaydet"
+          }
+        }
+      }
+    },
     "Saved." : {
       "localizations" : {
         "tr" : {
@@ -6984,6 +7034,16 @@
         }
       }
     },
+    "The edits made on the phone are replaced." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefonda yapılan düzenlemelerin yerini alır."
+          }
+        }
+      }
+    },
     "The extension couldn't be saved." : {
       "localizations" : {
         "tr" : {
@@ -7524,6 +7584,16 @@
         }
       }
     },
+    "To add subtitles from the phone, play the video with Play Video." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefondan altyazı eklemek için videoyu Videoyu Oynat ile oynatın."
+          }
+        }
+      }
+    },
     "To connect again, this phone must scan the code on the TV." : {
       "localizations" : {
         "tr" : {
@@ -7540,6 +7610,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bugün"
+          }
+        }
+      }
+    },
+    "Toolbar Button" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Araç Çubuğu Düğmesi"
           }
         }
       }
@@ -7896,6 +7976,16 @@
         }
       }
     },
+    "What this page's extensions put in their menus, and their toolbar buttons. A press lets the extension reach this page until it loads another." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sayfanın eklentilerinin menülerine koyduğu komutlar ve araç çubuğu düğmeleri. Bir basış, eklentinin bu sayfaya başka bir sayfa yüklenene kadar erişmesini sağlar."
+          }
+        }
+      }
+    },
     "What this page's userscripts offer in their menus. A command may open one tab." : {
       "localizations" : {
         "tr" : {
@@ -8012,6 +8102,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Çalışır"
+          }
+        }
+      }
+    },
+    "Written on the phone" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefonda yazıldı"
           }
         }
       }

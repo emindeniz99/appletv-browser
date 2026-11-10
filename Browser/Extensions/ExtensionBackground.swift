@@ -177,14 +177,16 @@ final class ExtensionBackground: NSObject, WebKitScriptMessageHandler, WebKitNav
         }
     }
 
-    func didBecomeReady(installed: Bool) {
+    /// `installed`: `runtime.onInstalled`'s details when the extension was installed or updated in
+    /// this launch and has not heard it yet.
+    func didBecomeReady(installed: [String: String]?) {
         guard !isReady else { return }
         isReady = true
         let reply = ExtensionLibrary.shared.replyName(id)
-        if installed {
+        if let installed {
             engine?.evaluateJavaScript(
                 ExtensionRuntime.deliver(
-                    reply, kind: "event", id: 0, payload: ["name": "installed", "details": ["reason": "install"]]),
+                    reply, kind: "event", id: 0, payload: ["name": "installed", "details": installed]),
                 completionHandler: nil)
         } else if Self.startedThisLaunch.insert(id).inserted {
             engine?.evaluateJavaScript(

@@ -84,6 +84,9 @@ export interface Media {
   duration?: number | null;
   rate: number;
   native: boolean;
+  /** The subtitle file from the phone in the TV's player: its name (none over a private tab), cue
+   *  count, whether it shows, and the player's Subtitle Delay in seconds. */
+  subtitle?: { name?: string | null; cues: number; on: boolean; delay: number } | null;
 }
 
 export interface Setting {
@@ -156,7 +159,7 @@ export interface State {
   /** This phone's session waits for the active profile's PIN; nothing of the profile is sent. */
   phoneLocked?: boolean;
   /** When the Library's lists last changed on the TV (libraryData.ts); absent in Guest and while locked. */
-  library?: { bookmarks: number; history: number; websites: number } | null;
+  library?: { bookmarks: number; history: number; websites: number; addOns?: number } | null;
   /** Changes with the TV's description of its settings (settingsData.ts); absent while locked. */
   settings?: number | null;
   /** Changes with My Filters and the lists added by address (filtersData.ts); absent while locked. */

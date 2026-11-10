@@ -15,7 +15,11 @@ import Observation
 
 /// An extension fetched for the install sheet; nothing of it has run.
 struct PreparedExtension {
-    let sourceURL: URL
+    /// The address it was fetched from; nil for a file picked on the phone (`fileName`).
+    let sourceURL: URL?
+    let fileName: String?
+    /// The id it installs under: from its address, or from its manifest's name for a file.
+    let id: String
     let data: Data
     let archive: ExtensionArchive
     let manifest: ExtensionManifest
@@ -42,15 +46,17 @@ final class ExtensionLibrary {
     struct Loaded {
         let record: InstalledExtension
         let manifest: ExtensionManifest
-        /// manifest.json as it came, for `runtime.getManifest`.
+        /// manifest.json with its messages filled in, for `runtime.getManifest`.
         let manifestJSON: String
         let messages: ExtensionMessages
         let files: [String: Data]
     }
 
     @ObservationIgnored private var loaded: [String: Loaded] = [:]
-    /// Extensions installed in this launch that have not yet had `runtime.onInstalled`.
-    @ObservationIgnored var pendingInstallEvents: Set<String> = []
+    /// Extensions installed in this launch that have not yet had `runtime.onInstalled`: its
+    /// details, `install`, or `update` with the version replaced (Chrome fires both, and
+    /// extensions make their menu items and rules in either).
+    @ObservationIgnored var pendingInstallEvents: [String: [String: String]] = [:]
 
     @ObservationIgnored private let defaults: UserDefaults
     private static let key = "extensions.installed"
@@ -88,6 +94,64 @@ final class ExtensionLibrary {
     private func file(for id: String) -> URL? { folder?.appending(path: id + ".bin") }
 
     static func owner(_ id: String) -> String { "extension:" + id }
+    /// What the host keeps for the extension besides its storage: registered content scripts and
+    /// menu items.
+    static func hostOwner(_ id: String) -> String { AddOnPaths.hostOwner(extension: id) }
+
+    // MARK: Registered content scripts and menus
+
+    @ObservationIgnored private var registered: [String: [RegisteredContentScript]] = [:]
+    @ObservationIgnored private var menus: [String: ExtensionMenus] = [:]
+    // The backup carries these two keys (`AddOnPaths.hostKeys`).
+    private static let registeredKey = AddOnPaths.registeredScriptsKey
+    private static let menusKey = AddOnPaths.menusKey
+
+    /// `scripting.registerContentScripts`' scripts: those kept across launches from the store, and
+    /// those of this launch.
+    func registeredScripts(_ id: String) -> [RegisteredContentScript] {
+        if let cached = registered[id] { return cached }
+        let json = BrowserStore.shared.scriptValues(owner: Self.hostOwner(id))[Self.registeredKey] ?? "[]"
+        let list = (try? JSONDecoder().decode([RegisteredContentScript].self, from: Data(json.utf8))) ?? []
+        registered[id] = list
+        return list
+    }
+
+    /// Replaces the registered scripts; those that persist are stored. A list too large for the
+    /// store is kept for this launch only, and the log says so.
+    func setRegisteredScripts(_ id: String, _ list: [RegisteredContentScript]) {
+        registered[id] = list
+        let kept = list.filter(\.persistAcrossSessions)
+        let json = (try? JSONEncoder().encode(kept)).map { String(decoding: $0, as: UTF8.self) } ?? "[]"
+        if !BrowserStore.shared.setScriptValue(json, forKey: Self.registeredKey, owner: Self.hostOwner(id)) {
+            BrowserStore.shared.removeScriptValue(forKey: Self.registeredKey, owner: Self.hostOwner(id))
+            Diagnostics.log(
+                .storage,
+                "Extension \(record(id)?.name ?? id): registered content scripts too large to keep (\(json.utf8.count) bytes); kept for this launch"
+            )
+        }
+    }
+
+    /// The extension's menu items (`contextMenus`), kept across launches as Chrome keeps them.
+    func menuItems(_ id: String) -> ExtensionMenus {
+        if let cached = menus[id] { return cached }
+        let json = BrowserStore.shared.scriptValues(owner: Self.hostOwner(id))[Self.menusKey] ?? "{}"
+        let value = (try? JSONDecoder().decode(ExtensionMenus.self, from: Data(json.utf8))) ?? ExtensionMenus()
+        menus[id] = value
+        return value
+    }
+
+    func setMenuItems(_ id: String, _ value: ExtensionMenus) {
+        menus[id] = value
+        let json = (try? JSONEncoder().encode(value)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+        BrowserStore.shared.setScriptValue(json, forKey: Self.menusKey, owner: Self.hostOwner(id))
+    }
+
+    /// The background page started again: its menu items may be made again without an error.
+    func backgroundStarted(_ id: String) {
+        var value = menuItems(id)
+        value.madeThisLaunch = []
+        menus[id] = value
+    }
 
     // MARK: Loading
 
@@ -115,7 +179,8 @@ final class ExtensionLibrary {
             return fail("its manifest does not read")
         }
         let result = Loaded(
-            record: record, manifest: manifest, manifestJSON: String(decoding: manifestData, as: UTF8.self),
+            record: record, manifest: manifest,
+            manifestJSON: ExtensionManifest.localizedJSON(manifestData, messages: messages),
             messages: messages, files: archive.files)
         loaded[id] = result
         return result
@@ -127,25 +192,31 @@ final class ExtensionLibrary {
     func handlerName(_ id: String) -> String { ExtensionHost.handlerPrefix + launchToken + "_" + id }
     func replyName(_ id: String) -> String { "__wbExtReply_" + launchToken + "_" + id }
 
+    /// The shim a content script of `loaded` gets.
+    func contentShim(_ loaded: Loaded, isPrivate: Bool) -> String {
+        ExtensionRuntime.shim(
+            ExtensionRuntime.Context(
+                id: loaded.record.id, manifestJSON: loaded.manifestJSON, messages: loaded.messages,
+                uiLanguage: Locale.preferredLanguages.first ?? "en", handlerName: handlerName(loaded.record.id),
+                replyName: replyName(loaded.record.id), isBackground: false,
+                isFirefoxBuild: loaded.manifest.isFirefoxBuild, isPrivateTab: isPrivate))
+    }
+
     /// The content scripts of every extension that runs on `page`: the shim, then each entry's
-    /// CSS and files, in the extension's own world (or the page's for `world: "MAIN"`).
+    /// CSS and files, in the extension's own world (or the page's for `world: "MAIN"`). The
+    /// manifest's entries come first, then those registered at run time.
     func pageScripts(for page: URL, isPrivate: Bool) -> [PageScript] {
         guard WebKitRuntime.canHostExtensions else { return [] }
         var scripts: [PageScript] = []
         for record in extensions where record.runs(isPrivateTab: isPrivate) {
             guard let loaded = load(record.id) else { continue }
-            let entries = loaded.manifest.contentScripts
+            let entries = loaded.manifest.contentScripts + registeredScripts(record.id).map(\.contentScript)
             guard entries.contains(where: { $0.allFrames || $0.matcher.matches(page) }) else { continue }
             let world = PageScript.World.named(Self.worldName(record.id))
             let anyAllFrames = entries.contains(where: \.allFrames)
-            let context = ExtensionRuntime.Context(
-                id: record.id, manifestJSON: loaded.manifestJSON, messages: loaded.messages,
-                uiLanguage: Locale.preferredLanguages.first ?? "en", handlerName: handlerName(record.id),
-                replyName: replyName(record.id), isBackground: false, isFirefoxBuild: loaded.manifest.isFirefoxBuild,
-                isPrivateTab: isPrivate)
             scripts.append(
                 PageScript(
-                    source: ExtensionRuntime.shim(context), injectionTime: 0, mainFrameOnly: !anyAllFrames,
+                    source: contentShim(loaded, isPrivate: isPrivate), injectionTime: 0, mainFrameOnly: !anyAllFrames,
                     world: world,
                     handlerName: handlerName(record.id)))
             for entry in entries {
@@ -189,12 +260,13 @@ final class ExtensionLibrary {
     /// and stored data.
     @discardableResult
     func install(_ prepared: PreparedExtension) throws -> InstalledExtension {
-        let id = ExtensionID.make(from: prepared.sourceURL.absoluteString)
+        let id = prepared.id
         let existing = record(id)
         let record = InstalledExtension(
             id: id, name: prepared.manifest.name, version: prepared.manifest.version,
-            sourceURL: prepared.sourceURL.absoluteString, sha256: prepared.sha256, bytes: prepared.data.count,
-            isEnabled: existing?.isEnabled ?? true, runsInPrivateTabs: existing?.runsInPrivateTabs ?? false)
+            sourceURL: prepared.sourceURL?.absoluteString ?? "", sha256: prepared.sha256, bytes: prepared.data.count,
+            isEnabled: existing?.isEnabled ?? true, runsInPrivateTabs: existing?.runsInPrivateTabs ?? false,
+            fileName: prepared.fileName.map { String($0.prefix(UserscriptEdit.maxFileName)) })
         guard hasRoom(for: record) else { throw InstallError.full }
         guard let url = file(for: id) else { throw InstallError.files("no Caches folder") }
         do {
@@ -210,9 +282,18 @@ final class ExtensionLibrary {
         broken.remove(id)
         extensions.removeAll { $0.id == id }
         extensions.insert(record, at: 0)
-        if existing == nil { pendingInstallEvents.insert(id) }
+        pendingInstallEvents[id] =
+            existing.map { ["reason": "update", "previousVersion": $0.version] } ?? ["reason": "install"]
+        // As in Chrome, an update drops the registered content scripts and menu items: the
+        // extension makes them again in `onInstalled`, and they would fail as duplicates.
+        BrowserStore.shared.removeScriptValues(owner: Self.hostOwner(id))
+        registered[id] = nil
+        menus[id] = nil
         save()
         Diagnostics.log(.engine, "Extension \(record.name) \(record.version) installed (\(record.bytes) bytes)")
+        // Its background runs now, for `runtime.onInstalled`: what it sets up there (menu items,
+        // registered scripts, rules) must not wait for a content script's first message.
+        if let loaded = load(id), loaded.manifest.background != .none { _ = ExtensionHost.background(for: loaded) }
         return record
     }
 
@@ -224,6 +305,9 @@ final class ExtensionLibrary {
         if let url = file(for: id) { try? FileManager.default.removeItem(at: url) }
         BrowserStore.shared.removeScriptValues(owner: Self.owner(id))
         BrowserStore.shared.removeScriptValues(owner: ExtensionRules.owner(id))
+        BrowserStore.shared.removeScriptValues(owner: Self.hostOwner(id))
+        registered[id] = nil
+        menus[id] = nil
         save()
     }
 
@@ -242,8 +326,8 @@ final class ExtensionLibrary {
 }
 
 enum ExtensionInstaller {
-    /// The most a downloaded extension may weigh.
-    static let maxBytes = 32 * 1024 * 1024
+    /// The most a downloaded extension, or one sent from the phone, may weigh.
+    static let maxBytes = ExtensionArchive.maxFileBytes
 
     /// Fetches and reads the extension at `url` for the install sheet.
     static func prepare(from url: URL) async throws -> PreparedExtension {
@@ -254,6 +338,11 @@ enum ExtensionInstaller {
             throw UserscriptFetchError.badResponse(url, http.statusCode)
         }
         guard data.count <= maxBytes else { throw UserscriptFetchError.tooLarge(url) }
+        return try prepare(data: data, sourceURL: url, fileName: nil)
+    }
+
+    /// Reads a downloaded file, or one picked on the phone (`fileName`, no address), for the sheet.
+    static func prepare(data: Data, sourceURL: URL?, fileName: String?) throws -> PreparedExtension {
         let archive = try ExtensionArchive(data: data)
         guard let manifestData = archive.files["manifest.json"] else { throw ExtensionPrepareError.noManifest }
         let messages = ExtensionMessages(
@@ -266,13 +355,15 @@ enum ExtensionInstaller {
         }
         let code = archive.files.filter { $0.key.hasSuffix(".js") }.values.map { String(decoding: $0, as: UTF8.self) }
             .joined(separator: "\n")
-        let id = ExtensionID.make(from: url.absoluteString)
+        let id =
+            sourceURL.map { ExtensionID.make(from: $0.absoluteString) }
+            ?? ExtensionID.forFile(manifestName: manifest.name)
         let rules = manifest.rulesets.filter(\.enabled).flatMap { ruleset in
             archive.files[ruleset.path].flatMap(DeclarativeNetRequest.rules(in:)) ?? []
         }
         let conversion = DeclarativeNetRequest.convert(rules)
         return PreparedExtension(
-            sourceURL: url, data: data, archive: archive, manifest: manifest,
+            sourceURL: sourceURL, fileName: fileName, id: id, data: data, archive: archive, manifest: manifest,
             missingNamespaces: ExtensionManifest.missingNamespaces(in: code),
             networkRules: (rules.count, conversion.skipped.count),
             replaces: ExtensionLibrary.shared.record(id))

@@ -152,9 +152,9 @@ function importMessage(message: Message): void {
 }
 
 /** A file in parts of at most MAX_PART_BYTES as JSON, never between the halves of a surrogate pair:
- *  a bookmark file (`import`), a backup to restore (`restore`, backupStore.ts) or My Filters' rules
- *  (`filters`, filtersData.ts). */
-export function parts(text: string, id: string, kind: 'import' | 'restore' | 'filters' = 'import'): Message[] {
+ *  a bookmark file (`import`), a backup to restore (`restore`, backupStore.ts), an add-on's file
+ *  or code (`addon`, addonsData.ts) or My Filters' rules (`filters`, filtersData.ts). */
+export function parts(text: string, id: string, kind: 'import' | 'restore' | 'addon' | 'filters' = 'import'): Message[] {
   const encoder = new TextEncoder();
   const out: Message[] = [];
   let at = 0;

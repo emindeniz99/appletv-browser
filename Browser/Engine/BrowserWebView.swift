@@ -666,6 +666,17 @@ final class BrowserWebView: UIView {
         }
     }
 
+    /// Lets scripts in the content world `worldName` post to handler `name`: an extension that injects
+    /// into a page its content scripts do not cover (`scripting.executeScript`) talks back through it.
+    func addExtensionHandler(_ name: String, world worldName: String) {
+        guard let (world, _) = WebKitRuntime.namedWorldScripts(worldName),
+            let worlds = (userContentController as AnyObject) as? WebKitUserContentWorlds,
+            registeredHandlers.insert(worldName + "|" + name).inserted
+        else { return }
+        worlds.add(coordinator, contentWorld: world, name: name)
+        namedHandlers.append((worldName, name))
+    }
+
     /// The main frame is about to load `url`: blocking follows its site from the first request.
     fileprivate func willLoadPage(_ url: URL?) {
         guard let url, url.scheme == "http" || url.scheme == "https" else { return }
@@ -860,6 +871,27 @@ final class BrowserWebView: UIView {
         }
     }
 
+    /// Runs `script` as `evaluate(_:in:worldNamed:)` does and gives its value as JSON (null for
+    /// undefined or what JSON cannot carry), with whether it failed: a thrown error, a value WebKit
+    /// cannot convert, a frame that has gone or a world this WebKit lacks.
+    func evaluateJSON(_ script: String, in frame: WebKitFrameInfo?, worldNamed: String?) async -> (
+        json: String, failed: Bool
+    ) {
+        guard let evaluateInFrame = engine.evaluateJavaScript(_:in:in:completionHandler:) else { return ("null", true) }
+        let world: WebKitContentWorld?
+        if let worldNamed {
+            world = WebKitRuntime.namedWorldScripts(worldNamed)?.world
+        } else {
+            world = WebKitRuntime.contentWorld?.pageWorld
+        }
+        guard let world else { return ("null", true) }
+        return await withCheckedContinuation { continuation in
+            evaluateInFrame(script, frame, world) { result, error in
+                continuation.resume(returning: (ExtensionScripting.resultJSON(result), error != nil))
+            }
+        }
+    }
+
     /// Every cookie in this view's data store: the persistent one for a normal tab, the
     /// in-memory one for a private tab.
     func cookies() async -> [HTTPCookie] {
@@ -994,6 +1026,7 @@ final class BrowserWebView: UIView {
 
         func webView(_ webView: WebKitWebView, didFinishNavigation navigation: AnyObject?) {
             guard let owner else { return }
+            ExtensionHost.pageFinished(owner)
             owner.delegate?.webViewDidFinishLoad(owner)
         }
 

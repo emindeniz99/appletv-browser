@@ -15,11 +15,14 @@ enum PrivateSession {
     static var choices = PrivateSiteChoices()
     /// Subtitle delays chosen in the native player for private tabs' videos.
     static var subtitleDelays = SubtitleDelay.Memory()
+    /// Subtitle files sent from the phone for private tabs' videos.
+    static var subtitleFiles = SubtitleFile.Memory()
 
     /// The last private tab closed: its choices go with its cookies and storage.
     static func end() {
         choices.end()
         subtitleDelays = SubtitleDelay.Memory()
+        subtitleFiles = SubtitleFile.Memory()
         AdvancedBlocker.privateDisabled = DisabledAdvancedRules()
     }
 }

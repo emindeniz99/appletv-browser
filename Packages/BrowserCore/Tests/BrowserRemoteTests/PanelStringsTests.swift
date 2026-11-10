@@ -55,6 +55,8 @@ import Testing
             "profile-gone",
         ]).union(BookmarkNotice.all).union(LibraryNotice.all).union(BackupNotice.all).union(SettingsNotice.all)
             .union(FiltersNotice.all)
+            .union(SubtitleNotice.all)
+            .union(AddOnNotice.all)
         #expect(codes.subtracting(english).isEmpty, "\(codes.subtracting(english).sorted())")
     }
 

@@ -20,10 +20,13 @@ public struct InstalledExtension: Codable, Equatable, Identifiable, Sendable {
     public var isEnabled: Bool
     /// Off by default: a private tab gets no content script unless this is on.
     public var runsInPrivateTabs: Bool
+    /// The name of the file it came from when it was installed from a file picked on the phone;
+    /// `sourceURL` is then empty. Nil for one installed from an address.
+    public var fileName: String?
 
     public init(
         id: String, name: String, version: String, sourceURL: String, sha256: String, bytes: Int, isEnabled: Bool,
-        runsInPrivateTabs: Bool = false
+        runsInPrivateTabs: Bool = false, fileName: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -33,6 +36,7 @@ public struct InstalledExtension: Codable, Equatable, Identifiable, Sendable {
         self.bytes = bytes
         self.isEnabled = isEnabled
         self.runsInPrivateTabs = runsInPrivateTabs
+        self.fileName = fileName
     }
 
     public func runs(isPrivateTab: Bool) -> Bool {
@@ -51,6 +55,10 @@ public enum ExtensionID {
             })
     }
 
+    /// The id of an extension installed from a file picked on the phone: from its manifest's name,
+    /// so a newer file of the same extension installs over it, as one from the same address does.
+    public static func forFile(manifestName name: String) -> String { make(from: "file:" + name) }
+
     public static func isValid(_ id: String) -> Bool {
         id.count == 32 && id.allSatisfy { ("a"..."p").contains($0) }
     }
@@ -63,8 +71,28 @@ public enum ExtensionAddress {
     public static func opensInstallSheet(_ url: URL) -> Bool {
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return false }
         let path = url.path.lowercased()
-        return path.hasSuffix(".crx") || path.hasSuffix(".xpi")
+        return path.hasSuffix(".crx") || path.hasSuffix(".xpi") || isChromeWebStoreDownload(url)
     }
+
+    /// The Chrome Web Store's download address,
+    /// `https://clients2.google.com/service/update2/crx?response=redirect&…&x=id%3D<id>%26uc`. It
+    /// redirects to a `.crx` under a temporary address; the sheet keeps this one, so installing again
+    /// from it replaces the same extension and its record stays short.
+    public static func isChromeWebStoreDownload(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == "https" && url.host()?.lowercased() == "clients2.google.com"
+            && url.path == "/service/update2/crx" && (url.query ?? "").contains("response=redirect")
+    }
+}
+
+/// The tab and navigation events the app sends to an extension that listens for them.
+public enum ExtensionEvents {
+    /// Main-frame loads only: a tab's new document (`onCommitted`, `tabs.onUpdated` loading), its
+    /// load ending (`onDOMContentLoaded` and `onCompleted` together, `tabs.onUpdated` complete), and
+    /// a closed tab. Other events exist in the shim and never fire.
+    public static let names: Set<String> = [
+        "tabs.onUpdated", "tabs.onRemoved", "webNavigation.onCommitted", "webNavigation.onDOMContentLoaded",
+        "webNavigation.onCompleted",
+    ]
 }
 
 /// The parts of a `tabs.query` filter the host reads; the rest match every tab.
@@ -117,6 +145,17 @@ public struct ExtensionMessage: Sendable {
         /// A `declarativeNetRequest` call: `rules` is a JSON array for the update actions.
         case netRules(action: String, rules: String?, removeIds: [Int], enable: [String], disable: [String])
         case openOptionsPage
+        /// The first call of an API the host lacks (`ignored` false) or provides as a call that does
+        /// nothing (`ignored` true), for the diagnostics log.
+        case unsupported(name: String, ignored: Bool)
+        /// One of the calls added for scripting, menus, notifications, permissions, windows and the
+        /// newer tabs calls: `args` is their JSON.
+        case api(namespace: String, action: String, args: String)
+        /// The settled value of a promise an injected function returned (`ExtensionScripting`).
+        case injected(call: Int, text: String)
+        /// A listener was added to `event` (`tabs.onUpdated`, `webNavigation.onCommitted`…), so the
+        /// app sends it that event, starting the background for it.
+        case listen(event: String)
 
         public static func == (lhs: Kind, rhs: Kind) -> Bool {
             switch (lhs, rhs) {
@@ -130,6 +169,10 @@ public struct ExtensionMessage: Sendable {
             case (.storage(let a, let b, let c, let d), .storage(let e, let f, let g, let h)):
                 a == e && b == f && c == g && d == h
             case (.sendMessage(let a), .sendMessage(let b)): a == b
+            case (.unsupported(let a, let b), .unsupported(let c, let d)): a == c && b == d
+            case (.api(let a, let b, let c), .api(let d, let e, let f)): a == d && b == e && c == f
+            case (.injected(let a, let b), .injected(let c, let d)): a == c && b == d
+            case (.listen(let a), .listen(let b)): a == b
             case (.respond(let a, let b), .respond(let c, let d)): a == c && b == d
             case (.fetch(let a, let b, let c, let d), .fetch(let e, let f, let g, let h)):
                 a == e && b == f && c == g && d == h
@@ -211,6 +254,22 @@ public struct ExtensionMessage: Sendable {
                 enable: strings("enable"), disable: strings("disable"))
         case "openOptionsPage":
             kind = .openOptionsPage
+        case "api":
+            guard let namespace = message["ns"] as? String, let action = message["action"] as? String else {
+                return nil
+            }
+            kind = .api(namespace: namespace, action: action, args: message["args"] as? String ?? "null")
+        case "injected":
+            guard let call = (message["call"] as? NSNumber)?.intValue, let text = message["text"] as? String else {
+                return nil
+            }
+            kind = .injected(call: call, text: text)
+        case "listen":
+            guard let event = message["event"] as? String, ExtensionEvents.names.contains(event) else { return nil }
+            kind = .listen(event: event)
+        case "unsupported":
+            guard let name = message["name"] as? String, !name.isEmpty else { return nil }
+            kind = .unsupported(name: String(name.prefix(120)), ignored: message["ignored"] as? Bool ?? false)
         default:
             return nil
         }

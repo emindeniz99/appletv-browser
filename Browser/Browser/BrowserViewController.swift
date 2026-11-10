@@ -2571,6 +2571,12 @@ final class BrowserViewController: UIViewController {
                     self?.dismiss(animated: true) {
                         if let view = tab?.webView { UserscriptHost.run(command, in: view) }
                     }
+                },
+                extensionCommands: tab.webView.map(ExtensionHost.commands(in:)) ?? [],
+                runExtensionCommand: { [weak self, weak tab] command in
+                    self?.dismiss(animated: true) {
+                        if let view = tab?.webView { ExtensionHost.run(command, in: view) }
+                    }
                 })
             presentPanel(
                 SiteSettingsView(
@@ -2914,10 +2920,12 @@ final class BrowserViewController: UIViewController {
         let resumeTime = PlaybackResume.resumeTime(
             saved: resumeKey.flatMap { BrowserStore.shared.playbackPosition(forKey: $0) },
             pageStart: video?.startTime ?? 0, duration: video?.duration)
-        // The subtitle delay chosen for this video before: in the profile's store for a normal tab,
-        // in memory only for a private one (`PrivateSession`).
+        // The subtitle delay chosen for this video before, and a subtitle file sent from the phone
+        // for it: in the profile's store for a normal tab, in memory only for a private one
+        // (`PrivateSession`). Looked up for a video without page subtitles too: a file from the
+        // phone gives it some.
         let isPrivate = tab.isPrivate
-        let delayKey = subtitles.isEmpty ? nil : SubtitleDelay.key(pageURL: pageURL, videoURL: url)
+        let delayKey = SubtitleDelay.key(pageURL: pageURL, videoURL: url)
         let subtitleDelay = delayKey.map {
             isPrivate ? PrivateSession.subtitleDelays.delay(forKey: $0) : BrowserStore.shared.subtitleDelay(forKey: $0)
         }
@@ -2935,7 +2943,8 @@ final class BrowserViewController: UIViewController {
                 preferredLanguages: NativeVideoPlayer.systemCaptionLanguages),
             isResuming: resumeTime != nil,
             rate: PlaybackSpeed.startRate(pageRate: video?.rate ?? 1),
-            subtitleDelay: subtitleDelay ?? 0)
+            subtitleDelay: subtitleDelay ?? 0,
+            subtitleFile: delayKey.flatMap { RememberedSubtitles.file(forKey: $0, isPrivate: isPrivate) })
         guard tab === currentTab, presentedViewController == nil, nativePlayer == nil else { return }
         if let video {
             await tab.pauseVideo(video, in: frame)
@@ -2980,6 +2989,7 @@ final class BrowserViewController: UIViewController {
                     BrowserStore.shared.setSubtitleDelay(delay, forKey: delayKey)
                 }
             }
+            player.onSubtitleFileChange = { RememberedSubtitles.set($0, forKey: delayKey, isPrivate: isPrivate) }
         }
         if let resumeKey {
             player.onCheckpoint = { position, duration in
@@ -3416,32 +3426,34 @@ extension BrowserViewController: BrowserTabDelegate {
     }
 
     private func presentInstallSheet(_ url: URL) {
-        guard !isShowingInstallSheet,
+        guard
             !(lastInstallRequest?.url == url
                 && Date().timeIntervalSince(lastInstallRequest?.closed ?? .distantPast) < 10)
         else { return }
+        presentInstallSheet(.address(url, extension: ExtensionAddress.opensInstallSheet(url)), closed: nil)
+    }
+
+    /// The install sheet for `sheet`, one at a time: false, showing nothing, while one is up.
+    /// `closed` hears the name of what was installed, nil when nothing was (the phone that asked
+    /// for it, `PhoneAddOns`).
+    @discardableResult
+    func presentInstallSheet(_ sheet: InstallSheet, closed: ((String?) -> Void)?) -> Bool {
+        guard !isShowingInstallSheet else { return false }
         let close: (String?) -> Void = { [weak self] installed in
-            self?.closeInstallSheet(url, installed: installed)
+            self?.closeInstallSheet(sheet.address, installed: installed)
+            closed?(installed)
         }
         let present = { [weak self] () -> Void in
-            if ExtensionAddress.opensInstallSheet(url) {
-                self?.installSheet = self?.presentPanel(
-                    PanelContainer(title: "Install Extension", dismiss: { close(nil) }) {
-                        ExtensionInstallView(url: url) { installed in close(installed.map(\.name)) }
-                    })
-            } else {
-                self?.installSheet = self?.presentPanel(
-                    PanelContainer(title: "Install Userscript", dismiss: { close(nil) }) {
-                        UserscriptInstallView(url: url) { installed in close(installed?.name) }
-                    })
-            }
+            self?.installSheet = self?.presentPanel(
+                PanelContainer(title: sheet.title, dismiss: { close(nil) }) { sheet.content(done: close) })
         }
         if presentedViewController != nil { dismiss(animated: false, completion: present) } else { present() }
+        return true
     }
 
     /// `installed` is the name of what was installed, nil when nothing was.
-    private func closeInstallSheet(_ url: URL, installed: String?) {
-        lastInstallRequest = (url, Date())
+    private func closeInstallSheet(_ url: URL?, installed: String?) {
+        if let url { lastInstallRequest = (url, Date()) }
         dismiss(animated: true) { [weak self] in
             if let installed {
                 self?.toast.show(String(localized: "Installed \(installed). It runs from the next page load."))
