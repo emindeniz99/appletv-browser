@@ -315,6 +315,31 @@ import Testing
     }
 }
 
+/// declarativeNetRequest past WebKit's rule limit: the exceptions must survive, or the blocks kept
+/// break the sites the extension means to let through.
+@Suite struct NetworkRuleLimitTests {
+    @Test("Past the WebKit rule limit, a late allow rule is kept and the late block is skipped")
+    func exceptionsKept() throws {
+        let domains = (0..<(DeclarativeNetRequest.maxWebKitRules / 2)).map { "d\($0).test" }
+        let rules: [[String: Any]] = [
+            [
+                "id": 1, "action": ["type": "block"],
+                "condition": ["requestDomains": domains, "resourceTypes": ["script"]],
+            ],
+            [
+                "id": 2, "action": ["type": "block"],
+                "condition": ["requestDomains": domains, "resourceTypes": ["script"]],
+            ],
+            ["id": 3, "action": ["type": "block"], "condition": ["urlFilter": "late", "resourceTypes": ["script"]]],
+            ["id": 4, "action": ["type": "allow"], "condition": ["urlFilter": "keep", "resourceTypes": ["script"]]],
+        ]
+        let conversion = DeclarativeNetRequest.convert(rules)
+        #expect(conversion.skipped.map(\.id) == [3])
+        #expect(conversion.skipped.first?.reason == "too many rules")
+        #expect(conversion.converted == 3)
+    }
+}
+
 /// Ports and the background-only APIs in the chrome.* layer, run in JavaScriptCore with a stand-in for
 /// the app's handler.
 @Suite struct ExtensionPortShimTests {

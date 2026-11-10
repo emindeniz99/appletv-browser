@@ -26,8 +26,10 @@ public enum DeclarativeNetRequest {
     public static let maxDynamicRules = 5_000
     /// The most regular-expression rules, as Chrome.
     public static let maxRegexRules = 1_000
-    /// The most WebKit rules one list gets: a DNR rule may become several.
-    public static let maxWebKitRules = 100_000
+    /// The most WebKit rules one list gets: a DNR rule may become several (one per request domain,
+    /// and a second for frames). Safari's own ceiling for one content blocker; uBlock Origin Lite's
+    /// default rulesets alone come to about 200,000 (docs/extension-compat.md).
+    public static let maxWebKitRules = 150_000
 
     /// A ruleset named in the manifest (`declarative_net_request.rule_resources`).
     public struct Ruleset: Equatable, Sendable {
@@ -128,13 +130,22 @@ public enum DeclarativeNetRequest {
         }
     }
 
-    /// The rules as one content rule list. `rules` are in the order the extension gave them.
+    /// The rules as one content rule list. `rules` are in the order the extension gave them. When
+    /// they pass the limits, the exceptions (`allow`, `allowAllRequests`) are kept and the blocks
+    /// past the limit go: a block without its exceptions breaks sites the extension means to let be.
     public static func convert(_ rules: [[String: Any]]) -> Conversion {
         var units: [(priority: Int, rank: Int, order: Int, rules: [[String: Any]])] = []
         var skipped: [Skipped] = []
         var regexRules = 0
         var total = 0
-        for (order, rule) in rules.enumerated() {
+        let isException = { (rule: [String: Any]) -> Bool in
+            let type = (rule["action"] as? [String: Any])?["type"] as? String
+            return type == "allow" || type == "allowAllRequests"
+        }
+        let ordered =
+            rules.enumerated().filter { isException($0.element) }
+            + rules.enumerated().filter { !isException($0.element) }
+        for (order, rule) in ordered {
             let id = (rule["id"] as? NSNumber)?.intValue
             if units.count >= maxStaticRules || total >= maxWebKitRules {
                 skipped.append(Skipped(id: id, reason: "too many rules"))
