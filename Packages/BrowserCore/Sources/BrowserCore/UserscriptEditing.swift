@@ -1,0 +1,152 @@
+//
+//  UserscriptEditing.swift
+//  BrowserCore
+//
+//  The userscript editor on the phone (docs/remote.md, Add-ons on the phone): a new script's
+//  template, and what a save does. A save reads the metadata block again. When the script is new,
+//  or what it may do changed (where it runs, what it is granted, what it may reach, the files it
+//  pulls in, the world it runs in), the TV shows its install sheet, the one review path; otherwise
+//  the code is saved as it is. The record then says where the script came from and that it was
+//  edited, so Check for Updates asks before an update replaces the edits.
+//
+
+import Foundation
+
+/// What the install sheet shows a script may do: the parts of its metadata a save from the
+/// phone must not change without the sheet.
+public struct UserscriptPermissions: Equatable, Sendable {
+    /// What changed between two versions of a script, in the sheet's order.
+    public enum Change: String, CaseIterable, Sendable {
+        /// `@match`, `@include`, `@exclude`, `@exclude-match` or `@noframes`: where it runs.
+        case patterns
+        /// `@grant`.
+        case grants
+        /// `@connect`: the hosts its requests may reach.
+        case connects
+        /// `@require`: code fetched and run with it.
+        case requires
+        /// `@resource`: files fetched for it.
+        case resources
+        /// `@inject-into` or `@unwrap`: whether it runs among the page's scripts.
+        case world
+    }
+
+    var patterns: [Set<String>]
+    var noframes: Bool
+    var grants: Set<String>
+    var connects: Set<String>
+    /// In order: the code runs in this order.
+    var requires: [String]
+    var resources: [String: String]
+    var pageWorld: Bool
+    var unwrap: Bool
+
+    public init(_ metadata: UserscriptMetadata) {
+        patterns = [
+            Set(metadata.matches), Set(metadata.includes), Set(metadata.excludes), Set(metadata.excludeMatches),
+        ]
+        noframes = metadata.noframes
+        // `@grant none` and no `@grant` are the same grant.
+        grants = Set(metadata.grants.filter { $0 != "none" })
+        connects = Set(metadata.connects)
+        requires = metadata.requires
+        resources = metadata.resources
+        pageWorld = UserscriptRuntime.runsInPageWorld(metadata)
+        unwrap = metadata.unwrap
+    }
+
+    /// What `self` (the new version) changes from `old`. A narrowing counts as a change too: the
+    /// sheet is cheap, and a rule of "only wider" would have to know what each pattern covers.
+    public func changes(from old: UserscriptPermissions) -> [Change] {
+        var changed: [Change] = []
+        if patterns != old.patterns || noframes != old.noframes { changed.append(.patterns) }
+        if grants != old.grants { changed.append(.grants) }
+        if connects != old.connects { changed.append(.connects) }
+        if requires != old.requires { changed.append(.requires) }
+        if resources != old.resources { changed.append(.resources) }
+        if pageWorld != old.pageWorld || unwrap != old.unwrap { changed.append(.world) }
+        return changed
+    }
+}
+
+public enum UserscriptEdit {
+    /// The largest script the editor saves: the installer's limit for one file.
+    public static let maxBytes = 5 * 1024 * 1024
+    /// A file's name in a record is cut to this many characters: the record has 1 KB.
+    public static let maxFileName = 80
+
+    /// What a save from the phone does.
+    public enum Review: Equatable, Sendable {
+        /// Saved as it is: its permissions are those the user approved.
+        case save(UserscriptMetadata)
+        /// The TV shows the install sheet. `changed` is empty for a new script.
+        case approve(UserscriptMetadata, changed: [UserscriptPermissions.Change])
+    }
+
+    /// Reads `source`'s metadata again and compares what it may do with `installed` (the code as
+    /// it is now), or treats it as new when `installed` is nil or no longer reads.
+    public static func review(_ source: String, installed: String?) -> Result<Review, UserscriptMetadata.ParseError> {
+        let metadata: UserscriptMetadata
+        switch UserscriptMetadata.parse(source) {
+        case .success(let parsed): metadata = parsed
+        case .failure(let error): return .failure(error)
+        }
+        guard let installed, case .success(let old) = UserscriptMetadata.parse(installed) else {
+            return .success(.approve(metadata, changed: []))
+        }
+        let changed = UserscriptPermissions(metadata).changes(from: UserscriptPermissions(old))
+        return .success(changed.isEmpty ? .save(metadata) : .approve(metadata, changed: changed))
+    }
+
+    /// New Userscript's code: a metadata block for `site` (the TV's page's site, without "www.",
+    /// and its subdomains; a placeholder when there is none) that grants nothing, and an empty body.
+    /// `namespace` sets it apart from other new scripts, since a name and namespace that match an
+    /// installed script's make an update of it.
+    public static func template(site: String?, namespace: String) -> String {
+        let host = site.flatMap { SiteStyleRules.isSite($0) ? $0 : nil } ?? "example.com"
+        return """
+            // ==UserScript==
+            // @name         New Userscript
+            // @namespace    \(namespace)
+            // @version      1.0
+            // @description
+            // @match        *://*.\(host)/*
+            // @grant        none
+            // ==/UserScript==
+
+            (function () {
+              'use strict';
+
+            })();
+
+            """
+    }
+}
+
+/// Where a script's code came from at an install, for its record.
+public enum UserscriptOrigin: Equatable, Sendable {
+    /// Fetched from this address: an install or an update.
+    case address(String)
+    /// A file picked on the phone, by its name.
+    case file(String)
+    /// Written on the phone (New Userscript).
+    case written
+    /// An installed script's code edited on the phone: where it came from stays.
+    case edit
+}
+
+extension InstalledUserscript {
+    /// What the record says about where its code came from once `origin` is installed over
+    /// `existing`: an edit keeps the address or file and marks the script edited; anything else
+    /// replaces the code whole, edits included, and clears the mark.
+    public static func provenance(of origin: UserscriptOrigin, replacing existing: InstalledUserscript?)
+        -> (sourceURL: String?, fileName: String?, edited: Bool?)
+    {
+        switch origin {
+        case .address(let address): (address, nil, nil)
+        case .file(let name): (nil, String(name.prefix(UserscriptEdit.maxFileName)), nil)
+        case .written: (nil, nil, nil)
+        case .edit: (existing?.sourceURL, existing?.fileName, true)
+        }
+    }
+}
