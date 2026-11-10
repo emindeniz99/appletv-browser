@@ -283,7 +283,7 @@ extension ProfileBackup {
         -> BackupContents
     {
         func stored<T: Decodable>(_ key: String, _ type: T.Type) -> T? {
-            (source.storedValue(forKey: key) as? Data).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
+            CompactJSON.decode(T.self, from: source.storedValue(forKey: key) as? Data)
         }
         var contents = BackupContents()
         if sections.contains(.settings) {
@@ -296,7 +296,7 @@ extension ProfileBackup {
             contents.settings = settings
         }
         if sections.contains(.bookmarks) {
-            contents.bookmarks = stored(BackupKeys.bookmarks, [BackupBookmark].self) ?? []
+            contents.bookmarks = BookmarkColumns.decode(source.storedValue(forKey: BackupKeys.bookmarks) as? Data) ?? []
         }
         if sections.contains(.website) {
             contents.website = BackupWebsite(
@@ -1185,21 +1185,8 @@ extension ProfileBackup {
     static func appendFitting<Item: Encodable>(_ candidates: [Item], to base: [Item], share: DefaultsBudget.Share)
         -> ([Item], Int, Int)
     {
-        let encoder = JSONEncoder()
-        var result = base
-        var bytes = (try? encoder.encode(base).count) ?? 2
-        var added = 0
-        for item in candidates {
-            let size = (try? encoder.encode(item).count) ?? Int.max
-            let extra = size + (result.isEmpty ? 0 : 1)
-            guard result.count < share.maxItems, size <= share.maxItemBytes, bytes + extra <= share.maxBytes else {
-                continue
-            }
-            result.append(item)
-            bytes += extra
-            added += 1
-        }
-        return (result, added, candidates.count - added)
+        let (result, added) = DefaultsBudget.appending(candidates, to: base, in: share)
+        return (result, added.count, candidates.count - added.count)
     }
 
     // MARK: Writing a restore
@@ -1216,13 +1203,19 @@ extension ProfileBackup {
                 sink.setStoredValue(settings[key].map { BackupSettings.storedObject($0, rule) }, forKey: key)
             }
         }
-        if let bookmarks = plan.bookmarks { set(bookmarks, BackupKeys.bookmarks) }
+        if let bookmarks = plan.bookmarks {
+            sink.setStoredValue(BookmarkColumns.encode(bookmarks), forKey: BackupKeys.bookmarks)
+        }
+        // The per-site lists are kept compressed, as the app writes them.
+        func setCompact(_ value: some Encodable, _ key: String) {
+            sink.setStoredValue(CompactJSON.encode(value), forKey: key)
+        }
         if let website = plan.website {
-            set(SiteZooms(entries: website.zooms), BackupKeys.siteZooms)
-            set(SitePreferenceList(entries: website.preferences), BackupKeys.sitePreferences)
-            set(BlockingOffSites(hosts: website.blockingOff), BackupKeys.blockingOff)
-            set(CookieBannerOffSites(hosts: website.cookieBannersOff), BackupKeys.cookieBannersOff)
-            set(TrackingParameterSites(hosts: website.trackingKept), BackupKeys.trackingKept)
+            setCompact(SiteZooms(entries: website.zooms), BackupKeys.siteZooms)
+            setCompact(SitePreferenceList(entries: website.preferences), BackupKeys.sitePreferences)
+            setCompact(BlockingOffSites(hosts: website.blockingOff), BackupKeys.blockingOff)
+            setCompact(CookieBannerOffSites(hosts: website.cookieBannersOff), BackupKeys.cookieBannersOff)
+            setCompact(TrackingParameterSites(hosts: website.trackingKept), BackupKeys.trackingKept)
         }
         if let lists = plan.blockLists { set(BlocklistChoices(overrides: lists), BackupKeys.blockLists) }
         if let mine = plan.myFilters { set(mine, BackupKeys.myFilters) }

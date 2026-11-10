@@ -146,33 +146,46 @@ import Testing
         #expect(DefaultsBudget.settingsRoom >= 10 * 1024)
     }
 
-    @Test("1,500 typical bookmarks fit")
-    func fifteenHundredBookmarks() {
-        var marks: [Mark] = []
-        while marks.count < 1_500, DefaultsBudget.canAdd(mark(marks.count), to: marks, in: DefaultsBudget.bookmarks) {
-            marks.insert(mark(marks.count), at: 0)
+    /// Bookmarks are stored compressed, and the share counts them as stored, so it holds far more
+    /// than the 1,500 of the plain JSON share it replaced.
+    @Test("10,000 typical bookmarks fit, and the share counts exactly what is stored")
+    func tenThousandBookmarks() throws {
+        let marks = (0..<10_000).map {
+            BackupBookmark(
+                title: "Bookmark \($0) with a typical title", url: URL(string: TestText.typicalURL($0))!,
+                isFavorite: $0 % 10 == 0,
+                dateAdded: Date(timeIntervalSinceReferenceDate: 784_000_000 + Double($0 * 3_600)))
         }
-        #expect(marks.count == 1_500)
+        #expect(DefaultsBudget.fits(marks, in: DefaultsBudget.bookmarks))
+        let measured = CompactJSON.measuredSize(marks)
+        let stored = try #require(BookmarkColumns.encode(marks)).count
+        print(
+            "10,000 typical bookmarks: \(stored / 1024) KB stored of the share's \(DefaultsBudget.bookmarks.maxBytes / 1024) KB"
+        )
+        #expect(stored == measured)
     }
 
     @Test("Ordinary bookmarks are accepted up to the count cap and refused after it, inside the byte share")
     func bookmarksStopAtTheShare() {
-        var marks: [Mark] = []
-        while DefaultsBudget.canAdd(mark(marks.count), to: marks, in: DefaultsBudget.bookmarks) {
-            marks.insert(mark(marks.count), at: 0)
+        let candidates = (0..<(DefaultsBudget.bookmarks.maxItems + 100)).map {
+            Mark(title: "Bookmark \($0) with a typical title", url: TestText.typicalURL($0))
         }
-        #expect(marks.count == DefaultsBudget.bookmarks.maxItems)
-        #expect((try? JSONEncoder().encode(marks).count) ?? .max <= DefaultsBudget.bookmarks.maxBytes)
+        let (marks, added) = DefaultsBudget.appending(candidates, to: [], in: DefaultsBudget.bookmarks)
+        #expect(added.count == DefaultsBudget.bookmarks.maxItems)
+        #expect(CompactJSON.measuredSize(marks) <= DefaultsBudget.bookmarks.maxBytes)
+        #expect(!DefaultsBudget.canAdd(mark(0), to: marks, in: DefaultsBudget.bookmarks))
     }
 
-    @Test("Long bookmarks stop at the byte share before the count")
+    @Test("Bookmarks that do not compress stop at the byte share before the count")
     func longBookmarksStopAtBytes() {
-        var marks: [Mark] = []
-        while DefaultsBudget.canAdd(mark(marks.count, urlLength: 1_500), to: marks, in: DefaultsBudget.bookmarks) {
-            marks.insert(mark(marks.count, urlLength: 1_500), at: 0)
+        let candidates = (0..<600).map {
+            Mark(title: "Bookmark \($0)", url: "https://example.com/" + TestText.random(1_000, seed: $0))
         }
-        #expect(marks.count < DefaultsBudget.bookmarks.maxItems)
-        #expect((try? JSONEncoder().encode(marks).count) ?? .max <= DefaultsBudget.bookmarks.maxBytes)
+        let (marks, added) = DefaultsBudget.appending(candidates, to: [], in: DefaultsBudget.bookmarks)
+        #expect(added.count < candidates.count && !added.isEmpty)
+        #expect(CompactJSON.measuredSize(marks) <= DefaultsBudget.bookmarks.maxBytes)
+        let next = candidates[added.count]
+        #expect(!DefaultsBudget.canAdd(next, to: marks, in: DefaultsBudget.bookmarks), "the next one is refused")
     }
 
     @Test("A bookmark with a URL too long to keep is refused even into an empty list")
