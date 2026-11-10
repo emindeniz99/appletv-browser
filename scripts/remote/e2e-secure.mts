@@ -968,7 +968,12 @@ async function checkBackupRestore() {
   if (id) tv.send({ t: 'fav', op: 'delete', id });
   const tab = tv.state?.tabs.find((t) => t.url === onTV)?.id;
   if (tab) tv.send({ t: 'tab', op: 'close', id: tab });
-  await tv.until((s) => !s.favorites.some((f) => f.url === onTV), 5000);
+  const cleaned = await tv.until((s) => !s.favorites.some((f) => f.url === onTV) && !s.tabs.some((t) => t.url === onTV), 5000);
+  // The bookmarks are saved a second after a change and the session two: wait for both before the
+  // relaunch ends the app.
+  await sleep(3000);
+  check('the backup check leaves the default profile as it found it', !!cleaned && cleaned.favorites.length === (favorite?.favorites.length ?? 0) - 1,
+    `${cleaned?.favorites.length} favorites`);
   page.close();
   tv.close();
 
