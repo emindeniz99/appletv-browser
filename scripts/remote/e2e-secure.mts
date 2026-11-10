@@ -48,7 +48,7 @@ import { Timing } from './timing.mts';
 import { checkLibrary } from './e2e-library.mts';
 import { checkAddOns } from './e2e-addons.mts';
 import { checkSettings } from './e2e-settings.mts';
-import { checkManage, checkManagePIN, deleteFromPhone } from './e2e-profiles.mts';
+import { checkManage, checkManagePIN, deleteFromPhone, makeRoom } from './e2e-profiles.mts';
 import { checkFilters } from './e2e-filters.mts';
 import { checkSubtitles, startTestServer } from './e2e-subtitles.mts';
 import { checkSendToPhone } from './e2e-sendphone.mts';
@@ -1190,11 +1190,35 @@ timing.section('delete the open profile');
   };
   const doomed = 'e2ede1e0';
   launchIn('-WBProfile', 'default', '-WBProfilePIN', '4321');
-  await findPort('127.0.0.1', 20000, token);
+  {
+    // Room for the test profile: with the TV's five taken a launch naming a new one opens another.
+    const room = new Watcher((await findPort('127.0.0.1', 20000, token)) ?? webPort);
+    for (let tries = 0; ; tries++) {
+      try {
+        await room.open();
+        break;
+      } catch (error) {
+        if (tries === 4) throw error;
+        await sleep(1000);
+      }
+    }
+    await room.until(() => true, 10000);
+    await makeRoom(room, 1, ['e2e5ec00', 'e2eb4c00', doomed]);
+    room.close();
+  }
   launchIn('-WBProfile', doomed, '-WBProfilePIN', 'none');
   const port = await findPort('127.0.0.1', 20000, token);
   const tv = new Watcher(port ?? webPort);
-  await tv.open();
+  // A launch can drop the first socket while the app comes to the front: try a few times.
+  for (let tries = 0; ; tries++) {
+    try {
+      await tv.open();
+      break;
+    } catch (error) {
+      if (tries === 4) throw error;
+      await sleep(1000);
+    }
+  }
   const opened = await tv.until((s) => s.profile?.id === doomed && !s.phoneLocked, 15000);
   const hello = tv.hello?.secure as { port: number; certs: string[] } | undefined;
   const page = new Page(`${loaderOrigin}/#${fragment({ ...pairing, w: port ?? webPort, p: hello?.port ?? secure.port,

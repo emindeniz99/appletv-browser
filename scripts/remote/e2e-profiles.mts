@@ -67,11 +67,8 @@ export async function checkManage({ page, watcher, check }: { page: LibraryPage;
     await watcher.until(() => true);
   };
   await fresh();
-  // A run stopped halfway leaves its profile: delete it first, or five runs fill the TV's list.
-  for (const left of profiles().filter((profile) => /^E2E \d{6}/.test(profile.name))) {
-    watcher.send({ t: 'prof', op: 'delete', id: left.id });
-    await watcher.until((s) => !(s.profiles ?? []).some((p) => p.id === left.id), 10000);
-  }
+  // Room for the profile it adds: a run stopped halfway leaves its own, and the UI tests theirs.
+  await makeRoom(watcher, 1, ['e2e5ec00', 'e2eb4c00']);
   await page.run(LIVE);
   const before = profiles().map((profile) => profile.id);
   const name = `E2E ${String(Date.now()).slice(-6)}`;
@@ -205,4 +202,27 @@ export async function deleteFromPhone(page: LibraryPage, id: string): Promise<bo
   const asked = await page.until("$live('[role=alertdialog] .btn.danger')", 5000);
   await page.run("$live('[role=alertdialog] .btn.danger')?.click(); return true;");
   return asked !== null;
+}
+
+/** Deletes test profiles (`Test <id>`, which `-WBProfile` makes, and `E2E <n>`, which checkManage
+ *  makes) until the TV has room for `room` more: the UI tests' profiles and these scripts' fill the
+ *  TV's five otherwise, and a launch naming a new test profile then opens another one. Never the
+ *  ones in `keep`, the open one, or one with a PIN (the TV answers those with `pin`). */
+export async function makeRoom(watcher: LibraryWatcher, room = 1, keep: string[] = []) {
+  const max = 5;
+  const skipped = new Set(keep);
+  for (;;) {
+    const state = watcher.state;
+    const profiles = (state?.profiles ?? []).filter((profile) => !profile.guest);
+    if (profiles.length + room <= max) return;
+    const victim = profiles.find((profile) => !skipped.has(profile.id) && profile.id !== state?.profile?.id
+      && /^(Test [0-9a-f]{8}|E2E \d{6}.*)$/.test(profile.name));
+    if (!victim) return;
+    skipped.add(victim.id);
+    const asked = watcher.next((m: Message) => m.t === 'prof' && m.op === 'pin', 2000);
+    watcher.send({ t: 'prof', op: 'delete', id: victim.id });
+    const gone = watcher.until((s) => !(s.profiles ?? []).some((p) => p.id === victim.id), 10000);
+    if (await Promise.race([asked.then((pin) => (pin ? 'pin' : 'none')), gone.then(() => 'gone')]) === 'pin') continue;
+    await gone;
+  }
 }
