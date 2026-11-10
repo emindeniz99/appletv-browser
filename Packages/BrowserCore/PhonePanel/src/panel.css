@@ -291,7 +291,9 @@ a.btn { text-decoration: none; }
 .asking { box-shadow: inset 0 0 0 2px var(--accent), var(--shadow); }
 
 /* ---- Media ------------------------------------------------------------------------------------- */
-.media-wrap { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; min-height: 0; }
+/* The cards sit at the bottom, near the thumb; with the subtitles card they scroll. */
+.media-wrap { flex: 1; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; }
+.media-wrap > :first-child { margin-top: auto; }
 .media { gap: 16px; padding: 20px 16px; }
 .media .title { font-size: 1.25rem; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .media-keys { justify-content: center; gap: 28px; }

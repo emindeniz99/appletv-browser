@@ -84,6 +84,9 @@ export interface Media {
   duration?: number | null;
   rate: number;
   native: boolean;
+  /** The subtitle file from the phone in the TV's player: its name (none over a private tab), cue
+   *  count, whether it shows, and the player's Subtitle Delay in seconds. */
+  subtitle?: { name?: string | null; cues: number; on: boolean; delay: number } | null;
 }
 
 export interface Setting {

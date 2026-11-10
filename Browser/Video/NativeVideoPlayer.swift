@@ -47,6 +47,9 @@ final class NativeVideoPlayer: NSObject {
         var rate: Float = 1
         /// The subtitle delay remembered for this video (`SubtitleDelay`), in seconds.
         var subtitleDelay: Double = 0
+        /// The subtitle file sent from the phone for this video before (`SubtitleFile`): added as
+        /// the last track and shown.
+        var subtitleFile: SubtitleFile.Entry?
     }
 
     /// How the session ended, reported once when the player closes for good.
@@ -65,11 +68,13 @@ final class NativeVideoPlayer: NSObject {
         var wasPlaying = false
     }
 
-    /// One subtitle track: a WebVTT file to fetch, or cues the page already had.
+    /// One subtitle track: a WebVTT file to fetch, cues the page already had, or a file from the
+    /// phone (`isFromPhone`, at most one).
     struct Subtitles {
         var name: String
         var request: URLRequest?
         var cues: SubtitleTimeline?
+        var isFromPhone = false
     }
 
     let controller = AVPlayerViewController()
@@ -104,6 +109,9 @@ final class NativeVideoPlayer: NSObject {
     var onFinish: ((Ending) -> Void)?
     /// Called with the new delay each time the viewer changes it in the Subtitle Delay menu.
     var onSubtitleDelayChange: ((Double) -> Void)?
+    /// Called with a file from the phone once it is added, and with nil once it is removed, to
+    /// remember it for this video.
+    var onSubtitleFileChange: ((SubtitleFile.Entry?) -> Void)?
     /// Called every 10 s of playback with the position to keep (`PlaybackResume.Checkpoints`) and
     /// the duration when known, so a crash or a kill of the app does not lose it.
     var onCheckpoint: ((Double, Double?) -> Void)?
@@ -137,6 +145,9 @@ final class NativeVideoPlayer: NSObject {
         item.externalMetadata = [title]
         player = AVPlayer(playerItem: item)
         subtitles = source.subtitles
+        if let file = source.subtitleFile {
+            subtitles.append(Subtitles(name: file.name, cues: SubtitleTimeline(cues: file.cues), isFromPhone: true))
+        }
         subtitleDelay = SubtitleDelay.clamped(source.subtitleDelay)
         sourceURL = source.url
         super.init()
@@ -153,7 +164,8 @@ final class NativeVideoPlayer: NSObject {
         player.defaultRate = source.rate
         controller.delegate = self
         installSubtitleView()
-        selectSubtitles(source.initialSubtitles)
+        // A file sent from the phone for this video was chosen for it: it wins over the page's.
+        selectSubtitles(source.subtitleFile != nil ? subtitles.count - 1 : source.initialSubtitles)
         timeObserver = player.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main
         ) { [weak self] time in
@@ -333,6 +345,7 @@ final class NativeVideoPlayer: NSObject {
         player.pause()
         onCheckpoint = nil
         onSubtitleDelayChange = nil
+        onSubtitleFileChange = nil
         onFinish?(
             Ending(
                 time: time, duration: knownDuration,
@@ -363,6 +376,8 @@ extension NativeVideoPlayer {
         subtitleLabel.translatesAutoresizingMaskIntoConstraints = false
         subtitleLabel.numberOfLines = 0
         subtitleLabel.textAlignment = .center
+        // Agent access reads the line on screen by this (scripts/remote/e2e-subtitles.mts).
+        subtitleLabel.accessibilityIdentifier = "player.subtitle"
         subtitleBackground.addSubview(subtitleLabel)
         overlay.addSubview(subtitleBackground)
         NSLayoutConstraint.activate([
@@ -536,12 +551,12 @@ extension NativeVideoPlayer {
             children: [earlier, later, reset])
     }
 
-    private func changeSubtitleDelay(bySteps steps: Int) {
+    func changeSubtitleDelay(bySteps steps: Int) {
         changeSubtitleDelay(to: SubtitleDelay.adjusted(subtitleDelay, bySteps: steps))
     }
 
     /// Applies `delay` at once, rebuilds the menu to show it and reports it to be remembered.
-    private func changeSubtitleDelay(to delay: Double) {
+    func changeSubtitleDelay(to delay: Double) {
         let delay = SubtitleDelay.clamped(delay)
         guard delay != subtitleDelay else { return }
         subtitleDelay = delay
@@ -574,6 +589,46 @@ extension NativeVideoPlayer {
         }
         subtitleLabel.attributedText = styledCaption(text)
         subtitleBackground.isHidden = false
+    }
+
+    // MARK: A file from the phone
+
+    /// The phone's file in the player: its name, its cue count, and whether it shows.
+    var phoneSubtitles: (name: String, cues: Int, isShown: Bool)? {
+        guard let index = subtitles.firstIndex(where: \.isFromPhone) else { return nil }
+        return (subtitles[index].name, subtitles[index].cues?.cues.count ?? 0, selectedSubtitles == index)
+    }
+
+    /// The Subtitle Delay now, in seconds.
+    var currentSubtitleDelay: Double { subtitleDelay }
+
+    /// Whether the video has subtitles for the delay to move.
+    var hasSubtitles: Bool { !subtitles.isEmpty }
+
+    /// Adds `file` as the phone's track, in place of one the phone sent before, and shows it at
+    /// once. The Subtitle Delay applies to it like any track.
+    func addPhoneSubtitles(_ file: SubtitleFile.Entry) {
+        subtitles.removeAll(where: \.isFromPhone)
+        subtitles.append(Subtitles(name: file.name, cues: SubtitleTimeline(cues: file.cues), isFromPhone: true))
+        selectSubtitles(subtitles.count - 1)
+        onSubtitleFileChange?(file)
+    }
+
+    /// The phone's track on, or subtitles off; false without one.
+    func showPhoneSubtitles(_ on: Bool) -> Bool {
+        guard let index = subtitles.firstIndex(where: \.isFromPhone) else { return false }
+        selectSubtitles(on ? index : nil)
+        return true
+    }
+
+    /// Takes the phone's track out of the player and forgets it for this video; false without one.
+    func removePhoneSubtitles() -> Bool {
+        guard let index = subtitles.firstIndex(where: \.isFromPhone) else { return false }
+        let wasShown = selectedSubtitles == index
+        subtitles.remove(at: index)
+        selectSubtitles(wasShown ? nil : selectedSubtitles.map { $0 > index ? $0 - 1 : $0 })
+        onSubtitleFileChange?(nil)
+        return true
     }
 
     /// Shows `message` in the subtitle box for a few seconds.

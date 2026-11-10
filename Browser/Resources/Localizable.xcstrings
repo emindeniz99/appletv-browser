@@ -7221,6 +7221,16 @@
         }
       }
     },
+    "To add subtitles from the phone, play the video with Play Video." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefondan altyazı eklemek için videoyu Videoyu Oynat ile oynatın."
+          }
+        }
+      }
+    },
     "To connect again, this phone must scan the code on the TV." : {
       "localizations" : {
         "tr" : {
