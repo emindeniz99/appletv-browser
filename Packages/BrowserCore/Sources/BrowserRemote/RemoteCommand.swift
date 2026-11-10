@@ -34,6 +34,9 @@ public enum RemoteCommand: Sendable, Equatable {
     case favorite(FavoriteEdit)
     /// Bookmark import and export (`import`, `export`).
     case bookmarks(BookmarkTransfer)
+    /// The Library: what the phone reads and the edits of bookmarks, history and Website Settings
+    /// (`lib`, `bm`, `hist`, `web`; `LibraryCommand`).
+    case library(LibraryCommand)
     /// Back Up and Restore (`backup`, `restore`; `BackupTransfer`).
     case backup(BackupTransfer)
     case media(Media)
@@ -188,6 +191,9 @@ public enum RemoteCommand: Sendable, Equatable {
             self = .bookmarks(transfer)
         case "export":
             self = .bookmarks(.export)
+        case "lib", "bm", "hist", "web":
+            guard let command = LibraryCommand(message) else { return nil }
+            self = .library(command)
         case "backup", "restore":
             guard let transfer = BackupTransfer(message) else { return nil }
             self = .backup(transfer)

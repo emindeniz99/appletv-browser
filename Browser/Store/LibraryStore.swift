@@ -12,7 +12,7 @@ import BrowserStore
 import Foundation
 import Observation
 
-struct Bookmark: Codable, Identifiable, Hashable {
+struct Bookmark: Codable, Identifiable, Hashable, LibraryBookmark {
     var id = UUID()
     var title: String
     var url: URL
@@ -31,7 +31,11 @@ final class LibraryStore {
     /// The active profile's (`ProfileContext`).
     static var shared: LibraryStore { ProfileContext.current.library }
 
-    private(set) var bookmarks: [Bookmark] = []
+    private(set) var bookmarks: [Bookmark] = [] {
+        didSet { bookmarksRevision &+= 1 }
+    }
+    /// Bumped whenever the bookmarks change, so the phone's Library asks for them again.
+    @ObservationIgnored private(set) var bookmarksRevision = 0
     /// Bumped whenever history changes, so a view showing part of it fetches again.
     private(set) var historyRevision = 0
     /// The start page's "Frequently Visited", fetched again when history changes.
@@ -206,6 +210,17 @@ final class LibraryStore {
             favoritesFolder: String(localized: "Favorites"))
     }
 
+    /// An edit from the phone's Library (`BookmarkBatch`), made against `bookmarks` as they are
+    /// now: applied as one change, so the start page shows it at once, and saved at once.
+    func apply(_ change: BookmarkBatch.Change<Bookmark>) -> BookmarkBatch.Change<Bookmark> {
+        guard case .done(let records) = change else { return change }
+        if records != bookmarks {
+            bookmarks = records
+            saveNow()
+        }
+        return change
+    }
+
     private static func bookmark(_ entry: BookmarkEntry) -> Bookmark {
         Bookmark(title: entry.title, url: entry.url, isFavorite: entry.isFavorite, dateAdded: entry.added ?? Date())
     }
@@ -235,6 +250,36 @@ final class LibraryStore {
     /// The newest `limit` visits, for the History panel.
     func history(limit: Int) -> [HistoryEntry] {
         store.recentHistory(limit: limit)
+    }
+
+    // MARK: History from the phone (PhoneLibrary)
+
+    /// One page of history, searched by the store.
+    func historyPage(matching query: String, offset: Int, limit: Int) -> [HistoryEntry] {
+        store.historyPage(matching: query, offset: offset, limit: limit)
+    }
+
+    func historyEntry(_ id: UUID) -> HistoryEntry? { store.visit(id: id) }
+
+    @discardableResult
+    func removeHistory(ids: [UUID]) -> Int {
+        let count = store.removeVisits(ids: ids)
+        historyChanged()
+        return count
+    }
+
+    @discardableResult
+    func removeHistory(onSite site: String) -> Int {
+        let count = store.removeVisits(onSite: site)
+        historyChanged()
+        return count
+    }
+
+    @discardableResult
+    func removeHistory(since start: Date) -> Int {
+        let count = store.removeVisits(since: start)
+        historyChanged()
+        return count
     }
 
     private static let topSiteCount = 12

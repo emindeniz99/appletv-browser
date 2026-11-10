@@ -292,7 +292,9 @@ new bookmarks after the others while they fit, by the same rule
 (`BookmarkImport`, counted once and checked against `DefaultsBudget.fits`
 in a test); the phone hears how many were left out for lack of room
 ([`remote.md`](remote.md#bookmarks-on-the-phone)). A rename from the phone
-that makes a title longer is refused the same way. Per-site zoom is kept most recently set first, so a
+that makes a title longer is refused the same way, and so are the
+Library's edits that make a bookmark larger and its typed addresses
+(`BookmarkBatch`, [`remote.md`](remote.md#the-library-on-the-phone)). Per-site zoom is kept most recently set first, so a
 new site pushes out the one zoomed longest ago. The settings themselves take
 about 1 KB. A test checks that the shares and the settings' room add up to
 400 KB at most.
@@ -570,6 +572,11 @@ a small indexed query or one session write.
   Older Pages. With 20,000 visits on the Mac, a match took 1 ms, a query
   that matches nothing (a full scan) 32 ms, Frequently Visited 4 ms; the
   test allows 100 ms each, and loading every record instead took 410 ms.
+  The phone's Library pages through it 50 at a time, searched by the store
+  (`historyPage`), and deletes chosen entries, a site's, or the pages last
+  visited since a moment, each with the video positions and subtitle
+  delays of those pages or that time; nothing about what is stored
+  changed for it.
 - **Video positions.** When the native player closes before the end of a
   video, and every 10 seconds while it plays (so a crash or a kill keeps
   it), the store keeps where it stopped, keyed by the page address (as

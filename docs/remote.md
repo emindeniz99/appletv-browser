@@ -538,8 +538,8 @@ three directions of the
   one; Fill and Fill and Go), an address or search with Open and Open in
   New Tab, and the favorites.
 - **Tabs:** the TV's normal tabs (select, close), New Tab, Tab History and
-  Favorites, a sheet to manage the favourites and bookmark files
-  ([Bookmarks on the phone](#bookmarks-on-the-phone)).
+  Library, a sheet with the profile's favourites, bookmarks, history and
+  website settings ([The Library on the phone](#the-library-on-the-phone)).
 - **Media:** Now Playing: the seek bar, back and forward 10 s, and
   play/pause (held: the menu with the media playing).
 
@@ -598,7 +598,7 @@ Every WebSocket message, both ways, is a binary frame: a fresh random
 - Every phone message carries `ch` (that challenge) and `n`, a counter
   that must rise. A message recorded on another connection has the wrong
   challenge; one replayed on its own connection has a used counter. Both
-  are dropped. A message that does not open (a wrong key) closes the
+  are dropped. No command has a field of its own named `ch` or `n`. A message that does not open (a wrong key) closes the
   socket with 1008 and counts as a failed pairing.
 - The TV's messages carry their own rising `n`; the panel drops an old one.
 - While the secure transport runs, the hello also carries
@@ -657,7 +657,11 @@ Phone to TV (`t`), over either transport:
 | `type` | `text`, `submit` | fills the TV's open text prompt; `submit` presses its Go button |
 | `tab` | `op`: `select`, `close` with `id`; `new` | tab list actions, normal tabs only |
 | `fav` | `id` | opens a favorite in the tab on screen |
-| `fav` | `op`: `add`; `rename` with `id` and `title` (1 to 200 characters once white space is collapsed); `move` with `id` and `to` (0 to 10,000, a place among the favourites); `delete` with `id` | changes the active profile's favourites ([Bookmarks on the phone](#bookmarks-on-the-phone)) |
+| `fav` | `op`: `add`; `rename` with `id` and `title` (1 to 200 characters once white space is collapsed); `move` with `id` and `to` (0 to 10,000, a place among the favourites); `delete` with `id` | changes the active profile's favourites ([Bookmarks on the phone](#bookmarks-on-the-phone)); the panel sends `add` and `move`, the Library's Edit and Delete replaced `rename` and `delete` |
+| `lib` | `op`: `bookmarks`; `history` with `q` (the search, may be empty), `from` (0 to 1,000,000) and `count` (1 to 500, default 50); `websites` | reads one of the Library's lists, answered to this phone only ([The Library on the phone](#the-library-on-the-phone)) |
+| `bm` | `op`: `add` with `url`, `title` (may be empty) and `fav`; `edit` with `id`, `title` and `url`; `delete` with `ids`; `favorite` with `ids` and `on`; `sort`; `deleteAll` with `scope` (`favorites` or `all`) | changes the bookmarks; `ids` holds 1 to 300 ids, applied together |
+| `hist` | `op`: `delete` with `ids`; `site` with `id` (an entry of the site); `clear` with `range` (`hour`, `today`, `yesterday`, `all`) | deletes from the profile's history |
+| `web` | `op: reset` with `sites` (1 to 200), or with `site` and `kind` (a `WebsiteSettingsIndex.Kind` name) | resets whole sites, or one setting of one site |
 | `import` | `id` (1 to 32 letters, digits, `-`, `_`), `seq` (from 0), `data`, `last` | one part of a bookmark file; the server puts the parts together |
 | `import` | `id`, `op`: `add` or `cancel` | adds what the preview of that file listed, or forgets the file |
 | `export` | | the active profile's bookmarks as a bookmark file, for this phone only |
@@ -685,16 +689,20 @@ keyboard).
 TV to phone: `state` (This Network's choice as `network`, `home` or
 `shared`; the page on screen, the normal tabs, favorites, an
 open prompt, Now Playing, `site` for This Site, `screen` for the screen
-list, `profile`, `profiles` and `pin` for [Profiles](#profiles)), and
+list, `profile`, `profiles` and `pin` for [Profiles](#profiles), and
+`library` for [the Library](#the-library-on-the-phone)), and
 `notice` with a code when a command could not run (`no-prompt`,
 `tab-gone`, `favorite-gone`, `no-media`, `busy`, `no-page`, `no-site`,
 `dimmed`, `screen-changed`, `disabled`, `not-pressed`, `nothing-focused`,
 `clear-unsupported`, `locked`, `profile-gone`, `bookmarks-full`,
-`guest-bookmarks`, `guest-backup`, and for a shared link `share-rejected`,
-`share-timeout`, `share-invalid`) or, with `warn: false`, when it finished
-(`cleared`, `reset`, `home-set`, `favorite-added`, `favorite-exists`, and
-`opened` for a shared link). To the phone that asked: `import` (a bookmark
-file's `preview`, `done` or `failed`), `export` (the file), `backup`
+`guest-bookmarks`, `guest-backup`, for the Library `bookmark-gone`, `bookmark-exists`,
+`bookmark-invalid`, `history-gone`, `site-gone`, `guest-library`, and for
+a shared link `share-rejected`, `share-timeout`, `share-invalid`) or,
+with `warn: false`, when it finished (`cleared`, `reset`, `home-set`,
+`favorite-added`, `favorite-exists`, `bookmark-added`, `history-cleared`,
+`websites-reset`, and `opened` for a shared link). To the phone that
+asked: `import` (a bookmark file's `preview`, `done` or `failed`),
+`export` (the file), `lib` (one of the Library's lists), `backup`
 (`info`, `ready` and `part`s, or `failed`) and `restore` (`preview`,
 `done` or `failed`).
 With agent access, `ui` answers `ui`, `press` and `key`: `text`, and
@@ -841,9 +849,10 @@ names one (`OPEN_ON_TV_SHORTCUT_URL`).
 
 ## Bookmarks on the phone
 
-Comparison candidates C31 and C38 (owner, 2026-11-09). Tabs > Favorites
-opens a sheet on the active profile's favourites and bookmark files. In
-Guest it says Guest keeps no bookmarks, and the TV refuses every command
+Comparison candidates C31 and C38 (owner, 2026-11-09). The Library's
+Favorites and Bookmarks pages ([next section](#the-library-on-the-phone))
+hold the active profile's favourites and bookmark files. In Guest the
+Library says Guest keeps no bookmarks, and the TV refuses every command
 below with `guest-bookmarks`; opening a favourite still works. A session
 locked to a profile's PIN gets none of it (`locked`, `SessionLocks`), and
 nor does any phone while the profile waits for its PIN on the TV.
@@ -851,16 +860,16 @@ nor does any phone while the profile waits for its PIN on the TV.
 **Favourites.** Add the Page on the TV makes the page on screen a
 favourite, first, as the TV's Favorite does (dimmed without a page; a
 private tab's page is never added: the phone does not know it, and the TV
-answers `no-page`). Each favourite has Move Up, Move Down, Rename and
-Delete, which asks first and deletes the bookmark, as Delete in Bookmarks
-does. Every edit names the favourite by its id, so a list the phone has
+answers `no-page`). Each favourite's menu has Move to Top, Move Up and
+Move Down, which send `fav move`; Edit and Delete are the Library's
+(`bm`). Every edit names the favourite by its id, so a list the phone has
 not refreshed yet changes nothing it did not mean: a gone id answers
 `favorite-gone`. A move permutes the favourites among their own places in
 the bookmarks (`FavoriteOrder`), so other bookmarks keep theirs. A renamed
 favourite's tile shows the new title rather than the site's short name.
 Each change is on the TV's start page at once and in the next state.
 
-**Import.** Import… picks a file on the phone: a bookmark file exported
+**Import.** Import… (on the Library's Bookmarks page) picks a file on the phone: a bookmark file exported
 from Safari, Chrome, Firefox or Edge (the Netscape format), or a plain
 list with one `URL name` per line. The phone leaves out `ICON` attributes
 (a browser's export can carry every site's icon as a `data:` address),
@@ -910,6 +919,143 @@ all the TV keeps (title, address, favourite, date added).
 
 The diagnostics log gets counts only: links read, added, already there,
 without room; never an address or a title from a file.
+
+## The Library on the phone
+
+Tabs > Library (owner, 2026-11-10; branch `feat/phone-library`) is for
+the edits that are slow or impossible with a Siri Remote: many items at
+once, typed addresses, search. The sheet opens on a root list, Favorites,
+Bookmarks, History and Websites, and each row pushes its page, with Back
+in the sheet's header; it starts at the root each time it opens. The rows
+are one list in `Library.tsx` (`PAGES`): a new row is one more entry.
+
+**Reading.** The TV answers each read to the phone that asked, never in
+the broadcast state: `{"t":"lib","op":"bookmarks","items":[{"id","title",
+"url","fav"}]}` (every bookmark, in the TV's order), `{"t":"lib","op":
+"history","q","from","more","items":[{"id","title","url","at"}]}` (`at`
+in seconds since 1970) and `{"t":"lib","op":"websites","items":[{"site",
+"set":[{"k","v"}]}]}`. The state carries `"library": {"bookmarks",
+"history","websites"}`, numbers that change when a list changes on the
+TV, whoever changed it (the bookmarks' and history's revisions in
+`LibraryStore`, a hash of the per-site lists); an open page asks for its
+list again then, after a profile switch and when the connection comes
+back. History asks again for as many entries as it shows (`count`, at
+most 500). The numbers say nothing about what is in the lists; they are absent
+in Guest and while the profile is locked.
+
+**Who may.** Guest keeps no bookmarks, history or website settings: the
+Library says so, and the TV answers `guest-bookmarks` to the bookmark
+commands and `guest-library` to the others. A session locked to a
+profile's PIN gets `locked` (`SessionLocks`), and so does every phone
+while the profile waits for its PIN on the TV, as for the bookmark files.
+Private tabs write no history, so they never appear.
+
+**Favorites and Bookmarks.** The TV keeps no folders: a bookmark is a
+favourite or it is not, and the Favorites page is the bookmarks marked
+so, in the start page's order. Both pages search the list on the phone
+(title and address, case and accents ignored; the list is whole, held to
+the bookmarks' 328 KB share). Each row opens its page on the TV with a
+tap; its menu has Open in New Tab, Edit…, Make Favorite or Remove from
+Favorites, and Delete (after a question).
+
+- **Add…** takes an address and a name. The TV reads the address as the
+  address bar does: a full `http` or `https` address, or a host, which
+  gets `https`; anything it would search for gets `bookmark-invalid`
+  (`BookmarkBatch.address`). The new bookmark goes first, as the TV's
+  Favorite puts one; an empty name becomes the site's. An address the
+  profile has answers `bookmark-exists`, except that Add on Favorites
+  makes a bookmark that is not a favourite one, in its place.
+- **Edit…** changes the name and the address. The address stays unique
+  among the bookmarks (`bookmark-exists`), and an edit that makes the
+  bookmark larger must leave the bookmarks within their share
+  (`bookmarks-full`). Another site drops the favourite's large icon; a
+  new name replaces the site's short name on its tile.
+- **Select** (both pages): Delete, after one question with the count;
+  Make Favorite and Remove from Favorites. A bookmark keeps its place, so
+  a new favourite takes the place among the favourites that its bookmark
+  has.
+- **Favorites only:** Add the Page on the TV; reorder by dragging (React
+  Aria's drag and drop: a long press, then a drag, on touch; a drag handle
+  for VoiceOver), with Move to Top, Move Up and Move Down in each row's
+  menu as well, which send `fav move`; Sort A–Z, the favourites in their
+  titles' order within their own places (`BookmarkBatch.sortingFavorites`,
+  titles compared as Finder does); the other bookmarks keep theirs.
+- **Delete All**, after a question: on Favorites every favourite and its
+  bookmark, on Bookmarks every bookmark.
+- **Bookmark files** (Import…, Export) are at the end of Bookmarks
+  ([Bookmarks on the phone](#bookmarks-on-the-phone)).
+
+An edit of many bookmarks is one command with their ids, at most 300
+(about 12 KB, within the 16 KB a phone's message may hold); a larger
+selection goes in commands of 300. The TV makes the change against the
+bookmarks as they are (`BookmarkBatch` in BrowserCore), sets them once
+(`LibraryStore.apply`) and saves at once, so the start page shows it at
+once. Ids that are gone are left out; when none is left, `bookmark-gone`.
+
+**History.** The profile's whole history, in the store. The TV searches
+title and address (case and diacritics ignored, `BrowserStore.historyPage`)
+and sends 50 entries at a time, newest first, with Show Older Pages for
+the next 50; the phone groups them by day in its own time zone. A tap
+opens the page in the tab on screen; the row's menu has Open in New Tab,
+Delete and Delete All from the row's site (`hist site` names an entry;
+the TV takes the site and its subdomains, `HistorySite`). Select deletes
+many. Clear offers the Last Hour, Today, Today and Yesterday (the TV's
+calendar days, `HistoryClearRange`) and All History, each after a
+question.
+
+- History keeps one record per page, with its latest visit, so a range
+  takes the pages last visited in it, whole. It also takes the video
+  positions and subtitle delays saved in it; deleting entries or a site
+  takes their pages' positions and delays. The tabs' Back lists stay.
+- All History is the TV's own Clear History, as in the History panel: the
+  visits, Continue Watching, the subtitle delays, Recently Closed, the
+  tabs' saved Back lists and every per-site list (`clearHistory()`), so
+  Websites is empty after it. The question says so.
+- Clear History On Exit empties history when the app goes to the
+  background; the server stops then too, and the page asks again when it
+  reconnects.
+- With 5,000 visits on the Mac (`HistoryLibraryTests`, 2026-11-10), the
+  store answered the first page in 1.2 ms, the page at entry 4,900 in
+  1.1 ms and a search's second page in 4.4 ms; the test asserts what keeps
+  it fast (the database filters, sorts and pages), not a duration. From a
+  phone's WebSocket on the Mac to the app in the tvOS 27.2 simulator with
+  3,003 visits (load average 26 to 97), a page of 50 came back in 31 to
+  38 ms, the page from entry 2,950 the same, a search's first page in 35
+  to 45 ms, and a search that matches nothing in 4 to 6 ms: the time is
+  in sending 50 entries, not in finding them.
+
+**Websites.** Every site of Settings > Website Settings
+(`WebsiteSettings.items()`, the TV's own model): per-site zoom, This
+Site's choices, ad blocking off, cookie banners not answered, tracking
+parameters kept, and the hidden elements and site CSS. Each row says what
+the site set, with the site's own value where there is one
+(`WebsiteSettingsIndex.Kind.value(in:)`: `Dark Pages On`, `Page Zoom
+125%`). A site's page lists each setting with Reset, and Reset Site:
+
+- Reset on one setting (`web` with `site` and `kind`,
+  `WebsiteSettings.reset(site:kind:)`) puts the field of the site's own
+  record back to Default, forgets the site's zoom, turns a per-site switch
+  back on for the site (and for the parent site it may come from, as This
+  Site's switch does), or removes the site's rules.
+- Reset Site, and Select's Reset Sites for many, are Website Settings'
+  Remove (`WebsiteSettings.reset(site:)`), after a question.
+- The open tabs then take the sites' settings as after Settings > Website
+  Settings (`applySiteSettings`, no reload). A site no longer listed
+  answers `site-gone`.
+
+The diagnostics log gets counts only, never an address, a title or a
+site. The panel grew from 510 KB to 722 KB (160 to 210 KB gzipped) with
+the Library, 131 KB (28 KB gzipped) of it React Aria's drag and drop.
+
+**Drag by touch** was tried in the iPhone 17 Pro simulator's Safari (iOS
+27.2, 2026-11-10, touches from `axe`): a long press on a favourite, then
+a drag down two rows, moved it there and the TV's favourites followed; a
+swipe on the list scrolled it and moved nothing. A menu's choice runs
+250 ms after the tap (`afterTap`): iOS sends the tap's click after the
+menu closes, to whatever is under the finger, and the edit dialog it
+opened at once took it (its focus jumped to the Name field, or it closed
+again). A real iPhone is still to try ([device
+checklist](device-checklist.md) 43).
 
 ## Backup and Restore
 

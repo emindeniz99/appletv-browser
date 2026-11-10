@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Tab, TabList, TabPanel, Tabs, type Key as TabKey } from 'react-aria-components';
 import { ALargeSmall, ChevronRight, ChevronsUpDown, CirclePlay, Keyboard, Layers, MousePointer2, TriangleAlert, X } from 'lucide-react';
 import { BackupSheet, RestoreSheet } from './Backup';
-import { FavoritesSheet } from './Bookmarks';
+import { LibrarySheet } from './Library';
 import { flush, savedSpeed, saveSpeed } from './motion';
 import { MediaMode, ScrollMode, TabsMode, TypeMode } from './Modes';
 import { PointerMode } from './Pointer';
@@ -19,7 +19,7 @@ import { t } from './strings';
 import { host, Toast } from './ui';
 
 type Mode = 'pointer' | 'scroll' | 'type' | 'tabs' | 'media';
-type SheetName = 'site' | 'phone' | 'home' | 'profiles' | 'shortcut' | 'favorites' | 'backup' | 'restore' | null;
+type SheetName = 'site' | 'phone' | 'home' | 'profiles' | 'shortcut' | 'library' | 'backup' | 'restore' | null;
 
 /** "Not protected" was closed on this phone (owner, 2026-11-08: "seeing it once is enough"). It
  *  comes back when it matters again: the phone paired anew (a new pairing, or the TV forgot it), or
@@ -164,7 +164,7 @@ export function App() {
         <TabPanel id="pointer" className="mode"><PointerMode speed={speed} onHistory={openHistory} /></TabPanel>
         <TabPanel id="scroll" className="mode"><ScrollMode /></TabPanel>
         <TabPanel id="type" className="mode"><TypeMode /></TabPanel>
-        <TabPanel id="tabs" className="mode"><TabsMode onHistory={openHistory} onFavorites={() => setSheet('favorites')} /></TabPanel>
+        <TabPanel id="tabs" className="mode"><TabsMode onHistory={openHistory} onLibrary={() => setSheet('library')} /></TabPanel>
         <TabPanel id="media" className="mode"><MediaMode /></TabPanel>
         <TabList className="tabbar glass" aria-label={t('modes')}>
           {modes.map(([id, label, icon, badge]) => (
@@ -185,7 +185,7 @@ export function App() {
         onBackup={() => setSheet('backup')} onRestore={() => setSheet('restore')} />
       <BackupSheet isOpen={sheet === 'backup'} onClose={() => setSheet(null)} />
       <RestoreSheet isOpen={sheet === 'restore'} onClose={() => setSheet(null)} />
-      <FavoritesSheet isOpen={sheet === 'favorites'} onClose={() => setSheet(null)} />
+      <LibrarySheet isOpen={sheet === 'library'} onClose={() => setSheet(null)} />
       <PinSheet />
     </div>
   );

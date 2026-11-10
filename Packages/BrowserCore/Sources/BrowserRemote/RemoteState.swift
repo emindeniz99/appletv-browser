@@ -192,6 +192,9 @@ public struct RemoteState: Codable, Sendable, Equatable {
     public var network: String? = nil
     /// This phone's session waits for the active profile's PIN (`SessionLocks`); absent otherwise.
     public var phoneLocked: Bool? = nil
+    /// When the Library's lists last changed on the TV (`LibraryRevisions`); absent in Guest and
+    /// while the profile is locked.
+    public var library: LibraryRevisions? = nil
 
     /// A tab as the browser knows it.
     public struct TabInput: Sendable {

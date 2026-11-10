@@ -95,8 +95,16 @@ export function send(message: Message): boolean {
 
 export const transport = remote;
 
+/** Other parts of the panel that read messages of their own (the Library's lists). */
+const readers = new Set<(message: Message) => void>();
+export function listen(reader: (message: Message) => void): () => void {
+  readers.add(reader);
+  return () => readers.delete(reader);
+}
+
 remote.onstatus = (status) => update({ status });
 remote.onmessage = (message) => {
+  for (const reader of readers) reader(message);
   if (message.t === 'state') {
     update({ state: message as State, stateAt: performance.now() });
   } else if (message.t === 'notice' && typeof message.code === 'string') {

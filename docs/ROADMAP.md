@@ -252,6 +252,31 @@ Apple TV and pushed before the next starts. Open bugs
     Left: the two Apple TV checks at the end of that file.
 10. **Edge scrolling from the phone's touchpad**: done
     ([`roadmap/done/2026-11-08-phone-edge-scroll.md`](roadmap/done/2026-11-08-phone-edge-scroll.md)).
+11. **The phone does what the remote can't** (owner, 2026-11-10: "all of
+    them, in order"). Editing that is slow or impossible with a Siri
+    Remote moves to the phone remote. Started 2026-11-10, alongside an
+    extension compatibility round (about 20 popular extensions measured,
+    then `scripting`, `tabs.executeScript`, context menus and
+    notifications):
+    - Backup and Restore of a profile from the phone (branch
+      `feat/phone-backup`), and a Library on the phone: favourites and
+      bookmarks edited in bulk, history search and clearing, website
+      settings (`feat/phone-library`).
+    - Then, in this order:
+      1. Add-ons on the phone: turn on and off, update and delete;
+         install from a link or a file; a userscript editor; per-site
+         CSS; unhide hidden elements.
+      2. My Filters: your own block and hide rules, and a list added by
+         address.
+      3. A subtitle file from the phone for the video that is playing.
+      4. Every setting on the phone, with search.
+      5. Custom search engines and keywords.
+      6. Send to Phone: the TV's page opened, copied or shared on the
+         phone.
+      7. Diagnostics on the phone: the log shown on the phone and saved
+         as a file, with the crash list.
+      8. Profiles on the phone: create, rename, delete, and copy one
+         profile into another.
 
 Need an explicit App ID (the app signs with a wildcard profile): Top Shelf
 and iCloud sync (Later, below), and saved passwords from iCloud Keychain on
