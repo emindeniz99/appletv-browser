@@ -41,7 +41,8 @@ unread. The probe's identifier store goes through WebKit, only once a
 profile's store exists and only when WebKit lists it.
 
 Deleting a profile closes its web views (it is never the active one: the
-app switches to the default profile first), has WebKit remove its data from
+app switches to the default profile first, locked behind the picker when
+it has a PIN), has WebKit remove its data from
 its store, lets go of the store, and only then deletes its folder, cookie
 file, suite and Keychain items. Deleting an open store's folders crashed
 WebKit on the TV (research note). A store still referenced after that waits:

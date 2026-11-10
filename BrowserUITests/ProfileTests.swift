@@ -15,9 +15,11 @@
 import XCTest
 
 nonisolated final class ProfileTests: XCTestCase {
-    /// Two test profiles with fixed ids, so runs do not fill the list (four at most).
+    /// Test profiles with fixed ids, so runs do not fill the list (four at most).
     static let alpha = "aaaaaaa1"
     static let beta = "aaaaaaa2"
+    /// The profile a test deletes; `-WBProfile` makes it again for the next run.
+    static let gamma = "aaaaaaa3"
 
     override func setUp() {
         continueAfterFailure = false
@@ -187,6 +189,48 @@ nonisolated final class ProfileTests: XCTestCase {
         XCUIRemote.shared.press(.select)
         typePIN(app, "1234")
         XCTAssertTrue(app.buttons["profiles.edit.setPIN"].waitForExistence(timeout: 5), "the PIN was not removed")
+        app.terminate()
+    }
+
+    /// Deleting the open profile opens the default one; with a PIN on the default profile, that
+    /// is behind the locked picker on the default profile's card, and its pages show only after
+    /// its PIN (docs/bugs/2026-11-10-delete-active-opens-default-without-pin.md: they showed at
+    /// once). The default profile's PIN is removed again however the test ends.
+    @MainActor
+    func testDeletingTheOpenProfileAsksForTheDefaultPIN() {
+        // A launch first: the first launch after an install deletes the Keychain items of profiles
+        // (`CookieVault`), which would take a PIN set in that launch with them.
+        launch(profile: "default").terminate()
+        launch(profile: "default", arguments: ["-WBProfilePIN", "2468"]).terminate()
+        addTeardownBlock { @MainActor in
+            self.launch(profile: "default", arguments: ["-WBProfilePIN", "none"]).terminate()
+        }
+        let app = launch(profile: Self.gamma, page: "/find")
+        expectFocus(app, on: Self.surface, "the test profile's page", timeout: 10)
+        openMenu(app)
+        choose(app, "menu.settings")
+        let row = NSPredicate(
+            format: "hasFocus == true AND label CONTAINS 'Test \(Self.gamma)'")
+        XCTAssertTrue(pressDown(app, until: row, presses: 60), "the open profile is not in Settings")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(
+            pressDown(
+                app, until: NSPredicate(format: "hasFocus == true AND label CONTAINS 'Delete Profile'"), presses: 30),
+            "Edit Profile has no Delete")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5), "Delete asked nothing")
+        focusInDialog(app, "profiles.delete.confirm.destructive")
+        XCUIRemote.shared.press(.select)
+
+        expectFocus(app, on: "profiles.card.default", "the locked picker, on the default profile's card", timeout: 15)
+        // The default profile opens on its start page (no tabs come back: `-settings.restoreTabs NO`).
+        let startPage = app.descendants(matching: .any)["start.search"]
+        XCTAssertFalse(startPage.isHittable, "the default profile's start page shows without its PIN")
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(app.descendants(matching: .any)["pin.pad"].waitForExistence(timeout: 5), "no PIN pad")
+        XCTAssertFalse(startPage.isHittable, "the start page shows under the pad")
+        typePIN(app, "2468")
+        expectFocus(app, on: "start.search", "the default profile's start page after its PIN", timeout: 10)
         app.terminate()
     }
 

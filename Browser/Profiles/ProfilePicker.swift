@@ -270,7 +270,8 @@ final class ProfilePickerHost: UIHostingController<AnyView> {
                 mode: .launch(focus: focus),
                 onChoose: { [weak host] id in
                     guard let window = host?.view.window else { return }
-                    ProfileSwitch.show(id, in: window)
+                    // The picker asked for the PIN of a profile with one.
+                    ProfileSwitch.show(id, in: window, locked: false)
                 },
                 onCancel: {}))
         return host
@@ -290,7 +291,8 @@ enum ProfileActions {
             return
         }
         ProfileLockState.isLocked = false
-        Task { await ProfileSwitch.open(id, in: window) }
+        // Chosen on the picker (after its PIN) or from the phone (after the TV's pad).
+        Task { await ProfileSwitch.open(id, in: window, locked: false) }
     }
 
     /// The right PIN over a locked profile: the picker goes and its pages are there again.
@@ -306,11 +308,13 @@ enum ProfileActions {
         }
     }
 
-    /// Deletes profile `id` (Settings > Profiles, or the picker's Edit). The active profile is
-    /// left for the default one first, so its store is closed.
+    /// Deletes profile `id` (Settings > Profiles, the picker's Edit, or the phone). The active
+    /// profile is left for the default one first, so its store is closed; a default profile with a
+    /// PIN opens behind the locked picker (`ProfileOpening.afterDeleting`).
     static func delete(_ id: String) async {
         if id == ProfileContext.current.id, let window {
-            await ProfileSwitch.open(Profile.defaultID, in: window)
+            let next = ProfileOpening.afterDeleting(id, in: Profiles.shared.list)
+            await ProfileSwitch.open(next.id, in: window, locked: next.locked)
         }
         _ = await Profiles.shared.delete(id)
         BlocklistLibrary.shared.profileDeleted()

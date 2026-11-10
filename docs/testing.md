@@ -948,7 +948,7 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBScriptMediaPause YES` | pauses media with a script instead of WebKit's suspension |
 | `-WBScaleZoom YES` | page zoom with CSS `zoom` on the root instead of WebKit's view scale (the fallback; [`engine.md`](engine.md#page-zoom)) |
 | `-WBProfile <id>` | opens that profile at launch, without the picker or its PIN; a missing 8-hex-digit id is made as "Test <id>"; `default` and `guest` open those |
-| `-WBProfilePIN <4 digits>` | with `-WBProfile <id>`: that profile gets this PIN at launch (e2e-secure's per-session lock); `none` removes it (e2e.mts, so an interrupted run starts clean) |
+| `-WBProfilePIN <4 digits>` | with `-WBProfile <id>` (`default` too): that profile gets this PIN at launch (e2e-secure's per-session lock, and the default profile's PIN for deleting the open profile); `none` removes it (e2e.mts, so an interrupted run starts clean) |
 | `-WBPhoneRemoteSessionUnlocked YES` | with `-WBPhoneRemoteSecret`: the test phone's sessions skip the per-session PIN lock ([`remote.md`](remote.md#profiles)); other phones keep it |
 | `-WBProfileLockSeconds <n>` | a profile with a PIN locks after the app was away `n` seconds, whatever Lock After says (UI tests) |
 | `-WBDefaultsLimitProbe YES` | measures whether tvOS counts the UserDefaults limit per suite: writes 2 x 300 KB, then 1 x 600 KB, to two throwaway suites only, holds off the fallback-tab cut meanwhile, deletes both suites, and logs a `storage` line starting `DEFAULTS PROBE` with the verdict ([`design/profiles.md`](design/profiles.md#as-built-2026-11-08)) |
@@ -1869,7 +1869,14 @@ transfer address. The phone's profiles add five checks (switching, and a
 PIN typed from the phone). Check 7 relaunches the app in a test profile
 with a PIN (`-WBProfilePIN 1234`): the session starts locked, the panel
 opens on its lock screen, the PIN typed there unlocks it and its new tab
-opens on the TV. 49 checks; on 2026-11-08 they passed in the simulator on
+opens on the TV. Check 7b gives the default profile a PIN, opens a test
+profile and deletes it from the panel: the phone locks and the TV shows
+the locked picker on the default profile's card
+([`2026-11-10-delete-active-opens-default-without-pin.md`](bugs/2026-11-10-delete-active-opens-default-without-pin.md)).
+The UI tests' profiles and these checks' can fill the TV's five, and a
+launch naming a new test profile then opens another one: `makeRoom`
+(`e2e-profiles.mts`) deletes test profiles without a PIN first.
+49 checks; on 2026-11-08 they passed in the simulator on
 `fix/phone-pin-per-session`, run under `devlock run remote-e2e`: another
 simulator's run probing the same loopback ports had locked the address out
 once (43 before check 7, on `feat/profiles` merged with main; one run under a

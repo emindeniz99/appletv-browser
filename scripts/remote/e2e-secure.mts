@@ -48,7 +48,7 @@ import { Timing } from './timing.mts';
 import { checkLibrary } from './e2e-library.mts';
 import { checkAddOns } from './e2e-addons.mts';
 import { checkSettings } from './e2e-settings.mts';
-import { checkManage, checkManagePIN } from './e2e-profiles.mts';
+import { checkManage, checkManagePIN, deleteFromPhone, makeRoom } from './e2e-profiles.mts';
 import { checkFilters } from './e2e-filters.mts';
 import { checkSubtitles, startTestServer } from './e2e-subtitles.mts';
 import { checkSendToPhone } from './e2e-sendphone.mts';
@@ -1170,6 +1170,76 @@ timing.section('PIN lock');
   phone.close();
   launchIn('-WBProfile', 'default');
   // Until the default profile runs (its server answers): a fixed 3 s before.
+  await findPort('127.0.0.1', 20000, token);
+}
+
+timing.section('delete the open profile');
+// 7b. Deleting the open profile opens the default one; with a PIN on the default profile that is
+//     behind the TV's locked picker, and every phone session locks again
+//     (docs/bugs/2026-11-10-delete-active-opens-default-without-pin.md: the default profile's pages
+//     showed at once). The default profile gets a PIN for this (-WBProfilePIN works for it), the
+//     panel deletes a test profile that is open, and the default profile's PIN goes again. The
+//     watcher is the test phone, which -WBPhoneRemoteSessionUnlocked exempts from the session
+//     locks, so it can read the TV's screen.
+{
+  const launchIn = (...extra: string[]) => {
+    try { execFileSync('xcrun', ['simctl', 'terminate', sim, bundle], { stdio: 'ignore' }); } catch {}
+    execFileSync('xcrun', ['simctl', 'launch', sim, bundle, ...portLaunchArgs, '-WBPhoneRemoteSecret', b64url(secret),
+      '-WBPhoneRemoteCode', b64url(code), '-WBRemoteLoaderURL', `${loaderOrigin}/`, '-WBAgentAccess', 'YES',
+      '-WBPhoneRemoteSessionUnlocked', 'YES', ...extra], { stdio: 'ignore' });
+  };
+  const doomed = 'e2ede1e0';
+  launchIn('-WBProfile', 'default', '-WBProfilePIN', '4321');
+  {
+    // Room for the test profile: with the TV's five taken a launch naming a new one opens another.
+    const room = new Watcher((await findPort('127.0.0.1', 20000, token)) ?? webPort);
+    for (let tries = 0; ; tries++) {
+      try {
+        await room.open();
+        break;
+      } catch (error) {
+        if (tries === 4) throw error;
+        await sleep(1000);
+      }
+    }
+    await room.until(() => true, 10000);
+    await makeRoom(room, 1, ['e2e5ec00', 'e2eb4c00', doomed]);
+    room.close();
+  }
+  launchIn('-WBProfile', doomed, '-WBProfilePIN', 'none');
+  const port = await findPort('127.0.0.1', 20000, token);
+  const tv = new Watcher(port ?? webPort);
+  // A launch can drop the first socket while the app comes to the front: try a few times.
+  for (let tries = 0; ; tries++) {
+    try {
+      await tv.open();
+      break;
+    } catch (error) {
+      if (tries === 4) throw error;
+      await sleep(1000);
+    }
+  }
+  const opened = await tv.until((s) => s.profile?.id === doomed && !s.phoneLocked, 15000);
+  const hello = tv.hello?.secure as { port: number; certs: string[] } | undefined;
+  const page = new Page(`${loaderOrigin}/#${fragment({ ...pairing, w: port ?? webPort, p: hello?.port ?? secure.port,
+    c: (hello?.certs ?? secure.certs).join(',') })}`);
+  const ready = await page.until(`${isOpen} && document.getElementById('profile') && !document.getElementById('lockScreen')`, 20000);
+  await page.run("document.querySelector('#name .btn.plain')?.click(); return true;");
+  const asked = ready !== null && !!opened && await deleteFromPhone(page, doomed);
+  const after = await tv.until((s) => s.profile?.id === 'default' && !(s.profiles ?? []).some((p) => p.id === doomed), 15000);
+  const lockedPage = await page.until("document.getElementById('lockScreen')", 10000);
+  check('the phone deletes the open profile, and the default one with a PIN locks the phone', asked && !!after
+    && lockedPage !== null, `${JSON.stringify(tv.state?.profile)}; lock screen ${lockedPage !== null}`);
+  const answer = tv.next((m) => m.t === 'ui', 8000);
+  tv.send({ t: 'ui' });
+  const screen = (await answer) ?? { t: 'ui', error: 'no answer' };
+  const seen = tv.state;
+  check('the TV shows the locked picker on the default profile\'s card, and the phone none of its pages',
+    String(screen.text ?? '').includes('[profiles.card.default]') && !seen?.page && (seen?.tabs ?? []).length === 0,
+    `${String(screen.text ?? screen.error ?? '').split('\n').slice(0, 3).join(' | ')}; page ${JSON.stringify(seen?.page)}`);
+  page.close();
+  tv.close();
+  launchIn('-WBProfile', 'default', '-WBProfilePIN', 'none');
   await findPort('127.0.0.1', 20000, token);
 }
 
