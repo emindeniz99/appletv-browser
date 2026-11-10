@@ -2,9 +2,9 @@
 // page: a file the phone picks goes to the TV in parts and is added after its preview; Export saves
 // the profile's bookmarks as a file any browser imports.
 
-import { useEffect, useMemo } from 'react';
 import { Button, FileTrigger } from 'react-aria-components';
-import { Download, Share, Upload } from 'lucide-react';
+import { Download, Upload } from 'lucide-react';
+import { FileReady } from './Files';
 import { addImport, closeExport, closeImport, importFile, requestExport, useStore, type ImportReport } from './store';
 import { known, t } from './strings';
 
@@ -57,28 +57,10 @@ function ImportStatus() {
 /** The exported file: a link that saves it, and Share where the browser can share files. */
 function ExportReady() {
   const { exported } = useStore();
-  const file = exported && exported !== 'waiting' ? exported : null;
-  const url = useMemo(() => (file ? URL.createObjectURL(new Blob([file.data], { type: 'text/html' })) : null), [file]);
-  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
   if (exported === 'waiting') return <div className="card glass small" id="exportStatus">{t('exportWaiting')}</div>;
-  if (!file || !url) return null;
-  const shared = new File([file.data], file.name, { type: 'text/html' });
-  const canShare = typeof navigator.canShare === 'function' && navigator.canShare({ files: [shared] });
-  return (
-    <div className="card glass" id="exportStatus" data-ready="true">
-      <b className="small">{t('exportReady', String(file.count))}</b>
-      <span className="small muted ellipsis">{file.name}</span>
-      <div className="btns">
-        <a className="btn primary" id="exportSave" href={url} download={file.name}><Download aria-hidden />{t('exportSave')}</a>
-        {canShare && (
-          <Button className="btn" onPress={() => { navigator.share({ files: [shared] }).catch(() => {}); }}>
-            <Share aria-hidden />{t('share')}
-          </Button>
-        )}
-        <Button className="btn" onPress={closeExport}>{t('close')}</Button>
-      </div>
-    </div>
-  );
+  if (!exported) return null;
+  return <FileReady name={exported.name} data={exported.data} type="text/html" id="exportStatus" saveId="exportSave"
+    title={t('exportReady', String(exported.count))} onClose={closeExport} />;
 }
 
 export function BookmarkFiles() {

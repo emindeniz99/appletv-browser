@@ -6,7 +6,7 @@
 
 import { Button } from 'react-aria-components';
 import {
-  Book, Check, CircleQuestionMark, Delete, EighthNote, Flame, Gamepad2, Heart, Leaf, Moon, PawPrint, Star, Sun, User, Zap,
+  Archive, ArchiveRestore, Book, Check, CircleQuestionMark, Delete, EighthNote, Flame, Gamepad2, Heart, Leaf, Moon, PawPrint, Star, Sun, User, Zap,
   type LucideIcon,
 } from 'lucide-react';
 import { send, useStore } from './store';
@@ -37,7 +37,9 @@ export function Avatar({ profile, size = 28 }: { profile: Profile; size?: number
 
 // ---- Profiles -------------------------------------------------------------------------------
 
-export function ProfilesSheet({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+export function ProfilesSheet({ isOpen, onClose, onBackup, onRestore }: {
+  isOpen: boolean; onClose: () => void; onBackup?: () => void; onRestore?: () => void;
+}) {
   const { state } = useStore();
   const active = state?.profile?.id;
   const profiles = state?.profiles ?? [];
@@ -62,6 +64,13 @@ export function ProfilesSheet({ isOpen, onClose }: { isOpen: boolean; onClose: (
                   </span>
                   {current && <Check className="check" aria-hidden />}
                 </Button>
+                {/* Back Up and Restore, under the active profile; Guest keeps nothing (Backup.tsx). */}
+                {current && !profile.guest && onBackup && onRestore && (
+                  <div className="btns" id="profileBackup">
+                    <Button className="btn" id="backupButton" onPress={onBackup}><Archive aria-hidden />{t('backupProfile')}</Button>
+                    <Button className="btn" id="restoreButton" onPress={onRestore}><ArchiveRestore aria-hidden />{t('restoreProfile')}</Button>
+                  </div>
+                )}
               </li>
             );
           })}

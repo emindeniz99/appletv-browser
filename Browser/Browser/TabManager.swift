@@ -38,6 +38,10 @@ final class TabManager {
     /// The next tab's `opened`.
     @ObservationIgnored private var nextOpened = 0
 
+    /// Set by a restore from the phone (`ProfileSwitch.reopen`): the next session comes back even
+    /// with On Launch set to Home Page, since the profile was not left.
+    static var restoresNextSession = false
+
     /// The few tabs kept in UserDefaults in case tvOS empties the store (`FallbackSession`).
     private static let fallbackKey = "tabs.fallback"
     /// The session before it moved to the store; deleted at launch, not moved (owner, 2026-11-07).
@@ -75,7 +79,9 @@ final class TabManager {
     /// has no session (tvOS emptied Caches). Then writes both, so the fallback exists from the
     /// first launch of this build on.
     func restoreSession() {
-        if settings.restoreTabs, let session = store.session() ?? fallbackSession(), !session.tabs.isEmpty {
+        let restores = settings.restoreTabs || Self.restoresNextSession
+        Self.restoresNextSession = false
+        if restores, let session = store.session() ?? fallbackSession(), !session.tabs.isEmpty {
             // A session saved before tabs had `opened` takes tab order for it.
             tabs = session.tabs.enumerated().map { index, saved in
                 BrowserTab(

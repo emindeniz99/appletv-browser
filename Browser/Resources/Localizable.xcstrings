@@ -5528,6 +5528,17 @@
         }
       }
     },
+    "Restored from a backup" : {
+      "comment" : "Toast after a restore from the phone",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yedekten geri yüklendi"
+          }
+        }
+      }
+    },
     "Resume Blocking" : {
       "extractionState" : "stale",
       "localizations" : {

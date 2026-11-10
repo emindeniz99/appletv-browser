@@ -2,3 +2,8 @@
 
 Area: Blocking, privacy, stability. Row C30 of the candidates table in
 [`research/2026-11-08-comparison.md`](../../research/2026-11-08-comparison.md#candidates).
+
+The history backup half is covered on 2026-11-10 by Back Up and Restore
+from the phone, which saves the history with the rest of a profile
+([`2026-11-10-phone-backup.md`](../done/2026-11-10-phone-backup.md)).
+History retention (keeping history for a chosen time) is still open.
