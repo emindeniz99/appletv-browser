@@ -151,7 +151,8 @@ import Testing
         // The calls that change or read back the address, not the word: the panel has its own
         // History page (`lists.history.items`, "the TV's history.").
         let addressWrite = try Regex(
-            #"\bhistory\s*\.\s*(pushState|replaceState|go|back|forward)\b|\bwindow\s*\.\s*history\b|\blocation\s*\.\s*(hash|href\s*=|assign|replace)\b"#)
+            #"\bhistory\s*\.\s*(pushState|replaceState|go|back|forward)\b|\bwindow\s*\.\s*history\b|\blocation\s*\.\s*(hash|href\s*=|assign|replace)\b"#
+        )
         #expect(source.firstMatch(of: addressWrite) != nil, "the pattern finds the loader's own write")
         let panelFolder = Self.package.appending(path: "PhonePanel/src")
         for file in try FileManager.default.contentsOfDirectory(atPath: panelFolder.path()) {
