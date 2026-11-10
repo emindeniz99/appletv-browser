@@ -62,6 +62,26 @@ public struct RemoteState: Codable, Sendable, Equatable {
         public var rate: Double
         /// The native player, or the page's own video.
         public var native: Bool
+        /// The subtitle file from the phone the native player has (`SubtitleTransfer`); nil
+        /// without one.
+        public var subtitle: Subtitle? = nil
+
+        /// A subtitle file from the phone in the native player: its name (nil in a private tab:
+        /// a film's file names the film), how many cues it has, whether it shows, and the
+        /// player's Subtitle Delay in seconds.
+        public struct Subtitle: Codable, Sendable, Equatable {
+            public var name: String?
+            public var cues: Int
+            public var on: Bool
+            public var delay: Double
+
+            public init(name: String?, cues: Int, on: Bool, delay: Double) {
+                self.name = name
+                self.cues = cues
+                self.on = on
+                self.delay = delay
+            }
+        }
 
         public init(title: String?, playing: Bool, time: Double, duration: Double?, rate: Double, native: Bool) {
             self.title = title
@@ -237,7 +257,10 @@ public struct RemoteState: Codable, Sendable, Equatable {
             return Page(title: tab.title, url: url.absoluteString)
         }
         var media = media
-        if shownIsPrivate { media?.title = nil }
+        if shownIsPrivate {
+            media?.title = nil
+            media?.subtitle?.name = nil
+        }
         var site = site
         if var shown = site, shownIsPrivate || shown.isPrivate {
             shown.isPrivate = true
@@ -289,7 +312,7 @@ public enum MediaClock {
     {
         guard let sent, let current else { return (sent == nil) != (current == nil) }
         if sent.playing != current.playing || sent.rate != current.rate || sent.title != current.title
-            || sent.duration != current.duration || sent.native != current.native
+            || sent.duration != current.duration || sent.native != current.native || sent.subtitle != current.subtitle
         {
             return true
         }

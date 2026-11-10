@@ -541,7 +541,9 @@ three directions of the
   Library, a sheet with the profile's favourites, bookmarks, history and
   website settings ([The Library on the phone](#the-library-on-the-phone)).
 - **Media:** Now Playing: the seek bar, back and forward 10 s, and
-  play/pause (held: the menu with the media playing).
+  play/pause (held: the menu with the media playing); below it, Add
+  Subtitles… and the phone's subtitle file
+  ([Subtitles from the phone](#subtitles-from-the-phone)).
 
 React Aria Components gives the sheets and alerts (focus kept inside,
 Escape and a tap outside close), the pickers and switches of This Site,
@@ -1195,6 +1197,56 @@ profile waits for its PIN on the TV.
 
 The diagnostics log gets the id of a changed setting and the count of
 engines, never a value: a home page is an address.
+
+## Subtitles from the phone
+
+Roadmap step 11, item 3 (owner, 2026-11-10). Media > Add Subtitles…
+picks a subtitle file in Files (`.srt`, `.vtt`, `.ass`, `.ssa`) and sends
+it to the video in the TV's native player, which shows it at once as its
+own track ([`engine.md`](engine.md#video), "A subtitle file from the
+phone"). The card then shows the file's name, its cue count, a switch for
+it, and the player's Subtitle Delay with the TV menu's steps: minus
+(Earlier, 0.5 s), the delay (a tap is Reset) and plus (Later). Remove
+takes the file out of the player and forgets it for that video.
+
+- The phone sends the file's bytes, not its text: an old Windows-1254
+  file read as text on the phone would lose its Turkish letters before
+  the TV saw them. They go as base64 in parts of 8,700 bytes (about
+  11.6 KB of base64, under the 16 KB a message holds), pausing as the
+  bookmark import does: `{"t":"sub","id","seq","data","last"}`, the last
+  part with `"name"`. The phone refuses a file over 2 MB before reading
+  it. The server puts the parts together (`BookmarkUploads` with
+  `SubtitleTransfer.uploads`: in order, within base64 of 2 MB, at most
+  30 s between parts, two sessions at a time) and decodes the base64; a
+  broken upload answers `{"t":"sub","op":"failed","id","code"}` once
+  (`subtitles-failed`, `subtitles-too-large`, `busy`) and never reaches
+  the app.
+- The TV answers `{"t":"sub","op":"added","id","cues","name"}`, or
+  `failed` with `subtitles-unreadable` (not SubRip, WebVTT or SubStation
+  in an encoding it reads, or no cue in it), `subtitles-too-large` (over
+  2 MB once decoded) or `subtitles-no-player` (the video plays in the
+  site's own player; the TV also shows a toast suggesting Play Video, and
+  the card says so under the button). The phone gives up after 20 s
+  without an answer.
+- The state's `media.subtitle` is `{"name","cues","on","delay"}` while
+  the player has a file from the phone; over a private tab without its
+  name, since a film's file names the film. A change on the TV (its
+  Subtitles or Subtitle Delay menu) reaches the phone with the next state.
+- `{"t":"sub","op":"delay","step":"earlier"|"later"|"reset"}` moves the
+  player's delay, which applies to every track it has (`subtitles-gone`
+  without one); `{"t":"sub","op":"show","on"}` shows the phone's file or
+  turns subtitles off, and `{"t":"sub","op":"remove"}` removes it (both
+  `subtitles-gone` without one).
+- Guest's tabs are private, so a file sent there lives in memory only,
+  like the delay. A session locked to a profile's PIN gets none of it
+  (`locked`, `SessionLocks`), and nor does any phone while the profile
+  waits for its PIN on the TV.
+
+The diagnostics log gets the format, encoding and cue count, never the
+file's name. `SubtitleRemoteTests` covers the messages, the locks and the
+limit; `e2e-secure.mts` sends a UTF-8 and a Windows-1254 file to the
+simulator's player and reads the line back off its screen
+(`e2e-subtitles.mts`).
 
 ## This Site on the phone
 

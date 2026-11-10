@@ -43,6 +43,8 @@ public enum RemoteCommand: Sendable, Equatable {
     /// `engine`; `SettingsCommand`).
     case settings(SettingsCommand)
     case media(Media)
+    /// A subtitle file for the native player and its controls (`sub`; `SubtitleTransfer`).
+    case subtitles(SubtitleTransfer)
     /// Keeps the connection open; does nothing.
     case keepAlive
     /// A Siri Remote button (`btn`).
@@ -203,6 +205,9 @@ public enum RemoteCommand: Sendable, Equatable {
         case "set", "engine":
             guard let command = SettingsCommand(message) else { return nil }
             self = .settings(command)
+        case "sub":
+            guard let transfer = SubtitleTransfer(message) else { return nil }
+            self = .subtitles(transfer)
         case "btn":
             guard let button = (message["b"] as? String).flatMap(Button.init(rawValue:)) else { return nil }
             self = .button(button)
