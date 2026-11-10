@@ -147,7 +147,7 @@ public enum DeclarativeNetRequest {
             + rules.enumerated().filter { !isException($0.element) }
         for (order, rule) in ordered {
             let id = (rule["id"] as? NSNumber)?.intValue
-            if units.count >= maxStaticRules || total >= maxWebKitRules {
+            if units.count >= maxStaticRules {
                 skipped.append(Skipped(id: id, reason: "too many rules"))
                 continue
             }
@@ -162,6 +162,12 @@ public enum DeclarativeNetRequest {
             case .failure(let reason):
                 skipped.append(Skipped(id: id, reason: reason.text))
             case .success(let converted):
+                // WebKit refuses the whole list past its limit (WKErrorDomain 6 in the simulator at
+                // 150,001), so a rule that would pass it is skipped; smaller ones after it still fit.
+                guard total + converted.count <= maxWebKitRules else {
+                    skipped.append(Skipped(id: id, reason: "too many rules"))
+                    continue
+                }
                 let action = ((rule["action"] as? [String: Any])?["type"] as? String) ?? ""
                 let priority = (rule["priority"] as? NSNumber)?.intValue ?? 1
                 units.append((priority, rank(action), order, converted))
