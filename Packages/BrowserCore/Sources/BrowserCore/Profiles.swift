@@ -259,6 +259,11 @@ public struct ProfilePaths: Sendable, Equatable {
         (0..<count).map { "\(suiteName(bundleID: bundleID)).store\($0)" }
     }
 
+    /// The suites of the copy of the profile's add-on code (`FileVault`), beside the store's.
+    public func addOnSuiteNames(bundleID: String, count: Int) -> [String] {
+        (0..<count).map { "\(suiteName(bundleID: bundleID)).addons\($0)" }
+    }
+
     /// Where the SwiftData store of builds before the compact storage lived; deleted at launch,
     /// not read (owner, 2026-11-10).
     public var cachesOldStoreFolder: String { cachesFolder + "/Store" }

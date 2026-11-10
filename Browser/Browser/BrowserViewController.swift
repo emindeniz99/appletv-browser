@@ -575,8 +575,9 @@ final class BrowserViewController: UIViewController {
         clearHistoryIfLeaving()
         tabManager.saveSession()
         library.saveNow()
-        // The store's blobs wait 1.5 s for quiet; the app may not come back to write them.
+        // The store's blobs wait 1.5 s for quiet, the add-on copy 1 s; the app may not come back.
         BrowserStore.shared.flush()
+        AddOnCopy.syncNow(ProfileStorage.current)
         // tvOS may empty WebKit's files while the app is away; the Keychain copy is what stays.
         let task = UIApplication.shared.beginBackgroundTask(withName: "Cookie backup")
         Task {

@@ -68,6 +68,32 @@ final class ProfileStorage {
         guard !isGuest else { return nil }
         return StoreShelf(suiteNames: paths.storeSuiteNames(bundleID: Self.bundleID, count: StoreShelf.suiteCount))
     }
+    /// The copy of the add-on code in UserDefaults (`FileVault`, docs/storage.md, Add-on code); nil
+    /// for Guest, which installs nothing.
+    private(set) lazy var addOnVault: FileVault? = {
+        guard let userscripts = userscriptsFolder, let extensions = extensionsFolder else { return nil }
+        return FileVault(
+            shelf: StoreShelf(suiteNames: paths.addOnSuiteNames(bundleID: Self.bundleID, count: AddOnCopy.suiteCount)),
+            roots: [
+                .init(prefix: AddOnCopy.userscripts, folder: userscripts),
+                .init(prefix: AddOnCopy.extensions, folder: extensions),
+            ], share: AddOnCopy.share)
+    }()
+    private var restoredAddOns = false
+
+    /// Puts back the add-on code a purge of Caches took, once per opening of the profile, before a
+    /// library reads it.
+    func restoreAddOns() {
+        guard !restoredAddOns, let vault = addOnVault else { return }
+        restoredAddOns = true
+        let (restored, failed) = vault.restoreMissing()
+        if restored > 0 { Diagnostics.log(.storage, "Restored \(restored) add-on files from UserDefaults") }
+        if !failed.isEmpty {
+            Diagnostics.log(.storage, "\(failed.count) add-on files did not read back from UserDefaults")
+        }
+        AddOnCopy.syncSoon(self)
+    }
+
     var userscriptsFolder: URL? { caches(paths.cachesUserscripts, directory: true) }
     var extensionsFolder: URL? { caches(paths.cachesExtensions, directory: true) }
     var extensionRuleListsFolder: URL? { caches(paths.cachesExtensionRuleLists, directory: true) }
@@ -103,7 +129,9 @@ final class ProfileStorage {
             try? fileManager.removeItem(at: url)
         }
         UserDefaults.standard.removePersistentDomain(forName: paths.suiteName(bundleID: bundleID))
-        for suite in paths.storeSuiteNames(bundleID: bundleID, count: StoreShelf.suiteCount) {
+        for suite in paths.storeSuiteNames(bundleID: bundleID, count: StoreShelf.suiteCount)
+            + paths.addOnSuiteNames(bundleID: bundleID, count: AddOnCopy.suiteCount)
+        {
             UserDefaults.standard.removePersistentDomain(forName: suite)
         }
     }

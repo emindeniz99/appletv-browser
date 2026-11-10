@@ -218,6 +218,8 @@ struct ExtensionsView: View {
                             Spacer()
                             if library.broken.contains(item.id) {
                                 Text("Needs Reinstalling").foregroundStyle(.orange)
+                            } else if AddOnCopy.isCachesOnly(extension: item.id) {
+                                Text("Only in Cache").foregroundStyle(.orange)
                             } else {
                                 Text(item.isEnabled ? String(localized: "On") : String(localized: "Off"))
                                     .foregroundStyle(.secondary)

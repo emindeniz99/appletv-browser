@@ -136,3 +136,6 @@ Packages/BrowserCore/Sources/BrowserStore/SnapshotValues.swift | fatal-error | f
 Packages/BrowserCore/Sources/BrowserStore/SnapshotValues.swift | fatal-error | func singleValueContainer() -> any SingleValueEncodingContainer { fatalError("A snapshot has no single value") }
 Packages/BrowserCore/Sources/BrowserStore/SnapshotValues.swift | fatal-error | { fatalError("A snapshot nests nothing: \(key.stringValue)") }
 Packages/BrowserCore/Sources/BrowserStore/SnapshotValues.swift | fatal-error | fatalError("A snapshot nests nothing")
+# The add-on copy: an addOnsDidChange observer on queue .main, and DispatchQueue.main.async.
+Browser/Store/AddOnCopy.swift | assume-isolated | MainActor.assumeIsolated { syncSoon(ProfileStorage.current) }
+Browser/Store/AddOnCopy.swift | assume-isolated | DispatchQueue.main.async { MainActor.assumeIsolated { logged(report) } }

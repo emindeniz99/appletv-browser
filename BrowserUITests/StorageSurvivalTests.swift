@@ -37,6 +37,47 @@ nonisolated final class StorageSurvivalTests: XCTestCase {
         home.terminate()
     }
 
+    /// The add-on code lives in Caches too; a copy in UserDefaults (`FileVault`) puts it back.
+    /// In a test profile of its own, so the pool simulator's default profile keeps no add-on.
+    @MainActor
+    func testAddOnsSurviveEmptiedCaches() {
+        let profile = ["-WBProfile", "5a5a0001"]
+        let script = launch(profile + ["-WBOpenURL", server + "/userscripts/page.user.js"])
+        pressInstall(script, "the userscript")
+        script.terminate()
+        let addOn = launch(profile + ["-WBOpenURL", server + "/extension/sample.crx"])
+        pressInstall(addOn, "the extension")
+        // The copy follows a change a second later.
+        Thread.sleep(forTimeInterval: 4)
+        addOn.terminate()
+
+        let page = launch(profile + ["-WBTestPurgeCaches", "YES", "-WBOpenURL", server + "/userscripts"])
+        XCTAssertTrue(
+            page.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Page-world script ran")).firstMatch
+                .waitForExistence(timeout: 15), "the userscript did not run after the purge")
+        page.terminate()
+        let site = launch(profile + ["-WBTestPurgeCaches", "YES", "-WBOpenURL", server + "/extension"])
+        XCTAssertTrue(
+            site.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "WB Sample Extension ran")).firstMatch
+                .waitForExistence(timeout: 20), "the extension did not run after the purge")
+        site.terminate()
+    }
+
+    /// Presses the install sheet's Install.
+    @MainActor
+    private func pressInstall(_ app: XCUIApplication, _ what: String) {
+        let install = app.buttons["installSheet.install"]
+        XCTAssertTrue(install.waitForExistence(timeout: 15), "no install sheet for \(what)")
+        // Install is the sheet's first button and has focus once the sheet has loaded (seen in the
+        // simulator; the button does not report `hasFocus` to the test).
+        Thread.sleep(forTimeInterval: 2)
+        XCUIRemote.shared.press(.select)
+        XCTAssertTrue(
+            XCTWaiter().wait(
+                for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: install)],
+                timeout: 15) == .completed, "the sheet for \(what) did not close")
+    }
+
     private var server: String {
         ProcessInfo.processInfo.environment["WB_SERVER"] ?? "http://127.0.0.1:8200"
     }

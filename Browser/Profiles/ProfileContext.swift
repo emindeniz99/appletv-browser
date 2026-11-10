@@ -28,8 +28,14 @@ final class ProfileContext {
     lazy var settings = BrowserSettings(defaults: storage.defaults)
     lazy var store = BrowserStore.opened(for: storage)
     lazy var library = LibraryStore(defaults: storage.defaults, store: store)
-    lazy var userscripts = UserscriptLibrary(defaults: storage.defaults, folder: storage.userscriptsFolder)
-    lazy var extensions = ExtensionLibrary(defaults: storage.defaults, folder: storage.extensionsFolder)
+    lazy var userscripts: UserscriptLibrary = {
+        storage.restoreAddOns()
+        return UserscriptLibrary(defaults: storage.defaults, folder: storage.userscriptsFolder)
+    }()
+    lazy var extensions: ExtensionLibrary = {
+        storage.restoreAddOns()
+        return ExtensionLibrary(defaults: storage.defaults, folder: storage.extensionsFolder)
+    }()
 
     /// Another profile's places, for a copy from the phone to read or write while that profile is
     /// not open (`PhoneProfiles`); never activated, and gone with the copy.

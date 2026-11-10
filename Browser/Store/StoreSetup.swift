@@ -55,13 +55,18 @@ enum StoreBudgetRule {
         let profiles = Profiles.shared.list.profiles.map(\.id)
         let active = ProfileStorage.current.id
         let bundleID = ProfileStorage.bundleID
+        let addOnSuites = AddOnCopy.suiteCount
         return StoreBudget(rule: .appWide) {
-            // Every suite of the app as stored: the device's, each profile's own, each store's.
+            // Every suite of the app as stored: the device's, each profile's own and its add-on
+            // copy's, each store's.
             var rest = StoreShelf.measuredBytes(ofSuite: bundleID)
             var otherStores = 0
             for id in profiles {
                 let paths = ProfilePaths(id: id)
                 rest += StoreShelf.measuredBytes(ofSuite: paths.suiteName(bundleID: bundleID))
+                for suite in paths.addOnSuiteNames(bundleID: bundleID, count: addOnSuites) {
+                    rest += StoreShelf.measuredBytes(ofSuite: suite)
+                }
                 guard id != active else { continue }
                 for suite in paths.storeSuiteNames(bundleID: bundleID, count: StoreShelf.suiteCount) {
                     otherStores += StoreShelf.measuredBytes(ofSuite: suite)

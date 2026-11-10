@@ -33,6 +33,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         StorageProbe.runIfAsked()
         StorageProbe.runKillProbeIfAsked()
         StorageProbe.runBenchmarkIfAsked()
+        AddOnCopy.start()
         BlocklistLibrary.shared.start()
         CookieBanners.prepare()
         TrackingParameterRemoval.prepare()
