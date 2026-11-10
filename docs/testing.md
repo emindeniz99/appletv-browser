@@ -1768,13 +1768,20 @@ it) and the default profile back, and a `pin` handed to the page opens
 the PIN sheet with four dots and sends one digit per key (a closing
 sheet counts as closed: its exit animation may never run in a window
 nobody sees), and on Guest an export is refused (`guest-bookmarks`);
-Tabs > Favorites adds the page on the TV as a favourite, a bookmark file
-handed to the sheet's file input goes in three parts without its 40 KB
-icon, the TV's preview counts two new, one already there and one
+Tabs > Library > Favorites adds the page on the TV as a favourite, a
+bookmark file handed to Bookmarks' file input goes in three parts without
+its 40 KB icon, the TV's preview counts two new, one already there and one
 bookmarklet without changing anything, and Add merges it after the other
-favourites; Rename, Move Up, Export (the saved file has the new title, the
+favourites; Edit, Move Up, Export (the saved file has the new title, the
 new order and the bar folder) and Delete after its question each reach
-the TV, and nothing the check added is left; opened again, it connects with its
+the TV, and nothing the check added is left; outside the quick tier,
+`checkLibrary` (`e2e-library.mts`) makes each of the Library's edits from
+the phone and reads it back from the TV (typed addresses, Edit, Move to
+Top, Sort A–Z, Select's Remove from Favorites, Make Favorite and Delete,
+history search, Delete, Delete All from This Site, Clear the Last Hour,
+Website Settings' resets, Delete All, Guest's refusal; 20 checks, and it
+puts the bookmarks back); its closed dialogs stay in the page while their
+exit animation waits, so it skips elements inside `[data-exiting]`; opened again, it connects with its
 credential and is not paired twice; a wrong hash gets no session and the
 TV sees no request; a copy on another origin and a wrong secret are
 refused, which the app's diagnostics log must say (the loader forgets a
@@ -1826,7 +1833,8 @@ opens on the TV. 49 checks; on 2026-11-08 they passed in the simulator on
 simulator's run probing the same loopback ports had locked the address out
 once (43 before check 7, on `feat/profiles` merged with main; one run under a
 concurrent Release build failed the wrong-hash check once, "no token in
-time", and passed when run again).
+time", and passed when run again). On 2026-11-10, on `feat/phone-library`
+with the Library's 20 checks, all 89 passed in the tvOS 27.2 simulator.
 
 Two things the tester does that a phone does not need: it tells the page
 it is visible (a window nobody sees is hidden, and the loader does not

@@ -53,6 +53,7 @@ files before any store is made.
 | Survives | Where |
 | --- | --- |
 | Settings | `UserDefaults` |
+| Search engines of the user's and changed keywords, 20 engines | `UserDefaults` key `settings.searchEngines`, 3 KB share |
 | Bookmarks and favourites, up to 1,500 typical ones | `UserDefaults`, 328 KB share |
 | Per-site zoom, 200 sites (This Site's zoom buttons and Fit to Width write here too) | `UserDefaults`, 8 KB share |
 | This Site's other choices (Request As, Dark Pages, Pointer Mode, Autoplay, Pop-ups, JavaScript, Strict Security, Referrer), 200 sites | `UserDefaults` key `settings.sitePreferences`, 8 KB share |
@@ -282,7 +283,8 @@ far below the 512 KB warning, measured as the app encodes them:
 | Installed userscripts and extensions | 12 | 5 KB | 1 KB |
 | Per-site CSS and hidden elements | 60 | 3 KB | 512 bytes |
 | The phone remote's paired phones | 8 | 3 KB | 384 bytes |
-| Left for the settings | | 13 KB | |
+| Search engines and changed keywords (each profile's suite) | 27 | 3 KB | 640 bytes |
+| Left for the settings | | 10 KB | |
 
 A typical bookmark (a 35-character title, an 80-character URL) takes about
 225 bytes, so 1,500 fit. Past the share a new favourite is refused with a
@@ -292,7 +294,9 @@ new bookmarks after the others while they fit, by the same rule
 (`BookmarkImport`, counted once and checked against `DefaultsBudget.fits`
 in a test); the phone hears how many were left out for lack of room
 ([`remote.md`](remote.md#bookmarks-on-the-phone)). A rename from the phone
-that makes a title longer is refused the same way. Per-site zoom is kept most recently set first, so a
+that makes a title longer is refused the same way, and so are the
+Library's edits that make a bookmark larger and its typed addresses
+(`BookmarkBatch`, [`remote.md`](remote.md#the-library-on-the-phone)). Per-site zoom is kept most recently set first, so a
 new site pushes out the one zoomed longest ago. The settings themselves take
 about 1 KB. A test checks that the shares and the settings' room add up to
 400 KB at most.
@@ -320,7 +324,23 @@ profile's validators to `blocking.listState` and left its choices where
 they were. The
 settings room went from 32 to 16 KB to make room for both shares, and to
 14 KB for the paired phones and 13 KB when they gained their details
-(2026-11-08); the settings take about 1 KB.
+(2026-11-08), and 10 KB for the search engines (2026-11-10); the settings
+take about 1 KB.
+
+A profile's search engines (`SearchEngines` in BrowserCore) store only
+what differs from the built-in list: each engine of the user's (`i` its
+id, `n` a name of at most 40 characters, `u` an address of at most 300,
+`k` its keyword) and a built-in engine's changed keyword (`{"i":"google",
+"k":"gg"}`, about 25 bytes), as JSON text under `settings.searchEngines`.
+The default engine's id stays under `settings.searchEngine`: a built-in
+one's `SearchEngine` raw value, as before, or `custom-` and 8 hex digits.
+A typical engine (YouTube's results address and `yt`) takes about 110
+bytes, so the 20 allowed take about 2.2 KB. An add or edit that would
+leave the share is refused (`engine-full` on the phone), and a test adds
+engines at their longest, names in four-byte characters, until one is
+refused, and checks the records still fit. A load leaves out a record it
+cannot check (an address another build allowed, a repeated keyword), and a
+default whose engine is gone becomes Google.
 
 A paired phone's record (`PairedPhone` in BrowserCore: one-letter keys,
 whole seconds, a field left out when unknown) takes about 130 bytes with
@@ -421,6 +441,126 @@ in memory only.
 Built-in userscripts (AdGuard Popup Blocker) live in the app bundle; only
 their switches are stored.
 
+## Backup
+
+Back Up and Restore from the phone ([`remote.md`](remote.md#backup-and-restore))
+write the active profile to one file the phone saves, and read one back.
+On tvOS most of what a profile builds up is fragile: history, open tabs,
+video positions, add-on code and what extensions store live in Caches,
+which tvOS empties, and a reinstall takes the rest. The TV cannot save a
+file where the owner can reach it; the phone can.
+
+What goes in is an allowlist in BrowserCore (`ProfileBackup`,
+`BackupKeys`, `BackupSettings.rules`): named keys of the profile's suite,
+the add-on files their records name, and the store's tabs, history and
+video positions. Nothing reads a suite or a folder whole, so a setting
+added later stays out of every backup until someone adds it to
+`BackupSettings.rules`. A test backs up a profile whose places also hold
+cookies, a PIN record, paired phones, the device's block-list state and
+an unlisted setting, and finds none of them in the file's bytes.
+
+| Section | On by default | What it holds | Where it comes from |
+| --- | --- | --- | --- |
+| Settings | yes | the profile's own settings that differ from the defaults: 36 keys, each with the values Settings offers, the search engines among them | the suite's own domain (`persistentDomain`), never a registered default or a launch argument |
+| Bookmarks & Favorites | yes | every bookmark, with its favourite flag, date and icon record | `library.bookmarks` |
+| Website Settings | yes | per-site zoom, This Site's choices, the sites with ad blocking off, cookie banners off, tracking parameters kept | `settings.siteZoomList`, `settings.sitePreferences`, `blocking.offSites`, `cookieBanners.offSites`, `trackingParameters.keptSites` |
+| Block Lists | yes | which lists the profile turned on or off | `blocking.lists` (the profile's choices only) |
+| Add-ons | yes | userscripts with `script.user.js`, their `@require` files, `resources.json` and `@resource` files; extensions with their downloaded file and their `local:` and `sync:` values; per-site CSS and hidden elements | `userscripts.installed`, `extensions.installed`, `addOns.siteRules`, the profile's `AddOns` folder, the store |
+| Open Tabs | no | each normal tab's address and title, and which one is selected | the store's session |
+| History | no | every page, with its title, last visit and visit count | the store |
+| Video Positions & Subtitle Delays | no | the 500 positions and 500 delays, with the page and title Continue Watching shows | the store |
+
+Never in a file, whatever is chosen: cookies and site data, PINs and their
+verifiers, paired phones and their credentials, the TV's certificate,
+agent access, the device's block-list fetch state, private tabs, Recently
+Closed, Back and Forward lists and session storage, tab snapshots,
+favourites' icon images, the advanced rules the guard stopped on a site,
+what userscripts store (`GM_setValue`), the hosts a userscript was allowed
+to reach, and an extension's dynamic network rules. The last four are left
+out because the owner's list did not name them; adding one is a line in
+`ProfileBackup.contents`. Guest has no backup.
+
+**The file.** One JSON document, keys sorted: `format`
+(`web-browser-profile-backup`), `version` (1), `build` (the build stamp),
+`created` (ISO 8601, UTC), `profile` (name, symbol and colour, shown in the
+preview and never applied), and `sections`, one object per chosen
+section in the shapes the profile's stores use. Add-on files are base64.
+JSON rather than a ZIP: the panel needs no library to hand it over, a
+person can read what a backup holds, and add-on files are the only binary
+part. The phone saves it as `WebBrowser-<profile>-<yyyy-MM-dd>.json`
+(`ProfileBackup.fileName`; letters and digits of the name, the rest as
+hyphens). `.json` rather than a name of our own: Files and Safari know the
+type, so the picker offers the file and nothing adds an extension to it.
+The file is not encrypted ([`privacy.md`](privacy.md#backups)).
+
+**Size.** At most 24 MB (`ProfileBackup.maxFileBytes`, which the server's
+upload limit equals, `BackupTransfer.maxBytes`). Measured on 2026-11-10:
+the phone sends about 0.6 MB a second (parts of at most 12 KB of JSON,
+paced to the remote's 120 messages a second after its first 240), so
+`e2e-secure.mts` uploaded 8 MB in 13.4 s to the tvOS 27.2 simulator and
+24 MB takes about 40 s; on the Mac a file of 24.5 MB (a 16 MB extension and
+20,000 pages of history) is made, read and planned in about 0.1 s each
+(`ProfileBackupTests.nearTheCap`). The cap holds a restore to under a
+minute. Past it the add-ons with the largest files are left out first,
+then the oldest pages of history, and the phone names what was left out.
+A userscript file can be 5 MB and an extension's 32 MB, so one large
+extension can fill a file; a profile's settings, bookmarks and website
+settings take under 400 KB together, and the backup in `e2e-secure.mts`
+(those, block lists, add-ons and tabs of the simulator's default profile)
+takes 2 to 3 KB.
+
+**Restore.** The phone uploads the file in parts (`BookmarkUploads`, the
+bookmark import's, with the backup's own limit). The TV reads it
+(`ProfileBackup.decode`): not JSON or no version is "damaged or not a
+backup", another `format` is "not a Web Browser backup", a newer
+`version` is "made by a newer version of Web Browser". Unknown keys and
+sections are ignored, and each list is read item by item, so one item a
+newer build wrote differently is skipped and counted, not its section.
+The preview then says, per section, what the file holds, what the profile
+holds, and what Merge and Replace would do; nothing is written yet.
+
+- **Merge** adds what is missing and keeps what is here: a bookmark,
+  history page or tab by its address (`URL.normalizedForComparison`), a
+  per-site entry by its site, an add-on by its id, a block list by its id,
+  a video by its key. Settings take the file's value for each setting the
+  file has.
+- **Replace** clears each chosen section first. For add-ons that removes
+  every installed userscript (not the built-in ones, whose switches it
+  takes from the file) and extension with its files and stored values.
+- Every value passes the checks a normal load makes, or is skipped:
+  settings against `BackupSettings.rules` (an unknown choice, a speed
+  Settings does not offer, text with control characters; the search
+  engines' records as `SearchEngines` reads them at launch, so a record a
+  load would drop never comes in, and a default engine id must be one),
+  web addresses
+  (http or https with a host, 2,048 characters), sites, zooms within
+  25–1,000%, the reading sizes Settings offers, subtitle delays on the
+  half-second steps, positions that are numbers.
+- Each store keeps its budget: bookmarks, the per-site lists, the block
+  list choices and the add-on records their `DefaultsBudget` shares,
+  extension values `ScriptStorageBudget`, videos the store's 500 each,
+  tabs 500. Merge keeps everything here and adds the file's items while
+  they fit; the rest are skipped as no room.
+- Add-on code is checked against its record's SHA-256 (the script, each
+  `@require`, the `@resource` manifest and each `@resource`, the
+  extension's file) before anything is written; one file that does not
+  match skips that add-on. An add-on whose code was not in the file comes
+  back as its record alone, which Settings marks Needs Reinstalling. Ids
+  and file names are checked before they become paths, so a record cannot
+  point a write outside the add-on folders.
+- The report counts per section what was added, changed, removed and kept,
+  and what was skipped and why (not valid here, no room, code that does
+  not match, a block list this build does not have).
+
+Writing happens with nothing of the profile open (`ProfileSwitch.reopen`):
+the browser leaves the profile as for a switch (its tabs saved, its
+private tabs closed), the plan is written into the suite, the store and
+the add-on folders, and the profile opens again, so every library and
+list is made from what was written and none writes its old values back.
+Block lists compile again when their choice changed; add-ons apply from
+the next page load. The saved tabs come back even with On Launch set to
+Home Page. The TV shows "Restored from a backup".
+
 ## The store in Caches
 
 `BrowserStore` (a library next to BrowserCore in `Packages/BrowserCore`, so
@@ -453,6 +593,11 @@ a small indexed query or one session write.
   Older Pages. With 20,000 visits on the Mac, a match took 1 ms, a query
   that matches nothing (a full scan) 32 ms, Frequently Visited 4 ms; the
   test allows 100 ms each, and loading every record instead took 410 ms.
+  The phone's Library pages through it 50 at a time, searched by the store
+  (`historyPage`), and deletes chosen entries, a site's, or the pages last
+  visited since a moment, each with the video positions and subtitle
+  delays of those pages or that time; nothing about what is stored
+  changed for it.
 - **Video positions.** When the native player closes before the end of a
   video, and every 10 seconds while it plays (so a crash or a kill keeps
   it), the store keeps where it stopped, keyed by the page address (as

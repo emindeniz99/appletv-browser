@@ -4,6 +4,7 @@
 // Components never hold a copy of the TV's state.
 
 import { useSyncExternalStore } from 'react';
+import { backupMessage, backupRefused } from './backupStore';
 import { known, t } from './strings';
 import type { Message, ShareStatus, State, Status, TVRemote } from './types';
 
@@ -94,16 +95,27 @@ export function send(message: Message): boolean {
 
 export const transport = remote;
 
+/** Other parts of the panel that read messages of their own (the Library's lists). */
+const readers = new Set<(message: Message) => void>();
+export function listen(reader: (message: Message) => void): () => void {
+  readers.add(reader);
+  return () => readers.delete(reader);
+}
+
 remote.onstatus = (status) => update({ status });
 remote.onmessage = (message) => {
+  for (const reader of readers) reader(message);
   if (message.t === 'state') {
     update({ state: message as State, stateAt: performance.now() });
   } else if (message.t === 'notice' && typeof message.code === 'string') {
     toast(known(message.code) ? t(message.code) : message.code, message.warn !== false);
     // Export refused (Guest, locked, busy): stop waiting for the file.
     if (snapshot.exported === 'waiting' && message.warn !== false) update({ exported: null });
+    if (message.warn !== false) backupRefused();
   } else if (message.t === 'import') {
     importMessage(message);
+  } else if (message.t === 'backup' || message.t === 'restore') {
+    backupMessage(message);
   } else if (message.t === 'export' && typeof message.data === 'string') {
     update({ exported: { name: String(message.name || 'bookmarks.html'), data: message.data, count: Number(message.count) || 0 } });
   }
@@ -139,8 +151,9 @@ function importMessage(message: Message): void {
   }
 }
 
-/** The file in parts of at most MAX_PART_BYTES as JSON, never between the halves of a surrogate pair. */
-function parts(text: string, id: string): Message[] {
+/** A file in parts of at most MAX_PART_BYTES as JSON, never between the halves of a surrogate pair:
+ *  a bookmark file (`import`) or a backup to restore (`restore`, backupStore.ts). */
+export function parts(text: string, id: string, kind: 'import' | 'restore' = 'import'): Message[] {
   const encoder = new TextEncoder();
   const out: Message[] = [];
   let at = 0;
@@ -150,7 +163,7 @@ function parts(text: string, id: string): Message[] {
       let end = Math.min(text.length, at + size);
       const code = text.charCodeAt(end - 1);
       if (end < text.length && code >= 0xd800 && code <= 0xdbff) end -= 1;
-      const message = { t: 'import', id, seq: out.length, data: text.slice(at, end), last: end >= text.length };
+      const message = { t: kind, id, seq: out.length, data: text.slice(at, end), last: end >= text.length };
       if (encoder.encode(JSON.stringify(message)).length <= MAX_PART_BYTES || size <= 64) {
         out.push(message);
         at = end;
@@ -179,13 +192,19 @@ export async function importFile(file: File): Promise<void> {
   // A browser's export can carry every site's icon as a data: address; the TV keeps none.
   text = text.replace(/\s(?:ICON|ICON_URI)\s*=\s*("[^"]*"|'[^']*')/gi, '');
   if (new TextEncoder().encode(text).length > MAX_FILE) return fail('import-too-large');
-  const all = parts(text, id);
+  if (!(await sendParts(parts(text, id), () => snapshot.importing?.id === id))) fail('import-failed');
+}
+
+/** Sends `all` while `current()` holds, pausing to stay under the TV's message rate: it takes 240
+ *  messages at once and 120 a second after that. False when one could not be sent. */
+export async function sendParts(all: Message[], current: () => boolean, progress?: (sent: number) => void): Promise<boolean> {
   for (let i = 0; i < all.length; i++) {
-    if (snapshot.importing?.id !== id) return;
-    if (!send(all[i])) return fail('import-failed');
-    // The TV takes 240 messages at once and 120 a second after that.
+    if (!current()) return true;
+    if (!send(all[i])) return false;
+    progress?.(i + 1);
     if (i % 50 === 49) await new Promise((done) => setTimeout(done, 600));
   }
+  return true;
 }
 
 /** Adds what the preview listed. */

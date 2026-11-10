@@ -1,0 +1,51 @@
+/* The Library sheet (Library.tsx and its pages): the root's rows, search, Select mode, the rows of
+   the lists (React Aria GridLists) and their drag. Built into app.css through panel.css. */
+
+.sheet-back { flex: none; max-width: 40%; padding: 8px 6px; gap: 2px; margin-left: -8px; color: var(--accent); }
+.lib-root { width: 100%; cursor: pointer; text-align: left; }
+.lib-root[data-pressed] { transform: scale(0.98); background: var(--glass-press); }
+.lib-root[data-focus-visible] { outline: 3px solid var(--accent); outline-offset: 2px; }
+.lib-icon { width: 36px; height: 36px; border-radius: 10px; flex: none; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent); }
+.lib-search { position: relative; display: flex; align-items: center; }
+.lib-search > svg.lucide { position: absolute; left: 12px; pointer-events: none; }
+.lib-search .field { padding-left: 40px; padding-right: 44px; }
+.lib-search .field::-webkit-search-cancel-button { display: none; }
+.lib-search .btn { position: absolute; right: 2px; }
+.lib-search[data-empty] .btn { display: none; }
+.lib-list { outline: none; }
+.lib-row { gap: 8px; padding-right: 2px; cursor: pointer; outline: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.lib-row[data-pressed] { background: var(--glass-press); }
+.lib-row[data-focus-visible] { outline: 3px solid var(--accent); outline-offset: 2px; }
+.lib-row[data-selected] { box-shadow: inset 0 0 0 2px var(--accent), var(--shadow); }
+.lib-row[data-dragging] { opacity: 0.5; }
+.lib-row[data-drop-target] { box-shadow: inset 0 0 0 2px var(--accent); }
+.lib-row .main { cursor: inherit; }
+.lib-row .btn.icon-only { padding: 8px; }
+.lib-grip { color: var(--text3); margin-left: -8px; touch-action: none; }
+.lib-star { color: var(--warn); flex: none; }
+.lib-summary { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.react-aria-DropIndicator[data-drop-target] { height: 0; outline: 1px solid var(--accent); }
+.lib-check { flex: none; display: grid; place-items: center; width: 28px; height: 28px; }
+.lib-check .box { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--text3); display: grid; place-items: center; }
+.lib-check[data-selected] .box { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.lib-check .box svg.lucide { width: 16px; height: 16px; stroke-width: 3; }
+.lib-selectbar { position: sticky; top: 0; z-index: 2; gap: 8px; padding: 10px 12px; }
+.wrap-btns { flex-wrap: wrap; }
+.wrap-btns > .btn { flex: 1 1 auto; }
+.lib-day { display: flex; flex-direction: column; gap: 6px; }
+.lib-form { display: flex; flex-direction: column; gap: 12px; }
+.lib-field { display: flex; flex-direction: column; gap: 4px; }
+.danger-text { color: var(--danger); }
+
+/* Settings (LibrarySettings.tsx): a row's title with the line under it, the number stepper, the
+   Home Page field, and the engines' default tick. */
+.set-title { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; }
+.set-stepper { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.set-stepper .btn.icon-only { padding: 8px; }
+.set-number { min-width: 4.5em; text-align: center; font-variant-numeric: tabular-nums; }
+.set-text { align-items: flex-end; padding: 6px 0; }
+.set-engines { margin-top: 6px; }
+.set-check { flex: none; width: 24px; display: grid; place-items: center; color: var(--accent); }
+.set-check svg.lucide { width: 18px; height: 18px; stroke-width: 3; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

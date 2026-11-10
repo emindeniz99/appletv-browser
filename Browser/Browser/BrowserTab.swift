@@ -499,7 +499,8 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
     /// Loads what the user typed. A host typed without a scheme opens over https first, and over
     /// http when https cannot connect.
     func load(input: String) {
-        let resolution = URLResolver.resolve(input, engine: settings.searchEngine)
+        // `<keyword> <words>` searches that keyword's engine (`SearchEngines.keywordSearch`).
+        let resolution = URLResolver.resolve(input, engines: settings.searchEngines)
         load(resolution.url)
         httpFallback = resolution.httpFallback
         typedInput = input

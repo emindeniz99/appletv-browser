@@ -35,7 +35,8 @@ struct SettingsView: View {
     /// Bytes in the diagnostics log; nil until measured.
     @State private var logBytes: Int?
 
-    private let speeds: [(String, Double)] = [
+    /// Cursor Speed's and Scroll Speed's choices; the phone's Settings page offers the same.
+    static let speeds: [(String, Double)] = [
         (String(localized: "Slow", comment: "Pointer or scroll speed"), 1.0),
         (String(localized: "Normal", comment: "Pointer or scroll speed"), 1.6),
         (String(localized: "Fast", comment: "Pointer or scroll speed"), 2.2),
@@ -129,7 +130,7 @@ struct SettingsView: View {
                 Section {
                     ChoiceRow(
                         "Search Engine", selection: $settings.searchEngine,
-                        choices: SearchEngine.allCases.map { ($0.name, $0) }
+                        choices: settings.searchEngines.entries.map { ($0.name, $0) }
                     )
                     .accessibilityIdentifier("settings.searchEngine")
                     ChoiceRow(
@@ -180,9 +181,19 @@ struct SettingsView: View {
                 Section {
                     ChoiceRow(
                         "Search Engine", selection: $settings.searchEngine,
-                        choices: SearchEngine.allCases.map { ($0.name, $0) }
+                        choices: settings.searchEngines.entries.map { ($0.name, $0) }
                     )
                     .accessibilityIdentifier("settings.searchEngine")
+                    NavigationLink {
+                        SearchEnginesView(settings: settings)
+                    } label: {
+                        HStack {
+                            Text("Search Engines")
+                            Spacer()
+                            Text(settings.searchEngines.entries.count.formatted()).foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityIdentifier("settings.searchEngines")
                     Toggle("Search Suggestions", isOn: $settings.searchSuggestions)
                         .accessibilityIdentifier("settings.searchSuggestions")
                         .disabled(!settings.searchEngine.offersSuggestions)
@@ -340,9 +351,9 @@ struct SettingsView: View {
                 }
 
                 Section("Siri Remote") {
-                    ChoiceRow("Cursor Speed", selection: $settings.cursorSpeed, choices: speeds)
+                    ChoiceRow("Cursor Speed", selection: $settings.cursorSpeed, choices: Self.speeds)
                         .accessibilityIdentifier("settings.cursorSpeed")
-                    ChoiceRow("Scroll Speed", selection: $settings.scrollSpeed, choices: speeds)
+                    ChoiceRow("Scroll Speed", selection: $settings.scrollSpeed, choices: Self.speeds)
                         .accessibilityIdentifier("settings.scrollSpeed")
                     ChoiceRow(
                         "Arrow Buttons", selection: $settings.arrowButtons,

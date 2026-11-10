@@ -282,7 +282,68 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     open for 5 minutes. Each `Web content process ended on … ; reloading`
     line now gives the reason in brackets (`memory limit`, `crash`,
     `CPU limit`); record it in the bug.
-43. **Extensions after the compatibility round**
+43. **Library: drag to reorder by touch (iPhone).** On a paired iPhone,
+    Tabs > Library > Favorites with five or more favourites: a long press
+    on a row lifts it, a drag puts it elsewhere, and the TV's start page
+    shows the new order at once. Try it near the sheet's top and bottom
+    edges (does the list scroll while dragging?) and with VoiceOver (the
+    drag handle). If the drag does not start or the sheet scrolls instead,
+    record it: Move to Top, Up and Down in each row's menu do the same.
+    See [`remote.md`](remote.md#the-library-on-the-phone).
+44. **Library on a small phone.** On the smallest iPhone at hand (an SE
+    if there is one), with the keyboard up for Search and for Add…: the
+    sheet's header with Back and the search field stay visible, the edit
+    dialog's Save is reachable, the Select bar stays at the top of the
+    list, and nothing runs off the side in Turkish. Also the sheet's
+    feel: a long list scrolls inside the sheet, not the page behind it,
+    a row's "…" menu opens next to the row, and a tap above the sheet
+    closes it.
+45. **Library history on the TV.** With the TV's real history, open
+    Library > History and search for a word: record how long the first
+    page takes to arrive (the simulator answered in 31 to 45 ms with
+    3,003 entries). Delete All from a site, then Clear > Last Hour,
+    and check the TV's History panel agrees.
+
+46. **Backup and Restore (iPhone and TV).** In Safari on the iPhone,
+    Profiles > Back Up This Profile… with History on: Save File should
+    offer the download and put `WebBrowser-<profile>-<date>.json` in Files
+    > Downloads under that name (record whether Safari adds or changes the
+    extension); Share should offer Save to Files. Do the same from the
+    Home Screen copy, where a download link may open a viewer instead of
+    saving: record what it does. Then Restore… and choose that file from
+    Files: the picker should offer it (record whether `.json` files are
+    dimmed), the preview should count what it holds, and Merge should add
+    nothing to the same profile. Last, a restore after a Caches purge:
+    back up with every section on, delete the app's `Library/Caches` with
+    the app stopped (or wait for tvOS to purge it), open the app, and
+    restore with Merge: history, tabs, Continue Watching and the add-ons'
+    code come back, and the add-ons stop saying Needs Reinstalling. See
+    [`remote.md`](remote.md#backup-and-restore).
+
+47. **Settings on the phone (iPhone).** On a paired iPhone, Tabs > Library
+    > Settings: the page scrolls through every section, a search with the
+    iPhone keyboard narrows it as you type, and the keyboard does not hide
+    the Home Page field or the Add Engine dialog's fields. Change a switch,
+    a choice (its popover opens beside the row), a number with Less and
+    More, and the Home Page: each shows on the TV's Settings screen at
+    once. Record how it reads on the smallest iPhone at hand. See
+    [`remote.md`](remote.md#settings-on-the-phone).
+48. **Settings from the phone take effect on the TV.** From the phone,
+    with the TV showing a page: Cursor Speed Very Fast (the next swipe on
+    the Siri Remote is faster), Touch Surface Links (the link ring
+    replaces the pointer), Accent Color (the pointer's ring and the
+    progress bar change colour), Block Ads & Trackers off and on again
+    (Settings > Ad Blocking shows the lists compiling) and one block list
+    on (it converts or compiles on the TV). Put every value back.
+49. **Search engines and keywords on the TV.** Settings > Search Engines
+    with the Siri Remote: add YouTube from Add a Well-Known Engine, then
+    in the address bar type `yt cats` with the on-screen keyboard and with
+    dictation: the first row says "Search YouTube for “cats”" and opens
+    YouTube's results. Add an engine by typing its name, address and
+    keyword (record how slow it is), change Google's keyword, make the new
+    engine the default, then delete it: Google is the default again. See
+    [`engine.md`](engine.md#search-engines-and-keywords).
+50. **Extensions after the compatibility round**
     ([`extension-compat.md`](extension-compat.md)). In a profile of its own,
     install from the test server (Mac's LAN address) WB Tabs with
     `/ext-scripting` open, then WB Scripting; reload. Expected in the server

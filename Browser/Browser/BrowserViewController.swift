@@ -2720,7 +2720,7 @@ final class BrowserViewController: UIViewController {
     /// Clear History (Settings, the History panel) and Reset Everything: the visited pages, the
     /// per-site zoom list and the sites with blocking off (both name visited hosts), and Recently
     /// Closed.
-    private func clearHistory() {
+    func clearHistory() {
         library.clearHistory()
         settings.clearSiteZooms()
         settings.clearSitePreferences()

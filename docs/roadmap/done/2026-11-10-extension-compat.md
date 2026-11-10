@@ -31,4 +31,4 @@ written for desktop YouTube.
 - Test extensions WB Scripting and WB Tabs on `/ext-scripting`.
 
 Simulator only (tvOS 27.2); the TV run is
-[`device-checklist.md`](../../device-checklist.md) item 43.
+[`device-checklist.md`](../../device-checklist.md) item 50.

@@ -1,3 +1,4 @@
+import BrowserCore
 import BrowserRemote
 import Foundation
 import Testing
@@ -52,8 +53,41 @@ import Testing
             "screen-changed", "disabled", "not-pressed", "nothing-focused", "clear-unsupported", "cleared",
             "reset", "home-set", "opened", ShareNotice.rejected, ShareNotice.timeout, ShareNotice.invalid, "locked",
             "profile-gone",
-        ]).union(BookmarkNotice.all)
+        ]).union(BookmarkNotice.all).union(LibraryNotice.all).union(BackupNotice.all).union(SettingsNotice.all)
         #expect(codes.subtracting(english).isEmpty, "\(codes.subtracting(english).sorted())")
+    }
+
+    /// The keys of a `const NAME: Record<string, Key> = { … };` map in a panel file.
+    private static func map(_ name: String, in text: String) throws -> Set<String> {
+        let start = try #require(text.range(of: "const \(name): Record<string, Key> = {"))
+        let rest = text[start.upperBound...]
+        let end = try #require(rest.range(of: "};"))
+        let key = try Regex(#"(\w+):\s*'"#)
+        return Set(
+            String(rest[..<end.lowerBound]).matches(of: key).compactMap { $0.output[1].substring.map(String.init) })
+    }
+
+    @Test("Websites in the Library names every kind of setting the TV lists, and every value it sends")
+    func everyWebsiteSettingHasWords() throws {
+        let english = try Self.table("const en = {", in: try Self.read("strings.ts"))
+        let websites = try Self.read("LibraryWebsites.tsx")
+        let kinds = try Self.map("KIND_NAMES", in: websites)
+        let values = try Self.map("VALUE_NAMES", in: websites)
+        let unnamed = WebsiteSettingsIndex.Kind.allCases.map(\.rawValue).filter {
+            !english.contains($0) && !kinds.contains($0)
+        }
+        #expect(unnamed.isEmpty, "kinds with no name on the phone: \(unnamed)")
+        // Every word `WebsiteSettingsIndex.Kind.value(in:)` can send; numbers are drawn as numbers.
+        let words = Set(
+            ["on", "off", "allow", "block"] + UserAgentMode.allCases.map(\.rawValue)
+                + SitePointerMode.allCases.map(\.rawValue)
+                + SitePopups.allCases.map(\.rawValue) + SiteReferrer.allCases.map(\.rawValue)
+                + TabSwitchMedia.allCases.map(\.rawValue) + FullScreenPlayer.allCases.map(\.rawValue))
+        let missing = words.filter { !english.contains($0) && !values.contains($0) }.sorted()
+        #expect(missing.isEmpty, "values with no word on the phone: \(missing)")
+        #expect(
+            kinds.isSubset(of: Set(WebsiteSettingsIndex.Kind.allCases.map(\.rawValue))),
+            "a name for a kind the TV never sends")
     }
 
     @Test("The panel holds no list of the numbers the TV owns, so it cannot offer one the TV rejects")

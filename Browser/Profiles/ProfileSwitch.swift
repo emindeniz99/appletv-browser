@@ -33,6 +33,22 @@ enum ProfileSwitch {
         }
     }
 
+    /// Writes into the active profile while nothing of it is open, then opens it again: a restore
+    /// from the phone (`PhoneBackup`). Its browser leaves as for a switch (tabs saved, private
+    /// tabs closed), `write` runs, and a new context reads everything back, so no library or list
+    /// holding the old values in memory writes them over the new ones. The saved tabs come back
+    /// whatever On Launch says. Nil when a switch is already running.
+    static func reopen<Result>(in window: UIWindow, _ write: () -> Result) async -> Result? {
+        guard !isSwitching, let old = window.rootViewController as? BrowserViewController else { return nil }
+        isSwitching = true
+        defer { isSwitching = false }
+        await old.leaveProfile()
+        let result = write()
+        TabManager.restoresNextSession = true
+        show(ProfileContext.current.id, in: window)
+        return result
+    }
+
     /// Makes `id` the active profile and its browser the window's root; nothing was open before
     /// (a launch, or the picker at launch).
     static func show(_ id: String, in window: UIWindow) {

@@ -417,6 +417,39 @@ private final class Received: Sendable {
         #expect(received.commands.withLock { $0 }.isEmpty, "a locked session's bookmarks reached the app")
     }
 
+    @Test(
+        "A backup to restore goes in parts beside a bookmark file and reaches the app whole; a locked session's never")
+    func restoreFile() async throws {
+        let (server, port, received) = try await start()
+        defer { server.stop() }
+        let (client, challenge) = try await pair(port: port)
+        var counter = 0
+        func send(_ object: [String: Any]) {
+            counter += 1
+            client.send(frame(object, challenge: challenge, counter: counter))
+        }
+        // Two uploads of two kinds from one session: neither replaces the other.
+        send(["t": "restore", "id": "b1", "seq": 0, "data": #"{"format":"#])
+        send(["t": "import", "id": "f1", "seq": 0, "data": "<DL></DL>", "last": true])
+        send(["t": "restore", "id": "b1", "seq": 1, "data": #""x"}"#, "last": true])
+        let whole = await waitFor(received, count: 2)
+        #expect(
+            whole == [
+                .bookmarks(.file(id: "f1", text: "<DL></DL>")), .backup(.file(id: "b1", text: #"{"format":"x"}"#)),
+            ])
+        send(["t": "restore", "id": "b2", "seq": 1, "data": "out of order"])
+        let failed = try #require(await nextMessage(client, key: pairing.key))
+        #expect(failed["t"] as? String == "restore" && failed["code"] as? String == BackupNotice.broken)
+
+        server.setSessionLocks(required: true, relock: true)
+        send(["t": "restore", "id": "b3", "seq": 0, "data": "{}", "last": true])
+        let refused = try #require(await nextMessage(client, key: pairing.key))
+        #expect(refused["code"] as? String == "locked")
+        send(["t": "backup", "op": "make", "id": "m1", "sections": ["settings"]])
+        #expect(try #require(await nextMessage(client, key: pairing.key))["code"] as? String == "locked")
+        #expect(received.commands.withLock { $0 }.count == 2, "nothing from the locked session reached the app")
+    }
+
     @Test("Sealed commands arrive in order; moves between hops are added up; replays are dropped")
     func commands() async throws {
         let (server, port, received) = try await start()
