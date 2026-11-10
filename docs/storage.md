@@ -288,7 +288,9 @@ and deletes what it wrote. In the tvOS 27.2 simulator on 2026-11-10:
   written, at a 1,049,351-byte plist: CoreFoundation aborts in
   `__CFPREFERENCES_HAS_DETECTED_THIS_APP_TRYING_TO_STORE_TOO_MUCH_DATA__`
   (SIGABRT). The next launch logged `kill: found the kill probe's suites at
-  launch` and deleted them. The TV is not yet measured.
+  launch` and deleted them. Ten suites of 448 KB, 4.5 MB in all, lived
+  60 s with no warning, so nothing caps the whole app while each suite
+  stays under the limits. The TV is not yet measured.
 - **The Keychain took 4 MB of each item size** the probe tried (64 items of
   64 KB, 16 of 256 KB, 4 of 1 MB), with no failure. An add took 1.6, 2.6 and
   8.4 ms on average; reading one back 0.6 to 1.8 ms.
