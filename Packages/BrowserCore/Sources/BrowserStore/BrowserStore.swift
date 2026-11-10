@@ -2,12 +2,12 @@
 //  BrowserStore.swift
 //  BrowserStore
 //
-//  The data the user can afford to lose: full history, the full tab session, where videos
-//  stopped, their subtitle delays and the subtitle files sent from the phone. It lives in a
-//  SwiftData store in Library/Caches, which tvOS may empty at a reboot or under storage
-//  pressure; what must survive stays in UserDefaults (DefaultsBudget in BrowserCore). Every
-//  call runs on the main actor with the main context: each one is a small indexed query or a
-//  write of at most one session, so nothing here needs a background actor.
+//  The data that grows with use: full history, the full tab session, where videos stopped, their
+//  subtitle delays and the subtitle files sent from the phone, and what userscripts and
+//  extensions store. It lives in SwiftData models over `CompactDataStore`, compressed columns in
+//  the profile's store suites in UserDefaults (`StoreShelf`), which tvOS keeps; it used to be a
+//  SQLite file in Caches, which tvOS may empty. Every call runs on the main actor with the main
+//  context and reads from memory.
 //
 
 import BrowserCore
@@ -16,74 +16,174 @@ import SwiftData
 
 @MainActor public final class BrowserStore {
 
-    /// How `open(at:)` got its store; the app writes anything but `.opened` to its diagnostics log.
+    /// How `open(shelf:)` found the store; the app writes anything but `.opened` to its log.
     public enum Opening: Equatable, Sendable {
-        /// The file was there and opened.
+        /// Blobs were there and read.
         case opened
-        /// There was no file (first launch, or tvOS emptied Caches); a new empty store.
+        /// There were none (first launch, a new profile); an empty store.
         case created
-        /// The file did not open (the error); it was deleted and a new empty store made.
-        case recreated(String)
-        /// Not even a new file opened (the error); this run keeps its data in memory only.
-        case inMemory(String)
+        /// Some blobs did not read (their names and why); they were skipped, and the rest opened.
+        case repaired([String])
     }
 
-    public let opening: Opening
-    /// Called with a message when a save fails; the app writes it to its diagnostics log.
-    public var onError: (String) -> Void = { _ in }
+    /// What the open found. History is decoded in the background, so this waits for it; the app
+    /// reads it once `whenHistoryLoaded` calls.
+    public var opening: Opening {
+        backend.finishHistory()
+        if !backend.skipped.isEmpty { return .repaired(backend.skipped) }
+        return backend.foundBlobs ? .opened : .created
+    }
+    /// Called with a message when a save or a write fails; the app writes it to its diagnostics log.
+    public var onError: (String) -> Void = { _ in } {
+        didSet { backend.onError = { [weak self] in self?.onError($0) } }
+    }
 
     let context: ModelContext
     private let container: ModelContainer
+    let backend: CompactBackend
+    private var historyHandlers: [() -> Void] = []
+    var madeDefaults: StoreDefaults?
+    private var lastVisitNumber: Int?
 
-    private static let schema = Schema([
+    static let schema = Schema([
         VisitRecord.self, TabRecord.self, ResumeRecord.self, SubtitleDelayRecord.self, SubtitleFileRecord.self,
-        ScriptValueRecord.self,
+        ScriptValueRecord.self, PreferenceRecord.self,
     ])
 
-    private init(container: ModelContainer, opening: Opening) {
-        self.container = container
-        self.opening = opening
-        context = container.mainContext
+    private init(backend: CompactBackend) {
+        self.backend = backend
+        let configuration = CompactConfiguration(
+            name: "store-\(UUID().uuidString)", schema: Self.schema, backend: backend)
+        // The schema is fixed and the data store opens nothing that can fail: its blobs were read
+        // and decoded before this, and a blob that did not decode was skipped.
+        container = try! ModelContainer(for: Self.schema, configurations: [configuration])
+        context = ModelContext(container)
         context.autosaveEnabled = false
+        backend.onWritten = { [weak self] stored, allowance, refused in
+            self?.keepWithinBudget(stored: stored, allowance: allowance, refused: refused)
+        }
+        backend.whenHistoryDecoded { [weak self] in self?.historyDecoded() }
     }
 
-    /// Opens the store at `url`, creating its folder. A store that is missing is created empty; one
-    /// that does not open (a corrupt file, a schema from a newer build) is deleted and created
-    /// empty, since everything in it may be lost. Never throws: the app must start.
-    public static func open(at url: URL) -> BrowserStore {
-        let files = FileManager.default
-        let existed = files.fileExists(atPath: url.path)
-        let firstError: String
-        do {
-            try files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            return BrowserStore(container: try container(at: url), opening: existed ? .opened : .created)
-        } catch {
-            firstError = String(describing: error)
-        }
-        for suffix in ["", "-wal", "-shm"] {
-            try? files.removeItem(atPath: url.path + suffix)
-        }
-        do {
-            return BrowserStore(container: try container(at: url), opening: .recreated(firstError))
-        } catch {
-            return inMemory(opening: .inMemory(String(describing: error)))
+    /// Opens the store kept in `shelf`'s suites. Never fails: a blob that does not read is skipped
+    /// (`Opening.repaired`), and everything in the store may be lost.
+    public static func open(shelf: StoreShelf, budget: StoreBudget = .perSuite) -> BrowserStore {
+        // A store still open on the same suites (a profile left and opened again, a copy into it)
+        // writes what it has first, so this one reads it.
+        let name = shelf.suiteNames.first ?? ""
+        openStores[name]?.value?.flush(wait: true)
+        let backend = CompactBackend(shelf: shelf, budget: budget)
+        openStores[name] = WeakBackend(value: backend)
+        return BrowserStore(backend: backend)
+    }
+
+    private struct WeakBackend { weak var value: CompactBackend? }
+    private static var openStores: [String: WeakBackend] = [:]
+    private struct WeakStore { weak var value: BrowserStore? }
+    private static var sharedStores: [String: WeakStore] = [:]
+
+    /// The store kept in `shelf`'s suites, the same instance for as long as one is in use: the app
+    /// reads a profile's preferences from wherever it is, and two stores on the same suites would
+    /// each write their own.
+    public static func shared(shelf: StoreShelf, budget: StoreBudget = .perSuite) -> BrowserStore {
+        let name = shelf.suiteNames.first ?? ""
+        if let live = sharedStores[name]?.value { return live }
+        let store = open(shelf: shelf, budget: budget)
+        sharedStores[name] = WeakStore(value: store)
+        return store
+    }
+
+    /// A store that keeps nothing (Guest, tests).
+    public static func inMemory() -> BrowserStore {
+        BrowserStore(backend: CompactBackend(shelf: nil, budget: .perSuite))
+    }
+
+    /// The budget rule, which the app can change once the TV has answered how tvOS counts.
+    public var budget: StoreBudget {
+        get { backend.budget }
+        set { backend.budget = newValue }
+    }
+
+    /// What the load found: a line per kind of blob (rows, KB, decode time), for the log.
+    public var loadReport: String { backend.loadLines.joined(separator: "; ") }
+
+    /// Bytes the store keeps in its suites, as last written.
+    public var storedBytes: Int { backend.shelf?.storedBytes ?? 0 }
+
+    /// Blob name to its stored bytes.
+    public var storedSizes: [String: Int] { backend.shelf?.sizes ?? [:] }
+
+    /// Writes every change now and returns once it is in UserDefaults: when the app goes to the
+    /// background, before a profile closes, and in tests before reopening.
+    public func flush() {
+        backend.flush(wait: true)
+    }
+
+    /// Whether history has finished loading; until then a history query waits for it.
+    public var isHistoryLoaded: Bool { backend.isHistoryLoaded }
+
+    /// Runs `body` once history has loaded: at once if it has, else when its decode finishes,
+    /// without blocking. The start page fetches Frequently Visited again then.
+    public func whenHistoryLoaded(_ body: @escaping () -> Void) {
+        if backend.isHistoryLoaded {
+            body()
+        } else {
+            historyHandlers.append(body)
         }
     }
 
-    /// A store that keeps nothing on disk.
-    public static func inMemory(opening: Opening = .created) -> BrowserStore {
-        let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
-        // The schema is fixed and an in-memory store has no file to fail on.
-        let container = try! ModelContainer(for: schema, configurations: configuration)
-        return BrowserStore(container: container, opening: opening)
+    private func historyDecoded() {
+        backend.finishHistory()
+        let handlers = historyHandlers
+        historyHandlers.removeAll()
+        for handler in handlers { handler() }
     }
 
-    private static func container(at url: URL) throws -> ModelContainer {
-        let configuration = ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
-        let container = try ModelContainer(for: schema, configurations: configuration)
-        // SwiftData opens the file lazily; a fetch makes a corrupt file fail here, not later.
-        _ = try container.mainContext.fetchCount(FetchDescriptor<TabRecord>())
-        return container
+    /// After a write: past what the budget allows, the oldest history goes first, then the oldest
+    /// video positions, then the Back and Forward lists of the tabs opened longest ago (from what
+    /// is written; the tabs keep them for the run). Never bookmarks, which are not here. A blob no
+    /// suite had room for (`refused`, the suites' room is cut up between blobs) counts as excess too.
+    private func keepWithinBudget(stored: Int, allowance: Int, refused: Int) {
+        let excess = max(stored - allowance, refused)
+        guard excess > 0 else { return }
+        let sizes = storedSizes
+        func bytes(_ match: (String) -> Bool) -> Int { sizes.filter { match($0.key) }.values.reduce(0, +) }
+        let historyBytes = bytes { $0.hasPrefix("visits.") }
+        let visits = historyCount()
+        if visits > 0, historyBytes > 0 {
+            let count = Self.share(of: visits, excess: excess, bytes: historyBytes)
+            var oldest = FetchDescriptor<VisitRecord>(sortBy: [SortDescriptor(\.lastVisited)])
+            oldest.fetchLimit = count
+            for record in (try? context.fetch(oldest)) ?? [] { context.delete(record) }
+            saveOrReport("history trimmed to the budget")
+            onError(
+                "Store \(excess / 1024) KB over its budget of \(allowance / 1024) KB: removed the \(count) oldest pages"
+            )
+            return
+        }
+        let positionBytes = bytes { $0 == ResumeCodec.blob }
+        let positions = playbackPositionCount()
+        if positions > 0, positionBytes > 0 {
+            let count = Self.share(of: positions, excess: excess, bytes: positionBytes)
+            var oldest = FetchDescriptor<ResumeRecord>(sortBy: [SortDescriptor(\.updated)])
+            oldest.fetchLimit = count
+            for record in (try? context.fetch(oldest)) ?? [] { context.delete(record) }
+            saveOrReport("video positions trimmed to the budget")
+            onError("Store \(excess / 1024) KB over its budget: removed the \(count) oldest video positions")
+            return
+        }
+        let sessionBytes = bytes { $0 == TabCodec.blob }
+        let limit = max(8 * 1024, sessionBytes - excess)
+        guard limit < backend.limits.session else { return }
+        backend.limits.session = limit
+        backend.rewrite(Schema.entityName(for: TabRecord.self))
+        onError("Store \(excess / 1024) KB over its budget: the tab session is written within \(limit / 1024) KB")
+    }
+
+    /// How many of `count` records to remove for `excess` of their `bytes`, a tenth more for the
+    /// compression's slack, at least one.
+    static func share(of count: Int, excess: Int, bytes: Int) -> Int {
+        min(count, max(1, Int((Double(excess) / Double(bytes) * Double(count) * 1.1).rounded(.up))))
     }
 
     func save() throws {
@@ -113,10 +213,21 @@ import SwiftData
         } else {
             context.insert(
                 VisitRecord(
-                    id: UUID(), key: key, address: url.absoluteString, title: title, lastVisited: date,
-                    visitCount: 1))
+                    number: nextVisitNumber(), key: key, address: url.absoluteString, title: title,
+                    lastVisited: date, visitCount: 1))
         }
         saveOrReport("a visit")
+    }
+
+    /// The number for a new visit record: one past the largest in history, never one a record
+    /// still has.
+    func nextVisitNumber() -> Int {
+        let last =
+            lastVisitNumber
+            ?? (backend.table(for: Schema.entityName(for: VisitRecord.self))
+                .column("number", Int.self).values.max() ?? 0)
+        lastVisitNumber = last + 1
+        return last + 1
     }
 
     /// Sets the title of the visit record for `url`, when there is one and the title differs.
@@ -133,7 +244,8 @@ import SwiftData
     }
 
     public func removeVisit(id: UUID) {
-        try? context.delete(model: VisitRecord.self, where: #Predicate { $0.id == id })
+        guard let number = VisitID.number(id) else { return }
+        try? context.delete(model: VisitRecord.self, where: #Predicate { $0.number == number })
         saveOrReport("a removed visit")
     }
 
@@ -166,7 +278,7 @@ import SwiftData
     }
 
     /// The newest `limit` visits whose title or address contains `query`, ignoring case and
-    /// diacritics. The database filters and stops at `limit`; nothing else is loaded.
+    /// diacritics. The data store filters in its newest-first order and stops at `limit`.
     public func historyMatches(_ query: String, limit: Int) -> [HistoryEntry] {
         let query = query.trimmingCharacters(in: .whitespaces)
         guard !query.isEmpty else { return recentHistory(limit: limit) }
@@ -187,7 +299,7 @@ import SwiftData
 
     /// The most visited pages, one per host, for "Frequently Visited". Reads the most visited
     /// records in pages of 200 and stops after `scanLimit`, so a history of tens of thousands of
-    /// pages on a few hosts costs a bounded read.
+    /// pages on a few hosts makes a bounded number of models.
     public func topSites(limit: Int, scanLimit: Int = 2_000) -> [HistoryEntry] {
         var descriptor = Self.topSitesDescriptor()
         let page = Self.topSitesPage
@@ -228,7 +340,7 @@ import SwiftData
         ((try? context.fetch(descriptor)) ?? []).compactMap { record in
             URL(string: record.address).map {
                 HistoryEntry(
-                    id: record.id, title: record.title, url: $0, lastVisited: record.lastVisited,
+                    id: VisitID.uuid(record.number), title: record.title, url: $0, lastVisited: record.lastVisited,
                     visitCount: record.visitCount)
             }
         }

@@ -8,15 +8,20 @@ the app at 1 MB (`NSUserDefaults.h`). tvOS can empty `Library/Caches` and
 `tmp` while the app is not running, generally at a reboot or under storage
 pressure, and Apple staff say any other local file can go the same way.
 
-So the app splits its data by whether losing it is acceptable (owner,
-2026-11-07).
+Since 2026-11-10 almost everything the app keeps is SwiftData records in
+compact stores, and each store's blobs sit in UserDefaults suites of its own
+([The store](#the-store), [Preferences](#preferences)). The Keychain keeps
+the secrets; Caches keeps what can be fetched or made again.
 
 ## Profiles
 
 Everything below is kept per profile ([`design/profiles.md`](design/profiles.md)),
 in one layout for every profile, the default one included (owner,
 2026-11-08: the app is unreleased, so the data of earlier builds was not
-kept in place): a UserDefaults suite `<bundle id>.p.<id>`, one folder
+kept in place): a store in four suites `<bundle id>.p.<id>.store0` to
+`.store3` that holds its preferences, history and tabs ([The store](#the-store)),
+ten suites for the copy of its add-on code `<bundle id>.p.<id>.addons0` to
+`.addons9` ([Add-on code](#add-on-code)), one folder
 `Library/Caches/Profiles/<id>/` for what may be lost, a cookie file
 `Library/Cookies/<id>.binarycookies`, and Keychain items named after the
 id. The default profile's id is `default`; others are 8 hex digits.
@@ -25,18 +30,21 @@ door feature code uses (so encryption can be added there later). Guest
 writes nothing: its settings live in memory, its store is in memory and its
 tabs are private.
 
-Device-wide, in the standard suite: the profiles list (`profiles.list`,
-`profiles.last`, `profiles.askAtLaunch`, `profiles.lockAfter`,
-`profiles.pendingDelete`), the paired phones and the phone remote's
-switches, the block lists' fetch state (`blocking.listState`) and the
-install marker. The compiled block lists, catalogs and fetched lists in
+Device-wide, in the device's store (`<bundle id>.device.store0` to
+`.store3`): the profiles list (`profiles.list`, `profiles.last`,
+`profiles.askAtLaunch`, `profiles.lockAfter`, `profiles.pendingDelete`),
+the paired phones' details and the phone remote's switches, and the block
+lists' fetch state (`blocking.listState`). The install marker stays in the
+standard suite ([Preferences](#preferences)). The compiled block lists, catalogs and fetched lists in
 Caches are shared by every profile ([`engine.md`](engine.md#block-lists-and-profiles)).
 
 At launch, before any store is made, the app removes the places of builds
 before profiles (`Caches/WebKit/WebsiteData`, `Caches/Store`,
 `Caches/AddOns`, `Caches/ExtensionRuleLists`, the profiles probe's
-`Caches/WebKit/Profiles` and `Library/Cookies/probe-libC.binarycookies`) and
-the old Keychain cookie copy. Their old keys in the standard suite stay,
+`Caches/WebKit/Profiles` and `Library/Cookies/probe-libC.binarycookies`),
+each profile's SQLite store of the builds before the compact store
+(`Caches/Profiles/<id>/Store`, not read: owner, 2026-11-10) and the old
+Keychain cookie copy. Their old keys in the standard suite stay,
 unread. The probe's identifier store goes through WebKit, only once a
 profile's store exists and only when WebKit lists it.
 
@@ -44,26 +52,38 @@ Deleting a profile closes its web views (it is never the active one: the
 app switches to the default profile first, locked behind the picker when
 it has a PIN), has WebKit remove its data from
 its store, lets go of the store, and only then deletes its folder, cookie
-file, suite and Keychain items. Deleting an open store's folders crashed
+file, suites and Keychain items. Deleting an open store's folders crashed
 WebKit on the TV (research note). A store still referenced after that waits:
 its id goes on `profiles.pendingDelete` and the next launch deletes its
 files before any store is made.
 
 ## What lives where
 
+In this table "`UserDefaults` key" means a `PreferenceRecord` of that key in
+the profile's store (or the device's), behind `StoreDefaults`
+([Preferences](#preferences)); the shares are `DefaultsBudget`'s, inside
+the store's one budget.
+
 | Survives | Where |
 | --- | --- |
-| Settings | `UserDefaults` |
+| Settings | the profile's store, one record per setting |
 | Search engines of the user's and changed keywords, 20 engines | `UserDefaults` key `settings.searchEngines`, 3 KB share |
-| Bookmarks and favourites, up to 1,500 typical ones | `UserDefaults`, 328 KB share |
-| Per-site zoom, 200 sites (This Site's zoom buttons and Fit to Width write here too) | `UserDefaults`, 8 KB share |
-| This Site's other choices (Request As, Dark Pages, Pointer Mode, Autoplay, Pop-ups, JavaScript, Strict Security, Referrer), 200 sites | `UserDefaults` key `settings.sitePreferences`, 8 KB share |
+| Bookmarks and favourites, up to 10,000 | `UserDefaults` key `library.bookmarks`, compressed columns (`BookmarkColumns`), 328 KB share as stored |
+| Full history, the oldest pages going first when the store passes its budget | the store: `UserDefaults` suites `<bundle id>.p.<id>.store0` to `.store3`, keys `visits.<n>` ([The store](#the-store)) |
+| The full tab session, every normal tab, with its Back and Forward list, session storage and Tab History tree while the session's blob stays under 192 KB | the store, key `tabs` |
+| Where the native player stopped in each video, the newest 500, with the page, title and length for Continue Watching | the store, key `positions` |
+| The subtitle delay chosen for each video, the newest 500, other than 0 | the store, key `delays` |
+| The subtitle files sent from the phone: in memory the newest 20 and at most 8 MB; written, the newest that fit 192 KB compressed | the store, key `subtitles` |
+| What userscripts (`GM_setValue`) and extensions (`storage.local`, `storage.sync`) store, at most 256 KB, 64 KB per value and 500 keys each | the store, key `scripts` |
+| A copy of the code of installed userscripts (with their `@require` and `@resource` files) and extensions (the downloaded file), within 3 MB per profile | `UserDefaults` suites `<bundle id>.p.<id>.addons0` to `.addons9` ([Add-on code](#add-on-code)); the working copy is in `Library/Caches/Profiles/<id>/AddOns/` |
+| Per-site zoom, 200 sites (This Site's zoom buttons and Fit to Width write here too) | `UserDefaults` key `settings.siteZoomList`, compressed JSON (`CompactJSON`), 8 KB share as JSON |
+| This Site's other choices (Request As, Dark Pages, Pointer Mode, Autoplay, Pop-ups, JavaScript, Strict Security, Referrer), 200 sites | `UserDefaults` key `settings.sitePreferences`, compressed JSON, 8 KB share as JSON |
 | Fallback tabs: the selected tab and the 20 opened most recently, address and title only | `UserDefaults` key `tabs.fallback`, 8 KB share |
 | Installed userscripts and extensions: name, version, where from, digests, the two switches | `UserDefaults` keys `userscripts.installed` and `extensions.installed`, one 5 KB share for both |
 | Per-site CSS and the elements hidden with the element picker | `UserDefaults` key `addOns.siteRules`, 3 KB share |
-| Sites with ad blocking off, 200 sites | `UserDefaults` key `blocking.offSites`, 8 KB share |
-| Sites with Answer Cookie Banners off, 100 sites | `UserDefaults` key `cookieBanners.offSites`, 4 KB share |
-| Sites that keep their tracking parameters, 100 sites | `UserDefaults` key `trackingParameters.keptSites`, 4 KB share |
+| Sites with ad blocking off, 200 sites | `UserDefaults` key `blocking.offSites`, compressed JSON, 8 KB share as JSON |
+| Sites with Answer Cookie Banners off, 100 sites | `UserDefaults` key `cookieBanners.offSites`, compressed JSON, 4 KB share as JSON |
+| Sites that keep their tracking parameters, 100 sites | `UserDefaults` key `trackingParameters.keptSites`, compressed JSON, 4 KB share as JSON |
 | Which block lists are on, per profile | `UserDefaults` key `blocking.lists` in the profile's suite (the standard suite for the default profile), 3.5 KB share |
 | My Filters, per profile: the rules as written, their switch, the digest of the text in use | `UserDefaults` key `blocking.myFilters` in the profile's suite, 32 KB share (30 KB of text) |
 | Lists added by address, per profile: address, name, switch, 10 at most | `UserDefaults` key `blocking.customLists` in the profile's suite, 4 KB share |
@@ -76,14 +96,7 @@ files before any store is made.
 
 | Fine to lose | Where |
 | --- | --- |
-| Full history, no count limit | the store, `Library/Caches/Profiles/<id>/Store/browser.store` |
-| The full tab session, every normal tab | the store |
-| Where the native player stopped in each video, the newest 500, with the page, title and length for Continue Watching | the store |
-| The subtitle delay chosen for each video, the newest 500, other than 0 | the store |
-| The subtitle file sent from the phone for each video, its name and cues, the newest 20 and at most 8 MB in all | the store |
 | WebKit's HTTP cache, site icons, favourites' large icons, the diagnostics log | `Library/Caches` |
-| The code of installed userscripts (with their `@require` files) and extensions (the downloaded file) | `Library/Caches/Profiles/<id>/AddOns/Userscripts/<script id>/` and `Library/Caches/Profiles/<id>/AddOns/Extensions/<extension id>.bin`, each pinned by SHA-256 in its record (see [Userscripts and extensions](#userscripts-and-extensions)) |
-| What userscripts (`GM_setValue`) and extensions (`storage.local`, `storage.sync`) store, at most 256 KB, 64 KB per value and 500 keys each | the store, `Library/Caches/Profiles/<id>/Store/browser.store` |
 | Local storage and IndexedDB of normal tabs | `Library/Caches/Profiles/<id>/WebKit/WebsiteData` (the only place they survive a relaunch on the TV; see [Site storage on the Apple TV](#site-storage-on-the-apple-tv)) |
 | Compiled block lists (77 MB for the first three groups; the `hosts` group was not measured), the refreshed catalogs and lists, groups converted on the TV, and the advanced-rule engine, for every profile together: profiles with the same lists on share one set ([engine.md](engine.md#block-lists-and-profiles)) | `Library/Caches/ContentRuleLists`, `Library/Caches/Blocklists`; the app compiles again from its bundled lists |
 
@@ -93,7 +106,7 @@ BrowserCore, which has no encoded form) and goes with the last private
 tab. Recently Closed
 lives in memory only, as before, and so does each tab's scroll position (`ScrollRestore`). With
 Settings > Privacy > Clear History On Exit on, the history, the video
-positions, the subtitle delays and the subtitle files from the phone are deleted from the store whenever the app goes to the
+positions, the subtitle delays and the subtitle files from the phone are deleted from the store, and their blobs from its suites, whenever the app goes to the
 background ([`privacy.md`](privacy.md)). The Small items step's settings
 (Touch Surface, On Launch, which keeps the old `settings.restoreTabs` key,
 Clear History On Exit and Fit Narrow Pages to Width) are a few bytes each
@@ -121,9 +134,11 @@ after signing in to a local test site that sets a 30-day cookie and writes
 | Favourites' large icons (from the site's manifest or touch icon), one PNG per distinct icon, at most 256 pixels | `Library/Caches/FavoriteIcons/<16 hex digits of its SHA-256>.png` | yes |
 | Diagnostics log | `Library/Caches/Diagnostics/wb.log` and `wb.1.log`, at most 128 KB each | yes |
 | Media and network scratch files | `tmp/` | yes |
-| Settings, bookmarks, per-site zoom and choices, fallback tabs | `Library/Preferences/<bundle id>.p.<profile id>.plist` (the profile's `UserDefaults` suite) | no |
-| The profiles list, the paired phones, the phone remote's switches, block list fetch state, the install marker | `Library/Preferences/<bundle id>.plist` (the standard suite, device-wide) | no |
-| History, the full tab session, video positions, subtitle delays and subtitle files from the phone | `Library/Caches/Profiles/<id>/Store/browser.store`, with `-wal` and `-shm` | yes |
+| Settings, bookmarks, per-site lists, add-on records, history, the full tab session, video positions, subtitle delays and files from the phone, what add-ons store | `Library/Preferences/<bundle id>.p.<profile id>.store0.plist` to `.store3.plist` (the profile's store) | no |
+| The copy of the add-on code | `Library/Preferences/<bundle id>.p.<profile id>.addons0.plist` to `.addons9.plist` | no |
+| The add-on code the app reads | `Library/Caches/Profiles/<id>/AddOns/Userscripts/<script id>/`, `.../AddOns/Extensions/<extension id>.bin` | yes; put back from the copy at the next launch |
+| The profiles list, the paired phones' details, the phone remote's switches, block list fetch state | `Library/Preferences/<bundle id>.device.store0.plist` to `.store3.plist` (the device's store) | no |
+| The install marker | `Library/Preferences/<bundle id>.plist` (the standard suite) | no |
 | Tab snapshots | memory only | n/a |
 | Private tabs | memory only (non-persistent data store) | n/a |
 
@@ -154,8 +169,9 @@ To stand in for a purge, we stopped the app, deleted `Library/Caches` and
 `tmp`, and launched it again. The restored tab came back signed in: the
 test server logged `cookie='wbsession=user42'` on the first request, and
 the page read its `localStorage` value back. Settings, bookmarks, history
-and the saved tabs came back too (this was before history and the session
-moved to Caches; a purge now takes them, see below). The purge took the site icons (the app
+and the saved tabs came back too. (History and the session then spent
+2026-11-07 to 2026-11-10 in a SQLite store in Caches, which a purge took;
+they are back in UserDefaults now, [The store](#the-store).) The purge took the site icons (the app
 fetches each one again when a tile or page needs it), WebKit's HTTP cache
 and the shader cache. A site's Cache API data goes with them, which the Cache
 API allows.
@@ -284,7 +300,9 @@ and deletes what it wrote. In the tvOS 27.2 simulator on 2026-11-10:
   written, at a 1,049,351-byte plist: CoreFoundation aborts in
   `__CFPREFERENCES_HAS_DETECTED_THIS_APP_TRYING_TO_STORE_TOO_MUCH_DATA__`
   (SIGABRT). The next launch logged `kill: found the kill probe's suites at
-  launch` and deleted them. The TV is not yet measured.
+  launch` and deleted them. Ten suites of 448 KB, 4.5 MB in all, lived
+  60 s with no warning, so nothing caps the whole app while each suite
+  stays under the limits. The TV is not yet measured.
 - **The Keychain took 4 MB of each item size** the probe tried (64 items of
   64 KB, 16 of 256 KB, 4 of 1 MB), with no failure. An add took 1.6, 2.6 and
   8.4 ms on average; reading one back 0.6 to 1.8 ms.
@@ -296,12 +314,13 @@ and deletes what it wrote. In the tvOS 27.2 simulator on 2026-11-10:
 
 ## UserDefaults budget
 
-`DefaultsBudget` in BrowserCore keeps the app's defaults at 436 KB at most,
-far below the 512 KB warning, measured as the app encodes them:
+`DefaultsBudget` in BrowserCore keeps each profile's own suite at 436 KB
+at most, far below the 512 KB warning, measured as the app encodes them;
+the store's suites have their own budget ([The store](#the-store)):
 
 | Share | Items | Bytes | Largest item |
 | --- | --- | --- | --- |
-| Bookmarks | 1,500 | 328 KB | 2 KB |
+| Bookmarks, as stored (compressed columns) | 10,000 | 328 KB | 2 KB as JSON |
 | Fallback tabs | 21 | 8 KB | 4 KB |
 | Per-site zoom | 200 | 8 KB | 320 bytes |
 | This Site's choices | 200 | 8 KB | 320 bytes |
@@ -319,13 +338,22 @@ far below the 512 KB warning, measured as the app encodes them:
 | Lists added by address (each profile's suite) | 10 | 4 KB | 640 bytes |
 | Left for the settings | | 10 KB | |
 
-A typical bookmark (a 35-character title, an 80-character URL) takes about
-225 bytes, so 1,500 fit. Past the share a new favourite is refused with a
-toast, and nothing the user saved is dropped, not even from a list an older
+Bookmarks are stored as compressed columns (`BookmarkColumns`, LZMA), and
+their share counts them as stored: each check compresses the whole list
+(`CompactJSON.measuredSize`). 1,500 real bookmarks took 289 KB as the JSON
+of earlier builds and 40.7 KB as columns (the coordinator's measurement,
+2026-11-10), so the 10,000 the count allows take about 270 KB; ten thousand
+made-up ones with an 80-character address of their own each took 204 KB
+(`DefaultsBudgetTests`). Addresses and titles that do not compress fill
+the bytes before the count. The ids are small numbers (`BookmarkID`)
+rather than UUIDs; a bookmark made in a run gets its number at the next
+save, so its id changes once, at the next launch. Past the share a new
+favourite is refused with a toast, and nothing the user saved is dropped, not even from a list an older
 build let grow past it. A bookmark file imported from the phone adds its
 new bookmarks after the others while they fit, by the same rule
-(`BookmarkImport`, counted once and checked against `DefaultsBudget.fits`
-in a test); the phone hears how many were left out for lack of room
+(`BookmarkImport`, through `DefaultsBudget.appending`, which finds the most
+that fit by halving and is checked against `DefaultsBudget.fits` in a
+test); the phone hears how many were left out for lack of room
 ([`remote.md`](remote.md#bookmarks-on-the-phone)). A rename from the phone
 that makes a title longer is refused the same way, and so are the
 Library's edits that make a bookmark larger and its typed addresses
@@ -342,7 +370,7 @@ nothing more. The icon itself is in Caches and may be lost, and the tile
 then shows the favicon until the site is visited again. An icon is added
 only while every bookmark still fits the share (`DefaultsBudget.fits`);
 past it the favourite keeps its favicon and the diagnostics log says so.
-No bookmark is dropped for an icon, and the share's 328 KB is unchanged.
+No bookmark is dropped for an icon.
 
 The block list shares make room the same way: a new site with blocking
 off pushes out the one turned off longest ago, and past 4.5 KB the device's
@@ -362,8 +390,8 @@ take about 1 KB.
 
 My Filters and the lists added by address took 36 KB on 2026-11-10, and
 the total went from 400 to 436 KB: every share was sized for what it
-holds, and the bookmarks' 328 KB is what 1,500 typical bookmarks take, so
-nothing could give room. 436 KB still leaves 76 KB under the warning.
+holds, and the bookmarks' 328 KB was then what 1,500 typical bookmarks
+took as JSON, so nothing could give room. 436 KB still leaves 76 KB under the warning.
 My Filters is one record (`MyFilters`, one-letter keys): the text, its
 switch and the digest of the text in use. uBlock Origin's and AdGuard's
 own rules are usually a few KB, tens to a few hundred rules of about 40
@@ -406,8 +434,10 @@ removed.
 The two per-site lists from the Polish step (This Site in the menu) behave
 like the sites with blocking off, and are the same type (`SiteList` in
 BrowserCore). Their 8 KB came from the bookmarks, whose share went from 336
-to 328 KB: 1,500 typical bookmarks take about 326 KB, and the test that
-adds them still passes.
+to 328 KB, when 1,500 typical bookmarks took about 326 KB as JSON. The
+per-site lists are stored as compressed JSON (`CompactJSON`, LZMA) since
+2026-11-10, but their shares still count plain JSON: their items are tiny,
+and what is stored only takes less.
 
 This Site's choices (`SitePreferenceList`) are one record per site with
 one-letter keys, and a field left at Default is not written:
@@ -440,6 +470,10 @@ which key grew.
 
 ## Userscripts and extensions
 
+Since 2026-11-10 the code also has a copy in UserDefaults that a launch
+puts back after a purge ([Add-on code](#add-on-code)); what follows
+describes the working copy in Caches.
+
 Their records must survive, so they sit in `UserDefaults`; their code is too
 large for it and lives in the profile's `AddOns` folder under Caches. The first build kept it in
 `Library/Application Support`: that worked in the simulator, but on the
@@ -466,9 +500,9 @@ typical tabs in 3 KB of its 16. Site rules have their own 3 KB, which holds
 about 40 hidden elements; past it, Hide an Element says so and nothing
 already there is dropped.
 
-What scripts and extensions store goes to the store in Caches as JSON text,
-owner by owner (`userscript:<id>`, `extension:<id>`, with `local:` and
-`sync:` keys for an extension). It may be lost like history. Each owner has
+What scripts and extensions store goes to the store as JSON text, owner
+by owner (`userscript:<id>`, `extension:<id>`, with `local:` and `sync:`
+keys for an extension), in its `scripts` blob. Each owner has
 `ScriptStorageBudget`: 256 KB, 64 KB a value, 500 keys; a write past it is
 refused in the page and again in the app. `storage.session` stays in memory.
 What a script or extension stores from a private tab stays in memory for the
@@ -499,13 +533,58 @@ in memory only.
 Built-in userscripts (AdGuard Popup Blocker) live in the app bundle; only
 their switches are stored.
 
+## Add-on code
+
+`FileVault` (BrowserStore) keeps a copy of each profile's add-on code, the
+folders `AddOns/Userscripts` and `AddOns/Extensions` under its Caches, in
+ten suites of its own, `<bundle id>.p.<id>.addons0` to `.addons9`, each
+held under 450 KB (`StoreShelf`). Not the Keychain: its items outlive the
+app (there is no setting to delete them with it), so a deleted app would
+leave megabytes there for good; UserDefaults suites go with the app
+(owner, 2026-11-10). The Keychain keeps only secrets: PIN verifiers,
+phone credentials and the cookie copy.
+
+- **Blobs.** Each file is one LZMA `CompactBlob`, cut into chunks of
+  400 KB (`<name>#0`, `#1`, ...), so a file larger than a suite fits too.
+  An index blob keeps each file's size, modification time and chunk
+  count, so a copy compresses only what changed.
+- **Share.** 3 MB per profile, apart from the store's, so a large
+  extension never pushes history out (`AddOnCopy.share`; 128 KB under the
+  app-wide rule). Add-ons go in from the smallest while they fit; one that
+  does not stays in Caches only, as before: the log says `Add-on <name>
+  (<KB>) is larger than the add-ons' share in UserDefaults; it stays in
+  Caches only`, and Settings > Userscripts and Settings > Extensions mark
+  it Only in Cache. Lost to a purge, it reads Needs Reinstalling.
+- **Putting back.** The first time a profile's userscripts or extensions
+  are read in a launch, every file of the copy missing from Caches is
+  written back with its old modification time (`Restored <n> add-on files
+  from UserDefaults`). The app then checks each file against its record's
+  SHA-256 at first use, as before.
+- **Following changes.** A change to the add-ons (`addOnsDidChange`: an
+  install, an edit, a removal) copies what changed a second later, off
+  the main actor, and going to the background copies at once. A restore
+  from a backup or a copy into a profile writes the files into Caches; the
+  profile's next opening copies them.
+- **Guest** has no folders and no copy. Backups read and write the files
+  in Caches, as before.
+- **Sizes.** The test userscript and extension (785 and 2,386 bytes, the
+  extension a zip) took a 2,971-byte plist. A file that does not compress
+  (900 KB of random bytes in `FileVaultTests`) takes about what it
+  weighs; extensions are zips, so they take about their size. The
+  coordinator's 8x profile held 2.5 MB of real add-on code, 370 KB with
+  LZMA.
+- **Checked** in the tvOS 27.2 simulator (`StorageSurvivalTests`): a
+  userscript and an extension installed from the test server, Caches
+  emptied (`-WBTestPurgeCaches YES`), and after the relaunch both ran on
+  their pages, the log saying `Restored 2 add-on files from UserDefaults`.
+
 ## Backup
 
 Back Up and Restore from the phone ([`remote.md`](remote.md#backup-and-restore))
 write the active profile to one file the phone saves, and read one back.
-On tvOS most of what a profile builds up is fragile: history, open tabs,
-video positions, add-on code and what extensions store live in Caches,
-which tvOS empties, and a reinstall takes the rest. The TV cannot save a
+On tvOS some of what a profile builds up is fragile: add-on code lives in
+Caches, which tvOS empties, the store trims its oldest history past its
+budget, and a reinstall takes the rest. The TV cannot save a
 file where the owner can reach it; the phone can.
 
 What goes in is an allowlist in BrowserCore (`ProfileBackup`,
@@ -664,38 +743,175 @@ the TV, and the source is only read.
   read what was written the next time it opens; block lists whose choice
   changed compile then.
 
-## The store in Caches
+## Preferences
+
+What the app kept in UserDefaults until 2026-11-10 (the owner: everything
+goes into SwiftData) is `PreferenceRecord`s, one per key, in the
+profile's store or the device's: each setting, each per-site list, the
+search engines, My Filters and the lists added by address, the block list
+choices, the add-on records, the bookmarks (as their compressed columns),
+the fallback tabs; on the device's, the profiles list, the phone remote's
+switches and paired phones' details, and the block lists' fetch state. The
+value is the old UserDefaults value as a binary property list, so a
+feature, a backup and a profile copy read what they read before.
+
+- **`StoreDefaults`** (BrowserStore) is a UserDefaults subclass over them:
+  `ProfileStorage.defaults` and `ProfileStorage.device` hand it out, and
+  every feature keeps its code. Launch arguments come first, then the
+  stored value, then a registered default, as in UserDefaults. A change
+  posts `UserDefaults.didChangeNotification` and tells the key's KVO
+  observers (UserDefaults keeps its own observer list, so the facade does
+  too; `StoreDefaultsTests.observation`). Nothing in the app observes
+  defaults today: `BrowserSettings` is `@Observable` and writes in its
+  `didSet`s, so SwiftUI and the phone's Settings page (the
+  `SettingsDescription` hash) update as before.
+- **Blobs.** The small values share one blob, `prefs`; the keys that grow
+  (`library.bookmarks`, `blocking.myFilters`, `userscripts.installed`,
+  `extensions.installed`, `settings.sitePreferences`,
+  `settings.siteZoomList`, `tabs.fallback`) have one each,
+  `prefs.<key>`, so a setting does not rewrite the bookmarks. A change is
+  written at once rather than after the store's 1.5 s, off the main actor:
+  a setting must survive the app ending a moment later, as it did in
+  UserDefaults (the add-on UI test caught that).
+- **Launch order.** A store decodes everything but history before `open`
+  returns, the preferences included, and `StoreDefaults` is made from the
+  open store, so no read can come before the values: the device's store
+  opens at the first device read (the profile picker, the phone remote's
+  switches), a profile's at its first settings read, both before the first
+  frame (`StoreDefaultsTests.readableAtOpen`).
+- **Another profile's** preferences (the block lists every profile uses)
+  are read from its suites' blobs without opening its store
+  (`BrowserStore.preferences(in:)`).
+- **One budget.** The store's budget (`StoreBudget`) covers the
+  preferences with everything else; it never trims them.
+  `DefaultsBudget`'s shares still bound each list, counted as before.
+- **Left in plain UserDefaults**, each because it must not depend on a
+  store:
+  - `install.marker` (standard suite): it decides at launch whether every
+    Keychain item of the app is an earlier install's and must go. A
+    damaged device blob must never look like a new install.
+  - Launch arguments (the argument domain): the test flags and
+    `-settings.*` overrides; nothing stores them.
+  - The pool simulator's remote port base (`RemotePorts.key`), which
+    `simctl` writes into the global domain from outside the app.
+  - The probes' throwaway suites (`StorageProbe`).
+- **Not carried over.** The first launch of this build starts empty, as
+  agreed: each profile's old suite `<bundle id>.p.<id>` is deleted at
+  launch, and the old keys of the standard suite are left unread. Earlier
+  profiles' Caches folders, cookie files and Keychain items stay until
+  the app is deleted and installed again.
+
+## The store
 
 `BrowserStore` (a library next to BrowserCore in `Packages/BrowserCore`, so
 the Top Shelf extension does not link SwiftData) keeps history, the full
-tab session, video positions, subtitle delays and subtitle files from the phone in a SwiftData store at `Library/Caches/Profiles/<id>/Store/browser.store`, with
-an explicit URL and no CloudKit. It runs on the main context: every call is
-a small indexed query or one session write.
+tab session, video positions, subtitle delays, subtitle files from the
+phone and what add-ons store. Its SwiftData models sit on a custom data
+store, `CompactDataStore` (WWDC24, "Create a custom data store with
+SwiftData"), which keeps them as compressed columns in the profile's four
+store suites, `<bundle id>.p.<id>.store0` to `.store3`. tvOS keeps
+UserDefaults; the SQLite file in `Caches` that held them until 2026-11-10
+went with every purge. Guest's store lives in memory. The code keeps its
+`ModelContext`, `FetchDescriptor` and `#Predicate` queries, all on the main
+context.
 
-- **Opening.** A missing store is created empty. A store that does not open
-  (a corrupt file, a schema from a newer build) is deleted and created
-  empty; if even that fails, the run keeps history and tabs in memory. Each
-  case writes a `storage` line to the diagnostics log; the app never stops
-  for it.
-- **Tabs at launch.** From the store; when it has no session (tvOS emptied
-  Caches), from the fallback in `UserDefaults`, with a log line. Both are
-  written right after.
+- **Blobs.** One per model: `tabs`, `positions`, `delays`, `subtitles`,
+  `scripts`, and history in segments of 4,096 pages by page number
+  (`visits.0`, `visits.1`, ...), so a new page rewrites only the last
+  segment and a visit to an old page only that page's. Each blob is a
+  `CompactBlob`: 16 bytes of header (`WBSB`, format version 1, the codec,
+  two reserved bytes, the payload's length and its CRC32), then the
+  payload compressed. Apple's LZMA writes a standard .xz stream, so a blob
+  pulled from a plist reads with `tail -c +17 blob | xz -d` (checked with
+  Python's `lzma`). A payload that compression would grow (a few hundred
+  bytes) is stored as it is.
+- **Columns.** The payload is a `Codable` struct of arrays as JSON, keys
+  sorted (`ColumnPayload`), then any binary values it points at: a tab's
+  WebKit state, session storage and tree, a subtitle file's cues, which as
+  base64 would take a third more. No key names per record; addresses as a
+  table of their beginnings (`https://example.com`) and the rest; page
+  numbers and dates (whole seconds, rounded up, so a delete "since" a
+  moment never misses a page) as differences from the one before; the
+  selected tab and the favourites as positions; the WebKit build once.
+  A visit keeps its address and not its `key`, which the load makes again
+  (`URL.normalizedForComparison`). JSON columns rather than a binary
+  layout: the coordinator's 20 MB benchmark (2026-11-10) found binary
+  columns smaller by under 1%, and the decompressed bytes stay readable.
+  The codec and the layout are per blob (`BlobPlan`), so history alone
+  could move to binary columns if the TV's launch times ask for it.
+- **Codec.** LZMA for every blob. For the tab session, the one written
+  most often, LZFSE compresses and decompresses faster but stores a
+  quarter more ([Measured](#measured)); at these sizes both take a few
+  milliseconds, off the main actor, so LZMA's size wins.
+- **Suites.** `StoreShelf` keeps a blob in its suite while that suite
+  holds under 450 KB, and otherwise moves it to the first suite with room;
+  a blob over 450 KB goes alone into an empty suite, up to 800 KB, and one
+  past that is not written. Four suites hold 1.8 MB per profile, each under
+  the 512 KB warning ([UserDefaults and Keychain limits](#userdefaults-and-keychain-limits)).
+- **Loading.** At open, every blob is read from the suites and decoded off
+  the main actor, all at once in parallel. History goes on in the
+  background: the first frame does not wait for it, the start page fills
+  Frequently Visited when it arrives (`whenHistoryLoaded`), and a history
+  query made before then waits for it. Each launch logs `Store opened in
+  <n> ms, history in <n> ms; <KB> in <n> blobs:` and per kind of blob its
+  rows, KB and decode time, so the TV gives its own figures.
+- **Damage.** A blob whose header, length or checksum does not match, or
+  whose columns do not line up, is skipped and named in the log (`Store
+  skipped <n> damaged blobs`); the rest open, and the next change of its
+  model writes it again from memory. Nothing in the store stops the app.
+- **Queries.** Everything is in memory. `CompactDataStore` evaluates each
+  `#Predicate` against the rows themselves (`RowPredicate`: `==`, `!=`,
+  comparisons, `&&`, `||`, `!`, `localizedStandardContains`, a set's
+  `contains`, `nil`), sorts with an order it caches until the next change,
+  applies the offset and limit, and makes snapshots only for the records it
+  returns. A predicate of another kind is refused, never answered wrong.
+  SwiftData's own in-memory fallback (`DataStoreError.preferInMemoryFilter`)
+  was measured on the Mac first: it ignored `fetchLimit` (a limit of 8
+  returned 1,111 visits), threw on `fetchCount`, and took 290 ms a query
+  over 20,000 visits, making a model for every one.
+- **Writing.** A change marks its blobs dirty; they are written 1.5 s after
+  the last change, and at once when the app goes to the background, when a
+  profile is left and when the app quits. Encoding and compressing run on
+  one serial queue, so writes land in order. Opening a store on suites
+  another open store uses (a profile left and opened again) writes that
+  one's changes first.
+- **Budget.** `StoreBudget` decides what a profile's store may keep. Per
+  suite, the default: the four suites, 1.8 MB, as the simulator counts both
+  limits. The app-wide rule (`-WBStoreBudgetAppWide YES`, for a TV that
+  counts the 1 MB for the whole app) holds every suite of the app, every
+  profile's included, under 900 KB, and shares what the plain suites leave
+  between the profiles' stores in proportion to what each holds. After a
+  write past it, the store removes the oldest history first, then the
+  oldest video positions, then writes the tab session within less room.
+  The tab session writes at most 192 KB: past it, the Back and Forward
+  lists, session storage and trees of the tabs opened longest ago are left
+  out of what is written (the tabs keep them for the run). Subtitle files
+  write the newest that fit 192 KB. Bookmarks are not in the store and are
+  never trimmed.
+- **Ids.** A visit's `HistoryEntry.id` is made from its page number
+  (`VisitID`), so the phone's Library can delete by id after a relaunch.
+- **The old store.** The SQLite file of earlier builds
+  (`Caches/Profiles/<id>/Store`) is deleted at launch, not read (owner,
+  2026-11-10).
+- **Tabs at launch.** From the store; when it has no session, from the
+  fallback in the profile's own suite, with a log line. Both are written
+  right after.
 - **Saving.** History is saved as each visit is recorded. The session is
   saved on the schedule below; a save updates the rows of tabs that changed,
   removes those of closed tabs, and writes the fallback only when it
   changed. Each normal tab's Back and Forward list goes with it
   ([Tab history](#tab-history)); the fallback keeps addresses and titles
-  only. Every normal tab is saved: the 500-tab limit of the old session
-  is gone, since it existed only to fit the defaults budget.
+  only. Every normal tab is saved.
 - **History.** One record per page (`URL.normalizedForComparison`), no count
   limit. The address bar asks the store for the newest 8 matches of title
-  or address (case- and diacritic-insensitive), so SQLite filters and stops
-  early; it asks once per change of the typed text. Frequently Visited reads
+  or address (case- and diacritic-insensitive); the data store filters in
+  its newest-first order and stops at 8. It asks once per change of the
+  typed text. Frequently Visited reads
   the most visited records 200 at a time, one per host, and stops after
   2,000. The History panel shows the newest 300 and adds 300 more with Show
-  Older Pages. With 20,000 visits on the Mac, a match took 1 ms, a query
-  that matches nothing (a full scan) 32 ms, Frequently Visited 4 ms; the
-  test allows 100 ms each, and loading every record instead took 410 ms.
+  Older Pages. With 20,000 visits on the Mac (a Debug build of the tests), a
+  match took 8 ms, a query that matches nothing (every record) 68 ms,
+  Frequently Visited 44 ms on a fresh launch, before its order is cached.
   The phone's Library pages through it 50 at a time, searched by the store
   (`historyPage`), and deletes chosen entries, a site's, or the pages last
   visited since a moment, each with the video positions and subtitle
@@ -717,8 +933,7 @@ a small indexed query or one session write.
   address as it was opened, its title and the video's length, which the
   start page's Continue Watching row shows (`continueWatching`: the newest
   ten with a page and a known length, one per page; positions saved before
-  this have neither and do not show). SwiftData adds the three columns with
-  their defaults to an existing store. Private tabs neither read nor
+  this have neither and do not show). Private tabs neither read nor
   write them. Clear History, and so Reset Everything, deletes them with the
   visits, since they show what was watched.
 - **Subtitle files from the phone.** A file sent from the phone remote for
@@ -734,10 +949,58 @@ a small indexed query or one session write.
   History On Exit and each of the Library's history deletes take it (the
   pages or the time they take). Private tabs keep theirs in memory
   (`PrivateSession.subtitleFiles`), with the same caps. Not in a backup
-  ([Backup](#backup)).
-- **CloudKit later.** Every property has a default, nothing is
-  `@Attribute(.unique)` and there are no relationships, the shapes SwiftData
-  can mirror to CloudKit. Uniqueness is kept by the code that writes.
+  ([Backup](#backup)). Only the newest files that fit 192 KB compressed
+  are written; the others last the run.
+- **CloudKit later.** SwiftData mirrors only its own SQLite store to
+  CloudKit, so iCloud sync would need another way. The models still have a
+  default for every property and no relationships.
+
+### Measured
+
+`StoreBenchmark` (`-WBStoreBenchmark 1,8` in the app, `StoreBenchmarkTests`
+with `STORE_BENCHMARK_SCALES=1,8`) fills a made-up profile: at 1x 10,000
+pages of history, 50 tabs with Back and Forward lists, 300 video positions
+and 300 subtitle delays; 8x is eight times that. Its words, hosts and
+numbered paths compress worse than real history: 1,500 real bookmarks and
+10,000 real visits took about 123 KB as columns (the coordinator, 2026-11-10),
+where 10,000 made-up pages take 193 KB. Measured on 2026-11-10, on the Mac
+in a Release build of the tests and in the tvOS 27.2 simulator in a Debug
+build of the app:
+
+| | 1x, Mac | 1x, simulator | 8x, Mac | 8x, simulator |
+| --- | --- | --- | --- | --- |
+| Stored in all | 219 KB | 219 KB | 1,546 KB | 1,545 KB |
+| History | 193 KB, 3 segments | same | 1,367 KB, 18 of 20 segments | same |
+| Tab session | 12 KB | 12 KB | 85 KB | 84 KB |
+| Positions, delays | 10 KB, 6 KB | same | 62 KB, 33 KB | same |
+| The SQLite file it replaced | 2,562 KB | 2,538 KB | 19,360 KB | 19,392 KB |
+| Encode and write everything | 212 ms | 266 ms | 1,773 ms | 2,202 ms |
+| Record one visit and write it | 36 ms | 47 ms | 70 ms | 107 ms |
+| Open, decode all but history | 1.8 ms | 8.3 ms | 12 ms | 42 ms |
+| History's decode after that (all segments in parallel) | 20 ms | 90 ms | 86 ms | 2,245 ms |
+| First queries (session, Frequently Visited, Continue Watching, a search that matches nothing) | 18 ms | 34 ms | 97 ms | 201 ms |
+| SQLite: open, first queries | 1.4 ms, 5.2 ms | 1.9 ms, 8.8 ms | 1.6 ms, 17.9 ms | 2.3 ms, 15.9 ms |
+
+- At 8x the four suites ran out of room for the two oldest history
+  segments: whole segments of about 75 KB do not pack into the last space
+  of each suite. The store writes everything else first, then history from
+  the newest segment, and trims the oldest pages until the rest fits
+  (`StoreCodecTests.trimsOldestHistory`); the benchmark reopens before that
+  trim. 8x is about what one profile can keep.
+- The tab session with LZMA took 11 KB at 1x and 84 KB at 8x, with LZFSE
+  14 KB and 114 KB: LZMA compressed in 6.4 and 72 ms on the Mac, LZFSE in
+  0.7 and 4.6 ms. The write runs off the main actor, so the store uses
+  LZMA.
+- The simulator runs the app's Debug build, whose JSON decoding and
+  column loops are unoptimised: its 8x history took 19.8 s of processor
+  time, 2.2 s on the clock, against 0.5 s and 86 ms in Release on the Mac.
+  The TV runs Release; its figures are device checklist 10e.
+- The launch's own line in the simulator, a profile of 2 pages and 5 tabs
+  after the survival test: `Store opened in 14 ms, history in 98 ms`.
+- A search that matches nothing reads every page: over 20,000 it took 20 ms
+  in Release on the Mac, once titles and addresses are folded (case and
+  diacritics, made while history decodes) and searched as bytes;
+  `localizedStandardContains` on each page took 67 ms.
 
 ### Tab history
 
@@ -905,7 +1168,7 @@ register an explicit App ID.
 
 ## What still needs the Apple TV
 
-Items 6 to 10 of [`device-checklist.md`](device-checklist.md) cover these.
+Items 6 to 10e of [`device-checklist.md`](device-checklist.md) cover these.
 
 - Whether tvOS 27 ever deletes `Library/Cookies` under
   storage pressure, and whether the Keychain copy then signs the user back
@@ -913,9 +1176,9 @@ Items 6 to 10 of [`device-checklist.md`](device-checklist.md) cover these.
   relaunch, and check the cookie.
 - Whether WebKit on the device uses the same paths as the simulator.
 - Whether a cookie set seconds before the app is killed reaches the disk.
-- Whether tvOS 27 empties `Library/Caches/Store` at a reboot or under
-  storage pressure, and whether the fallback tabs then come back as they
-  did in the simulator.
+- Whether the TV counts the 1 MB kill per suite as the simulator does,
+  which decides the store's budget rule, and what the store's load, encode
+  and write take there (items 10b to 10e).
 - Whether tvOS 27 empties `Library/Caches/WebKit/WebsiteData` the same way,
   taking sites' local storage and IndexedDB with it.
 - Whether Keychain items outlive deleting the app on the Apple TV, as they

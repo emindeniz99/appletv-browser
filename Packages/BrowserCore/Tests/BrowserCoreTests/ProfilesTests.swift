@@ -122,8 +122,12 @@ import Testing
             #expect(
                 paths.libraryCookieFile == "Cookies/\(id).binarycookies", "a profile store always has its own cookies")
             #expect(paths.cookieBackupService(bundleID: "local.app") == "local.app.cookie-backup.\(id)")
+            #expect(
+                paths.storeSuiteNames(bundleID: "local.app", count: 2) == [
+                    "local.app.p.\(id).store0", "local.app.p.\(id).store1",
+                ], "the store's suites are named after the profile's own")
             for path in [
-                paths.cachesStoreFile, paths.cachesSiteData, paths.cachesNetworkCache, paths.cachesCacheStorage,
+                paths.cachesOldStoreFolder, paths.cachesSiteData, paths.cachesNetworkCache, paths.cachesCacheStorage,
                 paths.cachesUserscripts, paths.cachesExtensions, paths.cachesExtensionRuleLists,
                 paths.cachesTabSnapshots,
             ] {
@@ -140,7 +144,7 @@ import Testing
         #expect(a.cachesDeletion == ["Profiles/0000000a"])
         #expect(a.libraryDeletion == ["Cookies/0000000a.binarycookies"])
         for other in [ProfilePaths(id: "0000000b"), ProfilePaths(id: Profile.defaultID)] {
-            for path in [other.cachesFolder, other.cachesStoreFile, other.cachesSiteData] {
+            for path in [other.cachesFolder, other.cachesOldStoreFolder, other.cachesSiteData] {
                 #expect(!a.cachesDeletion.contains { path == $0 || path.hasPrefix($0 + "/") }, "\(path)")
             }
             #expect(!a.libraryDeletion.contains(other.libraryCookieFile))

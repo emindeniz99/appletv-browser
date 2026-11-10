@@ -42,6 +42,8 @@ struct UserscriptsView: View {
                             Spacer()
                             if library.broken.contains(script.id) {
                                 Text("Needs Reinstalling").foregroundStyle(.orange)
+                            } else if AddOnCopy.isCachesOnly(userscript: script.id) {
+                                Text("Only in Cache").foregroundStyle(.orange)
                             } else if let version = library.availableUpdates[script.id] {
                                 Text("Update to \(version)").foregroundStyle(.tint)
                             } else {

@@ -171,13 +171,13 @@ final class BrowserSettings {
     /// Zoom chosen for each site (keyed by display host), applied whenever that site loads. Kept
     /// to its share of the defaults budget (`SiteZooms`).
     private(set) var siteZooms: SiteZooms {
-        didSet { defaults.set(try? JSONEncoder().encode(siteZooms), forKey: Keys.siteZooms) }
+        didSet { defaults.set(CompactJSON.encode(siteZooms), forKey: Keys.siteZooms) }
     }
 
     /// This Site's other choices (request as, Dark, reading, pointer mode, autoplay, pop-ups, JavaScript),
     /// kept to their share of the defaults budget (`SitePreferenceList`).
     private(set) var sitePreferences: SitePreferenceList {
-        didSet { defaults.set(try? JSONEncoder().encode(sitePreferences), forKey: Keys.sitePreferences) }
+        didSet { defaults.set(CompactJSON.encode(sitePreferences), forKey: Keys.sitePreferences) }
     }
 
     private enum Keys {
@@ -320,17 +320,14 @@ final class BrowserSettings {
         clickThroughLayers = defaults.bool(forKey: Keys.clickThroughLayers)
         defaults.removeObject(forKey: Keys.removedICloudSync)
         sitePreferences =
-            defaults.data(forKey: Keys.sitePreferences).flatMap {
-                try? JSONDecoder().decode(SitePreferenceList.self, from: $0)
-            } ?? SitePreferenceList()
-        if let data = defaults.data(forKey: Keys.siteZooms),
-            let stored = try? JSONDecoder().decode(SiteZooms.self, from: data)
-        {
+            CompactJSON.decode(SitePreferenceList.self, from: defaults.data(forKey: Keys.sitePreferences))
+            ?? SitePreferenceList()
+        if let stored = CompactJSON.decode(SiteZooms.self, from: defaults.data(forKey: Keys.siteZooms)) {
             siteZooms = stored
         } else if let legacy = defaults.dictionary(forKey: Keys.legacySiteZooms) as? [String: Double] {
             // An initializer's assignment does not run didSet, so the moved list is written here.
             siteZooms = SiteZooms(legacy: legacy)
-            defaults.set(try? JSONEncoder().encode(siteZooms), forKey: Keys.siteZooms)
+            defaults.set(CompactJSON.encode(siteZooms), forKey: Keys.siteZooms)
         } else {
             siteZooms = SiteZooms()
         }

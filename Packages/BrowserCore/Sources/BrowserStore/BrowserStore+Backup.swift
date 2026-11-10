@@ -33,7 +33,8 @@ extension BrowserStore {
         for visit in write.add where !here.contains(visit.url.normalizedForComparison) {
             context.insert(
                 VisitRecord(
-                    id: UUID(), key: visit.url.normalizedForComparison, address: visit.url.absoluteString,
+                    number: nextVisitNumber(), key: visit.url.normalizedForComparison,
+                    address: visit.url.absoluteString,
                     title: visit.title, lastVisited: visit.lastVisited, visitCount: visit.visitCount))
         }
         saveForBackup("restored history")

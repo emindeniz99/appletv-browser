@@ -2202,7 +2202,7 @@ the same extension installs over it, and it has no Check for Update.
   value wins), `onMessage`, `connect` and `onConnect` (below), `lastError`,
   `onInstalled` (`install`, or `update` with `previousVersion` after
   installing again), `onStartup` (once a launch); `storage.local` and
-  `storage.sync` (both on the TV, in the store in Caches, separate areas)
+  `storage.sync` (both on the TV, in the profile's store, separate areas)
   with `get` and its defaults object, `set`, `remove`, `clear`,
   `getBytesInUse` and `onChanged` everywhere the extension runs;
   `storage.session` in memory; `i18n.getMessage`, `getUILanguage`;
@@ -2427,9 +2427,9 @@ with the pointer turned the open `/article` light at once (simulator,
 has no options page). Not provided for it: its keyboard shortcuts. Since
 the compatibility round its `tabs.executeScript` reaches the tabs open
 before the install: two of them turned dark within a second of it
-(simulator, 2026-11-10). What it stores lives in the store in Caches, with
-every extension's storage, registered scripts and menu items: a Caches
-purge takes them, and the extension reads Needs Reinstalling.
+(simulator, 2026-11-10). What it stores lives in the profile's store, with
+every extension's storage, registered scripts and menu items; its code
+lives in Caches, so a Caches purge leaves it reading Needs Reinstalling.
 
 How 22 popular extensions run, measured before and after that round:
 [`extension-compat.md`](extension-compat.md).
@@ -2742,7 +2742,7 @@ own AVPlayerViewController
   event, and lost it with the event alone.
 - A video opened again from its start (the page at less than 5 s) starts
   where the player last stopped in it, if that was saved (see
-  [`storage.md`](storage.md#the-store-in-caches)). The position is saved
+  [`storage.md`](storage.md#the-store)). The position is saved
   when the player closes and every 10 s while it plays, and the key leaves
   out the source's query and host within its site, so a signed or
   rotating address still matches (on the TV, `/video?signed=1`: played
@@ -2913,7 +2913,7 @@ own AVPlayerViewController
     plays again the file is back as its track and shown, ahead of the
     page's own starting choice. Clear History, Clear History On Exit and
     the Library's history deletes take it with the positions
-    ([`storage.md`](storage.md#the-store-in-caches)). Remove on the phone
+    ([`storage.md`](storage.md#the-store)). Remove on the phone
     takes it out of the player and forgets it.
   - The site's own player gets no file. A `<track>` (or `addTextTrack`)
     added to the playing video shows only where the site's player draws

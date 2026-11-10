@@ -21,9 +21,12 @@ public enum DefaultsBudget {
     /// 16 KB until 3 KB of it went to `pairedPhones`, and 13 KB until 3 KB went to `searchEngines`.
     public static let settingsRoom = 10 * 1024
 
-    /// Bookmarks, newest first. A typical one (a 35-character title, an 80-character URL) takes
-    /// about 225 bytes, so 1,500 fit.
-    public static let bookmarks = Share(maxItems: 1_500, maxBytes: 328 * 1024, maxItemBytes: 2 * 1024)
+    /// Bookmarks, newest first, stored as compressed columns (`BookmarkColumns`) and counted as
+    /// stored (`CompactJSON.measuredSize`). 1,500 real ones took 40.7 KB (2026-11-10), so the
+    /// 10,000 the count allows take about 270 KB; addresses and titles that do not compress fill
+    /// the bytes first.
+    public static let bookmarks = Share(
+        maxItems: 10_000, maxBytes: 328 * 1024, maxItemBytes: 2 * 1024, compressed: true)
     /// The tabs kept in case tvOS empties Caches (`FallbackSession`): the selected tab and the
     /// 20 opened most recently, address and title only. A typical tab takes about 130 bytes, so
     /// 21 take about 3 KB; the rest of the share is for long addresses.
@@ -100,15 +103,20 @@ public enum DefaultsBudget {
     public struct Share: Sendable {
         /// Most items written.
         public let maxItems: Int
-        /// Most bytes the items take as a JSON array.
+        /// Most bytes the items take as a JSON array, or with `compressed` as stored
+        /// (`CompactJSON.measuredSize`).
         public let maxBytes: Int
-        /// An item larger than this is left out: it would push out many ordinary ones.
+        /// An item larger than this, as JSON, is left out: it would push out many ordinary ones.
         public let maxItemBytes: Int
+        /// The items are stored compressed (bookmarks, `BookmarkColumns`), so the share counts
+        /// their compressed size, compressing the whole list for each check.
+        public let compressed: Bool
 
-        public init(maxItems: Int, maxBytes: Int, maxItemBytes: Int) {
+        public init(maxItems: Int, maxBytes: Int, maxItemBytes: Int, compressed: Bool = false) {
             self.maxItems = maxItems
             self.maxBytes = maxBytes
             self.maxItemBytes = maxItemBytes
+            self.compressed = compressed
         }
     }
 
@@ -116,10 +124,52 @@ public enum DefaultsBudget {
     /// `maxItemBytes`, and the count and bytes still fit with it.
     public static func canAdd<Item: Encodable>(_ item: Item, to items: [Item], in share: Share) -> Bool {
         let encoder = JSONEncoder()
-        guard items.count < share.maxItems, let size = try? encoder.encode(item).count, size <= share.maxItemBytes,
-            let current = try? encoder.encode(items).count
+        guard items.count < share.maxItems, let size = try? encoder.encode(item).count, size <= share.maxItemBytes
         else { return false }
+        if share.compressed { return CompactJSON.measuredSize([item] + items) <= share.maxBytes }
+        guard let current = try? encoder.encode(items).count else { return false }
         return current + size + (items.isEmpty ? 0 : 1) <= share.maxBytes
+    }
+
+    /// `base` with the `candidates` after it that fit `share`, in order: each must pass
+    /// `maxItemBytes` and the count, and the whole the bytes. For a compressed share the most
+    /// candidates that fit are found by halving, so one too large ends the run rather than being
+    /// skipped for a smaller one after it. Returns the items and which candidates went in.
+    public static func appending<Item: Encodable>(_ candidates: [Item], to base: [Item], in share: Share)
+        -> (items: [Item], added: [Int])
+    {
+        let encoder = JSONEncoder()
+        guard share.compressed else {
+            var result = base
+            var bytes = (try? encoder.encode(base).count) ?? 2
+            var added: [Int] = []
+            for (index, item) in candidates.enumerated() {
+                let size = (try? encoder.encode(item).count) ?? Int.max
+                let extra = size + (result.isEmpty ? 0 : 1)  // the comma before every item but the first
+                guard result.count < share.maxItems, size <= share.maxItemBytes, bytes + extra <= share.maxBytes else {
+                    continue
+                }
+                result.append(item)
+                bytes += extra
+                added.append(index)
+            }
+            return (result, added)
+        }
+        let passing = Array(
+            candidates.indices.filter { ((try? encoder.encode(candidates[$0]).count) ?? Int.max) <= share.maxItemBytes }
+                .prefix(max(0, share.maxItems - base.count)))
+        var low = 0
+        var high = passing.count
+        while low < high {
+            let middle = (low + high + 1) / 2
+            if CompactJSON.measuredSize(base + passing.prefix(middle).map { candidates[$0] }) <= share.maxBytes {
+                low = middle
+            } else {
+                high = middle - 1
+            }
+        }
+        let added = Array(passing.prefix(low))
+        return (base + added.map { candidates[$0] }, added)
     }
 
     /// Whether all of `items` fit `share` as they are: the check before a change that makes
@@ -152,6 +202,7 @@ public enum DefaultsBudget {
 
     /// The positions of the items `trimmed` keeps.
     private static func keptIndices<Item: Encodable>(_ items: [Item], in share: Share) -> [Int] {
+        if share.compressed { return appending(items, to: [], in: share).added }
         let encoder = JSONEncoder()
         var kept: [Int] = []
         var bytes = 2  // the array's brackets

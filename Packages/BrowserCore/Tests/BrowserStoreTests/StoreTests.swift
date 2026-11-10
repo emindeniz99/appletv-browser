@@ -4,46 +4,48 @@ import Testing
 
 @testable import BrowserStore
 
-/// A folder of its own per test, removed afterwards.
-private final class TempFolder {
-    let url = FileManager.default.temporaryDirectory.appending(path: "BrowserStoreTests-\(UUID().uuidString)")
-    var store: URL { url.appending(path: "Store/wb.store") }
-    deinit { try? FileManager.default.removeItem(at: url) }
-}
-
 private func page(_ n: Int, host: String = "example.com") -> URL {
     URL(string: "https://\(host)/articles/\(n)/a-page-title-of-some-length")!
 }
 
-/// The store lives in Caches, which tvOS may empty or leave half-written. Opening it must never stop the app
-/// from starting, and whatever was lost must not take the rest of the browser with it.
+/// The store lives in UserDefaults suites, as compressed blobs. Opening it must never stop the app from
+/// starting, and one blob that does not read must not take the others with it.
 @MainActor @Suite struct StoreOpeningTests {
 
-    @Test("A missing store is created empty, folder included")
+    @Test("A store with no blobs opens empty")
     func missingStoreIsCreated() {
-        let folder = TempFolder()
-        let store = BrowserStore.open(at: folder.store)
+        let folder = TestShelf()
+        let store = BrowserStore.open(shelf: folder.store)
         #expect(store.opening == .created)
-        #expect(FileManager.default.fileExists(atPath: folder.store.path))
         #expect(store.session() == nil)
+        #expect(store.historyCount() == 0)
     }
 
-    @Test("A corrupt store file is replaced by an empty store that works and is on disk")
-    func corruptStoreIsRecreated() throws {
-        let folder = TempFolder()
-        try FileManager.default.createDirectory(
-            at: folder.store.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(repeating: 0x5A, count: 64 * 1024).write(to: folder.store)
+    @Test("A damaged blob is skipped and named, the others open, and the next write replaces it")
+    func damagedBlobIsSkipped() throws {
+        let folder = TestShelf()
+        let first = BrowserStore.open(shelf: folder.store)
+        first.recordVisit(title: "Lost", url: page(1))
+        first.setSubtitleDelay(1.5, forKey: "film")
+        first.flush()
+        // Damage the history segment: a flipped byte fails its checksum.
+        let suite = UserDefaults(suiteName: folder.store.suiteNames[0])!
+        var blob = try #require(suite.data(forKey: "visits.0"))
+        blob[blob.count - 1] ^= 0xFF
+        suite.set(blob, forKey: "visits.0")
 
-        let store = BrowserStore.open(at: folder.store)
-        guard case .recreated = store.opening else {
-            Issue.record("expected .recreated, got \(store.opening)")
+        let store = BrowserStore.open(shelf: folder.store)
+        guard case .repaired(let skipped) = store.opening else {
+            Issue.record("expected .repaired, got \(store.opening)")
             return
         }
-        store.recordVisit(title: "Kept", url: page(1))
+        #expect(skipped.count == 1 && skipped[0].hasPrefix("visits.0"))
+        #expect(store.historyCount() == 0)
+        #expect(store.subtitleDelay(forKey: "film") == 1.5, "the other blobs still read")
+        store.recordVisit(title: "Kept", url: page(2))
+        store.flush()
 
-        // The new file is a real store: a second launch opens it and finds the visit.
-        let reopened = BrowserStore.open(at: folder.store)
+        let reopened = BrowserStore.open(shelf: folder.store)
         #expect(reopened.opening == .opened)
         #expect(reopened.recentHistory(limit: 10).map(\.title) == ["Kept"])
     }
@@ -137,13 +139,13 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
     /// `historyQueriesAreBounded` asserts the fact that keeps it fast.
     @Test("With 20,000 visits, address-bar matching and Frequently Visited return the right pages")
     func largeHistoryAnswersCorrectly() throws {
-        let folder = TempFolder()
-        let filling = BrowserStore.open(at: folder.store)
+        let folder = TestShelf()
+        let filling = BrowserStore.open(shelf: folder.store)
         let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
         for n in 0..<20_000 {
             filling.context.insert(
                 VisitRecord(
-                    id: UUID(), key: "example\(n % 40).com/articles/\(n)",
+                    number: n + 1, key: "example\(n % 40).com/articles/\(n)",
                     address: page(n, host: "example\(n % 40).com").absoluteString,
                     title: "Article number \(n) about something", lastVisited: start + Double(n), visitCount: 1 + n % 7)
             )
@@ -151,7 +153,7 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         try filling.save()
 
         // A fresh launch: nothing is cached in memory.
-        let store = BrowserStore.open(at: folder.store)
+        let store = BrowserStore.open(shelf: folder.store)
         #expect(store.historyCount() == 20_000)
         let clock = ContinuousClock()
         var matches: [HistoryEntry] = []
@@ -398,8 +400,8 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
 
     @Test("A delay survives reopening the store file")
     func survivesReopening() {
-        let folder = TempFolder()
-        BrowserStore.open(at: folder.store).setSubtitleDelay(-2, forKey: "a")
-        #expect(BrowserStore.open(at: folder.store).subtitleDelay(forKey: "a") == -2)
+        let folder = TestShelf()
+        BrowserStore.open(shelf: folder.store).setSubtitleDelay(-2, forKey: "a")
+        #expect(BrowserStore.open(shelf: folder.store).subtitleDelay(forKey: "a") == -2)
     }
 }

@@ -77,14 +77,16 @@ enum CookieVault {
         // A fresh install (no marker in the device's defaults, which a delete wipes) must not
         // get back the logins of a deleted copy whose Keychain items outlived it, nor its PINs:
         // every profile's items go first, whichever profile is active.
-        let installMarked = ProfileStorage.device.bool(forKey: CookieBackup.installMarkerKey)
+        // Plain UserDefaults, not the device's store: a damaged store blob must never look like a
+        // new install, which would delete every PIN and cookie copy.
+        let installMarked = UserDefaults.standard.bool(forKey: CookieBackup.installMarkerKey)
         let stored = installMarked ? (service.map { readChunks(service: $0) } ?? []) : []
         let launch = CookieBackup.launchBackup(chunks: stored, installMarked: installMarked)
         // The items as they are now; nil when unknown, so the next backup writes in any case.
         var inKeychain: [Data]? = launch.chunks
         if launch.wipe {
             if let deleted = ProfileSecrets.deleteItemsOfEarlierInstall() {
-                ProfileStorage.device.set(true, forKey: CookieBackup.installMarkerKey)
+                UserDefaults.standard.set(true, forKey: CookieBackup.installMarkerKey)
                 Diagnostics.log(.storage, "First launch after install; deleted \(deleted) Keychain items of profiles")
             } else {
                 inKeychain = nil

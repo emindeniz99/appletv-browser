@@ -16,6 +16,7 @@
 //
 
 import BrowserCore
+import BrowserStore
 import Foundation
 import Security
 
@@ -25,16 +26,28 @@ final class ProfileStorage {
     /// until then the default profile's.
     private(set) static var current = ProfileStorage(id: Profile.defaultID)
 
+    /// The device's store: the profiles list and its switches, the phone remote's switches and
+    /// paired phones, the block lists' fetch state, as `PreferenceRecord`s (docs/storage.md,
+    /// Preferences). Opened at the first read, which is the launch's first.
+    static let deviceStore = BrowserStore.shared(
+        shelf: StoreShelf(
+            suiteNames: ProfilePaths.deviceStoreSuiteNames(bundleID: bundleID, count: StoreShelf.suiteCount)))
+
     /// Device-wide data: never a profile's.
-    static let device = UserDefaults.standard
+    static var device: UserDefaults { deviceStore.defaults }
 
     static let bundleID = Bundle.main.bundleIdentifier ?? "local.appletvbrowser"
 
     let id: String
     let paths: ProfilePaths
-    /// The profile's settings, bookmarks, per-site lists and installed add-ons' records: a suite
-    /// of its own, memory for Guest.
-    let defaults: UserDefaults
+    /// The profile's store: history, tabs, videos, add-on values, and its preferences. Memory for
+    /// Guest.
+    private(set) lazy var store: BrowserStore = BrowserStore.opened(for: self)
+
+    /// The profile's settings, bookmarks, per-site lists and installed add-ons' records: the
+    /// store's preferences (`StoreDefaults`), memory for Guest. Made with the store, so a read
+    /// always finds what the store holds.
+    private(set) lazy var defaults: UserDefaults = isGuest ? VolatileDefaults() : store.defaults
 
     var isGuest: Bool { id == Profile.guestID }
     var isDefault: Bool { id == Profile.defaultID }
@@ -42,12 +55,6 @@ final class ProfileStorage {
     init(id: String) {
         self.id = id
         paths = ProfilePaths(id: id)
-        if id == Profile.guestID {
-            defaults = VolatileDefaults()
-        } else {
-            // init(suiteName:) fails only for the app's own bundle id and NSGlobalDomain.
-            defaults = UserDefaults(suiteName: paths.suiteName(bundleID: Self.bundleID)) ?? VolatileDefaults()
-        }
     }
 
     static func activate(_ storage: ProfileStorage) { current = storage }
@@ -61,8 +68,38 @@ final class ProfileStorage {
         return Self.caches?.appending(path: relative, directoryHint: directory ? .isDirectory : .notDirectory)
     }
 
-    /// History, the tab session, video positions and script storage; nil means memory only.
-    var storeURL: URL? { caches(paths.cachesStoreFile, directory: false) }
+    /// The store's suites (history, the tab session, video positions, subtitle delays and files,
+    /// script storage); nil for Guest, whose store is memory only.
+    var storeShelf: StoreShelf? {
+        guard !isGuest else { return nil }
+        return StoreShelf(suiteNames: paths.storeSuiteNames(bundleID: Self.bundleID, count: StoreShelf.suiteCount))
+    }
+    /// The copy of the add-on code in UserDefaults (`FileVault`, docs/storage.md, Add-on code); nil
+    /// for Guest, which installs nothing.
+    private(set) lazy var addOnVault: FileVault? = {
+        guard let userscripts = userscriptsFolder, let extensions = extensionsFolder else { return nil }
+        return FileVault(
+            shelf: StoreShelf(suiteNames: paths.addOnSuiteNames(bundleID: Self.bundleID, count: AddOnCopy.suiteCount)),
+            roots: [
+                .init(prefix: AddOnCopy.userscripts, folder: userscripts),
+                .init(prefix: AddOnCopy.extensions, folder: extensions),
+            ], share: AddOnCopy.share)
+    }()
+    private var restoredAddOns = false
+
+    /// Puts back the add-on code a purge of Caches took, once per opening of the profile, before a
+    /// library reads it.
+    func restoreAddOns() {
+        guard !restoredAddOns, let vault = addOnVault else { return }
+        restoredAddOns = true
+        let (restored, failed) = vault.restoreMissing()
+        if restored > 0 { Diagnostics.log(.storage, "Restored \(restored) add-on files from UserDefaults") }
+        if !failed.isEmpty {
+            Diagnostics.log(.storage, "\(failed.count) add-on files did not read back from UserDefaults")
+        }
+        AddOnCopy.syncSoon(self)
+    }
+
     var userscriptsFolder: URL? { caches(paths.cachesUserscripts, directory: true) }
     var extensionsFolder: URL? { caches(paths.cachesExtensions, directory: true) }
     var extensionRuleListsFolder: URL? { caches(paths.cachesExtensionRuleLists, directory: true) }
@@ -98,6 +135,11 @@ final class ProfileStorage {
             try? fileManager.removeItem(at: url)
         }
         UserDefaults.standard.removePersistentDomain(forName: paths.suiteName(bundleID: bundleID))
+        for suite in paths.storeSuiteNames(bundleID: bundleID, count: StoreShelf.suiteCount)
+            + paths.addOnSuiteNames(bundleID: bundleID, count: AddOnCopy.suiteCount)
+        {
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+        }
     }
 
     /// The data places of builds before profiles, and the feasibility probe's folders and cookie
@@ -119,13 +161,33 @@ final class ProfileStorage {
             }
             if (try? fileManager.removeItem(at: url)) != nil { removed += 1 }
         }
+        // The SQLite store each profile kept in Caches before the compact store: not read
+        // (owner, 2026-11-10).
+        let profiles = caches?.appending(path: "Profiles", directoryHint: .isDirectory)
+        for id in (profiles.flatMap { try? fileManager.contentsOfDirectory(atPath: $0.path) }) ?? [] {
+            guard let url = caches?.appending(path: ProfilePaths(id: id).cachesOldStoreFolder),
+                fileManager.fileExists(atPath: url.path)
+            else { continue }
+            if (try? fileManager.removeItem(at: url)) != nil { removed += 1 }
+        }
+        // Each profile's own suite of the builds before its preferences moved into its store
+        // (owner, 2026-11-10: not read); the store's and add-on copy's suites stay.
+        let preferences = library?.appending(path: "Preferences", directoryHint: .isDirectory)
+        for file in (preferences.flatMap { try? fileManager.contentsOfDirectory(atPath: $0.path) }) ?? [] {
+            let suite = (file as NSString).deletingPathExtension
+            guard suite.hasPrefix(bundleID + ".p."), !suite.contains(".store"), !suite.contains(".addons"),
+                UserDefaults.standard.persistentDomain(forName: suite)?.isEmpty == false
+            else { continue }
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+            removed += 1
+        }
         let oldCopy =
             [
                 kSecClass: kSecClassGenericPassword,
                 kSecAttrService: ProfilePaths.oldCookieBackupService(bundleID: bundleID),
             ] as CFDictionary
         if SecItemDelete(oldCopy) == errSecSuccess { removed += 1 }
-        if removed > 0 { Diagnostics.log(.storage, "Removed \(removed) places of the layout before profiles") }
+        if removed > 0 { Diagnostics.log(.storage, "Removed \(removed) places of earlier layouts") }
     }
 
     /// The probe's identifier store (research note), through WebKit. Only once a profile's store

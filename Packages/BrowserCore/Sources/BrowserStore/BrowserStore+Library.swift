@@ -16,12 +16,12 @@ import SwiftData
 
 extension BrowserStore {
     /// The newest `limit` visits from `offset`, of all history or of those whose title or address
-    /// contains `query` (case and diacritics ignored). The database filters, sorts and stops.
+    /// contains `query` (case and diacritics ignored). The data store filters, sorts and stops.
     public func historyPage(matching query: String, offset: Int, limit: Int) -> [HistoryEntry] {
         entries(Self.historyPageDescriptor(matching: query, offset: offset, limit: limit))
     }
 
-    /// The query behind `historyPage`; tests read it to check the store pages in the database.
+    /// The query behind `historyPage`; tests read it to check the store pages in the data store.
     static func historyPageDescriptor(matching query: String, offset: Int, limit: Int) -> FetchDescriptor<VisitRecord> {
         let query = query.trimmingCharacters(in: .whitespaces)
         var descriptor =
@@ -34,7 +34,8 @@ extension BrowserStore {
 
     /// The visit with this id, or nil when it is gone.
     public func visit(id: UUID) -> HistoryEntry? {
-        var descriptor = FetchDescriptor<VisitRecord>(predicate: #Predicate { $0.id == id })
+        guard let number = VisitID.number(id) else { return nil }
+        var descriptor = FetchDescriptor<VisitRecord>(predicate: #Predicate { $0.number == number })
         descriptor.fetchLimit = 1
         return entries(descriptor).first
     }
@@ -44,8 +45,8 @@ extension BrowserStore {
     @discardableResult
     public func removeVisits(ids: [UUID]) -> Int {
         guard !ids.isEmpty else { return 0 }
-        let wanted = Set(ids)
-        let predicate = #Predicate<VisitRecord> { wanted.contains($0.id) }
+        let wanted = Set(ids.compactMap(VisitID.number))
+        let predicate = #Predicate<VisitRecord> { wanted.contains($0.number) }
         let records = (try? context.fetch(FetchDescriptor(predicate: predicate))) ?? []
         let pages = Set(records.compactMap { URL(string: $0.address).map(Self.watchedPage) })
         for record in records { context.delete(record) }
@@ -55,8 +56,8 @@ extension BrowserStore {
     }
 
     /// Delete All from This Site: every visit to `site` or its subdomains (`HistorySite`), with
-    /// its pages' video positions and subtitle delays. The database narrows it to the addresses
-    /// that contain the site's name; the site's own rule decides. Returns how many visits went.
+    /// its pages' video positions and subtitle delays. The query narrows it to the addresses that
+    /// contain the site's name; the site's own rule decides. Returns how many visits went.
     @discardableResult
     public func removeVisits(onSite site: String) -> Int {
         let site = site.lowercased()

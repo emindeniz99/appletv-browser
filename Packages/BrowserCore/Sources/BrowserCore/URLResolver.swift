@@ -118,7 +118,11 @@ public enum URLResolver {
 
 extension URL {
     /// Scheme- and trailing-slash-insensitive key for de-duplicating URLs.
-    public var normalizedForComparison: String {
+    public var normalizedForComparison: String { Self.normalizedForComparison(absoluteString) }
+
+    /// `normalizedForComparison` of an address as `absoluteString` gives it, for a store that keeps
+    /// the address and not the key.
+    public static func normalizedForComparison(_ absoluteString: String) -> String {
         var string = absoluteString.lowercased()
         for prefix in ["https://", "http://"] where string.hasPrefix(prefix) {
             string.removeFirst(prefix.count)

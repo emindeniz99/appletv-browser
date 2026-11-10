@@ -459,25 +459,21 @@ public enum BookmarkImport {
         var report = Report()
         report.skipped = parsed.skipped
         report.full = parsed.overflow
-        let encoder = JSONEncoder()
         var seen = Set(existing.map { url($0).normalizedForComparison })
-        var records = existing
-        var bytes = (try? encoder.encode(existing).count) ?? 2
+        var candidates: [Record] = []
+        var favorite: [Bool] = []
         for entry in parsed.entries {
             guard seen.insert(entry.url.normalizedForComparison).inserted else {
                 report.duplicates += 1
                 continue
             }
-            let record = make(entry)
-            let size = (try? encoder.encode(record).count) ?? Int.max
-            let added = size + (records.isEmpty ? 0 : 1)  // the comma before every item but the first
-            guard records.count < share.maxItems, size <= share.maxItemBytes, bytes + added <= share.maxBytes else {
-                report.full += 1
-                continue
-            }
-            records.append(record)
-            bytes += added
-            if entry.isFavorite { report.favorites += 1 } else { report.bookmarks += 1 }
+            candidates.append(make(entry))
+            favorite.append(entry.isFavorite)
+        }
+        let (records, added) = DefaultsBudget.appending(candidates, to: existing, in: share)
+        report.full += candidates.count - added.count
+        for index in added {
+            if favorite[index] { report.favorites += 1 } else { report.bookmarks += 1 }
         }
         return (records, report)
     }

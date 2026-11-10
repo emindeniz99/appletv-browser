@@ -33,12 +33,11 @@ import Foundation
         #endif
     }
 
-    private var suiteName: String { context.storage.paths.suiteName(bundleID: ProfileStorage.bundleID) }
-
     // MARK: Reading
 
     func storedValue(forKey key: String) -> Any? {
-        UserDefaults.standard.persistentDomain(forName: suiteName)?[key]
+        // The stored value alone, never a registered default or a launch argument.
+        (context.storage.defaults as? StoreDefaults)?.ownValue(forKey: key)
     }
 
     func addOnFile(_ path: String) -> Data? {

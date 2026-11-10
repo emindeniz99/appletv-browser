@@ -182,18 +182,18 @@ import Testing
     @Test("Past the share, entries are counted as full, and what is kept still fits the share as the TV saves it")
     func fullShare() {
         let share = DefaultsBudget.bookmarks
-        // Typical bookmarks: a 35-character title, an 80-character address.
+        // Bookmarks whose addresses do not compress, so the bytes fill before the count does.
         let existing = (0..<1_400).map {
             Record(
                 title: String(repeating: "t", count: 35),
-                url: URL(string: "https://www.example.com/\(String(format: "%057d", $0))")!, isFavorite: false)
+                url: URL(string: "https://www.example.com/\(TestText.random(150, seed: $0))")!, isFavorite: false)
         }
         var parsed = BookmarkFile.Parsed()
-        parsed.entries = (0..<300).map { entry("https://new.example/\(String(format: "%060d", $0))") }
+        parsed.entries = (0..<1_500).map { entry("https://new.example/\(TestText.random(150, seed: 10_000 + $0))") }
         parsed.overflow = 7
         let (records, report) = BookmarkImport.merge(parsed, into: existing, url: \.url, make: make, share: share)
-        #expect(report.added > 0 && report.added < 300, "\(report)")
-        #expect(report.full == 300 - report.added + 7, "every entry left out, and the file's overflow, is counted")
+        #expect(report.added > 0 && report.added < 1_500, "\(report)")
+        #expect(report.full == 1_500 - report.added + 7, "every entry left out, and the file's overflow, is counted")
         #expect(DefaultsBudget.fits(records, in: share), "the merge's sizes agree with the rule the TV saves by")
         #expect(records.count <= share.maxItems)
         #expect(Array(records.prefix(existing.count)) == existing)

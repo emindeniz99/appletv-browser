@@ -4,12 +4,6 @@ import Testing
 
 @testable import BrowserStore
 
-private final class Folder {
-    let url = FileManager.default.temporaryDirectory.appending(path: "SubtitleFileStoreTests-\(UUID().uuidString)")
-    var store: URL { url.appending(path: "Store/wb.store") }
-    deinit { try? FileManager.default.removeItem(at: url) }
-}
-
 /// A subtitle file sent from the phone comes back when the same video plays again, from the
 /// profile's store. It must not grow the store without end (20 files, 8 MB), and every history
 /// delete must take it, since a film's subtitle file says what was watched.
@@ -88,8 +82,8 @@ private final class Folder {
 
     @Test("A file survives reopening the store file, its Turkish letters intact")
     func survivesReopening() {
-        let folder = Folder()
-        BrowserStore.open(at: folder.store).setSubtitleFile(entry("Film.tr.srt", bytes: 3), forKey: "a")
-        #expect(BrowserStore.open(at: folder.store).subtitleFile(forKey: "a") == entry("Film.tr.srt", bytes: 3))
+        let folder = TestShelf()
+        BrowserStore.open(shelf: folder.store).setSubtitleFile(entry("Film.tr.srt", bytes: 3), forKey: "a")
+        #expect(BrowserStore.open(shelf: folder.store).subtitleFile(forKey: "a") == entry("Film.tr.srt", bytes: 3))
     }
 }

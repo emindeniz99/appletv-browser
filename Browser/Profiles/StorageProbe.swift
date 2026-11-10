@@ -33,6 +33,7 @@
 //  (`cleanUpKillProbe`).
 //
 
+import BrowserStore
 import Foundation
 import Security
 
@@ -119,6 +120,31 @@ enum StorageProbe {
     private static func settle() async {
         try? await Task.sleep(for: .seconds(5))
         isRunning = false
+    }
+
+    /// `-WBStoreBenchmark 1,8`: the compact store with a made-up profile at each scale (1x is
+    /// 10,000 pages, 50 tabs, 300 video positions), its sizes and its encode, write and load times,
+    /// and the SQLite store it replaced with the same data (`StoreBenchmark`), in throwaway suites
+    /// and a throwaway file, all deleted after. Starts 5 s after launch and holds the main actor
+    /// while it runs (seconds at 8x): the screen does not answer meanwhile.
+    static func runBenchmarkIfAsked() {
+        guard let argument = UserDefaults.standard.string(forKey: "WBStoreBenchmark") else { return }
+        let scales = argument.split(separator: ",").compactMap { Int($0) }.filter { (1...16).contains($0) }
+        guard !scales.isEmpty else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(5))
+            let shelf = StoreShelf(
+                suiteNames: (0..<StoreShelf.suiteCount).map { "local.appletvbrowser.probe.bench\($0)" })
+            let folder = FileManager.default.temporaryDirectory.appending(path: "store-benchmark")
+            log("benchmark: start, scales \(scales.map(String.init).joined(separator: ", "))")
+            for scale in scales {
+                for line in StoreBenchmark.run(scale: scale, shelf: shelf, sqliteFolder: folder) {
+                    log("benchmark " + line)
+                }
+            }
+            try? FileManager.default.removeItem(at: folder)
+            log("benchmark: done; its suites and file are deleted")
+        }
     }
 
     static func runIfAsked() {

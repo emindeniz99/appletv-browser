@@ -4,12 +4,6 @@ import Testing
 
 @testable import BrowserStore
 
-private final class Folder {
-    let url = FileManager.default.temporaryDirectory.appending(path: "HistoryLibraryTests-\(UUID().uuidString)")
-    var store: URL { url.appending(path: "Store/wb.store") }
-    deinit { try? FileManager.default.removeItem(at: url) }
-}
-
 private func page(_ n: Int, host: String = "example.com") -> URL {
     URL(string: "https://\(host)/articles/\(n)")!
 }
@@ -102,17 +96,17 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
     /// The figure the report quotes; the duration is printed, not asserted (it depends on the machine).
     @Test("With 5,000 visits a page of 50, its next page and a search answer from a store read afresh")
     func fiveThousand() throws {
-        let folder = Folder()
-        let filling = BrowserStore.open(at: folder.store)
+        let folder = TestShelf()
+        let filling = BrowserStore.open(shelf: folder.store)
         for n in 0..<5_000 {
             let url = page(n, host: "site\(n % 25).example")
             filling.context.insert(
                 VisitRecord(
-                    id: UUID(), key: url.normalizedForComparison, address: url.absoluteString,
+                    number: n + 1, key: url.normalizedForComparison, address: url.absoluteString,
                     title: "Article number \(n) about something", lastVisited: start + Double(n), visitCount: 1))
         }
         try filling.save()
-        let store = BrowserStore.open(at: folder.store)
+        let store = BrowserStore.open(shelf: folder.store)
         let clock = ContinuousClock()
         var first: [HistoryEntry] = []
         var deep: [HistoryEntry] = []

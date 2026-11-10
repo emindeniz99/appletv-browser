@@ -93,9 +93,12 @@ private func sha(_ text: String) -> String { RuleListIdentifier.sha256(Data(text
     profile.stored["settings.touchSurface"] = "links"
     profile.set(
         [
-            BackupBookmark(title: "News", url: url("https://news.example/"), isFavorite: true, dateAdded: date),
             BackupBookmark(
-                title: "Recipes", url: url("https://recipes.example/soup"), isFavorite: false, dateAdded: date,
+                id: BookmarkID.uuid(1), title: "News", url: url("https://news.example/"), isFavorite: true,
+                dateAdded: date),
+            BackupBookmark(
+                id: BookmarkID.uuid(2), title: "Recipes", url: url("https://recipes.example/soup"), isFavorite: false,
+                dateAdded: date,
                 icon: FavoriteIcon(file: "0123456789abcdef", color: "#336699", name: "Soup")),
         ], BackupKeys.bookmarks)
     profile.set(SiteZooms(entries: [.init(host: "news.example", zoom: 1.5)]), BackupKeys.siteZooms)
@@ -270,17 +273,19 @@ private let every = Set(BackupSection.allCases)
     @Test("Bookmarks past their share are skipped as full, and nothing here is dropped")
     func budgetOverflow() throws {
         let source = MemoryProfile()
+        // Titles that do not compress, so the share's bytes fill before its count.
         source.set(
-            (0..<300).map {
+            (0..<1_500).map {
                 BackupBookmark(
-                    title: String(repeating: "t", count: 100), url: url("https://site\($0).example/\($0)"),
+                    title: TestText.random(150, seed: $0), url: url("https://site\($0).example/\($0)"),
                     isFavorite: false, dateAdded: date)
             }, BackupKeys.bookmarks)
         let file = try backUp(source, [.bookmarks])
         let target = MemoryProfile()
         let here = (0..<1_400).map {
             BackupBookmark(
-                title: "Here \($0)", url: url("https://here.example/\($0)"), isFavorite: false, dateAdded: date)
+                id: BookmarkID.uuid($0 + 1), title: TestText.random(150, seed: 50_000 + $0),
+                url: url("https://here.example/\($0)"), isFavorite: false, dateAdded: date)
         }
         target.set(here, BackupKeys.bookmarks)
         let plan = restore(file, into: target, [.bookmarks])
@@ -289,7 +294,7 @@ private let every = Set(BackupSection.allCases)
         #expect(Array(after.prefix(1_400)) == here, "every bookmark here is kept, in its place")
         #expect(DefaultsBudget.fits(after, in: DefaultsBudget.bookmarks))
         #expect(report.added == after.count - 1_400 && report.added > 0)
-        #expect(report.skipped[.full] == 300 - report.added, "\(report)")
+        #expect(report.skipped[.full] == 1_500 - report.added, "\(report)")
     }
 
     @Test("Add-ons past their 5 KB share are skipped as full")

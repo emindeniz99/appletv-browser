@@ -252,8 +252,27 @@ public struct ProfilePaths: Sendable, Equatable {
     /// Everything of the profile under Caches, which tvOS may empty.
     public var cachesFolder: String { "Profiles/\(id)" }
 
-    /// The SwiftData store file (history, the tab session, video positions, script storage).
-    public var cachesStoreFile: String { cachesFolder + "/Store/browser.store" }
+    /// The store's suites (history, the tab session, video positions, subtitle delays and files,
+    /// script storage), `StoreShelf.suiteCount` of them beside the profile's own: each holds its
+    /// share of compressed blobs, so the store can pass what one suite may hold (docs/storage.md).
+    public func storeSuiteNames(bundleID: String, count: Int) -> [String] {
+        (0..<count).map { "\(suiteName(bundleID: bundleID)).store\($0)" }
+    }
+
+    /// The device's store (the profiles list, the phone remote's switches and paired phones, the
+    /// block lists' fetch state): suites of its own, as a profile's store has.
+    public static func deviceStoreSuiteNames(bundleID: String, count: Int) -> [String] {
+        (0..<count).map { "\(bundleID).device.store\($0)" }
+    }
+
+    /// The suites of the copy of the profile's add-on code (`FileVault`), beside the store's.
+    public func addOnSuiteNames(bundleID: String, count: Int) -> [String] {
+        (0..<count).map { "\(suiteName(bundleID: bundleID)).addons\($0)" }
+    }
+
+    /// Where the SwiftData store of builds before the compact storage lived; deleted at launch,
+    /// not read (owner, 2026-11-10).
+    public var cachesOldStoreFolder: String { cachesFolder + "/Store" }
 
     /// localStorage, IndexedDB and service workers (`WebsiteData` in the app).
     public var cachesSiteData: String { cachesFolder + "/WebKit/WebsiteData" }

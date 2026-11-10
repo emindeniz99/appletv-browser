@@ -4876,6 +4876,16 @@
         }
       }
     },
+    "Only in Cache" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca Önbellekte"
+          }
+        }
+      }
+    },
     "Only web pages can be sent to a phone" : {
       "localizations" : {
         "tr" : {

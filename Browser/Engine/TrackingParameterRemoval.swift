@@ -52,10 +52,9 @@ enum TrackingParameterRemoval {
     private(set) static var keptSites = storedKeptSites()
 
     private static func storedKeptSites() -> TrackingParameterSites {
-        guard let data = ProfileStorage.current.defaults.data(forKey: keptSitesKey),
-            let sites = try? JSONDecoder().decode(TrackingParameterSites.self, from: data)
-        else { return TrackingParameterSites() }
-        return sites
+        CompactJSON.decode(
+            TrackingParameterSites.self, from: ProfileStorage.current.defaults.data(forKey: keptSitesKey))
+            ?? TrackingParameterSites()
     }
 
     /// Another profile is active: its own list.
@@ -68,7 +67,7 @@ enum TrackingParameterRemoval {
             return
         }
         keptSites.set(!on, for: url)
-        ProfileStorage.current.defaults.set(try? JSONEncoder().encode(keptSites), forKey: keptSitesKey)
+        ProfileStorage.current.defaults.set(CompactJSON.encode(keptSites), forKey: keptSitesKey)
     }
 
     /// Clear History: the list names sites the user visited.

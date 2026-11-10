@@ -64,10 +64,8 @@ enum CookieBanners {
     private(set) static var offSites = storedOffSites()
 
     private static func storedOffSites() -> CookieBannerOffSites {
-        guard let data = ProfileStorage.current.defaults.data(forKey: offSitesKey),
-            let sites = try? JSONDecoder().decode(CookieBannerOffSites.self, from: data)
-        else { return CookieBannerOffSites() }
-        return sites
+        CompactJSON.decode(CookieBannerOffSites.self, from: ProfileStorage.current.defaults.data(forKey: offSitesKey))
+            ?? CookieBannerOffSites()
     }
 
     /// Another profile is active: its own list.
@@ -91,7 +89,7 @@ enum CookieBanners {
             return
         }
         offSites.set(!on, for: url)
-        ProfileStorage.current.defaults.set(try? JSONEncoder().encode(offSites), forKey: offSitesKey)
+        ProfileStorage.current.defaults.set(CompactJSON.encode(offSites), forKey: offSitesKey)
     }
 
     /// Clear History: the list names sites the user visited.

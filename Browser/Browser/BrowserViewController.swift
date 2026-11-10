@@ -389,7 +389,12 @@ final class BrowserViewController: UIViewController {
         ) { [weak self] _ in MainActor.assumeIsolated { self?.applicationDidEnterBackground() } }
         NotificationCenter.default.addObserver(
             forName: UIApplication.willTerminateNotification, object: nil, queue: .main
-        ) { [weak self] _ in MainActor.assumeIsolated { self?.clearHistoryIfLeaving() } }
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.clearHistoryIfLeaving()
+                BrowserStore.shared.flush()
+            }
+        }
         NotificationCenter.default.addObserver(
             forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -570,6 +575,9 @@ final class BrowserViewController: UIViewController {
         clearHistoryIfLeaving()
         tabManager.saveSession()
         library.saveNow()
+        // The store's blobs wait 1.5 s for quiet, the add-on copy 1 s; the app may not come back.
+        BrowserStore.shared.flush()
+        AddOnCopy.syncNow(ProfileStorage.current)
         // tvOS may empty WebKit's files while the app is away; the Keychain copy is what stays.
         let task = UIApplication.shared.beginBackgroundTask(withName: "Cookie backup")
         Task {
@@ -614,6 +622,7 @@ final class BrowserViewController: UIViewController {
         for tab in tabManager.tabs where tab.webView != nil && !tab.isPrivate { await tab.refreshSessionStorage() }
         tabManager.saveSession()
         library.saveNow()
+        BrowserStore.shared.flush()
         await CookieVault.backUpNow()
         for task in observations { task.cancel() }
         observations = []

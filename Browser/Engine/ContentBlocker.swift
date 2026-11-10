@@ -90,10 +90,8 @@ enum ContentBlocker {
     private(set) static var offSites = storedOffSites()
 
     private static func storedOffSites() -> BlockingOffSites {
-        guard let data = ProfileStorage.current.defaults.data(forKey: offSitesKey),
-            let sites = try? JSONDecoder().decode(BlockingOffSites.self, from: data)
-        else { return BlockingOffSites() }
-        return sites
+        CompactJSON.decode(BlockingOffSites.self, from: ProfileStorage.current.defaults.data(forKey: offSitesKey))
+            ?? BlockingOffSites()
     }
 
     /// Another profile is active: its own list.
@@ -110,7 +108,7 @@ enum ContentBlocker {
             PrivateSession.choices.set(.blocking, off: !on, for: url)
         } else {
             offSites.set(!on, for: url)
-            ProfileStorage.current.defaults.set(try? JSONEncoder().encode(offSites), forKey: offSitesKey)
+            ProfileStorage.current.defaults.set(CompactJSON.encode(offSites), forKey: offSitesKey)
         }
         NotificationCenter.default.post(name: .contentBlockerDidChange, object: nil)
     }
