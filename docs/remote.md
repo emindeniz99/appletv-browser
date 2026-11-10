@@ -508,7 +508,9 @@ three directions of the
   message; closing the sheet cancels the pad on the TV. The pad replaces
   any other sheet. A switch shows "Switched to Kids" as a notice. Under
   the active profile, Back Up This Profile… and Restore… open their sheets
-  ([Backup and Restore](#backup-and-restore)); Guest has neither.
+  ([Backup and Restore](#backup-and-restore)); Guest has neither. Each
+  profile's "…" has Edit…, Copy Into Another… and Delete…, and Add
+  Profile… ends the list ([Profiles on the phone](#profiles-on-the-phone)).
 - **Bottom:** a mode bar, Pointer, Scroll, Type, Tabs and Media (C's
   frame); each mode fills the screen. A red dot marks Type while the TV
   asks for text and Media while something plays, and a new prompt
@@ -686,6 +688,7 @@ Phone to TV (`t`), over either transport:
 | `ctl` | `id`, `i` | presses control `i` of the listed screen `id` (below) |
 | `profile` | `id` (`default`, `guest` or 8 hex digits) | switches profile ([Profiles](#profiles)) |
 | `pin` | `digit` (0–9), or `delete: true`, or `cancel: true`; exactly one | one key of the PIN pad on the TV, only while one is up |
+| `prof` | `op`: `add` with `name`, `symbol` and `color`; `edit` with `id` and one or more of `name`, `symbol`, `color`; `delete` with `id`; `preview` with `from` and `to`; `copy` with `from`, `to`, `sections` (1 to 16 names) and `mode` (`merge` or `replace`); `unlock` with `id` and `pin` (four ASCII digits) | manages profiles ([Profiles on the phone](#profiles-on-the-phone)) |
 | `k` | | keepalive, every 15 s |
 | `ui` | `all` | agent access only: what is on screen, as text (below) |
 | `press` | `id` or `label`, `index`, `settle` | agent access only: activates that element |
@@ -705,7 +708,9 @@ list, `profile`, `profiles` and `pin` for [Profiles](#profiles), and
 `tab-gone`, `favorite-gone`, `no-media`, `busy`, `no-page`, `no-site`,
 `dimmed`, `screen-changed`, `disabled`, `not-pressed`, `nothing-focused`,
 `clear-unsupported`, `locked`, `profile-gone`, `bookmarks-full`,
-`guest-bookmarks`, `guest-backup`, for the Library `bookmark-gone`, `bookmark-exists`,
+`guest-bookmarks`, `guest-backup`, for profiles `guest-profiles`,
+`profile-default`, `copy-same`, `profiles-full`, `profile-name-empty`,
+`profile-name-taken`, `profile-invalid`, `copy-sections`, for the Library `bookmark-gone`, `bookmark-exists`,
 `bookmark-invalid`, `history-gone`, `site-gone`, `guest-library`, for
 Settings `setting-gone`, `setting-invalid`, `guest-settings` and
 `engine-` with a `SearchEngines.Refusal` (`engine-scheme`,
@@ -713,14 +718,17 @@ Settings `setting-gone`, `setting-invalid`, `guest-settings` and
 a shared link `share-rejected`, `share-timeout`, `share-invalid`) or,
 with `warn: false`, when it finished (`cleared`, `reset`, `home-set`,
 `favorite-added`, `favorite-exists`, `bookmark-added`, `history-cleared`,
-`websites-reset`, `engine-added`, `diag-cleared`, and `opened` for a shared link).
+`websites-reset`, `engine-added`, `diag-cleared`, `profile-added`,
+`profile-saved`, `profile-deleted`, `profile-copied`, and `opened` for a
+shared link).
 `sent` goes to every phone that may see the active profile when the TV's
 menu sends a page ([Send to Phone](#send-to-phone)). To the phone that
 asked: `import` (a bookmark file's `preview`, `done` or `failed`),
 `export` (the file), `lib` (one of the Library's lists), `set` (the
 settings' description), `backup`
 (`info`, `ready` and `part`s, or `failed`), `restore` (`preview`,
-`done` or `failed`) and `diag` (`ready` and `part`s).
+`done` or `failed`), `diag` (`ready` and `part`s) and `prof` (`pin`,
+`unlocked`, `preview`, `copied`).
 With agent access, `ui` answers `ui`, `press` and `key`: `text`, and
 `result` or `error`. The answer to a press or key describes the screen 1.5 s
 later, once focus has settled; `settle` (0 to 1.5) asks for less. The e2e
@@ -822,6 +830,67 @@ server per session):
 - The panel shows a lock screen with the profile's picture and the pad
   instead of its modes. "This phone unlocks Kids" without the PIN
   (option C) is a later step.
+
+### Profiles on the phone
+
+Roadmap step 11, item 8 (owner, 2026-11-10): the Profiles sheet creates,
+edits, deletes and copies profiles, which takes many presses with a Siri
+Remote. `PhoneProfiles` in the app; who may do what is `ProfileManagement`
+in BrowserCore, and a copy is `ProfileCopy`.
+
+- **Add Profile…** (dimmed with five profiles, the TV's limit): a name (20
+  characters, unique ignoring case, as on the TV), one of the TV editor's
+  twelve symbols and eight colours (`ProfileAvatar`; `PanelStringsTests`
+  holds the panel's lists to the TV's), the first unused colour chosen.
+  The new profile comes last and is not opened.
+- **Edit…** renames the profile and changes its picture; the default
+  profile can be renamed too.
+- **Delete…**, after a question, deletes it as Settings > Profiles does
+  (`ProfileActions.delete`); deleting the active profile opens the default
+  profile first, as on the TV. The default profile cannot be deleted
+  (`profile-default`).
+- **Copy Into Another…** picks the profile to write into, then asks
+  `{"t":"prof","op":"preview","from","to"}`; the TV answers this phone with
+  `{"t":"prof","op":"preview","from","to","sections":[{"id","on","source",
+  "here","merge","replace"}]}`, the counts a restore's preview gives
+  ([Backup and Restore](#backup-and-restore)). The sheet lists the eight
+  sections with switches (the Back Up sheet's defaults: tabs, history and
+  videos off), Merge (chosen) and Replace, each section's effect, and what
+  a copy leaves out. Copy asks once and sends `copy`; the TV answers
+  `{"t":"prof","op":"copied","from","to","mode","sections":[{"id","report"}]}`.
+  Copying into the active profile reopens it, as a restore does (its
+  private tabs close), and the TV shows "Copied from Kids"; into another
+  profile it writes while that profile stays closed, and the TV stays where
+  it is. What a copy takes and leaves out: [`storage.md`](storage.md#copying-a-profile).
+- **The PIN first.** Any of these on a profile with a PIN (an edit, a
+  delete, a copy from it or into it, a preview) answers
+  `{"t":"prof","op":"pin","id"}` until this session has typed that
+  profile's PIN, even when it is the active profile and the session is
+  unlocked to use it: unlocked to use is not unlocked to change. The panel
+  then opens its own pad for that profile, keeps the four digits until the
+  fourth and sends `{"t":"prof","op":"unlock","id","pin"}` once. The TV
+  checks it with `ProfilePIN`, the same attempt count and waits as its own
+  pad; a wrong PIN answers `pin` with `msg: "wrong"`, a wait `msg: "wait"`,
+  and the right one `{"t":"prof","op":"unlocked","id"}`, after which the
+  panel sends the action again. The right PIN lets that session act on
+  that profile for five minutes (`ProfileGrants`); a copy between two
+  profiles with a PIN asks for the source's, then the target's. A new,
+  changed or removed PIN, a switch to a profile with a PIN, Lock After and
+  the TV's sleep end the grants. The phone learns that a profile has a PIN
+  only by acting on it, as it does by switching to it; refusals come before
+  the PIN and depend only on what the phone sees.
+- **TV only:** setting, changing or removing a PIN, Ask at Launch and
+  Lock After, as Settings on the phone decided.
+- **Who may:** in Guest every `prof` answers `guest-profiles`, and nothing
+  acts on Guest. A session locked to the active profile's PIN gets
+  `locked` (`SessionLocks`), and so does every phone while the profile
+  waits for its PIN on the TV; `busy` while a switch runs.
+- The TV's Profiles screens show a change from the phone at once (they
+  read `Profiles`), and the phone's list follows a change on the TV with
+  the next state.
+- The diagnostics log names profiles by place ("A phone added profile 3",
+  "A phone copied profile 1 into profile 3 (merge): bookmarks added 10"),
+  never by name.
 
 ## Shared links
 

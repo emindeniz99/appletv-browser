@@ -323,6 +323,14 @@ settings are stored as they are without a PIN
   twice as long after each further one, up to 15 minutes.
 - A forgotten PIN has no reset: deleting the profile, with its data, is
   the way past it.
+- From a phone, every edit, delete or copy of a profile with a PIN first
+  needs that profile's PIN, typed on the phone's own pad and checked on the
+  TV with the same attempt count and waits; it lets that one phone session
+  change that profile for five minutes. A phone sets, changes or removes no
+  PIN; that and Ask at Launch and Lock After stay on the TV
+  ([`remote.md`](remote.md#profiles-on-the-phone)). The four digits stay in
+  the panel's memory until the fourth, go to the TV once over the
+  encrypted session, and are forgotten.
 
 ## Block All Cookies
 
@@ -545,6 +553,9 @@ What a paired phone is told:
   choice. The phone keeps the last 10 in its page's storage, never a
   private tab's, and the TV's log says only that something was sent
   ([`remote.md`](remote.md#send-to-phone));
+- when that phone asks to copy one profile into another, per section what
+  each of the two holds (counts only), and only after the PIN of each that
+  has one;
 - the active profile and the profiles to switch to, by name and picture
   (Guest by the TV's word for it), never which ones have a PIN; while the
   TV shows its PIN pad, whose PIN it asks for and how many digits are
@@ -562,7 +573,8 @@ Select, change the page's zoom and This Site's choices, and press any
 control on a screen without the pointer, Settings' included, as the Siri
 Remote can. It drives whichever profile is active and can switch
 profiles, typing a PIN on the TV's pad when one is asked for, with the
-same attempt count and waits. It cannot read a page, cookies, or what a
+same attempt count and waits. It can add, rename, repicture, delete and
+copy profiles, after the PIN of each profile with one; never in Guest. It cannot read a page, cookies, or what a
 field holds, and cannot select or close a private tab. Its Back never
 leaves the app.
 

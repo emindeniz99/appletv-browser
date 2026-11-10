@@ -612,6 +612,31 @@ file's. A file made before these had no such fields, and a restore of it
 leaves them alone. Add-ons apply from the next page load. The saved tabs come back even with On Launch set to
 Home Page. The TV shows "Restored from a backup".
 
+### Copying a profile
+
+Copy Into Another… on the phone ([`remote.md`](remote.md#profiles-on-the-phone))
+is a backup and its restore with no file between them (`ProfileCopy` in
+BrowserCore): the source is read through the same allowlist a backup reads
+(`ProfileBackup.contents`), and the target gets the plan a restore of that
+file would make, in Merge or Replace, with every check and budget of a
+restore. So a copy takes exactly the sections a backup can hold and leaves
+out what a backup never holds: cookies and site data, the PIN and its
+verifier, paired phones, private tabs, Recently Closed, Back and Forward
+lists, page snapshots, favourites' icon images and the subtitle files
+(`ProfileCopyTests.noSecrets` plants them in the source and finds none in
+the target). Nothing is cut to the file's 24 MB cap, since nothing leaves
+the TV, and the source is only read.
+
+- The open profile, as a source, saves its tabs and library first, so the
+  copy reads what the TV shows.
+- The open profile, as a target, is left, written and opened again
+  (`ProfileSwitch.reopen`), as for a restore.
+- Any other target is written while it stays closed, through its suite,
+  its add-on folders and a store opened for the copy alone
+  (`ProfileContext.detached`), released when the copy ends. Its libraries
+  read what was written the next time it opens; block lists whose choice
+  changed compile then.
+
 ## The store in Caches
 
 `BrowserStore` (a library next to BrowserCore in `Packages/BrowserCore`, so
