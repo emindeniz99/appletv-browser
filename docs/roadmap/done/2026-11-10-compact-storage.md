@@ -42,7 +42,17 @@ to the minimum. Described in [`storage.md`](../../storage.md#the-store).
   following every change. Not the Keychain, whose items outlive the app.
   An add-on too large for the share stays in Caches only, logged and
   marked Only in Cache in Settings.
-- The SQLite store in Caches is deleted at launch, not read.
+- **Everything else into SwiftData** (the owner, later on 2026-11-10): every
+  setting, per-site list, the bookmarks, search engines, My Filters, the
+  lists added by address, the block list choices and the add-on records
+  are `PreferenceRecord`s in the profile's store, and the profiles list,
+  the phone remote's switches and paired phones' details and the block
+  lists' fetch state in a device store of the same kind. `StoreDefaults`,
+  a UserDefaults subclass, keeps every feature's code. Only the install
+  marker, launch arguments, the pool's port base and the probes' suites
+  stay in plain UserDefaults; the Keychain keeps only secrets.
+- The SQLite store in Caches and each profile's old suite are deleted at
+  launch, not read.
 
 Checked: BrowserStore's tests, all of them with the new store (the opening
 tests became `damagedBlobIsSkipped`; the others changed only in how they
@@ -55,7 +65,12 @@ trim, the shelf's placement); BrowserCore's `CompactBlobTests`,
 `mise run test` in full. In the tvOS 27.2 simulator `StorageSurvivalTests`
 opened a page, emptied Caches (`-WBTestPurgeCaches YES`) and found the tab
 and the page in Frequently Visited after the relaunch, and installed a
-userscript and an extension, emptied Caches and saw both run
+userscript and an extension, emptied Caches and saw both run; the first
+test also keeps a bookmark and a site's zoom through the purge.
+`StoreDefaultsTests` covers every value type, launch order, KVO and the
+change notification, and writing at once; `e2e-secure.mts` passed 186 of
+186 in a pool simulator, Settings on the phone both ways, backup and
+restore, profiles, the Library, add-ons and My Filters included
 (`FileVaultTests` covers the copy's chunks, share and damage). Sizes and times are
 in [`storage.md`](../../storage.md#measured). Not seen on the Apple TV: the
 probes' answers, a purge, and the store's times there (device checklist

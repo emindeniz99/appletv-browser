@@ -8,17 +8,21 @@ the app at 1 MB (`NSUserDefaults.h`). tvOS can empty `Library/Caches` and
 `tmp` while the app is not running, generally at a reboot or under storage
 pressure, and Apple staff say any other local file can go the same way.
 
-So the app splits its data by whether losing it is acceptable (owner,
-2026-11-07).
+Since 2026-11-10 almost everything the app keeps is SwiftData records in
+compact stores, and each store's blobs sit in UserDefaults suites of its own
+([The store](#the-store), [Preferences](#preferences)). The Keychain keeps
+the secrets; Caches keeps what can be fetched or made again.
 
 ## Profiles
 
 Everything below is kept per profile ([`design/profiles.md`](design/profiles.md)),
 in one layout for every profile, the default one included (owner,
 2026-11-08: the app is unreleased, so the data of earlier builds was not
-kept in place): a UserDefaults suite `<bundle id>.p.<id>`, four suites for
-its store `<bundle id>.p.<id>.store0` to `.store3` ([The store](#the-store)),
-one folder `Library/Caches/Profiles/<id>/` for what may be lost, a cookie file
+kept in place): a store in four suites `<bundle id>.p.<id>.store0` to
+`.store3` that holds its preferences, history and tabs ([The store](#the-store)),
+ten suites for the copy of its add-on code `<bundle id>.p.<id>.addons0` to
+`.addons9` ([Add-on code](#add-on-code)), one folder
+`Library/Caches/Profiles/<id>/` for what may be lost, a cookie file
 `Library/Cookies/<id>.binarycookies`, and Keychain items named after the
 id. The default profile's id is `default`; others are 8 hex digits.
 `ProfileStorage` in the app is the one place these are named, and the only
@@ -26,11 +30,12 @@ door feature code uses (so encryption can be added there later). Guest
 writes nothing: its settings live in memory, its store is in memory and its
 tabs are private.
 
-Device-wide, in the standard suite: the profiles list (`profiles.list`,
-`profiles.last`, `profiles.askAtLaunch`, `profiles.lockAfter`,
-`profiles.pendingDelete`), the paired phones and the phone remote's
-switches, the block lists' fetch state (`blocking.listState`) and the
-install marker. The compiled block lists, catalogs and fetched lists in
+Device-wide, in the device's store (`<bundle id>.device.store0` to
+`.store3`): the profiles list (`profiles.list`, `profiles.last`,
+`profiles.askAtLaunch`, `profiles.lockAfter`, `profiles.pendingDelete`),
+the paired phones' details and the phone remote's switches, and the block
+lists' fetch state (`blocking.listState`). The install marker stays in the
+standard suite ([Preferences](#preferences)). The compiled block lists, catalogs and fetched lists in
 Caches are shared by every profile ([`engine.md`](engine.md#block-lists-and-profiles)).
 
 At launch, before any store is made, the app removes the places of builds
@@ -54,9 +59,14 @@ files before any store is made.
 
 ## What lives where
 
+In this table "`UserDefaults` key" means a `PreferenceRecord` of that key in
+the profile's store (or the device's), behind `StoreDefaults`
+([Preferences](#preferences)); the shares are `DefaultsBudget`'s, inside
+the store's one budget.
+
 | Survives | Where |
 | --- | --- |
-| Settings | `UserDefaults` |
+| Settings | the profile's store, one record per setting |
 | Search engines of the user's and changed keywords, 20 engines | `UserDefaults` key `settings.searchEngines`, 3 KB share |
 | Bookmarks and favourites, up to 10,000 | `UserDefaults` key `library.bookmarks`, compressed columns (`BookmarkColumns`), 328 KB share as stored |
 | Full history, the oldest pages going first when the store passes its budget | the store: `UserDefaults` suites `<bundle id>.p.<id>.store0` to `.store3`, keys `visits.<n>` ([The store](#the-store)) |
@@ -124,11 +134,11 @@ after signing in to a local test site that sets a 30-day cookie and writes
 | Favourites' large icons (from the site's manifest or touch icon), one PNG per distinct icon, at most 256 pixels | `Library/Caches/FavoriteIcons/<16 hex digits of its SHA-256>.png` | yes |
 | Diagnostics log | `Library/Caches/Diagnostics/wb.log` and `wb.1.log`, at most 128 KB each | yes |
 | Media and network scratch files | `tmp/` | yes |
-| Settings, bookmarks, per-site zoom and choices, fallback tabs | `Library/Preferences/<bundle id>.p.<profile id>.plist` (the profile's `UserDefaults` suite) | no |
-| History, the full tab session, video positions, subtitle delays and files from the phone, what add-ons store | `Library/Preferences/<bundle id>.p.<profile id>.store0.plist` to `.store3.plist` (the store's suites) | no |
+| Settings, bookmarks, per-site lists, add-on records, history, the full tab session, video positions, subtitle delays and files from the phone, what add-ons store | `Library/Preferences/<bundle id>.p.<profile id>.store0.plist` to `.store3.plist` (the profile's store) | no |
 | The copy of the add-on code | `Library/Preferences/<bundle id>.p.<profile id>.addons0.plist` to `.addons9.plist` | no |
 | The add-on code the app reads | `Library/Caches/Profiles/<id>/AddOns/Userscripts/<script id>/`, `.../AddOns/Extensions/<extension id>.bin` | yes; put back from the copy at the next launch |
-| The profiles list, the paired phones, the phone remote's switches, block list fetch state, the install marker | `Library/Preferences/<bundle id>.plist` (the standard suite, device-wide) | no |
+| The profiles list, the paired phones' details, the phone remote's switches, block list fetch state | `Library/Preferences/<bundle id>.device.store0.plist` to `.store3.plist` (the device's store) | no |
+| The install marker | `Library/Preferences/<bundle id>.plist` (the standard suite) | no |
 | Tab snapshots | memory only | n/a |
 | Private tabs | memory only (non-persistent data store) | n/a |
 
@@ -732,6 +742,64 @@ the TV, and the source is only read.
   (`ProfileContext.detached`), released when the copy ends. Its libraries
   read what was written the next time it opens; block lists whose choice
   changed compile then.
+
+## Preferences
+
+What the app kept in UserDefaults until 2026-11-10 (the owner: everything
+goes into SwiftData) is `PreferenceRecord`s, one per key, in the
+profile's store or the device's: each setting, each per-site list, the
+search engines, My Filters and the lists added by address, the block list
+choices, the add-on records, the bookmarks (as their compressed columns),
+the fallback tabs; on the device's, the profiles list, the phone remote's
+switches and paired phones' details, and the block lists' fetch state. The
+value is the old UserDefaults value as a binary property list, so a
+feature, a backup and a profile copy read what they read before.
+
+- **`StoreDefaults`** (BrowserStore) is a UserDefaults subclass over them:
+  `ProfileStorage.defaults` and `ProfileStorage.device` hand it out, and
+  every feature keeps its code. Launch arguments come first, then the
+  stored value, then a registered default, as in UserDefaults. A change
+  posts `UserDefaults.didChangeNotification` and tells the key's KVO
+  observers (UserDefaults keeps its own observer list, so the facade does
+  too; `StoreDefaultsTests.observation`). Nothing in the app observes
+  defaults today: `BrowserSettings` is `@Observable` and writes in its
+  `didSet`s, so SwiftUI and the phone's Settings page (the
+  `SettingsDescription` hash) update as before.
+- **Blobs.** The small values share one blob, `prefs`; the keys that grow
+  (`library.bookmarks`, `blocking.myFilters`, `userscripts.installed`,
+  `extensions.installed`, `settings.sitePreferences`,
+  `settings.siteZoomList`, `tabs.fallback`) have one each,
+  `prefs.<key>`, so a setting does not rewrite the bookmarks. A change is
+  written at once rather than after the store's 1.5 s, off the main actor:
+  a setting must survive the app ending a moment later, as it did in
+  UserDefaults (the add-on UI test caught that).
+- **Launch order.** A store decodes everything but history before `open`
+  returns, the preferences included, and `StoreDefaults` is made from the
+  open store, so no read can come before the values: the device's store
+  opens at the first device read (the profile picker, the phone remote's
+  switches), a profile's at its first settings read, both before the first
+  frame (`StoreDefaultsTests.readableAtOpen`).
+- **Another profile's** preferences (the block lists every profile uses)
+  are read from its suites' blobs without opening its store
+  (`BrowserStore.preferences(in:)`).
+- **One budget.** The store's budget (`StoreBudget`) covers the
+  preferences with everything else; it never trims them.
+  `DefaultsBudget`'s shares still bound each list, counted as before.
+- **Left in plain UserDefaults**, each because it must not depend on a
+  store:
+  - `install.marker` (standard suite): it decides at launch whether every
+    Keychain item of the app is an earlier install's and must go. A
+    damaged device blob must never look like a new install.
+  - Launch arguments (the argument domain): the test flags and
+    `-settings.*` overrides; nothing stores them.
+  - The pool simulator's remote port base (`RemotePorts.key`), which
+    `simctl` writes into the global domain from outside the app.
+  - The probes' throwaway suites (`StorageProbe`).
+- **Not carried over.** The first launch of this build starts empty, as
+  agreed: each profile's old suite `<bundle id>.p.<id>` is deleted at
+  launch, and the old keys of the standard suite are left unread. Earlier
+  profiles' Caches folders, cookie files and Keychain items stay until
+  the app is deleted and installed again.
 
 ## The store
 
