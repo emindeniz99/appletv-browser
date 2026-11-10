@@ -421,6 +421,123 @@ in memory only.
 Built-in userscripts (AdGuard Popup Blocker) live in the app bundle; only
 their switches are stored.
 
+## Backup
+
+Back Up and Restore from the phone ([`remote.md`](remote.md#backup-and-restore))
+write the active profile to one file the phone saves, and read one back.
+On tvOS most of what a profile builds up is fragile: history, open tabs,
+video positions, add-on code and what extensions store live in Caches,
+which tvOS empties, and a reinstall takes the rest. The TV cannot save a
+file where the owner can reach it; the phone can.
+
+What goes in is an allowlist in BrowserCore (`ProfileBackup`,
+`BackupKeys`, `BackupSettings.rules`): named keys of the profile's suite,
+the add-on files their records name, and the store's tabs, history and
+video positions. Nothing reads a suite or a folder whole, so a setting
+added later stays out of every backup until someone adds it to
+`BackupSettings.rules`. A test backs up a profile whose places also hold
+cookies, a PIN record, paired phones, the device's block-list state and
+an unlisted setting, and finds none of them in the file's bytes.
+
+| Section | On by default | What it holds | Where it comes from |
+| --- | --- | --- | --- |
+| Settings | yes | the profile's own settings that differ from the defaults: 35 keys, each with the values Settings offers | the suite's own domain (`persistentDomain`), never a registered default or a launch argument |
+| Bookmarks & Favorites | yes | every bookmark, with its favourite flag, date and icon record | `library.bookmarks` |
+| Website Settings | yes | per-site zoom, This Site's choices, the sites with ad blocking off, cookie banners off, tracking parameters kept | `settings.siteZoomList`, `settings.sitePreferences`, `blocking.offSites`, `cookieBanners.offSites`, `trackingParameters.keptSites` |
+| Block Lists | yes | which lists the profile turned on or off | `blocking.lists` (the profile's choices only) |
+| Add-ons | yes | userscripts with `script.user.js`, their `@require` files, `resources.json` and `@resource` files; extensions with their downloaded file and their `local:` and `sync:` values; per-site CSS and hidden elements | `userscripts.installed`, `extensions.installed`, `addOns.siteRules`, the profile's `AddOns` folder, the store |
+| Open Tabs | no | each normal tab's address and title, and which one is selected | the store's session |
+| History | no | every page, with its title, last visit and visit count | the store |
+| Video Positions & Subtitle Delays | no | the 500 positions and 500 delays, with the page and title Continue Watching shows | the store |
+
+Never in a file, whatever is chosen: cookies and site data, PINs and their
+verifiers, paired phones and their credentials, the TV's certificate,
+agent access, the device's block-list fetch state, private tabs, Recently
+Closed, Back and Forward lists and session storage, tab snapshots,
+favourites' icon images, the advanced rules the guard stopped on a site,
+what userscripts store (`GM_setValue`), the hosts a userscript was allowed
+to reach, and an extension's dynamic network rules. The last four are left
+out because the owner's list did not name them; adding one is a line in
+`ProfileBackup.contents`. Guest has no backup.
+
+**The file.** One JSON document, keys sorted: `format`
+(`web-browser-profile-backup`), `version` (1), `build` (the build stamp),
+`created` (ISO 8601, UTC), `profile` (name, symbol and colour, shown in the
+preview and never applied), and `sections`, one object per chosen
+section in the shapes the profile's stores use. Add-on files are base64.
+JSON rather than a ZIP: the panel needs no library to hand it over, a
+person can read what a backup holds, and add-on files are the only binary
+part. The phone saves it as `WebBrowser-<profile>-<yyyy-MM-dd>.json`
+(`ProfileBackup.fileName`; letters and digits of the name, the rest as
+hyphens). `.json` rather than a name of our own: Files and Safari know the
+type, so the picker offers the file and nothing adds an extension to it.
+The file is not encrypted ([`privacy.md`](privacy.md#backups)).
+
+**Size.** At most 24 MB (`ProfileBackup.maxFileBytes`, which the server's
+upload limit equals, `BackupTransfer.maxBytes`). Measured on 2026-11-10:
+the phone sends about 0.6 MB a second (parts of at most 12 KB of JSON,
+paced to the remote's 120 messages a second after its first 240), so
+`e2e-secure.mts` uploaded 8 MB in 13.4 s to the tvOS 27.2 simulator and
+24 MB takes about 40 s; on the Mac a file of 24.5 MB (a 16 MB extension and
+20,000 pages of history) is made, read and planned in about 0.1 s each
+(`ProfileBackupTests.nearTheCap`). The cap holds a restore to under a
+minute. Past it the add-ons with the largest files are left out first,
+then the oldest pages of history, and the phone names what was left out.
+A userscript file can be 5 MB and an extension's 32 MB, so one large
+extension can fill a file; a profile's settings, bookmarks and website
+settings take under 400 KB together, and the backup in `e2e-secure.mts`
+(those, block lists, add-ons and tabs of the simulator's default profile)
+took 2,189 bytes.
+
+**Restore.** The phone uploads the file in parts (`BookmarkUploads`, the
+bookmark import's, with the backup's own limit). The TV reads it
+(`ProfileBackup.decode`): not JSON or no version is "damaged or not a
+backup", another `format` is "not a Web Browser backup", a newer
+`version` is "made by a newer version of Web Browser". Unknown keys and
+sections are ignored, and each list is read item by item, so one item a
+newer build wrote differently is skipped and counted, not its section.
+The preview then says, per section, what the file holds, what the profile
+holds, and what Merge and Replace would do; nothing is written yet.
+
+- **Merge** adds what is missing and keeps what is here: a bookmark,
+  history page or tab by its address (`URL.normalizedForComparison`), a
+  per-site entry by its site, an add-on by its id, a block list by its id,
+  a video by its key. Settings take the file's value for each setting the
+  file has.
+- **Replace** clears each chosen section first. For add-ons that removes
+  every installed userscript (not the built-in ones, whose switches it
+  takes from the file) and extension with its files and stored values.
+- Every value passes the checks a normal load makes, or is skipped:
+  settings against `BackupSettings.rules` (an unknown choice, a speed
+  Settings does not offer, text with control characters), web addresses
+  (http or https with a host, 2,048 characters), sites, zooms within
+  25–1,000%, the reading sizes Settings offers, subtitle delays on the
+  half-second steps, positions that are numbers.
+- Each store keeps its budget: bookmarks, the per-site lists, the block
+  list choices and the add-on records their `DefaultsBudget` shares,
+  extension values `ScriptStorageBudget`, videos the store's 500 each,
+  tabs 500. Merge keeps everything here and adds the file's items while
+  they fit; the rest are skipped as no room.
+- Add-on code is checked against its record's SHA-256 (the script, each
+  `@require`, the `@resource` manifest and each `@resource`, the
+  extension's file) before anything is written; one file that does not
+  match skips that add-on. An add-on whose code was not in the file comes
+  back as its record alone, which Settings marks Needs Reinstalling. Ids
+  and file names are checked before they become paths, so a record cannot
+  point a write outside the add-on folders.
+- The report counts per section what was added, changed, removed and kept,
+  and what was skipped and why (not valid here, no room, code that does
+  not match, a block list this build does not have).
+
+Writing happens with nothing of the profile open (`ProfileSwitch.reopen`):
+the browser leaves the profile as for a switch (its tabs saved, its
+private tabs closed), the plan is written into the suite, the store and
+the add-on folders, and the profile opens again, so every library and
+list is made from what was written and none writes its old values back.
+Block lists compile again when their choice changed; add-ons apply from
+the next page load. The saved tabs come back even with On Launch set to
+Home Page. The TV shows "Restored from a backup".
+
 ## The store in Caches
 
 `BrowserStore` (a library next to BrowserCore in `Packages/BrowserCore`, so

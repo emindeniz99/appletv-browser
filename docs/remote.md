@@ -502,7 +502,9 @@ three directions of the
   new PIN again), four dots from `digits`, the wrong-PIN or wait line, the
   keys 0 to 9 and Delete Last Digit, and Cancel. Each key sends one `pin`
   message; closing the sheet cancels the pad on the TV. The pad replaces
-  any other sheet. A switch shows "Switched to Kids" as a notice.
+  any other sheet. A switch shows "Switched to Kids" as a notice. Under
+  the active profile, Back Up This Profile… and Restore… open their sheets
+  ([Backup and Restore](#backup-and-restore)); Guest has neither.
 - **Bottom:** a mode bar, Pointer, Scroll, Type, Tabs and Media (C's
   frame); each mode fills the screen. A red dot marks Type while the TV
   asks for text and Media while something plays, and a new prompt
@@ -659,6 +661,10 @@ Phone to TV (`t`), over either transport:
 | `import` | `id` (1 to 32 letters, digits, `-`, `_`), `seq` (from 0), `data`, `last` | one part of a bookmark file; the server puts the parts together |
 | `import` | `id`, `op`: `add` or `cancel` | adds what the preview of that file listed, or forgets the file |
 | `export` | | the active profile's bookmarks as a bookmark file, for this phone only |
+| `backup` | `op`: `info` | what each section of the active profile holds ([Backup and Restore](#backup-and-restore)) |
+| `backup` | `op`: `make`, `id`, `sections` (1 to 16 names) | a backup file of those sections, for this phone only, in parts |
+| `restore` | `id`, `seq` (from 0), `data`, `last` | one part of a backup file to restore; the server puts the parts together |
+| `restore` | `id`, `op`: `apply` with `sections` and `mode` (`merge` or `replace`), or `cancel` | restores those sections of the previewed file, or forgets it |
 | `media` | `op`: `toggle`, `skip` with `by`, `seek` with `to` | the native player, or else the page's main video |
 | `btn` | `b`: `back`, `menu`, `home`, `select`, `history`, `menuhold` | the Siri Remote's buttons, held Back and held Play/Pause (below) |
 | `zoom` | `op`: `out`, `in`, `reset` | Zoom Out, Zoom In and the zoom level of the menu's PAGE row |
@@ -684,11 +690,13 @@ list, `profile`, `profiles` and `pin` for [Profiles](#profiles)), and
 `tab-gone`, `favorite-gone`, `no-media`, `busy`, `no-page`, `no-site`,
 `dimmed`, `screen-changed`, `disabled`, `not-pressed`, `nothing-focused`,
 `clear-unsupported`, `locked`, `profile-gone`, `bookmarks-full`,
-`guest-bookmarks`, and for a shared link `share-rejected`,
+`guest-bookmarks`, `guest-backup`, and for a shared link `share-rejected`,
 `share-timeout`, `share-invalid`) or, with `warn: false`, when it finished
 (`cleared`, `reset`, `home-set`, `favorite-added`, `favorite-exists`, and
 `opened` for a shared link). To the phone that asked: `import` (a bookmark
-file's `preview`, `done` or `failed`) and `export` (the file).
+file's `preview`, `done` or `failed`), `export` (the file), `backup`
+(`info`, `ready` and `part`s, or `failed`) and `restore` (`preview`,
+`done` or `failed`).
 With agent access, `ui` answers `ui`, `press` and `key`: `text`, and
 `result` or `error`. The answer to a press or key describes the screen 1.5 s
 later, once focus has settled; `settle` (0 to 1.5) asks for less. The e2e
@@ -902,6 +910,59 @@ all the TV keeps (title, address, favourite, date added).
 
 The diagnostics log gets counts only: links read, added, already there,
 without room; never an address or a title from a file.
+
+## Backup and Restore
+
+Profiles > Back Up This Profile… and Restore… (owner, 2026-11-10; what a
+file holds and how a restore applies it: [`storage.md`](storage.md#backup)).
+Guest has neither, and the TV refuses both there (`guest-backup`). A
+session locked to a profile's PIN gets `locked` for each, and so does any
+phone while the profile waits for its PIN on the TV, as for bookmarks.
+
+**Back Up.** The sheet asks `{"t":"backup","op":"info"}` and lists the
+eight sections with what the TV counts in each and the bytes it would
+take: Settings, Bookmarks & Favorites, Website Settings, Block Lists and
+Add-ons on; Open Tabs, History and Video Positions & Subtitle Delays off.
+It says the file is not encrypted, says that it holds the profile's
+history while History is on, and names what never goes in a file. Back Up
+sends `{"t":"backup","op":"make","id","sections"}`; the TV answers this
+phone only with `{"t":"backup","op":"ready","id","name","bytes","parts",
+"sections","left"}` and then `{"t":"backup","op":"part","id","seq",
+"data","last"}`, 256 K characters each (a message to the phone has no
+16 KB limit, but small parts keep each one short). The panel joins them
+and offers Save File (a `download` link on a `blob:` address) and Share,
+through the same `FileReady` as the bookmark export. `left` names the
+add-ons and the count of the oldest history pages left out to stay under
+24 MB.
+
+**Restore.** Choose a Backup File… picks a `.json` file; one over 24 MB is
+refused on the phone. It goes as the bookmark import's parts do
+(`{"t":"restore","id","seq","data","last"}`, at most 12 KB of JSON each,
+pausing 0.6 s after every 50), and the server puts them together
+(`BookmarkUploads` with `BackupTransfer.uploads`: 24 MB, in order, 30 s
+between parts, one file per session and two sessions at a time, beside
+any bookmark file); a broken upload answers `{"t":"restore","op":"failed",
+"id","code"}` (`restore-failed`, `restore-too-large`, `busy`). The TV reads
+the file and answers `failed` with `restore-broken`, `restore-foreign` or
+`restore-newer`, or with `{"t":"restore","op":"preview","id","file":
+{"build","created","profile"},"sections":[{"id","file","here","merge",
+"replace"}]}`: per section what the file holds, what the profile holds,
+and the counts each mode would give. The sheet shows the file's profile and
+date, Merge (chosen) and Replace, and each section with a switch (all on)
+and the chosen mode's effect. Restore asks once ("The TV writes the chosen
+sections into Kids and opens it again. Its private tabs close.") and sends
+`{"t":"restore","op":"apply","id","sections","mode"}`; the TV restores,
+shows "Restored from a backup", and answers `{"t":"restore","op":"done",
+"id","mode","sections":[{"id","report"}]}`, which the sheet lists. A
+preview waits ten minutes, and a profile switch drops it
+(`restore-gone`).
+
+Opening the same profile again is not a switch to another person: the
+phone that restored stays unlocked, as every unlocked session does, where
+a switch to a profile with a PIN locks them all.
+
+The diagnostics log gets the sections and counts, never an address, a
+title or a setting's value.
 
 ## This Site on the phone
 
