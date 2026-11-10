@@ -320,6 +320,30 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     code come back, and the add-ons stop saying Needs Reinstalling. See
     [`remote.md`](remote.md#backup-and-restore).
 
+47. **Settings on the phone (iPhone).** On a paired iPhone, Tabs > Library
+    > Settings: the page scrolls through every section, a search with the
+    iPhone keyboard narrows it as you type, and the keyboard does not hide
+    the Home Page field or the Add Engine dialog's fields. Change a switch,
+    a choice (its popover opens beside the row), a number with Less and
+    More, and the Home Page: each shows on the TV's Settings screen at
+    once. Record how it reads on the smallest iPhone at hand. See
+    [`remote.md`](remote.md#settings-on-the-phone).
+48. **Settings from the phone take effect on the TV.** From the phone,
+    with the TV showing a page: Cursor Speed Very Fast (the next swipe on
+    the Siri Remote is faster), Touch Surface Links (the link ring
+    replaces the pointer), Accent Color (the pointer's ring and the
+    progress bar change colour), Block Ads & Trackers off and on again
+    (Settings > Ad Blocking shows the lists compiling) and one block list
+    on (it converts or compiles on the TV). Put every value back.
+49. **Search engines and keywords on the TV.** Settings > Search Engines
+    with the Siri Remote: add YouTube from Add a Well-Known Engine, then
+    in the address bar type `yt cats` with the on-screen keyboard and with
+    dictation: the first row says "Search YouTube for “cats”" and opens
+    YouTube's results. Add an engine by typing its name, address and
+    keyword (record how slow it is), change Google's keyword, make the new
+    engine the default, then delete it: Google is the default again. See
+    [`engine.md`](engine.md#search-engines-and-keywords).
+
 ## Results
 
 First run on 2026-11-07: Apple TV 4K (2nd generation), tvOS 27.2

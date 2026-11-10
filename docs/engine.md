@@ -869,6 +869,48 @@ its stepper (after Nebula's adjustable menu rows). In the simulator, Right
 on Search Engine chose Bing and Left went back, and moving down from On
 Launch through Page Margins to Default Page Zoom, Right set 110%.
 
+### Search engines and keywords
+
+Settings > Search Engines (owner, 2026-11-10; ROADMAP step 11, item 5)
+lists the built-in engines and the user's own (`SearchEngines` in
+BrowserCore). Any of them can be the default, which Search Engine above it
+chooses. A press on an engine offers Make Default, Change Keyword… (a
+built-in engine) or Edit… and Delete (the user's own). Add Search Engine…
+takes a name, an address with `%s` where the words go and an optional
+keyword, typed with the remote; the phone's Settings page does the same
+faster ([`remote.md`](remote.md#settings-on-the-phone)). Add a Well-Known
+Engine adds YouTube (`yt`), Wikipedia (`w`), IMDb (`imdb`) or Vimeo
+(`vimeo`) with one press, until added.
+
+**Keywords.** `yt cats` in the address bar, or typed on the phone, searches
+the engine whose keyword is `yt` for "cats" (`SearchEngines.keywordSearch`,
+then `URLResolver.resolve(_:engines:)` in `BrowserTab.load(input:)`):
+
+- the first word must be a keyword, matched without case, and words must
+  follow it; the words keep their case and are encoded as a search's are;
+- a keyword alone (`yt`, `yt   `) is typed text: searched with the default
+  engine, or opened when it is an address;
+- a keyword may look like a site (`example.com`): alone, or with a path,
+  it opens the site; only `example.com rain` searches;
+- the built-in engines come with `g`, `ddg`, `b`, `br`, `eco`, `y` and
+  `sp`, which the user can change or clear; two engines never share one.
+
+A keyword is one word of letters, digits and `. - _ ! @`, at most 24
+characters, kept lowercased, so it cannot be told from an address. With
+a keyword the address bar's first row reads "Search YouTube for “cats”".
+Suggestions still go only to the default engine: for the words after its
+own keyword, and never for another engine's keyword, so typing reaches no
+engine the user did not choose in Settings (`SearchSuggestions.request(for:
+engines:…)`). Engines of the user's have no suggestions.
+
+**Addresses.** An engine's address must be `http` or `https`, with exactly
+one `%s`, in the path or the query and never in the host, no user name or
+password, no spaces, at most 300 characters (`SearchTemplate.refusal`).
+Each refusal has its sentence on the TV and its notice on the phone.
+`SearchEngine`'s raw values stay as they were: they are what Search Engine
+stored, and still store for a built-in default. Storage and its budget:
+[`storage.md`](storage.md#userdefaults-budget).
+
 ### Page zoom
 
 Page zoom reflows the page, as a desktop browser's does (owner, 2026-11-08).
