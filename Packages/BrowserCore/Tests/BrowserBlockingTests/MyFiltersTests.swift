@@ -59,7 +59,8 @@ import Testing
 
     @Test("Rules without exceptions hand the lists nothing, and neither does an empty text's placeholder")
     func noExceptionsNoTail() async throws {
-        #expect(try await MyFiltersCheck.convert("||tracker.example^\nexample.com##.ad", with: converter).exceptions == nil)
+        #expect(
+            try await MyFiltersCheck.convert("||tracker.example^\nexample.com##.ad", with: converter).exceptions == nil)
         // The converter writes one do-nothing exception for a text without WebKit rules.
         let empty = try await converter.convert("! nothing here")
         #expect(empty.rules == 0)
@@ -76,7 +77,10 @@ import Testing
         do {
             _ = try await MyFiltersCheck.convert(text, with: converter)
         } catch {
-            guard case .badRule(let first, let more) = error else { Issue.record("\(error)"); return }
+            guard case .badRule(let first, let more) = error else {
+                Issue.record("\(error)")
+                return
+            }
             #expect(first.line == 3)
             #expect(more == 1)
             #expect(error.code == "filters-bad-rule")
@@ -116,7 +120,8 @@ import Testing
     @Test("The owner's scriptlet exception turns a list's scriptlet off in the engine")
     func scriptletExceptionReachesListRules() async throws {
         let list = try await converter.convert("example.com##+js(set-constant, adsAllowed, true)")
-        let mine = try await MyFiltersCheck.convert("example.com#@#+js(set-constant, adsAllowed, true)", with: converter)
+        let mine = try await MyFiltersCheck.convert(
+            "example.com#@#+js(set-constant, adsAllowed, true)", with: converter)
         let folder = FileManager.default.temporaryDirectory.appending(path: "my-filters-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         let url = try #require(URL(string: "https://example.com/"))

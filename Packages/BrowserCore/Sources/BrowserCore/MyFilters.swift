@@ -160,7 +160,9 @@ public struct ExceptionTail: Codable, Equatable, Sendable {
             return nil
         }
         let exceptions = rules.filter { rule in
-            guard (rule["action"] as? [String: Any])?["type"] as? String == "ignore-previous-rules" else { return false }
+            guard (rule["action"] as? [String: Any])?["type"] as? String == "ignore-previous-rules" else {
+                return false
+            }
             let trigger = rule["trigger"] as? [String: Any]
             let placeholder =
                 trigger?["url-filter"] as? String == ".*" && trigger?["if-domain"] as? [String] == [placeholderDomain]

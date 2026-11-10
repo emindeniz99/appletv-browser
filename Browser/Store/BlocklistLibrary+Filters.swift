@@ -137,8 +137,10 @@ extension BlocklistLibrary {
             .storage,
             "Converted My Filters: \(output.converted.rules) WebKit rules, \(output.converted.advancedRules) advanced, "
                 + "\(tail?.rules ?? 0) exceptions for the lists, in "
-                + String(format: "%.2f", Double((clock.now - start).components.attoseconds) / 1e18
-                    + Double((clock.now - start).components.seconds)) + " s")
+                + String(
+                    format: "%.2f",
+                    Double((clock.now - start).components.attoseconds) / 1e18
+                        + Double((clock.now - start).components.seconds)) + " s")
         guard profile == ProfileStorage.current.id, mine.text == text else { return }
         myFiltersFailure = nil
         mine.applied = digest

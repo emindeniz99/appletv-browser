@@ -71,7 +71,8 @@ final class PhoneFilters {
             ProfileStorage.current.id,
         ]
         for list in library.custom.lists {
-            parts.append("\(list.id) \(list.isEnabled) \(list.name) \(library.lastFetch(of: list)?.timeIntervalSince1970 ?? 0)")
+            parts.append(
+                "\(list.id) \(list.isEnabled) \(list.name) \(library.lastFetch(of: list)?.timeIntervalSince1970 ?? 0)")
         }
         var hash: UInt32 = 2_166_136_261
         for byte in parts.joined(separator: "\n").utf8 { hash = (hash ^ UInt32(byte)) &* 16_777_619 }

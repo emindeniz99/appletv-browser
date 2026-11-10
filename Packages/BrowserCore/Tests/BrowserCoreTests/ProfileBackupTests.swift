@@ -558,7 +558,8 @@ private let every = Set(BackupSection.allCases)
     private func filtersProfile() -> MemoryProfile {
         let profile = MemoryProfile()
         profile.set(
-            MyFilters(text: "! mine\n||ads.example^\n@@||cdn.example/lib.js\nexample.com##.ad", isEnabled: false,
+            MyFilters(
+                text: "! mine\n||ads.example^\n@@||cdn.example/lib.js\nexample.com##.ad", isEnabled: false,
                 applied: String(repeating: "a", count: 64)), BackupKeys.myFilters)
         profile.set(
             CustomBlocklists(lists: [
@@ -577,7 +578,8 @@ private let every = Set(BackupSection.allCases)
         #expect(ProfileBackup.summary(of: file.sections)[.blockLists]?.parts["customLists"] == 2)
         let empty = MemoryProfile()
         let plan = restore(file, into: empty, [.blockLists], mode: .replace)
-        let mine = try JSONDecoder().decode(MyFilters.self, from: try #require(empty.stored[BackupKeys.myFilters] as? Data))
+        let mine = try JSONDecoder().decode(
+            MyFilters.self, from: try #require(empty.stored[BackupKeys.myFilters] as? Data))
         #expect(mine.text == "! mine\n||ads.example^\n@@||cdn.example/lib.js\nexample.com##.ad")
         #expect(!mine.isEnabled)
         #expect(mine.applied == nil, "which text converted is the device's; the restore converts it again")
@@ -597,7 +599,8 @@ private let every = Set(BackupSection.allCases)
             CustomBlocklists(lists: [CustomBlocklist(url: url("https://lists.example/a.txt"), name: "Mine")]),
             BackupKeys.customLists)
         let plan = restore(file, into: target, [.blockLists])
-        let mine = try JSONDecoder().decode(MyFilters.self, from: try #require(target.stored[BackupKeys.myFilters] as? Data))
+        let mine = try JSONDecoder().decode(
+            MyFilters.self, from: try #require(target.stored[BackupKeys.myFilters] as? Data))
         #expect(mine.text == "||ads.example^\n||mine.example^\n! mine\n@@||cdn.example/lib.js\nexample.com##.ad")
         #expect(mine.isEnabled, "the switch here stays")
         let custom = try JSONDecoder().decode(
@@ -621,7 +624,8 @@ private let every = Set(BackupSection.allCases)
         let target = MemoryProfile()
         target.set(MyFilters(text: "||kept.example^"), BackupKeys.myFilters)
         let plan = restore(file, into: target, [.blockLists], mode: .replace)
-        let mine = try JSONDecoder().decode(MyFilters.self, from: try #require(target.stored[BackupKeys.myFilters] as? Data))
+        let mine = try JSONDecoder().decode(
+            MyFilters.self, from: try #require(target.stored[BackupKeys.myFilters] as? Data))
         #expect(mine.text == "||kept.example^", "a text past the share is skipped, the rules here stay")
         let custom = try JSONDecoder().decode(
             CustomBlocklists.self, from: try #require(target.stored[BackupKeys.customLists] as? Data))

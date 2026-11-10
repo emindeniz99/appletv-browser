@@ -65,7 +65,8 @@ import Testing
         profile.mine.isEnabled = false
         #expect(!profile.groups(from: lists, rules: { _ in 10 }).contains { $0.name == "mine" })
         profile.mine = MyFilters(text: "||a.example^")
-        #expect(!profile.groups(from: lists, rules: { _ in 10 }).contains { $0.name == "mine" }, "nothing converted yet")
+        #expect(
+            !profile.groups(from: lists, rules: { _ in 10 }).contains { $0.name == "mine" }, "nothing converted yet")
     }
 
     @Test("A list added by address is on only in the profile that added it")
@@ -81,7 +82,8 @@ import Testing
     }
 
     private func source(_ group: String, rules: Int = 100) -> GroupSource {
-        GroupSource(group: group, listIDs: [group], sha256: String(repeating: "a", count: 64), rules: rules, origin: .bundled)
+        GroupSource(
+            group: group, listIDs: [group], sha256: String(repeating: "a", count: 64), rules: rules, origin: .bundled)
     }
 
     @Test("The tail goes on every group's candidates but My Filters' own, under new compiled names")
@@ -141,7 +143,8 @@ import Testing
         #expect(lists.add(address: "lists.example/a.txt", name: "").failure == .address)
         #expect(lists.add(address: "https://user:secret@lists.example/a.txt", name: "").failure == .credentials)
         #expect(lists.add(address: "https://token@lists.example/a.txt", name: "").failure == .credentials)
-        #expect(lists.add(address: "https://lists.example/a.txt", name: String(repeating: "n", count: 61)).failure == .name)
+        #expect(
+            lists.add(address: "https://lists.example/a.txt", name: String(repeating: "n", count: 61)).failure == .name)
         #expect(lists.add(address: "https://lists.example/a.txt", name: "Bad\u{7}name").failure == .name)
         #expect(lists.lists.isEmpty)
 
@@ -149,8 +152,14 @@ import Testing
         #expect(added.success?.url.absoluteString == "http://lists.example/a.txt")
         #expect(added.success?.name == "lists.example", "an empty name names it after its host")
         #expect(lists.add(address: "http://lists.example/a.txt", name: "Again").failure == .duplicate)
-        let catalog = [Blocklist(id: "easylist", title: "EasyList", url: URL(string: "https://easylist.to/easylist/easylist.txt")!, kind: .ads)]
-        #expect(lists.add(address: "https://easylist.to/easylist/easylist.txt", name: "", catalog: catalog).failure == .duplicate)
+        let catalog = [
+            Blocklist(
+                id: "easylist", title: "EasyList", url: URL(string: "https://easylist.to/easylist/easylist.txt")!,
+                kind: .ads)
+        ]
+        #expect(
+            lists.add(address: "https://easylist.to/easylist/easylist.txt", name: "", catalog: catalog).failure
+                == .duplicate)
     }
 
     @Test("At most ten lists, and never past the share")

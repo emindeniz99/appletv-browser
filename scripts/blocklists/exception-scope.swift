@@ -27,7 +27,8 @@ let hide = #"{"trigger":{"url-filter":".*"},"action":{"type":"css-display-none",
 /// (`.*`, no condition) in a style sheet it applies before any rule is checked.
 let hideHere = #"{"trigger":{"url-filter":"/my-filters"},"action":{"type":"css-display-none","selector":".wb-own-ad"}}"#
 /// How the converter writes `@@||site^$elemhide` and `$document`: every page of the site.
-let unhideSite = #"{"trigger":{"url-filter":".*","if-domain":["*127.0.0.1"]},"action":{"type":"ignore-previous-rules"}}"#
+let unhideSite =
+    #"{"trigger":{"url-filter":".*","if-domain":["*127.0.0.1"]},"action":{"type":"ignore-previous-rules"}}"#
 let unblock = #"{"trigger":{"url-filter":"my-filters/blocked\\.js"},"action":{"type":"ignore-previous-rules"}}"#
 let unhide = #"{"trigger":{"url-filter":"/my-filters"},"action":{"type":"ignore-previous-rules"}}"#
 

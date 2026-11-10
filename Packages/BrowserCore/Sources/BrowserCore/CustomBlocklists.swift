@@ -111,7 +111,8 @@ public struct CustomBlocklists: Codable, Equatable, Sendable {
     /// A name the owner gave, checked: trimmed, one line; empty names the list after its host.
     public static func name(_ text: String, url: URL) -> Result<String, Refusal> {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.count <= maxName, !trimmed.unicodeScalars.contains(where: { $0.properties.generalCategory == .control })
+        guard trimmed.count <= maxName,
+            !trimmed.unicodeScalars.contains(where: { $0.properties.generalCategory == .control })
         else { return .failure(.name) }
         return .success(trimmed.isEmpty ? (url.host() ?? url.absoluteString) : trimmed)
     }
@@ -191,8 +192,10 @@ public struct ProfileBlocklists: Equatable, Sendable {
     public var custom: CustomBlocklists
     public var mine: MyFilters
 
-    public init(choices: BlocklistChoices = BlocklistChoices(), custom: CustomBlocklists = CustomBlocklists(),
-        mine: MyFilters = MyFilters()) {
+    public init(
+        choices: BlocklistChoices = BlocklistChoices(), custom: CustomBlocklists = CustomBlocklists(),
+        mine: MyFilters = MyFilters()
+    ) {
         self.choices = choices
         self.custom = custom
         self.mine = mine

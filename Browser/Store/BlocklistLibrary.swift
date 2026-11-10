@@ -229,7 +229,8 @@ final class BlocklistLibrary {
 
     /// The lists: the catalogs', then the active profile's added by address.
     func rebuildLists() {
-        lists = catalogLists + custom.lists.map(\.blocklist).filter { list in !catalogLists.contains { $0.id == list.id } }
+        lists =
+            catalogLists + custom.lists.map(\.blocklist).filter { list in !catalogLists.contains { $0.id == list.id } }
     }
 
     /// The groups a profile's lists and My Filters make. My Filters' expected count stays 0: the

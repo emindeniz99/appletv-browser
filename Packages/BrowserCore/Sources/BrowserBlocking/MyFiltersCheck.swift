@@ -65,7 +65,9 @@ public enum MyFiltersCheck {
                 continue
             }
             guard let routed = ConverterInput.hidingRule(line) else {
-                problem("it uses a filter only uBlock Origin has (HTML filtering, or an operator WebKit and Extended CSS lack)")
+                problem(
+                    "it uses a filter only uBlock Origin has (HTML filtering, or an operator WebKit and Extended CSS lack)"
+                )
                 continue
             }
             if isRawScript(routed) {

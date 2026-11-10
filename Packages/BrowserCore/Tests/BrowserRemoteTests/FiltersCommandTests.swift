@@ -27,7 +27,9 @@ import Testing
         #expect(
             command(["t": "filters", "op": "list", "id": "custom-0123456789ab", "value": true])
                 == .setList(id: "custom-0123456789ab", on: true))
-        #expect(command(["t": "filters", "op": "remove", "id": "custom-0123456789ab"]) == .removeList(id: "custom-0123456789ab"))
+        #expect(
+            command(["t": "filters", "op": "remove", "id": "custom-0123456789ab"])
+                == .removeList(id: "custom-0123456789ab"))
     }
 
     @Test("A switch takes a JSON boolean; ids are a list's own; an address and a name are one short line")
@@ -42,7 +44,10 @@ import Testing
             ["t": "filters", "op": "add"],
             ["t": "filters", "op": "add", "url": String(repeating: "a", count: FiltersCommand.maxAddress + 1)],
             ["t": "filters", "op": "add", "url": "https://lists.example/a.txt\nx"],
-            ["t": "filters", "op": "add", "url": "https://lists.example/a.txt", "name": String(repeating: "n", count: 61)],
+            [
+                "t": "filters", "op": "add", "url": "https://lists.example/a.txt",
+                "name": String(repeating: "n", count: 61),
+            ],
             ["t": "filters", "op": "add", "url": "https://lists.example/a.txt", "name": 7],
             ["t": "filters", "op": "save", "text": "||ads.example^"],
             ["t": "filters", "op": "delete"],
