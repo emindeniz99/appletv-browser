@@ -282,6 +282,27 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     open for 5 minutes. Each `Web content process ended on … ; reloading`
     line now gives the reason in brackets (`memory limit`, `crash`,
     `CPU limit`); record it in the bug.
+43. **Library: drag to reorder by touch (iPhone).** On a paired iPhone,
+    Tabs > Library > Favorites with five or more favourites: a long press
+    on a row lifts it, a drag puts it elsewhere, and the TV's start page
+    shows the new order at once. Try it near the sheet's top and bottom
+    edges (does the list scroll while dragging?) and with VoiceOver (the
+    drag handle). If the drag does not start or the sheet scrolls instead,
+    record it: Move to Top, Up and Down in each row's menu do the same.
+    See [`remote.md`](remote.md#the-library-on-the-phone).
+44. **Library on a small phone.** On the smallest iPhone at hand (an SE
+    if there is one), with the keyboard up for Search and for Add…: the
+    sheet's header with Back and the search field stay visible, the edit
+    dialog's Save is reachable, the Select bar stays at the top of the
+    list, and nothing runs off the side in Turkish. Also the sheet's
+    feel: a long list scrolls inside the sheet, not the page behind it,
+    a row's "…" menu opens next to the row, and a tap above the sheet
+    closes it.
+45. **Library history on the TV.** With the TV's real history, open
+    Library > History and search for a word: record how long the first
+    page takes to arrive (the simulator answered in 31 to 45 ms with
+    3,003 entries). Delete All from a site, then Clear > Last Hour,
+    and check the TV's History panel agrees.
 
 ## Results
 

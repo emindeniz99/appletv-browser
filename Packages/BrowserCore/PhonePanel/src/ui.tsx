@@ -2,14 +2,15 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, Dialog, Heading, Modal, ModalOverlay, type ButtonProps } from 'react-aria-components';
-import { X } from 'lucide-react';
+import { ChevronLeft, X } from 'lucide-react';
 import { t } from './strings';
 import { useStore } from './store';
 
 /** A sheet from the bottom with a title and a close button (React Aria's modal dialog: focus is
- *  kept inside, Escape and a tap outside close it). */
-export function Sheet({ title, isOpen, onClose, children, id }: {
+ *  kept inside, Escape and a tap outside close it). `back` adds a Back button for a sheet with pages. */
+export function Sheet({ title, isOpen, onClose, children, id, back }: {
   title: string; isOpen: boolean; onClose: () => void; children: ReactNode; id?: string;
+  back?: { label: string; onPress: () => void } | null;
 }) {
   return (
     <ModalOverlay className="scrim" isOpen={isOpen} onOpenChange={(open) => !open && onClose()} isDismissable>
@@ -17,6 +18,11 @@ export function Sheet({ title, isOpen, onClose, children, id }: {
         <Dialog className="sheet-dialog" id={id}>
           <div className="grab" aria-hidden="true" />
           <header className="sheet-head">
+            {back && (
+              <Button className="btn plain sheet-back" id={id ? `${id}Back` : undefined} onPress={back.onPress}>
+                <ChevronLeft aria-hidden /><span className="ellipsis">{back.label}</span>
+              </Button>
+            )}
             <Heading slot="title">{title}</Heading>
             <Button className="btn plain icon-only" aria-label={t('close')} onPress={onClose}><X aria-hidden /></Button>
           </header>

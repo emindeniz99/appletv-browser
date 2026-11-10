@@ -90,7 +90,7 @@ import SwiftData
         try context.save()
     }
 
-    private func saveOrReport(_ what: String) {
+    func saveOrReport(_ what: String) {
         do {
             try save()
         } catch {
@@ -221,7 +221,7 @@ import SwiftData
         return try? context.fetch(descriptor).first
     }
 
-    private func entries(_ descriptor: FetchDescriptor<VisitRecord>) -> [HistoryEntry] {
+    func entries(_ descriptor: FetchDescriptor<VisitRecord>) -> [HistoryEntry] {
         ((try? context.fetch(descriptor)) ?? []).compactMap { record in
             URL(string: record.address).map {
                 HistoryEntry(

@@ -13,9 +13,10 @@
 //   enrols with the code's secret (protocol v2) and keeps the phone's own credential, and runs the
 //   panel the TV sends; a press in the panel opens the TV's menu; the profile picture in the panel
 //   opens Profiles, whose Guest switches the TV and back; the PIN sheet opens from a `pin` in the
-//   state and sends one digit per key; Tabs > Favorites adds the TV's page, imports a bookmark
-//   file and edits, exports and deletes favourites (checkBookmarks); after a reload it connects
-//   with that credential and does not pair again;
+//   state and sends one digit per key; Tabs > Library adds the TV's page, imports a bookmark
+//   file and edits, exports and deletes favourites (checkBookmarks), and outside the quick tier
+//   each page of the Library changes the TV, read back from it (checkLibrary, e2e-library.mts);
+//   after a reload it connects with that credential and does not pair again;
 // - the code is one-time: a second page with the same code is told it was already used;
 // - a wrong hash, a copy on another origin, and a wrong secret get no session (the last one also
 //   makes the loader forget the pairing);
@@ -34,6 +35,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { b64url, Channel, findPort, pairingKeys, shortCodeOf, sleep, type Message, type State } from './channel.mts';
 import { Timing } from './timing.mts';
+import { checkLibrary } from './e2e-library.mts';
 
 const args: Record<string, string | true> = Object.fromEntries(process.argv.slice(2).reduce<[string, string | true][]>((pairs, arg, i, all) => {
   if (arg.startsWith('--')) pairs.push([arg.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
@@ -492,14 +494,26 @@ async function checkBookmarks(page: Page) {
   await watcher.until((s) => s.page?.url === onTV);
   const tvTab = seen()?.tabs?.find((tab) => tab.active)?.id;
 
+  // Tabs > Library > Favorites, and Bookmarks for the files (both pages of the Library sheet).
+  const libraryPage = async (id: string) => {
+    if (await page.run("return !!document.getElementById('librarySheetBack');")) {
+      await page.run("document.getElementById('librarySheetBack').click(); return true;");
+      await page.until("document.getElementById('libraryRoot')", 3000);
+    }
+    await page.run(`document.querySelector('#libraryRoot [data-page=${id}]').click(); return true;`);
+  };
   await page.run("[...document.querySelectorAll('[role=tab]')].find((tab) => tab.querySelector('.lucide-layers')).click(); return true;");
-  await page.until("document.getElementById('favoritesButton')", 5000);
-  await page.run("document.getElementById('favoritesButton').click(); return true;");
+  await page.until("document.getElementById('libraryButton')", 5000);
+  await page.run("document.getElementById('libraryButton').click(); return true;");
+  await page.until("document.getElementById('libraryRoot')", 5000);
+  await libraryPage('favorites');
   const sheet = await page.until("document.getElementById('favAddPage') && !document.getElementById('favAddPage').disabled", 5000);
   await page.run("document.getElementById('favAddPage').click(); return true;");
   const added = await watcher.until((s) => s.favorites.some((f) => f.url === onTV), 8000);
-  check('Tabs > Favorites adds the page on the TV as a favourite', sheet !== null && !!added,
+  check('Tabs > Library > Favorites adds the page on the TV as a favourite', sheet !== null && !!added,
     `${favorites().length} favorites`);
+  await libraryPage('bookmarks');
+  await page.until("document.getElementById('importButton')", 5000);
 
   const before = favorites().map((f) => f.url);
   const file = ['<!DOCTYPE NETSCAPE-Bookmark-file-1>', `<!-- ${'x'.repeat(25000)} -->`, '<DL><p>',
@@ -509,7 +523,7 @@ async function checkBookmarks(page: Page) {
     '<DT><A HREF="javascript:void(0)">A bookmarklet</A>', '</DL><p>', '</DL><p>'].join('\n');
   const parts: unknown[] = await page.run(`
     const sent = []; const original = tvRemote.send; tvRemote.send = (m) => { if (m.t === 'import') sent.push(m.seq); return original.call(tvRemote, m); };
-    const input = document.querySelector('#favoritesSheet input[type=file]');
+    const input = document.querySelector('#librarySheet input[type=file]');
     const files = new DataTransfer(); files.items.add(new File([${JSON.stringify(file)}], 'e2e-bookmarks.html', { type: 'text/html' }));
     input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true }));
     for (let i = 0; i < 50 && !document.querySelector('#importStatus[data-phase=preview], #importStatus[data-phase=failed]'); i++) {
@@ -532,22 +546,31 @@ async function checkBookmarks(page: Page) {
     JSON.stringify(favorites().map((f) => f.url).slice(-3)));
   await page.run("document.getElementById('importClose')?.click(); return true;");
 
+  // Each row's "…" menu holds its edits (Library > Favorites). A closed dialog stays in the page while
+  // its exit animation waits, which never runs in a window nobody sees: $live skips it.
+  await page.run("window.$live = (s) => [...document.querySelectorAll(s)].find((e) => !e.closest('[data-exiting]')) || null; return true;");
+  await libraryPage('favorites');
   const id = (url: string) => favorites().find((f) => f.url === url)?.id ?? '';
-  const press = (url: string, action: string) =>
-    page.run(`document.querySelector('[data-fav="${id(url)}"] [data-action=${action}]').click(); return true;`);
-  await press(a, 'rename');
-  await page.until("document.getElementById('favRenameText')", 5000);
-  await page.run(`const input = document.getElementById('favRenameText');
+  const press = async (url: string, item: string) => {
+    await page.until(`$live('[data-bm="${id(url)}"] [data-action=menu]')`, 5000);
+    await page.run(`$live('[data-bm="${id(url)}"] [data-action=menu]').click(); return true;`);
+    await page.until(`$live('[role=menu] [data-item=${item}]')`, 3000);
+    await page.run(`$live('[role=menu] [data-item=${item}]').click(); return true;`);
+  };
+  await press(a, 'edit');
+  await page.until("$live('#libEditTitle')", 5000);
+  await page.run(`const input = $live('#libEditTitle');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '  Renamed A ');
     input.dispatchEvent(new Event('input', { bubbles: true }));
     await new Promise((done) => setTimeout(done, 100));
-    document.getElementById('favRenameSave').click(); return true;`);
+    $live('#libEditSave').click(); return true;`);
   const renamed = await watcher.until((s) => s.favorites.find((f) => f.url === a)?.title === 'Renamed A', 8000);
   check('a rename from the phone reaches the TV, trimmed', !!renamed, favorites().find((f) => f.url === a)?.title);
-  await page.until(`document.querySelector('[data-fav="${id(b)}"] [data-action=up]')`, 5000);
   await press(b, 'up');
   const moved = await watcher.until((s) => s.favorites.findIndex((f) => f.url === b) < s.favorites.findIndex((f) => f.url === a), 8000);
   check('Move Up puts the favourite one place earlier on the TV', !!moved);
+  await libraryPage('bookmarks');
+  await page.until("document.getElementById('exportButton')", 5000);
 
   // The loader's CSP allows no fetch of a blob: address, so the file is read from the Blob the
   // panel hands to URL.createObjectURL for its Save link.
@@ -563,17 +586,18 @@ async function checkBookmarks(page: Page) {
       && bar.indexOf(b.replace(/&/g, '&amp;')) < bar.indexOf(a.replace(/&/g, '&amp;')) && bar.indexOf(b) > 0,
     exported.slice(0, 60).replace(/\n/g, ' '));
 
+  await libraryPage('favorites');
   for (const url of [a, b, onTV]) {
     await press(url, 'delete');
-    await page.until("document.querySelector('[role=alertdialog] .btn.danger')", 5000);
-    await page.run("document.querySelector('[role=alertdialog] .btn.danger').click(); return true;");
+    await page.until("$live('[role=alertdialog] .btn.danger')", 5000);
+    await page.run("$live('[role=alertdialog] .btn.danger').click(); return true;");
     await watcher.until((s) => !s.favorites.some((f) => f.url === url), 8000);
-    await page.until("!document.querySelector('[role=alertdialog]') || !!document.querySelector('[role=alertdialog]').closest('[data-exiting]')", 3000);
+    await page.until("!$live('[role=alertdialog]')", 3000);
   }
   check('Delete, after its question, removes each favourite from the TV: nothing this check added is left',
     JSON.stringify(favorites().map((f) => f.url)) === JSON.stringify(before.filter((url) => url !== onTV)),
     `${favorites().length} favorites`);
-  await page.run("document.querySelector('#favoritesSheet').closest('[role=dialog]')?.querySelector('.sheet-head button')?.click(); return true;");
+  await page.run("$live('#librarySheet .sheet-head button[aria-label]:last-child')?.click(); return true;");
   if (tvTab) watcher.send({ t: 'tab', op: 'close', id: tvTab });
 }
 
@@ -604,6 +628,10 @@ timing.section('secure transport');
     await pressMenu(page, 'secure transport');
     await checkProfiles(page);
     await checkBookmarks(page);
+    if (!quick) {
+      timing.section('the Library');
+      await checkLibrary({ page, watcher, check, origin: loaderOrigin });
+    }
     await checkOpenOnTV(page);
     // Opened again: the credential connects, and the TV does not pair the phone a second time.
     const again = tvLog().length;
