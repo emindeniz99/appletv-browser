@@ -268,6 +268,32 @@ and `PINRecord` in BrowserCore) keeps one generic password per profile:
   every check is wrong. Deleting the profile is the way past it, as for a
   forgotten PIN.
 
+## UserDefaults and Keychain limits
+
+`StorageProbe` in the app (`-WBStorageProbe YES` and `-WBStorageKillProbe
+YES|one`, [`testing.md`](testing.md#launch-flags-in-release-builds))
+measures both stores with throwaway suites and a throwaway Keychain service,
+and deletes what it wrote. In the tvOS 27.2 simulator on 2026-11-10:
+
+- **The 512 KB warning counts per suite.** Two suites grown to 400 KB each
+  (800 KB in all) gave no warning; one suite gave the first at 512 KB
+  written. The Apple TV gave the same verdict on 2026-11-08 (2 x 300 KB,
+  then 600 KB; [`design/profiles.md`](design/profiles.md#as-built-2026-11-08)).
+- **The 1 MB kill counts per suite, and the simulator enforces it.** Two
+  suites of 600 KB lived 60 s. One suite ended the app while it was being
+  written, at a 1,049,351-byte plist: CoreFoundation aborts in
+  `__CFPREFERENCES_HAS_DETECTED_THIS_APP_TRYING_TO_STORE_TOO_MUCH_DATA__`
+  (SIGABRT). The next launch logged `kill: found the kill probe's suites at
+  launch` and deleted them. The TV is not yet measured.
+- **The Keychain took 4 MB of each item size** the probe tried (64 items of
+  64 KB, 16 of 256 KB, 4 of 1 MB), with no failure. An add took 1.6, 2.6 and
+  8.4 ms on average; reading one back 0.6 to 1.8 ms.
+- **Speed, median of 5** (the simulator on a Mac, so only the order of
+  things): a UserDefaults `set` and `synchronize` took 0.3 to 0.6 ms and a
+  read 0.3 ms at every size from 16 to 400 KB, since cfprefsd writes the
+  file afterwards; a Keychain add 0.6 ms at 16 KB and 2.6 ms at 400 KB, an
+  update a little more, a read 0.3 to 0.9 ms.
+
 ## UserDefaults budget
 
 `DefaultsBudget` in BrowserCore keeps the app's defaults at 436 KB at most,

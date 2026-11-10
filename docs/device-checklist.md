@@ -85,6 +85,20 @@ Record the tvOS build (Settings > General > About) with every result.
 10a. **Site storage after a kill.** Test page 19 (`/storage?reset=1`), then
     kill the app and open `/storage`: both lines show the first visit's
     time.
+10b. **The storage probe.** Launch with `-WBStorageProbe YES` from the Mac
+    (`xcrun devicectl device process launch --device <apple-tv-udid>
+    local.appletvbrowser -WBStorageProbe YES`), wait 30 s, copy the log and
+    record every `STORAGE PROBE` line: where the UserDefaults warning came
+    (the simulator: per suite, at 512 KB written), how many Keychain items
+    of 64 KB, 256 KB and 1 MB went in (the simulator: 4 MB of each, no
+    failure), and the UserDefaults and Keychain times per size. The probe
+    takes about 10 s in the simulator and must end with `done`.
+10c. **The 1 MB kill.** Launch with `-WBStorageKillProbe YES` (two suites of
+    600 KB). Alive 60 s later (`kill: lived 60 s`) means the kill counts
+    per suite, provided the control, `-WBStorageKillProbe one` (one suite
+    of 1.2 MB), is killed. After a kill, open the app again normally: its
+    log says `kill: found the kill probe's suites at launch`, with the mode
+    and the last heartbeat, and the suites are gone.
 
 ## Video
 

@@ -529,7 +529,7 @@ final class BrowserViewController: UIViewController {
     /// holds, go down to the selected tab.
     private func defaultsPassedSizeLimit() {
         // The probe's own warnings are its measurement, not a reason to cut the owner's tabs.
-        guard !DefaultsLimitProbe.isRunning else { return }
+        guard !StorageProbe.isRunning else { return }
         Diagnostics.log(.storage, "UserDefaults passed 512 KB: \(DefaultsSize.summary()); fallback tabs cut to one")
         tabManager.shrinkFallback()
     }
