@@ -23,9 +23,9 @@ public enum ExtensionRuntime {
     /// becomes an object whose calls throw a clear error. Names not here stay undefined, so
     /// feature detection (`if (chrome.dom)`) still works.
     static let missingNamespaces = [
-        "webRequest", "declarativeContent", "notifications", "cookies", "downloads",
-        "history", "bookmarks", "scripting", "tabCapture", "windows", "management", "identity", "proxy", "privacy",
-        "sessions", "topSites", "webNavigation", "devtools", "offscreen", "sidePanel", "debugger", "system", "tts",
+        "webRequest", "declarativeContent", "cookies", "downloads",
+        "history", "bookmarks", "tabCapture", "management", "identity", "proxy", "privacy",
+        "sessions", "topSites", "devtools", "offscreen", "sidePanel", "debugger", "system", "tts",
         "ttsEngine", "omnibox", "search", "pageCapture", "desktopCapture", "gcm", "idle", "power", "nativeMessaging",
         "readingList", "userScripts", "theme", "dns", "find", "sidebarAction", "contentSettings",
     ]
@@ -130,13 +130,24 @@ public enum ExtensionRuntime {
                   try { return fn.apply(null, args); } catch (e) { console.error(e); } }); }
               };
             };
+            // The first call of each API the host lacks, or ignores, goes to the diagnostics log once.
+            var reported = Object.create(null);
+            var report = function (path, doesNothing) {
+              if (reported[path]) { return; }
+              reported[path] = true;
+              post({ op: 'unsupported', name: String(path).slice(0, 120), ignored: doesNothing });
+            };
+            var unsupported = function (path) {
+              report(path, false);
+              return new Error(path + ' is not supported by this browser');
+            };
             var missing = function (path) {
               return new Proxy(function () {}, {
                 get: function (target, key) {
                   if (typeof key === 'symbol' || key === 'then' || key === 'toJSON') { return undefined; }
                   return missing(path + '.' + String(key));
                 },
-                apply: function () { throw new Error(path + ' is not supported by this browser'); }
+                apply: function () { throw unsupported(path); }
               });
             };
             var ignored = function (path) {
@@ -146,6 +157,7 @@ public enum ExtensionRuntime {
                   return ignored(path + '.' + String(key));
                 },
                 apply: function (target, self, args) {
+                  report(path, true);
                   var callback = args.length && typeof args[args.length - 1] === 'function' ? args[args.length - 1] : null;
                   // A getter of a list answers an empty one (`commands.getAll`, `fontSettings.getFontList`):
                   // code maps over the answer.
@@ -167,6 +179,14 @@ public enum ExtensionRuntime {
               });
               text = text.replace(/\\$(\\d)/g, function (all, n) { var v = subs[Number(n) - 1]; return v == null ? '' : String(v); });
               return text.replace(/\\$\\$/g, '$');
+            };
+            // An event the app sends (tabs and navigation): the first listener tells it to.
+            var appEvents = Object.create(null);
+            var appEvent = function (name) {
+              var event = makeEvent(), add = event.addListener;
+              event.addListener = function (fn) { add(fn); if (IS_BACKGROUND) { post({ op: 'listen', event: name }); } };
+              appEvents[name] = event;
+              return event;
             };
             var onMessage = makeEvent();
             var onConnect = makeEvent();
@@ -287,7 +307,7 @@ public enum ExtensionRuntime {
               getMessage: getMessage,
               getUILanguage: function () { return uiLanguage; },
               getAcceptLanguages: api(function () { return [uiLanguage]; }),
-              detectLanguage: api(function () { throw new Error('i18n.detectLanguage is not supported by this browser'); })
+              detectLanguage: api(function () { throw unsupported('i18n.detectLanguage'); })
             };
             var tabs = {
               query: api(function (query) { return call('tabs', { action: 'query', query: query || {} }).then(function (a) { return a.tabs; }); }),
@@ -306,17 +326,179 @@ public enum ExtensionRuntime {
                   try { callback(); } finally { lastError = null; }
                 });
               },
-              onRemoved: makeEvent(), onUpdated: makeEvent(), onActivated: makeEvent(), onCreated: makeEvent(), onReplaced: makeEvent(),
+              onRemoved: appEvent('tabs.onRemoved'), onUpdated: appEvent('tabs.onUpdated'),
+              onActivated: appEvent('tabs.onActivated'), onCreated: appEvent('tabs.onCreated'), onReplaced: makeEvent(),
+              onHighlighted: makeEvent(), onMoved: makeEvent(), onAttached: makeEvent(), onDetached: makeEvent(),
+              onZoomChange: makeEvent(),
               TAB_ID_NONE: -1
             };
-            ['create', 'update', 'remove', 'reload', 'duplicate', 'executeScript', 'insertCSS', 'removeCSS', 'captureVisibleTab',
-             'move', 'highlight', 'discard', 'goBack', 'goForward', 'setZoom', 'getZoom', 'detectLanguage'].forEach(function (name) {
-              tabs[name] = api(function () { throw new Error('tabs.' + name + ' is not supported by this browser'); });
+            ['duplicate', 'captureVisibleTab', 'move', 'highlight', 'discard', 'goBack', 'goForward', 'setZoom', 'getZoom',
+             'detectLanguage'].forEach(function (name) {
+              tabs[name] = api(function () { throw unsupported('tabs.' + name); });
             });
             tabs.connect = function (tabId, info) { return connect(Number(tabId), info); };
+            // The calls added for scripting, menus, notifications, permissions and windows: one op,
+            // the namespace and action, the arguments as JSON, the answer as JSON.
+            var apiCall = function (ns, action, args) {
+              return call('api', { ns: ns, action: action, args: JSON.stringify(args === undefined ? null : args) })
+                .then(function (answer) { return answer.text === undefined ? undefined : JSON.parse(answer.text); });
+            };
+            tabs.create = api(function (properties) { return apiCall('tabs', 'create', properties || {}); });
+            tabs.update = api(function (a, b) {
+              var id = typeof a === 'number' ? a : undefined;
+              return apiCall('tabs', 'update', { tabId: id, properties: (typeof a === 'number' ? b : a) || {} });
+            });
+            tabs.remove = api(function (ids) { return apiCall('tabs', 'remove', Array.isArray(ids) ? ids : [ids]).then(function () {}); });
+            tabs.reload = api(function (a) { return apiCall('tabs', 'reload', { tabId: typeof a === 'number' ? a : undefined }).then(function () {}); });
+            // A function's text as an expression: a method's shorthand (`run() {}`) is not one.
+            var functionSource = function (fn) {
+              var text = String(fn);
+              if (/^(async\\s+)?function\\b/.test(text) || /^(async\\s*)?(\\(|[A-Za-z_$][\\w$]*\\s*=>)/.test(text)) { return text; }
+              return /^async\\s/.test(text) ? 'async function ' + text.replace(/^async\\s+/, '') : 'function ' + text;
+            };
+            var inject = function (action, details) {
+              details = details || {};
+              var target = details.target || {};
+              var args = { tabId: target.tabId, frameIds: target.frameIds, documentIds: target.documentIds,
+                allFrames: !!target.allFrames, files: details.files, css: details.css, world: details.world };
+              var fn = details.func || details['function'];
+              if (typeof fn === 'function') { args.func = functionSource(fn); args.args = details.args || []; }
+              return apiCall('scripting', action, args);
+            };
+            var scripting = {
+              executeScript: api(function (details) { return inject('executeScript', details); }),
+              insertCSS: api(function (details) { return inject('insertCSS', details).then(function () {}); }),
+              removeCSS: api(function (details) { return inject('removeCSS', details).then(function () {}); }),
+              registerContentScripts: api(function (list) { return apiCall('scripting', 'register', list || []).then(function () {}); }),
+              updateContentScripts: api(function (list) { return apiCall('scripting', 'update', list || []).then(function () {}); }),
+              getRegisteredContentScripts: api(function (filter) { return apiCall('scripting', 'getRegistered', filter && filter.ids || null); }),
+              unregisterContentScripts: api(function (filter) { return apiCall('scripting', 'unregister', filter && filter.ids || null).then(function () {}); }),
+              ExecutionWorld: { ISOLATED: 'ISOLATED', MAIN: 'MAIN' },
+              StyleOrigin: { AUTHOR: 'AUTHOR', USER: 'USER' }
+            };
+            // MV2: tabs.executeScript([tabId,] details[, callback]) answers one result per frame.
+            var tabsInject = function (action) {
+              return function () {
+                var args = Array.prototype.slice.call(arguments);
+                var callback = typeof args[args.length - 1] === 'function' ? args.pop() : null;
+                var tabId;
+                if (args.length > 1 || typeof args[0] === 'number' || args[0] == null) { tabId = args.shift(); }
+                var d = args[0] || {};
+                var promise = apiCall('scripting', action, { tabId: tabId == null ? undefined : tabId, allFrames: !!d.allFrames,
+                  frameIds: d.frameId != null ? [d.frameId] : undefined, code: d.code, files: d.file ? [d.file] : undefined })
+                  .then(function (results) { return action === 'executeScript' ? (results || []).map(function (r) { return r.result; }) : undefined; });
+                if (!callback) { return promise; }
+                promise.then(function (value) { callback(value); }, function (error) {
+                  lastError = { message: String(error && error.message || error) };
+                  try { callback(); } finally { lastError = null; }
+                });
+              };
+            };
+            tabs.executeScript = tabsInject('executeScript');
+            tabs.insertCSS = tabsInject('insertCSS');
+            tabs.removeCSS = tabsInject('removeCSS');
+            // There is one window, full screen, with every tab.
+            var windowInfo = function (list) {
+              return { id: 1, focused: true, top: 0, left: 0, width: 1920, height: 1080, incognito: false, type: 'normal',
+                state: 'fullscreen', alwaysOnTop: false, tabs: list };
+            };
+            var populated = function (info) {
+              return (info && info.populate ? tabs.query({}) : Promise.resolve(undefined)).then(windowInfo);
+            };
+            var windows = {
+              get: api(function (id, info) { return populated(info); }),
+              getCurrent: api(function (info) { return populated(info); }),
+              getLastFocused: api(function (info) { return populated(info); }),
+              getAll: api(function (info) { return populated(info).then(function (w) { return [w]; }); }),
+              create: api(function (data) {
+                data = data || {};
+                var url = Array.isArray(data.url) ? data.url[0] : data.url;
+                return (url ? apiCall('tabs', 'create', { url: url, active: true }) : Promise.resolve(null))
+                  .then(function (tab) { return windowInfo(tab ? [tab] : []); });
+              }),
+              update: api(function () { return windowInfo(); }),
+              remove: api(function () { throw unsupported('windows.remove'); }),
+              onCreated: makeEvent(), onRemoved: makeEvent(), onFocusChanged: makeEvent(), onBoundsChanged: makeEvent(),
+              WINDOW_ID_NONE: -1, WINDOW_ID_CURRENT: -2
+            };
+            // Menu items show under the extension's name in This Site; a press fires onClicked here.
+            var menuClicked = makeEvent(), onclicks = Object.create(null), nextMenu = 1;
+            var menuProperties = function (properties) {
+              var copy = {};
+              Object.keys(properties || {}).forEach(function (k) { if (typeof properties[k] !== 'function') { copy[k] = properties[k]; } });
+              return copy;
+            };
+            var settle = function (promise, callback) {
+              promise.then(function () { if (callback) { callback(); } }, function (error) {
+                if (!callback) { return; }
+                lastError = { message: String(error && error.message || error) };
+                try { callback(); } finally { lastError = null; }
+              });
+            };
+            var contextMenus = {
+              create: function (properties, callback) {
+                properties = properties || {};
+                var id = properties.id != null ? properties.id : nextMenu++;
+                var copy = menuProperties(properties);
+                copy.id = id;
+                if (typeof properties.onclick === 'function') { onclicks[String(id)] = properties.onclick; }
+                settle(apiCall('contextMenus', 'create', copy), callback);
+                return id;
+              },
+              update: api(function (id, properties) {
+                if (properties && typeof properties.onclick === 'function') { onclicks[String(id)] = properties.onclick; }
+                return apiCall('contextMenus', 'update', { id: id, properties: menuProperties(properties) }).then(function () {});
+              }),
+              remove: api(function (id) { delete onclicks[String(id)]; return apiCall('contextMenus', 'remove', { id: id }).then(function () {}); }),
+              removeAll: api(function () { onclicks = Object.create(null); return apiCall('contextMenus', 'removeAll', {}).then(function () {}); }),
+              refresh: api(function () {}),
+              onClicked: menuClicked, onShown: makeEvent(), onHidden: makeEvent(),
+              ACTION_MENU_TOP_LEVEL_LIMIT: 6,
+              ContextType: { ALL: 'all', PAGE: 'page', FRAME: 'frame', SELECTION: 'selection', LINK: 'link', EDITABLE: 'editable',
+                IMAGE: 'image', VIDEO: 'video', AUDIO: 'audio', ACTION: 'action', BROWSER_ACTION: 'browser_action', PAGE_ACTION: 'page_action' },
+              ItemType: { NORMAL: 'normal', CHECKBOX: 'checkbox', RADIO: 'radio', SEPARATOR: 'separator' }
+            };
+            var notifications = {
+              create: api(function (a, b) {
+                var options = typeof a === 'string' ? b : a;
+                return apiCall('notifications', 'create', { id: typeof a === 'string' ? a : '', title: String(options && options.title || ''),
+                  message: String(options && options.message || '') });
+              }),
+              update: api(function () { return false; }),
+              clear: api(function () { return true; }),
+              getAll: api(function () { return {}; }),
+              getPermissionLevel: api(function () { return 'granted'; }),
+              onClicked: makeEvent(), onClosed: makeEvent(), onButtonClicked: makeEvent(), onShowSettings: makeEvent(),
+              onPermissionLevelChanged: makeEvent(),
+              TemplateType: { BASIC: 'basic', IMAGE: 'image', LIST: 'list', PROGRESS: 'progress' },
+              PermissionLevel: { GRANTED: 'granted', DENIED: 'denied' }
+            };
+            var permissions = {
+              request: api(function (p) { return apiCall('permissions', 'request', p || {}); }),
+              contains: api(function (p) { return apiCall('permissions', 'contains', p || {}); }),
+              getAll: api(function () { return apiCall('permissions', 'getAll', {}); }),
+              remove: api(function () { return false; }),
+              addHostAccessRequest: api(function () {}),
+              removeHostAccessRequest: api(function () {}),
+              onAdded: makeEvent(), onRemoved: makeEvent()
+            };
+            var webNavigation = {
+              onBeforeNavigate: appEvent('webNavigation.onBeforeNavigate'), onCommitted: appEvent('webNavigation.onCommitted'),
+              onDOMContentLoaded: appEvent('webNavigation.onDOMContentLoaded'), onCompleted: appEvent('webNavigation.onCompleted'),
+              onHistoryStateUpdated: appEvent('webNavigation.onHistoryStateUpdated'), onErrorOccurred: makeEvent(),
+              onCreatedNavigationTarget: makeEvent(), onReferenceFragmentUpdated: makeEvent(), onTabReplaced: makeEvent(),
+              getFrame: api(function (details) { return apiCall('webNavigation', 'getFrame', details || {}); }),
+              getAllFrames: api(function (details) { return apiCall('webNavigation', 'getAllFrames', details || {}); })
+            };
+            // The toolbar button's onClicked works (This Site offers the button); its other calls do nothing.
+            var actionClicked = makeEvent();
+            var withClick = function (path) {
+              var base = ignored(path);
+              return new Proxy(base, { get: function (target, key) { return key === 'onClicked' ? actionClicked : base[key]; } });
+            };
             var dnrCall = function (action, extra) { extra = extra || {}; extra.action = action; return call('dnr', extra); };
             var notProvided = function (name) {
-              return api(function () { throw new Error('declarativeNetRequest.' + name + ' is not supported by this browser'); });
+              return api(function () { throw unsupported('declarativeNetRequest.' + name); });
             };
             var ruleFilter = function (filter) {
               return function (answer) {
@@ -387,9 +569,16 @@ public enum ExtensionRuntime {
               extension: { getURL: runtime.getURL, inIncognitoContext: \(context.isPrivateTab), isAllowedFileSchemeAccess: api(function () { return false; }),
                 isAllowedIncognitoAccess: api(function () { return false; }), getBackgroundPage: function () { return null; } }
             };
-            if (IS_PRIVILEGED) { chrome.tabs = tabs; chrome.alarms = alarms; chrome.declarativeNetRequest = dnr; }
             \(ExtensionManifest.ignoredNamespaces.sorted().map { "chrome.\($0) = ignored('\($0)');" }.joined(separator: "\n"))
             \(missingNamespaces.map { "chrome.\($0) = missing('\($0)');" }.joined(separator: "\n"))
+            if (IS_PRIVILEGED) {
+              chrome.tabs = tabs; chrome.alarms = alarms; chrome.declarativeNetRequest = dnr; chrome.scripting = scripting;
+              chrome.windows = windows; chrome.contextMenus = contextMenus; chrome.notifications = notifications;
+              chrome.permissions = permissions; chrome.webNavigation = webNavigation;
+              chrome.action = withClick('action'); chrome.browserAction = withClick('browserAction');
+              chrome.pageAction = withClick('pageAction');
+              if (\(context.isFirefoxBuild)) { chrome.menus = contextMenus; }
+            }
             if (!IS_PRIVILEGED) {
               chrome.tabs = missing('tabs');
               chrome.alarms = missing('alarms');
@@ -441,6 +630,21 @@ public enum ExtensionRuntime {
               } else if (kind === 'event') {
                 var target = payload.name === 'installed' ? runtime.onInstalled : payload.name === 'startup' ? runtime.onStartup : null;
                 if (target) { target._fire(payload.details || {}); }
+                if (payload.name === 'menuClicked') {
+                  var info = payload.details.info, onclick = onclicks[String(info.menuItemId)];
+                  if (onclick) { try { onclick(info, payload.details.tab); } catch (e) { console.error(e); } }
+                  menuClicked._fire(info, payload.details.tab);
+                }
+                if (payload.name === 'actionClicked') { actionClicked._fire(payload.details.tab); }
+                var appEventTarget = appEvents[payload.name];
+                if (appEventTarget) { appEventTarget._fire.apply(null, payload.details.args || []); }
+              } else if (kind === 'awaitResult') {
+                // A promise an injected function returned, in this world: its value goes to the app.
+                Promise.resolve(payload).then(function (value) {
+                  var text;
+                  try { text = JSON.stringify({ v: value === undefined ? null : value }); } catch (e) { text = '{"v":null}'; }
+                  post({ op: 'injected', call: id, text: text });
+                }, function (error) { post({ op: 'injected', call: id, text: JSON.stringify({ e: String(error && error.message || error) }) }); });
               }
             } });
             window.chrome = chrome;

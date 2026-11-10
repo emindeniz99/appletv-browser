@@ -58,6 +58,13 @@ public struct ExtensionManifest: Equatable, Sendable {
     public var optionsPage: String? = nil
     /// `declarative_net_request.rule_resources`.
     public var rulesets: [DeclarativeNetRequest.Ruleset] = []
+    /// `optional_permissions` (MV2's host patterns among them go to `optionalHostPermissions`).
+    public var optionalPermissions: [String] = []
+    /// MV3 `optional_host_permissions`, or the patterns among MV2 `optional_permissions`.
+    public var optionalHostPermissions: [String] = []
+    /// A toolbar button without a popup (`action`, `browser_action` or `page_action`): pressing
+    /// it fires `onClicked`, which This Site offers instead.
+    public var hasActionWithoutPopup = false
 
     public enum ParseError: Error, Equatable, Sendable {
         case notJSON
@@ -123,9 +130,13 @@ public struct ExtensionManifest: Equatable, Sendable {
         let isPattern = { (value: String) in value == "<all_urls>" || value.contains("://") }
         var hosts = strings(object["host_permissions"])
         if version == 2 { hosts += permissions.filter(isPattern) }
+        let optional = strings(object["optional_permissions"])
         var popup: String?
+        var hasAction = false
         for key in ["action", "browser_action", "page_action"] {
-            if let page = (object[key] as? [String: Any])?["default_popup"] as? String, !page.isEmpty {
+            guard let action = object[key] as? [String: Any] else { continue }
+            hasAction = true
+            if let page = action["default_popup"] as? String, !page.isEmpty {
                 popup = normalize(page)
                 break
             }
@@ -146,6 +157,9 @@ public struct ExtensionManifest: Equatable, Sendable {
             webAccessible: webAccessible, permissions: permissions.filter { !isPattern($0) }, hostPermissions: hosts,
             isFirefoxBuild: object["browser_specific_settings"] != nil || object["applications"] != nil)
         manifest.popupPage = popup
+        manifest.hasActionWithoutPopup = hasAction && popup == nil
+        manifest.optionalPermissions = optional.filter { !isPattern($0) }
+        manifest.optionalHostPermissions = strings(object["optional_host_permissions"]) + optional.filter(isPattern)
         manifest.optionsPage = options.flatMap { $0.isEmpty ? nil : normalize($0) }
         manifest.rulesets = rulesets
         return .success(manifest)
@@ -193,12 +207,14 @@ public struct ExtensionManifest: Equatable, Sendable {
 
     /// The `chrome.*` namespaces the host provides.
     public static let supportedNamespaces: Set<String> = [
-        "runtime", "storage", "i18n", "tabs", "alarms", "extension", "declarativeNetRequest",
+        "runtime", "storage", "i18n", "tabs", "alarms", "extension", "declarativeNetRequest", "scripting",
+        "contextMenus", "menus", "notifications", "permissions", "windows", "webNavigation",
     ]
-    /// Namespaces whose calls do nothing (a TV has no toolbar, shortcuts, context menus or font
-    /// settings), so code that sets a badge or registers a shortcut keeps running.
+    /// Namespaces whose calls do nothing (a TV has no toolbar, shortcuts or font settings), so code
+    /// that sets a badge or registers a shortcut keeps running. The toolbar button's `onClicked`
+    /// works: This Site offers the button.
     public static let ignoredNamespaces: Set<String> = [
-        "browserAction", "action", "pageAction", "commands", "contextMenus", "menus", "permissions", "fontSettings",
+        "browserAction", "action", "pageAction", "commands", "fontSettings",
     ]
 
     public static func support(ofNamespace name: String) -> Support {
@@ -210,7 +226,7 @@ public struct ExtensionManifest: Equatable, Sendable {
     /// Permissions as the namespaces they open, sorted into works, ignored and missing.
     /// Host patterns and `unlimitedStorage` and `activeTab` are not namespaces.
     public var permissionSupport: [(permission: String, support: Support)] {
-        permissions.filter { !["unlimitedStorage", "activeTab", "scripting"].contains($0) }.map { permission in
+        permissions.filter { !["unlimitedStorage", "activeTab"].contains($0) }.map { permission in
             let namespace: String =
                 switch permission {
                 case "webRequestBlocking": "webRequest"

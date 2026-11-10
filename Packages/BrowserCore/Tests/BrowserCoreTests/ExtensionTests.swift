@@ -91,7 +91,8 @@ import Testing
         #expect(!manifest.isWebAccessible("img/a.png", from: URL(string: "https://other.test/")))
         #expect(!manifest.isWebAccessible("content.js", from: URL(string: "https://example.com/p")))
         let support = Dictionary(uniqueKeysWithValues: manifest.permissionSupport.map { ($0.permission, $0.support) })
-        #expect(support == ["storage": .works, "tabs": .works, "contextMenus": .ignored, "notifications": .missing])
+        // Menus show in This Site and notifications as a toast (docs/extension-compat.md).
+        #expect(support == ["storage": .works, "tabs": .works, "contextMenus": .works, "notifications": .works])
     }
 
     @Test("MV2: background scripts, string resources for every page, host patterns among the permissions")
@@ -137,8 +138,8 @@ import Testing
     @Test("The code scan names the namespaces that would throw")
     func scan() {
         let code =
-            "chrome.storage.local.get(); chrome.webRequest.onBeforeRequest.addListener(); browser.notifications.create(); chrome.browserAction.setIcon(); chrome.dom"
-        #expect(ExtensionManifest.missingNamespaces(in: code) == ["notifications", "webRequest"])
+            "chrome.storage.local.get(); chrome.webRequest.onBeforeRequest.addListener(); browser.cookies.getAll(); chrome.browserAction.setIcon(); chrome.scripting.executeScript(); chrome.dom"
+        #expect(ExtensionManifest.missingNamespaces(in: code) == ["cookies", "webRequest"])
     }
 
     @Test("Ids look like Chrome's and stay the same for the same address")

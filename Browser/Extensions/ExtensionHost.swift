@@ -25,13 +25,13 @@ enum ExtensionHost {
 
     // MARK: Tabs and frames
 
-    private final class WeakView {
+    final class WeakView {
         weak var view: BrowserWebView?
         init(_ view: BrowserWebView) { self.view = view }
     }
 
     /// Tab numbers, one per web view, for `sender.tab.id` and `tabs.*`.
-    private static var tabs: [Int: WeakView] = [:]
+    static var tabs: [Int: WeakView] = [:]
     private static var nextTab = 1
 
     struct Frame {
@@ -41,7 +41,7 @@ enum ExtensionHost {
     }
 
     /// Frames that said hello, by extension, tab and frame token (`documentId`).
-    private static var frames: [String: [Int: [String: Frame]]] = [:]
+    static var frames: [String: [Int: [String: Frame]]] = [:]
     private static var nextFrame: [Int: Int] = [:]
 
     /// The web view's tab number, made on first use.
@@ -54,16 +54,26 @@ enum ExtensionHost {
         return id
     }
 
-    /// A new document: the frames of the old one are gone, and so are their ports.
+    /// A new document: the frames of the old one are gone, and so are their ports and the
+    /// `activeTab` grants for it. Listeners hear `webNavigation.onCommitted` and `tabs.onUpdated`.
     static func pageCommitted(_ view: BrowserWebView) {
         guard let entry = tabs.first(where: { $0.value.view === view }) else { return }
         framesGone(inTab: entry.key)
+        for id in activeTabGrants.keys { activeTabGrants[id]?.remove(entry.key) }
+        tabEvent(view, tab: entry.key, committed: true)
+    }
+
+    /// The page finished loading: `webNavigation.onDOMContentLoaded`, `onCompleted` and
+    /// `tabs.onUpdated` with `complete`.
+    static func pageFinished(_ view: BrowserWebView) {
+        tabEvent(view, tab: tabID(for: view), committed: false)
     }
 
     /// The tab's web view went away.
     static func tabClosed(_ tab: Int) {
         framesGone(inTab: tab)
         tabs[tab] = nil
+        sendEvent("tabs.onRemoved", args: [tab, ["windowId": 1, "isWindowClosing": false]], isPrivate: nil)
     }
 
     private static func framesGone(inTab tab: Int) {
@@ -72,7 +82,7 @@ enum ExtensionHost {
         for id in ports.keys { closePorts(id) { $0.isIn(tab: tab) } }
     }
 
-    private static func tabInfo(_ id: Int, view: BrowserWebView) -> [String: Any] {
+    static func tabInfo(_ id: Int, view: BrowserWebView) -> [String: Any] {
         [
             "id": id, "index": id, "windowId": 1, "active": view.window != nil, "highlighted": view.window != nil,
             "incognito": view.isPrivate, "url": view.url?.absoluteString ?? "", "title": view.title ?? "",
@@ -128,9 +138,28 @@ enum ExtensionHost {
             portMessage(id, port: port, text: text, from: endpoint)
         case .portDisconnect(let port, let noListener):
             portDisconnect(id, port: port, from: endpoint, noListener: noListener)
+        case .unsupported(let name, let ignored):
+            noteUnsupported(record, api: name, ignored: ignored)
+        case .injected(let call, let text):
+            injectionFinished(call, text: text)
+        case .listen, .api:
+            // Content scripts have neither: the shim gives them no such namespace.
+            answer(["error": "This API is only in the background page"])
         case .tabs, .fetch, .netRules, .openOptionsPage:
             answer(["error": "This API is only in the background page"])
         }
+    }
+
+    /// Extension and API pairs already in the log this launch.
+    private static var reportedUnsupported: Set<String> = []
+
+    /// One line per extension and API a launch: which call stopped an extension, or did nothing.
+    static func noteUnsupported(_ record: InstalledExtension, api: String, ignored: Bool) {
+        guard reportedUnsupported.insert(record.id + " " + api).inserted else { return }
+        Diagnostics.log(
+            .engine,
+            "Extension \(record.name) called \(api), "
+                + (ignored ? "which does nothing here" : "which this browser does not have"))
     }
 
     /// Who a `runtime.sendMessage` reaches.
@@ -300,11 +329,12 @@ enum ExtensionHost {
 
     // MARK: Background pages
 
-    private static var backgrounds: [String: ExtensionBackground] = [:]
+    static var backgrounds: [String: ExtensionBackground] = [:]
 
     /// The extension's background page, started when needed.
     static func background(for loaded: ExtensionLibrary.Loaded) -> ExtensionBackground {
         if let running = backgrounds[loaded.record.id] { return running }
+        ExtensionLibrary.shared.backgroundStarted(loaded.record.id)
         let background = ExtensionBackground(loaded: loaded)
         backgrounds[loaded.record.id] = background
         return background
@@ -503,6 +533,14 @@ enum ExtensionHost {
         switch message.kind {
         case .hello, .reload, .ready, .respond:
             break
+        case .unsupported(let name, let ignored):
+            noteUnsupported(loaded.record, api: name, ignored: ignored)
+        case .api(let namespace, let action, let args):
+            handleAPI(loaded, namespace: namespace, action: action, args: args, answer: answer)
+        case .injected(let call, let text):
+            injectionFinished(call, text: text)
+        case .listen(let event):
+            if endpoint == .background { listeners[id, default: []].insert(event) }
         case .storage(let area, let action, let items, let keys):
             answer(storage(id, area: area, action: action, items: items, keys: keys, isPrivate: false))
         case .sendMessage(let text):
@@ -536,7 +574,7 @@ enum ExtensionHost {
                 }
                 answer(["tabs": list.sorted { ($0["id"] as? Int ?? 0) < ($1["id"] as? Int ?? 0) }])
             case "get":
-                guard let tabId, let view = tabs[tabId]?.view else {
+                guard let tabId, let view = tabs[tabId]?.view, !view.isPrivate || loaded.record.runsInPrivateTabs else {
                     return answer(["error": "No tab with id \(tabId ?? -1)."])
                 }
                 answer(["tab": tabInfo(tabId, view: view)])

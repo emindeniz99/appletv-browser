@@ -1,0 +1,292 @@
+//
+//  ExtensionMenus.swift
+//  BrowserCore
+//
+//  What an extension puts in menus (`contextMenus` and Firefox's `menus`), shown under its name
+//  in This Site, as the TV has no context menu or toolbar; and `permissions`, granted within what
+//  the manifest declares. Rules in docs/engine.md (Extensions).
+//
+
+import Foundation
+
+/// One `contextMenus.create` item.
+public struct ExtensionMenuItem: Codable, Equatable, Sendable {
+    public var id: String
+    public var title: String
+    public var parentId: String?
+    /// `normal`, `checkbox`, `radio` or `separator`.
+    public var type: String
+    public var checked: Bool
+    public var enabled: Bool
+    public var visible: Bool
+    public var contexts: [String]
+    public var documentUrlPatterns: [String]
+
+    public init(
+        id: String, title: String, parentId: String? = nil, type: String = "normal", checked: Bool = false,
+        enabled: Bool = true, visible: Bool = true, contexts: [String] = ["page"], documentUrlPatterns: [String] = []
+    ) {
+        self.id = id
+        self.title = title
+        self.parentId = parentId
+        self.type = type
+        self.checked = checked
+        self.enabled = enabled
+        self.visible = visible
+        self.contexts = contexts
+        self.documentUrlPatterns = documentUrlPatterns
+    }
+}
+
+/// An extension's menu items, in the order they were made.
+public struct ExtensionMenus: Codable, Equatable, Sendable {
+    public typealias Failure = ExtensionScripting.Failure
+
+    public var items: [ExtensionMenuItem] = []
+    /// Ids made in this launch: making one of them again is an error, as in Chrome. Items kept from
+    /// an earlier launch are replaced instead, since Chrome keeps an extension's items across
+    /// restarts and an extension that makes them at each start would otherwise fail.
+    public var madeThisLaunch: Set<String> = []
+
+    public init(items: [ExtensionMenuItem] = []) { self.items = items }
+
+    private enum CodingKeys: String, CodingKey { case items }
+
+    /// The most items an extension may have.
+    public static let maxItems = 100
+
+    /// The contexts a TV has: the page itself, its frames, and the toolbar button that is not there
+    /// (its items are shown with the page's). Items only for a selection, a link, an image, a video
+    /// or a field never show.
+    public static let shownContexts: Set<String> = [
+        "all", "page", "frame", "action", "browser_action", "page_action",
+    ]
+
+    /// `contextMenus.create`: the item's id (`generated` when the extension gave none).
+    public mutating func create(_ properties: [String: Any], generated: String) -> Result<String, Failure> {
+        let id = Self.id(properties["id"]) ?? generated
+        if madeThisLaunch.contains(id) { return .failure(Failure("Cannot create item with duplicate id \(id)")) }
+        var item = ExtensionMenuItem(id: id, title: "")
+        if let failure = apply(properties, to: &item) { return .failure(failure) }
+        if item.type != "separator", item.title.isEmpty {
+            return .failure(Failure("Property 'title' is required for this type of menu item."))
+        }
+        if let index = items.firstIndex(where: { $0.id == id }) {
+            items[index] = item
+        } else {
+            guard items.count < Self.maxItems else { return .failure(Failure("Too many menu items.")) }
+            items.append(item)
+        }
+        madeThisLaunch.insert(id)
+        return .success(id)
+    }
+
+    /// `contextMenus.update`.
+    public mutating func update(_ id: String, _ properties: [String: Any]) -> Failure? {
+        guard let index = items.firstIndex(where: { $0.id == id }) else {
+            return Failure("Cannot find menu item with id \(id)")
+        }
+        var item = items[index]
+        if let failure = apply(properties, to: &item) { return failure }
+        items[index] = item
+        return nil
+    }
+
+    /// `contextMenus.remove`: the item and the items under it.
+    public mutating func remove(_ id: String) -> Failure? {
+        guard items.contains(where: { $0.id == id }) else { return Failure("Cannot find menu item with id \(id)") }
+        var gone: Set<String> = [id]
+        var grew = true
+        while grew {
+            let before = gone.count
+            for item in items where item.parentId.map(gone.contains) == true { gone.insert(item.id) }
+            grew = gone.count > before
+        }
+        items.removeAll { gone.contains($0.id) }
+        madeThisLaunch.subtract(gone)
+        return nil
+    }
+
+    public mutating func removeAll() {
+        items = []
+        madeThisLaunch = []
+    }
+
+    private func apply(_ properties: [String: Any], to item: inout ExtensionMenuItem) -> Failure? {
+        if let title = properties["title"] as? String { item.title = title }
+        if let type = properties["type"] as? String {
+            guard ["normal", "checkbox", "radio", "separator"].contains(type) else {
+                return Failure("Invalid value for 'type'.")
+            }
+            item.type = type
+        }
+        if let checked = properties["checked"] as? Bool { item.checked = checked }
+        if let enabled = properties["enabled"] as? Bool { item.enabled = enabled }
+        if let visible = properties["visible"] as? Bool { item.visible = visible }
+        if let contexts = (properties["contexts"] as? [Any])?.compactMap({ $0 as? String }) { item.contexts = contexts }
+        if let patterns = (properties["documentUrlPatterns"] as? [Any])?.compactMap({ $0 as? String }) {
+            item.documentUrlPatterns = patterns
+        }
+        if properties.keys.contains("parentId") {
+            let parent = Self.id(properties["parentId"])
+            if let parent {
+                guard parent != item.id, items.contains(where: { $0.id == parent }) else {
+                    return Failure("Cannot find menu item with id \(parent)")
+                }
+            }
+            item.parentId = parent
+        }
+        return nil
+    }
+
+    /// An id is a string or a number.
+    public static func id(_ value: Any?) -> String? {
+        if let string = value as? String { return string }
+        if let number = value as? NSNumber { return number.stringValue }
+        return nil
+    }
+
+    /// One row This Site shows.
+    public struct Entry: Equatable, Sendable {
+        public var id: String
+        /// The item's title after its parents', "Parent › Item".
+        public var title: String
+        public var type: String
+        public var checked: Bool
+        public var enabled: Bool
+    }
+
+    /// The items to show on `page`: visible, in a context the TV has, allowed on the page, not a
+    /// separator, and not a parent (its children show with its title before theirs).
+    public func entries(for page: URL?) -> [Entry] {
+        let byId = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let parents = Set(items.compactMap(\.parentId))
+        func shown(_ item: ExtensionMenuItem) -> Bool {
+            guard item.visible, !Set(item.contexts).isDisjoint(with: Self.shownContexts) else { return false }
+            if !item.documentUrlPatterns.isEmpty {
+                guard let page,
+                    ScriptMatcher(
+                        matches: item.documentUrlPatterns, excludeMatches: [], includeGlobs: [], excludeGlobs: []
+                    ).matches(page)
+                else { return false }
+            }
+            return item.parentId.flatMap { byId[$0] }.map(shown) ?? true
+        }
+        return items.compactMap { item in
+            guard item.type != "separator", !parents.contains(item.id), shown(item) else { return nil }
+            var titles = [item.title]
+            var enabled = item.enabled
+            var parent = item.parentId.flatMap { byId[$0] }
+            var depth = 0
+            while let current = parent, depth < 10 {
+                titles.insert(current.title, at: 0)
+                enabled = enabled && current.enabled
+                parent = current.parentId.flatMap { byId[$0] }
+                depth += 1
+            }
+            return Entry(
+                id: item.id, title: titles.joined(separator: " › ").replacingOccurrences(of: "%s", with: ""),
+                type: item.type, checked: item.checked, enabled: enabled)
+        }
+    }
+
+    /// A press on item `id`: a checkbox turns over, a radio item is chosen in its group (the radio
+    /// items next to it under the same parent). Answers `contextMenus.onClicked`'s info, or nil
+    /// when there is no such item or it is disabled.
+    public mutating func click(_ id: String, page: URL?, frameId: Int = 0) -> [String: Any]? {
+        guard let index = items.firstIndex(where: { $0.id == id }), items[index].enabled else { return nil }
+        let item = items[index]
+        let wasChecked = item.checked
+        switch item.type {
+        case "checkbox":
+            items[index].checked.toggle()
+        case "radio":
+            var start = index
+            while start > 0, items[start - 1].type == "radio", items[start - 1].parentId == item.parentId { start -= 1 }
+            var end = index
+            while end + 1 < items.count, items[end + 1].type == "radio", items[end + 1].parentId == item.parentId {
+                end += 1
+            }
+            for other in start...end { items[other].checked = other == index }
+        default:
+            break
+        }
+        var info: [String: Any] = [
+            "menuItemId": Self.number(id), "editable": false, "frameId": frameId,
+            "pageUrl": page?.absoluteString ?? "",
+        ]
+        if frameId == 0 { info["frameUrl"] = page?.absoluteString ?? "" }
+        if let parent = item.parentId { info["parentMenuItemId"] = Self.number(parent) }
+        if item.type == "checkbox" || item.type == "radio" {
+            info["checked"] = items[index].checked
+            info["wasChecked"] = wasChecked
+        }
+        return info
+    }
+
+    /// An id the extension gave as a number goes back to it as one.
+    static func number(_ id: String) -> Any { Int(id).map { $0 as Any } ?? id }
+}
+
+/// `permissions.request`, `contains`, `getAll` and `remove` without prompts: the TV has no
+/// permission dialog, so whatever the manifest declares, required or optional, is granted, and
+/// anything else is refused as Chrome refuses it.
+public enum ExtensionPermissions {
+    /// What `request`, `contains` and `remove` are asked about.
+    public struct Request: Equatable, Sendable {
+        public var permissions: [String]
+        public var origins: [String]
+
+        public init(_ object: [String: Any]) {
+            permissions = (object["permissions"] as? [Any])?.compactMap { $0 as? String } ?? []
+            origins = (object["origins"] as? [Any])?.compactMap { $0 as? String } ?? []
+        }
+    }
+
+    /// Whether the manifest declares everything `request` names; `request` and `contains` both
+    /// answer this.
+    public static func declares(_ request: Request, in manifest: ExtensionManifest) -> Bool {
+        let declared = Set(manifest.permissions + manifest.optionalPermissions)
+        let hosts = manifest.hostPermissions + manifest.optionalHostPermissions
+        return request.permissions.allSatisfy(declared.contains) && request.origins.allSatisfy { covers(hosts, $0) }
+    }
+
+    /// `permissions.request`: true, or Chrome's error for what the manifest does not name.
+    public static func request(_ request: Request, in manifest: ExtensionManifest) -> Result<
+        Bool, ExtensionScripting.Failure
+    > {
+        declares(request, in: manifest)
+            ? .success(true) : .failure(.init("Only permissions specified in the manifest may be requested."))
+    }
+
+    /// `permissions.getAll`.
+    public static func all(in manifest: ExtensionManifest) -> [String: Any] {
+        [
+            "permissions": manifest.permissions + manifest.optionalPermissions,
+            "origins": manifest.hostPermissions + manifest.optionalHostPermissions,
+        ]
+    }
+
+    /// Whether one of `hosts` (match patterns) covers `origin`, itself a match pattern.
+    static func covers(_ hosts: [String], _ origin: String) -> Bool {
+        if hosts.contains(origin) { return true }
+        if hosts.contains(where: { $0 == "<all_urls>" || $0 == "*://*/*" }) { return true }
+        guard let sample = sampleAddress(origin) else { return false }
+        return ScriptMatcher(matches: hosts, excludeMatches: [], includeGlobs: [], excludeGlobs: []).matches(sample)
+    }
+
+    /// An address the pattern matches, to test it against broader ones: `*` scheme as https, a
+    /// `*.` host as a subdomain of it, a path `*` as one.
+    static func sampleAddress(_ pattern: String) -> URL? {
+        guard pattern != "<all_urls>", let schemeEnd = pattern.range(of: "://") else { return nil }
+        var scheme = String(pattern[..<schemeEnd.lowerBound])
+        if scheme == "*" { scheme = "https" }
+        let rest = pattern[schemeEnd.upperBound...]
+        let slash = rest.firstIndex(of: "/") ?? rest.endIndex
+        var host = String(rest[..<slash])
+        if host == "*" { return nil }
+        if host.hasPrefix("*.") { host = "wbsample." + host.dropFirst(2) }
+        let path = String(rest[slash...]).replacingOccurrences(of: "*", with: "wbsample")
+        return URL(string: "\(scheme)://\(host)\(path.isEmpty ? "/" : path)")
+    }
+}

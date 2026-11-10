@@ -2571,6 +2571,12 @@ final class BrowserViewController: UIViewController {
                     self?.dismiss(animated: true) {
                         if let view = tab?.webView { UserscriptHost.run(command, in: view) }
                     }
+                },
+                extensionCommands: tab.webView.map(ExtensionHost.commands(in:)) ?? [],
+                runExtensionCommand: { [weak self, weak tab] command in
+                    self?.dismiss(animated: true) {
+                        if let view = tab?.webView { ExtensionHost.run(command, in: view) }
+                    }
                 })
             presentPanel(
                 SiteSettingsView(
