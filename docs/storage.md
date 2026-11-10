@@ -53,6 +53,7 @@ files before any store is made.
 | Survives | Where |
 | --- | --- |
 | Settings | `UserDefaults` |
+| Search engines of the user's and changed keywords, 20 engines | `UserDefaults` key `settings.searchEngines`, 3 KB share |
 | Bookmarks and favourites, up to 1,500 typical ones | `UserDefaults`, 328 KB share |
 | Per-site zoom, 200 sites (This Site's zoom buttons and Fit to Width write here too) | `UserDefaults`, 8 KB share |
 | This Site's other choices (Request As, Dark Pages, Pointer Mode, Autoplay, Pop-ups, JavaScript, Strict Security, Referrer), 200 sites | `UserDefaults` key `settings.sitePreferences`, 8 KB share |
@@ -282,7 +283,8 @@ far below the 512 KB warning, measured as the app encodes them:
 | Installed userscripts and extensions | 12 | 5 KB | 1 KB |
 | Per-site CSS and hidden elements | 60 | 3 KB | 512 bytes |
 | The phone remote's paired phones | 8 | 3 KB | 384 bytes |
-| Left for the settings | | 13 KB | |
+| Search engines and changed keywords (each profile's suite) | 27 | 3 KB | 640 bytes |
+| Left for the settings | | 10 KB | |
 
 A typical bookmark (a 35-character title, an 80-character URL) takes about
 225 bytes, so 1,500 fit. Past the share a new favourite is refused with a
@@ -322,7 +324,23 @@ profile's validators to `blocking.listState` and left its choices where
 they were. The
 settings room went from 32 to 16 KB to make room for both shares, and to
 14 KB for the paired phones and 13 KB when they gained their details
-(2026-11-08); the settings take about 1 KB.
+(2026-11-08), and 10 KB for the search engines (2026-11-10); the settings
+take about 1 KB.
+
+A profile's search engines (`SearchEngines` in BrowserCore) store only
+what differs from the built-in list: each engine of the user's (`i` its
+id, `n` a name of at most 40 characters, `u` an address of at most 300,
+`k` its keyword) and a built-in engine's changed keyword (`{"i":"google",
+"k":"gg"}`, about 25 bytes), as JSON text under `settings.searchEngines`.
+The default engine's id stays under `settings.searchEngine`: a built-in
+one's `SearchEngine` raw value, as before, or `custom-` and 8 hex digits.
+A typical engine (YouTube's results address and `yt`) takes about 110
+bytes, so the 20 allowed take about 2.2 KB. An add or edit that would
+leave the share is refused (`engine-full` on the phone), and a test adds
+engines at their longest, names in four-byte characters, until one is
+refused, and checks the records still fit. A load leaves out a record it
+cannot check (an address another build allowed, a repeated keyword), and a
+default whose engine is gone becomes Google.
 
 A paired phone's record (`PairedPhone` in BrowserCore: one-letter keys,
 whole seconds, a field left out when unknown) takes about 130 bytes with
@@ -443,7 +461,7 @@ an unlisted setting, and finds none of them in the file's bytes.
 
 | Section | On by default | What it holds | Where it comes from |
 | --- | --- | --- | --- |
-| Settings | yes | the profile's own settings that differ from the defaults: 35 keys, each with the values Settings offers | the suite's own domain (`persistentDomain`), never a registered default or a launch argument |
+| Settings | yes | the profile's own settings that differ from the defaults: 36 keys, each with the values Settings offers, the search engines among them | the suite's own domain (`persistentDomain`), never a registered default or a launch argument |
 | Bookmarks & Favorites | yes | every bookmark, with its favourite flag, date and icon record | `library.bookmarks` |
 | Website Settings | yes | per-site zoom, This Site's choices, the sites with ad blocking off, cookie banners off, tracking parameters kept | `settings.siteZoomList`, `settings.sitePreferences`, `blocking.offSites`, `cookieBanners.offSites`, `trackingParameters.keptSites` |
 | Block Lists | yes | which lists the profile turned on or off | `blocking.lists` (the profile's choices only) |
@@ -511,7 +529,10 @@ holds, and what Merge and Replace would do; nothing is written yet.
   takes from the file) and extension with its files and stored values.
 - Every value passes the checks a normal load makes, or is skipped:
   settings against `BackupSettings.rules` (an unknown choice, a speed
-  Settings does not offer, text with control characters), web addresses
+  Settings does not offer, text with control characters; the search
+  engines' records as `SearchEngines` reads them at launch, so a record a
+  load would drop never comes in, and a default engine id must be one),
+  web addresses
   (http or https with a host, 2,048 characters), sites, zooms within
   25–1,000%, the reading sizes Settings offers, subtitle delays on the
   half-second steps, positions that are numbers.

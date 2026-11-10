@@ -18,8 +18,23 @@ final class BrowserSettings {
     /// Device-wide settings (`ProfileStorage.device`).
     @ObservationIgnored private let device: UserDefaults
 
-    var searchEngine: SearchEngine {
-        didSet { defaults.set(searchEngine.rawValue, forKey: Keys.searchEngine) }
+    /// The profile's search engines and which one is the default (`SearchEngines`): the default's
+    /// id under the Search Engine key (a built-in one's raw value, as before), the user's engines
+    /// and changed keywords as JSON text within `DefaultsBudget.searchEngines`.
+    var searchEngines: SearchEngines {
+        didSet {
+            defaults.set(searchEngines.defaultID, forKey: Keys.searchEngine)
+            if searchEngines.records.isEmpty {
+                defaults.removeObject(forKey: Keys.searchEngines)
+            } else if let data = searchEngines.encoded {
+                defaults.set(String(decoding: data, as: UTF8.self), forKey: Keys.searchEngines)
+            }
+        }
+    }
+    /// The engine the address bar searches; any of `searchEngines`.
+    var searchEngine: SearchEngineEntry {
+        get { searchEngines.defaultEngine }
+        set { searchEngines.defaultID = newValue.id }
     }
     var userAgentMode: UserAgentMode {
         didSet { defaults.set(userAgentMode.rawValue, forKey: Keys.userAgent) }
@@ -167,6 +182,7 @@ final class BrowserSettings {
 
     private enum Keys {
         static let searchEngine = "settings.searchEngine"
+        static let searchEngines = "settings.searchEngines"
         static let userAgent = "settings.userAgent"
         static let homePage = "settings.homePage"
         static let accentTheme = "settings.accentTheme"
@@ -254,7 +270,9 @@ final class BrowserSettings {
             Keys.trustedClicks: false,
             Keys.pageHover: true,
         ])
-        searchEngine = SearchEngine(rawValue: defaults.string(forKey: Keys.searchEngine) ?? "") ?? .default
+        searchEngines = SearchEngines(
+            defaultID: defaults.string(forKey: Keys.searchEngine),
+            stored: defaults.string(forKey: Keys.searchEngines).map { Data($0.utf8) })
         userAgentMode = UserAgentMode(rawValue: defaults.string(forKey: Keys.userAgent) ?? "") ?? .desktop
         homePage = defaults.string(forKey: Keys.homePage) ?? ""
         accentTheme = AccentTheme(stored: defaults.string(forKey: Keys.accentTheme))

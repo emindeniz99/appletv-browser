@@ -195,6 +195,10 @@ public struct RemoteState: Codable, Sendable, Equatable {
     /// When the Library's lists last changed on the TV (`LibraryRevisions`); absent in Guest and
     /// while the profile is locked.
     public var library: LibraryRevisions? = nil
+    /// When the description of the settings last changed on the TV (a value, what is dimmed, the
+    /// engines, the profile), so an open Settings page asks again; absent while the profile is
+    /// locked. Says nothing about the values.
+    public var settings: Int? = nil
 
     /// A tab as the browser knows it.
     public struct TabInput: Sendable {
