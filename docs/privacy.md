@@ -323,6 +323,10 @@ settings are stored as they are without a PIN
   twice as long after each further one, up to 15 minutes.
 - A forgotten PIN has no reset: deleting the profile, with its data, is
   the way past it.
+- A profile the app opens by itself, the default one after the open
+  profile was deleted or the open one again after a restore, opens behind
+  the locked picker when it has a PIN nobody typed (`ProfileOpening`):
+  knowing one profile's PIN is no way into another.
 - From a phone, every edit, delete or copy of a profile with a PIN first
   needs that profile's PIN, typed on the phone's own pad and checked on the
   TV with the same attempt count and waits; it lets that one phone session

@@ -847,7 +847,8 @@ in BrowserCore, and a copy is `ProfileCopy`.
   profile can be renamed too.
 - **Delete…**, after a question, deletes it as Settings > Profiles does
   (`ProfileActions.delete`); deleting the active profile opens the default
-  profile first, as on the TV. The default profile cannot be deleted
+  profile first, as on the TV, behind the TV's locked picker when the
+  default profile has a PIN (every phone session locks again then). The default profile cannot be deleted
   (`profile-default`).
 - **Copy Into Another…** picks the profile to write into, then asks
   `{"t":"prof","op":"preview","from","to"}`; the TV answers this phone with
