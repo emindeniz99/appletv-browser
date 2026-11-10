@@ -175,10 +175,14 @@ async function checkDiagnostics({ page, check, sim, bundle, stamp, click }: {
   await page.until("$live('#diagLines')?.dataset.count === '1'", 3000);
   check('the search finds the one line that names it', (await page.run("return $live('#diagLines')?.dataset.count;")) === '1');
 
+  // The page's CSP lets nothing fetch a blob: address, so the file is read from the Blob the panel
+  // makes for its link.
+  await page.run(`window.__blobs = []; const make = URL.createObjectURL;
+    URL.createObjectURL = (blob) => { window.__blobs.push(blob); return make.call(URL, blob); }; return true;`);
   await click('#diagSaveFile');
   await page.until("$live('#diagSave')", 3000);
-  const file = await page.run(`const a = $live('#diagSave'); const text = await (await fetch(a.href)).text();
-    return { name: a.getAttribute('download'), text };`);
+  const file = await page.run(`const a = $live('#diagSave'); const blob = window.__blobs.at(-1);
+    return { name: a.getAttribute('download'), text: blob ? await blob.text() : '' };`);
   const lines = Number(await page.run("return $live('#diagInfo')?.dataset.lines;"));
   check('Save as File is a .txt of the same lines, the other profile\'s address left out',
     /\.txt$/.test(file.name) && file.text.split('\n').filter(Boolean).length === lines && file.text.includes(own)
