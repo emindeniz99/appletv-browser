@@ -10,9 +10,10 @@
 
 import Foundation
 
-/// What a list blocks, for the Settings sections.
+/// What a list blocks, for the Settings sections. `custom` is a list the owner added by its
+/// address (`CustomBlocklists`), whatever it blocks.
 public enum BlocklistKind: String, Codable, CaseIterable, Sendable {
-    case ads, privacy, malware, annoyances, social, regional, other
+    case ads, privacy, malware, annoyances, social, regional, other, custom
 }
 
 public struct Blocklist: Codable, Equatable, Hashable, Sendable, Identifiable {

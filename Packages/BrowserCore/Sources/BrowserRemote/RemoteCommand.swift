@@ -42,6 +42,8 @@ public enum RemoteCommand: Sendable, Equatable {
     /// The Settings page: the description, a setting's new value, the search engines (`set`,
     /// `engine`; `SettingsCommand`).
     case settings(SettingsCommand)
+    /// My Filters and the lists added by address (`filters`; `FiltersCommand`).
+    case filters(FiltersCommand)
     /// Add-ons on the phone (`addons`, `addon`; `AddOnCommand`).
     case addOns(AddOnCommand)
     case media(Media)
@@ -207,6 +209,9 @@ public enum RemoteCommand: Sendable, Equatable {
         case "set", "engine":
             guard let command = SettingsCommand(message) else { return nil }
             self = .settings(command)
+        case "filters":
+            guard let command = FiltersCommand(message) else { return nil }
+            self = .filters(command)
         case "addons", "addon":
             guard let command = AddOnCommand(message) else { return nil }
             self = .addOns(command)

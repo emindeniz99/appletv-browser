@@ -3,7 +3,7 @@
 
 import { useState } from 'react';
 import { Button, Form, Input, Label, ListBox, ListBoxItem, Popover, Select, SelectValue, Switch, TextField } from 'react-aria-components';
-import { ChevronDown, House, Scan, Share, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { ChevronDown, House, ListFilter, Scan, Share, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { send, toast, transport, useStore } from './store';
 import { known, t, type Key } from './strings';
 import type { Setting } from './types';
@@ -70,7 +70,9 @@ function SettingRow({ setting }: { setting: Setting }) {
   );
 }
 
-export function SiteSheet({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+export function SiteSheet({ isOpen, onClose, onAddRule }: {
+  isOpen: boolean; onClose: () => void; onAddRule: (site: string) => void;
+}) {
   const { state } = useStore();
   const site = state?.site;
   const [ask, setAsk] = useState<{ title: string; text: string; run: () => void } | null>(null);
@@ -85,6 +87,8 @@ export function SiteSheet({ isOpen, onClose }: { isOpen: boolean; onClose: () =>
             <div className="btns">
               <Button className="btn wrap" isDisabled={!actions.fit} onPress={() => send({ t: 'site', op: 'fit' })}><Scan aria-hidden /><span>{t('fit')}</span></Button>
               <Button className="btn wrap" isDisabled={!actions.home} onPress={() => send({ t: 'site', op: 'home' })}><House aria-hidden /><span>{t('setHome')}</span></Button>
+              <Button className="btn wrap" id="siteAddRule" isDisabled={!site.name || site.isPrivate}
+                onPress={() => site.name && onAddRule(site.name)}><ListFilter aria-hidden /><span>{t('filtersAddRule')}</span></Button>
             </div>
           </div>
           {site.isPrivate && <p className="small muted">{t('sitePrivate')}</p>}

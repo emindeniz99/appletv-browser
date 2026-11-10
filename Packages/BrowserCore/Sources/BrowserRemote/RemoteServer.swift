@@ -133,6 +133,8 @@ public final class RemoteServer: @unchecked Sendable {
     private var uploads = BookmarkUploads()
     /// Backups to restore, the same way (`BackupTransfer.uploads`).
     private var restores = BookmarkUploads(BackupTransfer.uploads)
+    /// My Filters' text, the same way (`FiltersCommand.uploads`).
+    private var filterUploads = BookmarkUploads(FiltersCommand.uploads)
     /// Add-on files and the editor's code, the same way (`AddOnUploads.kind`).
     private var addOnUploads = BookmarkUploads(AddOnUploads.kind)
     /// Subtitle files for the native player, the same way (`SubtitleTransfer.uploads`).
@@ -577,6 +579,7 @@ public final class RemoteServer: @unchecked Sendable {
         locks.forget(link.id)
         uploads.forget(link.id)
         restores.forget(link.id)
+        filterUploads.forget(link.id)
         addOnUploads.forget(link.id)
         subtitleFiles.forget(link.id)
         if case .pending(let request) = link.holder, pending.removeValue(forKey: request) != nil {
@@ -819,6 +822,7 @@ public final class RemoteServer: @unchecked Sendable {
             }
             if case .bookmarks(.part(let part)) = command { return upload(part, from: link) }
             if case .backup(.part(let part)) = command { return restoreUpload(part, from: link) }
+            if case .filters(.part(let part)) = command { return filtersUpload(part, from: link) }
             if case .addOns(.part(let part)) = command { return addOnUpload(part, from: link) }
             if case .subtitles(.part(let part, let name)) = command {
                 return subtitleUpload(part, name: name, from: link)
@@ -851,6 +855,19 @@ public final class RemoteServer: @unchecked Sendable {
         case .failed(let code):
             onEvent(.refused("backup file: \(code)"))
             reply(["t": "restore", "op": "failed", "id": part.id, "code": code], to: link)
+        }
+    }
+
+    /// A part of My Filters' text, as `upload` does for a bookmark file.
+    private func filtersUpload(_ part: BookmarkUploads.Part, from link: PhoneLink) {
+        switch filterUploads.receive(part, from: link.id, now: now) {
+        case .waiting:
+            return
+        case .complete(let text):
+            enqueue(.filters(.save(text: text)), from: link.id)
+        case .failed(let code):
+            onEvent(.refused("filters: \(code)"))
+            reply(["t": "filters", "op": "failed", "id": part.id, "code": code], to: link)
         }
     }
 

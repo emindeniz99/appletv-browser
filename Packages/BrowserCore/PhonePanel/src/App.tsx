@@ -15,6 +15,7 @@ import { Avatar, LockScreen, PinSheet, ProfilesSheet } from './Profiles';
 import { ShareBanner, ShortcutSheet } from './Share';
 import { HomeSheet, NameCard, PhoneSheet, SiteSheet } from './Sheets';
 import { send, toast, transport, useStore } from './store';
+import { startWithRule } from './filtersData';
 import { t } from './strings';
 import { host, Toast } from './ui';
 
@@ -174,7 +175,8 @@ export function App() {
           ))}
         </TabList>
       </Tabs>
-      <SiteSheet isOpen={sheet === 'site'} onClose={() => setSheet(null)} />
+      <SiteSheet isOpen={sheet === 'site'} onClose={() => setSheet(null)}
+        onAddRule={(site) => { startWithRule(`${site}##`); setSheet('library'); }} />
       <PhoneSheet isOpen={sheet === 'phone'} onClose={() => setSheet(null)} speed={speed}
         setSpeed={(value) => { setSpeed(value); saveSpeed(value); }}
         onRename={() => { setSheet(null); setAskName(true); }}

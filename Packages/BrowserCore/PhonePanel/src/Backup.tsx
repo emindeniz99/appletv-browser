@@ -25,7 +25,7 @@ const PART_NAMES: Record<string, Key> = {
   preferences: 'partPreferences', blockingOff: 'partBlockingOff', cookieBannersOff: 'partCookieBannersOff',
   trackingKept: 'partTrackingKept', on: 'partOn', off: 'partOff', userscripts: 'partUserscripts',
   extensions: 'partExtensions', siteRules: 'partSiteRules', tabs: 'partTabs', pages: 'partPages',
-  positions: 'partPositions', subtitleDelays: 'partSubtitleDelays',
+  positions: 'partPositions', subtitleDelays: 'partSubtitleDelays', rules: 'partRules', customLists: 'partCustomLists',
 };
 
 /** "Favorites 12 · Other bookmarks 40", the parts above 0 in the TV's words; "Nothing yet" for none. */
