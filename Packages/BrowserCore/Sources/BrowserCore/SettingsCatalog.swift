@@ -132,6 +132,7 @@ public enum SettingsCatalog {
         "resetEverything": "Destructive: TV only.",
         "resetConfirm": "The button of Reset Everything's question: destructive, TV only.",
         "searchEngines": "The engines: the description's engines, changed with `engine` commands.",
+        "myFilters": "My Filters and the lists added by address have their own page in the Library (`filters`).",
         "clearLog": "An action on the diagnostics log: TV only.",
         "profile": "Profiles, their PINs and locks: TV only.",
         "addProfile": "Profiles, their PINs and locks: TV only.",

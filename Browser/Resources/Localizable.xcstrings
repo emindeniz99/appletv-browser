@@ -841,6 +841,16 @@
         }
       }
     },
+    "1 rule" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 kural"
+          }
+        }
+      }
+    },
     "@require" : {
       "localizations" : {
         "tr" : {
@@ -937,6 +947,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bir liste WebKit’in %@ kural sınırından büyük; sınırı aşan kurallar dışarıda kalır."
+          }
+        }
+      }
+    },
+    "A longer set of rules belongs in a list added by address." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha uzun bir kural dizisi adresiyle eklenen bir listeye konmalı."
           }
         }
       }
@@ -1122,6 +1142,26 @@
         }
       }
     },
+    "Add Rule" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kural Ekle"
+          }
+        }
+      }
+    },
+    "Add Rule…" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kural Ekle…"
+          }
+        }
+      }
+    },
     "Add Search Engine" : {
       "localizations" : {
         "tr" : {
@@ -1142,12 +1182,43 @@
         }
       }
     },
+    "Add a List by Address" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresiyle Liste Ekle"
+          }
+        }
+      }
+    },
+    "Add a List by Address…" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresiyle Liste Ekle…"
+          }
+        }
+      }
+    },
     "Add a Well-Known Engine" : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bilinen Bir Motor Ekle"
+          }
+        }
+      }
+    },
+    "Added by Address" : {
+      "comment" : "Block list kind",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresiyle Eklenenler"
           }
         }
       }
@@ -1249,6 +1320,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Çalıştığı siteler de. Başka bir site için, betik onu ilk denediğinde bir kez sorulur. Normal sekmelerden giden istekler, betik istemediğini söylemedikçe gittikleri sitenin çerezlerini taşır; özel sekmelerden hiçbir zaman."
+          }
+        }
+      }
+    },
+    "An address with a user name or password is not allowed." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kullanıcı adı ya da parola içeren adrese izin verilmez."
           }
         }
       }
@@ -2268,6 +2349,16 @@
         }
       }
     },
+    "Converting…" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dönüştürülüyor…"
+          }
+        }
+      }
+    },
     "Cookie Banners" : {
       "localizations" : {
         "tr" : {
@@ -2615,6 +2706,16 @@
         }
       }
     },
+    "Delete Rule" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuralı Sil"
+          }
+        }
+      }
+    },
     "Delete Script" : {
       "localizations" : {
         "tr" : {
@@ -2774,6 +2875,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Daha Erken"
+          }
+        }
+      }
+    },
+    "Edit Rule" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuralı Düzenle"
           }
         }
       }
@@ -3952,6 +4063,38 @@
         }
       }
     },
+    "Line %lld and %lld more could not be read (%@). The rules saved before stay in use." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Line %1$lld and %2$lld more could not be read (%3$@). The rules saved before stay in use."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld. satır ve %2$lld satır daha okunamadı (%3$@). Önce kaydedilen kurallar kullanılmaya devam ediyor."
+          }
+        }
+      }
+    },
+    "Line %lld could not be read (%@). The rules saved before stay in use." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Line %1$lld could not be read (%2$@). The rules saved before stay in use."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld. satır okunamadı (%2$@). Önce kaydedilen kurallar kullanılmaya devam ediyor."
+          }
+        }
+      }
+    },
     "Link Mode" : {
       "localizations" : {
         "tr" : {
@@ -3969,6 +4112,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bağlantılar"
+          }
+        }
+      }
+    },
+    "Lists added by their address are fetched and refreshed like the others. Hold Select on one to remove it." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresiyle eklenen listeler diğerleri gibi indirilip yenilenir. Kaldırmak için birinin üzerinde Seç’i basılı tut."
           }
         }
       }
@@ -4153,6 +4306,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Başa Taşı"
+          }
+        }
+      }
+    },
+    "My Filters" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtrelerim"
           }
         }
       }
@@ -4427,6 +4590,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Güvenli Değil"
+          }
+        }
+      }
+    },
+    "Not converted" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dönüştürülmedi"
+          }
+        }
+      }
+    },
+    "Not fetched yet" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Henüz indirilmedi"
           }
         }
       }
@@ -5528,6 +5711,16 @@
         }
       }
     },
+    "Remove List" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listeyi Kaldır"
+          }
+        }
+      }
+    },
     "Remove Tracking Parameters" : {
       "localizations" : {
         "tr" : {
@@ -5769,6 +5962,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gül"
+          }
+        }
+      }
+    },
+    "Rule" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kural"
+          }
+        }
+      }
+    },
+    "Rules" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurallar"
           }
         }
       }
@@ -6681,6 +6894,16 @@
         }
       }
     },
+    "That list is already here." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu liste zaten burada."
+          }
+        }
+      }
+    },
     "The Apple TV serves a page to phones on your network while the app is open. Nothing is installed on the phone." : {
       "localizations" : {
         "tr" : {
@@ -6781,6 +7004,46 @@
         }
       }
     },
+    "The last fetch failed; the list keeps its last good copy." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son indirme başarısız oldu; liste son sağlam kopyasını kullanıyor."
+          }
+        }
+      }
+    },
+    "The list could not be fetched." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste indirilemedi."
+          }
+        }
+      }
+    },
+    "The list is gone." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste artık yok."
+          }
+        }
+      }
+    },
+    "The list was not added" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste eklenmedi"
+          }
+        }
+      }
+    },
     "The lists that are on need %lld compiled lists; each one adds to memory use and compile time." : {
       "localizations" : {
         "tr" : {
@@ -6797,6 +7060,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bu sitenin sayfalarının açıldığı mod."
+          }
+        }
+      }
+    },
+    "The name is too long." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ad çok uzun."
           }
         }
       }
@@ -6847,6 +7120,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kumanda başlatılamadı. Daha sonra yeniden deneyin."
+          }
+        }
+      }
+    },
+    "The rules are too long to keep" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurallar saklanamayacak kadar uzun"
+          }
+        }
+      }
+    },
+    "The rules are too long to keep." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurallar saklanamayacak kadar uzun."
+          }
+        }
+      }
+    },
+    "The rules were not converted: %@. The rules saved before stay in use." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurallar dönüştürülmedi: %@. Önce kaydedilen kurallar kullanılmaya devam ediyor."
           }
         }
       }
@@ -6907,6 +7210,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Web motoru başlatılamadı."
+          }
+        }
+      }
+    },
+    "There is no room for another list." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başka bir liste için yer yok."
           }
         }
       }
@@ -7371,6 +7684,16 @@
         }
       }
     },
+    "Type the list’s whole address, starting with https:// or http://." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listenin https:// ya da http:// ile başlayan tam adresini yaz."
+          }
+        }
+      }
+    },
     "Unavailable" : {
       "localizations" : {
         "tr" : {
@@ -7723,6 +8046,16 @@
         }
       }
     },
+    "Your own rules, in the syntax of uBlock Origin’s and AdGuard’s lists: ||ads.example^ blocks, example.com##.banner hides, @@ makes an exception. Typing is easier on the phone: Library > My Filters." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "uBlock Origin ve AdGuard listelerinin söz dizimiyle kendi kuralların: ||ads.example^ engeller, example.com##.banner gizler, @@ istisna yapar. Telefonda yazmak daha kolay: Kitaplık > Filtrelerim."
+          }
+        }
+      }
+    },
     "Zoom %lld%%" : {
       "localizations" : {
         "tr" : {
@@ -7797,6 +8130,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Misafir favori kaydedemez."
+          }
+        }
+      }
+    },
+    "fetched %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ indirildi"
+          }
+        }
+      }
+    },
+    "https://example.com/filters.txt" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "https://example.com/filters.txt"
           }
         }
       }
