@@ -3,7 +3,7 @@
 //  BrowserStore
 //
 //  The data the user can afford to lose: full history, the full tab session, where videos
-//  stopped and their subtitle delays. It lives in a
+//  stopped, their subtitle delays and the subtitle files sent from the phone. It lives in a
 //  SwiftData store in Library/Caches, which tvOS may empty at a reboot or under storage
 //  pressure; what must survive stays in UserDefaults (DefaultsBudget in BrowserCore). Every
 //  call runs on the main actor with the main context: each one is a small indexed query or a
@@ -36,7 +36,8 @@ import SwiftData
     private let container: ModelContainer
 
     private static let schema = Schema([
-        VisitRecord.self, TabRecord.self, ResumeRecord.self, SubtitleDelayRecord.self, ScriptValueRecord.self,
+        VisitRecord.self, TabRecord.self, ResumeRecord.self, SubtitleDelayRecord.self, SubtitleFileRecord.self,
+        ScriptValueRecord.self,
     ])
 
     private init(container: ModelContainer, opening: Opening) {
@@ -136,12 +137,14 @@ import SwiftData
         saveOrReport("a removed visit")
     }
 
-    /// Clears every visit, every video position and every subtitle delay: where a video stopped,
-    /// or that its subtitles were moved, tells what was watched.
+    /// Clears every visit, every video position, every subtitle delay and every subtitle file from
+    /// the phone: where a video stopped, that its subtitles were moved, or which film a subtitle
+    /// file is for, tells what was watched.
     public func clearHistory() {
         try? context.delete(model: VisitRecord.self)
         try? context.delete(model: ResumeRecord.self)
         try? context.delete(model: SubtitleDelayRecord.self)
+        try? context.delete(model: SubtitleFileRecord.self)
         saveOrReport("cleared history")
     }
 

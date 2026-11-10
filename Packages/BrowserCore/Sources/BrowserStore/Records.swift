@@ -99,6 +99,28 @@ import SwiftData
     }
 }
 
+/// A subtitle file sent from the phone for one video (`PlaybackResume.key`, as `ResumeRecord`):
+/// its name and its cues, encoded (`SubtitleFile.Entry`); normal tabs only. At most
+/// `SubtitleFile.maxEntries`, the newest, and `SubtitleFile.maxStoredBytes` of `size` in all.
+@Model final class SubtitleFileRecord {
+    var key = ""
+    var name = ""
+    var cues = Data()
+    /// `SubtitleFile.Entry.size`, for the cap without reading the cues.
+    var size = 0
+    var updated = Date.distantPast
+
+    #Index<SubtitleFileRecord>([\.key], [\.updated])
+
+    init(key: String, name: String, cues: Data, size: Int, updated: Date) {
+        self.key = key
+        self.name = name
+        self.cues = cues
+        self.size = size
+        self.updated = updated
+    }
+}
+
 /// One value a userscript (`GM_setValue`) or an extension (`storage.local`) stored. `owner` is
 /// `userscript:<id>` or `extension:<id>`, `value` the JSON text. Within `ScriptStorageBudget` per
 /// owner; fine to lose, like everything in this store.
