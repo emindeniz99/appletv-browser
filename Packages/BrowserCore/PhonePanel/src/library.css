@@ -37,3 +37,7 @@
 .lib-form { display: flex; flex-direction: column; gap: 12px; }
 .lib-field { display: flex; flex-direction: column; gap: 4px; }
 .danger-text { color: var(--danger); }
+.code-area { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8125rem; line-height: 1.4;
+  min-height: 12rem; resize: vertical; white-space: pre; overflow: auto; tab-size: 2; }
+.addon-badge { color: var(--accent); }
+.addon-screen { max-height: 22rem; display: flex; flex-direction: column; }
