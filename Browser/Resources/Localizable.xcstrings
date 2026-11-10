@@ -69,6 +69,22 @@
         }
       }
     },
+    "%@ added. Its keyword is %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ added. Its keyword is %2$@."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ eklendi. Anahtar sözcüğü %2$@."
+          }
+        }
+      }
+    },
     "%@ answered %lld." : {
       "localizations" : {
         "en" : {
@@ -101,6 +117,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ giriş yapmanızı istiyor. Giriş yapmak için sayfayı yenileyin."
+          }
+        }
+      }
+    },
+    "%@ deleted." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ silindi."
           }
         }
       }
@@ -855,6 +881,16 @@
         }
       }
     },
+    "A built-in engine keeps its name and address." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yerleşik bir motorun adı ve adresi değişmez."
+          }
+        }
+      }
+    },
     "A first compile of these lists takes about %@ s on this Apple TV." : {
       "localizations" : {
         "tr" : {
@@ -871,6 +907,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gizli bir sayfa"
+          }
+        }
+      }
+    },
+    "A keyword is one word of letters, digits and . - _ ! @." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anahtar sözcük harf, rakam ve . - _ ! @ işaretlerinden oluşan tek bir sözcüktür."
           }
         }
       }
@@ -1076,6 +1122,36 @@
         }
       }
     },
+    "Add Search Engine" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arama Motoru Ekle"
+          }
+        }
+      }
+    },
+    "Add Search Engine…" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arama Motoru Ekle…"
+          }
+        }
+      }
+    },
+    "Add a Well-Known Engine" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilinen Bir Motor Ekle"
+          }
+        }
+      }
+    },
     "Address" : {
       "localizations" : {
         "tr" : {
@@ -1102,6 +1178,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bir .user.js dosyasının adresi"
+          }
+        }
+      }
+    },
+    "Address with %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ile adres"
           }
         }
       }
@@ -1204,6 +1290,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Başka bir dal"
+          }
+        }
+      }
+    },
+    "Another engine has that keyword." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu anahtar sözcük başka bir motorda var."
           }
         }
       }
@@ -1371,6 +1467,7 @@
       }
     },
     "Back and Forward" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -1716,6 +1813,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Altyazılar (işitme engelliler için)"
+          }
+        }
+      }
+    },
+    "Change Keyword" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anahtar Sözcüğü Değiştir"
+          }
+        }
+      }
+    },
+    "Change Keyword…" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anahtar Sözcüğü Değiştir…"
           }
         }
       }
@@ -2223,6 +2340,7 @@
       }
     },
     "Current Page" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -2660,6 +2778,16 @@
         }
       }
     },
+    "Edit…" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Düzenle…"
+          }
+        }
+      }
+    },
     "Emerald" : {
       "comment" : "Accent color name",
       "localizations" : {
@@ -2833,6 +2961,7 @@
       }
     },
     "First %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -2868,6 +2997,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Katlanmış sayfalar"
+          }
+        }
+      }
+    },
+    "For example https://www.example.com/search?q=%@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Örneğin https://www.example.com/search?q=%@"
           }
         }
       }
@@ -2960,6 +3099,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tam Ekran Oynatıcı"
+          }
+        }
+      }
+    },
+    "Give the engine a name of at most 40 characters." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Motora en fazla 40 karakterlik bir ad verin."
           }
         }
       }
@@ -3704,6 +3853,26 @@
         }
       }
     },
+    "Keyword (optional)" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anahtar sözcük (isteğe bağlı)"
+          }
+        }
+      }
+    },
+    "Keyword: %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anahtar sözcük: %@"
+          }
+        }
+      }
+    },
     "Last Session" : {
       "comment" : "On Launch setting",
       "localizations" : {
@@ -3820,6 +3989,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yükleniyor"
+          }
+        }
+      }
+    },
+    "Make Default" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan Yap"
           }
         }
       }
@@ -4090,6 +4269,16 @@
         }
       }
     },
+    "No keyword" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anahtar sözcük yok"
+          }
+        }
+      }
+    },
     "No matches" : {
       "localizations" : {
         "tr" : {
@@ -4156,6 +4345,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yakında kapatılan sekme yok"
+          }
+        }
+      }
+    },
+    "No room for another engine. Delete one first." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başka motora yer yok. Önce birini silin."
           }
         }
       }
@@ -4555,6 +4754,7 @@
       }
     },
     "Opened from %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -4657,6 +4857,7 @@
       }
     },
     "Other Branch" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -4667,6 +4868,7 @@
       }
     },
     "Other Pages" : {
+      "extractionState" : "stale",
       "localizations" : {
         "tr" : {
           "stringUnit" : {
@@ -5164,6 +5366,16 @@
         }
       }
     },
+    "Put %@ exactly once in the address, where the words go." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adrese, sözcüklerin geleceği yere tam bir kez %@ koyun."
+          }
+        }
+      }
+    },
     "QR Code" : {
       "localizations" : {
         "tr" : {
@@ -5632,6 +5844,16 @@
         }
       }
     },
+    "Saved." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydedildi."
+          }
+        }
+      }
+    },
     "Screen Edges" : {
       "localizations" : {
         "tr" : {
@@ -5766,6 +5988,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arama Motoru"
+          }
+        }
+      }
+    },
+    "Search Engines" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arama Motorları"
           }
         }
       }
@@ -6419,6 +6651,16 @@
         }
       }
     },
+    "That address can't be used: %@ must be in its path or query, not its host." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu adres kullanılamaz: %@ ana makine adında değil, yolda ya da sorguda olmalı."
+          }
+        }
+      }
+    },
     "That element can't be hidden with a rule" : {
       "localizations" : {
         "tr" : {
@@ -6429,12 +6671,42 @@
         }
       }
     },
+    "That engine is gone." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O motor artık yok."
+          }
+        }
+      }
+    },
     "The Apple TV serves a page to phones on your network while the app is open. Nothing is installed on the phone." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uygulama açıkken Apple TV, ağınızdaki telefonlara bir sayfa sunar. Telefona hiçbir şey yüklenmez."
+          }
+        }
+      }
+    },
+    "The address may not hold a user name or password." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adreste kullanıcı adı ya da parola olamaz."
+          }
+        }
+      }
+    },
+    "The address must start with https:// or http://." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adres https:// ya da http:// ile başlamalı."
           }
         }
       }
@@ -7055,6 +7327,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saldırganların kullandığı özellikleri kapatır; oyunlar, haritalar ve bazı oynatıcılar çalışmaz."
+          }
+        }
+      }
+    },
+    "Type a keyword and words in the address bar to search that engine: “yt cats” searches YouTube for cats. The phone remote's Settings page adds and edits engines faster." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O motorda aramak için adres çubuğuna bir anahtar sözcük ve sözcükler yazın: “yt kediler” YouTube’da kedileri arar. Telefon Kumandası’nın Ayarlar sayfası motorları daha hızlı ekler ve düzenler."
           }
         }
       }
