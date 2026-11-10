@@ -42,39 +42,41 @@ export async function checkLibrary({ page, watcher, check, origin }: {
     }
     return value;
   };
-  const click = (selector: string) => page.run(`document.querySelector(${JSON.stringify(selector)}).click(); return true;`);
-  const type = (selector: string, text: string) => page.run(`const input = document.querySelector(${JSON.stringify(selector)});
+  const click = (selector: string) => page.run(`$live(${JSON.stringify(selector)}).click(); return true;`);
+  const type = (selector: string, text: string) => page.run(`const input = $live(${JSON.stringify(selector)});
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(text)});
     input.dispatchEvent(new Event('input', { bubbles: true })); await new Promise((done) => setTimeout(done, 100)); return true;`);
-  /** A dialog that is gone, or on its way out: its exit animation may never run in a window nobody sees. */
-  const gone = (selector: string) =>
-    `!document.querySelector('${selector}') || !!document.querySelector('${selector}').closest('[data-exiting]')`;
+  /** A dialog that is gone, or on its way out. */
+  const gone = (selector: string) => `!$live('${selector}')`;
   const confirm = async () => {
-    await page.until("document.querySelector('[role=alertdialog]:not([data-exiting]) .btn.danger')", 5000);
+    await page.until("$live('[role=alertdialog] .btn.danger')", 5000);
     await click('[role=alertdialog] .btn.danger');
     await page.until(gone('[role=alertdialog]'), 3000);
   };
   /** Opens a row's "…" menu and picks `item`. */
   const menu = async (row: string, item: string) => {
-    await page.until(`document.querySelector('${row} [data-action=menu]')`, 5000);
+    await page.until(`$live('${row} [data-action=menu]')`, 5000);
     await click(`${row} [data-action=menu]`);
-    await page.until(`document.querySelector('[role=menu] [data-item=${item}]')`, 3000);
+    await page.until(`$live('[role=menu] [data-item=${item}]')`, 3000);
     await click(`[role=menu] [data-item=${item}]`);
   };
   const toPage = async (id: string) => {
-    if (await page.run("return !!document.getElementById('librarySheetBack');")) {
+    if (await page.run("return !!$live('#librarySheetBack');")) {
       await click('#librarySheetBack');
-      await page.until("document.getElementById('libraryRoot')", 3000);
+      await page.until("$live('#libraryRoot')", 3000);
     }
     await click(`#libraryRoot [data-page=${id}]`);
   };
   const ours = (list: Bookmark[]) => list.filter((bookmark) => bookmark.url.includes(`lib-${stamp}`));
 
+  // The first element for a selector outside a dialog on its way out: a closed dialog stays in the
+  // page while its exit animation waits, which never runs in a window nobody sees.
+  await page.run("window.$live = (s) => [...document.querySelectorAll(s)].find((e) => !e.closest('[data-exiting]')) || null; return true;");
   // The sheet: Tabs > Library, its root rows, and Favorites.
   await page.run("[...document.querySelectorAll('[role=tab]')].find((tab) => tab.querySelector('.lucide-layers')).click(); return true;");
-  await page.until("document.getElementById('libraryButton')", 5000);
+  await page.until("$live('#libraryButton')", 5000);
   await click('#libraryButton');
-  await page.until("document.getElementById('libraryRoot')", 5000);
+  await page.until("$live('#libraryRoot')", 5000);
   const rows = await page.run("return [...document.querySelectorAll('#libraryRoot [data-page]')].map((row) => row.dataset.page);");
   check('Tabs > Library opens on its root list: Favorites, Bookmarks, History, Websites',
     JSON.stringify(rows) === '["favorites","bookmarks","history","websites"]', JSON.stringify(rows));
@@ -83,10 +85,10 @@ export async function checkLibrary({ page, watcher, check, origin }: {
 
   // Favorites: add typed addresses, edit name and address, Move to Top, Sort A–Z.
   await toPage('favorites');
-  await page.until("document.getElementById('libAdd')", 5000);
+  await page.until("$live('#libAdd')", 5000);
   for (const [address, title] of [[`a.example/?lib-${stamp}`, 'Lib A'], [`b.example/?lib-${stamp}`, 'Lib B']]) {
     await click('#libAdd');
-    await page.until("document.getElementById('libEditURL')", 3000);
+    await page.until("$live('#libEditURL')", 3000);
     await type('#libEditURL', address);
     await type('#libEditTitle', title);
     await click('#libEditSave');
@@ -98,9 +100,9 @@ export async function checkLibrary({ page, watcher, check, origin }: {
       ['Lib B', `https://b.example/?lib-${stamp}`, true], ['Lib A', `https://a.example/?lib-${stamp}`, true]]),
     JSON.stringify(ours(added).map((b) => b.title)));
   const idOf = (list: Bookmark[], title: string) => list.find((bookmark) => bookmark.title === title)?.id ?? '';
-  await page.until(`document.querySelector('[data-bm="${idOf(added, 'Lib A')}"]')`, 5000);
+  await page.until(`$live('[data-bm="${idOf(added, 'Lib A')}"]')`, 5000);
   await menu(`[data-bm="${idOf(added, 'Lib A')}"]`, 'edit');
-  await page.until("document.getElementById('libEditURL')", 3000);
+  await page.until("$live('#libEditURL')", 3000);
   await type('#libEditURL', `https://c.example/?lib-${stamp}`);
   await type('#libEditTitle', '  Lib C ');
   await click('#libEditSave');
@@ -121,9 +123,9 @@ export async function checkLibrary({ page, watcher, check, origin }: {
 
   // Select mode: one command takes several favourites off the start page; they stay bookmarks.
   await click('#libSelect');
-  await page.until("document.getElementById('libSelectBar')", 3000);
+  await page.until("$live('#libSelectBar')", 3000);
   for (const title of ['Lib B', 'Lib C']) await click(`[data-bm="${idOf(sorted, title)}"]`);
-  await page.until("document.getElementById('libSelectBar').dataset.count === '2'", 3000);
+  await page.until("$live('#libSelectBar').dataset.count === '2'", 3000);
   await click('#libUnfavoriteSelected');
   const unfavorited = await until(bookmarks, (list) => ours(list).every((b) => !b.fav));
   const startPage = await watcher.until((s) => !s.favorites.some((f) => f.url.includes(`lib-${stamp}`)), 5000);
@@ -134,48 +136,50 @@ export async function checkLibrary({ page, watcher, check, origin }: {
 
   // Bookmarks: search, Select All of the matches, Make Favorite, then Delete with one question.
   await toPage('bookmarks');
-  await page.until("document.getElementById('libBookmarkSearch')", 5000);
+  await page.until("$live('#libBookmarkSearch')", 5000);
   await type('#libBookmarkSearch', `lib-${stamp}`);
   await page.until("document.querySelectorAll('#libBookmarks [data-bm]').length === 2", 5000);
   await click('#libSelect');
-  await page.until("document.getElementById('libSelectAll')", 3000);
+  await page.until("$live('#libSelectAll')", 3000);
   await click('#libSelectAll');
-  await page.until("document.getElementById('libSelectBar').dataset.count === '2'", 3000);
+  await page.until("$live('#libSelectBar').dataset.count === '2'", 3000);
   await click('#libFavoriteSelected');
   const refavorited = await until(bookmarks, (list) => ours(list).every((b) => b.fav));
   check('Bookmarks: a search, Select All and Make Favorite make the matches favourites again',
     ours(refavorited).length === 2 && ours(refavorited).every((b) => b.fav));
-  await page.until("!document.getElementById('libDeleteSelected').hasAttribute('disabled') || document.getElementById('libSelectBar').dataset.count === '0'", 2000);
-  if ((await page.run("return document.getElementById('libSelectBar').dataset.count;")) === '0') await click('#libSelectAll');
+  await page.until("!$live('#libDeleteSelected').hasAttribute('disabled') || $live('#libSelectBar').dataset.count === '0'", 2000);
+  if ((await page.run("return $live('#libSelectBar').dataset.count;")) === '0') await click('#libSelectAll');
   await click('#libDeleteSelected');
-  const asked = await page.until("document.querySelector('[role=alertdialog]') && /2/.test(document.querySelector('[role=alertdialog]').textContent)", 3000);
+  const asked = await page.until("$live('[role=alertdialog]') && /2/.test($live('[role=alertdialog]').textContent)", 3000);
   await confirm();
   const deleted = await until(bookmarks, (list) => ours(list).length === 0);
   check('Delete asks once with the count, then takes both from the TV in one command', asked !== null && ours(deleted).length === 0);
   await click('#libSelectDone');
 
   // History: the TV searches it; delete one entry, a whole site, and Clear the last hour.
+  // A page left before it finished loading is not recorded, so each visit waits for its entry.
   const visit = async (path: string) => {
     watcher.send({ t: 'open', text: `${origin}/?${path}`, newTab: false });
     await watcher.until((s) => s.page?.url === `${origin}/?${path}`, 8000);
+    await until(() => history(path), (list) => list.length === 1);
   };
   await visit(`lib-${stamp}-one`);
   await visit(`lib-${stamp}-two`);
   await until(() => history(`lib-${stamp}`), (list) => list.length === 2);
   await toPage('history');
-  await page.until("document.getElementById('libHistorySearch')", 5000);
+  await page.until("$live('#libHistorySearch')", 5000);
   await type('#libHistorySearch', `lib-${stamp}`);
   const found = await page.until("document.querySelectorAll('#libHistory [data-entry]').length === 2", 5000);
   check('History: the TV searches by address and sends the matches, newest first, under a day heading', found !== null
-    && (await page.run("return document.querySelector('#libHistory [data-entry]').textContent.length > 0 && document.querySelectorAll('#libHistory .section-h').length === 1;")) === true);
-  const firstEntry = String(await page.run("return document.querySelector('#libHistory [data-entry]').dataset.entry;"));
+    && (await page.run("return $live('#libHistory [data-entry]').textContent.length > 0 && document.querySelectorAll('#libHistory .section-h').length === 1;")) === true);
+  const firstEntry = String(await page.run("return $live('#libHistory [data-entry]').dataset.entry;"));
   await menu(`[data-entry="${firstEntry}"]`, 'delete');
   await confirm();
   const afterDelete = await until(() => history(`lib-${stamp}`), (list) => list.length === 1);
   check('Delete takes that entry from the TV\'s history', afterDelete.length === 1 && afterDelete[0].url.endsWith('-one'),
     JSON.stringify(afterDelete.map((e) => e.url)));
   await page.until("document.querySelectorAll('#libHistory [data-entry]').length === 1", 5000);
-  const second = String(await page.run("return document.querySelector('#libHistory [data-entry]').dataset.entry;"));
+  const second = String(await page.run("return $live('#libHistory [data-entry]').dataset.entry;"));
   await menu(`[data-entry="${second}"]`, 'site');
   await confirm();
   const siteGone = await until(() => history('localhost'), (list) => list.length === 0);
@@ -183,7 +187,7 @@ export async function checkLibrary({ page, watcher, check, origin }: {
   await visit(`lib-${stamp}-hour`);
   await until(() => history(`lib-${stamp}-hour`), (list) => list.length === 1);
   await click('#libClear');
-  await page.until("document.querySelector('[role=menu] [data-range=hour]')", 3000);
+  await page.until("$live('[role=menu] [data-range=hour]')", 3000);
   await click('[role=menu] [data-range=hour]');
   await confirm();
   const cleared = await until(() => history(`lib-${stamp}-hour`), (list) => list.length === 0);
@@ -197,9 +201,9 @@ export async function checkLibrary({ page, watcher, check, origin }: {
     return kinds.includes('dark') && kinds.includes('zoom');
   });
   await toPage('websites');
-  await page.until("document.querySelector('#libWebsites [data-site=localhost]')", 5000);
+  await page.until("$live('#libWebsites [data-site=localhost]')", 5000);
   await click('#libWebsites [data-site=localhost]');
-  await page.until("document.querySelector('#libSiteSettings [data-kind=dark]')", 5000);
+  await page.until("$live('#libSiteSettings [data-kind=dark]')", 5000);
   const shown = await page.run("return [...document.querySelectorAll('#libSiteSettings [data-kind]')].map((row) => row.dataset.kind).sort();");
   check('Websites lists the site with what it set, as the TV\'s Website Settings has it',
     set.some((w) => w.site === 'localhost') && JSON.stringify(shown) === '["dark","zoom"]', JSON.stringify(shown));
@@ -217,9 +221,9 @@ export async function checkLibrary({ page, watcher, check, origin }: {
   watcher.send({ t: 'site', key: 'dark', value: 'off' });
   await until(websites, (list) => list.some((w) => w.site === 'localhost'));
   await click('#librarySheetBack');
-  await page.until("document.querySelector('#libWebsites [data-site=localhost]')", 5000);
+  await page.until("$live('#libWebsites [data-site=localhost]')", 5000);
   await click('#libSelect');
-  await page.until("document.getElementById('libSelectBar')", 3000);
+  await page.until("$live('#libSelectBar')", 3000);
   await click('#libWebsites [data-site=localhost]');
   await click('#libResetSelected');
   await confirm();
@@ -233,7 +237,7 @@ export async function checkLibrary({ page, watcher, check, origin }: {
   watcher.send({ t: 'bm', op: 'add', url: `d.example/?lib-${stamp}`, title: 'Lib D', fav: false });
   await until(bookmarks, (list) => ours(list).length === 1);
   await toPage('favorites');
-  await page.until("document.getElementById('libDeleteAll')", 5000);
+  await page.until("$live('#libDeleteAll')", 5000);
   await click('#libDeleteAll');
   await confirm();
   const noFavorites = await until(bookmarks, (list) => !list.some((b) => b.fav));
@@ -243,7 +247,7 @@ export async function checkLibrary({ page, watcher, check, origin }: {
     !noFavorites.some((b) => b.fav) && noFavorites.length === others && !!emptied,
     `${noFavorites.length} left`);
   await toPage('bookmarks');
-  await page.until("document.getElementById('libDeleteAll')", 5000);
+  await page.until("$live('#libDeleteAll')", 5000);
   await click('#libDeleteAll');
   await confirm();
   const none = await until(bookmarks, (list) => list.length === 0);
@@ -263,5 +267,5 @@ export async function checkLibrary({ page, watcher, check, origin }: {
     notice?.code === 'guest-library' && watcher.state?.library == null, String(notice?.code));
   watcher.send({ t: 'profile', id: 'default' });
   await watcher.until((s) => s.profile?.id === 'default', 8000);
-  await page.run("document.querySelector('#librarySheet').closest('[role=dialog]')?.querySelector('.sheet-head button[aria-label]:last-child')?.click(); return true;");
+  await page.run("$live('#librarySheet').closest('[role=dialog]')?.querySelector('.sheet-head button[aria-label]:last-child')?.click(); return true;");
 }

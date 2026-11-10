@@ -546,22 +546,24 @@ async function checkBookmarks(page: Page) {
     JSON.stringify(favorites().map((f) => f.url).slice(-3)));
   await page.run("document.getElementById('importClose')?.click(); return true;");
 
-  // Each row's "…" menu holds its edits (Library > Favorites).
+  // Each row's "…" menu holds its edits (Library > Favorites). A closed dialog stays in the page while
+  // its exit animation waits, which never runs in a window nobody sees: $live skips it.
+  await page.run("window.$live = (s) => [...document.querySelectorAll(s)].find((e) => !e.closest('[data-exiting]')) || null; return true;");
   await libraryPage('favorites');
   const id = (url: string) => favorites().find((f) => f.url === url)?.id ?? '';
   const press = async (url: string, item: string) => {
-    await page.until(`document.querySelector('[data-bm="${id(url)}"] [data-action=menu]')`, 5000);
-    await page.run(`document.querySelector('[data-bm="${id(url)}"] [data-action=menu]').click(); return true;`);
-    await page.until(`document.querySelector('[role=menu] [data-item=${item}]')`, 3000);
-    await page.run(`document.querySelector('[role=menu] [data-item=${item}]').click(); return true;`);
+    await page.until(`$live('[data-bm="${id(url)}"] [data-action=menu]')`, 5000);
+    await page.run(`$live('[data-bm="${id(url)}"] [data-action=menu]').click(); return true;`);
+    await page.until(`$live('[role=menu] [data-item=${item}]')`, 3000);
+    await page.run(`$live('[role=menu] [data-item=${item}]').click(); return true;`);
   };
   await press(a, 'edit');
-  await page.until("document.getElementById('libEditTitle')", 5000);
-  await page.run(`const input = document.getElementById('libEditTitle');
+  await page.until("$live('#libEditTitle')", 5000);
+  await page.run(`const input = $live('#libEditTitle');
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '  Renamed A ');
     input.dispatchEvent(new Event('input', { bubbles: true }));
     await new Promise((done) => setTimeout(done, 100));
-    document.getElementById('libEditSave').click(); return true;`);
+    $live('#libEditSave').click(); return true;`);
   const renamed = await watcher.until((s) => s.favorites.find((f) => f.url === a)?.title === 'Renamed A', 8000);
   check('a rename from the phone reaches the TV, trimmed', !!renamed, favorites().find((f) => f.url === a)?.title);
   await press(b, 'up');
@@ -587,15 +589,15 @@ async function checkBookmarks(page: Page) {
   await libraryPage('favorites');
   for (const url of [a, b, onTV]) {
     await press(url, 'delete');
-    await page.until("document.querySelector('[role=alertdialog] .btn.danger')", 5000);
-    await page.run("document.querySelector('[role=alertdialog] .btn.danger').click(); return true;");
+    await page.until("$live('[role=alertdialog] .btn.danger')", 5000);
+    await page.run("$live('[role=alertdialog] .btn.danger').click(); return true;");
     await watcher.until((s) => !s.favorites.some((f) => f.url === url), 8000);
-    await page.until("!document.querySelector('[role=alertdialog]') || !!document.querySelector('[role=alertdialog]').closest('[data-exiting]')", 3000);
+    await page.until("!$live('[role=alertdialog]')", 3000);
   }
   check('Delete, after its question, removes each favourite from the TV: nothing this check added is left',
     JSON.stringify(favorites().map((f) => f.url)) === JSON.stringify(before.filter((url) => url !== onTV)),
     `${favorites().length} favorites`);
-  await page.run("document.querySelector('#librarySheet .sheet-head button[aria-label]:last-child')?.click(); return true;");
+  await page.run("$live('#librarySheet .sheet-head button[aria-label]:last-child')?.click(); return true;");
   if (tvTab) watcher.send({ t: 'tab', op: 'close', id: tvTab });
 }
 
