@@ -2859,6 +2859,16 @@
         }
       }
     },
+    "Extension Commands" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklenti Komutları"
+          }
+        }
+      }
+    },
     "Extensions" : {
       "localizations" : {
         "tr" : {
@@ -3011,12 +3021,12 @@
         }
       }
     },
-    "For extensions that are mostly content scripts. The browser provides storage, messages and ports, translations, network rules and a little of tabs; an extension's popup and options page open here, as there is no toolbar." : {
+    "For extensions that are mostly content scripts. The browser provides storage, messages and ports, translations, network rules, scripting, most of tabs, notifications as a message on screen and menus in This Site; an extension's popup and options page open here, as there is no toolbar." : {
       "localizations" : {
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Çoğunlukla içerik betiklerinden oluşan eklentiler için. Tarayıcı depolama, mesajlaşma ve bağlantı noktaları, çeviriler, ağ kuralları ve sekmelerin bir kısmını sağlar; araç çubuğu olmadığından eklentinin açılır penceresi ve seçenekler sayfası burada açılır."
+            "value" : "Çoğunlukla içerik betiklerinden oluşan eklentiler için. Tarayıcı depolama, mesajlaşma ve bağlantı noktaları, çeviriler, ağ kuralları, betik ekleme, sekmelerin çoğunu, ekranda bir mesaj olarak bildirimleri ve Bu Site'de menüleri sağlar; araç çubuğu olmadığından eklentinin açılır penceresi ve seçenekler sayfası burada açılır."
           }
         }
       }
@@ -7231,6 +7241,16 @@
         }
       }
     },
+    "Toolbar Button" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Araç Çubuğu Düğmesi"
+          }
+        }
+      }
+    },
     "Top" : {
       "localizations" : {
         "tr" : {
@@ -7569,6 +7589,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kumandanın oklarının sayfada yaptığı: imleci adım adım taşımak ya da sayfayı atlatmak."
+          }
+        }
+      }
+    },
+    "What this page's extensions put in their menus, and their toolbar buttons. A press lets the extension reach this page until it loads another." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu sayfanın eklentilerinin menülerine koyduğu komutlar ve araç çubuğu düğmeleri. Bir basış, eklentinin bu sayfaya başka bir sayfa yüklenene kadar erişmesini sağlar."
           }
         }
       }

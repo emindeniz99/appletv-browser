@@ -118,8 +118,10 @@ struct ExtensionInstallView: View {
                         .infoRow()
                 }
                 ForEach(support, id: \.permission) { item in
+                    // A blocker built on webRequest blocks nothing here, though it runs.
+                    let warns = item.support == .missing || item.permission.hasPrefix("webRequest")
                     LabeledContent(item.permission, value: supportText(item.support))
-                        .foregroundStyle(item.support == .missing ? .orange : .primary)
+                        .foregroundStyle(warns ? .orange : .primary)
                 }
                 ForEach(prepared.missingNamespaces, id: \.self) { name in
                     if !support.contains(where: { $0.permission == name }) {
@@ -223,7 +225,7 @@ struct ExtensionsView: View {
                 }
             } footer: {
                 Text(
-                    "For extensions that are mostly content scripts. The browser provides storage, messages and ports, translations, network rules and a little of tabs; an extension's popup and options page open here, as there is no toolbar."
+                    "For extensions that are mostly content scripts. The browser provides storage, messages and ports, translations, network rules, scripting, most of tabs, notifications as a message on screen and menus in This Site; an extension's popup and options page open here, as there is no toolbar."
                 )
             }
         }

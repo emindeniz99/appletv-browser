@@ -28,6 +28,9 @@ struct SitePageActions {
     /// The page's userscripts' menu commands, and what runs one.
     var scriptCommands: [UserscriptHost.Command] = []
     var runScriptCommand: (UserscriptHost.Command) -> Void = { _ in }
+    /// The page's extensions' menu items and toolbar buttons, and what presses one.
+    var extensionCommands: [ExtensionHost.Command] = []
+    var runExtensionCommand: (ExtensionHost.Command) -> Void = { _ in }
 }
 
 /// The panel over a page.
@@ -96,6 +99,9 @@ struct SiteSettingsForm: View {
             quickSection
             pageSection
             if let page { ScriptCommandsSection(commands: page.scriptCommands, run: page.runScriptCommand) }
+            if let page {
+                ExtensionCommandsSection(commands: page.extensionCommands, run: page.runExtensionCommand)
+            }
             readingSection
             moreSection
             dataSection
