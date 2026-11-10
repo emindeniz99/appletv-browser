@@ -26,7 +26,11 @@ struct FetchedResource {
 
 /// A script ready for the install sheet.
 struct PreparedUserscript {
-    let sourceURL: URL
+    /// Where its code came from: an address, or a file or the editor on the phone.
+    let origin: UserscriptOrigin
+    /// The address it was fetched from, which its relative `@require` files resolve against; for
+    /// code from the phone, the installed script's address when there is one, else nil.
+    let sourceURL: URL?
     let source: String
     let metadata: UserscriptMetadata
     let requires: [FetchedFile]
@@ -96,9 +100,9 @@ enum UserscriptInstaller {
 
     /// A `@require` or `@resource` address may be https, or http on the script's own host (a
     /// local test server).
-    private static func dependency(_ address: String, of url: URL) throws -> URL {
+    private static func dependency(_ address: String, of url: URL?) throws -> URL {
         guard let dependency = URL(string: address, relativeTo: url)?.absoluteURL,
-            dependency.scheme == "https" || (dependency.scheme == "http" && dependency.host() == url.host())
+            dependency.scheme == "https" || (dependency.scheme == "http" && url != nil && dependency.host() == url?.host())
         else { throw UserscriptFetchError.insecureRequire(address) }
         return dependency
     }
@@ -109,6 +113,16 @@ enum UserscriptInstaller {
     static func prepare(from url: URL, replacing: InstalledUserscript? = nil) async throws -> PreparedUserscript {
         let data = try await fetch(url)
         guard let source = String(data: data, encoding: .utf8) else { throw UserscriptFetchError.notText(url) }
+        return try await prepare(
+            source: source, origin: .address(url.absoluteString), base: url, replacing: replacing)
+    }
+
+    /// Code from the phone (a file, New Userscript, an edit that changed what the script may do):
+    /// its `@require` and `@resource` files are fetched as for an address, relative ones against
+    /// `base` (the installed script's address), and the sheet shows it the same way.
+    static func prepare(
+        source: String, origin: UserscriptOrigin, base: URL?, replacing: InstalledUserscript?
+    ) async throws -> PreparedUserscript {
         let metadata: UserscriptMetadata
         switch UserscriptMetadata.parse(source) {
         case .success(let parsed): metadata = parsed
@@ -116,7 +130,7 @@ enum UserscriptInstaller {
         }
         var requires: [FetchedFile] = []
         for address in metadata.requires {
-            let file = try await fetch(try dependency(address, of: url))
+            let file = try await fetch(try dependency(address, of: base))
             guard RequireIntegrity.check(file, from: address) else { throw UserscriptFetchError.integrity(address) }
             requires.append(
                 FetchedFile(
@@ -131,7 +145,7 @@ enum UserscriptInstaller {
         var missing: [String] = []
         for name in metadata.resources.keys.sorted() {
             guard let address = metadata.resources[name] else { continue }
-            let resourceURL = try dependency(address, of: url)
+            let resourceURL = try dependency(address, of: base)
             guard let (data, type) = try? await fetchTyped(resourceURL) else {
                 missing.append(name)
                 continue
@@ -149,8 +163,8 @@ enum UserscriptInstaller {
             replacing
             ?? UserscriptLibrary.shared.scripts.first { !$0.isBuiltIn && $0.isSameScript(as: metadata) }
         return PreparedUserscript(
-            sourceURL: url, source: source, metadata: metadata, requires: requires, resources: resources,
-            missingResources: missing, replaces: replaces)
+            origin: origin, sourceURL: base, source: source, metadata: metadata, requires: requires,
+            resources: resources, missingResources: missing, replaces: replaces)
     }
 
     enum UpdateCheck {

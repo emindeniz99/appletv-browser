@@ -157,6 +157,10 @@ final class PhoneRemote {
     @ObservationIgnored private lazy var backup = PhoneBackup { [weak self] message, client in
         self?.server?.send(message, to: client)
     }
+    /// Add-ons from the phone: the list, switches, the install sheet, the editor, site CSS.
+    @ObservationIgnored private lazy var addOns = PhoneAddOns { [weak self] message, client in
+        self?.server?.send(message, to: client)
+    }
     /// The profile the browser last attached in: a restore opens the same one again, which is not a
     /// switch to another person, so it locks no session.
     @ObservationIgnored private var attachedProfile: String?
@@ -837,6 +841,8 @@ final class PhoneRemote {
             library.perform(command, from: client)
         case .backup(let transfer):
             backup.transfer(transfer, from: client, in: browser)
+        case .addOns(let command):
+            addOns.perform(command, from: client, in: browser)
         case .media(let media):
             control(media, in: browser, client: client)
         case .button(let button):

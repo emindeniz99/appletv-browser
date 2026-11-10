@@ -3416,32 +3416,34 @@ extension BrowserViewController: BrowserTabDelegate {
     }
 
     private func presentInstallSheet(_ url: URL) {
-        guard !isShowingInstallSheet,
+        guard
             !(lastInstallRequest?.url == url
                 && Date().timeIntervalSince(lastInstallRequest?.closed ?? .distantPast) < 10)
         else { return }
+        presentInstallSheet(.address(url, extension: ExtensionAddress.opensInstallSheet(url)), closed: nil)
+    }
+
+    /// The install sheet for `sheet`, one at a time: false, showing nothing, while one is up.
+    /// `closed` hears the name of what was installed, nil when nothing was (the phone that asked
+    /// for it, `PhoneAddOns`).
+    @discardableResult
+    func presentInstallSheet(_ sheet: InstallSheet, closed: ((String?) -> Void)?) -> Bool {
+        guard !isShowingInstallSheet else { return false }
         let close: (String?) -> Void = { [weak self] installed in
-            self?.closeInstallSheet(url, installed: installed)
+            self?.closeInstallSheet(sheet.address, installed: installed)
+            closed?(installed)
         }
         let present = { [weak self] () -> Void in
-            if ExtensionAddress.opensInstallSheet(url) {
-                self?.installSheet = self?.presentPanel(
-                    PanelContainer(title: "Install Extension", dismiss: { close(nil) }) {
-                        ExtensionInstallView(url: url) { installed in close(installed.map(\.name)) }
-                    })
-            } else {
-                self?.installSheet = self?.presentPanel(
-                    PanelContainer(title: "Install Userscript", dismiss: { close(nil) }) {
-                        UserscriptInstallView(url: url) { installed in close(installed?.name) }
-                    })
-            }
+            self?.installSheet = self?.presentPanel(
+                PanelContainer(title: sheet.title, dismiss: { close(nil) }) { sheet.content(done: close) })
         }
         if presentedViewController != nil { dismiss(animated: false, completion: present) } else { present() }
+        return true
     }
 
     /// `installed` is the name of what was installed, nil when nothing was.
-    private func closeInstallSheet(_ url: URL, installed: String?) {
-        lastInstallRequest = (url, Date())
+    private func closeInstallSheet(_ url: URL?, installed: String?) {
+        if let url { lastInstallRequest = (url, Date()) }
         dismiss(animated: true) { [weak self] in
             if let installed {
                 self?.toast.show(String(localized: "Installed \(installed). It runs from the next page load."))

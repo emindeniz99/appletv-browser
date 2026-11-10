@@ -272,19 +272,25 @@ final class UserscriptLibrary {
     /// only when they are on disk.
     @discardableResult
     func install(_ prepared: PreparedUserscript) throws -> InstalledUserscript {
-        let existing = scripts.first { !$0.isBuiltIn && $0.isSameScript(as: prepared.metadata) }
+        // The script the sheet said it replaces (an update or an edit keeps its id even when its
+        // name changed), else one with the same name and namespace.
+        let existing =
+            prepared.replaces.flatMap { old in scripts.first { $0.id == old.id && !$0.isBuiltIn } }
+            ?? scripts.first { !$0.isBuiltIn && $0.isSameScript(as: prepared.metadata) }
+        let provenance = InstalledUserscript.provenance(of: prepared.origin, replacing: existing)
         let pins = prepared.resources.map { PinnedResource(name: $0.name, file: $0.file.pin, mimeType: $0.mimeType) }
         let manifest = pins.isEmpty ? nil : try? JSONEncoder().encode(pins)
         let id = existing?.id ?? UUID().uuidString
         let record = InstalledUserscript(
             id: id, name: prepared.metadata.name, namespace: prepared.metadata.namespace,
-            version: prepared.metadata.version, sourceURL: prepared.sourceURL.absoluteString,
+            version: prepared.metadata.version, sourceURL: provenance.sourceURL,
             sha256: RuleListIdentifier.sha256(Data(prepared.source.utf8)), bytes: prepared.source.utf8.count,
             requires: prepared.requires.map(\.pin),
             resourcesSHA256: manifest.map(RuleListIdentifier.sha256),
             resourceBytes: pins.isEmpty ? nil : pins.reduce(0) { $0 + $1.file.bytes },
             isEnabled: existing?.isEnabled ?? true,
-            runsInPrivateTabs: existing?.runsInPrivateTabs ?? false)
+            runsInPrivateTabs: existing?.runsInPrivateTabs ?? false, fileName: provenance.fileName,
+            edited: provenance.edited)
         guard hasRoom(for: record) else { throw InstallError.full }
         guard let folder = directory(for: id) else { throw InstallError.files("no Caches folder") }
         let files = FileManager.default
@@ -315,6 +321,36 @@ final class UserscriptLibrary {
         availableUpdates[id] = nil
         save()
         Diagnostics.log(.engine, "Userscript \(record.name) \(record.version) installed (\(record.totalBytes) bytes)")
+        return record
+    }
+
+    /// Saves code edited on the phone whose permissions are those already approved
+    /// (`UserscriptEdit.review` said `save`): the script's own file only, since its `@require` and
+    /// `@resource` files are the same. The record takes the new name, version and digest and is
+    /// marked edited.
+    @discardableResult
+    func saveEdit(_ id: String, source: String, metadata: UserscriptMetadata) throws -> InstalledUserscript {
+        guard var record = scripts.first(where: { $0.id == id }), !record.isBuiltIn,
+            let file = directory(for: id)?.appending(path: "script.user.js")
+        else { throw InstallError.files("no such script") }
+        record.name = metadata.name
+        record.namespace = metadata.namespace
+        record.version = metadata.version
+        record.sha256 = RuleListIdentifier.sha256(Data(source.utf8))
+        record.bytes = source.utf8.count
+        record.edited = InstalledUserscript.provenance(of: .edit, replacing: record).edited
+        guard hasRoom(for: record) else { throw InstallError.full }
+        do {
+            try Data(source.utf8).write(to: file, options: .atomic)
+        } catch {
+            Diagnostics.log(.storage, "Saving an add-on's files failed: \(error)")
+            throw InstallError.files(String(describing: error))
+        }
+        loaded[id] = nil
+        broken.remove(id)
+        if let index = scripts.firstIndex(where: { $0.id == id }) { scripts[index] = record }
+        save()
+        Diagnostics.log(.engine, "Userscript \(record.name) \(record.version) edited on the phone (\(record.bytes) bytes)")
         return record
     }
 
@@ -387,7 +423,8 @@ final class UserscriptLibrary {
         _ = BrowserStore.shared.setScriptValue(
             String(now.timeIntervalSince1970), forKey: Self.lastCheckKey, owner: Self.updatesOwner)
         var found = 0
-        for record in scripts where !record.isBuiltIn && record.sourceURL != nil {
+        // A script from a file or the phone may still name an update address (`@updateURL`).
+        for record in scripts where !record.isBuiltIn {
             do {
                 if case .available(let version) = try await UserscriptInstaller.checkVersion(record) {
                     availableUpdates[record.id] = version
