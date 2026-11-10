@@ -131,6 +131,8 @@ public final class RemoteServer: @unchecked Sendable {
     private var locks = SessionLocks()
     /// Bookmark files on their way from the phones, one per session (`BookmarkUploads`).
     private var uploads = BookmarkUploads()
+    /// Backups to restore, the same way (`BackupTransfer.uploads`).
+    private var restores = BookmarkUploads(BackupTransfer.uploads)
     private var requests = RateLimiter(capacity: 30, refill: 3)
     private var failures = RateLimiter(capacity: 5, refill: 5.0 / 60)
     /// Failed pairings across the whole TV. Only a typed short code obeys it: while it is used up,
@@ -570,6 +572,7 @@ public final class RemoteServer: @unchecked Sendable {
     private func closed(_ link: PhoneLink) {
         locks.forget(link.id)
         uploads.forget(link.id)
+        restores.forget(link.id)
         if case .pending(let request) = link.holder, pending.removeValue(forKey: request) != nil {
             onEvent(.approvalEnded(id: request))
         }
@@ -809,6 +812,7 @@ public final class RemoteServer: @unchecked Sendable {
                 return
             }
             if case .bookmarks(.part(let part)) = command { return upload(part, from: link) }
+            if case .backup(.part(let part)) = command { return restoreUpload(part, from: link) }
             if command != .keepAlive { enqueue(command, from: link.id) }
         }
     }
@@ -824,6 +828,19 @@ public final class RemoteServer: @unchecked Sendable {
         case .failed(let code):
             onEvent(.refused("bookmark file: \(code)"))
             reply(["t": "import", "op": "failed", "id": part.id, "code": code], to: link)
+        }
+    }
+
+    /// A part of a backup to restore, as `upload` does for a bookmark file.
+    private func restoreUpload(_ part: BookmarkUploads.Part, from link: PhoneLink) {
+        switch restores.receive(part, from: link.id, now: now) {
+        case .waiting:
+            return
+        case .complete(let text):
+            enqueue(.backup(.file(id: part.id, text: text)), from: link.id)
+        case .failed(let code):
+            onEvent(.refused("backup file: \(code)"))
+            reply(["t": "restore", "op": "failed", "id": part.id, "code": code], to: link)
         }
     }
 

@@ -34,6 +34,8 @@ public enum RemoteCommand: Sendable, Equatable {
     case favorite(FavoriteEdit)
     /// Bookmark import and export (`import`, `export`).
     case bookmarks(BookmarkTransfer)
+    /// Back Up and Restore (`backup`, `restore`; `BackupTransfer`).
+    case backup(BackupTransfer)
     case media(Media)
     /// Keeps the connection open; does nothing.
     case keepAlive
@@ -186,6 +188,9 @@ public enum RemoteCommand: Sendable, Equatable {
             self = .bookmarks(transfer)
         case "export":
             self = .bookmarks(.export)
+        case "backup", "restore":
+            guard let transfer = BackupTransfer(message) else { return nil }
+            self = .backup(transfer)
         case "btn":
             guard let button = (message["b"] as? String).flatMap(Button.init(rawValue:)) else { return nil }
             self = .button(button)

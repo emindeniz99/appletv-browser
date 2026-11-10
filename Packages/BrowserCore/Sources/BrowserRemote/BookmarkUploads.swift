@@ -2,13 +2,15 @@
 //  BookmarkUploads.swift
 //  BrowserRemote
 //
-//  A bookmark file on its way from the phone (docs/remote.md, Bookmarks on the phone). A message
-//  carries at most 16 KB, so the phone sends a file in parts: `{"t":"import","id","seq","data",
-//  "last"}`, `seq` counting from 0. The server puts them together here, one file per session, and
-//  hands the app the whole text only (`RemoteCommand.BookmarkTransfer.file`); the app reads it.
-//  A file larger than `maxBytes`, a part out of order, or a pause longer than `timeout` ends the
-//  upload, and the phone hears once why. At most `maxAtOnce` sessions upload at a time, so the
-//  memory this takes is bounded whatever the phones send.
+//  A file on its way from the phone: a bookmark file (docs/remote.md, Bookmarks on the phone) or
+//  a profile backup to restore (Backup and Restore). A message carries at most 16 KB, so the phone
+//  sends a file in parts: `{"t":"import","id","seq","data","last"}` (`"t":"restore"` for a
+//  backup), `seq` counting from 0. The server puts them together here, one file of each kind per
+//  session, and hands the app the whole text only (`RemoteCommand.BookmarkTransfer.file`,
+//  `BackupTransfer.file`); the app reads it. A file larger than its kind's `maxBytes`, a part out
+//  of order, or a pause longer than `timeout` ends the upload, and the phone hears once why. At
+//  most `maxAtOnce` sessions upload each kind at a time, so the memory this takes is bounded
+//  whatever the phones send.
 //
 
 import Foundation
@@ -28,9 +30,26 @@ public struct BookmarkUploads: Sendable {
         }
     }
 
-    /// The largest file, in UTF-8 bytes. The phone leaves out the icons a browser's export may
-    /// carry before it sends; a profile's 1,500 bookmarks take about 330 KB.
+    /// The largest bookmark file, in UTF-8 bytes. The phone leaves out the icons a browser's
+    /// export may carry before it sends; a profile's 1,500 bookmarks take about 330 KB.
     public static let maxBytes = 1024 * 1024
+
+    /// What one kind of file may take, and the codes the phone hears when it breaks either.
+    public struct Kind: Sendable {
+        public var maxBytes: Int
+        public var tooLarge: String
+        public var broken: String
+
+        public init(maxBytes: Int, tooLarge: String, broken: String) {
+            self.maxBytes = maxBytes
+            self.tooLarge = tooLarge
+            self.broken = broken
+        }
+    }
+
+    public static let bookmarkFiles = Kind(maxBytes: maxBytes, tooLarge: Failure.tooLarge, broken: Failure.broken)
+
+    public let kind: Kind
     public static let maxAtOnce = 2
     /// Seconds a part may take after the one before.
     public static let timeout = 30.0
@@ -66,7 +85,9 @@ public struct BookmarkUploads: Sendable {
     /// Each session's last failed upload: its later parts are dropped without another answer.
     private var failed: [Int: String] = [:]
 
-    public init() {}
+    public init(_ kind: Kind = BookmarkUploads.bookmarkFiles) {
+        self.kind = kind
+    }
 
     /// Uploads in progress, for tests.
     public var count: Int { open.count }
@@ -82,10 +103,10 @@ public struct BookmarkUploads: Sendable {
         }
         if failed[client] == part.id { return .waiting }
         guard var upload = open[client], upload.id == part.id, upload.next == part.seq else {
-            return fail(client, part.id, Failure.broken)
+            return fail(client, part.id, kind.broken)
         }
         upload.bytes += part.data.utf8.count
-        guard upload.bytes <= Self.maxBytes else { return fail(client, part.id, Failure.tooLarge) }
+        guard upload.bytes <= kind.maxBytes else { return fail(client, part.id, kind.tooLarge) }
         upload.text += part.data
         upload.next += 1
         upload.last = now
