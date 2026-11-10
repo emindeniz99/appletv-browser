@@ -57,7 +57,8 @@ export function ProfileEditSheet({ id, isOpen, onClose }: { id: string | null; i
   return (
     <Sheet title={id ? t('profileEditTitle', profile?.name ?? '') : t('profileAddTitle')} isOpen={isOpen} onClose={onClose}
       id="profileEditSheet">
-      <div className="centered"><Avatar profile={preview} size={72} /></div>
+      {/* Which profile the sheet edits, for the e2e script: a sheet opened again can still show the last one's fields. */}
+      <div className="centered" data-editing={id ?? 'new'}><Avatar profile={preview} size={72} /></div>
       <TextField className="lib-field" value={name} onChange={setName} maxLength={20} autoFocus={!id}>
         <Label className="small muted">{t('profileName')}</Label>
         <Input className="field" id="profileName" autoComplete="off" />

@@ -19,27 +19,31 @@ import type { LibraryPage, LibraryWatcher } from './e2e-library.mts';
 type Check = (name: string, ok: boolean, detail?: string | number) => void;
 
 /** A closed dialog stays in the page while its exit animation waits, which never runs in a window
- *  nobody sees: $live skips it. */
-const LIVE = "window.$live = (s) => [...document.querySelectorAll(s)].find((e) => !e.closest('[data-exiting]')) || null; return true;";
+ *  nobody sees: $live skips it. A sheet opened again while it waits keeps its data-exiting mark
+ *  (seen with Profiles after checkProfiles), so $open, for pressing things, takes it then. */
+const LIVE = `window.$live = (s) => [...document.querySelectorAll(s)].find((e) => !e.closest('[data-exiting]')) || null;
+  window.$open = (s) => window.$live(s) || document.querySelector(s); return true;`;
 
 /** Sets a React Aria text field's value as typing would. */
-const type = (selector: string, text: string) => `const input = $live('${selector}');
+const type = (selector: string, text: string) => `const input = $open('${selector}');
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(text)});
   input.dispatchEvent(new Event('input', { bubbles: true }));
   await new Promise((done) => setTimeout(done, 100)); return true;`;
 
 async function openProfiles(page: LibraryPage) {
   if (!(await page.run("return !!$live('#profilesSheet');"))) {
-    await page.run("document.getElementById('profile').click(); return true;");
+    // The chip is missing for a moment while the panel takes the state of a profile just opened.
+    await page.until("document.getElementById('profile')", 8000);
+    await page.run("document.getElementById('profile')?.click(); return true;");
   }
-  await page.until("$live('#profilesSheet')", 5000);
+  await page.until("$open('#profilesSheet')", 5000);
 }
 
 /** A profile row's "…" menu, then one of its items. */
 async function rowItem(page: LibraryPage, id: string, item: string) {
   await openProfiles(page);
-  await page.until(`$live('#profilesSheet [data-manage="${id}"] [data-action=menu]')`, 5000);
-  await page.run(`$live('#profilesSheet [data-manage="${id}"] [data-action=menu]').click(); return true;`);
+  await page.until(`$open('#profilesSheet [data-manage="${id}"] [data-action=menu]')`, 5000);
+  await page.run(`$open('#profilesSheet [data-manage="${id}"] [data-action=menu]').click(); return true;`);
   await page.until(`$live('[role=menu] [data-item=${item}]')`, 3000);
   await page.run(`$live('[role=menu] [data-item=${item}]').click(); return true;`);
 }
@@ -55,35 +59,56 @@ async function holds(watcher: LibraryWatcher, from: string, to: string): Promise
 export async function checkManage({ page, watcher, check }: { page: LibraryPage; watcher: LibraryWatcher; check: Check }) {
   const seen = (): State | null => watcher.state;
   const profiles = () => (seen()?.profiles ?? []).filter((profile) => !profile.guest);
+  // The TV closes a socket after 45 s without a message, and the watcher sends no keepalive.
+  const fresh = async () => {
+    watcher.close();
+    watcher.state = null;
+    await watcher.open();
+    await watcher.until(() => true);
+  };
+  await fresh();
+  // A run stopped halfway leaves its profile: delete it first, or five runs fill the TV's list.
+  for (const left of profiles().filter((profile) => /^E2E \d{6}/.test(profile.name))) {
+    watcher.send({ t: 'prof', op: 'delete', id: left.id });
+    await watcher.until((s) => !(s.profiles ?? []).some((p) => p.id === left.id), 10000);
+  }
   await page.run(LIVE);
   const before = profiles().map((profile) => profile.id);
   const name = `E2E ${String(Date.now()).slice(-6)}`;
 
-  // Add.
+  // Add. The page may still hold the state checkProfiles handed it, with no profiles: the TV sends
+  // a state only when something changes, and the new profile is such a change.
   await openProfiles(page);
-  await page.until("$live('#profileAdd') && !$live('#profileAdd').disabled", 5000);
-  await page.run("$live('#profileAdd').click(); return true;");
-  await page.until("$live('#profileEditSheet #profileName')", 5000);
+  const offered = await page.until("$open('#profileAdd') && !$open('#profileAdd').disabled", 8000);
+  if (offered === null) {
+    return check('Profiles offers Add Profile', false,
+      String(await page.run(`return JSON.stringify([...document.querySelectorAll('#profileAdd, #profilesSheet')].map((e) => [e.id,
+        e.disabled, e.getAttribute('data-disabled'), !!e.closest('[data-exiting]'), e.textContent.slice(0, 120)]));`)));
+  }
+  await page.run("$open('#profileAdd').click(); return true;");
+  await page.until("document.querySelector('#profileEditSheet [data-editing=new]')", 5000);
   await page.run(type('#profileEditSheet #profileName', name));
-  await page.run(`$live('#profileEditSheet [data-symbol="book.fill"] input').click();
-    $live('#profileEditSheet [data-color="#1B7A3A"] input').click(); return true;`);
-  await page.until(`$live('#profileEditSheet [data-symbol="book.fill"][data-selected]')`, 3000);
-  await page.run("$live('#profileSave').click(); return true;");
+  await page.run(`$open('#profileEditSheet [data-symbol="book.fill"] input').click();
+    $open('#profileEditSheet [data-color="#1B7A3A"] input').click(); return true;`);
+  await page.until(`$open('#profileEditSheet [data-symbol="book.fill"][data-selected]')`, 3000);
+  await page.run("$open('#profileSave').click(); return true;");
   const added = await watcher.until((s) => (s.profiles ?? []).some((p) => p.name === name), 8000);
   const made = profiles().find((profile) => profile.name === name);
   check('Add Profile from the phone makes the profile on the TV, with the name, symbol and colour chosen',
     !!added && made?.symbol === 'book.fill' && made?.color === '#1B7A3A' && !before.includes(made.id),
     JSON.stringify(made));
   if (!made) return;
-  const closed = await page.until("!$live('#profileEditSheet') && $live('#profilesSheet')", 5000);
+  const closed = await page.until("!$live('#profileEditSheet') && $open('#profilesSheet')", 5000);
   check('the sheet closes once the TV has it, back on Profiles', closed !== null);
 
   // Rename.
   const renamed = `${name} b`;
   await rowItem(page, made.id, 'edit');
-  await page.until("$live('#profileEditSheet #profileName')", 5000);
+  // The sheet fills its fields from the profile once it opens: type after that.
+  await page.until(`document.querySelector('#profileEditSheet [data-editing="${made.id}"]')
+    && ($open('#profileEditSheet #profileName') || {}).value === ${JSON.stringify(name)}`, 5000);
   await page.run(type('#profileEditSheet #profileName', `  ${renamed} `));
-  await page.run("$live('#profileSave').click(); return true;");
+  await page.run("$open('#profileSave').click(); return true;");
   const shown = await watcher.until((s) => (s.profiles ?? []).some((p) => p.id === made.id && p.name === renamed), 8000);
   check('Edit renames it on the TV, trimmed, and keeps its picture', !!shown
     && profiles().find((p) => p.id === made.id)?.symbol === 'book.fill', profiles().find((p) => p.id === made.id)?.name);
@@ -92,9 +117,9 @@ export async function checkManage({ page, watcher, check }: { page: LibraryPage;
   const source = await holds(watcher, 'default', made.id);
   await page.until("!$live('#profileEditSheet')", 5000);
   await rowItem(page, 'default', 'copy');
-  await page.until(`$live('#profileCopySheet [data-target="${made.id}"] input')`, 5000);
-  await page.run(`$live('#profileCopySheet [data-target="${made.id}"] input').click(); return true;`);
-  const listed = await page.until("$live('#copySections [data-section]')", 10000);
+  await page.until(`$open('#profileCopySheet [data-target="${made.id}"] input')`, 5000);
+  await page.run(`$open('#profileCopySheet [data-target="${made.id}"] input').click(); return true;`);
+  const listed = await page.until("$open('#copySections [data-section]')", 10000);
   // Only Bookmarks & Favorites: every other switch that is on goes off.
   await page.run(`for (const row of document.querySelectorAll('#copySections [data-section]')) {
       if ((row.dataset.section === 'bookmarks') !== row.hasAttribute('data-selected')) row.querySelector('input').click();
@@ -102,29 +127,31 @@ export async function checkManage({ page, watcher, check }: { page: LibraryPage;
     await new Promise((done) => setTimeout(done, 200)); return true;`);
   const chosen = await page.run(`return [...document.querySelectorAll('#copySections [data-section][data-selected]')]
     .map((row) => row.dataset.section);`);
-  const merge = await page.run("return !!$live('#profileCopySheet .choice-merge[data-selected]') && !!$live('#copyLeavesOut');");
+  const merge = await page.run("return !!$open('#profileCopySheet .choice-merge[data-selected]') && !!$open('#copyLeavesOut');");
   check('Copy Into Another previews each section, Merge chosen, and says what a copy leaves out',
     listed !== null && merge === true && JSON.stringify(chosen) === '["bookmarks"]', JSON.stringify(chosen));
-  await page.run("$live('#copyApply').click(); return true;");
+  await page.run("$open('#copyApply').click(); return true;");
   await page.until("$live('[role=alertdialog] .btn.danger')", 5000);
   await page.run("$live('[role=alertdialog] .btn.danger').click(); return true;");
-  const done = await page.until("$live('#copyStatus[data-phase=done]')", 15000);
+  const done = await page.until("$open('#copyStatus[data-phase=done]')", 15000);
   const target = await holds(watcher, made.id, 'default');
   check('after one confirmation the TV copies the bookmarks into the new profile: it holds as many as the source',
     done !== null && (source.bookmarks ?? 0) > 0 && target.bookmarks === source.bookmarks && (target.settings ?? 0) === 0,
     `source ${JSON.stringify(source)}, target ${JSON.stringify(target)}`);
   check('a copy between two profiles leaves the TV on its profile', seen()?.profile?.id === 'default', seen()?.profile?.id);
-  await page.run("$live('#copyClose')?.click(); return true;");
+  await page.run("$open('#copyClose')?.click(); return true;");
 
   // Delete.
+  await fresh();
   await page.until("!$live('#profileCopySheet')", 5000);
   await rowItem(page, made.id, 'delete');
-  await page.until("$live('[role=alertdialog] .btn.danger')", 5000);
+  const asked = await page.until("$live('[role=alertdialog] .btn.danger')", 5000);
   await page.run("$live('[role=alertdialog] .btn.danger').click(); return true;");
-  const gone = await watcher.until((s) => !(s.profiles ?? []).some((p) => p.id === made.id), 15000);
+  const gone = await watcher.until((s) => (s.profiles ?? []).length > 0 && !(s.profiles ?? []).some((p) => p.id === made.id), 15000);
   check('Delete, after its question, removes the profile from the TV: the list is as it was',
-    !!gone && JSON.stringify(profiles().map((p) => p.id)) === JSON.stringify(before), JSON.stringify(profiles().map((p) => p.name)));
-  await page.run("$live('#profilesSheet .sheet-head button[aria-label]:last-child')?.click(); return true;");
+    asked !== null && !!gone && JSON.stringify(profiles().map((p) => p.id)) === JSON.stringify(before),
+    `${asked === null ? 'no question; ' : ''}${JSON.stringify(profiles().map((p) => p.name))}`);
+  await page.run("$open('#profilesSheet .sheet-head button[aria-label]:last-child')?.click(); return true;");
 }
 
 /** In the profile `id` with PIN `pin`, which the page's session has unlocked to use. */
@@ -136,9 +163,10 @@ export async function checkManagePIN({ page, watcher, check, id, pin }: {
   const original = nameOf() ?? '';
   const edit = async (name: string) => {
     await rowItem(page, id, 'edit');
-    await page.until("$live('#profileEditSheet #profileName')", 5000);
+    await page.until(`document.querySelector('#profileEditSheet [data-editing="${id}"]')`, 5000);
+    await new Promise((done) => setTimeout(done, 300));
     await page.run(type('#profileEditSheet #profileName', name));
-    await page.run("$live('#profileSave').click(); return true;");
+    await page.run("$open('#profileSave').click(); return true;");
   };
   const keys = (digits: string) => page.run(`for (const d of ${JSON.stringify(digits.split(''))}) {
       [...document.querySelectorAll('#managePinSheet .pin-key')].find((b) => b.getAttribute('aria-label') === d).click();
@@ -146,15 +174,15 @@ export async function checkManagePIN({ page, watcher, check, id, pin }: {
     } return true;`);
   const changed = `PIN ${id.slice(0, 6)}`;
   await edit(changed);
-  const asked = await page.until("$live('#managePinSheet') && document.querySelectorAll('#managePinSheet .pin-key').length === 11", 8000);
+  const asked = await page.until("$open('#managePinSheet') && document.querySelectorAll('#managePinSheet .pin-key').length === 11", 8000);
   await new Promise((done) => setTimeout(done, 1000));
   check('an edit of a profile with a PIN asks for its PIN on the phone\'s pad, and changes nothing yet',
     asked !== null && nameOf() === original, `${nameOf()}`);
   await keys(pin === '0000' ? '1111' : '0000');
-  const wrong = await page.until("($live('#managePinSheet .pin-message') || {}).textContent", 8000);
+  const wrong = await page.until("($open('#managePinSheet .pin-message') || {}).textContent", 8000);
   await new Promise((done) => setTimeout(done, 1000));
   check('a wrong PIN is refused on the pad and the profile stays as it was', wrong !== null && nameOf() === original,
-    await page.run("return ($live('#managePinSheet .pin-message') || {}).textContent || 'no message';"));
+    await page.run("return ($open('#managePinSheet .pin-message') || {}).textContent || 'no message';"));
   await keys(pin);
   const saved = await watcher.until((s) => (s.profiles ?? []).some((p) => p.id === id && p.name === changed)
     || (s.profile?.id === id && s.profile.name === changed), 8000);
@@ -166,5 +194,5 @@ export async function checkManagePIN({ page, watcher, check, id, pin }: {
     || (s.profile?.id === id && s.profile.name === original), 8000);
   check('a second edit within the grant asks for nothing: the name is back', !!back
     && (await page.run("return !$live('#managePinSheet');")) === true, `${nameOf()}`);
-  await page.run("$live('#profilesSheet .sheet-head button[aria-label]:last-child')?.click(); return true;");
+  await page.run("$open('#profilesSheet .sheet-head button[aria-label]:last-child')?.click(); return true;");
 }

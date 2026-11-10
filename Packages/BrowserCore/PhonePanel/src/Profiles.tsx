@@ -3,6 +3,7 @@
 // which opens by itself while the TV shows its PIN pad. The phone never knows which profiles have
 // a PIN: a switch is sent the same way for every profile, and the TV answers one with a PIN by
 // showing its pad, which the state then carries as a digit count. Digits go one per message.
+// Each profile's "…" and Add Profile… open the sheets of ProfileManage.tsx.
 
 import { useState } from 'react';
 import { Button } from 'react-aria-components';
