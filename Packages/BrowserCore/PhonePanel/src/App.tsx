@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Tab, TabList, TabPanel, Tabs, type Key as TabKey } from 'react-aria-components';
 import { ALargeSmall, ChevronRight, ChevronsUpDown, CirclePlay, Keyboard, Layers, MousePointer2, TriangleAlert, X } from 'lucide-react';
+import { BackupSheet, RestoreSheet } from './Backup';
 import { FavoritesSheet } from './Bookmarks';
 import { flush, savedSpeed, saveSpeed } from './motion';
 import { MediaMode, ScrollMode, TabsMode, TypeMode } from './Modes';
@@ -18,7 +19,7 @@ import { t } from './strings';
 import { host, Toast } from './ui';
 
 type Mode = 'pointer' | 'scroll' | 'type' | 'tabs' | 'media';
-type SheetName = 'site' | 'phone' | 'home' | 'profiles' | 'shortcut' | 'favorites' | null;
+type SheetName = 'site' | 'phone' | 'home' | 'profiles' | 'shortcut' | 'favorites' | 'backup' | 'restore' | null;
 
 /** "Not protected" was closed on this phone (owner, 2026-11-08: "seeing it once is enough"). It
  *  comes back when it matters again: the phone paired anew (a new pairing, or the TV forgot it), or
@@ -180,7 +181,10 @@ export function App() {
         onHome={() => setSheet('home')} onShortcut={() => setSheet('shortcut')} />
       <HomeSheet isOpen={sheet === 'home'} onClose={() => setSheet(null)} />
       <ShortcutSheet isOpen={sheet === 'shortcut'} onClose={() => setSheet(null)} />
-      <ProfilesSheet isOpen={sheet === 'profiles'} onClose={() => setSheet(null)} />
+      <ProfilesSheet isOpen={sheet === 'profiles'} onClose={() => setSheet(null)}
+        onBackup={() => setSheet('backup')} onRestore={() => setSheet('restore')} />
+      <BackupSheet isOpen={sheet === 'backup'} onClose={() => setSheet(null)} />
+      <RestoreSheet isOpen={sheet === 'restore'} onClose={() => setSheet(null)} />
       <FavoritesSheet isOpen={sheet === 'favorites'} onClose={() => setSheet(null)} />
       <PinSheet />
     </div>

@@ -148,6 +148,13 @@ final class PhoneRemote {
     @ObservationIgnored private lazy var bookmarks = PhoneBookmarks { [weak self] message, client in
         self?.server?.send(message, to: client)
     }
+    /// Back Up and Restore from the phone.
+    @ObservationIgnored private lazy var backup = PhoneBackup { [weak self] message, client in
+        self?.server?.send(message, to: client)
+    }
+    /// The profile the browser last attached in: a restore opens the same one again, which is not a
+    /// switch to another person, so it locks no session.
+    @ObservationIgnored private var attachedProfile: String?
 
     private init() {
         let arguments = ProcessInfo.processInfo.arguments
@@ -218,6 +225,8 @@ final class PhoneRemote {
         let isFirst = self.browser == nil && !isAttached
         self.browser = browser
         isAttached = true
+        let sameProfile = attachedProfile == ProfileContext.current.id
+        attachedProfile = ProfileContext.current.id
         guard isFirst else {
             // A profile switch: the phones stay connected; the screen list follows the new
             // browser, and the next state carries the new profile's tabs and page.
@@ -228,9 +237,10 @@ final class PhoneRemote {
             pageMedia = nil
             sent = nil
             bookmarks.profileChanged()
+            backup.profileChanged()
             // Another profile: every phone session locks again if it has a PIN, except the one
             // that typed the PIN for this switch.
-            updateSessionLocks(relock: true)
+            updateSessionLocks(relock: !sameProfile)
             if let client = unlockAfterSwitch {
                 unlockAfterSwitch = nil
                 server?.unlockSession(client)
@@ -818,6 +828,8 @@ final class PhoneRemote {
             if let code = bookmarks.edit(edit, in: browser) { notice(code, to: client) }
         case .bookmarks(let transfer):
             bookmarks.transfer(transfer, from: client)
+        case .backup(let transfer):
+            backup.transfer(transfer, from: client, in: browser)
         case .media(let media):
             control(media, in: browser, client: client)
         case .button(let button):

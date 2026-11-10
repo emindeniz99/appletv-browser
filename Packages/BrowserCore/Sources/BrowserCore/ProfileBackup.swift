@@ -429,10 +429,10 @@ public enum BackupProblem: String, Error, Sendable, CaseIterable {
 
 public enum ProfileBackup {
     /// The largest file the TV writes and reads (UTF-8 bytes of the JSON). Measured on 2026-11-10
-    /// in the tvOS 27.2 simulator (docs/storage.md, Backup): the phone uploads about 1 MB a
-    /// second, held back by the remote's 120 messages a second, so 24 MB takes some 25 seconds,
-    /// and the TV encodes or reads it in well under a second. Past it the add-ons with the
-    /// largest files are left out first, then the oldest history; the phone is told which.
+    /// (docs/storage.md, Backup): the phone uploads about 0.6 MB a second, held back by the
+    /// remote's 120 messages a second, so 24 MB takes some 40 seconds; on the Mac a 24 MB file is
+    /// made, read and planned in about 0.1 s each. Past it the add-ons with the largest files are
+    /// left out first, then the oldest history; the phone is told which.
     public static let maxFileBytes = 24 * 1024 * 1024
 
     /// The file's name on the phone. `.json` rather than a name of our own: Files and Safari know
