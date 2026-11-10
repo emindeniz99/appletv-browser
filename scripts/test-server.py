@@ -130,6 +130,7 @@ def index(handler, query):
             ("/cookie-banner", "A cookie consent pop-up with Accept all and Reject all (Answer Cookie Banners)"),
             ("/tracking-links", "Links with tracking parameters, and one through Google's /url redirect"),
             ("/userscripts", "Userscripts: a sample to install, what it may reach, and its stored count"),
+            ("/addons", "Add-ons on the phone: a script's box, a box for site CSS and an element to hide, each reported"),
             ("/extension", "Extensions: a sample extension to install, its content script, background page and storage"),
             ("/ext-extras", "Extension extras: ports, network rules, a popup and an options page"),
             ("/audio", "An audio-only page that reports its playback every 2 s (background audio, Now Playing)"),
@@ -1719,6 +1720,57 @@ def userscripts_gm2(handler, query):
     )
 
 
+# Add-ons on the phone (docs/remote.md): a userscript to install from the phone, and a page that
+# reports what it ran and how it looks, so a check needs no screenshot.
+PHONE_USERSCRIPT = """// ==UserScript==
+// @name         WB Phone Sample
+// @namespace    wb-test
+// @version      1.0
+// @description  Writes its mark into the page's script box
+// @match        http://*/addons*
+// @grant        none
+// ==/UserScript==
+var wbPhoneMark = 'v1';
+var box = document.getElementById('phone-box');
+if (box) { box.textContent = 'WB Phone Sample ran: ' + wbPhoneMark; box.dataset.ran = wbPhoneMark; }
+"""
+
+
+@route("/addons")
+def addons(handler, query):
+    # Every 300 ms, and at once when an element comes or goes, the page reports to the log
+    # (/beacon?addons=...) and in its title when one of three things changed: which version of
+    # the phone's script ran, the CSS box's colour, and whether the element to hide is shown. The element covers most
+    # of the screen, so Hide an Element finds it wherever the pointer is.
+    return page(
+        "Add-ons from the phone",
+        "<p id=phone-box style='border:4px solid #c00; padding:16px'>No script ran here.</p>"
+        "<p id=css-box style='color: rgb(200, 0, 0)'>Site CSS turns this text green.</p>"
+        "<div id=hide-me style='position:fixed; left:40px; right:40px; top:240px; bottom:40px; "
+        "background:#fde; border:4px dashed #c00'>Hide an Element hides this.</div>"
+        "<script>var last = {};"
+        "function report(key, value) { if (last[key] !== value) { last[key] = value;"
+        " fetch('/beacon?addons=' + key + '-' + encodeURIComponent(value) + '&at=' + Date.now()); } }"
+        "function check() {"
+        " var script = document.getElementById('phone-box').dataset.ran || 'none';"
+        " var css = getComputedStyle(document.getElementById('css-box')).color.replace(/ /g, '');"
+        " var hidden = String(getComputedStyle(document.getElementById('hide-me')).display === 'none');"
+        " report('script', script); report('css', css); report('hidden', hidden);"
+        # The same in the title, which the phone remote's state carries at once, with this
+        # document's start time to tell one load from the next.
+        " var title = 'Add-ons ' + Math.round(performance.timeOrigin) + ' script=' + script + ' css=' + css"
+        "   + ' hidden=' + hidden;"
+        # Only a new title: setting one is itself a change the observer sees.
+        " if (document.title !== title) { document.title = title; }"
+        "}"
+        # A style sheet added or removed is reported at once: WebKit may slow the timer of a page
+        # nobody touches, and a change from the phone must show without one.
+        "new MutationObserver(check).observe(document.documentElement, { childList: true, subtree: true });"
+        "setInterval(check, 300);</script>"
+        '<p><a href="/addons/phone.user.js">Install WB Phone Sample</a></p>',
+    )
+
+
 @route("/userscripts")
 def userscripts(handler, query):
     frame = query.get("frame", [""])[0] == "1"
@@ -3014,6 +3066,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, svg, "image/svg+xml")
         if url.path == "/userscripts/echo":
             return self.send(200, "GET;cookie=" + (self.headers.get("Cookie") or ""), "text/plain")
+        if url.path == "/addons/phone.user.js":
+            return self.send(200, PHONE_USERSCRIPT, "text/javascript; charset=utf-8")
         if url.path == "/userscripts/page.user.js":
             return self.send(200, PAGE_USERSCRIPT, "text/javascript; charset=utf-8")
         if url.path == "/userscripts/lib.js":

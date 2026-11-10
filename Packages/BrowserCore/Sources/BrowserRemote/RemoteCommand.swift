@@ -42,6 +42,8 @@ public enum RemoteCommand: Sendable, Equatable {
     /// The Settings page: the description, a setting's new value, the search engines (`set`,
     /// `engine`; `SettingsCommand`).
     case settings(SettingsCommand)
+    /// Add-ons on the phone (`addons`, `addon`; `AddOnCommand`).
+    case addOns(AddOnCommand)
     case media(Media)
     /// A subtitle file for the native player and its controls (`sub`; `SubtitleTransfer`).
     case subtitles(SubtitleTransfer)
@@ -205,6 +207,9 @@ public enum RemoteCommand: Sendable, Equatable {
         case "set", "engine":
             guard let command = SettingsCommand(message) else { return nil }
             self = .settings(command)
+        case "addons", "addon":
+            guard let command = AddOnCommand(message) else { return nil }
+            self = .addOns(command)
         case "sub":
             guard let transfer = SubtitleTransfer(message) else { return nil }
             self = .subtitles(transfer)

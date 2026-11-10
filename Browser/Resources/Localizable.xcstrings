@@ -891,6 +891,16 @@
         }
       }
     },
+    "A file from the phone: %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefondan bir dosya: %@"
+          }
+        }
+      }
+    },
     "A first compile of these lists takes about %@ s on this Apple TV." : {
       "localizations" : {
         "tr" : {
@@ -2774,6 +2784,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Daha Erken"
+          }
+        }
+      }
+    },
+    "Edited on the phone: what it may do has changed. Check it before you save." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefonda düzenlendi: yapabilecekleri değişti. Kaydetmeden önce gözden geçirin."
           }
         }
       }
@@ -5854,6 +5874,26 @@
         }
       }
     },
+    "Save Changes" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Değişiklikleri Kaydet"
+          }
+        }
+      }
+    },
+    "Save Userscript" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kullanıcı Betiğini Kaydet"
+          }
+        }
+      }
+    },
     "Saved." : {
       "localizations" : {
         "tr" : {
@@ -6767,6 +6807,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sitelere bu cihazın ne olduğu söylenir. Siteler ona göre yapılmış sayfayı gönderir."
+          }
+        }
+      }
+    },
+    "The edits made on the phone are replaced." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefonda yapılan düzenlemelerin yerini alır."
           }
         }
       }
@@ -7729,6 +7779,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Çalışır"
+          }
+        }
+      }
+    },
+    "Written on the phone" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefonda yazıldı"
           }
         }
       }

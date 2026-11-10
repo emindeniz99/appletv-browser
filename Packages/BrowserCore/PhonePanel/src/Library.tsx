@@ -5,7 +5,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from 'react-aria-components';
-import { Bookmark, ChevronRight, Globe, History, Settings, Star } from 'lucide-react';
+import { Bookmark, ChevronRight, Globe, History, Puzzle, Settings, Star } from 'lucide-react';
 import { useStore } from './store';
 import { t, type Key } from './strings';
 import { Sheet } from './ui';
@@ -13,10 +13,11 @@ import { BookmarksPage, FavoritesPage } from './LibraryBookmarks';
 import { HistoryPage } from './LibraryHistory';
 import { WebsitesPage } from './LibraryWebsites';
 import { SettingsPage, settingsDetailTitle } from './LibrarySettings';
+import { AddOnsPage, addOnTitle } from './AddOns';
 import type { PageProps } from './LibraryParts';
 
 
-/** The root's rows, in this order. A new row (an Add-ons page, say) is one more entry here. */
+/** The root's rows, in this order. A new row is one more entry here. */
 const PAGES: {
   id: string; title: Key; hint: Key; icon: ReactNode; Page: (props: PageProps) => ReactNode;
   /** The sheet's title over one of the page's details; the detail itself when absent (a site). */
@@ -30,6 +31,7 @@ const PAGES: {
   { id: 'websites', title: 'libWebsites', hint: 'libWebsitesHint', icon: <Globe aria-hidden />, Page: WebsitesPage },
   { id: 'settings', title: 'libSettings', hint: 'libSettingsHint', icon: <Settings aria-hidden />, Page: SettingsPage,
     detailTitle: settingsDetailTitle, guest: true },
+  { id: 'addons', title: 'addOns', hint: 'addOnsHint', icon: <Puzzle aria-hidden />, Page: AddOnsPage, detailTitle: addOnTitle },
 ];
 
 export function LibrarySheet({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {

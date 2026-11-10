@@ -205,11 +205,14 @@ public struct LibraryRevisions: Codable, Sendable, Equatable {
     public var bookmarks: Int
     public var history: Int
     public var websites: Int
+    /// The add-ons and site rules (`AddOnCommand.list`).
+    public var addOns: Int
 
-    public init(bookmarks: Int, history: Int, websites: Int) {
+    public init(bookmarks: Int, history: Int, websites: Int, addOns: Int = 0) {
         self.bookmarks = bookmarks
         self.history = history
         self.websites = websites
+        self.addOns = addOns
     }
 }
 

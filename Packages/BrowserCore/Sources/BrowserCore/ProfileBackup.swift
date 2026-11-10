@@ -31,8 +31,8 @@ public enum BackupSection: String, CaseIterable, Codable, Sendable, Comparable {
     case website
     /// Which block lists are on.
     case blockLists
-    /// Userscripts with their code, extensions with their file and storage, per-site CSS and
-    /// hidden elements.
+    /// Userscripts with their code, values and allowed hosts, extensions with their file, storage
+    /// and network rules, per-site CSS and hidden elements.
     case addOns
     case tabs
     case history
@@ -157,36 +157,51 @@ public struct BackupWebsite: Codable, Equatable, Sendable {
 }
 
 /// A userscript with its files, by the names the library gives them in the script's folder
-/// (`script.user.js`, `require-<n>.js`, `resources.json`, `resource-<n>`). A built-in script has
-/// no files: only its switches travel.
+/// (`script.user.js`, `require-<n>.js`, `resources.json`, `resource-<n>`), what it stored
+/// (`GM_setValue`: key to JSON text) and the hosts the user let its requests reach or refused
+/// (`ConnectPolicy`: host to `true` or `false`). A built-in script has no files: only its
+/// switches, values and hosts travel. `storage` and `connect` are nil when empty.
 public struct BackupUserscript: Codable, Equatable, Sendable {
     public var record: InstalledUserscript
     public var files: [String: Data]
+    public var storage: [String: String]?
+    public var connect: [String: String]?
 
-    public init(record: InstalledUserscript, files: [String: Data]) {
+    public init(
+        record: InstalledUserscript, files: [String: Data], storage: [String: String]? = nil,
+        connect: [String: String]? = nil
+    ) {
         self.record = record
         self.files = files
+        self.storage = storage
+        self.connect = connect
     }
 }
 
 /// An extension with its downloaded file (nil when it was gone here: the record then comes back
-/// as Needs Reinstalling), what it stored (`local:` and `sync:` keys, JSON text) and what the host
+/// as Needs Reinstalling), what it stored (`local:` and `sync:` keys, JSON text), what the host
 /// keeps for it (`AddOnPaths.hostKeys`: registered content scripts, menu items; absent in older
-/// files).
+/// files) and its network rules (`ExtensionRules`: `dynamic`, the rules `updateDynamicRules`
+/// added, and `rulesets`, the rulesets it turned on and off; nil when it has none).
 public struct BackupExtension: Codable, Equatable, Sendable {
     public var record: InstalledExtension
     public var file: Data?
     public var storage: [String: String]
     public var host: [String: String]
+    public var rules: [String: String]?
 
-    public init(record: InstalledExtension, file: Data?, storage: [String: String], host: [String: String] = [:]) {
+    public init(
+        record: InstalledExtension, file: Data?, storage: [String: String], host: [String: String] = [:],
+        rules: [String: String]? = nil
+    ) {
         self.record = record
         self.file = file
         self.storage = storage
         self.host = host
+        self.rules = rules
     }
 
-    private enum CodingKeys: String, CodingKey { case record, file, storage, host }
+    private enum CodingKeys: String, CodingKey { case record, file, storage, host, rules }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -194,6 +209,7 @@ public struct BackupExtension: Codable, Equatable, Sendable {
         file = try container.decodeIfPresent(Data.self, forKey: .file)
         storage = try container.decode([String: String].self, forKey: .storage)
         host = try container.decodeIfPresent([String: String].self, forKey: .host) ?? [:]
+        rules = try container.decodeIfPresent([String: String].self, forKey: .rules)
     }
 }
 

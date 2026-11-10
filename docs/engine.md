@@ -2021,11 +2021,25 @@ language), `@namespace`, `@version`, `@match`, `@include`, `@exclude`,
   here), `@connect` hosts, sizes and SHA-256. `@require` and `@resource`
   addresses with `#sha256=` must match. Resources are pinned like
   `@require` files and handed to the script in its injection.
+- **From the phone.** Library > Add-ons on the phone remote
+  ([`remote.md`](remote.md#add-ons-on-the-phone)) opens the same sheet for
+  a pasted address, a `.user.js` file from the phone (installed with no
+  address; the record keeps the file's name, and a relative `@require`
+  cannot resolve), and New Userscript. Its editor saves an installed
+  script's code without the sheet only when `UserscriptEdit.review` finds
+  the same patterns, `@noframes`, grants, `@connect` hosts, `@require` and
+  `@resource` files and world as in the installed code; any change opens
+  the sheet ("Edited on the phone: what it may do has changed"), whose
+  Install (Save Changes) keeps the script's id, switches and values. An
+  edited script is marked edited (`InstalledUserscript.edited`) until an
+  update or another install replaces its code; the sheet for an update
+  says the edits are replaced.
 - **Updates.** Check for Updates reads `@updateURL` (or `@downloadURL`, or
   the install address), and a newer `@version` (Greasemonkey's comparison)
   shows the sheet again. Once a day, 20 s after a launch when the last
   check is a day old, the app reads the same address for every installed
-  script; Settings then shows "Update to <version>" on each that has one,
+  script (one from a file or the phone too, when it names `@updateURL` or
+  `@downloadURL`); Settings then shows "Update to <version>" on each that has one,
   and a toast says how many. Nothing installs without the sheet.
 - **Built in.** AdGuard Popup Blocker 2.5.117, off by default. It grants
   `unsafeWindow`, so it runs among the page's scripts in every frame. On a
@@ -2047,7 +2061,11 @@ For extensions that are mostly content scripts. Install from a `.crx` or
 (`https://clients2.google.com/service/update2/crx?response=redirect&…`;
 the sheet opens like a userscript's, and the extension keeps that address,
 not the temporary `.crx` one it redirects to), or a `.crx`, `.xpi` or
-`.zip` address in Settings > Extensions.
+`.zip` address in Settings > Extensions, or from the phone's Add-ons page
+by address or as a file of up to 32 MB (`ExtensionArchive.maxFileBytes`,
+the same limit as a download). One from a file has no address: its id
+comes from its manifest's name (`ExtensionID.forFile`), so a newer file of
+the same extension installs over it, and it has no Check for Update.
 
 - **Archive** (`ExtensionArchive`). A CRX2 or CRX3 header is skipped (the
   signature is not checked); the ZIP is read from its central directory,
@@ -2325,7 +2343,13 @@ generated (four digits in a row, hashes, `css-`/`sc-` prefixes), else
 `UserDefaults`), applies to the site and its subdomains in normal and
 private tabs, and is injected as `selector { display: none !important; }`
 from the next load and at once on the page. This Site shows the count and
-Show Hidden Elements Again; Settings > Userscripts lists every rule. The
+Show Hidden Elements Again; Settings > Userscripts lists every rule, and
+the phone's Add-ons page lists them by site with Unhide and Unhide All,
+beside the site's CSS ([`remote.md`](remote.md#add-ons-on-the-phone)). A
+change from the phone reaches open pages of the site at once: the style
+element the page got at its load and the ones Hide an Element added are
+all marked `data-wb-site-rules`, and `SiteStyleRules.liveScript` replaces
+them with the site's rules as they are now. The
 picker starts over only when the pointer reaches another element: its own
 outline is a DOM change that makes the browser check the pointer again, and
 on the TV that first undid every Up.

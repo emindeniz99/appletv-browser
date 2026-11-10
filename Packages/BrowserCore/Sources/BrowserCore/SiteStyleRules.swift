@@ -81,6 +81,81 @@ public struct SiteStyleRules: Codable, Equatable, Sendable {
         rules.removeAll()
     }
 
+    // MARK: Editing from the phone
+
+    /// A site's rules as the phone lists them: its style sheet (every hand-written rule of the site,
+    /// joined) and its hidden elements, newest first.
+    public struct Site: Equatable, Sendable {
+        public var site: String
+        public var css: String
+        public var hidden: [SiteStyleRule]
+    }
+
+    /// Every site with a rule of its own, the site changed most recently first. A rule belongs to
+    /// the site it was made on; a parent site's rules are listed under the parent.
+    public var sites: [Site] {
+        var list: [Site] = []
+        var index: [String: Int] = [:]
+        for rule in rules {
+            let at = index[rule.site] ?? list.count
+            if at == list.count {
+                index[rule.site] = at
+                list.append(Site(site: rule.site, css: "", hidden: []))
+            }
+            switch rule.kind {
+            case .css: list[at].css = list[at].css.isEmpty ? rule.text : list[at].css + "\n" + rule.text
+            case .hide: list[at].hidden.append(rule)
+            }
+        }
+        return list
+    }
+
+    public enum CSSResult: Equatable, Sendable {
+        case saved
+        /// The text was empty: the site has no style sheet of its own now.
+        case removed
+        /// The style sheet alone is over the share's item size, or the share has no room for it.
+        /// Nothing changed.
+        case full
+        /// Not a site.
+        case invalid
+    }
+
+    /// Sets `site`'s style sheet to `css`: its hand-written rules become this one, first (an empty
+    /// text removes them). Its hidden elements stay. Past the share nothing changes.
+    public mutating func setCSS(_ css: String, for site: String) -> CSSResult {
+        let site = site.lowercased()
+        guard Self.isSite(site) else { return .invalid }
+        let text = css.trimmingCharacters(in: .whitespacesAndNewlines)
+        var kept = rules.filter { !($0.site == site && $0.kind == .css) }
+        guard !text.isEmpty else {
+            rules = kept
+            return .removed
+        }
+        let rule = SiteStyleRule(site: site, kind: .css, text: text)
+        guard DefaultsBudget.canAdd(rule, to: kept, in: DefaultsBudget.siteRules) else { return .full }
+        kept.insert(rule, at: 0)
+        rules = kept
+        return .saved
+    }
+
+    /// Unhide on the phone: shows the hidden elements `ids` of `site` again (all of them when
+    /// `ids` is nil). Returns how many went.
+    @discardableResult
+    public mutating func unhide(_ ids: Set<UUID>?, on site: String) -> Int {
+        let before = rules.count
+        rules.removeAll { $0.site == site.lowercased() && $0.kind == .hide && (ids?.contains($0.id) ?? true) }
+        return before - rules.count
+    }
+
+    /// A host as the per-site lists keep it: lowercase letters, digits, dots and hyphens.
+    public static func isSite(_ text: String) -> Bool {
+        (1...253).contains(text.count) && !text.hasPrefix(".") && !text.hasSuffix(".")
+            && text.unicodeScalars.allSatisfy {
+                ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "." || $0 == "-" || $0 == "_"
+            }
+    }
+
     public func rules(for url: URL?) -> [SiteStyleRule] {
         rules.filter { $0.applies(to: url) }
     }
@@ -95,6 +170,27 @@ public struct SiteStyleRules: Codable, Equatable, Sendable {
         rules.map { rule in
             rule.kind == .hide ? "\(rule.text) { display: none !important; }" : rule.text
         }
+    }
+
+    /// Puts `rules` (a page's, as `rules(for:)` gives them) in place of the style sheet the page got
+    /// at its load and of the elements hidden on it since, at once, without a reload. With no rules
+    /// the page shows everything again.
+    public static func liveScript(rules: [SiteStyleRule]) -> String {
+        let css = styleSheetRules(rules).joined(separator: "\n")
+        return """
+            (function () {
+              if (window.top !== window) { return '0'; }
+              var old = document.querySelectorAll('style[data-wb-site-rules]');
+              for (var i = 0; i < old.length; i++) { old[i].remove(); }
+              var css = \(JavaScript.stringLiteral(css));
+              if (!css) { return '0'; }
+              var style = document.createElement('style');
+              style.setAttribute('data-wb-site-rules', '');
+              style.textContent = css;
+              (document.head || document.documentElement).appendChild(style);
+              return '1';
+            })();
+            """
     }
 
     /// The client-world script that adds the page's rules at document start, or nil.

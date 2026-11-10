@@ -20,10 +20,13 @@ public struct InstalledExtension: Codable, Equatable, Identifiable, Sendable {
     public var isEnabled: Bool
     /// Off by default: a private tab gets no content script unless this is on.
     public var runsInPrivateTabs: Bool
+    /// The name of the file it came from when it was installed from a file picked on the phone;
+    /// `sourceURL` is then empty. Nil for one installed from an address.
+    public var fileName: String?
 
     public init(
         id: String, name: String, version: String, sourceURL: String, sha256: String, bytes: Int, isEnabled: Bool,
-        runsInPrivateTabs: Bool = false
+        runsInPrivateTabs: Bool = false, fileName: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -33,6 +36,7 @@ public struct InstalledExtension: Codable, Equatable, Identifiable, Sendable {
         self.bytes = bytes
         self.isEnabled = isEnabled
         self.runsInPrivateTabs = runsInPrivateTabs
+        self.fileName = fileName
     }
 
     public func runs(isPrivateTab: Bool) -> Bool {
@@ -50,6 +54,10 @@ public enum ExtensionID {
                 return Character(UnicodeScalar(UInt8(97 + value)))
             })
     }
+
+    /// The id of an extension installed from a file picked on the phone: from its manifest's name,
+    /// so a newer file of the same extension installs over it, as one from the same address does.
+    public static func forFile(manifestName name: String) -> String { make(from: "file:" + name) }
 
     public static func isValid(_ id: String) -> Bool {
         id.count == 32 && id.allSatisfy { ("a"..."p").contains($0) }

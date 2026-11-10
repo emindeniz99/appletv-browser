@@ -35,9 +35,13 @@ struct CuratedUserscript: Identifiable {
 }
 
 struct UserscriptInstallView: View {
-    let url: URL
+    /// The address it installs from, or where an update is looked for; nil for code from the phone.
+    let url: URL?
     /// The installed script this checks for an update of; nil for a new install.
     var updating: InstalledUserscript?
+    /// Code from the phone (a file, New Userscript, an edit that changed what the script may do),
+    /// shown instead of fetching `url` (`InstallSheet`).
+    var code: (source: String, origin: UserscriptOrigin, replacing: InstalledUserscript?)? = nil
     let done: (_ installed: InstalledUserscript?) -> Void
 
     private enum Phase {
@@ -56,7 +60,7 @@ struct UserscriptInstallView: View {
             case .loading:
                 VStack(spacing: 30) {
                     ProgressView()
-                    Text(url.absoluteString).foregroundStyle(.secondary).lineLimit(2)
+                    Text(url?.absoluteString ?? "").foregroundStyle(.secondary).lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed(let message):
@@ -64,10 +68,11 @@ struct UserscriptInstallView: View {
                     Section {
                         Text(message)
                         Button("Close") { done(nil) }
+                            .accessibilityIdentifier("installSheet.close")
                     } header: {
                         Text("Couldn't Read the Userscript")
                     } footer: {
-                        Text(url.absoluteString)
+                        Text(url?.absoluteString ?? "")
                     }
                 }
             case .upToDate(let version):
@@ -75,6 +80,7 @@ struct UserscriptInstallView: View {
                     Section {
                         Text("Version \(version) is the newest.")
                         Button("Close") { done(nil) }
+                            .accessibilityIdentifier("installSheet.close")
                     } header: {
                         Text("No Update")
                     }
@@ -88,13 +94,18 @@ struct UserscriptInstallView: View {
 
     private func load() async {
         do {
-            if let updating {
+            if let code {
+                phase = .ready(
+                    try await UserscriptInstaller.prepare(
+                        source: code.source, origin: code.origin,
+                        base: code.replacing?.sourceURL.flatMap(URL.init(string:)), replacing: code.replacing))
+            } else if let updating {
                 switch try await UserscriptInstaller.checkForUpdate(updating) {
                 case .available(let prepared): phase = .ready(prepared)
                 case .upToDate(let version): phase = .upToDate(version)
                 case .noAddress: phase = .failed(String(localized: "This script names no address to update from."))
                 }
-            } else {
+            } else if let url {
                 phase = .ready(try await UserscriptInstaller.prepare(from: url))
             }
         } catch {
@@ -108,15 +119,23 @@ struct UserscriptInstallView: View {
         let languages = Locale.preferredLanguages
         return Form {
             Section {
-                Button(prepared.replaces == nil ? "Install" : "Install Update") { install(prepared) }
+                Button(
+                    prepared.replaces == nil
+                        ? "Install" : prepared.origin == .edit ? "Save Changes" : "Install Update"
+                ) { install(prepared) }
+                .accessibilityIdentifier("installSheet.install")
                 Button("Cancel", role: .cancel) { done(nil) }
+                    .accessibilityIdentifier("installSheet.cancel")
             } header: {
                 Text("\(metadata.displayName(languages: languages)) \(metadata.version)")
             } footer: {
                 VStack(alignment: .leading, spacing: 8) {
                     if !metadata.description.isEmpty { Text(metadata.description) }
-                    if let old = prepared.replaces {
+                    if prepared.origin == .edit {
+                        Text("Edited on the phone: what it may do has changed. Check it before you save.")
+                    } else if let old = prepared.replaces {
                         Text("Replaces version \(old.version). Its settings and stored data stay.")
+                        if old.isEdited { Text("The edits made on the phone are replaced.").foregroundStyle(.orange) }
                     }
                     if let installError { Text(installError).foregroundStyle(.red) }
                 }
@@ -200,7 +219,7 @@ struct UserscriptInstallView: View {
             }
 
             Section {
-                LabeledContent("From", value: prepared.sourceURL.host() ?? prepared.sourceURL.absoluteString)
+                LabeledContent("From", value: fromText(prepared))
                 LabeledContent("Size", value: prepared.totalBytes.formatted(.byteCount(style: .file)))
                 LabeledContent("SHA-256", value: String(prepared.sha256.prefix(16)) + "…")
                 ForEach(prepared.requires, id: \.pin.url) { file in
@@ -217,7 +236,7 @@ struct UserscriptInstallView: View {
                     Text("@resource \(name) could not be fetched; the script gets none").foregroundStyle(.orange)
                         .infoRow()
                 }
-                if let curated = CuratedUserscript.reviewed(prepared.sourceURL) {
+                if let source = prepared.sourceURL, let curated = CuratedUserscript.reviewed(source) {
                     if curated.reviewedSHA256 == prepared.sha256 {
                         Text("The same file we reviewed (version \(curated.reviewedVersion)).").foregroundStyle(.green)
                             .infoRow()
@@ -251,6 +270,21 @@ struct UserscriptInstallView: View {
             installError = String(localized: "There's no room for another script. Delete one first.")
         } catch {
             installError = String(localized: "The script couldn't be saved.")
+        }
+    }
+
+    private func fromText(_ prepared: PreparedUserscript) -> String {
+        switch prepared.origin {
+        case .file(let name): String(localized: "A file from the phone: \(name)")
+        case .written: String(localized: "Written on the phone")
+        case .address, .edit:
+            if let source = prepared.sourceURL {
+                source.host() ?? source.absoluteString
+            } else if let name = prepared.replaces?.fileName {
+                String(localized: "A file from the phone: \(name)")
+            } else {
+                String(localized: "Written on the phone")
+            }
         }
     }
 

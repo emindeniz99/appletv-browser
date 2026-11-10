@@ -934,7 +934,7 @@ without room; never an address or a title from a file.
 Tabs > Library (owner, 2026-11-10; branch `feat/phone-library`) is for
 the edits that are slow or impossible with a Siri Remote: many items at
 once, typed addresses, search. The sheet opens on a root list, Favorites,
-Bookmarks, History and Websites, and each row pushes its page, with Back
+Bookmarks, History, Websites, Settings and Add-ons, and each row pushes its page, with Back
 in the sheet's header; it starts at the root each time it opens. The rows
 are one list in `Library.tsx` (`PAGES`): a new row is one more entry.
 
@@ -1198,6 +1198,114 @@ profile waits for its PIN on the TV.
 The diagnostics log gets the id of a changed setting and the count of
 engines, never a value: a home page is an address.
 
+## Add-ons on the phone
+
+Library > Add-ons (owner, 2026-11-10; ROADMAP step 11, item 1; branch
+`feat/phone-addons`) holds the active profile's userscripts, extensions,
+site CSS and hidden elements: the work that needs typing, a link or a
+file, which the Siri Remote makes close to impossible.
+
+**Reading.** `{"t":"addons","op":"list"}` is answered to that phone only:
+`scripts` (`id`, `name`, `version`, `on`, `priv`, `builtin`, `edited`,
+`broken`, `bytes`, `from`, and `update` when the daily check found a newer
+version), `extensions` (the same, with `options` and `popup` for the pages
+it has) and `sites` (`site`, `css`, `hidden` with each rule's `id` and
+selector `sel`). `from` is `{"k":"builtin"}`, `{"k":"address","v":<host>}`,
+`{"k":"file","v":<name>}` or `{"k":"phone"}` (written on the phone). The
+state's `library.addOns` is a number that changes with any of it
+(`PhoneAddOns.revision`), so an open page asks again after a change on the
+TV.
+
+**Switches, Delete, Check for Update.** `switch` with `kind` (`script`,
+`ext`), `id` and `on` or `priv` turns an add-on on or off, or on or off in
+private tabs. `delete` removes it with what it stored, after a question on
+the phone; a built-in script answers `addon-builtin` (it can only be turned
+off). `update` with a `request` id opens the TV's own sheet: for a
+userscript Check for Updates at `@updateURL`, `@downloadURL` or its
+address; for an extension the sheet for its address again, which shows the
+version it finds against the installed one (extensions have no version
+check of their own). An edited script asks on the phone first ("Replace
+Your Edits?"), and the sheet says the edits are replaced. A script or
+extension with no address answers `addon-no-update`. `page` with `options`
+or `popup` opens that page in its panel on the TV (Open on the TV).
+
+**Installing.** Nothing installs without the TV's install sheet, the one
+review path. `install` with a pasted or typed address (a host gets
+`https`) opens the sheet for it: an extension's for `.crx`, `.xpi` or
+`.zip`, a userscript's for anything else. Choose a File… picks a
+`.user.js`, `.crx`, `.xpi` or `.zip` from Files (no type filter, since iOS
+does not know `.crx` or `.xpi`; the name decides); the phone sends `begin`
+with the upload's id, `purpose: "file"`, the name and whether it is
+base64, then the file in parts, `{"t":"addon","id","seq","data","last"}`,
+as a restore's parts go (at most 12 KB of JSON each, pausing 0.6 s after
+every 50). A userscript goes as text, anything else as base64. The server
+puts the parts together (`BookmarkUploads` with `AddOnUploads.kind`, one
+upload per session, two sessions at a time) and answers a broken one with
+`{"t":"addon","op":"failed","id","code"}` (`addon-too-large`,
+`addon-upload-failed`). The limit is the TV's own for an extension it
+downloads, 32 MB (`ExtensionArchive.maxFileBytes`; 44.7 MB as base64,
+about 75 s at the measured 0.6 MB a second), and once read, the archive
+reader's own limits hold (64 MB unpacked, 4,000 files) and a userscript is
+held to 5 MB. A file installs with no address: its record keeps the
+file's name, and an extension from a file takes its id from its
+manifest's name, so a newer file of the same extension installs over it.
+
+The TV answers `{"t":"addons","op":"sheet","id","open":true}` when its
+sheet is up, and `"open":false` (with `installed`, the name, when it
+installed) when it closes. Meanwhile the page says the TV is waiting and
+shows the sheet's buttons from the screen list, so the owner confirms on
+the TV with the remote or here; the sheet's Install, Cancel and Close
+carry identifiers (`installSheet.*`) so they are listed over a private tab
+too. With a sheet up already the answer is `addon-sheet-open`.
+
+**The editor.** Edit Code asks for `{"t":"addons","op":"code","id"}`; the
+TV sends the script's code in parts of 256 K characters. New Userscript
+asks for `template`: a header with `@name New Userscript`, a
+`@namespace` of its own (a name and namespace that match an installed
+script's would make an update of it), `@version 1.0`, `@match` for the
+site of the page on screen and its subdomains (`*://*.example.com/*`;
+`example.com` as a placeholder over a private tab or the start page) and
+`@grant none` (`UserscriptEdit.template`). The editor is a plain
+`textarea`, monospace, with autocorrect, autocapitalize, spellcheck and
+wrapping off, and a line count. Save uploads the code as a file goes
+(`purpose: "save"` with `script`, or `"new"`). The TV reads the header
+again (`UserscriptEdit.review`): code without a header or `@name` answers
+`addon-no-header` or `addon-no-name`; a new script, or one whose `@match`,
+`@include`, `@exclude`, `@exclude-match`, `@noframes`, `@grant`,
+`@connect`, `@require`, `@resource`, `@inject-into` or `@unwrap` differ
+from the installed code, opens the sheet (with "Edited on the phone: what
+it may do has changed"); otherwise the TV saves the code at once
+(`UserscriptLibrary.saveEdit`), answers `{"t":"addons","op":"saved","id"}`
+and `addon-saved`, and the script runs from the next load. Taking a
+pattern away also opens the sheet: an `@exclude` removed widens where a
+script runs, and telling widening from narrowing would mean knowing what
+each pattern covers. An edited script is marked `edited` until an update
+or a new install replaces its code.
+
+**Site CSS and hidden elements.** Each site with CSS or hidden elements
+has a page: its CSS in a textarea (`css` with `site` and `css`; empty
+removes it) and its hidden elements' selectors with Unhide (`unhide` with
+`site` and `ids`) and Unhide All (`all: true`, after a question). CSS for
+the TV's Site opens the page for the site on screen (dimmed over a private
+tab, whose site the phone does not get). A site's hand-written rules
+become one style sheet when it is saved from the phone
+(`SiteStyleRules.setCSS`). The site rules keep their 3 KB share
+([`storage.md`](storage.md#userdefaults-budget)), so one site's CSS holds
+about 400 bytes; past that the TV answers `site-css-full` and keeps the
+old sheet. A change applies at once to every open tab on that site and its
+subdomains, private ones included (the saved rules apply there too), by
+replacing the page's rules sheet (`SiteStyleRules.liveScript`), and to
+other pages from their next load.
+
+**Who may.** Guest installs nothing and keeps no site rules: every command
+answers `guest-addons`. A session locked to a profile's PIN gets `locked`
+(`SessionLocks`), and so does every phone while the profile waits for its
+PIN, as for the Library. The site rules a private tab keeps in memory are
+never listed, and New Userscript never takes a private tab's site.
+
+The diagnostics log gets outcomes only ("A phone deleted a userscript",
+which permissions an edit changed, whether a sheet installed), never an
+address, a file's name or a site.
 ## Subtitles from the phone
 
 Roadmap step 11, item 3 (owner, 2026-11-10). Media > Add Subtitles…

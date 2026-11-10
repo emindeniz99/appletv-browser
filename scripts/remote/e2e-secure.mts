@@ -41,6 +41,7 @@ import { fileURLToPath } from 'node:url';
 import { b64url, Channel, findPort, pairingKeys, shortCodeOf, sleep, type Message, type State } from './channel.mts';
 import { Timing } from './timing.mts';
 import { checkLibrary } from './e2e-library.mts';
+import { checkAddOns } from './e2e-addons.mts';
 import { checkSettings } from './e2e-settings.mts';
 import { checkSubtitles, startTestServer } from './e2e-subtitles.mts';
 
@@ -640,6 +641,8 @@ timing.section('secure transport');
       await checkLibrary({ page, watcher, check, origin: loaderOrigin });
       timing.section('Settings on the phone');
       await checkSettings({ page, watcher, check, origin: loaderOrigin });
+      timing.section('Add-ons on the phone');
+      await checkAddOns({ page, watcher, check, root, work, sim: sim! });
       timing.section('subtitles from the phone');
       const server = await startTestServer(root);
       check('the test server answers, for the subtitle check\'s video', !!server);

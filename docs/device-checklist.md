@@ -369,6 +369,29 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     (note how long after launch it comes and the `memory` lines), and
     `/trackers` with Block Ads & Trackers off says "blocked" twice. Delete
     everything afterwards.
+51. **Add-ons: a file from Files (iPhone).** Save a `.user.js` (the test
+    server's `/addons/phone.user.js`) and a `.crx` to Files on a paired
+    iPhone, then Library > Add-ons > Choose a File…: the picker offers
+    both (the page sets no type filter, since iOS does not know `.crx` or
+    `.xpi`), the panel shows the upload's progress, and the TV opens its
+    install sheet for each. Confirm one from the panel's list of the TV's
+    buttons and cancel the other with the Siri Remote: the panel says
+    which. Record how long a 5 MB extension takes to send. See
+    [`remote.md`](remote.md#add-ons-on-the-phone).
+52. **Add-ons: the editor with the iPhone keyboard.** Edit Code on a
+    script of a few hundred lines: the code shows in monospace without
+    wrapping, scrolls sideways, and typing quotes, `//` and `=>` gets no
+    autocorrection, capitals or smart quotes (iOS's Smart Punctuation is
+    a system setting the page cannot turn off: record whether quotes stay
+    straight). The keyboard does not hide Save; the line count follows.
+    New Userscript fills `@match` with the TV page's site.
+53. **Add-ons on the TV after a phone change.** With a page of a site open
+    on the TV, save CSS for it from the phone and unhide an element
+    hidden with Hide an Element: the page changes at once, without a
+    reload. Turn a script off and on, edit it (a code change only), and
+    reload: the TV runs the edited code. Then Check for Update on the
+    edited script: the phone asks first and the TV's sheet says the edits
+    are replaced.
 
 ## Results
 

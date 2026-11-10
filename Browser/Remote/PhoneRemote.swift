@@ -161,6 +161,10 @@ final class PhoneRemote {
     @ObservationIgnored private lazy var backup = PhoneBackup { [weak self] message, client in
         self?.server?.send(message, to: client)
     }
+    /// Add-ons from the phone: the list, switches, the install sheet, the editor, site CSS.
+    @ObservationIgnored private lazy var addOns = PhoneAddOns { [weak self] message, client in
+        self?.server?.send(message, to: client)
+    }
     /// Subtitle files from the phone for the native player.
     @ObservationIgnored private lazy var subtitles = PhoneSubtitles { [weak self] message, client in
         self?.server?.send(message, to: client)
@@ -847,6 +851,8 @@ final class PhoneRemote {
             settingsPage.perform(command, from: client)
         case .backup(let transfer):
             backup.transfer(transfer, from: client, in: browser)
+        case .addOns(let command):
+            addOns.perform(command, from: client, in: browser)
         case .media(let media):
             control(media, in: browser, client: client)
         case .subtitles(let transfer):
