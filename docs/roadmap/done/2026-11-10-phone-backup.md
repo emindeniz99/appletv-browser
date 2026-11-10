@@ -32,8 +32,31 @@ restore applies it), [`remote.md`](../../remote.md#backup-and-restore)
   its budget, and add-on code must match its record's SHA-256; the report
   says what was skipped and why.
 
-Checked: RESULTS.
+Checked: BrowserCore `ProfileBackupTests` (16: the round trip into an
+empty profile, Merge against Replace, bookmarks and add-ons past their
+shares, a newer version, a foreign and a broken file, unknown keys and an
+unreadable item, a normal load's checks, a tampered add-on digest, a
+missing add-on's code and paths out of its folder, the secrets test, the
+size cap, the preview, the file name, and a 24.5 MB file made, read and
+planned in about 0.1 s each); BrowserStore `BackupStoreTests` (3);
+BrowserRemote `BackupCommandTests` (5), `RemoteServerTests.restoreFile`,
+`PanelStringsTests`, and the whole BrowserRemote suite (216/216) after
+merging main (`20c194d`); `e2e-secure.mts`'s `checkBackupRestore` in the
+tvOS 27.2 simulator: backed up from the default profile, restored with
+Replace into a test profile, a foreign file refused, 8 MB uploaded in
+12.8 s (0.63 MB/s), and the restoring phone still unlocked (full
+`e2e-secure` 100/100 and `e2e` 93/93 on 2026-11-10, after merging main).
 
-Not checked: OPEN.
+Not checked: anything on a real iPhone or the Apple TV
+([`device-checklist.md`](../../device-checklist.md) item 46: saving the
+file from Safari and from a Home Screen copy, choosing it in Files, and a
+restore after a Caches purge); Back Up and Restore over the TV's own page
+(the Home network's WebSocket; `e2e-secure` drives the secure transport);
+Merge and the add-on sections end to end (both only in the package
+tests, the simulator's profiles have no add-ons); the TV's notice after a
+restore was not looked at.
 
-Commits: COMMITS.
+Commits: `703d662` (BrowserCore), `a6c592c` (the protocol and the
+uploads), `f26160e` (the TV side and the panel), `cccdc54` and the
+cleanup fix after it (e2e-secure), `ca92742` (the size test), `d86e0e0`
+(docs), `35b97be` (main merged).

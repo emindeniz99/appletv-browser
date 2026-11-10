@@ -489,7 +489,7 @@ A userscript file can be 5 MB and an extension's 32 MB, so one large
 extension can fill a file; a profile's settings, bookmarks and website
 settings take under 400 KB together, and the backup in `e2e-secure.mts`
 (those, block lists, add-ons and tabs of the simulator's default profile)
-took 2,189 bytes.
+takes 2 to 3 KB.
 
 **Restore.** The phone uploads the file in parts (`BookmarkUploads`, the
 bookmark import's, with the backup's own limit). The TV reads it
