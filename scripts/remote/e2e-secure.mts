@@ -16,7 +16,9 @@
 //   state and sends one digit per key; Tabs > Library adds the TV's page, imports a bookmark
 //   file and edits, exports and deletes favourites (checkBookmarks), and outside the quick tier
 //   each page of the Library changes the TV, read back from it (checkLibrary, e2e-library.mts),
-//   and so do Settings and its search engines (checkSettings, e2e-settings.mts);
+//   and so do Settings and its search engines (checkSettings, e2e-settings.mts), and My Filters:
+//   rules saved from the phone block and hide on a test page, a list added by address blocks,
+//   and the owner's exceptions undo both lists' blocks (checkFilters, e2e-filters.mts);
 //   after a reload it connects with that credential and does not pair again;
 // - the code is one-time: a second page with the same code is told it was already used;
 // - a wrong hash, a copy on another origin, and a wrong secret get no session (the last one also
@@ -40,6 +42,7 @@ import { b64url, Channel, findPort, pairingKeys, shortCodeOf, sleep, type Messag
 import { Timing } from './timing.mts';
 import { checkLibrary } from './e2e-library.mts';
 import { checkSettings } from './e2e-settings.mts';
+import { checkFilters } from './e2e-filters.mts';
 
 const args: Record<string, string | true> = Object.fromEntries(process.argv.slice(2).reduce<[string, string | true][]>((pairs, arg, i, all) => {
   if (arg.startsWith('--')) pairs.push([arg.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
@@ -637,6 +640,8 @@ timing.section('secure transport');
       await checkLibrary({ page, watcher, check, origin: loaderOrigin });
       timing.section('Settings on the phone');
       await checkSettings({ page, watcher, check, origin: loaderOrigin });
+      timing.section('My Filters on the phone');
+      await checkFilters({ page, watcher, check });
     }
     await checkOpenOnTV(page);
     // Opened again: the credential connects, and the TV does not pair the phone a second time.
@@ -960,9 +965,10 @@ async function checkBackupRestore() {
   const sections = Object.keys(file.sections ?? {}).sort();
   const bookmarks = (file.sections?.bookmarks ?? []) as { url: string }[];
   const tabs = (file.sections?.tabs ?? []) as { url: string }[];
+  // The block lists' section is three keys of the file: the choices, My Filters and the lists added by address.
   check('Back Up gives a JSON file named for the profile and the day, with the chosen sections, the favourite and the tab',
     /^WebBrowser-[A-Za-z0-9-]+-\d{4}-\d{2}-\d{2}\.json$/.test(name) && file.format === 'web-browser-profile-backup'
-      && file.version === 1 && JSON.stringify(sections) === JSON.stringify(['addOns', 'blockLists', 'bookmarks', 'settings', 'tabs', 'website'])
+      && file.version === 1 && JSON.stringify(sections) === JSON.stringify(['addOns', 'blockLists', 'bookmarks', 'customLists', 'myFilters', 'settings', 'tabs', 'website'])
       && bookmarks.some((b) => b.url === onTV) && tabs.some((t) => t.url === onTV),
     `${name}, ${text.length} bytes in ${Date.now() - made} ms, ${JSON.stringify(sections)}`);
   check('the file holds no pairing, credential or cookie', ![b64url(secret), b64url(code), 'pairedPhones',
