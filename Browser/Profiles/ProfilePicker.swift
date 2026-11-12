@@ -303,7 +303,8 @@ enum ProfileActions {
             browser.removePrivacyCover()
             if let target = ProfileSwitch.pendingTarget {
                 ProfileSwitch.pendingTarget = nil
-                browser.open(target)
+                browser.open(target, resume: ProfileSwitch.pendingResume)
+                ProfileSwitch.pendingResume = false
             }
             // What waited behind the picker: restored add-ons, a list's trusted rules.
             TVQuestions.shared.ask(in: browser)

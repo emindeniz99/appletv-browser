@@ -555,6 +555,16 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     Continue Watching on the start page (or Clear History), go Home: the
     video is gone from the shelf. Switch to a PIN profile or Guest: no
     Continue Watching either.
+    **Layouts** (Settings > Top Shelf, 2026-11-12): with a video to continue
+    and Automatic, go Home: a full-width carousel shows the page's picture
+    with its title, site, a progress bar and the minutes left; swipe up:
+    Play opens the page and the video plays on from where it stopped, More
+    Info opens the page only. Choose Rows: Continue Watching in 16:9 tiles
+    with a progress bar, the favourites as square tiles with a small icon.
+    Choose Carousel with nothing to continue (watch the video to the end):
+    the favourites become the carousel. Automatic with nothing to continue:
+    the favourites' row. The text on the carousel's pictures is readable on
+    the TV, and on a white page the progress bar shows.
 64. **iCloud on two TVs, and after a reinstall.** Needs a build with your
     own `APP_BUNDLE_ID`, the iCloud capability on its App ID, and an iCloud
     account on the TV user ([`storage.md`](storage.md#icloud)). Settings >

@@ -35,7 +35,7 @@ public enum SettingSection: String, Sendable, CaseIterable {
 /// its key in the profile's defaults.
 public enum SettingID: String, Sendable, CaseIterable {
     case searchEngine, searchSuggestions, homePage
-    case accentTheme
+    case accentTheme, topShelf
     case minimumFontSize, textSize, boldText, hideStickyBars
     case userAgent, answerCookieBanners, darkPages, popups, restoreTabs, pageMargins, defaultZoom, fitNarrowPages
     case tabSwitchMedia, fullScreenPlayer, clickThroughLayers
@@ -51,7 +51,8 @@ public enum SettingID: String, Sendable, CaseIterable {
         switch self {
         case .homePage: .text
         case .minimumFontSize, .textSize, .defaultZoom: .number
-        case .searchEngine, .accentTheme, .userAgent, .restoreTabs, .pageMargins, .tabSwitchMedia, .fullScreenPlayer,
+        case .searchEngine, .accentTheme, .topShelf, .userAgent, .restoreTabs, .pageMargins, .tabSwitchMedia,
+            .fullScreenPlayer,
             .cursorSpeed, .scrollSpeed, .arrowButtons, .touchSurface, .modeSwitch:
             .choice
         default: .toggle
@@ -61,7 +62,7 @@ public enum SettingID: String, Sendable, CaseIterable {
     public var section: SettingSection {
         switch self {
         case .searchEngine, .searchSuggestions, .homePage: .search
-        case .accentTheme: .appearance
+        case .accentTheme, .topShelf: .appearance
         case .minimumFontSize, .textSize, .boldText, .hideStickyBars: .reading
         case .userAgent, .answerCookieBanners, .darkPages, .popups, .restoreTabs, .pageMargins, .defaultZoom,
             .fitNarrowPages, .tabSwitchMedia, .fullScreenPlayer, .clickThroughLayers:

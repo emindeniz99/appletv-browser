@@ -16,6 +16,8 @@ enum ProfileSwitch {
     /// A page asked for (Top Shelf, a Siri shortcut, `appletvbrowser://open`) while no profile
     /// was open yet: it opens in the profile chosen next, after its PIN.
     static var pendingTarget: URL?
+    /// The waiting link asks for the page's video to play (a Top Shelf video's Play).
+    static var pendingResume = false
 
     /// True while a switch runs, so a second choice cannot start another.
     private(set) static var isSwitching = false
@@ -73,7 +75,8 @@ enum ProfileSwitch {
         SiriRouter.browserDidLoad(browser)
         if let target = pendingTarget {
             pendingTarget = nil
-            browser.open(target)
+            browser.open(target, resume: pendingResume)
+            pendingResume = false
         }
         // The probe's identifier store goes once WebKit's stores are up (a profile's store is
         // made as its first tab loads).

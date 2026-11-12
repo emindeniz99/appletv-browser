@@ -43,6 +43,9 @@ final class BrowserSettings {
     var homePage: String { didSet { defaults.set(homePage, forKey: Keys.homePage) } }
     /// The colour of focus accents, the progress bar and the pointer's hover ring.
     var accentTheme: AccentTheme { didSet { defaults.set(accentTheme.rawValue, forKey: Keys.accentTheme) } }
+    /// Settings > Top Shelf: rows, the carousel, or the carousel while something is to continue
+    /// (`ShelfLayout`, `ShelfContent.make`).
+    var topShelf: ShelfLayout { didSet { defaults.set(topShelf.rawValue, forKey: Keys.topShelf) } }
     /// Off until the user opts in; then only the chosen engine is asked (see SearchSuggestions).
     var searchSuggestions: Bool {
         didSet { defaults.set(searchSuggestions, forKey: Keys.searchSuggestions) }
@@ -187,6 +190,7 @@ final class BrowserSettings {
         static let userAgent = "settings.userAgent"
         static let homePage = "settings.homePage"
         static let accentTheme = "settings.accentTheme"
+        static let topShelf = "settings.topShelf"
         static let searchSuggestions = "settings.searchSuggestions"
         static let blockAds = "settings.blockAds"
         /// Webby's global Private Browsing switch, replaced by private tabs. Read once, then removed.
@@ -281,6 +285,7 @@ final class BrowserSettings {
         userAgentMode = UserAgentMode(rawValue: defaults.string(forKey: Keys.userAgent) ?? "") ?? .desktop
         homePage = defaults.string(forKey: Keys.homePage) ?? ""
         accentTheme = AccentTheme(stored: defaults.string(forKey: Keys.accentTheme))
+        topShelf = ShelfLayout(rawValue: defaults.string(forKey: Keys.topShelf) ?? "") ?? .automatic
         searchSuggestions = defaults.bool(forKey: Keys.searchSuggestions)
         blockAds = defaults.bool(forKey: Keys.blockAds)
         openedWithLegacyPrivateBrowsing = defaults.bool(forKey: Keys.legacyPrivateBrowsing)
@@ -373,6 +378,7 @@ final class BrowserSettings {
         take(\.userAgentMode)
         take(\.homePage)
         take(\.accentTheme)
+        take(\.topShelf)
         take(\.searchSuggestions)
         take(\.blockAds)
         take(\.restoreTabs)
@@ -590,6 +596,16 @@ extension FullScreenPlayer {
         switch self {
         case .native: String(localized: "Native Player", comment: "Full-screen player setting")
         case .site: String(localized: "Site's Player", comment: "Full-screen player setting")
+        }
+    }
+}
+
+extension ShelfLayout {
+    var localizedName: String {
+        switch self {
+        case .automatic: String(localized: "Automatic", comment: "Top Shelf setting")
+        case .rows: String(localized: "Rows", comment: "Top Shelf setting")
+        case .carousel: String(localized: "Carousel", comment: "Top Shelf setting")
         }
     }
 }
