@@ -31,7 +31,7 @@ nonisolated final class RemotePresses: XCTestCase {
         let steps = keys.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
         try XCTSkipIf(steps.isEmpty, "Set TEST_RUNNER_WB_KEYS to the presses to send")
 
-        let app = XCUIApplication(bundleIdentifier: "local.appletvbrowser")
+        let app = XCUIApplication(bundleIdentifier: AppBundle.id)
         app.activate()
         let remote = XCUIRemote.shared
         for step in steps {
@@ -71,7 +71,7 @@ nonisolated final class RemotePresses: XCTestCase {
     /// (WB-AUDIT lines) instead of failing on the first, so one run lists them all.
     @MainActor
     func testAccessibilityAudit() throws {
-        let app = XCUIApplication(bundleIdentifier: "local.appletvbrowser")
+        let app = XCUIApplication(bundleIdentifier: AppBundle.id)
         app.activate()
         var count = 0
         try app.performAccessibilityAudit(for: .all) { issue in

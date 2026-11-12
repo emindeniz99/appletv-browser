@@ -27,7 +27,7 @@ ALLOW = os.path.join(os.path.dirname(os.path.abspath(__file__)), "concurrency-ca
 
 # Folders compiled with SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor (Browser.xcodeproj, project
 # level). The package's targets are nonisolated by default, so only the trap rules apply there.
-MAIN_ACTOR_DIRS = ("Browser", "Shared", "TopShelf")
+MAIN_ACTOR_DIRS = ("Browser", "TopShelf")
 ALL_DIRS = MAIN_ACTOR_DIRS + ("Packages/BrowserCore/Sources",)
 
 # APIs whose closure or delegate the framework may call on a queue of its own. In main-actor

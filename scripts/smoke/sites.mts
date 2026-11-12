@@ -15,10 +15,11 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { bundleID } from '../bundle-id.mts';
 
 const here = dirname(new URL(import.meta.url).pathname);
 const repo = join(here, '..', '..');
-const bundle = process.env.WB_BUNDLE_ID ?? 'local.appletvbrowser';
+const bundle = bundleID;
 
 const argv = process.argv.slice(2);
 const option = (name: string, fallback?: string) => {

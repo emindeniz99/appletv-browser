@@ -28,7 +28,8 @@ public struct RemoteIdentity {
 }
 
 public enum RemoteCertificates {
-    public static let service = "local.appletvbrowser.phone-remote.certificate"
+    /// The running app's bundle id, so a build with its own `APP_BUNDLE_ID` keeps its own items.
+    public static let service = (Bundle.main.bundleIdentifier ?? "BrowserRemote") + ".phone-remote.certificate"
     private static let listAccount = "certificates"
 
     /// One certificate in the Keychain: its label (shared by its key) and start date.

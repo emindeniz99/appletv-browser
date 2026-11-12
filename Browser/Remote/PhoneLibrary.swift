@@ -73,18 +73,21 @@ final class PhoneLibrary {
                     },
                 ], client)
         case .history(let query, let from, let count):
-            // One more than asked tells whether there is more.
-            let entries = library.historyPage(matching: query, offset: from, limit: count + 1)
-            reply(
-                [
-                    "t": "lib", "op": "history", "q": query, "from": from, "more": entries.count > count,
-                    "items": entries.prefix(count).map {
-                        [
-                            "id": $0.id.uuidString, "title": $0.title, "url": $0.url.absoluteString,
-                            "at": Int($0.lastVisited.timeIntervalSince1970),
-                        ] as [String: any Sendable]
-                    },
-                ], client)
+            // One more than asked tells whether there is more. Answered once every page is in
+            // memory: hot alone holds only the newest (docs/storage.md, History: hot and cold).
+            let reply = self.reply
+            library.historyPage(matching: query, offset: from, limit: count + 1) { entries in
+                reply(
+                    [
+                        "t": "lib", "op": "history", "q": query, "from": from, "more": entries.count > count,
+                        "items": entries.prefix(count).map {
+                            [
+                                "id": $0.id.uuidString, "title": $0.title, "url": $0.url.absoluteString,
+                                "at": Int($0.lastVisited.timeIntervalSince1970),
+                            ] as [String: any Sendable]
+                        },
+                    ], client)
+            }
         case .websites:
             reply(["t": "lib", "op": "websites", "items": Self.websites()], client)
 

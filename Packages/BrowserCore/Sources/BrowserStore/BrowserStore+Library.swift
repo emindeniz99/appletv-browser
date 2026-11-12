@@ -7,7 +7,8 @@
 //  entries, every entry of a site, or every page visited since a moment (`HistoryClearRange` in
 //  BrowserCore). Where a video stopped, its subtitle delay and its subtitle file tell what was
 //  watched, so a delete takes them for the same pages or the same time, as Clear History takes
-//  them with everything.
+//  them with everything. A delete reads cold first and merges at once (docs/storage.md, History:
+//  hot and cold); a page of history is answered once cold is in (`loadAllHistory`).
 //
 
 import BrowserCore
@@ -15,14 +16,21 @@ import Foundation
 
 extension BrowserStore {
     /// The newest `limit` pages from `offset`, of all history or of those whose title or address
-    /// contains `query` (case and diacritics ignored).
-    public func historyPage(matching query: String, offset: Int, limit: Int) -> [HistoryEntry] {
-        historyMatches(query, limit: limit, offset: offset)
+    /// contains `query` (case and diacritics ignored), given to `reply` once cold is read.
+    public func historyPage(
+        matching query: String, offset: Int, limit: Int, reply: @escaping ([HistoryEntry]) -> Void
+    ) {
+        loadAllHistory(reason: "phone") { [weak self] in
+            reply(self?.historyMatches(query, limit: limit, offset: offset) ?? [])
+        }
     }
 
-    /// The page with this id, or nil when it is gone.
+    /// The page with this id, or nil when it is gone; cold is read when hot lacks it.
     public func visit(id: UUID) -> HistoryEntry? {
         finishHistory()
+        if let row = visits.last(where: { $0.id == id }) { return row.entry }
+        guard !coldLoaded else { return nil }
+        waitForCold("phone")
         return visits.last { $0.id == id }?.entry
     }
 
@@ -30,14 +38,14 @@ extension BrowserStore {
     /// files of their pages. Returns how many pages went.
     @discardableResult
     public func removeVisits(ids: [UUID]) -> Int {
-        finishHistory()
+        waitForCold("delete")
         let wanted = Set(ids)
         guard !wanted.isEmpty else { return 0 }
         let doomed = visits.filter { wanted.contains($0.id) }
         guard !doomed.isEmpty else { return 0 }
         let pages = Set(doomed.compactMap { URL(string: $0.u).map(Self.watchedPage) })
         visits.removeAll { wanted.contains($0.id) }
-        changed(.history)
+        historyRewritten()
         removeWatched { pages.contains($0) }
         return doomed.count
     }
@@ -46,13 +54,13 @@ extension BrowserStore {
     /// pages' video positions, subtitle delays and subtitle files. Returns how many pages went.
     @discardableResult
     public func removeVisits(onSite site: String) -> Int {
-        finishHistory()
+        waitForCold("delete")
         let site = site.lowercased()
         guard !site.isEmpty else { return 0 }
         let before = visits.count
         visits.removeAll { URL(string: $0.u).map { HistorySite.contains($0, site: site) } ?? false }
         let removed = before - visits.count
-        if removed > 0 { changed(.history) }
+        if removed > 0 { historyRewritten() }
         removeWatched { page in
             URL(string: "https://" + page).map { HistorySite.contains($0, site: site) } ?? false
         }
@@ -63,12 +71,12 @@ extension BrowserStore {
     /// subtitle files saved since then. Returns how many pages went.
     @discardableResult
     public func removeVisits(since start: Date) -> Int {
-        finishHistory()
+        waitForCold("delete")
         func since(_ seconds: Int) -> Bool { StoredTime.date(seconds) >= start }
         let before = visits.count
         visits.removeAll { since($0.d) }
         let removed = before - visits.count
-        if removed > 0 { changed(.history) }
+        if removed > 0 { historyRewritten() }
         let counts = (positions.count, delays.count, subtitleRows.count)
         positions.removeAll { since($0.u) }
         delays.removeAll { since($0.u) }

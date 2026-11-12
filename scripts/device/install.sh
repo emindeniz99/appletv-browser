@@ -26,7 +26,6 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 udid=${WB_ATV_UDID:?Set WB_ATV_UDID to the Apple TV UDID}
 derived=${WB_DERIVED_DATA:-$root/build/DerivedData}
 app="$derived/Build/Products/Release-appletvos/Browser.app"
-bundle=local.appletvbrowser
 build=1
 agent=0
 behind=0
@@ -72,6 +71,8 @@ if [ "$build" = 1 ]; then
 fi
 [ -f "$app/build-info.json" ] || { echo "No build at $app" >&2; exit 1; }
 echo "build: $(cat "$app/build-info.json")"
+# The id this build was made with (APP_BUNDLE_ID, README.md Names), not one named here.
+bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
 
 # Crashes since the previous install, before this one replaces the build that made them.
 crashes=$("$root/scripts/device/crashes.sh" --since-install 2>&1) || echo "warning: could not read crash reports" >&2

@@ -80,7 +80,9 @@ Each source must pass a line-by-line audit before anything comes over.
 ## Open decisions
 
 - ~~Register an explicit App ID?~~ Decided 2026-11-06: stay on the wildcard
-  team profile. iCloud sync and Top Shelf wait until we change that.
+  team profile. Changed 2026-11-12 (owner): the owner's build uses an
+  explicit App ID set in the gitignored `Config/Local.xcconfig`, never named
+  in the repository; Top Shelf works with it, iCloud sync still waits.
 - ~~Take Nebula Remote with a pairing code, or leave it out?~~ The app has
   its own phone remote, paired and encrypted ([`remote.md`](remote.md)); its
   phone panel is being rewritten.

@@ -3517,7 +3517,7 @@ tried.
 
 **Now Playing has one owner: WebKit.** WebKit's GPU process publishes the
 page's media to MediaRemote on its own, as a player under the app
-(`com.apple.WebKit.GPU/local.appletvbrowser` in the simulator's
+(`com.apple.WebKit.GPU/<bundle id>` in the simulator's
 `mediaremoted` log): the document's title, or the page's Media Session
 metadata and artwork when it sets them, the duration, position and the
 real playback state, and the remote's commands go straight to the element

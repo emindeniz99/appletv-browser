@@ -39,7 +39,8 @@ final class ProfileStorage {
         return keep
     }()
 
-    static let bundleID = Bundle.main.bundleIdentifier ?? "local.appletvbrowser"
+    /// The running app's, so every suite and Keychain service follows `APP_BUNDLE_ID` (README.md, Names).
+    static let bundleID = Bundle.main.bundleIdentifier ?? "Browser"
 
     let id: String
     let paths: ProfilePaths
@@ -85,11 +86,11 @@ final class ProfileStorage {
     }
 
     /// The store's suites (history, the tab session, video positions, subtitle delays and files;
-    /// what add-ons store); nil for Guest, whose store is memory only.
+    /// history's hot pages; what add-ons store); nil for Guest, whose store is memory only.
     var storeSuites: BrowserStore.Suites? {
         guard !isGuest else { return nil }
         return BrowserStore.Suites(
-            churn: paths.churnSuiteName(bundleID: Self.bundleID),
+            churn: paths.churnSuiteName(bundleID: Self.bundleID), hot: paths.hotSuiteName(bundleID: Self.bundleID),
             addOnData: paths.addOnDataSuiteName(bundleID: Self.bundleID))
     }
     /// The copy of the add-on code in UserDefaults (`FileVault`, docs/storage.md, Add-on code); nil
@@ -160,7 +161,7 @@ final class ProfileStorage {
         }
         for suite in [
             paths.suiteName(bundleID: bundleID), keepSuite, paths.churnSuiteName(bundleID: bundleID),
-            paths.addOnDataSuiteName(bundleID: bundleID),
+            paths.hotSuiteName(bundleID: bundleID), paths.addOnDataSuiteName(bundleID: bundleID),
         ] + paths.addOnSuiteNames(bundleID: bundleID, count: AddOnCopy.suiteCount) {
             UserDefaults.standard.removePersistentDomain(forName: suite)
         }
@@ -231,8 +232,7 @@ final class ProfileStorage {
         let preferences = library?.appending(path: "Preferences", directoryHint: .isDirectory)
         for file in (preferences.flatMap { try? fileManager.contentsOfDirectory(atPath: $0.path) }) ?? [] {
             let suite = (file as NSString).deletingPathExtension
-            let kept = [".store", ".addons", ".keep", ".churn", ".addondata"]
-            guard suite.hasPrefix(bundleID + ".p."), !kept.contains(where: suite.contains),
+            guard suite.hasPrefix(bundleID + ".p."), !ProfilePaths.isCurrentSuite(suite, bundleID: bundleID),
                 UserDefaults.standard.persistentDomain(forName: suite)?.isEmpty == false
             else { continue }
             UserDefaults.standard.removePersistentDomain(forName: suite)
@@ -280,7 +280,7 @@ nonisolated final class VolatileDefaults: UserDefaults {
 
     init() {
         // A suite name no code writes; nothing goes to it, every method below stays in memory.
-        super.init(suiteName: "local.appletvbrowser.volatile")!
+        super.init(suiteName: (Bundle.main.bundleIdentifier ?? "Browser") + ".volatile")!
     }
 
     override func object(forKey defaultName: String) -> Any? {

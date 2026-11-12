@@ -119,13 +119,13 @@ Library/Caches/WebKit/Profiles/cfgA/WebsiteData/Default/<h>/<h>/IndexedDB/<h>/In
 Library/Caches/WebKit/Profiles/cfgA/CacheStorage/salt
 Library/Caches/WebKit/Profiles/cfgA/NetworkCache/Version 17/salt
 Library/Cookies/probe-libC.binarycookies                  (libC's cookies; its storage under Profiles/libC)
-Library/Cookies/local.appletvbrowser.binarycookies        (WebKit's default: the main store and "shared")
-Library/WebKit/local.appletvbrowser/WebsiteDataStore/6f1d2c3b-…/…   (idD, everything)
+Library/Cookies/<bundle id>.binarycookies        (WebKit's default: the main store and "shared")
+Library/WebKit/<bundle id>/WebsiteDataStore/6f1d2c3b-…/…   (idD, everything)
 ```
 
 Each profile folder was 236 to 240 KB after one origin. On this fresh
 install WebKit's default cookie file was named
-`local.appletvbrowser.binarycookies`; [`storage.md`](../storage.md)
+`<bundle id>.binarycookies`; [`storage.md`](../storage.md)
 records `Cookies.binarycookies` from an earlier install. Either way it is
 the default storage every store without a cookie file shares.
 
@@ -224,15 +224,15 @@ ten minutes once someone with permission starts it. From the worktree
 DEVLOCK_TOKEN=<token> mise run owner-hold -- claim "profiles: data store probe" 1800
 WB_ATV_UDID=<apple-tv-udid> WB_DERIVED_DATA=<probe DerivedData> scripts/device/install.sh --no-build
 # 2. write: two Caches profiles, one Library/Cookies file, the public identifier store
-xcrun devicectl device process launch --device <apple-tv-udid> --terminate-existing local.appletvbrowser -- \
+xcrun devicectl device process launch --device <apple-tv-udid> --terminate-existing <bundle id> -- \
   -WBProfileProbe write -WBProfileProbeBase http://<mac-lan-ip>:8613 -WBProfileProbeOnly cfgA,cfgB,libC,idD
 WB_ATV_UDID=<apple-tv-udid> scripts/device/log.sh --wait 'phase write finished' | grep PROBE
 # 3. kill and relaunch, read
-xcrun devicectl device process launch --device <apple-tv-udid> --terminate-existing local.appletvbrowser -- \
+xcrun devicectl device process launch --device <apple-tv-udid> --terminate-existing <bundle id> -- \
   -WBProfileProbe read -WBProfileProbeBase http://<mac-lan-ip>:8613 -WBProfileProbeOnly cfgA,cfgB,libC,idD
 WB_ATV_UDID=<apple-tv-udid> scripts/device/log.sh --wait 'phase read finished' | grep PROBE
 # 4. remove what the probe made, then main back and the lock released
-xcrun devicectl device process launch --device <apple-tv-udid> --terminate-existing local.appletvbrowser -- -WBProfileProbe cleanup
+xcrun devicectl device process launch --device <apple-tv-udid> --terminate-existing <bundle id> -- -WBProfileProbe cleanup
 WB_ATV_UDID=<apple-tv-udid> WB_DERIVED_DATA=<main DerivedData> scripts/device/install.sh --no-build   # from a checkout of origin/main
 devlock release appletv
 ```

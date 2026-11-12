@@ -31,9 +31,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { b64url, Channel, findPort, pairingKeys, sleep, usePortBase, type Message, type State } from '../remote/channel.mts';
 import { simulatorPortBase } from '../sim/ports.mts';
+import { bundleID } from '../bundle-id.mts';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '../..');
-const bundle = 'local.appletvbrowser';
+const bundle = bundleID;
 const argv = process.argv.slice(2);
 const opt = (name: string, fallback?: string | number | boolean): string | number | boolean | undefined => {
   const i = argv.indexOf(`--${name}`);

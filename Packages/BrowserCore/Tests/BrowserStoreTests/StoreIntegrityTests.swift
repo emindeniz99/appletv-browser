@@ -51,20 +51,50 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         store.setScriptValue("{\"count\":2}", forKey: "state", owner: "userscript:abc")
     }
 
-    /// Writes the golden blobs again. Only for a deliberate format change: the files are the record of
-    /// what earlier builds wrote, and every later build must read them.
+    /// Writes the golden blobs of history in hot and cold. Only for a deliberate format change: the
+    /// files are the record of what earlier builds wrote, and every later build must read them. The
+    /// first plain store's `churn-v1` and `addondata-v1` are never written again.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["WB_WRITE_GOLDEN"] == "1"))
     func writeGolden() throws {
         let folder = TestSuites()
-        let store = BrowserStore.open(suites: folder.suites)
-        fillGolden(store)
-        store.flush()
+        // A merged at 2 pages, keeping one copy (B); then a visit to A, only in cold, as a `p` row.
+        let first = BrowserStore.open(suites: folder.suites)
+        first.mergeAt = 2
+        fillGolden(first)
+        first.flush()
+        let second = BrowserStore.open(suites: folder.suites)
+        second.recordVisit(
+            title: "Page A", url: URL(string: Self.goldenPages[0].url)!, at: StoredTime.date(800_000_500))
+        second.flush()
         try FileManager.default.createDirectory(at: Self.fixtures, withIntermediateDirectories: true)
-        for (name, suite) in [("churn-v1", folder.suites.churn), ("addondata-v1", folder.suites.addOnData)] {
+        for (name, suite) in [("churn-hot-v1", folder.suites.churn), ("hot-v1", folder.suites.hot)] {
             let domain = UserDefaults.standard.persistentDomain(forName: suite) ?? [:]
             let data = try PropertyListSerialization.data(fromPropertyList: domain, format: .xml, options: 0)
             try data.write(to: Self.fixtures.appending(path: name + ".plist"))
         }
+    }
+
+    @Test("The golden hot and cold blobs read: hot alone at open, every count once cold is read")
+    func goldenHotColdRead() throws {
+        let folder = TestSuites()
+        try loadFixture("churn-hot-v1", into: folder.suites.churn)
+        try loadFixture("hot-v1", into: folder.suites.hot)
+        let store = BrowserStore.open(suites: folder.suites)
+        #expect(store.opening == .opened)
+        let urls = Self.goldenPages.map(\.url)
+        // Hot: A's visit since the merge (`p` 1), and the copy of B.
+        let hot = try CompactBlob.decode(try #require(folder.hot?.data(forKey: "hot")), key: "hot")
+        #expect(String(decoding: hot, as: UTF8.self).contains("\"p\":1"))
+        #expect(store.recentHistory(limit: 5).map(\.url.absoluteString) == urls)
+        #expect(store.topSites(limit: 5).first?.url.absoluteString == urls[0], "A from top, 3 and 1 since")
+        #expect(store.topSites(limit: 5).first?.visitCount == 4)
+        #expect(store.coldDecodes == 0)
+        let all = store.allHistory()
+        #expect(all.map(\.url.absoluteString) == urls)
+        #expect(all.map(\.visitCount) == [4, 1])
+        #expect(all.map(\.title) == Self.goldenPages.map(\.title))
+        #expect(StoredTime.seconds(all[0].lastVisited) == 800_000_500)
+        #expect(store.session()?.selected == Self.goldenTab)
     }
 
     private func loadFixture(_ name: String, into suite: String) throws {
@@ -117,12 +147,21 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
 
     private func storedHistory(_ folder: TestSuites) -> Data? { folder.churn?.data(forKey: "history") }
 
+    /// Cold as a merge leaves it: `rows` in the churn suite's history blob.
+    private func writeCold(_ folder: TestSuites, _ rows: [VisitRow]) throws {
+        let blob = CompactBlob.encode(try StoredList.json(rows, version: 1), codec: .lzma, key: "history")
+        folder.churn?.set(blob, forKey: "history")
+    }
+
+    private func row(_ n: Int, title: String, count: Int = 1, sequence: Int) -> VisitRow {
+        VisitRow(
+            address: page(n).absoluteString, title: title, seconds: 800_000_000 + n, count: count, sequence: sequence)
+    }
+
     @Test("A history blob a newer build wrote is kept byte for byte while this build records visits")
     func newerHistoryIsNeverOverwritten() throws {
         let folder = TestSuites()
-        let first = BrowserStore.open(suites: folder.suites)
-        first.recordVisit(title: "Kept", url: page(1))
-        first.flush()
+        try writeCold(folder, [row(1, title: "Kept", sequence: 1)])
         // The same rows under a list version this build does not know.
         let payload = try CompactBlob.decode(try #require(storedHistory(folder)), key: "history")
         let newer = String(decoding: payload, as: UTF8.self).replacingOccurrences(of: "\"v\":1", with: "\"v\":2")
@@ -135,19 +174,21 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
             return
         }
         #expect(kept.count == 1 && kept[0].hasPrefix("history") && kept[0].contains("newer"))
-        store.recordVisit(title: "This run", url: page(2))
+        // Past the merge point too: a merge must never write over it.
+        store.mergeAt = 5
+        for n in 0..<8 { store.recordVisit(title: n == 7 ? "This run" : "Visit \(n)", url: page(2 + n)) }
         store.setSubtitleDelay(1, forKey: "film")
         store.flush()
         #expect(storedHistory(folder) == blob, "nothing this run saved replaced the newer blob")
-        #expect(store.recentHistory(limit: 5).map(\.title) == ["This run"], "the run still has its own visits")
+        #expect(store.recentHistory(limit: 1).map(\.title) == ["This run"], "the run still has its own visits")
         #expect(BrowserStore.open(suites: folder.suites).subtitleDelay(forKey: "film") == 1, "the other lists write")
     }
 
     @Test("A damaged blob is kept as it is; the other lists open and write")
     func damagedIsNeverOverwritten() throws {
         let folder = TestSuites()
+        try writeCold(folder, [row(1, title: "Lost", sequence: 1)])
         let first = BrowserStore.open(suites: folder.suites)
-        first.recordVisit(title: "Lost", url: page(1))
         first.setPlaybackPosition(30, forKey: "film")
         first.flush()
         var blob = try #require(storedHistory(folder))
@@ -290,7 +331,7 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
 
     @Test("An older encode never lands over a newer one, whatever order the writer meets them in")
     func generationsOrderWrites() throws {
-        let name = "local.appletvbrowser.tests.writer.\(UUID().uuidString)"
+        let name = "BrowserTests.writer.\(UUID().uuidString)"
         defer { UserDefaults.standard.removePersistentDomain(forName: name) }
         let writer = StoreWriter(suite: try #require(StoreSuite(name: name, cap: ChurnList.cap)))
         let newer = Data("newer".utf8)
@@ -316,14 +357,20 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         #expect(UserDefaults.standard.persistentDomain(forName: folder.suites.addOnData)?.isEmpty ?? true)
     }
 
-    @Test("A change is written by itself after the quiet time, without a flush")
+    @Test("A change is written by itself after the quiet time, without a flush; a visit to hot alone")
     func writesAfterQuiet() async throws {
         let folder = TestSuites()
         let store = BrowserStore.open(suites: folder.suites)
         store.quiet = 0.05
+        store.hotQuiet = 0.05
         store.recordVisit(title: "Soon", url: page(1))
-        for _ in 0..<100 where storedHistory(folder) == nil { try await Task.sleep(for: .milliseconds(20)) }
-        #expect(storedHistory(folder) != nil)
+        store.setPlaybackPosition(30, forKey: "film")
+        func written() -> Bool {
+            folder.hot?.data(forKey: "hot") != nil && folder.churn?.data(forKey: "positions") != nil
+        }
+        for _ in 0..<100 where !written() { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(written())
+        #expect(storedHistory(folder) == nil, "a visit rewrites the small hot suite, not the churn suite's history")
     }
 }
 
@@ -433,7 +480,7 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
 @MainActor @Suite struct StoreBenchmarkTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["STORE_BENCHMARK"] == "1"))
     func benchmark() {
-        for line in StoreBenchmark.run(prefix: "local.appletvbrowser.tests.bench.\(UUID().uuidString)") {
+        for line in StoreBenchmark.run(prefix: "BrowserTests.bench.\(UUID().uuidString)") {
             print("benchmark " + line)
         }
     }

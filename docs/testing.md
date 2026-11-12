@@ -638,7 +638,7 @@ Traps found while testing this app:
   app bug.
 - Typing through `axe` drops characters now and then. Check what landed.
 - To change the app's settings from outside, edit the plist in the app's
-  data container (`xcrun simctl get_app_container <udid> local.appletvbrowser data`)
+  data container (`xcrun simctl get_app_container <udid> "$(scripts/bundle-id.sh)" data`)
   and restart `cfprefsd` in the simulator. `xcrun simctl spawn … defaults write`
   writes outside the container, so the app never sees it.
 
@@ -746,7 +746,7 @@ xcrun devicectl device install app --device <udid> <path/to/Browser.app>
 # launch, or kill and relaunch, with a page
 xcrun devicectl device process launch --device <udid> --terminate-existing \
   --payload-url "appletvbrowser://open?url=http%3A%2F%2F<mac-lan-ip>%3A8000%2Fsignin" \
-  local.appletvbrowser
+  "$(scripts/bundle-id.sh)"
 
 # screenshot (on a 3440 x 1440 ultrawide it comes out cropped at the right
 # and bottom while the monitor shows everything; XCUIScreen crops the same);
@@ -758,12 +758,15 @@ xcrun devicectl device capture screenshot --device <udid> --destination tv.png
 # local time on and waiting for a line (WB_ATV_UDID=<udid> scripts/device/log.sh
 # --since 21:40 --wait 'Player'); by hand:
 xcrun devicectl device copy from --device <udid> \
-  --domain-type appDataContainer --domain-identifier local.appletvbrowser \
+  --domain-type appDataContainer --domain-identifier "$(scripts/bundle-id.sh)" \
   --source Library/Caches/Diagnostics --destination ./wb-diagnostics
 ```
 
-Launch arguments go after the bundle id and a `--`, for example
-`... local.appletvbrowser -- -WBScriptMediaPause YES` (the media pause's
+`scripts/bundle-id.sh` prints the bundle id this checkout builds (your own
+from `Config/Local.xcconfig`, else the default; [README](../README.md#names)),
+so the commands here work with either. Launch arguments go after the bundle id
+and a `--`, for example
+`... "$(scripts/bundle-id.sh)" -- -WBScriptMediaPause YES` (the media pause's
 script fallback) or `-- -WBBlocklistExpiry 1`.
 
 `-WBPageProbe '<expression>'` evaluates a JavaScript expression in the page
@@ -774,7 +777,7 @@ a property list and lost. To see whether YouTube's player response kept its
 ads:
 
 ```bash
-... local.appletvbrowser -- -WBPageProbe '(function(){var r=window.ytInitialPlayerResponse;return JSON.stringify({adPlacements:r?typeof r.adPlacements:"n/a",playerAds:r?typeof r.playerAds:"n/a"})})()'
+... "$(scripts/bundle-id.sh)" -- -WBPageProbe '(function(){var r=window.ytInitialPlayerResponse;return JSON.stringify({adPlacements:r?typeof r.adPlacements:"n/a",playerAds:r?typeof r.playerAds:"n/a"})})()'
 ```
 
 `-WBPageProbeDelay <seconds>` waits that long after the load before it
@@ -954,6 +957,7 @@ the owner's TV (which runs Release builds) can be tested with agent access:
 | `-WBStorageProbe YES` | measures UserDefaults and the Keychain for the compact storage: grows two throwaway suites to 400 KB each, then one to 640 KB, and logs where the size warning came; adds Keychain items of 64 KB, 256 KB and 1 MB up to 4 MB each and times them; times a 16 to 400 KB blob's write, read and delete in both stores, 5 runs each; holds off the fallback-tab cut meanwhile, deletes everything it wrote, and logs `storage` lines starting `STORAGE PROBE` ([`storage.md`](storage.md#userdefaults-and-keychain-limits)); it replaced `-WBDefaultsLimitProbe` |
 | `-WBStorageKillProbe YES`, `one`, `many` (with `-WBStorageKillProbeSuites <n>`, up to 100) | may end the app: writes two throwaway suites of 600 KB (`one`: one suite of 1.2 MB, the control; `many`: ten suites of 448 KB, 4.5 MB in all, or n of them) and logs a heartbeat with the app's memory footprint every 5 s for 60 s, and when the app leaves the front; every launch first deletes what a killed run left and logs it ([`storage.md`](storage.md#userdefaults-and-keychain-limits)) |
 | `-WBStoreBenchmark YES` | 5 s after launch, encodes and decodes history at its cap of 5,000 pages, then writes a realistic and a heavy made-up profile into throwaway suites and logs each suite's size and the load times, and deletes them; the screen does not answer while it runs (a few seconds; [`storage.md`](storage.md#measured)) |
+| `-WBHistoryMergeAt <n>` | history merges hot into cold when hot holds n pages instead of 250, and keeps a fifth of n as copies (50 of 250), for that launch; logs `Store: history merged` with the times ([`storage.md`](storage.md#history-hot-and-cold)) |
 | `-WBTestPurgeCaches YES` | empties `Library/Caches` and `tmp` at launch, before anything opens a file there, as tvOS may while the app is not running; logs `Test purge: removed <n> items` (`StorageSurvivalTests`). On the TV it also takes the owner's site storage, compiled block lists and any add-on marked Only in Cache |
 | `-WBBlocklistExpiry <seconds>` | overrides how old block lists may get before a refresh |
 | `-WBTestAdvancedRules <rule>` | adds a filter rule (uBO or AdGuard syntax, once per rule) to the advanced rules for this launch ([`engine.md`](engine.md#advanced-rules)) |
@@ -997,7 +1001,7 @@ per frame and 400 per page:
 
 Addresses are cut to scheme and host ([`privacy.md`](privacy.md)). Read the
 log from the simulator's data container
-(`xcrun simctl get_app_container <udid> local.appletvbrowser data`, then
+(`xcrun simctl get_app_container <udid> "$(scripts/bundle-id.sh)" data`, then
 `Library/Caches/Diagnostics/wb.log`), or off the TV with devicectl.
 
 **Web Inspector.** Debug builds make every page inspectable
@@ -1319,7 +1323,7 @@ xcodebuild test -project Browser.xcodeproj -scheme Browser \
 
 Delete the app from the simulator first to cover a fresh install's first
 launch, which only that launch runs (`xcrun simctl boot <sim-udid>`, then
-`xcrun simctl uninstall <sim-udid> local.appletvbrowser`: on a shut-down
+`xcrun simctl uninstall <sim-udid> "$(scripts/bundle-id.sh)"`: on a shut-down
 simulator `uninstall` fails, and the old profiles stay): the first launch of a fresh install once crashed in
 code that a flag then skipped on every later launch (docs/bugs/2026-11-08-first-launch-crash.md). After a run,
 the diagnostics log in the app's container must name no profile: grep it

@@ -17,11 +17,12 @@ SIM="${1:?simulator UDID}"
 DERIVED="${2:?derived data folder}"
 TEXT="${3:-ışığı gören çocuk https://example.com/a?b=1 hızlı yazınca harf kaybolmasın 0123456789}"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+BUNDLE="$("$REPO/scripts/bundle-id.sh")"
 WORK="$(mktemp -d)"
 trap 'pkill -f "lldb -s $WORK/" 2>/dev/null || true; rm -rf "$WORK"' EXIT
 
-xcrun simctl terminate "$SIM" local.appletvbrowser 2>/dev/null || true
-xcrun simctl launch "$SIM" local.appletvbrowser -settings.showHints NO -settings.restoreTabs NO >/dev/null
+xcrun simctl terminate "$SIM" "$BUNDLE" 2>/dev/null || true
+xcrun simctl launch "$SIM" "$BUNDLE" -settings.showHints NO -settings.restoreTabs NO >/dev/null
 sleep 4
 PID="$(pgrep -f "Devices/$SIM/.*Browser.app/Browser" | head -1)"
 [[ -n "$PID" ]] || { echo "the app is not running in $SIM" >&2; exit 2; }
@@ -52,5 +53,5 @@ sleep 1
 WRITES="$(grep -a -c "^WB-WRITE" "$WORK/lldb.log" || true)"
 grep -a "^WB-WRITE" "$WORK/lldb.log" || true
 echo "$WRITES writes to the field while typing ${#TEXT} characters"
-xcrun simctl terminate "$SIM" local.appletvbrowser 2>/dev/null || true
+xcrun simctl terminate "$SIM" "$BUNDLE" 2>/dev/null || true
 [[ "$WRITES" == 0 ]]

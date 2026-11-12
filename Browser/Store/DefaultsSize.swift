@@ -14,7 +14,7 @@ import Foundation
 @MainActor
 enum DefaultsSize {
     /// Each suite the app keeps, as binary plists measure: the standard one, the device's, then
-    /// each profile's keep, churn and add-on data suites and its add-on copy by its number
+    /// each profile's keep, churn, hot and add-on data suites and its add-on copy by its number
     /// ("profile 1: 212 KB in 4 suites; largest: ...churn 180 KB"). The warning does not say which
     /// suite passed the limit.
     static func summary() -> String {
@@ -28,7 +28,7 @@ enum DefaultsSize {
             let suites =
                 [
                     paths.keepSuiteName(bundleID: bundleID), paths.churnSuiteName(bundleID: bundleID),
-                    paths.addOnDataSuiteName(bundleID: bundleID),
+                    paths.hotSuiteName(bundleID: bundleID), paths.addOnDataSuiteName(bundleID: bundleID),
                 ] + paths.addOnSuiteNames(bundleID: bundleID, count: AddOnCopy.suiteCount)
             lines.append("profile \(Profiles.shared.number(of: profile.id)): " + summary(of: suites))
         }

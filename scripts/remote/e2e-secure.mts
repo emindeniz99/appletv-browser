@@ -52,6 +52,7 @@ import { checkManage, checkManagePIN, deleteFromPhone, makeRoom } from './e2e-pr
 import { checkFilters } from './e2e-filters.mts';
 import { checkSubtitles, startTestServer } from './e2e-subtitles.mts';
 import { checkSendToPhone } from './e2e-sendphone.mts';
+import { bundleID } from '../bundle-id.mts';
 
 const args: Record<string, string | true> = Object.fromEntries(process.argv.slice(2).reduce<[string, string | true][]>((pairs, arg, i, all) => {
   if (arg.startsWith('--')) pairs.push([arg.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
@@ -68,7 +69,7 @@ if (quick) {
   console.log('QUICK  core paths only; skipped: the scroll strip, "Not protected" and This Network, Add to Home Screen, '
     + 'the typed code, backup and restore, offline');
 }
-const bundle = 'local.appletvbrowser';
+const bundle = bundleID;
 // The simulator's own ports (scripts/sim/ports.mts), passed at every launch: an app left running in
 // another simulator keeps its own range and cannot answer here.
 usePortBase(simulatorPortBase(sim));

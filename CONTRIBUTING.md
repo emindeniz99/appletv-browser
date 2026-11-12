@@ -7,7 +7,7 @@
   [`docs/testing.md`](docs/testing.md).
 - Before a commit: the package tests pass, the Release build succeeds, and
   both lints print nothing (`xcrun swift-format lint --recursive` over
-  `Browser Shared TopShelf Packages scripts BrowserUITests`, and
+  `Browser TopShelf Packages scripts BrowserUITests`, and
   `scripts/lint/concurrency-callbacks.py`).
 
 ## Rules

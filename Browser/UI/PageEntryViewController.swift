@@ -203,7 +203,7 @@ final class SiteBoundTextField: UITextField {
     /// The page's origin (`AutoFillSite.origin`), or nil to bind to no site.
     var site: URL?
 
-    private static let log = Logger(subsystem: "local.appletvbrowser", category: "autofill")
+    private static let log = Logger(subsystem: ProfileStorage.bundleID, category: "autofill")
 
     @objc(_autofillContext) var autofillContext: NSDictionary? {
         Self.log.debug(

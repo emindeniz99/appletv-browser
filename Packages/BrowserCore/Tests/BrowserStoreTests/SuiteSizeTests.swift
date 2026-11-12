@@ -50,7 +50,7 @@ import Testing
 
     @Test("A write that would pass the cap is refused and the stored value stays")
     func refusedAtTheCap() throws {
-        let name = "local.appletvbrowser.tests.size.\(UUID().uuidString)"
+        let name = "BrowserTests.size.\(UUID().uuidString)"
         defer { UserDefaults.standard.removePersistentDomain(forName: name) }
         let suite = try #require(StoreSuite(name: name, cap: 4 * 1024))
         let first = Data(repeating: 1, count: 2_000)

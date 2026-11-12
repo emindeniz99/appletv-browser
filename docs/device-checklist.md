@@ -17,7 +17,7 @@ Before starting:
 
 ```bash
 xcrun devicectl device copy from --device <apple-tv-udid> \
-  --domain-type appDataContainer --domain-identifier local.appletvbrowser \
+  --domain-type appDataContainer --domain-identifier "$(scripts/bundle-id.sh)" \
   --source Library/Caches/Diagnostics --destination ./wb-diagnostics
 ```
 
@@ -87,7 +87,7 @@ Record the tvOS build (Settings > General > About) with every result.
     time.
 10b. **The storage probe.** Launch with `-WBStorageProbe YES` from the Mac
     (`xcrun devicectl device process launch --device <apple-tv-udid>
-    local.appletvbrowser -- -WBStorageProbe YES`; without the `--`,
+    "$(scripts/bundle-id.sh)" -- -WBStorageProbe YES`; without the `--`,
     devicectl reads the app's flags as its own and prints its usage), wait
     30 s, copy the log and
     record every `STORAGE PROBE` line: where the UserDefaults warning came
@@ -122,6 +122,17 @@ Record the tvOS build (Settings > General > About) with every result.
     stopped logging within 5 s with no crash report and no "ended while in
     front" line at the next launch, so the app had left the front; the
     rerun, with the TV checked on and idle, lived.
+    *Result (2026-11-12, dd70852, with `-WBStorageKillProbeSuites`):* ten
+    suites lived three runs out of three, 30 suites (13.1 MB) and 100
+    suites (43.8 MB) lived 60 s each, with no warning, no crash report and
+    no JetsamEvent. The stop in the first run did not come back, and the
+    probe now logs when the app leaves the front, so a repeat will say.
+    The app's memory footprint went from 13 MB to 36–46 MB with ten
+    suites, 37 MB with 30 and 73–83 MB with 100: the suites' values stay
+    in the app's memory once read or written, so room in UserDefaults
+    costs memory as well. Apple documents about 500 KB of local storage
+    for a tvOS app; the system enforces it per suite only, which a later
+    tvOS may change.
 10d. **History, tabs, positions and add-ons survive a purge.** With a few
     pages in history, a video position on Continue Watching, three tabs and
     a userscript and an extension installed, wait 5 s, then purge: a real one as in 8, or, with the owner's go-ahead,
@@ -503,6 +514,14 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     into a profile not open on the TV; open that profile with the Siri
     Remote: the list compiles (Settings > Ad Blocking), the extension runs
     on a page, and its options open.
+63. **Top Shelf with your own App ID.** Needs a build with your own
+    `APP_BUNDLE_ID` ([README](../README.md#names)). Put the app in the top
+    row of the Home Screen. In a profile without a PIN, add two favourites
+    and go Home: the shelf shows their tiles within a few seconds, and
+    selecting one opens its site in the app. Switch to a profile with a PIN
+    (or Guest), go Home: the shelf shows the app's default picture, no
+    favourite. Back in the profile without a PIN, its tiles return. Set a
+    PIN on that profile while it is open, go Home: the tiles are gone.
 
 ## Results
 
@@ -533,7 +552,7 @@ bottom, so an edge missing from a screenshot is not a layout bug.
 | 15 | Open | Subtitles show; their size from the couch needs a person. |
 | 16 | Pass after a fix | Page 3, five rounds in a row: hold Play/Pause, the video fills the screen and plays, Back, the page shows the video (paused). Two causes, fixed in dbf0372 and 28b9b4d: a `webkitendfullscreen` the page script fired stopped WebKit drawing the video (blank, then black; the simulator too, after the first round), and Back left the video playing, so tvOS sent the next Play/Pause to it instead of the browser. Page 4 not run. |
 | 17 | Pass | The YouTube watch page loads and plays inline; holding Play/Pause opens it in the native player. |
-| 18 | Blocked | The prompt names the site and its fields carry the username and password types, but tvOS offers no saved login. Matching a site needs Associated Domains, which needs an explicit App ID; the wildcard profile has none. |
+| 18 | Blocked | The prompt names the site and its fields carry the username and password types, but tvOS offers no saved login. Matching a site needs Associated Domains, which needs an explicit App ID (an own `APP_BUNDLE_ID` since 2026-11-12) and the domain's association file; neither is set up. |
 | 19 | Pass, in part | The iPhone shows the Apple TV keyboard notification for the prompt. Not confirmed: text typed there arriving; dictation. |
 | 20 | Pass, in part | Apple's accessibility audit found 0 issues on the menu and on the native player. Not run: Settings, VoiceOver itself. |
 | 21 | Pass | A and C submit (C through its button); B, D and E do not. |

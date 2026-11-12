@@ -148,7 +148,7 @@ is not measured yet. That decides the layout:
 - **If the TV counts per suite (expected from the simulator): one suite per
   profile.** The default profile keeps the standard suite and today's
   keys; another profile's settings, bookmarks and per-site lists live in
-  `UserDefaults(suiteName: "local.appletvbrowser.p.<id>")` with the same
+  `UserDefaults(suiteName: "<bundle id>.p.<id>")` with the same
   keys and today's full shares. `BrowserSettings` and `LibraryStore`
   already take a `UserDefaults`, so the change is the object they are given.
   `DefaultsBudget` then checks each suite against 400 KB, and
@@ -402,8 +402,9 @@ and avatar at its top. Agent access the same.
 `appletvbrowser://open` links, Siri's App Shortcuts and Top Shelf open in
 the active profile. While the picker is up at launch, a link waits until a
 profile is chosen and opens there; a link never opens a PIN profile
-without its PIN. Top Shelf (when it has an App ID) shows the favourites of
-the last profile without a PIN, and nothing from a profile with one.
+without its PIN. Top Shelf shows the favourites of the active profile when
+it has no PIN; while Guest or a PIN profile is active it shows nothing, and
+setting a PIN on the open profile clears it (owner, 2026-11-12).
 
 ## Private tabs inside a profile
 

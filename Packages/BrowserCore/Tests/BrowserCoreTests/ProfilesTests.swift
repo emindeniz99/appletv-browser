@@ -171,6 +171,26 @@ import Testing
         #expect(!paths.map(\.libraryCookieFile).contains { ProfilePaths.oldLibraryFiles.contains($0) })
     }
 
+    /// The sweep of earlier layouts removes every profile suite it does not know: the hot suite was
+    /// deleted at each launch, with the pages visited since the last merge, until it was named here.
+    @Test("The clean-up of the old layout keeps every suite this layout names, for every profile")
+    func currentSuitesKept() {
+        let bundleID = "example.app"
+        for id in [Profile.defaultID, "0000000a"] {
+            let paths = ProfilePaths(id: id)
+            let suites =
+                [
+                    paths.keepSuiteName(bundleID: bundleID), paths.churnSuiteName(bundleID: bundleID),
+                    paths.hotSuiteName(bundleID: bundleID), paths.addOnDataSuiteName(bundleID: bundleID),
+                ] + paths.addOnSuiteNames(bundleID: bundleID, count: 10)
+            for suite in suites {
+                #expect(ProfilePaths.isCurrentSuite(suite, bundleID: bundleID), "\(suite) would be deleted at launch")
+            }
+            // The profile's own suite of the builds before the keep suite still goes.
+            #expect(!ProfilePaths.isCurrentSuite(paths.suiteName(bundleID: bundleID), bundleID: bundleID))
+        }
+    }
+
     @Test("At launch: the last profile, the picker when asked or when the profile has a PIN, the test flag first")
     func launch() {
         var profiles = list("Kids")

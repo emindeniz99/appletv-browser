@@ -3,4 +3,8 @@
 // certificate's "OU" field.
 
 DEVELOPMENT_TEAM = ABCDE12345
-// APP_BUNDLE_ID = local.appletvbrowser
+
+// Your own bundle id, which a build for the Apple TV needs (README.md, Names). The Top Shelf
+// extension becomes <id>.topshelf and the App Group group.<id>; Xcode registers all three with
+// your team on the first device build with -allowProvisioningUpdates.
+// APP_BUNDLE_ID = org.example.tv
