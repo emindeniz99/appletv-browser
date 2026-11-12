@@ -1,6 +1,6 @@
 # Every profile's store shared WebKit's default folders, and each launch removed two of them
 
-Status: open
+Status: fixed (8d41729)
 
 On the Apple TV (main d205538) every launch logged `storage Removed 2
 places of earlier layouts`, and right after a launch the container held
