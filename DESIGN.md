@@ -134,7 +134,6 @@ focus:
   selected-wash: 0.18
   disabled-opacity: 0.35
 motion:
-  reading-pill-visible: 4s
   toolbar-idle: 10s
   toast-visible: 2.5s
   page-menu-memory: 300s
@@ -245,9 +244,12 @@ components:
 
 # Web Browser for Apple TV: design
 
-Status: proposed on 2026-11-12, not built. The owner reviews it first. The
-reasoning, the sources and the build plan are in
-[`docs/design/2026-11-12-safari-for-tvos.md`](docs/design/2026-11-12-safari-for-tvos.md).
+Status: agreed with the owner on 2026-11-12, not built. The owner's
+answers to the six open questions are in the rules below, each marked
+"owner, 2026-11-12". The reasoning, the sources and the build plan are in
+[`docs/design/2026-11-12-safari-for-tvos.md`](docs/design/2026-11-12-safari-for-tvos.md);
+the drawn screens are in
+[`docs/design/2026-11-12-safari-for-tvos-concept.html`](docs/design/2026-11-12-safari-for-tvos-concept.html).
 Until stage 1 of that plan lands, the code still draws the screens the
 audit describes.
 
@@ -320,7 +322,8 @@ Rules:
 - **Selected uses a wash, not a fill**: the accent at 18% behind an
   accent-coloured glyph, or a checkmark. With the Classic (white) accent a
   full white fill would be the focus look.
-- **Private is grey, with the word "Private".** Purple is retired. Reasons:
+- **Private is grey, with the word "Private"** (owner, 2026-11-12).
+  Purple is retired. Reasons:
   Apple's private look is a darker or greyer chrome, not a hue (visionOS:
   the background turns grey; an inference for tvOS). Purple also sat next
   to the Nebula and Lavender accents. Colour alone must not carry a state,
@@ -485,7 +488,8 @@ the safe area (y 60). One focus row. Leading to trailing:
 - **The focused control's name shows under the toolbar** in Caption 1.
   visionOS reveals a label when you look at a button; on a TV something
   always has focus, so one name is always on screen. VoiceOver reads
-  every name.
+  every name. This replaces the 2026-11-07 rule that every button carries
+  a text label; the owner agreed on 2026-11-12.
 - **Places never change.** A control that does not apply is dimmed and
   skipped by focus, never removed (owner's rule, 2026-11-07). Slot 6 is
   empty when the page offers nothing and keeps its width.
@@ -498,14 +502,17 @@ the safe area (y 60). One focus row. Leading to trailing:
 
 | State | Looks like | When |
 | --- | --- | --- |
-| Expanded | The whole toolbar, with focus in it | On the start page. On a page: after Play/Pause, after Back on a tab's first page, after Up past the top of the page |
-| Reading pill | A 48 pt glass capsule, top centre: lock or warning, host, "Private" | For 4 s after a page starts loading (and while it loads), after the site changes, when you scroll up, and when the pointer enters the top 140 pt |
-| Hidden | Nothing | After the pill's 4 s. Always in the native player, in page full screen and under Picture in Picture's own controls |
+| Expanded | The whole toolbar, with focus in it | On the start page. On a page: after Play/Pause, after Back on a tab's first page that no other tab opened, after Up past the top of the page |
+| Reading pill | A 48 pt glass capsule, top centre: lock or warning, host, "Private" | While the page is at its top, and from the moment you scroll up |
+| Hidden | Nothing | From the moment you scroll down, until you scroll up or reach the top again. Always in the native player and in page full screen |
 
 - **Expanded lasts while it has focus.** Down, Back or Play/Pause send
   focus back to the page and the toolbar becomes the pill. After 10 s
   without input it does the same by itself, as the player's controls do.
   On the start page the toolbar stays.
+- **The pill follows the scroll, not a timer** (owner, 2026-11-12): down
+  hides it, up or the top of the page shows it, as Safari's bar does. A
+  page that never scrolls keeps it.
 - **The pill is not focusable.** It tells you where you are, as iOS 26's
   collapsed address bar does. The pointer passes under it.
 - **The pill takes the site's colour** (60%, only where white text reads
@@ -585,7 +592,8 @@ four to a row.
   (Close Tab, Close Other Tabs, Add Bookmark). No close button appears on
   focus: visionOS added a two-stage reveal because people closed tabs by
   accident, and a TV has no hover to stage it with.
-- **A swipe up no longer closes a card.** Up must reach the header.
+- **A swipe up does not close a card** (owner, 2026-11-12). Up must
+  reach the header.
 - **Private tabs live in their own segment**, on `surface-private`. A
   card needs no Private badge and its picture is not tinted.
 
@@ -618,15 +626,17 @@ What a new tab shows: the toolbar, expanded, over shelves.
    tab)
 3. Frequently Visited (site tiles, one row)
 4. Recently Closed (text cells)
-5. Privacy Report (one card: trackers blocked in the last seven days)
+
+Privacy Report is not on the start page (owner, 2026-11-12); it waits in
+ROADMAP's Later list.
 
 - **The wordmark, the greeting, the clock, the search card and the Browse
   row go.** The toolbar now holds search and every destination, and Apple
   TV shows the time itself.
-- **The start page is what an empty tab shows**, as in Safari. It is no
-  longer a second home laid over a tab that has a page, and the toolbar
-  has no Home button: favourites are one Select away on the search
-  screen, and New Tab opens the start page.
+- **The start page is what an empty or new tab shows**, as in Safari
+  (owner, 2026-11-12). It is no longer a second home laid over a tab that
+  has a page, and the toolbar has no Home button: favourites are one
+  Select away on the search screen, and New Tab opens the start page.
 - **Focus starts on the first favourite**; with none, on the address.
 - **Edit in place:** hold Select on a tile for Remove and Move.
 - **Background:** none by default. A chosen image gets `scrim-media`
@@ -634,8 +644,7 @@ What a new tab shows: the toolbar, expanded, over shelves.
 - **A private tab's start page** is on `surface-private` with a Title 3
   "Private Browsing" and two lines saying what is not kept; it has
   Favorites only.
-- **Shelves that are empty are not drawn**, and Privacy Report is drawn
-  only once its counter exists (see the plan).
+- **Shelves that are empty are not drawn.**
 
 ### Panels and Settings
 
@@ -706,7 +715,7 @@ opens the chrome.
 | --- | --- | --- | --- | --- | --- |
 | Select | Click (as today) | Activates | Activates | Opens the tab | Activates |
 | Hold Select | Mode cycle, or grab (as today) | The control's menu (table above) | The tile's menu | The card's menu | A row's menu where it has one |
-| Back | Back a page; on a tab's first page closes the tab if there are others, else expands the toolbar | Focus back to the page; on the start page, closes the empty tab if there are others, else tvOS leaves the app | Focus to the toolbar | Closes it | One level back |
+| Back | Back a page; on a tab's first page closes the tab if another tab opened it, else expands the toolbar | Focus back to the page; on the start page, closes the empty tab if there are others, else tvOS leaves the app | Focus to the toolbar | Closes it | One level back |
 | Play/Pause | Expands the toolbar, focus on the address | Collapses it | Focus to the address | Closes the focused tab | Free (Tab History: open in a new tab) |
 | Hold Play/Pause | The video under the pointer in the native player (as today) | | | | |
 | Up, past the page's top | Expands the toolbar | | To the toolbar | To the header | |
@@ -719,6 +728,11 @@ opens the chrome.
 - **Back peels one layer**, and on a page it still means "back a page".
   tvOS's own rule (Back returns focus to the tab bar) applies where the
   screen is native: the start page.
+- **Back on a tab's first page does what Safari does** (owner,
+  2026-11-12): a tab that another tab opened (a link in a new tab, a
+  page's `window.open`) closes, and you are back on the tab that opened
+  it. Any other tab stays, and Back shows the toolbar. Today Back closes
+  the tab whenever other tabs exist, or goes to the start page.
 - **"Up past the top"** means: the page is scrolled to its top, the
   pointer (or the ring, or Scroll mode) is already at the top edge, and
   you push up again by at least one Links-mode step (260 touch points).
@@ -727,6 +741,9 @@ opens the chrome.
   (docs/bugs/2026-11-08-held-play-pause-missed.md). Back on a first page
   and Up past the top still reach the toolbar, which the old menu could
   not offer.
+- **Back in the toolbar of an empty tab** closes that tab when there are
+  others, else tvOS leaves the app. The owner's answer covers a tab with
+  a page; this case is our reading of it.
 - The phone remote's Menu button does what Play/Pause does.
 
 ### Private browsing

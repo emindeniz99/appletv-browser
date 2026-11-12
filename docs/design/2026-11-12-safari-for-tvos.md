@@ -1,9 +1,10 @@
 # A browser Apple would ship on Apple TV: reasoning and plan
 
-Proposed 2026-11-12. Nothing here is built. The rules are in
-[`DESIGN.md`](../../DESIGN.md); this page says why each was chosen, what
-was rejected, what the owner still has to decide, and in which order to
-build it.
+Proposed 2026-11-12 and agreed with the owner the same day. Nothing here
+is built. The rules are in [`DESIGN.md`](../../DESIGN.md); this page says
+why each was chosen, what was rejected, what the owner decided, and in
+which order to build it. The drawn screens are in
+[`2026-11-12-safari-for-tvos-concept.html`](2026-11-12-safari-for-tvos-concept.html).
 
 The owner's goal (2026-11-12): the app should feel like Safari for tvOS as
 Apple would make it, fully native, modelled most closely on Safari for
@@ -44,13 +45,13 @@ today's app it fixes.
 | --- | --- | --- | --- |
 | 1 | One floating glass toolbar: Sidebar, Back, Forward, the address field (page menu, host, page offer, Reload), Share, New Tab, Tabs | visionOS 27's toolbar has this order, with three groups in one capsule [V1, V2]. iPadOS 26's Separate layout has the same groups [I1] | No persistent chrome; address, tabs and navigation sit in a full-screen menu of 46 buttons |
 | 2 | Icon-only controls; the focused one's name shows under the toolbar | visionOS shows a symbol's label when you look at it [H-eyes]; tvOS always has a focused item | The owner's rule "every button has a text label" (2026-11-07) made 124 × 100 pt tiles, which is why the menu fills the screen |
-| 3 | On a page the toolbar shrinks to a host-only pill, then hides | iOS 26 collapses the address bar to a host pill while you read [I2]. tvOS's tab bar scrolls away with content [H-tab]. The player hides its controls when idle | The status capsule exists but also carries the mode name and the blocked count |
-| 4 | Play/Pause, Back on a tab's first page, and Up past the page's top expand the toolbar; Down, Back or Play/Pause collapse it | tvOS: Back returns focus to the tab bar, and moving up at the top reaches it [H-tab, H-remote]. Play/Pause already opens the menu here | While page media plays tvOS keeps Play/Pause, so the menu cannot open (docs/bugs/2026-11-08-held-play-pause-missed.md). Two of the three ways do not need that button |
+| 3 | On a page the toolbar shrinks to a host-only pill; it hides when you scroll down and returns when you scroll up or reach the top | iOS 26 collapses the address bar to a host pill while you read [I2]. tvOS's tab bar scrolls away with content [H-tab]. The player hides its controls when idle | The status capsule exists but also carries the mode name and the blocked count |
+| 4 | Play/Pause, Back on a tab's first page (when no other tab opened it), and Up past the page's top expand the toolbar; Down, Back or Play/Pause collapse it | tvOS: Back returns focus to the tab bar, and moving up at the top reaches it [H-tab, H-remote]. Play/Pause already opens the menu here | While page media plays tvOS keeps Play/Pause, so the menu cannot open (docs/bugs/2026-11-08-held-play-pause-missed.md). Two of the three ways do not need that button |
 | 5 | One glass surface, plain buttons on it, a dark well for the address | "Never glass on glass", glass only on controls [H-mat]. visionOS: don't stack lighter materials [H-mat] | Glass buttons in a `GlassEffectContainer` flashed white on focus moves (docs/bugs/2026-11-08-menu-flash.md) |
 | 6 | A sidebar on the leading edge: profile, Tabs, Private, Bookmarks, History, Settings | visionOS and iPadOS Safari sidebars [V1, I3]; the TV, Music and Podcasts apps on tvOS [T1]. Profiles switch from the top-left name on iPadOS [I4] | No sidebar; destinations are ten LIBRARY buttons in the menu and a Browse row on the start page |
 | 7 | Tab overview: four 16:9 cards a row, focus on the current tab, a Tabs and Private switch in the header, close by Play/Pause or the held menu | visionOS 1's row of large thumbnails with a header [V3]; iPadOS 27's grid with a segmented switch [I3]; tvOS shelves [T2]. visionOS staged its close button after accidental closes [W303] | All Tabs opens on the first card; private cards are tinted purple; the swipe-up close fights Up |
 | 8 | The address is the tvOS search screen: your sites first, then the engine | tvOS text entry: the linear keyboard, dictation, the iPhone's keyboard, "minimise text entry", suggestions and recents [T3]. iPadOS 27's suggestion panel: top hit, suggestions, On This Page [I5] | Results barely lift on focus; the private search screen looks like the normal one |
-| 9 | Start page: Favorites, Continue Watching, Frequently Visited, Recently Closed, Privacy Report as shelves. No wordmark, greeting, clock or Browse row | Safari's start page sections [I6, V4]; tvOS shelves and Continue Watching cards [T2]; 35% dimming under clear glass over bright media [H-mat] | The start page reads as a second home with its own navigation; three different grids for the same site object |
+| 9 | Start page: Favorites, Continue Watching, Frequently Visited, Recently Closed as shelves (Privacy Report later). No wordmark, greeting, clock or Browse row | Safari's start page sections [I6, V4]; tvOS shelves and Continue Watching cards [T2]; 35% dimming under clear glass over bright media [H-mat] | The start page reads as a second home with its own navigation; three different grids for the same site object |
 | 10 | The page menu: one glass menu from the address field, Zoom first | Safari's Page Menu sits at the leading end of the address field and starts with Page Zoom [I7, V2]. The tvOS player keeps actions within two steps [T4] | This Site's quick row of seven plus rows; the menu's PAGE and THIS SITE rows repeat parts of it |
 | 11 | One panel style; Settings as a list of pages; engine internals under Advanced | tvOS lists; HIG layout numbers [T5] | Three title treatments; rule counts, compile times and SHA-256 values between choices; Back closes Settings from a pushed page |
 | 12 | Focus is the system's lift and light platter; selected is an accent wash, a checkmark or a dot | tvOS focus states: unfocused, focused, highlighted, selected, unavailable [H-focus]. visionOS shows "toggled" as a white circle [H-btn], which is tvOS's focus look | A switch that is on is a full accent tile; with the Classic (white) accent it is close to a focused tile |
@@ -122,32 +123,35 @@ menu and a six-row sidebar.
   Rejected: two layouts for the tab overview (three columns beside the
   sidebar, four without), and more to build. The sidebar is an overlay;
   a screen opened from it closes back to it.
-- **Keeping purple for Private.** See the first open question.
+- **Keeping purple for Private.** The owner chose grey (answer 1).
+- **A reading pill on a 4 s timer**, as today's capsule fades. It was the
+  first proposal; the owner chose Safari's scroll behaviour (answer 3).
+- **Back closes the tab whenever other tabs exist**, as today. The owner
+  chose Safari's rule: only a tab that another tab opened (answer 2).
 - **The Left edge of a shelf opens the sidebar**, as in the TV app.
   Deferred, not rejected: one more way to open it by accident. Worth a
   try on the TV once the sidebar exists.
 
-## Open questions for the owner
+## The owner's answers (2026-11-12)
 
-1. **Private: grey chrome with the word "Private" (proposed), or keep
-   purple?** Purple is yours from an earlier round. The proposal follows
-   what the sources show of Apple's look, which for tvOS is an inference.
-2. **Back on a tab's first page.** Proposed: close the tab if there are
-   others (as today), else show the toolbar. Today the last step is the
-   start page. The start page becomes "what an empty tab shows" and the
-   Home button goes. Agree, or keep a Home?
-3. **The reading pill.** Proposed: it shows for 4 s after a load, a site
-   change, a scroll up or the pointer near the top, then hides. The
-   alternative is a pill that stays while the page is at its top, as on
-   iOS. Which do you want over a video site?
-4. **Icon-only toolbar buttons, with the focused one's name under the
-   toolbar.** This replaces your 2026-11-07 rule that every button has a
-   text label. Agree?
-5. **Privacy Report on the start page** needs a new counter that keeps
-   daily totals (no site names, nothing from private tabs). Build it, or
-   leave the shelf out?
-6. **The tab overview's swipe-up close goes** (Up has to reach the
-   header; Play/Pause and the held menu still close). Agree?
+The six questions this page asked, and what the owner decided. `DESIGN.md`
+carries each answer in its rules.
+
+1. **Private: grey or purple?** Grey chrome with the word "Private". No
+   purple.
+2. **Back on a tab's first page.** As Safari does: close the tab only if
+   another tab opened it, and return to that tab. Otherwise Back shows the
+   toolbar. No Home button; the start page is what an empty or new tab
+   shows.
+3. **The reading pill.** No timer. It hides when you scroll down and shows
+   again when you scroll up or are at the top of the page.
+4. **Icon-only toolbar buttons**, the focused one's name under the
+   toolbar. Agreed; it replaces the 2026-11-07 rule that every button has
+   a text label.
+5. **Privacy Report on the start page.** Not now. It is in ROADMAP's Later
+   list.
+6. **The tab overview's swipe-up close.** Gone. Play/Pause closes the
+   focused tab, and the held-Select menu has Close Tab.
 
 ## What is uncertain
 
@@ -177,8 +181,20 @@ menu and a six-row sidebar.
 - **Larger Text.** The research says tvOS 27 has it and gives Apple's
   six-to-four example; how SwiftUI reports the size on tvOS is unchecked
   here.
+- **The pill and the scroll.** The pill needs the page's scroll
+  direction and whether it is at its top. A page that scrolls inside an
+  inner area, or not at all, reports neither; there the pill stays. Check
+  on a video site on the TV.
+- **Which tab opened a tab.** The app does not record it today
+  (`BrowserTab` and `TabManager` have no opener). Stage 6 adds it; whether
+  it should survive a relaunch with the saved session is undecided, and
+  the default is that it does not.
+- **Back in the toolbar of an empty tab** (close it when there are others,
+  else leave the app) is our reading; the owner's answer covers a tab
+  that has a page.
 - **Whether tvOS dims idle content by itself** for our screens, or only
-  in Apple's apps, is unchecked. The 10 s toolbar timeout is ours.
+  in Apple's apps, is unchecked. The 10 s toolbar timeout is ours; the
+  owner has not been asked about it.
 - **The TV button and Picture in Picture** behave as
   `remote-controls.md` already says, unseen on the simulator.
 
@@ -186,8 +202,10 @@ menu and a six-row sidebar.
 
 Six stages, in the order the audit suggests, then a check on the TV. Each
 stage is a branch that goes through `mise run gate`, and each leaves the
-app usable. Nothing is built yet. Step 6 of the roadmap's Next list
-points here.
+app usable. None has started. The stages, their order and scope are also
+in [`ROADMAP.md`](../ROADMAP.md) under step 6 of Next, which is the plan
+of record; this section adds the files, the risks and the docs and tests
+each stage changes.
 
 ### Stage 1: tokens
 
@@ -251,14 +269,12 @@ points here.
   `Components.swift` (`SiteTile`, `FaviconView`),
   `Browser/Browser/BrowserViewController.swift` (the stopped-load notice,
   the load error), `TopShelf/ContentProvider.swift`.
-- **New in BrowserCore, only if the owner says yes to question 5.** A
-  daily blocked-total counter with tests: no site names, nothing from a
-  private tab, cleared with history.
+- **Not in this stage.** The Privacy Report shelf and its counter
+  (owner, 2026-11-12: later).
 - **Risk.** Low. Mind `RemoteSurfaceView.isCovered` and the fade-in
   focus request ([`engine.md`](../engine.md#focus)).
-- **Docs.** `engine.md` (the start page), `storage.md` and `privacy.md`
-  if the counter is built, `remote-controls.md` (the start page column
-  loses the Continue Watching Play/Pause case).
+- **Docs.** `engine.md` (the start page), `remote-controls.md` (the start
+  page column loses the Continue Watching Play/Pause case).
 
 ### Stage 4: tabs, bookmarks, history and the search screen
 
@@ -299,8 +315,12 @@ The large one. Three branches, each merged on its own:
 - **6a, the toolbar and the pill.** A SwiftUI toolbar in a hosting
   controller over the page, not presented modally, so page media plays on
   under it. A state machine in BrowserCore (`hidden`, `pill`, `expanded`,
-  with the inputs and timers as events) and a pure "what does Back do"
-  function, both tested there. `FocusGuard` learns the new order: the
+  with the inputs, the scroll direction and the idle timer as events) and
+  a pure "what does Back do" function, both tested there. A tab records
+  which tab opened it (a link in a new tab, `window.open`, Tab History's
+  open in a new tab), so Back on its first page can return there. The
+  page reports its scroll direction and whether it is at its top
+  (`PageScroll`), which drives the pill. `FocusGuard` learns the new order: the
   newest presented screen, the expanded toolbar, the start page, the
   page. The status capsule becomes the pill. The old menu stays reachable
   from a temporary More button until 6c.
@@ -340,7 +360,8 @@ The large one. Three branches, each merged on its own:
 - **Scope.** Larger Text column drops, Reduce Transparency, Increase
   Contrast and Reduce Motion on every screen, VoiceOver names for the
   toolbar. Measure contrast on the TV over a white and a black page.
-  Tune the 4 s and 10 s timers with the owner's remote. Try the Left-edge
+  Tune the 10 s toolbar timer and the pill's scroll thresholds with the
+  owner's remote. Try the Left-edge
   sidebar.
 - **Risk.** Low, but it is the stage that proves the others.
 - **Docs.** A done entry in `docs/roadmap/done/`; `DESIGN.md` loses
