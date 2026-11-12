@@ -21,8 +21,8 @@ again.
 Everything below is kept per profile ([`design/profiles.md`](design/profiles.md)),
 in one layout for every profile, the default one included (owner,
 2026-11-08: the app is unreleased, so the data of earlier builds was not
-kept in place): three suites, `<bundle id>.p.<id>.keep`, `.churn` and
-`.addondata` ([Files](#files)), ten suites for the copy of its add-on code
+kept in place): four suites, `<bundle id>.p.<id>.keep`, `.churn`, `.hot`
+and `.addondata` ([Files](#files)), ten suites for the copy of its add-on code
 `<bundle id>.p.<id>.addons0` to `.addons9` ([Add-on code](#add-on-code)),
 one folder `Library/Caches/Profiles/<id>/` for what may be lost (the keep
 suite's last good copy among it), a cookie file
@@ -72,7 +72,7 @@ In this table "keep", "churn", "add-on data" and "device" are the suites of
 | Settings | keep, one plain key per setting |
 | Search engines of the user's and changed keywords, 20 engines | keep, `settings.searchEngines`, 3 KB share |
 | Bookmarks and favourites, up to 10,000 | keep, `library.bookmarks`, rows (`BookmarkRows`), 328 KB share as stored |
-| History, at most 5,000 pages, the page visited longest ago going first | churn, `history` ([The churn suite](#the-churn-suite)) |
+| History, at most 5,000 pages, the page visited longest ago going first | churn, `history` (cold), and hot, `hot` and `top` ([History: hot and cold](#history-hot-and-cold)) |
 | The full tab session, every normal tab, with its Back and Forward list, session storage and Tab History tree while the session's blob stays in its share | churn, `tabs` |
 | Where the native player stopped in each video, the newest 500, with the page, title and length for Continue Watching | churn, `positions` |
 | The subtitle delay chosen for each video, the newest 500, other than 0 | churn, `delays` |
@@ -139,7 +139,8 @@ after signing in to a local test site that sets a 30-day cookie and writes
 | Media and network scratch files | `tmp/` | yes |
 | Settings, bookmarks, per-site lists, add-on records, the fallback tabs | `Library/Preferences/<bundle id>.p.<profile id>.keep.plist` (the keep suite) | no |
 | The keep suite's last good copy | `Library/Caches/Profiles/<id>/keep-copy.plist` | yes |
-| History, the full tab session, video positions, subtitle delays and files from the phone | `Library/Preferences/<bundle id>.p.<profile id>.churn.plist` (the churn suite) | no |
+| History (cold), the full tab session, video positions, subtitle delays and files from the phone | `Library/Preferences/<bundle id>.p.<profile id>.churn.plist` (the churn suite) | no |
+| History (hot: the pages visited since the last merge and the newest 50), Frequently Visited as of the last merge | `Library/Preferences/<bundle id>.p.<profile id>.hot.plist` (the hot suite) | no |
 | What add-ons store | `Library/Preferences/<bundle id>.p.<profile id>.addondata.plist` (the add-on data suite) | no |
 | The copy of the add-on code | `Library/Preferences/<bundle id>.p.<profile id>.addons0.plist` to `.addons9.plist` | no |
 | The add-on code the app reads | `Library/Caches/Profiles/<id>/AddOns/Userscripts/<script id>/`, `.../AddOns/Extensions/<extension id>.bin` | yes; put back from the copy at the next launch |
@@ -769,14 +770,15 @@ the TV, and the source is only read.
 
 ## Files
 
-Each profile keeps three suites, split by how often they are written, and
+Each profile keeps four suites, split by how often they are written, and
 the device keeps one. Every suite has a cap, and nothing is written that
 would take a suite past it ([The size guard](#the-size-guard)).
 
 | Suite | Holds | Written | Cap | Trimmed |
 | --- | --- | --- | --- | --- |
 | `<bundle id>.p.<id>.keep` | settings, bookmarks and favourites, per-site settings and lists, search engines, My Filters, lists added by address, per-site CSS and hidden elements, the add-on records (name, version, install address, SHA-256 digests, switches), which block lists are on, the fallback tabs | rarely, when the user changes something | 450 KB | never |
-| `<bundle id>.p.<id>.churn` | history, open tabs with their Back and Forward lists, video positions, subtitle delays, subtitle files from the phone | often | 450 KB | each list inside its own share, oldest first |
+| `<bundle id>.p.<id>.churn` | history (cold), open tabs with their Back and Forward lists, video positions, subtitle delays, subtitle files from the phone | often; history at each merge | 450 KB | each list inside its own share, oldest first |
+| `<bundle id>.p.<id>.hot` | history (hot) and Frequently Visited as of the last merge | a second after each visit | 64 KB | hot's oldest rows past its share are left out of what is written; merged into cold before that |
 | `<bundle id>.p.<id>.addondata` | what userscripts and extensions store | when an add-on writes | 400 KB | never; a write past it is refused |
 | `<bundle id>.device` | the profiles list and its switches, the phone remote's switches and paired phones, the block lists' fetch state | rarely | 450 KB | never |
 
@@ -833,7 +835,7 @@ a fixed share of the suite's 450 KB:
 
 | List | Key | Share | Rows | Past the share |
 | --- | --- | --- | --- | --- |
-| History | `history` | 220 KB | at most 5,000 pages | the pages with the lowest `lastVisitSequence` go |
+| History (cold) | `history` | 220 KB | at most 5,000 pages | the pages with the lowest `lastVisitSequence` go |
 | Open tabs | `tabs` | 120 KB | every normal tab | the Back and Forward lists, session storage and trees of the tabs opened longest ago are left out of what is written (the tabs keep them for the run), then those tabs |
 | Video positions | `positions` | 32 KB | the newest 500 | the oldest go |
 | Subtitle delays | `delays` | 12 KB | the newest 500 | the oldest go |
@@ -851,8 +853,8 @@ from [Measured](#measured).
   set back can never delete the pages just visited. A page's
   `HistoryEntry.id` is made from its key (the first bytes of its SHA-256,
   `VisitID`), so the phone's Library can delete by id after a relaunch with
-  nothing more stored. History is one blob, not segments; what 5,000 pages
-  take to encode is in [Measured](#measured).
+  nothing more stored. The rows are kept in two blobs, cold in this suite
+  and hot in the hot suite ([History: hot and cold](#history-hot-and-cold)).
 - **Queries.** The address bar asks for the newest 8 matches of title or
   address (case- and diacritic-insensitive), once per change of the typed
   text; titles and addresses are folded once when they are loaded or
@@ -863,13 +865,104 @@ from [Measured](#measured).
   entries, a site's, or the pages last visited since a moment, each with
   the video positions, subtitle delays and subtitle files of those pages or
   that time.
-- **Loading.** At open every churn blob is read and decoded, history on a
-  background queue: the first frame does not wait for it, the start page
-  fills Frequently Visited when it arrives (`whenHistoryLoaded`), and a
-  history query made before then waits for it. Each launch logs `Store
-  opened in <n> ms, history in <n> ms` with each list's rows and KB.
+- **Loading.** At open every churn blob is read and decoded except
+  history's cold blob, whose bytes are read with the suite and decoded only
+  when needed ([History: hot and cold](#history-hot-and-cold)). Each launch
+  logs `Store opened in <n> ms, history in <n> ms` with each list's rows
+  and KB, and the run logs `Store: cold history <n> rows, <n> KB, <n> ms
+  (<why>)` when it reads cold.
 - **Tabs at launch.** From the store; when it has no session, from the
   fallback in the keep suite, with a log line. Both are written right after.
+
+### History: hot and cold
+
+History is kept in two blobs (owner, 2026-11-12), so that a visit rewrites
+a small file and a launch decodes little. cfprefsd writes a whole suite
+again when any of its keys changes, and the one LZMA blob of every page
+took 192 ms to encode at 5,000 pages in the simulator, two seconds after
+each visit ([Measured](#measured)).
+
+- **Cold** is every page, one LZMA blob under `history` in the churn
+  suite, as all of history was before: at most 5,000 pages in its 220 KB.
+- **Hot** is the pages visited since the last merge and copies of the 50
+  newest pages of that merge: one LZFSE blob under `hot` in the hot suite,
+  `<bundle id>.p.<id>.hot`, whose cap is 64 KB (`hot` has 56 KB of it,
+  `top` 4 KB). A visit rewrites this suite only. LZFSE rather than LZMA:
+  250 pages take 1.1 ms to encode with their JSON, where LZMA alone takes
+  6 ms, and 28% of their JSON ([Measured](#measured)).
+- **`top`** in the hot suite is Frequently Visited as of the last merge: the
+  12 most visited pages, one per host, absolute counts, LZFSE.
+
+Hot always holds the newest pages of the whole history: every page visited
+since the last merge is newer than every page only in cold, and the copies
+are the newest of the merge. So the newest pages are read from hot alone,
+in order and without gaps.
+
+- **Rows.** A hot row is a history row whose count says what it is: `c`
+  is the page's whole count, `p` the visits since the last merge of a page
+  that may also be in cold, whose count this run does not know. A row has
+  one of the two; a row with both does not read. A visit to a page in
+  memory counts on its row, so a `c` row stays a `c` row. A visit to a page
+  not in memory (cold not read, the page not in hot) starts a row with
+  `p` 1, and later visits add to it.
+- **Reading cold.** Cold's rows and the rows in memory are joined by page.
+  Of two rows of one page, the one with the higher `lastVisitSequence`
+  wins, and a winning `p` row adds its visits to cold's count and becomes a
+  `c` row; it keeps cold's title when it has none. A hot row whose sequence
+  is not above cold's row of the same page is in cold already (a copy, or a
+  merge cut short) and is dropped. A `p` row of a page cold lacks counts
+  its own visits. Cold is read once per run, off the main actor, and then
+  stays in memory with every count a `c`.
+- **Merge.** When hot holds 250 pages (copies included), or its blob passes
+  half its share, the next hot write starts a merge in the background:
+  cold is read if it has not been, then the store's writer writes hot
+  again as it is now, every count a `c`; then cold, every page, trimmed to
+  5,000 by lowest `lastVisitSequence` and then to its share; then, once
+  cold is written, hot again with the pages visited since the merge began
+  and copies of the 50 newest, and `top`. The writer writes cold only once
+  the first of these hot writes has landed, so a hot blob on disk never has
+  a `p` row whose visits cold already counts.
+- **Cut short.** A kill after the cold write and before the last hot write
+  leaves hot with `c` rows that cold also holds, at the same sequence. The
+  next reading of cold drops them, and the counts are what the merge wrote;
+  read twice, they are the same. Hot then still holds 250 pages: the next
+  hot write merges again, or, once cold has been read, writes only the
+  pages above cold's and the 50 copies. A kill before the cold write
+  leaves cold as it was and hot with `c` rows that win over it.
+- **Launch.** Only hot and `top` are decoded at open, on the main actor
+  (1.9 ms for 250 pages, 0.5 ms for 50 in the simulator). Cold's bytes come with the churn
+  suite but are not decoded. When the hot suite holds no history and cold
+  is there (data written before hot existed), cold is decoded at open in
+  the background as all of history was before, and a history query made
+  before it arrives waits for it.
+- **What reads cold.** A search of history (typing in the address bar,
+  a search from the phone), the History panel scrolled to its 40th page,
+  the phone's History page, a backup or copy of the profile, a restore,
+  deleting an entry, a site's pages or the pages since a moment, and a
+  merge. Clear History does not read it: it removes both blobs. The History
+  panel and the address bar show at once what hot holds and fill in when
+  cold arrives; the phone's History page answers once cold is in. Deleting,
+  a backup and a restore wait for it on the main actor, as every history
+  query did before.
+- **Frequently Visited** until cold is read comes from `top` and the rows
+  in memory: a `c` row counts as it is, a `p` row adds its visits to its
+  page's count in `top`, or counts them alone. That ranks a page that was
+  just outside `top` too low until the next merge. Once cold is read it
+  comes from every page, as before.
+- **Deleting** is rare and asked for by the user, so it reads cold and
+  merges at once, and hot needs no record of what was deleted. A kill in
+  the moment between the hot and cold writes can bring back a deleted page
+  that was in cold. Clear History removes `history`, `hot` and `top`.
+- **Damaged or newer.** A damaged or newer cold is kept as it is: it reads
+  as empty, no merge writes over it, `p` rows stay `p` rows, and hot keeps
+  growing within its share; past the share its oldest rows are left out of
+  what is written, kept in memory for the run. A damaged or newer hot is
+  kept as it is and logged: cold is decoded at open, and for the run
+  history is written to cold alone after each change, as it was before hot
+  existed. `top` is made again at each merge, so a damaged one is logged
+  and replaced.
+- **Trying a merge.** `-WBHistoryMergeAt <n>` merges at n pages instead of
+  250, keeping a fifth of n as copies, for that launch ([`testing.md`](testing.md#launch-flags-in-release-builds)).
 
 ### The add-on data suite
 
@@ -946,8 +1039,8 @@ and add-on data suites have none.
 
 ### The size guard
 
-Every write to the keep, churn, add-on data and device suites goes through
-one check (`SuiteSize`): the suite's projected size is the sum, over its
+Every write to the keep, churn, hot, add-on data and device suites goes
+through one check (`SuiteSize`): the suite's projected size is the sum, over its
 keys, of the key's UTF-8 bytes, the value's bytes and 32, plus 64 for the
 file. A value's bytes are its length for `Data`, the UTF-8 length for an
 ASCII string and twice the UTF-16 length for any other (as a binary plist
@@ -965,17 +1058,20 @@ The caps leave about twice that margin; a later tvOS may count differently.
 
 ### Writing
 
-The churn and add-on data suites are written by one serial queue per store
-(`StoreWriter`). A change bumps its list's generation and marks it dirty.
-Two seconds after the last change, and at once when the app goes to the
-background, when a profile is left and when the app quits, each dirty
-list's rows are copied, and the queue encodes, compresses, checks and
-writes them off the main actor. Each write carries its generation, and the
+The churn and hot suites are written by one serial queue per store, and the
+add-on data suite by another (`StoreWriter`). A change bumps its list's
+generation and marks it dirty. Two seconds after the last change (one
+second for hot), and at once when the app goes to the background, when a
+profile is left and when the app quits, each dirty list's rows are copied,
+and the queue encodes, compresses, checks and writes them off the main
+actor. A write can name another that must have landed first, and is
+dropped until it has: the merge's cold write names its first hot write. Each write carries its generation, and the
 queue drops one older than what it already wrote for that list, so an older
 encode can never land over a newer edit. A list past its share comes back
 to the main actor, which trims its oldest rows and writes again. Deleting a
-profile cancels its store's pending writes and waits for the one in flight
-before its suites go, so no write can bring the profile back.
+profile cancels its store's pending writes, hot's included, and waits for
+the one in flight before its suites go, so no write can bring the profile
+back.
 
 ### Format change
 
@@ -992,7 +1088,8 @@ ask to delete, and it never runs for damaged data, which is handled as in
 
 `StoreBenchmark` (`-WBStoreBenchmark YES` in the app, `StoreBenchmarkTests`
 with `STORE_BENCHMARK=1`) encodes and decodes history at its cap of 5,000
-pages, then writes two made-up profiles and reads back each suite's size.
+pages and hot at its merge point of 250, then writes two made-up profiles,
+reads back each suite's size, opens them again and merges 200 new pages.
 Its words, hosts and numbered paths compress worse than real history (real
 pages compressed somewhat better in the coordinator's measurement of
 2026-11-10). Measured on 2026-11-12 in the tvOS 27.2 simulator (a Debug
@@ -1007,21 +1104,46 @@ of five runs:
 | of that, the JSON alone | 10 ms | 10 ms |
 | Decode | 43 ms | 47 ms |
 
+Hot at its merge point, 250 pages, 36 KB of JSON (0.5 ms to encode), on
+2026-11-12, simulator and Mac alike within 0.1 ms except where shown:
+
+| Codec | Stored | Compress |
+| --- | ---: | ---: |
+| none | 36.0 KB | 0 |
+| LZ4 | 15.9 KB | 0.05 ms |
+| LZFSE (chosen) | 10.0 KB | 0.3 ms |
+| LZMA | 8.2 KB | 6.3 ms (Mac 5.2) |
+
+LZFSE takes 1.1 ms with the JSON, and decoding hot as an open does (rows
+made ready for search) 1.9 ms (Mac 2.2). LZ4 is 0.25 ms faster and half as
+large again; LZFSE keeps more room under hot's 56 KB for long addresses,
+and was already a `CompactBlob` codec.
+
 | Profile | realistic | heavy |
 | --- | --- | --- |
 | Made of | 2,000 pages, 12 tabs with up to 8 pages behind each, 60 videos, 2 subtitle files, 300 bookmarks, 20 KB of add-on values | 5,000 pages, 60 tabs with up to 30 pages behind each, 500 videos, 20 subtitle files, 3,000 bookmarks, 300 KB of add-on values |
-| Churn suite as a plist | 93 KB: history 54, subtitles 32, tabs 5, positions 3, delays 2 | 225 KB: history 127, subtitles 47 (3 of the 20 files), tabs 26, positions 18, delays 9 |
+| Churn suite as a plist | 98 KB: history 54, subtitles 32, tabs 5, positions 3, delays 2 | 224 KB: history 127, subtitles 47 (3 of the 20 files), tabs 26, positions 18, delays 9 |
+| Hot suite after a merge (50 pages) | 4 KB: hot 3, top 1 | 4 KB: hot 3, top 1 |
 | Add-on data suite | 5 KB | 54 KB |
 | Keep suite, the bookmarks alone | 9 KB | 74 KB |
 | Written (simulator) | 130 ms | 1,106 ms |
-| Reopened, then history (simulator) | 13 ms, 19 ms more | 13 ms, 47 ms more |
+| Reopened, then history (simulator, before hot) | 13 ms, 19 ms more | 13 ms, 47 ms more |
+| Reopened with hot alone, then all history (simulator) | 5.6 ms, 20.7 ms more | 12.8 ms, 46.6 ms more |
+| A merge of 200 new pages, cold read (simulator) | 76 ms | 176 ms |
+| Tabs, positions: one encode (simulator) | 2.4 ms, 2.7 ms | 18.2 ms, 21.0 ms |
 
-- LZMA is almost all of an encode. Every history write encodes the whole
-  list, two seconds after a visit, off the main actor: on the simulator
-  that is 192 ms at the cap. The TV may be about three times slower, so
-  about 0.6 s, past the 300 ms at which history would be cut into
-  chunks. It ships as one blob, as the owner asked; whether to cut it is the
-  owner's call once the TV's own figure is in (device checklist 10e).
+- LZMA is almost all of an encode. Before hot and cold, every history
+  write encoded the whole list two seconds after a visit: on the simulator
+  that was 192 ms at the cap, and the TV may be about three times slower.
+  Now a visit encodes hot, about 1 ms, and the whole list is encoded at a
+  merge, once per about 200 new pages, off the main actor
+  ([History: hot and cold](#history-hot-and-cold)). A launch no longer
+  decodes cold: the heavy profile opened in 12.8 ms, and reading every page
+  later took 46.6 ms more, in the background.
+- The tabs and the video positions are encoded whole two seconds after
+  each change, as history was: 18 and 21 ms at the heavy profile (60 tabs
+  with their Back and Forward lists, 500 positions), 2 to 3 ms at the
+  realistic one. They stay as they are (owner's call).
 - The shares hold the heavy profile: its history took 127 of 220 KB and
   its tabs 26 of 120 KB. Real Back and Forward lists are larger than the
   benchmark's (a tab with about fifty pages behind it took some 25 KB,

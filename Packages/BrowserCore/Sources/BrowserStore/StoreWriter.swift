@@ -6,7 +6,9 @@
 //  its list's generation; the queue drops one older than what it already wrote for that list, so
 //  an older encode never lands over a newer edit. Cancelling (a profile being deleted) drops every
 //  write not yet made, and `wait` returns once the one in flight is done, so no write can bring
-//  the profile's suites back after they are removed.
+//  the profile's suites back after they are removed. A job may write another suite than the
+//  writer's own (history's hot suite goes through the churn writer, so a merge's writes keep their
+//  order), and may name a write that must have landed before it is made.
 //
 
 import BrowserCore
@@ -32,13 +34,31 @@ final class StoreWriter: Sendable {
         case refused(bytes: Int)
         /// A newer generation of the list was already written, or the writer was cancelled.
         case skipped
+        /// The write the job names in `after` has not landed; nothing was written.
+        case waiting
         case failed(String)
     }
 
     struct Job: Sendable {
         let key: String
         let generation: Int
+        /// The suite written; the writer's own when nil.
+        var suite: StoreSuite?
+        /// A write that must have landed first: this job writes only once the writer has written
+        /// that key at that generation or a later one (a merge's cold blob after its hot one).
+        var after: (key: String, generation: Int)?
         let encode: @Sendable () throws -> Encoded
+
+        init(
+            key: String, generation: Int, suite: StoreSuite? = nil, after: (key: String, generation: Int)? = nil,
+            encode: @escaping @Sendable () throws -> Encoded
+        ) {
+            self.key = key
+            self.generation = generation
+            self.suite = suite
+            self.after = after
+            self.encode = encode
+        }
     }
 
     let suite: StoreSuite
@@ -65,6 +85,9 @@ final class StoreWriter: Sendable {
 
     private func run(_ job: Job) -> Outcome {
         guard isCurrent(job) else { return .skipped }
+        if let after = job.after, !state.withLock({ $0.written[after.key, default: Int.min] >= after.generation }) {
+            return .waiting
+        }
         let encoded: Encoded
         do {
             encoded = try job.encode()
@@ -80,7 +103,9 @@ final class StoreWriter: Sendable {
                 guard !state.cancelled, state.written[job.key, default: Int.min] < job.generation else {
                     return .skipped
                 }
-                guard suite.write(blob, forKey: job.key) else { return .refused(bytes: blob?.count ?? 0) }
+                guard (job.suite ?? suite).write(blob, forKey: job.key) else {
+                    return .refused(bytes: blob?.count ?? 0)
+                }
                 state.written[job.key] = job.generation
                 return blob.map { .written(bytes: $0.count) } ?? .removed
             }

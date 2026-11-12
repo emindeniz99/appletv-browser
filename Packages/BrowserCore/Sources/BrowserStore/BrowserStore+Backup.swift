@@ -15,7 +15,7 @@ import Foundation
 extension BrowserStore {
     /// Every page of history, newest first.
     public func allHistory() -> [BackupVisit] {
-        finishHistory()
+        waitForCold("backup")
         return visits.reversed().compactMap { row in
             URL(string: row.u).map {
                 BackupVisit(url: $0, title: row.t, lastVisited: StoredTime.date(row.d), visitCount: row.c)
@@ -29,7 +29,7 @@ extension BrowserStore {
     /// and has no visit sequence, so the added pages keep that order and go below the pages here,
     /// and the whole history is numbered again from 1.
     public func restoreHistory(_ write: StoreWrite<BackupVisit>) {
-        finishHistory()
+        waitForCold("restore")
         if write.clear { visits.removeAll() }
         var keys = Set(visits.map(\.key))
         var added: [VisitRow] = []
@@ -47,7 +47,9 @@ extension BrowserStore {
         }
         if visits.count > Self.maxHistoryPages { visits.removeFirst(visits.count - Self.maxHistoryPages) }
         nextSequence = (visits.last?.s ?? 0) + 1
-        changed(.history)
+        // Numbered again: hot holds the newest until the merge below writes every page to cold.
+        coldThrough = nextSequence - 1
+        historyRewritten()
         flush()
     }
 

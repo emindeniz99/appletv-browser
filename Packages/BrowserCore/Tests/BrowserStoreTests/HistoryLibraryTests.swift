@@ -8,6 +8,16 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
     URL(string: "https://\(host)/articles/\(n)")!
 }
 
+extension BrowserStore {
+    /// The phone's page of history as its reply gets it, once cold is read.
+    fileprivate func pageNow(matching query: String, offset: Int, limit: Int) -> [HistoryEntry] {
+        waitForCold("test")
+        var entries: [HistoryEntry] = []
+        historyPage(matching: query, offset: offset, limit: limit) { entries = $0 }
+        return entries
+    }
+}
+
 /// History on the phone (docs/remote.md, The Library on the phone): the TV searches and pages it,
 /// so the phone never holds all of it, and every delete takes what it says and nothing more, with
 /// the video positions that would still tell what was watched.
@@ -26,16 +36,16 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
     @Test("Pages come newest first and follow on from each other, with or without a search")
     func pages() {
         let store = store(10)
-        let first = store.historyPage(matching: "", offset: 0, limit: 4).map(\.title)
-        let second = store.historyPage(matching: "", offset: 4, limit: 4).map(\.title)
-        let last = store.historyPage(matching: "", offset: 8, limit: 4).map(\.title)
+        let first = store.pageNow(matching: "", offset: 0, limit: 4).map(\.title)
+        let second = store.pageNow(matching: "", offset: 4, limit: 4).map(\.title)
+        let last = store.pageNow(matching: "", offset: 8, limit: 4).map(\.title)
         #expect(first == ["Page 9", "Page 8", "Page 7", "Page 6"])
         #expect(second == ["Page 5", "Page 4", "Page 3", "Page 2"])
         #expect(last == ["Page 1", "Page 0"])
-        let searched = store.historyPage(matching: "PAGE 1", offset: 0, limit: 4).map(\.title)
+        let searched = store.pageNow(matching: "PAGE 1", offset: 0, limit: 4).map(\.title)
         #expect(searched == ["Page 1"])
         #expect(
-            store.historyPage(matching: "articles/", offset: 7, limit: 4).map(\.title) == [
+            store.pageNow(matching: "articles/", offset: 7, limit: 4).map(\.title) == [
                 "Page 2", "Page 1", "Page 0",
             ])
     }
@@ -102,9 +112,9 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         var deep: [HistoryEntry] = []
         var searched: [HistoryEntry] = []
         let elapsed = [
-            clock.measure { first = store.historyPage(matching: "", offset: 0, limit: 51) },
-            clock.measure { deep = store.historyPage(matching: "", offset: 4_900, limit: 51) },
-            clock.measure { searched = store.historyPage(matching: "site7.example", offset: 50, limit: 51) },
+            clock.measure { first = store.pageNow(matching: "", offset: 0, limit: 51) },
+            clock.measure { deep = store.pageNow(matching: "", offset: 4_900, limit: 51) },
+            clock.measure { searched = store.pageNow(matching: "site7.example", offset: 50, limit: 51) },
         ]
         print("history pages with 5,000 visits (first, offset 4,900, search from 50): \(elapsed)")
         #expect(first.count == 51 && first.first?.title == "Article number 4999 about something")

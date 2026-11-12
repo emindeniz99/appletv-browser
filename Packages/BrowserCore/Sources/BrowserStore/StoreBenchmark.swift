@@ -4,8 +4,9 @@
 //
 //  Sizes and times of the plain store for made-up profiles: what `-WBStoreBenchmark YES` logs on
 //  the simulator and the TV, and what `StoreBenchmarkTests` prints (docs/storage.md, Measured).
-//  History at its cap of 5,000 pages is encoded and decoded on its own, then a realistic and a
-//  heavy profile are written and each suite's size read back. The data is synthetic (words, a pool
+//  History at its cap of 5,000 pages is encoded and decoded on its own, hot's 250 pages with each
+//  codec, then a realistic and a heavy profile are written and each suite's size read back, with
+//  the launch with and without cold, a merge, and the tabs' and positions' encodes. The data is synthetic (words, a pool
 //  of hosts, numbered paths), so its sizes are an estimate: real addresses and titles compressed
 //  somewhat better in the coordinator's measurement on 2026-11-10.
 //
@@ -38,6 +39,7 @@ import Foundation
     /// A line per measurement, in order. `prefix` names throwaway suites, emptied before and after.
     public static func run(prefix: String, profiles: [Profile] = [.realistic, .heavy]) -> [String] {
         var lines = historyTimes()
+        lines.append(contentsOf: hotTimes())
         for profile in profiles { lines.append(contentsOf: sizes(profile, prefix: prefix)) }
         return lines
     }
@@ -69,12 +71,49 @@ import Foundation
         ]
     }
 
+    /// Hot at its merge point: 250 pages encoded as JSON, then compressed with each codec hot could
+    /// use (LZ4 is not a `CompactBlob` codec, so it is timed as Apple's compression alone), and the
+    /// stored blob decoded as an open decodes it, rows made ready for search included.
+    static func hotTimes() -> [String] {
+        var generator = Generator(seed: 3)
+        let rows = (0..<250).map { n in
+            VisitRow(
+                address: generator.page().absoluteString, title: generator.title(), seconds: 800_000_000 + n * 97,
+                count: 1 + generator.next(9), sequence: n + 1)
+        }
+        let key = HotList.hot.rawValue
+        var json = Data()
+        let jsonTime = median { json = (try? StoredList.json(rows, version: ChurnList.version)) ?? Data() }
+        var lines = ["hot 250 pages: JSON \(json.count) bytes in \(ms(jsonTime))"]
+        let codecs: [(String, NSData.CompressionAlgorithm?)] = [
+            ("none", nil), ("lz4", .lz4), ("lzfse", .lzfse), ("lzma", .lzma),
+        ]
+        for (name, algorithm) in codecs {
+            var bytes = json.count
+            let time = median {
+                guard let algorithm else { return }
+                bytes = ((try? (json as NSData).compressed(using: algorithm)) as Data?)?.count ?? 0
+            }
+            lines.append("hot 250 pages, \(name): \(bytes) bytes, compress \(ms(time))")
+        }
+        var blob = Data()
+        let write = median {
+            blob = (try? BrowserStore.hotBlob(rows, share: HotList.hot.share).0) ?? Data()
+        }
+        let read = median { _ = BrowserStore.decode(blob, key: key, as: VisitRow.self) }
+        lines.append(
+            "hot 250 pages as stored (\(HotList.codec)): \(blob.count) bytes; encode with JSON \(ms(write)), "
+                + "decode \(ms(read))")
+        return lines
+    }
+
     /// Fills a profile into throwaway suites, writes it, and reads back each suite's size.
     static func sizes(_ profile: Profile, prefix: String) -> [String] {
-        let suites = BrowserStore.Suites(churn: prefix + ".churn", addOnData: prefix + ".addondata")
+        let suites = BrowserStore.Suites(
+            churn: prefix + ".churn", hot: prefix + ".hot", addOnData: prefix + ".addondata")
         let keepName = prefix + ".keep"
         func clear() {
-            for name in [suites.churn, suites.addOnData, keepName] {
+            for name in [suites.churn, suites.hot, suites.addOnData, keepName] {
                 UserDefaults.standard.removePersistentDomain(forName: name)
             }
         }
@@ -128,6 +167,13 @@ import Foundation
             }
         }
         let write = ContinuousClock().measure { store.flush() }
+        // The tabs and the positions as their writes encode them, at this profile's size.
+        let tabRows = store.tabRows
+        let positionRows = store.positions
+        let tabsEncode = median { _ = try? BrowserStore.sessionBlob(tabRows, share: ChurnList.tabs.share) }
+        let positionsEncode = median {
+            _ = try? BrowserStore.rowsJob("positions", 0, ChurnList.positions.share, positionRows).encode()
+        }
         let marks = (0..<profile.bookmarks).map { n in
             BackupBookmark(
                 id: BookmarkID.uuid(n + 1), title: generator.title(), url: generator.page(), isFavorite: n < 12,
@@ -137,18 +183,38 @@ import Foundation
         let bookmarksSaved = keep?.save(BookmarkRows.encode(marks), forKey: "library.bookmarks") ?? false
         var reopened: BrowserStore?
         let open = ContinuousClock().measure { reopened = BrowserStore.open(suites: suites) }
+        let hotPages = reopened?.visits.count ?? 0
+        let launchDecodes = reopened?.coldDecodes ?? 0
         let history = ContinuousClock().measure { _ = reopened?.historyCount() }
+        // A merge: hot filled to its merge point with new pages (cold already read), then written.
+        var merged = ""
+        if let reopened, reopened.visits.count >= reopened.keepAfterMerge {
+            let pages = reopened.mergeAt - reopened.hotRows().count
+            for n in 0..<max(0, pages) {
+                reopened.recordVisit(title: generator.title(), url: generator.page(), at: start + Double(900_000 + n))
+            }
+            let mergeTime = ContinuousClock().measure { reopened.flush() }
+            merged =
+                "; a merge of \(max(0, pages)) new pages (cold read) written in \(ms(mergeTime)), hot then "
+                + "\(reopened.hotRows().count) pages"
+        }
         func kilobytes(_ name: String) -> Int { (StoreSuite.measuredBytes(ofSuite: name) + 1023) / 1024 }
-        let lists = store.storedSizes.filter { ChurnList(rawValue: $0.key) != nil }.sorted { $0.key < $1.key }
-            .map { "\($0.key) \(($0.value + 1023) / 1024) KB" }.joined(separator: ", ")
+        func listed(_ keep: (String) -> Bool) -> String {
+            store.storedSizes.filter { keep($0.key) }.sorted { $0.key < $1.key }
+                .map { "\($0.key) \(($0.value + 1023) / 1024) KB" }.joined(separator: ", ")
+        }
+        let lists = listed { ChurnList(rawValue: $0) != nil }
+        let hotLists = listed { HotList(rawValue: $0) != nil }
         return [
             "\(profile.name): \(store.historyCount()) pages, \(profile.tabs) tabs, \(store.playbackPositionCount()) "
                 + "positions, \(store.subtitleFileCount()) subtitle files, \(profile.bookmarks) bookmarks; "
                 + "filled in \(ms(fill)), written in \(ms(write))",
-            "\(profile.name) suites as plists: churn \(kilobytes(suites.churn)) KB (\(lists)), add-on data "
-                + "\(kilobytes(suites.addOnData)) KB, keep with the bookmarks alone \(kilobytes(keepName)) KB"
-                + (bookmarksSaved ? "" : " (bookmarks refused)"),
-            "\(profile.name) reopened in \(ms(open)), history \(ms(history)) more; \(reopened?.loadReport ?? "")",
+            "\(profile.name) suites as plists: churn \(kilobytes(suites.churn)) KB (\(lists)), hot "
+                + "\(kilobytes(suites.hot)) KB (\(hotLists)), add-on data \(kilobytes(suites.addOnData)) KB, keep with the "
+                + "bookmarks alone \(kilobytes(keepName)) KB" + (bookmarksSaved ? "" : " (bookmarks refused)"),
+            "\(profile.name) encodes: tabs \(ms(tabsEncode)), positions \(ms(positionsEncode))",
+            "\(profile.name) reopened in \(ms(open)) with \(hotPages) hot pages and \(launchDecodes) cold decodes, "
+                + "all history \(ms(history)) more\(merged); \(reopened?.loadReport ?? "")",
         ]
     }
 
