@@ -77,7 +77,7 @@ struct SettingsView: View {
                         "Removes the copies of pages and files sites saved to load faster, then reloads the page. Cookies and what sites stored stay, so you stay signed in."
                 ),
                 actions: [
-                    .init(String(localized: "Clear"), identifier: "settings.clearCacheConfirm") {
+                    .init(String(localized: "Clear")) {
                         Task {
                             await DataCleaner.clearCache()
                             onClearCache()
