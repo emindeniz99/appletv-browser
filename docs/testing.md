@@ -35,7 +35,7 @@ The common commands are mise tasks (`mise tasks` lists them):
 | `mise run ui:only -- --sim <udid> <Class>[/<test>]` | only those UI tests, building the app and the tests only the first time or with `--build` |
 | `mise run sim -- claim tv\|ios "<reason>"`, `release <udid>`, `status` | the simulator pool ([The simulator pool](#the-simulator-pool)) |
 | `mise run full-check` | the milestone check: lint, every package test, the UI test classes, `e2e` and `e2e-secure` ([The milestone check](#the-milestone-check)) |
-| `mise run lint` | `swift-format lint --strict`, the concurrency lint, `bun check` (the scripts, the phone remote's loader and its React panel) `lint:loader` (the built loader and panel match their source) and `lint:docs` (bugs and roadmap items, [`BUGS.md`](BUGS.md)); exits non-zero on any finding |
+| `mise run lint` | `swift-format lint --strict`, the concurrency lint, `lint:strings` (every catalog string has Turkish), `bun check` (the scripts, the phone remote's loader and its React panel) `lint:loader` (the built loader and panel match their source) and `lint:docs` (bugs and roadmap items, [`BUGS.md`](BUGS.md)); exits non-zero on any finding |
 | `mise run loader` | builds the phone remote's loader from `Packages/BrowserCore/Loader/src` and its panel from `Packages/BrowserCore/PhonePanel` ([`remote.md`](remote.md#the-loader), [The panel](remote.md#the-panel)) |
 | `mise run test-server` | the test server, on `/usr/bin/python3` |
 | `mise run wb -- …`, `e2e -- …`, `e2e-secure -- …`, `monkey -- …`, `vectors` | the TypeScript scripts below, on the pinned Bun; `e2e` and `e2e-secure` under `devlock run remote-e2e` |
