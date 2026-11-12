@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		56B962B2CA945763B96905E6 /* TopShelf.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F62AAD27254127EDD334C813 /* TopShelf.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		5C1D7E2A9B3F4A6C8D0E1F21 /* BrowserStore in Frameworks */ = {isa = PBXBuildFile; productRef = 5C1D7E2A9B3F4A6C8D0E1F22 /* BrowserStore */; };
 		7B2E9C41D3A85F6E1C0B4A31 /* BrowserBlocking in Frameworks */ = {isa = PBXBuildFile; productRef = 7B2E9C41D3A85F6E1C0B4A32 /* BrowserBlocking */; };
 		8C3F1D52E4B96A7F2D1C5B41 /* BrowserRemote in Frameworks */ = {isa = PBXBuildFile; productRef = 8C3F1D52E4B96A7F2D1C5B42 /* BrowserRemote */; };
@@ -14,6 +15,30 @@
 		BA4F007B416760DB2FC7A039 /* BrowserCore in Frameworks */ = {isa = PBXBuildFile; productRef = A2839A20BF1470D74B89976E /* BrowserCore */; };
 		BB0ED3AB4C613944A9AEE7A8 /* BrowserCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9A30EC32F7417A40732A2C36 /* BrowserCore */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		817FB86CF55E26D2DC64538A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A39FED864EE78F50C78DB14F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 754532A920FD4305CC635ECE;
+			remoteInfo = TopShelf;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		EE025487E7033994AE3B3AD3 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				56B962B2CA945763B96905E6 /* TopShelf.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		23E14BC8309EEDFF00B66CDA /* BrowserUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BrowserUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -184,11 +209,13 @@
 				17936A6276A7FFEBC4B8CC68 /* Sources */,
 				F6D76AC73A10A20272326755 /* Resources */,
 				E50B6681570CA00E912C30C3 /* Frameworks */,
+				EE025487E7033994AE3B3AD3 /* Embed Foundation Extensions */,
 				B10C1157C4EC000000000002 /* Stamp Build ID */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				3F6B376972E8122E9A7629E3 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				082F8EB2DC303FBECAB5B091 /* Browser */,
@@ -367,6 +394,14 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		3F6B376972E8122E9A7629E3 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 754532A920FD4305CC635ECE /* TopShelf */;
+			targetProxy = 817FB86CF55E26D2DC64538A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		0F289CE7818192217A4AF5B2 /* Release */ = {

@@ -6,7 +6,8 @@ scripts/bundle-id.sh, the App Group is group.$(APP_BUNDLE_ID) in both targets' e
 Info.plist (`WBAppGroup`). A literal copy of the default works until someone builds with their own
 id, and then a suite, a Keychain item, a launch or the Top Shelf silently uses the wrong one
 (2026-11-12, the move to an explicit App ID). The default is read from Signing.xcconfig, so this
-file does not name it either.
+file does not name it either. It also checks that the app embeds the Top Shelf extension: the move
+to a wildcard profile (7df2dc0) stopped embedding it, and nothing noticed for six days.
 
     python -I scripts/lint/bundle-id.py      (mise run lint:bundle-id)
 """
@@ -29,6 +30,8 @@ ALLOWED = {
 GROUP = "group.$(APP_BUNDLE_ID)"
 ENTITLEMENTS = ("Browser/Resources/Browser.entitlements", "TopShelf/TopShelf.entitlements")
 INFO_PLISTS = ("Browser/Resources/Info.plist", "TopShelf/Info.plist")
+PROJECT = "Browser.xcodeproj/project.pbxproj"
+EMBED = "TopShelf.appex in Embed Foundation Extensions"
 
 
 def default_id(root: pathlib.Path) -> str:
@@ -67,6 +70,19 @@ def group_findings(root: pathlib.Path) -> list[str]:
     return found
 
 
+def embed_findings(root: pathlib.Path) -> list[str]:
+    """The Browser target copies TopShelf.appex into PlugIns, or the shelf never reaches a TV."""
+    text = (root / PROJECT).read_text()
+    # The build file, listed in a copy phase (subfolder 13: PlugIns) of the Browser target.
+    phase = re.search(r"/\* Embed Foundation Extensions \*/ = \{(.*?)\n\t\t\};", text, re.DOTALL)
+    target = re.search(r"/\* Browser \*/ = \{\n\t\t\tisa = PBXNativeTarget;(.*?)\n\t\t\};", text, re.DOTALL)
+    if not (phase and "dstSubfolderSpec = 13;" in phase.group(1) and EMBED in phase.group(1)):
+        return [f"{PROJECT}: no Embed Foundation Extensions phase copying TopShelf.appex"]
+    if not (target and "/* Embed Foundation Extensions */" in target.group(1) and "PBXTargetDependency" in target.group(1)):
+        return [f"{PROJECT}: the Browser target neither embeds nor depends on the TopShelf target"]
+    return []
+
+
 def repository_files(root: pathlib.Path) -> list[str]:
     """Tracked files and new ones git does not ignore, so a file not yet added is checked too."""
     out = subprocess.run(
@@ -78,7 +94,7 @@ def repository_files(root: pathlib.Path) -> list[str]:
 
 
 def main() -> int:
-    findings = literal_findings(ROOT, repository_files(ROOT)) + group_findings(ROOT)
+    findings = literal_findings(ROOT, repository_files(ROOT)) + group_findings(ROOT) + embed_findings(ROOT)
     for finding in findings:
         print(finding)
     return 1 if findings else 0

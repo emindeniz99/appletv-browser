@@ -59,5 +59,18 @@ class GroupTests(unittest.TestCase):
         self.assertEqual(len(findings), len(bundle_id.ENTITLEMENTS) + len(bundle_id.INFO_PLISTS))
 
 
+class EmbedTests(unittest.TestCase):
+    def test_this_project_embeds_the_extension(self):
+        self.assertEqual(bundle_id.embed_findings(bundle_id.ROOT), [])
+
+    def test_a_project_without_the_embed_phase_fails(self):
+        # The state 7df2dc0 left: the extension built, never copied into the app.
+        real = (bundle_id.ROOT / bundle_id.PROJECT).read_text()
+        root = checkout()
+        (root / bundle_id.PROJECT).parent.mkdir(parents=True)
+        (root / bundle_id.PROJECT).write_text(real.replace(bundle_id.EMBED, "TopShelf.appex"))
+        self.assertEqual(len(bundle_id.embed_findings(root)), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
