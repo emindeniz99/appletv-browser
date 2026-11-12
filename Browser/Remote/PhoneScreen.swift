@@ -13,7 +13,7 @@
 //
 //  The phone's Select on these screens activates the focused control, as VoiceOver does: SwiftUI's
 //  focus items are not responders, so a made-up press reached nothing (simulator, 2026-11-07).
-//  Back closes one level: an alert's Cancel, a pushed page, a panel through its own dismiss.
+//  Back closes one level: a dialog's Cancel, a pushed page, a panel through its own dismiss.
 //
 
 import BrowserCore
@@ -176,11 +176,14 @@ final class PhoneScreen {
         return true
     }
 
-    /// The Siri Remote's Back on a screen without the pointer, one level at a time: an alert's
+    /// The Siri Remote's Back on a screen without the pointer, one level at a time: a dialog's
     /// Cancel, a pushed page popped, a panel closed through its own dismiss (`PanelDismissals`),
     /// else the screen on top closed. It never reaches tvOS, so it never leaves the app.
     static func back(in browser: BrowserViewController) {
         let top = top(of: browser)
+        if let dialog = top as? TVDialogHost { return dialog.cancel() }
+        // The app shows no UIKit alert of its own (scripts/lint/alerts.py); one a system framework
+        // shows still closes through its Cancel.
         if let alert = top as? UIAlertController {
             let cancel = alert.actions.first { $0.style == .cancel }?.title
             let capture = AgentInspector.capture(browser)
