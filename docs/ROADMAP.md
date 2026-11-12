@@ -232,14 +232,57 @@ Apple TV and pushed before the next starts. Open bugs
 6. **Design pass.** Review every screen against the tvOS guidelines:
    focus states (the start page's search field is too faint), Liquid
    Glass from system components only, motion and spacing.
-   *Designed, not built (2026-11-12, branch `docs/design-safari`; the
-   owner reviews it first):* the app as the browser Apple would ship on
-   Apple TV, after Safari on visionOS and iPadOS: a floating glass
-   toolbar and a sidebar in place of the Play/Pause menu, shelves for
-   the start page and the tabs, one panel style. Rules and tokens:
-   [`DESIGN.md`](../DESIGN.md). Reasons, open questions and the seven
-   stages (tokens first, the toolbar last):
+   *Designed and agreed with the owner (2026-11-12); not started.* The
+   app as the browser Apple would ship on Apple TV, after Safari on
+   visionOS and iPadOS: a floating glass toolbar and a sidebar in place
+   of the Play/Pause menu, shelves for the start page and the tabs, one
+   panel style. Rules and tokens: [`DESIGN.md`](../DESIGN.md). Drawn
+   screens:
+   [`design/2026-11-12-safari-for-tvos-concept.html`](design/2026-11-12-safari-for-tvos-concept.html).
+   Reasons, the owner's answers, and each stage's files, risks, tests and
+   docs:
    [`design/2026-11-12-safari-for-tvos.md`](design/2026-11-12-safari-for-tvos.md#the-plan).
+
+   The stages, in this order. Each is its own branch through
+   `mise run gate` and leaves the app usable; the old menu stays until
+   stage 6 ends.
+
+   1. **Tokens.** Not started. One token module in BrowserCore that
+      transcribes `DESIGN.md`'s front matter, with a test that compares
+      the two in both directions. Apple's text styles in place of fixed
+      font sizes; colour, size and radius literals out of the views; a
+      lint that keeps them out. No screen changes its structure.
+   2. **One panel style and the Settings Back fix.** Not started. Every
+      full-screen panel gets the same title, safe area and list column.
+      Settings becomes a list of pages with Advanced last, for the engine's
+      internals. Back in a pushed page goes back one page
+      ([`2026-11-12-settings-pushed-page-back.md`](bugs/2026-11-12-settings-pushed-page-back.md)),
+      and the Remote Controls Guide says what the remote does today
+      ([`2026-11-12-remote-controls-guide-out-of-date.md`](bugs/2026-11-12-remote-controls-guide-out-of-date.md)).
+   3. **Start page and Top Shelf.** Not started. The start page as
+      shelves (Favorites, Continue Watching, Frequently Visited, Recently
+      Closed) without the wordmark, greeting, clock and Browse row; a
+      native screen for a page that cannot load; site tiles and Top Shelf
+      tiles on the same cell rules.
+   4. **Tabs, Bookmarks, History and the search screen.** Not started.
+      The tab overview with a Tabs and Private switch, focus on the
+      current tab, Play/Pause and the held menu to close, no swipe-up
+      close. Bookmarks and History on the shared cells. The search screen
+      with your own sites before the engine's suggestions and a private
+      look.
+   5. **This Site becomes the page menu and Website Settings.** Not
+      started. One ten-row menu with Zoom first, and the rest of This
+      Site as a panel in the stage 2 style.
+   6. **The toolbar and the sidebar replace the menu.** Not started.
+      Three branches: the toolbar with the reading pill that follows the
+      scroll, and Back on a tab's first page as Safari does it (a tab
+      records which tab opened it); the sidebar and the Share menu; then
+      the menu's removal and the guide rewritten. `engine.md`'s "The
+      menu" and `remote-controls.md` change here.
+   7. **Accessibility and the TV.** Not started. Larger Text, Reduce
+      Transparency, Increase Contrast and Reduce Motion on every screen;
+      contrast measured on the TV; the toolbar's timer and the pill tuned
+      with the owner's remote.
 7. **Ultrawide output.** On the owner's 3440 x 1440 monitor some sites
     did not fill the screen and left empty bands at the edges. With the
     TV switched back from the 1080p development format to the monitor's
@@ -377,6 +420,14 @@ C1, C2, C31 (done: [bookmarks on the phone](roadmap/done/2026-11-09-phone-bookma
 C36, C4, C13 (done, with C11) with C14, and C38 (done, the same as C31).
 
 ### Moved here by the owner
+
+Moved here by the owner on 2026-11-12, from the design pass:
+
+- **Privacy Report on the start page.** A shelf with the trackers blocked
+  in the last seven days, as Safari's start page has. It needs a new
+  counter that keeps daily totals only: no site names, nothing from a
+  private tab, cleared with history. Left out of the design pass's start
+  page ([`DESIGN.md`](../DESIGN.md#the-start-page)).
 
 Moved here by the owner on 2026-11-08, after the phone remote in React:
 
