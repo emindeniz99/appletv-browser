@@ -44,8 +44,8 @@ description = "The milestone check: lint, every package test, the UI test classe
 run = "scripts/full-check.sh"
 
 [tasks.lint]
-description = "Every check that needs no build: swift-format, the concurrency lint, the glass focus lint, the project file order, the bundle id lint, the scripts' types, the built loader and the docs lint"
-depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:pbxproj", "lint:bundle-id", "lint:ts", "lint:loader", "lint:docs"]
+description = "Every check that needs no build: swift-format, the concurrency lint, the glass focus lint, the project file order, the bundle id lint, the Turkish strings, the scripts' types, the built loader and the docs lint"
+depends = ["lint:swift", "lint:concurrency", "lint:glass", "lint:pbxproj", "lint:bundle-id", "lint:strings", "lint:ts", "lint:loader", "lint:docs"]
 
 [tasks."lint:swift"]
 description = "swift-format, failing on any finding"
@@ -66,6 +66,10 @@ run = "python -I scripts/lint/pbxproj-order.py"
 [tasks."lint:bundle-id"]
 description = "No file names the default bundle id; the App Group is group.$(APP_BUNDLE_ID) and each Apple TV user has their own data in both targets (scripts/lint/bundle-id.py)"
 run = "python -I scripts/lint/bundle-id.py"
+
+[tasks."lint:strings"]
+description = "Every string in the String Catalogs has Turkish (scripts/lint/strings-turkish.py)"
+run = "python -I scripts/lint/strings-turkish.py"
 
 [tasks."lint:docs"]
 description = "Bugs and roadmap items as one file each: names, status lines, fix commits, and every path to them (scripts/docs/entries.py)"
@@ -168,7 +172,7 @@ description = "The owner's hold on the Apple TV: start, stop, or claim it when t
 run = "uv run --locked --script scripts/device/owner-hold.py"
 
 [tasks."test:scripts"]
-description = "The scripts' own tests: the reference rule reader behind rule-compare and the simulator pool (bun test), the owner-hold rule, the String Catalog merge driver, the docs lint, the project file order and the bundle id lint (unittest)"
+description = "The scripts' own tests: the reference rule reader behind rule-compare and the simulator pool (bun test), the owner-hold rule, the String Catalog merge driver, the docs lint, the project file order, the bundle id lint and the Turkish strings lint (unittest)"
 run = [
   "bun test scripts/blocklists scripts/sim",
   "python -I -m unittest discover -s scripts/device",

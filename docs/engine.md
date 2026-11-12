@@ -1231,8 +1231,9 @@ Private tabs use one shared `nonPersistentDataStore`
 
 Clear Cookies & Website Data removes every data type from the persistent store
 through `WKWebsiteDataStore`, empties the site icon cache and resets the app's
-own sessions. Every type means `allWebsiteDataTypes` and two private ones,
-the HSTS hosts and the HTTP/3 hints, each only when this WebKit has it
+own sessions. Every type means `allWebsiteDataTypes` and three private
+ones, the HSTS hosts, the HTTP/3 hints and tracking prevention's records,
+each only when this WebKit has it
 ([`privacy.md`](privacy.md#what-stays-on-the-tv); Clear Site Data takes
 them too). It leaves the private store alone. The app keeps no copy of
 cookies in `UserDefaults`.
@@ -3176,6 +3177,17 @@ Decided by the owner on 2026-11-12: a video in the native player can move
 to a corner of the screen while the viewer browses another page or tab
 under it. It plays on from where it was, comes back full screen at the same
 position, and closing it ends the session as Menu does.
+
+The owner's decisions on how it behaves (2026-11-12), each described in the
+points below:
+
+- Closing the owning tab ends Picture in Picture for a private tab; a
+  normal tab's video keeps playing.
+- A new video replaces the one in Picture in Picture.
+- A menu or panel over the page closes when the video swaps back to full
+  screen.
+- A PIN lock is checked when the app comes back, so a PIN profile's video
+  keeps playing in the small window over the Home Screen until then.
 
 What tvOS gives an app, read from the tvOS 27.2 SDK's AVKit headers and
 Apple's documentation ("Adopting Picture in Picture in a standard player";

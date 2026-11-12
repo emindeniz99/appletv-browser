@@ -361,8 +361,8 @@ enum WebKitRuntime {
     /// Whether a page's Media Session API can be turned off (Hide What's Playing).
     static var canTurnOffMediaSession: Bool { passes("WKPreferences", WebKitMediaSessionPreference.self) }
 
-    /// WebKit's private types for the HSTS hosts and the HTTP/3 hints that clearing website data
-    /// adds to `allWebsiteDataTypes` (`PrivateWebsiteDataTypes` in BrowserCore): each only when
+    /// WebKit's private types for the HSTS hosts, the HTTP/3 hints and tracking prevention's
+    /// records that clearing website data adds to `allWebsiteDataTypes` (`PrivateWebsiteDataTypes` in BrowserCore): each only when
     /// WebKit exports its constant and, if WebKit answers its private list of every type, lists
     /// it. Nothing is read through the symbol and no private method is called unasked, so a
     /// release without them only leaves them out; the first clear of the run logs which.
