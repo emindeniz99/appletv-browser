@@ -3,9 +3,10 @@
 //  BrowserCore
 //
 //  Where the app's own dialogs (`TVDialog`) put their buttons, which one holds focus at the
-//  start, and what the Siri Remote's Menu does. The app draws its alerts itself because a phone
-//  cannot press a UIKit alert's buttons (docs/bugs/2026-11-10-phone-alert-buttons-do-nothing.md);
-//  these rules keep what tvOS's own alert did, measured in the tvOS 27.2 simulator (2026-11-12):
+//  start, and what the Siri Remote's Menu does. `TVDialog` is the fallback design, unused by
+//  default: the app shows tvOS's own alert, whose buttons a phone presses through a private
+//  UIKit path (docs/bugs/2026-11-10-phone-alert-buttons-do-nothing.md). These rules keep what
+//  tvOS's own alert did, measured in the tvOS 27.2 simulator (2026-11-12):
 //
 //  - two buttons sit side by side, Cancel on the left; more, or a list to choose from, stack,
 //    Cancel at the bottom;

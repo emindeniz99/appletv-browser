@@ -252,7 +252,7 @@ nonisolated final class FocusTransitions: XCTestCase {
         let reset = NSPredicate(format: "hasFocus == true AND label == 'Reset This Site'")
         XCTAssertTrue(pressDown(app, until: reset), "Reset This Site is not in This Site")
         XCUIRemote.shared.press(.select)
-        let confirm = app.buttons["site.resetConfirm.destructive"].firstMatch
+        let confirm = app.alerts.buttons["Reset"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 3), "Reset This Site asked nothing")
         moveFocus(app, to: confirm)
         XCUIRemote.shared.press(.select)
@@ -500,7 +500,7 @@ nonisolated final class FocusTransitions: XCTestCase {
     func testPageDialog() {
         // The page calls alert() as soon as it loads.
         let app = launch(page: "/dialogs?auto=1")
-        let alert = app.descendants(matching: .any)["dialog"].firstMatch
+        let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 8), "the page's alert did not show")
         expectFocus(app, notOn: Self.surface, "the alert")
         XCUIRemote.shared.press(.select)
@@ -807,7 +807,7 @@ nonisolated final class FocusTransitions: XCTestCase {
         XCTAssertTrue(removeChoice.waitForExistence(timeout: 5), "the row offers Remove")
         focusInDialog(app, "settings.pairedPhone.remove.destructive")
         XCUIRemote.shared.press(.select)
-        let remove = app.buttons["settings.pairedPhone.removeConfirm.destructive"].firstMatch
+        let remove = app.alerts.buttons["Remove"].firstMatch
         XCTAssertTrue(remove.waitForExistence(timeout: 5), "Remove asks first")
         moveFocus(app, to: remove)
         XCUIRemote.shared.press(.select)

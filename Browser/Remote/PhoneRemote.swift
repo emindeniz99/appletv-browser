@@ -1077,7 +1077,7 @@ final class PhoneRemote {
             } else if browser.presentedViewController == nil, let tab = browser.currentTab {
                 browser.back(in: tab)
             } else if browser.presentedViewController !== browser.nativePlayer?.controller {
-                PhoneScreen.back(in: browser)
+                if let code = PhoneScreen.back(in: browser) { notice(code, to: client) }
             } else {
                 // The native player: Back closes it, as the remote's second Back does.
                 browser.dismiss(animated: true)
@@ -1105,8 +1105,8 @@ final class PhoneRemote {
         case .select:
             if canTakePointer(browser) {
                 browser.handleSelectTap()
-            } else if !PhoneScreen.select(in: browser) {
-                notice("nothing-focused", to: client)
+            } else if let code = PhoneScreen.select(in: browser) {
+                notice(code, to: client)
             }
         }
         screen.refresh(after: 0.6)

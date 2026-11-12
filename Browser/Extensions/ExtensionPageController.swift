@@ -414,13 +414,18 @@ final class ExtensionPageController: UIViewController, WebKitScriptMessageHandle
             let options = result["options"] as? [String] ?? []
             guard !options.isEmpty else { return }
             let selected = result["selected"] as? Int ?? -1
-            // The options are the page's words, so they carry no identifiers (TVDialog.Action).
-            let choices = options.enumerated().map { index, option in
-                TVDialog.Action(index == selected ? "✓  \(option)" : option) { [weak self] in
-                    Task { _ = await self?.run(PageScripts.selectOption(index)) }
-                }
+            let sheet = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
+            for (index, option) in options.enumerated() {
+                sheet.addAction(
+                    UIAlertAction(title: index == selected ? "✓  \(option)" : option, style: .default) {
+                        [weak self] _ in
+                        Task { _ = await self?.run(PageScripts.selectOption(index)) }
+                    })
             }
-            present(TVDialog(isList: true, actions: choices + [.cancel()]))
+            sheet.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+            // The options are the page's words: no identifiers, so a private tab's phone list hides them.
+            SystemAlertPress.markPageWords(sheet)
+            present(sheet, animated: true)
         default:
             break
         }

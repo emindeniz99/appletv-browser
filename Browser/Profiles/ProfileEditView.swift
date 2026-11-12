@@ -166,26 +166,25 @@ struct ProfileEditView: View {
                 }
             }
         }
-        .tvDialog(isPresented: $confirmDelete) {
-            TVDialog(
-                title: String(localized: "profiles.delete.title", defaultValue: "Delete \(profile?.name ?? "")?"),
-                message: String(
+        .alert(
+            Text(String(localized: "profiles.delete.title", defaultValue: "Delete \(profile?.name ?? "")?")),
+            isPresented: $confirmDelete
+        ) {
+            Button(String(localized: "profiles.delete.confirm", defaultValue: "Delete"), role: .destructive) {
+                guard let id = profile?.id else { return }
+                Task {
+                    await ProfileActions.delete(id)
+                    onDone(nil)
+                    dismiss()
+                }
+            }
+            .accessibilityIdentifier("profiles.delete.confirm.destructive")
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(
+                String(
                     localized: "profiles.delete.message",
-                    defaultValue: "Its sign-ins, history, bookmarks, tabs and settings go. This can't be undone."),
-                actions: [
-                    .init(
-                        String(localized: "profiles.delete.confirm", defaultValue: "Delete"), role: .destructive,
-                        identifier: "profiles.delete.confirm.destructive"
-                    ) {
-                        guard let id = profile?.id else { return }
-                        Task {
-                            await ProfileActions.delete(id)
-                            onDone(nil)
-                            dismiss()
-                        }
-                    },
-                    .cancel(),
-                ])
+                    defaultValue: "Its sign-ins, history, bookmarks, tabs and settings go. This can't be undone."))
         }
     }
 

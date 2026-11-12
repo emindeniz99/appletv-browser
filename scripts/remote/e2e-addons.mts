@@ -11,7 +11,7 @@
 // from the panel's list of the TV's buttons; turns it off and on; edits its code (saved without the
 // sheet) and sees the new code run; saves an edit that adds a @connect host and cancels the sheet it
 // opens; sets the site's CSS and sees it at once; hides the element on the TV (This Site > Hide an
-// Element through agent access, the dialog's Hide from the phone's list of the TV's controls) and
+// Element through agent access, the alert's Hide from the phone's list of the TV's controls) and
 // unhides it from the panel; then puts everything back. Panel rows are found by ids and data attributes; the TV's
 // own button is found by its word, Install, as the sheet in the simulator's English names it.
 
@@ -224,7 +224,7 @@ export async function checkAddOns({ page, watcher, check, root, work }: {
       watcher.send({ t: 'c' });
       asked = await agent({ t: 'ui' }, (text) => /Hide This Element/.test(text));
     }
-    // The dialog's Hide, pressed from the phone's list of the TV's controls (`ctl`), as the
+    // The alert's Hide, pressed from the phone's list of the TV's controls (`ctl`), as the
     // panel's Pointer tab does (docs/bugs/2026-11-10-phone-alert-buttons-do-nothing.md).
     const hide = () => (watcher.state?.screen?.sections ?? []).flatMap((s) => s.controls).findIndex((c) => c.l === 'Hide');
     const listedHide = await watcher.until(() => hide() >= 0, 5000);

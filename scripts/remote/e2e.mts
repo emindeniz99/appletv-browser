@@ -930,9 +930,11 @@ if (sim && !quick) {
   let alert = false;
   let pressed = 'not pressed';
   if (deleting) {
-    await actOn({ t: 'press', id: 'profiles.edit.delete.destructive' }, (text) => topScreen(text).includes('TVDialogHost'));
-    // The dialog's Delete, listed in red by its identifier's `.destructive`, pressed from the
-    // phone's list as any other control (docs/bugs/2026-11-10-phone-alert-buttons-do-nothing.md).
+    await actOn({ t: 'press', id: 'profiles.edit.delete.destructive' },
+      (text) => topScreen(text).includes('AlertController'));
+    // The system alert's Delete, listed in red (`alert.delete.destructive`, from its style), and
+    // pressed from the phone's list as any other control: the TV chooses the action
+    // (SystemAlertPress, docs/bugs/2026-11-10-phone-alert-buttons-do-nothing.md).
     alert = !!(await p.until(() => listed().some((c) => c.l === 'Delete' && c.x === true), 5000));
     const screen = p.state?.screen;
     const index = listed().findIndex((c) => c.l === 'Delete' && c.x === true);
@@ -943,9 +945,9 @@ if (sim && !quick) {
     }
   }
   s = await p.until((x) => !(x.profiles || []).some((entry) => entry.id === testProfile), 15000);
-  check('the test profile is deleted again, from the phone\'s list of its dialog, where Delete shows as destructive',
+  check('the test profile is deleted again, from the phone\'s list of its alert, where Delete shows as destructive',
     !!s && alert,
-    `edit ${deleting}, dialog x ${alert}, ${pressed}, ${JSON.stringify(p.state?.profiles?.map((entry) => entry.id))}`);
+    `edit ${deleting}, alert x ${alert}, ${pressed}, ${JSON.stringify(p.state?.profiles?.map((entry) => entry.id))}`);
   await backToPage();
   p.close();
 } else if (!quick) {

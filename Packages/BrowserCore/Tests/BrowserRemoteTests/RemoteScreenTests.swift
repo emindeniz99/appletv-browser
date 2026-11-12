@@ -216,6 +216,8 @@ import Testing
         #expect(json.components(separatedBy: "\"x\"").count == 2, "only the marked control carries the flag")
     }
 
+    typealias Action = AgentSnapshot.AlertAction
+
     @Test("An alert's destructive action is flagged by its style: a SwiftUI alert button's identifier never reaches it")
     func alertDestructive() {
         var snapshot = AgentSnapshot(
@@ -229,11 +231,66 @@ import Testing
                 // A control with an identifier of its own keeps it.
                 Element(identifier: "menu.delete", label: "Delete", traits: [.button], frame: Self.frame(40)),
             ])
-        snapshot.markAlertDestructive(titles: ["Delete"])
+        let map = snapshot.identifyAlertButtons(
+            [Action(title: "Delete", style: .destructive), Action(title: "Cancel", style: .cancel)], pageWords: false)
         #expect(snapshot.elements.map(\.isDestructive) == [false, false, true, false, false])
+        #expect(
+            snapshot.elements.map(\.identifier) == [
+                nil, "alert.cancel", "alert.delete.destructive", nil, "menu.delete",
+            ])
+        // The press is the action's: the buttons on screen in their order, the actions in theirs.
+        #expect(map == [1: 1, 2: 0])
         let controls = RemoteScreen.listing(of: snapshot, hiding: [], privateOnScreen: false).sections.flatMap(
             \.controls)
         #expect(controls.filter { $0.destructive == true }.map(\.label) == ["Delete"])
+    }
+
+    @Test("An alert button's identifier comes from its title, the same on every showing")
+    func alertIdentifiers() {
+        #expect(AgentSnapshot.alertIdentifier(title: "Change Keyword…", style: .plain) == "alert.change-keyword")
+        #expect(AgentSnapshot.alertIdentifier(title: "Don't Allow", style: .cancel) == "alert.don-t-allow")
+        #expect(
+            AgentSnapshot.alertIdentifier(title: "Open over HTTP Once", style: .destructive)
+                == "alert.open-over-http-once.destructive")
+        #expect(
+            AgentSnapshot.alertIdentifier(title: "Sil", style: .destructive, occurrence: 2) == "alert.sil.2.destructive"
+        )
+        #expect(AgentSnapshot.alertIdentifier(title: "…", style: .plain) == "alert.button")
+        // Two actions with one title stay apart, and each still presses its own action.
+        var snapshot = AgentSnapshot(
+            screens: [], page: nil,
+            elements: [
+                Element(label: "Remove", traits: [.button], frame: Self.frame(0)),
+                Element(label: "Remove", traits: [.button], frame: Self.frame(10)),
+            ])
+        let map = snapshot.identifyAlertButtons(
+            [Action(title: "Remove", style: .destructive), Action(title: "Remove", style: .plain)], pageWords: false)
+        #expect(snapshot.elements.map(\.identifier) == ["alert.remove.destructive", "alert.remove.2"])
+        #expect(map == [0: 0, 1: 1])
+    }
+
+    @Test(
+        "A <select>'s options are the page's words: no identifier, so a private tab's list hides them, but Cancel stays"
+    )
+    func alertPageWords() {
+        var snapshot = AgentSnapshot(
+            screens: [], page: nil,
+            elements: [
+                Element(label: "✓  Secret plans", traits: [.button], frame: Self.frame(0)),
+                Element(label: "Other plans", traits: [.button], frame: Self.frame(10)),
+                Element(label: "Cancel", traits: [.button], frame: Self.frame(20)),
+            ])
+        let map = snapshot.identifyAlertButtons(
+            [
+                Action(title: "✓  Secret plans", style: .plain), Action(title: "Other plans", style: .plain),
+                Action(title: "Cancel", style: .cancel),
+            ], pageWords: true)
+        #expect(snapshot.elements.map(\.identifier) == [nil, nil, "alert.cancel"])
+        #expect(map == [0: 0, 1: 1, 2: 2], "the options are still pressed when they are listed")
+        let hidden = RemoteScreen.listing(of: snapshot, hiding: [], privateOnScreen: true).sections.flatMap(\.controls)
+        #expect(hidden.map(\.label) == ["Cancel"])
+        let shown = RemoteScreen.listing(of: snapshot, hiding: [], privateOnScreen: false).sections.flatMap(\.controls)
+        #expect(shown.count == 3)
     }
 
     @Test("The new fields keep the one-letter keys the phone panel reads: h for the hint, x for destructive")

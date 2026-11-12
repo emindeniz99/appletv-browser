@@ -25,31 +25,39 @@ extension BrowserViewController {
             answer.reply(nil)
             return
         }
-        // tvOS's alert cut its message after a few lines, so the most important line comes
+        // tvOS cuts an alert's message after a few lines, so the most important line comes
         // first and the site's own words last (simulator, 2026-11-08).
         var lines: [String] = []
         if prompt.isRetry { lines.append(String(localized: "The user name or password was not accepted.")) }
         if !prompt.isSecure { lines.append(String(localized: "Not secure: the password is sent unencrypted.")) }
         if let realm = prompt.realm { lines.append(String(localized: "The site says: “\(realm)”")) }
-        present(
-            TVDialog(
-                title: String(localized: "Sign In to \(prompt.host)"), message: lines.joined(separator: "\n"),
-                fields: [
-                    TVDialog.Field(
-                        placeholder: String(localized: "User Name"), text: prompt.user ?? "", isLiteral: true,
-                        contentType: .username, identifier: "signIn.user"),
-                    TVDialog.Field(
-                        placeholder: String(localized: "Password"), isSecure: true, contentType: .password,
-                        identifier: "signIn.password"),
-                ],
-                actions: [
-                    .cancel { answer.reply(nil) },
-                    .init(String(localized: "Sign In"), identifier: "signIn.submit") { values in
-                        let user = values.first ?? ""
-                        let password = values.dropFirst().first ?? ""
-                        answer.reply(URLCredential(user: user, password: password, persistence: .forSession))
-                    },
-                ], preferred: 1))
+        let alert = UIAlertController(
+            title: String(localized: "Sign In to \(prompt.host)"), message: lines.joined(separator: "\n"),
+            preferredStyle: .alert)
+        alert.addTextField { field in
+            field.placeholder = String(localized: "User Name")
+            field.text = prompt.user
+            field.textContentType = .username
+            field.autocapitalizationType = .none
+            field.autocorrectionType = .no
+            field.accessibilityIdentifier = "signIn.user"
+        }
+        alert.addTextField { field in
+            field.placeholder = String(localized: "Password")
+            field.isSecureTextEntry = true
+            field.textContentType = .password
+            field.accessibilityIdentifier = "signIn.password"
+        }
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in answer.reply(nil) })
+        let signIn = UIAlertAction(title: String(localized: "Sign In"), style: .default) { [weak alert] _ in
+            let fields = alert?.textFields ?? []
+            let user = fields.first?.text ?? ""
+            let password = fields.dropFirst().first?.text ?? ""
+            answer.reply(URLCredential(user: user, password: password, persistence: .forSession))
+        }
+        alert.addAction(signIn)
+        alert.preferredAction = signIn
+        present(alert, animated: true)
     }
 
     /// Says why the page did not open: what failed and the host. Only Go Back, which leaves the
@@ -79,12 +87,12 @@ extension BrowserViewController {
         case .handshake:
             reason = String(localized: "A secure connection to \(host) could not be set up.")
         }
-        present(
-            TVDialog(
-                title: String(localized: "This Connection Is Not Secure"),
-                message: reason + "\n\n"
-                    + String(
-                        localized: "The page did not open, so nothing you send can reach someone posing as the site."),
-                actions: [.cancel(String(localized: "Go Back"))]))
+        let alert = UIAlertController(
+            title: String(localized: "This Connection Is Not Secure"),
+            message: reason + "\n\n"
+                + String(localized: "The page did not open, so nothing you send can reach someone posing as the site."),
+            preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: String(localized: "Go Back"), style: .cancel))
+        present(alert, animated: true)
     }
 }

@@ -263,15 +263,14 @@ final class NativeVideoPlayer: NSObject {
 
     /// An alert over the player; OK closes the player too, since there is nothing to watch.
     private func showFailure(_ failure: PlaybackFailure) {
-        controller.present(
-            TVDialog(
-                title: String(localized: "Can't Play This Video"), message: failure.message,
-                actions: [
-                    .init(String(localized: "OK"), identifier: "playerFailure.ok") { [weak self] in
-                        guard let self else { return }
-                        self.controller.presentingViewController?.dismiss(animated: true) { self.finish() }
-                    }
-                ]))
+        let alert = UIAlertController(
+            title: String(localized: "Can't Play This Video"), message: failure.message, preferredStyle: .alert)
+        alert.addAction(
+            UIAlertAction(title: String(localized: "OK"), style: .default) { [weak self] _ in
+                guard let self else { return }
+                self.controller.presentingViewController?.dismiss(animated: true) { self.finish() }
+            })
+        controller.present(alert, animated: true)
     }
 
     private func startPlayback(at start: Double, autoplays: Bool) {
