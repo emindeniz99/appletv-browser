@@ -16,6 +16,10 @@ import Foundation
 enum AddOnRefetch {
     private static var ran: Set<String> = []
 
+    /// Add-on records from iCloud were written into profile `id` (`ICloudService`): its next
+    /// opening fetches their code, even when it already ran this launch.
+    static func runAgain(_ id: String) { ran.remove(id) }
+
     /// Once per profile and launch, after the copy put back what it holds.
     static func runOnce(_ storage: ProfileStorage) {
         guard !storage.isGuest, ran.insert(storage.id).inserted else { return }
@@ -24,6 +28,10 @@ enum AddOnRefetch {
             await Task.yield()
             guard ProfileStorage.current.id == storage.id else { return }
             await refetch()
+            // Held add-ons whose code just came (from iCloud) are asked about now.
+            if ProfileStorage.current.id == storage.id, let browser = ExtensionAPIState.browser {
+                TVQuestions.shared.ask(in: browser)
+            }
         }
     }
 

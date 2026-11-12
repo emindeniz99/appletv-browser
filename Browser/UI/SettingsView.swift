@@ -421,6 +421,8 @@ struct SettingsView: View {
 
                 ProfilesSection()
 
+                ICloudSection()
+
                 Section {
                     Toggle(
                         "Phone Remote",

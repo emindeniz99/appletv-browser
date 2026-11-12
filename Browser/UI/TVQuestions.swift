@@ -71,12 +71,13 @@ final class TVQuestions {
                     patterns: ExtensionLibrary.shared.load(record.id)?.manifest.hostPermissions ?? [])
             }
         let profile = ProfileContext.current.id
+        let shown = Set(scripts.map(\.id)).union(extensions.map(\.id))
         present(
             RestoredAddOnsQuestionView(addOns: rows) { [weak self, weak browser] answer in
                 if answer == .later { self?.laterIn = browser }
                 self?.close {
                     guard ProfileContext.current.id == profile else { return }
-                    Self.answerRestored(answer)
+                    Self.answerRestored(answer, shown)
                 }
             }, in: browser, tvOnly: false)
         Diagnostics.log(
@@ -84,20 +85,21 @@ final class TVQuestions {
         return true
     }
 
-    /// Install switches each held add-on on as the backup had it; Don't Install removes them as
-    /// Delete does; Not Now leaves them waiting for the next time the profile opens.
-    private static func answerRestored(_ answer: RestoredAddOnsAnswer) {
+    /// Install switches each held add-on the question listed (`shown`) on as the backup or the
+    /// other TV had it; Don't Install removes them as Delete does; Not Now leaves them waiting for
+    /// the next time the profile opens.
+    private static func answerRestored(_ answer: RestoredAddOnsAnswer, _ shown: Set<String>) {
         let scripts = UserscriptLibrary.shared
         let extensions = ExtensionLibrary.shared
         switch answer {
         case .install:
             Diagnostics.log(.storage, "Restored add-ons installed on the TV")
-            scripts.releaseHeld()
-            extensions.releaseHeld()
+            scripts.releaseHeld(shown)
+            extensions.releaseHeld(shown)
         case .discard:
             Diagnostics.log(.storage, "Restored add-ons removed on the TV")
-            for record in scripts.heldScripts { scripts.remove(record.id) }
-            for record in extensions.heldExtensions { extensions.remove(record.id) }
+            for record in scripts.heldScripts where shown.contains(record.id) { scripts.remove(record.id) }
+            for record in extensions.heldExtensions where shown.contains(record.id) { extensions.remove(record.id) }
         case .later:
             Diagnostics.log(.storage, "Restored add-ons left waiting")
         }
