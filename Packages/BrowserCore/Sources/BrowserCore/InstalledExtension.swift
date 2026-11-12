@@ -23,10 +23,13 @@ public struct InstalledExtension: Codable, Equatable, Identifiable, Sendable {
     /// The name of the file it came from when it was installed from a file picked on the phone;
     /// `sourceURL` is then empty. Nil for one installed from an address.
     public var fileName: String?
+    /// Restored with its file and waiting for the TV's Install (`RestoredAddOns`): the switch the
+    /// backup had; the extension stays off until then. Nil for every extension installed here.
+    public var held: Bool?
 
     public init(
         id: String, name: String, version: String, sourceURL: String, sha256: String, bytes: Int, isEnabled: Bool,
-        runsInPrivateTabs: Bool = false, fileName: String? = nil
+        runsInPrivateTabs: Bool = false, fileName: String? = nil, held: Bool? = nil
     ) {
         self.id = id
         self.name = name
@@ -37,6 +40,7 @@ public struct InstalledExtension: Codable, Equatable, Identifiable, Sendable {
         self.isEnabled = isEnabled
         self.runsInPrivateTabs = runsInPrivateTabs
         self.fileName = fileName
+        self.held = held
     }
 
     public func runs(isPrivateTab: Bool) -> Bool {

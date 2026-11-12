@@ -58,12 +58,14 @@ public enum ConversionFailure: Error, Equatable, Sendable {
 }
 
 public enum GroupConversion {
-    /// The catalog entries of `group`'s lists, in its order.
+    /// The catalog entries of `group`'s lists, in its order. A list the group names in
+    /// `trustedLists` (a list added by address whose trusted rules the profile allowed) is trusted.
     public static func lists(for group: BlocklistGroup, in catalog: [Blocklist]) throws(ConversionFailure)
         -> [Blocklist]
     {
         try group.listIDs.map { id throws(ConversionFailure) in
-            guard let list = catalog.first(where: { $0.id == id }) else { throw .listNotInCatalog(id) }
+            guard var list = catalog.first(where: { $0.id == id }) else { throw .listNotInCatalog(id) }
+            if group.trustedLists.contains(id) { list.isTrusted = true }
             return list
         }
     }
@@ -76,7 +78,17 @@ public enum GroupConversion {
         _ raws: [(list: Blocklist, raw: String)], covered: Set<String>,
         include: @Sendable (URL) async throws -> String
     ) async throws(ConversionFailure) -> String {
+        try await prepare(raws, covered: covered, include: include).text
+    }
+
+    /// `text`, and for each list that lost `trusted-` scriptlet rules (`ScriptletTrust`) how many,
+    /// its includes counted: what the TV asks about for a list added by address.
+    public static func prepare(
+        _ raws: [(list: Blocklist, raw: String)], covered: Set<String>,
+        include: @Sendable (URL) async throws -> String
+    ) async throws(ConversionFailure) -> (text: String, dropped: [String: Int]) {
         var texts: [String] = []
+        var dropped: [String: Int] = [:]
         for (list, raw) in raws {
             guard BlocklistRefresh.looksLikeFilterList(raw) else {
                 throw .notFilterList(list: list.id, bytes: raw.utf8.count)
@@ -89,10 +101,11 @@ public enum GroupConversion {
             } catch {
                 throw .includeFailed(list: list.id, reason: "\(error)")
             }
-            let text = ScriptletTrust.filter(expanded, for: list)
+            let (text, count) = ScriptletTrust.split(expanded, for: list)
+            if count > 0 { dropped[list.id] = count }
             texts.append(list.group == HostPruning.group ? HostPruning.prune(text, covered: covered) : text)
         }
-        return texts.joined(separator: "\n")
+        return (texts.joined(separator: "\n"), dropped)
     }
 
     /// Whether one compiled list can hold `result`. WebKit refuses a list past the limit, so a

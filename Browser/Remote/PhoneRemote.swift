@@ -643,8 +643,11 @@ final class PhoneRemote {
     /// The question on screen and the request it asks about.
     @ObservationIgnored private var sharePrompt: (id: Int, controller: UIViewController)?
 
-    /// The TV asks a question only the Siri Remote answers.
-    private var isAsking: Bool { !approvalQuestions.isEmpty || sharePrompt != nil }
+    /// The TV asks a question only the Siri Remote answers: these, and "Allow Trusted Rules?"
+    /// (`TVQuestions`).
+    private var isAsking: Bool {
+        !approvalQuestions.isEmpty || sharePrompt != nil || TVQuestions.shared.isAskingTVOnly
+    }
 
     /// A link a phone shared: opened at once, or, with Ask Before Opening Shared Links on and no
     /// Accept for a Day, after the question.
@@ -808,8 +811,9 @@ final class PhoneRemote {
         if case .sessionPIN(let key) = command { return typeSessionPIN(key, from: client) }
         // A shared link waits for its turn while the TV asks a question.
         if case .share(let link) = command { return share(link, from: client) }
-        // While the TV asks "Allow a new phone?" or "Open a link from…?", a phone changes nothing on
-        // screen: only the Siri Remote answers. Reading the screen (agent access) still works.
+        // While the TV asks "Allow a new phone?", "Open a link from…?" or "Allow Trusted Rules?", a
+        // phone changes nothing on screen: only the Siri Remote answers. Reading the screen (agent
+        // access) still works.
         if isAsking {
             switch command {
             case .keepAlive, .agent(.ui):

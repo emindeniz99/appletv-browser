@@ -417,7 +417,22 @@ final class UserscriptLibrary {
 
     func setEnabled(_ on: Bool, for id: String) {
         guard let index = scripts.firstIndex(where: { $0.id == id }) else { return }
+        // Restored code waits for the TV's Install (`RestoredAddOns`), whoever turns it on.
+        guard RestoredAddOns.allowsSwitch(to: on, held: scripts[index].held) else {
+            Diagnostics.log(.storage, "A restored userscript was not turned on: it waits for the TV's Install")
+            return
+        }
         scripts[index].isEnabled = on
+        save()
+    }
+
+    /// Scripts a restore wrote with their code, waiting for the TV's Install.
+    var heldScripts: [InstalledUserscript] { scripts.filter { $0.held != nil } }
+
+    /// Install on the TV: each held script gets the switch the backup had.
+    func releaseHeld() {
+        guard !heldScripts.isEmpty else { return }
+        scripts = scripts.map(RestoredAddOns.release)
         save()
     }
 

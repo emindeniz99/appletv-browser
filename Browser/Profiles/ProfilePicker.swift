@@ -305,6 +305,8 @@ enum ProfileActions {
                 ProfileSwitch.pendingTarget = nil
                 browser.open(target)
             }
+            // What waited behind the picker: restored add-ons, a list's trusted rules.
+            TVQuestions.shared.ask(in: browser)
         }
     }
 

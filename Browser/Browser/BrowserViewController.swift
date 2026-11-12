@@ -439,6 +439,9 @@ final class BrowserViewController: UIViewController {
         super.viewDidAppear(animated)
         if !BrowserWebView.isEngineAvailable {
             presentEngineUnavailableAlert()
+        } else if TVQuestions.shared.ask(in: self) {
+            // Code waiting for the TV's yes comes first (restored add-ons, trusted rules); the
+            // guide, if due, waits for the profile's next launch.
         } else if settings.showHints, !ProfileContext.current.isGuest, !ProfileLockState.isLocked {
             // Not over the locked picker: the guide waits for the profile's next launch.
             // Guest's settings start from the defaults every time: it would open on the guide.

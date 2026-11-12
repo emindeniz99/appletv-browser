@@ -194,6 +194,75 @@ extension BlocklistLibrary {
         refreshIfDue()
     }
 
+    // MARK: Trusted rules of lists added by address
+
+    /// Posted when a list added by address turns out to have trusted rules, or one was answered:
+    /// the TV's question looks again (`TVQuestions`).
+    static let trustedRulesDidChange = Notification.Name("BlocklistLibraryTrustedRulesDidChange")
+
+    /// After the custom group converted: how many trusted rules each of its lists lost, logged and
+    /// kept for the TV's question. A list whose rules were kept is not counted: it was answered.
+    func noteTrustedRules(in group: BlocklistGroup, dropped: [String: Int]) {
+        for id in group.listIDs where id.hasPrefix(CustomBlocklist.idPrefix) && !group.trustedLists.contains(id) {
+            trustedRuleCounts[id] = dropped[id] ?? 0
+        }
+        for (id, count) in dropped.sorted(by: { $0.key < $1.key }) {
+            Diagnostics.log(
+                .storage, "Block list \(id): \(count) trusted scriptlet rules left out, not allowed on this TV")
+        }
+        if !dropped.isEmpty { NotificationCenter.default.post(name: Self.trustedRulesDidChange, object: nil) }
+    }
+
+    /// The active profile's list the TV should ask about now: on, never answered, and with trusted
+    /// rules at its last conversion or in its cached text.
+    var trustedRulesQuestion: (list: CustomBlocklist, rules: Int)? {
+        for list in custom.lists where list.isEnabled && list.trustedRules == nil {
+            if let rules = trustedRuleCounts[list.id], rules > 0 { return (list, rules) }
+        }
+        return nil
+    }
+
+    /// The TV's answer, kept with the list. Allow converts the custom group again with the rules
+    /// in, since its group now names the list (`BlocklistGroup.trustedLists`); Don't Allow changes
+    /// nothing that runs.
+    func answerTrustedRules(_ allowed: Bool, for id: String) {
+        var next = custom
+        guard next.setTrustedRules(allowed, id: id) == nil else { return }
+        Diagnostics.log(.storage, "Block list \(id): trusted rules \(allowed ? "allowed" : "not allowed") on the TV")
+        changeCustom(next)
+        NotificationCenter.default.post(name: Self.trustedRulesDidChange, object: nil)
+    }
+
+    /// At a profile's open: the trusted rules in the cached text of each of its lists with no
+    /// answer and no count yet, so a question the app quit before is asked again. Includes are not
+    /// fetched here; the next conversion counts them.
+    func countTrustedRulesInCache() {
+        guard let folder = Self.folder else { return }
+        let ids = custom.lists.filter { $0.trustedRules == nil && trustedRuleCounts[$0.id] == nil }.map(\.id)
+        guard !ids.isEmpty else { return }
+        Task {
+            let counts = await Self.trustedRules(in: ids, folder: folder)
+            var found = false
+            for (id, count) in counts where trustedRuleCounts[id] == nil {
+                trustedRuleCounts[id] = count
+                found = found || count > 0
+            }
+            if found { NotificationCenter.default.post(name: Self.trustedRulesDidChange, object: nil) }
+        }
+    }
+
+    nonisolated private static func trustedRules(in ids: [String], folder: URL) async -> [String: Int] {
+        await Task.detached(priority: .utility) {
+            var counts: [String: Int] = [:]
+            for id in ids {
+                let file = folder.appending(path: "lists/\(id).txt")
+                guard let data = try? Data(contentsOf: file) else { continue }
+                counts[id] = ScriptletTrust.count(in: String(decoding: data, as: UTF8.self))
+            }
+            return counts
+        }.value
+    }
+
     /// Why the group of lists added by address did not convert at the last refresh, if it did not.
     var customFailure: ConversionFailure? {
         conversionFailures.first { BlocklistGrouping.isCustom($0.key) }?.value

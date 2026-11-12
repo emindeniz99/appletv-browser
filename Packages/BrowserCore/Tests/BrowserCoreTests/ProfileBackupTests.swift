@@ -192,8 +192,25 @@ private let every = Set(BackupSection.allCases)
         #expect(after.blockLists == before.blockLists)
         // An empty profile has no built-in record until its library makes one, so only the
         // user's script comes in; the library inserts the built-in with its default switches.
-        #expect(after.addOns?.userscripts == before.addOns?.userscripts.filter { !$0.record.isBuiltIn })
-        #expect(after.addOns?.extensions == before.addOns?.extensions)
+        // Restored code waits for the TV's Install (`restoredCodeWaitsForTheTV`); after it the
+        // add-ons are the same as before.
+        func installed(_ scripts: [BackupUserscript]?) -> [BackupUserscript]? {
+            scripts?.map { script in
+                var script = script
+                script.record = RestoredAddOns.release(script.record)
+                return script
+            }
+        }
+        func installed(_ extensions: [BackupExtension]?) -> [BackupExtension]? {
+            extensions?.map { item in
+                var item = item
+                item.record = RestoredAddOns.release(item.record)
+                return item
+            }
+        }
+        #expect(after.addOns?.userscripts.allSatisfy { $0.record.held != nil } == true)
+        #expect(installed(after.addOns?.userscripts) == before.addOns?.userscripts.filter { !$0.record.isBuiltIn })
+        #expect(installed(after.addOns?.extensions) == before.addOns?.extensions)
         #expect(after.addOns?.siteRules == before.addOns?.siteRules)
         #expect(after.tabs == before.tabs)
         #expect(after.history == before.history)
@@ -738,5 +755,102 @@ private let every = Set(BackupSection.allCases)
         #expect(custom.lists.map(\.name) == ["C"])
         #expect(plan.report[.blockLists]?.skipped[.full] == 1)
         #expect((plan.report[.blockLists]?.skipped[.invalid] ?? 0) >= 3)
+    }
+
+    // MARK: Restored code waits for the TV (owner, 2026-11-12)
+
+    private func stored<T: Decodable>(_ type: T.Type, _ key: String, in profile: MemoryProfile) throws -> T {
+        try JSONDecoder().decode(T.self, from: try #require(profile.stored[key] as? Data))
+    }
+
+    @Test("Restored userscripts and extensions run nowhere until the TV says Install, then keep the backup's switches")
+    func restoredCodeWaitsForTheTV() throws {
+        let original = fullProfile()
+        // A second script the owner had switched off: Install must not turn it on.
+        var off = addScript(to: original, name: "Quiet")
+        off.isEnabled = false
+        var scripts = try stored([InstalledUserscript].self, BackupKeys.userscripts, in: original)
+        scripts.append(off)
+        original.set(scripts, BackupKeys.userscripts)
+        let file = try backUp(original, [.addOns])
+
+        let target = MemoryProfile()
+        _ = restore(file, into: target, [.addOns])
+        let restoredScripts = try stored([InstalledUserscript].self, BackupKeys.userscripts, in: target)
+        let restoredExtensions = try stored([InstalledExtension].self, BackupKeys.extensions, in: target)
+        #expect(restoredScripts.count == 2 && restoredExtensions.count == 1)
+        #expect(!target.files.isEmpty, "the code itself came back, ready for the TV's Install")
+        for record in restoredScripts {
+            #expect(!record.runs(isPrivateTab: false) && !record.runs(isPrivateTab: true), "\(record.name) runs")
+            #expect(!RestoredAddOns.allowsSwitch(to: true, held: record.held), "no switch turns \(record.name) on")
+        }
+        #expect(restoredScripts.map(\.held) == [true, false])
+        #expect(restoredExtensions.allSatisfy { !$0.runs(isPrivateTab: false) && $0.held == true })
+        #expect(RestoredAddOns.allowsSwitch(to: false, held: true), "turning one off is always allowed")
+
+        // Install: the switches the backup had, nothing waiting.
+        let installed = restoredScripts.map(RestoredAddOns.release)
+        #expect(installed.map(\.isEnabled) == [true, false])
+        #expect(installed.allSatisfy { $0.held == nil })
+        #expect(restoredExtensions.map(RestoredAddOns.release).map(\.isEnabled) == [true])
+        #expect(RestoredAddOns.allowsSwitch(to: true, held: nil))
+    }
+
+    @Test("A held add-on backed up again keeps waiting with the switch it had, and the app's own scripts never wait")
+    func heldAndBuiltIn() throws {
+        let first = MemoryProfile()
+        _ = restore(try backUp(fullProfile(), [.addOns]), into: first, [.addOns])
+        // A backup of the profile while its add-ons wait, restored over a profile with the built-in.
+        let target = fullProfile()
+        _ = restore(try backUp(first, [.addOns]), into: target, [.addOns], mode: .replace)
+        let scripts = try stored([InstalledUserscript].self, BackupKeys.userscripts, in: target)
+        let user = try #require(scripts.first { !$0.isBuiltIn })
+        #expect(user.held == true && !user.isEnabled, "it waits with the switch the first backup had")
+        let builtIn = try #require(scripts.first { $0.isBuiltIn })
+        #expect(builtIn.held == nil && builtIn.isEnabled, "a built-in script is the app's own code")
+    }
+
+    @Test("A record whose code the file lacks is not held: it cannot run, and only the install sheet brings the code")
+    func noCodeIsNotHeld() throws {
+        let source = MemoryProfile()
+        source.set([addScript(to: source)], BackupKeys.userscripts)
+        var file = try backUp(source, [.addOns])
+        file.sections.addOns?.userscripts[0].files = [:]
+        file.sections.addOns?.userscripts[0].record.held = true
+        let target = MemoryProfile()
+        _ = restore(file, into: target, [.addOns])
+        let record = try #require(try stored([InstalledUserscript].self, BackupKeys.userscripts, in: target).first)
+        #expect(record.held == nil)
+        #expect(target.files.isEmpty)
+    }
+
+    @Test("A profile copy holds the code it copies, as a restore does")
+    func copyHoldsCode() throws {
+        let source = fullProfile()
+        let target = MemoryProfile()
+        ProfileBackup.write(ProfileCopy.plan(from: source, into: target, sections: [.addOns], mode: .merge), to: target)
+        let scripts = try stored([InstalledUserscript].self, BackupKeys.userscripts, in: target)
+        #expect(scripts.allSatisfy { $0.held == true })
+        #expect(try stored([InstalledExtension].self, BackupKeys.extensions, in: target).allSatisfy { $0.held == true })
+    }
+
+    @Test("A restore never brings the TV's answer about a list's trusted rules: it is asked again, or kept from here")
+    func trustedRulesAnswerStaysHere() throws {
+        let a = url("https://lists.example/a.txt")
+        let b = url("https://lists.example/b.txt")
+        let source = MemoryProfile()
+        source.set(
+            CustomBlocklists(lists: [
+                CustomBlocklist(url: a, name: "A", trustedRules: true),
+                CustomBlocklist(url: b, name: "B", trustedRules: true),
+            ]), BackupKeys.customLists)
+        let file = try backUp(source, [.blockLists])
+        let target = MemoryProfile()
+        target.set(
+            CustomBlocklists(lists: [CustomBlocklist(url: a, name: "A", trustedRules: false)]), BackupKeys.customLists)
+        _ = restore(file, into: target, [.blockLists], mode: .replace)
+        let lists = try stored(CustomBlocklists.self, BackupKeys.customLists, in: target).lists
+        #expect(lists.map(\.name) == ["A", "B"])
+        #expect(lists.map(\.trustedRules) == [false, nil], "A keeps the answer given here; B is asked about")
     }
 }

@@ -64,11 +64,16 @@ public struct InstalledUserscript: Codable, Equatable, Identifiable, Sendable {
     /// True once its code was edited on the phone: Check for Updates then asks before replacing
     /// the edits. Nil (not written) for code as it was installed.
     public var edited: Bool?
+    /// Restored from a backup or copied from another profile, with its code, and waiting for the
+    /// TV's Install (`RestoredAddOns`): the switch the backup had. The script stays off
+    /// (`isEnabled` false) until then. Nil for every script the user installed here.
+    public var held: Bool?
 
     public init(
         id: String, name: String, namespace: String, version: String, sourceURL: String?, sha256: String, bytes: Int,
         requires: [PinnedFile], resourcesSHA256: String? = nil, resourceBytes: Int? = nil, isEnabled: Bool,
-        runsInPrivateTabs: Bool = false, isBuiltIn: Bool = false, fileName: String? = nil, edited: Bool? = nil
+        runsInPrivateTabs: Bool = false, isBuiltIn: Bool = false, fileName: String? = nil, edited: Bool? = nil,
+        held: Bool? = nil
     ) {
         self.id = id
         self.name = name
@@ -85,6 +90,7 @@ public struct InstalledUserscript: Codable, Equatable, Identifiable, Sendable {
         self.isBuiltIn = isBuiltIn
         self.fileName = fileName
         self.edited = edited
+        self.held = held
     }
 
     /// Its code was edited on the phone since it was installed.

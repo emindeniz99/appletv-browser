@@ -108,6 +108,7 @@ def index(handler, query):
             ("/heavy", "Heavy JavaScript"),
             ("/trackers", "Tracker page (ad blocking)"),
             ("/my-filters", "My Filters: an element to hide, a script to block, a script a list added by address blocks (/filters/custom.txt), and a tracker"),
+            ("/trusted-rules", "A list added by address with a trusted scriptlet (/filters/trusted.txt): what ran before and after the TV's Allow"),
             ("/find", "Find on Page: fixed text"),
             ("/article", "An article long enough for Reader"),
             ("/narrow", "A fixed 1000-pixel centred column (Fit to Width)"),
@@ -1037,6 +1038,23 @@ def my_filters(handler, query):
         '<script src="/my-filters/blocked.js" onload="mark(\'script\', true)" onerror="mark(\'script\', false)"></script>'
         '<script src="/my-filters/custom.js" onload="mark(\'custom\', true)" onerror="mark(\'custom\', false)"></script>'
         '<script src="https://www.google-analytics.com/analytics.js" onload="mark(\'ga\', true)" onerror="mark(\'ga\', false)"></script>',
+    )
+
+
+@route("/trusted-rules")
+def trusted_rules(handler, query):
+    # Add /filters/trusted.txt by address. Its plain scriptlet sets wbPlain at once; its trusted
+    # one sets wbTrusted only after the TV's "Allow Trusted Rules?" was answered Allow
+    # (docs/engine.md, Trusted rules from a list added by address).
+    return page(
+        "Trusted rules",
+        "<p id=result>waiting</p>"
+        "<p>The list to add by address: <code>http://" + html.escape(handler.headers.get("Host") or "")
+        + "/filters/trusted.txt</code></p>"
+        "<script>setTimeout(function () { var r = 'plain=' + (window.wbPlain === true ? 'ran' : 'no')"
+        " + ' trusted=' + (window.wbTrusted === 42 ? 'ran' : 'no');"
+        " document.getElementById('result').textContent = r; document.title = r;"
+        " fetch('/beacon?trusted-rules=' + encodeURIComponent(r)); }, 500);</script>",
     )
 
 
@@ -2960,6 +2978,15 @@ class Handler(BaseHTTPRequestHandler):
                 200,
                 "! Title: WB test list\n! Expires: 1 hours\n! A list added by address blocks this script:\n"
                 "/my-filters/custom.js\n",
+                "text/plain; charset=utf-8",
+            )
+        if url.path == "/filters/trusted.txt":
+            # A list to add by address with one trusted and one plain scriptlet, for /trusted-rules.
+            return self.send(
+                200,
+                "! Title: WB trusted test list\n! Expires: 1 hours\n"
+                "127.0.0.1#%#//scriptlet('set-constant', 'wbPlain', 'true')\n"
+                "127.0.0.1#%#//scriptlet('trusted-set-constant', 'wbTrusted', '42')\n",
                 "text/plain; charset=utf-8",
             )
         if url.path in ("/trusted-click/report", "/trusted-click/popup"):
