@@ -116,4 +116,33 @@ import Testing
         #expect(restored == 0 && failed == ["u/s1/script.user.js"])
         #expect(!FileManager.default.fileExists(atPath: places.scripts.appending(path: "s2.new").path))
     }
+
+    /// An add-on with no address (written on the phone, from a file) has nothing to be fetched from
+    /// after a purge: the copy is all there is, so it must never be the one left out.
+    @Test("Add-ons with no address go into the copy first, ahead of smaller ones from an address")
+    func requiredFirst() throws {
+        let places = Places()
+        try write(Data("small, from an address".utf8), places.scripts.appending(path: "s1/script.user.js"))
+        let file = random(250 * 1024, seed: 4)
+        try write(file, places.extensions.appending(path: "file.bin"))
+        // Room for the file and not a byte more: one of the two must wait in Caches.
+        let vault = places.vault(share: FileVault.storedSize(of: file) + 10)
+        let report = vault.sync(required: ["e/file.bin"])
+        #expect(report.cachesOnly.keys.sorted() == ["u/s1"], "the one with an address waits in Caches")
+        #expect(!vault.isCachesOnly(prefix: "e", item: "file.bin"))
+    }
+
+    @Test("Whether an add-on with no address fits counts only the others with none, as stored")
+    func fitsCountsRequired() throws {
+        let places = Places()
+        try write(random(200 * 1024, seed: 5), places.extensions.appending(path: "file.bin"))
+        try write(random(200 * 1024, seed: 6), places.extensions.appending(path: "address.bin"))
+        let vault = places.vault(share: 300 * 1024)
+        vault.sync(required: ["e/file.bin"])
+        let size = FileVault.storedSize(of: random(90 * 1024, seed: 7))
+        #expect(vault.fits(addOn: "e/new.bin", storedBytes: size, required: ["e/file.bin"]))
+        #expect(!vault.fits(addOn: "e/new.bin", storedBytes: size + 20 * 1024, required: ["e/file.bin"]))
+        // Its own earlier copy does not count against it (an edit of the same add-on).
+        #expect(vault.fits(addOn: "e/file.bin", storedBytes: 290 * 1024, required: ["e/file.bin"]))
+    }
 }

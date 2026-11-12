@@ -7,7 +7,9 @@
 //  UserDefaults suites of its own (`FileVault` in BrowserStore, docs/storage.md, Add-on code). Not
 //  the Keychain: its items outlive the app, so a deleted app would leave megabytes there for good.
 //  A launch puts back what a purge took (`ProfileStorage.restoreAddOns`); a change to the add-ons
-//  and the app going to the background copy what changed.
+//  and the app going to the background copy what changed. Add-ons with no address go into the
+//  copy first, and one that would not fit is refused before it is saved (`fits`); one from an
+//  address may stay in Caches only, and after a purge `AddOnRefetch` fetches it again.
 //
 
 import BrowserCore
@@ -18,12 +20,9 @@ import Foundation
 enum AddOnCopy {
     /// Suites for the copy, each held under `StoreShelf.suiteCapacity`.
     static let suiteCount = 10
-    /// The add-ons' own share, apart from the store's, so a large extension never pushes history
-    /// out: 3 MB per profile by the per-suite rule; with the app-wide rule (untested on the TV)
-    /// only small userscripts fit its 128 KB.
-    static var share: Int {
-        UserDefaults.standard.bool(forKey: "WBStoreBudgetAppWide") ? 128 * 1024 : 3 * 1024 * 1024
-    }
+    /// The add-ons' own share, apart from the other suites, so a large extension never pushes
+    /// history out: 3 MB per profile.
+    static let share = 3 * 1024 * 1024
     static let userscripts = "u"
     static let extensions = "e"
 
@@ -42,7 +41,7 @@ enum AddOnCopy {
     static func syncSoon(_ storage: ProfileStorage, delay: TimeInterval = 1) {
         guard let vault = storage.addOnVault else { return }
         pending?.cancel()
-        let item = DispatchWorkItem { run(vault) }
+        let item = DispatchWorkItem { run(vault, required: required(storage)) }
         pending = item
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
     }
@@ -51,13 +50,14 @@ enum AddOnCopy {
     static func syncNow(_ storage: ProfileStorage) {
         pending?.cancel()
         guard let vault = storage.addOnVault else { return }
-        let report = queue.sync { vault.sync() }
+        let required = required(storage)
+        let report = queue.sync { vault.sync(required: required) }
         logged(report)
     }
 
-    private static func run(_ vault: FileVault) {
+    private static func run(_ vault: FileVault, required: Set<String>) {
         queue.async {
-            let report = vault.sync()
+            let report = vault.sync(required: required)
             DispatchQueue.main.async { MainActor.assumeIsolated { logged(report) } }
         }
     }
@@ -79,6 +79,37 @@ enum AddOnCopy {
             }
             lastCachesOnly = only
         }
+    }
+
+    /// The add-ons of the active profile with no address to fetch them from again, by their name
+    /// in the copy: they go in first.
+    static func required(_ storage: ProfileStorage) -> Set<String> {
+        guard storage.id == ProfileStorage.current.id else { return [] }
+        let scripts = UserscriptLibrary.shared.scripts.filter { !$0.isBuiltIn && !$0.canBeFetchedAgain }
+        let files = ExtensionLibrary.shared.extensions.filter { !$0.canBeFetchedAgain }
+        return Set(scripts.map { userscripts + "/" + $0.id } + files.map { extensions + "/" + $0.id + ".bin" })
+    }
+
+    /// Whether a userscript with no address, with `files`, fits the copy beside the other add-ons
+    /// that have none. Guest keeps no copy, so anything fits there.
+    static func fits(userscript id: String, files: [Data]) -> Bool {
+        fits(userscripts + "/" + id, bytes: files.reduce(0) { $0 + FileVault.storedSize(of: $1) })
+    }
+
+    static func fits(extension id: String, data: Data) -> Bool {
+        fits(extensions + "/" + id + ".bin", bytes: FileVault.storedSize(of: data))
+    }
+
+    private static func fits(_ addOn: String, bytes: Int) -> Bool {
+        let storage = ProfileStorage.current
+        guard let vault = storage.addOnVault else { return true }
+        let fits = vault.fits(addOn: addOn, storedBytes: bytes, required: required(storage))
+        if !fits {
+            Diagnostics.log(
+                .storage,
+                "Add-on \(addOn) (\(bytes / 1024) KB) has no address and does not fit the add-on copy; refused")
+        }
+        return fits
     }
 
     /// Whether Settings should mark the add-on Only in Cache.

@@ -13,8 +13,10 @@
 //  - Each file is one LZMA `CompactBlob`, cut into chunks of `chunkBytes` (`<name>#0`, `#1`, ...)
 //    so a file larger than a suite's room still fits the share.
 //  - The share is the vault's own, so a large extension never pushes history out of the store.
-//    Add-ons go in from the smallest while they fit; one that does not stays in Caches only, and
-//    `cachesOnly` names it (Settings says so, the log too).
+//    Add-ons with no address to fetch them from again (`required`) go in first, then the others
+//    from the smallest while they fit; one that does not stays in Caches only, and `cachesOnly`
+//    names it (Settings says so, the log too). `fits` tells, before an add-on with no address is
+//    saved, whether the copy can hold it.
 //  - An index blob keeps each file's size, modification time and chunk count, so a sync compresses
 //    only files that changed.
 //
@@ -121,10 +123,11 @@ public final class FileVault: Sendable {
     }
 
     /// Brings the blobs in line with the files: new or changed files compressed and written, gone
-    /// ones removed, add-ons kept from the smallest while the share holds them. Runs off the main
-    /// actor; it reads files and compresses.
+    /// ones removed, the `required` add-ons (`u/<id>`, `e/<id>.bin`: those with no address) first
+    /// and then the others from the smallest while the share holds them. Runs off the main actor;
+    /// it reads files and compresses.
     @discardableResult
-    public func sync() -> Report {
+    public func sync(required: Set<String> = []) -> Report {
         var report = Report()
         let blobs = shelf.loadAll()
         let old = blobs[Self.indexName].flatMap(Self.decodeIndex) ?? [:]
@@ -173,7 +176,7 @@ public final class FileVault: Sendable {
         let order = byAddOn.keys.sorted {
             let first = byAddOn[$0, default: []].reduce(0) { $0 + (entries[$1]?.stored ?? 0) }
             let second = byAddOn[$1, default: []].reduce(0) { $0 + (entries[$1]?.stored ?? 0) }
-            return (first, $0) < (second, $1)
+            return (required.contains($0) ? 0 : 1, first, $0) < (required.contains($1) ? 0 : 1, second, $1)
         }
         var kept: [String: Entry] = [:]
         var total = 0
@@ -220,6 +223,19 @@ public final class FileVault: Sendable {
         state.withLock { $0.cachesOnly = only }
         return report
     }
+
+    /// Whether the add-on `addOn` (`u/<id>`, `e/<id>.bin`) with `files` (their sizes as stored,
+    /// `storedSize(of:)`) fits the share beside the other `required` add-ons as the copy holds them:
+    /// an add-on with no address has no other copy, so one that would not fit is refused before it
+    /// is saved.
+    public func fits(addOn: String, storedBytes: Int, required: Set<String>) -> Bool {
+        let index = shelf.loadAllReadOnly()[Self.indexName].flatMap(Self.decodeIndex) ?? [:]
+        let others = index.filter { required.contains(Self.addOn(of: $0.key)) && Self.addOn(of: $0.key) != addOn }
+        return others.values.reduce(storedBytes) { $0 + $1.stored } <= share
+    }
+
+    /// The bytes `data` takes as the copy stores it.
+    public static func storedSize(of data: Data) -> Int { CompactBlob.encode(data, codec: .lzma).count }
 
     /// Removes every blob (a profile deleted).
     public func removeAll() { shelf.removeAll() }

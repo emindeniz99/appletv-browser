@@ -229,6 +229,10 @@ final class PhoneAddOns {
                     notice(Notice.saved, to: client)
                 } catch UserscriptLibrary.InstallError.full {
                     notice(Notice.full, to: client)
+                } catch UserscriptLibrary.InstallError.noCopyRoom {
+                    // Edited code has no address to come back from: refused, as for no room.
+                    Diagnostics.log(.storage, "A phone's edit of \(scriptID) does not fit the add-on copy; not saved")
+                    notice(Notice.full, to: client)
                 } catch {
                     notice(Notice.gone, to: client)
                 }

@@ -116,6 +116,8 @@ final class ProfileStorage {
             Diagnostics.log(.storage, "\(failed.count) add-on files did not read back from UserDefaults")
         }
         AddOnCopy.syncSoon(self)
+        // What the copy could not hold came from an address: fetched again from it.
+        AddOnRefetch.runOnce(self)
     }
 
     var userscriptsFolder: URL? { caches(paths.cachesUserscripts, directory: true) }
