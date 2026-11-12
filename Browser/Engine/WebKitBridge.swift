@@ -361,6 +361,27 @@ enum WebKitRuntime {
     /// Whether a page's Media Session API can be turned off (Hide What's Playing).
     static var canTurnOffMediaSession: Bool { passes("WKPreferences", WebKitMediaSessionPreference.self) }
 
+    /// WebKit's private types for the HSTS hosts and the HTTP/3 hints that clearing website data
+    /// adds to `allWebsiteDataTypes` (`PrivateWebsiteDataTypes` in BrowserCore): each only when
+    /// WebKit exports its constant and, if WebKit answers its private list of every type, lists
+    /// it. Nothing is read through the symbol and no private method is called unasked, so a
+    /// release without them only leaves them out; the first clear of the run logs which.
+    static let privateDataTypes: Set<String> = {
+        guard let storeClass = websiteDataStore else { return [] }
+        let found = PrivateWebsiteDataTypes.resolve(
+            isExported: isExported, listed: storeClass.allWebsiteDataTypesIncludingPrivate?())
+        if let line = found.unavailableLine(system: "tvOS \(UIDevice.current.systemVersion)") {
+            Diagnostics.log(.storage, line)
+        }
+        return found.types
+    }()
+
+    /// Whether a loaded image exports the symbol `name` (`dlsym` with `RTLD_DEFAULT`, which Swift
+    /// does not import: it is `(void *)-2` in dlfcn.h).
+    nonisolated private static func isExported(_ name: String) -> Bool {
+        dlsym(UnsafeMutableRawPointer(bitPattern: -2), name) != nil
+    }
+
     /// Whether a data store can list its records and remove some of them (Clear Site Data).
     static var canClearSiteData: Bool {
         websiteDataStore != nil && passes("WKWebsiteDataStore", WebKitWebsiteDataRecords.self)
@@ -720,6 +741,11 @@ enum WebKitRuntime {
     /// Optional: without it there are no private tabs (they fail closed).
     @objc(nonPersistentDataStore) optional static func nonPersistentDataStore() -> WebKitWebsiteDataStore
     @objc(allWebsiteDataTypes) static func allWebsiteDataTypes() -> Set<String>
+    /// Every type, the private ones too (WKWebsiteDataStorePrivate.h). Optional, as private API:
+    /// only read to confirm a private type's name (`WebKitRuntime.privateDataTypes`).
+    @objc(_allWebsiteDataTypesIncludingPrivate) optional static func allWebsiteDataTypesIncludingPrivate() -> Set<
+        String
+    >
     @objc(isPersistent) var isPersistent: Bool { get }
     @objc(httpCookieStore) var httpCookieStore: WebKitHTTPCookieStore { get }
     @objc(removeDataOfTypes:modifiedSince:completionHandler:)

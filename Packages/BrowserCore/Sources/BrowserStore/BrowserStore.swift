@@ -63,6 +63,10 @@ import Synchronization
     /// reads cold or merges; the app writes it to its diagnostics log.
     public var onError: (String) -> Void = { _ in }
 
+    /// Called on every change to the video positions (a save, a removal, Clear History, a
+    /// restore), even one that is not written: the Top Shelf's Continue Watching follows them.
+    public var onPositionsChange: () -> Void = {}
+
     /// Seconds without a change before dirty lists are written.
     var quiet: TimeInterval = 2
 
@@ -361,6 +365,7 @@ import Synchronization
     /// A list changed: bump its generation and write it after the quiet time. A read-only list
     /// changes in memory only.
     func changed(_ list: ChurnList) {
+        if list == .positions { onPositionsChange() }
         guard churn != nil, readOnly[list.rawValue] == nil else { return }
         // Cold is written whole, so never before it was read: the pages only in it would go.
         guard list != .history || coldLoaded else { return }

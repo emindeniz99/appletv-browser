@@ -73,12 +73,12 @@ final class ProfileContext {
     /// Whether `activate` has run; before it, the launch is still choosing the profile.
     private static var isActivated = false
 
-    /// The Top Shelf follows the active profile: its favourites, or nothing for Guest and a profile
-    /// with a PIN (`ShelfFavorites.mayShow`). Runs at every switch and when the active profile's
-    /// PIN is set or removed.
+    /// The Top Shelf follows the active profile: its Continue Watching and favourites, or nothing
+    /// for Guest and a profile with a PIN (`ShelfFavorites.mayShow`). Runs at every switch and when
+    /// the active profile's PIN is set or removed.
     private func updateTopShelf() {
         if ShelfFavorites.mayShow(isGuest: isGuest, hasPIN: Profiles.shared.active?.hasPIN == true) {
-            TopShelfPublisher.shared.start(library: library)
+            TopShelfPublisher.shared.start(library: library, store: store)
         } else {
             TopShelfPublisher.shared.clear()
         }

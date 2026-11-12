@@ -201,7 +201,7 @@ which is the install sheet again ([`storage.md`](storage.md#backup)).
 | What | Where | Cleared by |
 | --- | --- | --- |
 | Cookies, cache, local storage, IndexedDB of normal tabs | The profile's persistent store: cookies in `Library/Cookies/<id>.binarycookies`, site storage in `Caches/Profiles/<id>/WebKit/WebsiteData`, the HTTP cache in `Caches/Profiles/<id>/WebKit/NetworkCache` ([`storage.md`](storage.md)) | Clear Cookies & Website Data; the caches alone by Clear Cache, which keeps cookies and site storage; deleting the profile; tvOS may empty Caches |
-| The hosts that sent HSTS, HTTP/3 hints, tracking prevention's records of normal tabs | The profile's store, in `Caches/Profiles/<id>/WebKit` (until 2026-11-12 in WebKit's default folders, shared by every profile: [`bugs/2026-11-12-profiles-share-webkit-folders.md`](bugs/2026-11-12-profiles-share-webkit-folders.md)) | deleting the profile; tvOS may empty Caches. Clear Cookies & Website Data does not reach them: they are not among WebKit's public data types (from the headers, not measured) |
+| The hosts that sent HSTS, HTTP/3 hints, tracking prevention's records of normal tabs | The profile's store, in `Caches/Profiles/<id>/WebKit` (until 2026-11-12 in WebKit's default folders, shared by every profile: [`bugs/2026-11-12-profiles-share-webkit-folders.md`](bugs/2026-11-12-profiles-share-webkit-folders.md)) | HSTS hosts and HTTP/3 hints: Clear Cookies & Website Data, and Clear Site Data for one site, through WebKit's private data types (`PrivateWebsiteDataTypes`); a tvOS whose WebKit lacks one keeps it and the log says so in a `storage` line. Tracking prevention's records: deleting the profile. Both: tvOS may empty Caches |
 | Sites with ad blocking turned off (the blocked count in the menu's header) | `UserDefaults`, at most 200 sites | Clear History and Reset Everything |
 | This Site's choices made in a private tab (zoom, Request As, Dark Pages, the reading choices, Pointer Mode, Autoplay, Pop-ups, JavaScript, Strict Security, Referrer, the three switches, hidden elements), and the menu's Dark and Pause Blocking there | memory only (`PrivateSession`) | closing the last private tab, Reset This Site in a private tab, quitting the app. Never written to disk or the log |
 | Sites with Answer Cookie Banners or Remove Tracking Parameters turned off (This Site in the menu's header) | `UserDefaults`, at most 100 sites each | Clear History and Reset Everything |
@@ -226,7 +226,7 @@ which is the install sheet again ([`storage.md`](storage.md#backup)).
 | What userscripts and extensions stored | the store, 256 KB each at most | deleting the script or extension |
 | Per-site CSS and hidden elements (site and selector) | `UserDefaults`, at most 3 KB | deleting the rule in Settings > Userscripts |
 | Recently Closed (normal tabs only) | memory, for this session | Clear History, Reset Everything, Clear History On Exit, quitting the app |
-| Top Shelf favourites and tiles (the active profile's first 12 favourites: title, address, a rendered tile) | the App Group (`group.<bundle id>`), shown on the Home Screen to anyone; never for Guest or a profile with a PIN | removing the favourite; switching to Guest or a PIN profile, or setting a PIN on the open profile, clears it all |
+| Top Shelf favourites and Continue Watching, with their tiles (the active profile's first 12 favourites: title, address; its newest 10 unfinished videos of normal tabs: the page's title and address and how much was watched; a rendered tile for each site) | the App Group (`group.<bundle id>`), shown on the Home Screen to anyone; never for Guest or a profile with a PIN | removing the favourite; for a video, watching it to the end, Remove from Continue Watching, Clear History, Reset Everything and Clear History On Exit; switching to Guest or a PIN profile, or setting a PIN on the open profile, clears it all |
 
 The frame probe (`-WBFrameProbe YES`, a developer launch argument; nothing
 in the app turns it on) adds lines to the same log for every frame of a
@@ -285,6 +285,23 @@ reinstall leaves that alone.
 Clear Cookies & Website Data also resets the ephemeral sessions and deletes
 what older Webby builds left: the shared session's cookies and cache, its
 `HSTS.plist` host list, and Webby's `BrowserCache` folder.
+
+The hosts that sent HSTS and the HTTP/3 hints (`Alt-Svc`) a site sent are
+not among WebKit's public data types, yet both tell which sites were
+visited. Clear Cookies & Website Data and Clear Site Data add WebKit's
+private names for them, `_WKWebsiteDataTypeHSTSCache` and
+`_WKWebsiteDataTypeAlternativeServices` (`PrivateWebsiteDataTypes` in
+BrowserCore). Each is used only when WebKit exports its constant
+(`dlsym`) and, when WebKit answers the private
+`_allWebsiteDataTypesIncludingPrivate`, lists it. A type that fails
+either check is left out, and the first clear of the run writes one
+`storage` line naming it and the tvOS version, so the clear still runs
+and nothing crashes. Clear Site Data takes them for the one site:
+WebKit lists HSTS hosts and HTTP/3 hints as records by site, like
+cookies, except an HSTS host on WebKit's preload list, which no record
+lists (measured 2026-11-12), so only Clear Cookies & Website Data
+removes that one's entry. Clear Cache leaves them, since they are not there to load pages
+faster. Deleting a profile removes its whole WebKit folder, these with it.
 
 ## Profiles and Guest
 
@@ -449,7 +466,9 @@ turns purple), the menu header, its start page and its card.
   Picture in Picture playing a private tab's video, and any screen over
   the page (the menu's tab thumbnails, All Tabs) while a private tab is
   open (`PrivacyCover`). The cover goes when the app is active again.
-- Top Shelf links never open in a private tab.
+- Top Shelf links never open in a private tab, and nothing a private tab
+  played reaches the shelf's Continue Watching: the player keeps no
+  position for a private tab.
 - Set Current Page as Home Page (Settings > Search, and Set as Home Page on
   the phone's This Site sheet) is dimmed over a private tab's page: the address
   would be saved in the settings (`HomePage` in BrowserCore). The footer

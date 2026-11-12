@@ -400,17 +400,6 @@ an iCloud container, `iCloud.<bundle id>`, not added yet:
   reach CloudKit's development environment; no App Store Connect record is
   needed for that.
 
-Decided by the owner on 2026-11-12, being built:
-
-- **Clear the HSTS hosts and HTTP/3 hints** with Clear Cookies & Website
-  Data. WebKit's public data types leave them out, so only deleting the
-  profile removes them today ([`privacy.md`](privacy.md)); clearing them
-  needs WebKit's private data types, looked up at run time and skipped
-  with a log line when a tvOS release lacks them, never a crash.
-- **More on the Top Shelf.** Continue Watching with each video's progress
-  (`TVTopShelfSectionedItem.playbackProgress`) in a section above the
-  favourites, under the same PIN and Guest rule.
-
 **Report the two scriptlet escape bugs to AdGuard's SafariConverterLib**
 (owner, 2026-11-08). Both are fixed only in our vendored copy
 ([`2026-11-08-scriptlet-backslash.md`](bugs/2026-11-08-scriptlet-backslash.md),

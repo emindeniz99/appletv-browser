@@ -279,6 +279,28 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         #expect(store.playbackPositionCount() == 0)
     }
 
+    @Test(
+        "The Top Shelf hears every change to Continue Watching, so it never shows a video the user removed or cleared")
+    func topShelfHearsChanges() throws {
+        let store = BrowserStore.inMemory()
+        var changes = 0
+        store.onPositionsChange = { changes += 1 }
+        let page = try #require(URL(string: "https://video.example/watch?v=AbC"))
+        store.setPlaybackPosition(600, forKey: "a", page: page, title: "Film", duration: 1_800)
+        #expect(changes == 1)
+        #expect(
+            ShelfWatching.items(from: store.continueWatching(limit: ShelfWatching.maxItems)).map(\.progress) == [0.33])
+        store.removeFromContinueWatching(page: page)
+        #expect(changes == 2, "Remove from Continue Watching")
+        store.setPlaybackPosition(700, forKey: "a", page: page, title: "Film", duration: 1_800)
+        store.removePlaybackPosition(forKey: "a")
+        #expect(changes == 4, "watched to the end")
+        store.setPlaybackPosition(700, forKey: "a", page: page, title: "Film", duration: 1_800)
+        store.clearHistory()
+        #expect(changes == 6, "Clear History, Reset Everything and Clear History On Exit")
+        #expect(ShelfWatching.items(from: store.continueWatching(limit: ShelfWatching.maxItems)).isEmpty)
+    }
+
     @Test("Script values stay with their owner, replace in place, and a value past the budget is refused")
     func scriptValues() {
         let store = BrowserStore.inMemory()
