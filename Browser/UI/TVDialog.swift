@@ -2,13 +2,13 @@
 //  TVDialog.swift
 //  Browser
 //
-//  The app's alerts and lists to choose from, drawn in SwiftUI. tvOS's own alert
-//  (`UIAlertController`, which SwiftUI's `.alert` and `.confirmationDialog` present too) lists its
-//  buttons on the phone, but a press from the phone does nothing: the screen list presses through
-//  `accessibilityActivate`, which never runs an alert action, and UIKit has no public way to run
-//  one (docs/bugs/2026-11-10-phone-alert-buttons-do-nothing.md). These buttons are SwiftUI
-//  buttons, which the phone presses like any other. `scripts/lint/alerts.py` keeps the system's
-//  alerts out of the app.
+//  An alert and list to choose from drawn in SwiftUI: the fallback design, unused by default. The
+//  app asks its questions with tvOS's own alert, which looks and behaves exactly like Safari's,
+//  and a phone presses its buttons through `SystemAlertPress` (docs/remote.md, The screen list).
+//  This one was every dialog for a day (0a3e469), while a phone's press on a system alert did
+//  nothing (docs/bugs/2026-11-10-phone-alert-buttons-do-nothing.md); it stays, with
+//  `DialogLayout`'s tests, for a tvOS that drops the private path: its buttons are SwiftUI
+//  buttons, which a phone presses like any other.
 //
 //  What tvOS's alert did is kept (`DialogLayout`): where the buttons sit, which one holds focus at
 //  the start, Menu as Cancel, a text field first. The action runs once the dialog has gone, as a

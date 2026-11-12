@@ -11,7 +11,8 @@
 //  The walk starts at the topmost presented controller's view (what is under an over-full-screen
 //  panel cannot take focus) and follows each object's accessibility elements, which is how
 //  SwiftUI exposes its buttons, or else a view's subviews. A press activates the element the way
-//  VoiceOver does (`accessibilityActivate`). It does not move focus: the focus engine ignores a
+//  VoiceOver does (`accessibilityActivate`); a system alert's button chooses its action instead
+//  (`SystemAlertPress`), since activating it does nothing. It does not move focus: the focus engine ignores a
 //  request for an item outside the focused environment, which `requestFocusUpdate(to:)` on a
 //  SwiftUI button was (simulator, 2026-11-07), and SwiftUI offers no other way in from outside.
 //
@@ -60,6 +61,10 @@ enum AgentInspector {
     struct Capture {
         var snapshot: AgentSnapshot
         var objects: [NSObject]
+        /// The system alert on top, and which of its actions each of its listed buttons stands for
+        /// (element index to action index): a press chooses the action (`SystemAlertPress`).
+        weak var alert: UIAlertController?
+        var alertActions: [Int: Int] = [:]
     }
 
     static func capture(_ browser: BrowserViewController) -> Capture {
@@ -83,10 +88,8 @@ enum AgentInspector {
         var snapshot = AgentSnapshot(
             screens: controllers.map { AgentSnapshot.shortTypeName(String(describing: type(of: $0))) },
             page: page(of: browser), elements: walker.elements)
-        if let alert = top as? UIAlertController {
-            snapshot.markAlertDestructive(
-                titles: Set(alert.actions.filter { $0.style == .destructive }.compactMap(\.title)))
-        }
+        let alert = top as? UIAlertController
+        let alertActions = alert.map { SystemAlertPress.identify(&snapshot, in: $0) } ?? [:]
         if let focusSystem = UIFocusSystem.focusSystem(for: window), let item = focusSystem.focusedItem {
             if let index = walker.objects.firstIndex(where: { $0 === (item as AnyObject) }) {
                 snapshot.elements[index].isFocused = true
@@ -100,7 +103,29 @@ enum AgentInspector {
                     AgentSnapshot.shortTypeName(String(describing: type(of: item))) + (frame ?? "")
             }
         }
-        return Capture(snapshot: snapshot, objects: walker.objects)
+        return Capture(snapshot: snapshot, objects: walker.objects, alert: alert, alertActions: alertActions)
+    }
+
+    /// Presses element `index` of `capture`: a system alert's button chooses its action, anything
+    /// else is activated as VoiceOver does. Nil, or a notice code (`not-pressed` when nothing
+    /// took the press).
+    static func activate(_ index: Int, of capture: Capture) -> String? {
+        activate(capture.objects[index], alertAction: capture.alertActions[index], of: capture.alert)
+    }
+
+    /// Presses `object`, which stands for action `alertAction` of `alert` when it is an alert's
+    /// button.
+    static func activate(_ object: NSObject, alertAction: Int?, of alert: UIAlertController?) -> String? {
+        if let alertAction, let alert { return SystemAlertPress.choose(alertAction, of: alert) }
+        // An alert's text field answers `accessibilityActivate` and opens nothing; focused, it
+        // opens the TV's keyboard, as the Siri Remote's Select on it does.
+        if alert != nil, let field = object as? UITextField {
+            return field.becomeFirstResponder() ? nil : "not-pressed"
+        }
+        if object.accessibilityActivate() { return nil }
+        guard let control = object as? UIControl else { return "not-pressed" }
+        control.sendActions(for: .primaryActionTriggered)
+        return nil
     }
 
     private static func page(of browser: BrowserViewController) -> AgentSnapshot.Page? {
@@ -233,18 +258,14 @@ enum AgentInspector {
             found = index
         }
         let element = capture.snapshot.elements[found]
-        let object = capture.objects[found]
         let description = AgentSnapshot.describe(element)
         guard !element.traits.contains(.disabled) else { return (nil, "disabled: \(description)") }
         guard !element.isTVOnly else { return (nil, "only the Siri Remote answers this: \(description)") }
 
-        var activated = object.accessibilityActivate()
-        if !activated, let control = object as? UIControl {
-            control.sendActions(for: .primaryActionTriggered)
-            activated = true
-        }
+        let refused = activate(found, of: capture)
         Diagnostics.log(.remote, "Agent pressed \(element.identifier ?? "an element without identifier")")
-        return activated ? ("pressed " + description, nil) : (nil, "could not activate " + description)
+        if let refused { return (nil, "could not activate \(description) (\(refused))") }
+        return ("pressed " + description, nil)
     }
 
     // MARK: Keys

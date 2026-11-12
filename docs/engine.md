@@ -138,7 +138,7 @@ shows. It wraps one `WKWebView` and gives `BrowserTab` a small Swift API:
   (`CrashRecovery` in BrowserCore). Before this, every crash reloaded, so a
   page that crashed while loading reloaded forever.
 - `alert`, `confirm` and `prompt` arrive through the three `WKUIDelegate`
-  panel methods and show as the app's alerts (`TVDialog`) titled with the host of the
+  panel methods and show as native alerts titled with the host of the
   frame that called them, so an ad in a frame cannot pass for the page.
   A tab in the background, or a page while a menu, prompt or the player
   is on screen, gets none: the call returns at once (`confirm` false,

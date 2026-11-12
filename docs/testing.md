@@ -1720,7 +1720,8 @@ opens; an unknown id is `profile-gone`; after the app was away the locked
 profile sends no tabs or page, Back and Home answer `locked`, and its PIN
 from the phone brings its page back. Last it deletes the test profile
 (Edit Profile through the picker's long press, as `axe` presses it; the
-dialog's Delete from the phone's list, `ctl`, as any listed control). The per-session PIN lock adds seven
+alert's Delete from the phone's list, `ctl`, as any listed control; the TV
+chooses the action, `SystemAlertPress`). The per-session PIN lock adds seven
 checks: a new PIN locks the phone's own session, a wrong and the right PIN
 on its pad, another session staying locked, and the locked session after
 Lock After. 91 checks; on 2026-11-08 they passed in the simulator on

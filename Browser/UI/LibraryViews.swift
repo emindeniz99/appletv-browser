@@ -337,15 +337,10 @@ struct HistoryView: View {
         }
         .onAppear(perform: reload)
         .onChange(of: library.historyRevision) { reload() }
-        .tvDialog(isPresented: $confirmClear) {
-            TVDialog(
-                title: String(localized: "Clear all browsing history?"),
-                actions: [
-                    .init(
-                        String(localized: "Clear"), role: .destructive, identifier: "history.clearConfirm.destructive",
-                        handler: onClear),
-                    .cancel(),
-                ])
+        .alert("Clear all browsing history?", isPresented: $confirmClear) {
+            Button("Clear", role: .destructive) { onClear() }
+                .accessibilityIdentifier("history.clearConfirm.destructive")
+            Button("Cancel", role: .cancel) {}
         }
     }
 

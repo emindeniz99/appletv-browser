@@ -1,5 +1,5 @@
-# System alerts the app keeps on purpose, checked by scripts/lint/alerts.py: path | the line, trimmed.
-# Each entry covers one occurrence; the comment above it says why a phone never needs to press it.
-# None today (2026-11-12): every alert is a TVDialog. A question only the Siri Remote may answer
-# ("Allow a new phone?", "Allow Trusted Rules?") is a SwiftUI view whose buttons' identifiers start
-# with `tvOnly.`, not an entry here.
+# System alerts the lint would refuse, kept on purpose; checked by scripts/lint/alerts.py:
+# path | the line, trimmed. Each entry covers one occurrence; the comment above it says why.
+# None today (2026-11-12): every alert's titles are the app's words or marked as the page's
+# (`SystemAlertPress.markPageWords`), and the questions only the Siri Remote may answer are SwiftUI
+# views with `tvOnly.` identifiers.

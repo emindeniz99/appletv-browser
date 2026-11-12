@@ -132,9 +132,9 @@ nonisolated final class ProfileTests: XCTestCase {
                 until: NSPredicate(format: "hasFocus == true AND label CONTAINS 'Delete Profile'"),
                 presses: 30), "Edit Profile has no Delete")
         XCUIRemote.shared.press(.select)
-        // The confirmation is the app's dialog (`TVDialog`), its Delete found by its identifier.
-        XCTAssertTrue(
-            app.descendants(matching: .any)["dialog"].firstMatch.waitForExistence(timeout: 5), "Delete asked nothing")
+        // The confirmation is an alert; a SwiftUI alert's button carries no identifier into UIKit,
+        // so its Delete is found by its label.
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5), "Delete asked nothing")
         focusInDialog(app, "profiles.delete.confirm.destructive")
         XCUIRemote.shared.press(.select)
         let gone = NSPredicate(format: "exists == false")
@@ -218,8 +218,7 @@ nonisolated final class ProfileTests: XCTestCase {
                 app, until: NSPredicate(format: "hasFocus == true AND label CONTAINS 'Delete Profile'"), presses: 30),
             "Edit Profile has no Delete")
         XCUIRemote.shared.press(.select)
-        XCTAssertTrue(
-            app.descendants(matching: .any)["dialog"].firstMatch.waitForExistence(timeout: 5), "Delete asked nothing")
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5), "Delete asked nothing")
         focusInDialog(app, "profiles.delete.confirm.destructive")
         XCUIRemote.shared.press(.select)
 
@@ -402,7 +401,7 @@ nonisolated final class ProfileTests: XCTestCase {
     /// Right, Left, Down, then Up, until `identifier` has focus in an alert or a dialog.
     @MainActor
     func focusInDialog(_ app: XCUIApplication, _ identifier: String) {
-        // A button found by its label counts too.
+        // An alert's button may not carry its identifier: its label counts too.
         let label = app.buttons[identifier].firstMatch.exists ? app.buttons[identifier].firstMatch.label : "Delete"
         let focused = NSPredicate(format: "hasFocus == true AND (identifier == %@ OR label == %@)", identifier, label)
         let match = app.descendants(matching: .any).matching(focused).firstMatch

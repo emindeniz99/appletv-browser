@@ -125,20 +125,67 @@ public struct AgentSnapshot: Sendable, Equatable {
         }
     }
 
-    /// The identifier an alert's destructive button gets (`markAlertDestructive`).
-    public static let alertDestructive = "alert" + destructiveSuffix
+    /// One of a system alert's actions, as the app reads it from the `UIAlertController`.
+    public struct AlertAction: Sendable, Equatable {
+        public enum Style: Sendable, Equatable { case plain, cancel, destructive }
 
-    /// An alert's buttons are UIKit's: the identifier a SwiftUI alert's button sets never reaches
-    /// them ("Delete Kids?" listed its Delete without `x`), but the alert keeps each action's
-    /// style. The app passes the titles of the alert's destructive actions; the buttons with
-    /// those labels and no identifier of their own become `alertDestructive`.
-    public mutating func markAlertDestructive(titles: Set<String>) {
+        public var title: String?
+        public var style: Style
+
+        public init(title: String?, style: Style) {
+            self.title = title
+            self.style = style
+        }
+    }
+
+    /// The identifier prefix of a system alert's buttons (`identifyAlertButtons`).
+    public static let alertPrefix = "alert."
+
+    /// A system alert button's identifier, made from its title: "Change Keyword…" is
+    /// `alert.change-keyword`, a destructive "Delete" `alert.delete.destructive`.
+    /// A second action with the same title gets `.2` before the suffix.
+    public static func alertIdentifier(title: String, style: AlertAction.Style, occurrence: Int = 1) -> String {
+        var slug = ""
+        var gap = false
+        for character in title.lowercased() {
+            guard character.isLetter || character.isNumber else {
+                gap = true
+                continue
+            }
+            if gap, !slug.isEmpty { slug.append("-") }
+            slug.append(character)
+            gap = false
+        }
+        let id = alertPrefix + (slug.isEmpty ? "button" : slug) + (occurrence > 1 ? ".\(occurrence)" : "")
+        return style == .destructive ? id + destructiveSuffix : id
+    }
+
+    /// A system alert's buttons are UIKit's private views: the identifier a SwiftUI alert's
+    /// button sets never reaches them ("Delete Kids?" listed its Delete without `x`), and their
+    /// press is the action's, not `accessibilityActivate` (`SystemAlertTrigger`). Each button
+    /// with no identifier of its own whose label is an action's title gets that action: the n-th
+    /// button reading a title is the n-th action with it. It also gets `alertIdentifier`, so the
+    /// phone shows a destructive one in red and lists it while a private tab is on screen, except
+    /// when the titles are the page's words (a `<select>`'s options, `pageWords`): then only
+    /// Cancel gets one, as `RemoteScreen.listing` hides a control without one in a private tab.
+    /// Returns the element index to action index map.
+    @discardableResult
+    public mutating func identifyAlertButtons(_ actions: [AlertAction], pageWords: Bool) -> [Int: Int] {
+        var used = Set<Int>()
+        var map: [Int: Int] = [:]
         for index in elements.indices {
             guard elements[index].identifier == nil, elements[index].traits.contains(.button),
-                let label = elements[index].label, titles.contains(label)
+                let label = elements[index].label,
+                let action = actions.indices.first(where: { !used.contains($0) && actions[$0].title == label })
             else { continue }
-            elements[index].identifier = Self.alertDestructive
+            used.insert(action)
+            map[index] = action
+            let style = actions[action].style
+            guard !pageWords || style == .cancel else { continue }
+            let occurrence = actions[..<action].filter { $0.title == label }.count + 1
+            elements[index].identifier = Self.alertIdentifier(title: label, style: style, occurrence: occurrence)
         }
+        return map
     }
 
     public enum Trait: String, Sendable, CaseIterable, Comparable {

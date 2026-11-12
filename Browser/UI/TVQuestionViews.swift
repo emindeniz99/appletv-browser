@@ -15,9 +15,9 @@
 //    paired phone lists its buttons as it lists the sheet's. Not Now holds focus at the start, since
 //    both other answers change something; Menu is Not Now.
 //
-//  SwiftUI, not UIAlertController: an alert's buttons do nothing when pressed from the phone
-//  (docs/bugs/2026-11-10-phone-alert-buttons-do-nothing.md), and these follow the TV's other
-//  questions (`PhoneApprovalView`, `SharePromptView`).
+//  SwiftUI, not a system alert: a phone presses a system alert's buttons (`SystemAlertPress`), and
+//  the `tvOnly.` identifiers that keep a phone away never reach them (`scripts/lint/alerts.py`).
+//  These follow the TV's other questions (`PhoneApprovalView`, `SharePromptView`).
 //
 
 import BrowserCore

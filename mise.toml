@@ -60,7 +60,7 @@ description = "Glass patterns that flash focusable buttons white (scripts/lint/g
 run = "python -I scripts/lint/glass-focus.py"
 
 [tasks."lint:alerts"]
-description = "No system alert, whose buttons a phone cannot press (scripts/lint/alerts.py, docs/bugs/2026-11-10-phone-alert-buttons-do-nothing.md)"
+description = "System alerts the phone can press safely: no tvOnly question as one, page words marked (scripts/lint/alerts.py, docs/remote.md)"
 run = "python -I scripts/lint/alerts.py"
 
 [tasks."lint:pbxproj"]

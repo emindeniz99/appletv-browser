@@ -1,6 +1,6 @@
 # A UIKit alert's buttons do nothing from the phone
 
-Status: fixed (ef8a0d6, fd5c29a)
+Status: fixed (ef8a0d6, fd5c29a, 43e6865)
 
 Found by the add-ons work (`feat/phone-addons`, 2026-11-10, tvOS 27.2
 simulator). On screens without the pointer, the phone lists the TV's
@@ -38,3 +38,18 @@ starting focus and Menu. `mise run lint:alerts` (`b55fb54`) fails on a new
 system alert in the app; on the code before the fix it reported every
 one. The e2e checks press Delete Profile and Hide This Element? from the
 phone's list (`8eea286`) instead of through `axe`.
+
+**History.** The fix above replaced tvOS's own alerts, and they no longer
+looked like Safari's. The owner chose system alerts again (option C,
+2026-11-12, `43e6865`), with the phone pressing their buttons through a private UIKit
+method checked at run time:
+`-[UIAlertController _dismissAnimated:triggeringAction:]`, which closes the
+alert and then runs the action's handler, as a press on the TV does. It
+worked in the tvOS 27.2 simulator for UIKit alerts (a page's `confirm`,
+`alert`, `prompt` with typed text, a `<select>`) and SwiftUI ones (a
+confirmation dialog's action ran and its binding turned false; Clear
+Cache). Every dialog is a system alert again, `TVDialog` stays unused as
+the fallback design, and the phone shows "Answer on the TV" on a tvOS
+without the method. `lint:alerts` now checks what the screen list needs
+from a system alert instead of forbidding one
+([done](../roadmap/done/2026-11-12-system-alerts-phone.md)).

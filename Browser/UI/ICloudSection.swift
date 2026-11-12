@@ -53,25 +53,19 @@ struct ICloudSection: View {
                 ForEach(lines, id: \.self) { Text($0) }
             }
         }
-        .tvDialog(isPresented: $confirmingRemove) {
-            TVDialog(
-                title: String(localized: "Remove from iCloud?"),
-                message: String(
-                    localized:
-                        "Every profile's copy in iCloud is deleted, also the ones other Apple TVs put there. The data on each Apple TV stays."
-                ),
-                actions: [
-                    .init(
-                        String(localized: "Remove"), role: .destructive,
-                        identifier: "settings.iCloudRemove.confirm.destructive"
-                    ) {
-                        let removed = service.removeFromICloud()
-                        message = String(
-                            localized: "Removed \(removed) items from iCloud. Sync with iCloud is off.",
-                            comment: "After Remove from iCloud")
-                    },
-                    .cancel(),
-                ])
+        .alert("Remove from iCloud?", isPresented: $confirmingRemove) {
+            Button("Remove", role: .destructive) {
+                let removed = service.removeFromICloud()
+                message = String(
+                    localized: "Removed \(removed) items from iCloud. Sync with iCloud is off.",
+                    comment: "After Remove from iCloud")
+            }
+            .accessibilityIdentifier("settings.iCloudRemove.confirm.destructive")
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(
+                "Every profile's copy in iCloud is deleted, also the ones other Apple TVs put there. The data on each Apple TV stays."
+            )
         }
     }
 

@@ -13,7 +13,9 @@
 //
 //  The phone's Select on these screens activates the focused control, as VoiceOver does: SwiftUI's
 //  focus items are not responders, so a made-up press reached nothing (simulator, 2026-11-07).
-//  Back closes one level: a dialog's Cancel, a pushed page, a panel through its own dismiss.
+//  Back closes one level: an alert's Cancel, a pushed page, a panel through its own dismiss. On a
+//  system alert a press chooses the button's action (`SystemAlertPress`); activating it does
+//  nothing.
 //
 
 import BrowserCore
@@ -30,6 +32,9 @@ final class PhoneScreen {
     private weak var browser: BrowserViewController?
     /// The object each listed control came from, in the list's order.
     private var objects: [WeakObject] = []
+    /// For a system alert on top: the action each listed control stands for, in the list's order.
+    private var alertActions: [Int?] = []
+    private weak var alert: UIAlertController?
     private var lastID = 0
     private var topKey: ObjectIdentifier?
     private var pending: DispatchWorkItem?
@@ -64,6 +69,7 @@ final class PhoneScreen {
         pending = nil
         current = nil
         objects = []
+        alertActions = []
         topKey = nil
     }
 
@@ -108,6 +114,8 @@ final class PhoneScreen {
             of: capture.snapshot, hiding: Self.privateTexts(browser),
             privateOnScreen: browser.currentTab?.isPrivate ?? false)
         objects = listing.elements.map { WeakObject(capture.objects[$0]) }
+        alertActions = listing.elements.map { capture.alertActions[$0] }
+        alert = capture.alert
         guard listing.sections != current?.sections else { return }
         lastID += 1
         current = RemoteScreen(id: lastID, sections: listing.sections)
@@ -145,14 +153,15 @@ final class PhoneScreen {
         }
         let control = current.sections.flatMap(\.controls)[index]
         guard control.disabled != true else { return "disabled" }
-        var activated = object.accessibilityActivate()
-        if !activated, let control = object as? UIControl {
-            control.sendActions(for: .primaryActionTriggered)
-            activated = true
+        // A system alert's button chooses its action, as the Siri Remote's Select does.
+        if alertActions[index] != nil || alert != nil, Self.top(of: browser) !== alert {
+            refresh(after: 0)
+            return "screen-changed"
         }
+        let refused = AgentInspector.activate(object, alertAction: alertActions[index], of: alert)
         Diagnostics.log(.remote, "Phone pressed a listed control (\(control.kind.rawValue))")
         refresh(after: 0.6)
-        return activated ? nil : "not-pressed"
+        return refused
     }
 
     /// The topmost controller on screen.
@@ -163,36 +172,35 @@ final class PhoneScreen {
     }
 
     /// The Siri Remote's Select on a screen without the pointer: activates the focused control, as
-    /// VoiceOver does. False when nothing listed has focus.
-    static func select(in browser: BrowserViewController) -> Bool {
+    /// VoiceOver does; on a system alert, chooses the focused button's action. Nil, or a notice
+    /// code (`nothing-focused` when nothing listed has focus).
+    static func select(in browser: BrowserViewController) -> String? {
         let capture = AgentInspector.capture(browser)
         guard let index = capture.snapshot.elements.firstIndex(where: \.isFocused),
             !capture.snapshot.elements[index].traits.contains(.disabled)
-        else { return false }
-        let object = capture.objects[index]
-        if object.accessibilityActivate() { return true }
-        guard let control = object as? UIControl else { return false }
-        control.sendActions(for: .primaryActionTriggered)
-        return true
+        else { return "nothing-focused" }
+        let refused = AgentInspector.activate(index, of: capture)
+        return refused == "not-pressed" ? "nothing-focused" : refused
     }
 
-    /// The Siri Remote's Back on a screen without the pointer, one level at a time: a dialog's
+    /// The Siri Remote's Back on a screen without the pointer, one level at a time: an alert's
     /// Cancel, a pushed page popped, a panel closed through its own dismiss (`PanelDismissals`),
-    /// else the screen on top closed. It never reaches tvOS, so it never leaves the app.
-    static func back(in browser: BrowserViewController) {
+    /// else the screen on top closed. It never reaches tvOS, so it never leaves the app. Nil, or a
+    /// notice code for the phone.
+    static func back(in browser: BrowserViewController) -> String? {
         let top = top(of: browser)
-        if let dialog = top as? TVDialogHost { return dialog.cancel() }
-        // The app shows no UIKit alert of its own (scripts/lint/alerts.py); one a system framework
-        // shows still closes through its Cancel.
+        if let dialog = top as? TVDialogHost {
+            dialog.cancel()
+            return nil
+        }
         if let alert = top as? UIAlertController {
-            let cancel = alert.actions.first { $0.style == .cancel }?.title
-            let capture = AgentInspector.capture(browser)
-            if let cancel, let index = capture.snapshot.elements.firstIndex(where: { $0.label == cancel }),
-                capture.objects[index].accessibilityActivate()
-            {
-                return
+            // Its Cancel, chosen as the Siri Remote's Menu does; an alert with neither Cancel nor
+            // a single action just closes (a page's dialog then still gets its answer, `OnceReply`).
+            guard let action = SystemAlertPress.backAction(of: alert) else {
+                alert.dismiss(animated: true)
+                return nil
             }
-            return alert.dismiss(animated: true)
+            return SystemAlertPress.choose(action, of: alert)
         }
         if let navigation = navigationController(in: top), navigation.viewControllers.count > 1 {
             navigation.popViewController(animated: true)
@@ -203,6 +211,7 @@ final class PhoneScreen {
         } else {
             top.presentingViewController?.dismiss(animated: true)
         }
+        return nil
     }
 
     /// The navigation stack inside `controller`, if it has one.
