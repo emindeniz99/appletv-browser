@@ -106,7 +106,8 @@ nonisolated final class PlayerAndSignIn: XCTestCase {
         resetState()
         let app = launch(page: "/auth/digest", expectsPage: false)
         signIn(app, user: "wb", password: "wrong")
-        let again = app.alerts.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'not accepted'")).firstMatch
+        let again = app.descendants(matching: .any)["dialog"].staticTexts
+            .matching(NSPredicate(format: "label CONTAINS[c] 'not accepted'")).firstMatch
         XCTAssertTrue(again.waitForExistence(timeout: 10), "a wrong password did not ask again")
         signIn(app, user: "wb", password: "test")
         XCTAssertTrue(waitForState("auth-digest", "wb"), "the page did not open signed in")
@@ -119,14 +120,13 @@ nonisolated final class PlayerAndSignIn: XCTestCase {
     func testCertificateErrorNamesTheHost() throws {
         let https = try XCTUnwrap(httpsServer, "no HTTPS address for \(server)")
         let app = launch(page: nil, opening: https + "/find")
-        let alert = app.alerts.firstMatch
+        let alert = app.descendants(matching: .any)["dialog"].firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 15), "no certificate error screen")
         let host = URL(string: https)?.host ?? ""
         let texts = alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: "\n")
         XCTAssertTrue(texts.contains(host), "the screen does not name the host:\n\(texts)")
         XCTAssertTrue(texts.lowercased().contains("not trusted"), "the screen does not say what failed:\n\(texts)")
-        // XCUITest counts two buttons in a tvOS alert with one action; what matters is that no
-        // label offers anything but Go Back.
+        // What matters is that no label offers anything but Go Back.
         let labels = Set(alert.buttons.allElementsBoundByIndex.map(\.label).filter { !$0.isEmpty })
         XCTAssertEqual(labels, ["Go Back"], "only Go Back: no way to open the page anyway")
         XCUIRemote.shared.press(.select)
@@ -181,7 +181,7 @@ nonisolated final class PlayerAndSignIn: XCTestCase {
         pressKeyboardKey(app, "next")  // the password's keyboard
         app.typeText(password)
         pressKeyboardKey(app, "done")  // back to the prompt
-        let button = app.alerts.buttons["Sign In"].firstMatch
+        let button = app.buttons["signIn.submit"].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 5), "the prompt did not come back after typing")
         // Down from the fields reaches the buttons' row, Right goes from Cancel to Sign In. The
         // frame-based moveFocus kept pressing Down here.

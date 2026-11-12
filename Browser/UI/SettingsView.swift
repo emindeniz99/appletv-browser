@@ -51,67 +51,81 @@ struct SettingsView: View {
             form
         }
         .onExitCommand(perform: dismiss)
-        .alert("Reset \(AppInfo.displayName)?", isPresented: $confirmClearAll) {
-            Button("Reset", role: .destructive) {
-                Task {
-                    await DataCleaner.clearWebsiteData()
-                    onClearHistory()
-                    onClearData()
-                    status = String(localized: "\(AppInfo.displayName) has been reset.")
+        .tvDialog(isPresented: $confirmClearAll) {
+            TVDialog(
+                title: String(localized: "Reset \(AppInfo.displayName)?"),
+                message: String(localized: "Clears cookies, caches, website data and history. Bookmarks are kept."),
+                actions: [
+                    .init(
+                        String(localized: "Reset"), role: .destructive, identifier: "settings.resetConfirm.destructive"
+                    ) {
+                        Task {
+                            await DataCleaner.clearWebsiteData()
+                            onClearHistory()
+                            onClearData()
+                            status = String(localized: "\(AppInfo.displayName) has been reset.")
+                        }
+                    },
+                    .cancel(),
+                ])
+        }
+        .tvDialog(isPresented: $confirmClearCache) {
+            TVDialog(
+                title: String(localized: "Clear Cache?"),
+                message: String(
+                    localized:
+                        "Removes the copies of pages and files sites saved to load faster, then reloads the page. Cookies and what sites stored stay, so you stay signed in."
+                ),
+                actions: [
+                    .init(String(localized: "Clear")) {
+                        Task {
+                            await DataCleaner.clearCache()
+                            onClearCache()
+                            status = String(localized: "Cache cleared. Sites keep your sign-ins.")
+                        }
+                    },
+                    .cancel(),
+                ])
+        }
+        .tvDialog(isPresented: Binding(get: { removingPhone != nil }, set: { if !$0 { removingPhone = nil } })) {
+            removingPhone.map { phone in
+                TVDialog(
+                    title: String(localized: "Remove \(phone.displayName)?"),
+                    message: String(localized: "To connect again, this phone must scan the code on the TV."),
+                    actions: [
+                        .init(
+                            String(localized: "Remove"), role: .destructive,
+                            identifier: "settings.pairedPhone.removeConfirm.destructive"
+                        ) {
+                            PhoneRemote.shared.removePhone(phone.id)
+                            phoneStatus = String(
+                                localized: "\(phone.displayName) removed. The other phones stay paired.")
+                        },
+                        .cancel(),
+                    ])
+            }
+        }
+        .tvDialog(isPresented: Binding(get: { choosingPhone != nil }, set: { if !$0 { choosingPhone = nil } })) {
+            choosingPhone.map { phone in
+                // The dialog has gone when an action runs, so the next question can come at once.
+                var actions: [TVDialog.Action] = [
+                    .init(String(localized: "Rename"), identifier: "settings.pairedPhone.rename") {
+                        renamingPhone = phone
+                    }
+                ]
+                if phone.sharesWithoutAsking(at: Date()) != nil {
+                    actions.append(
+                        .init(String(localized: "Ask Again"), identifier: "settings.pairedPhone.askAgain") {
+                            PhoneRemote.shared.askAgain(phone.id)
+                        })
                 }
+                actions.append(
+                    .init(
+                        String(localized: "Remove"), role: .destructive,
+                        identifier: "settings.pairedPhone.remove.destructive"
+                    ) { removingPhone = phone })
+                return TVDialog(title: phone.displayName, isList: true, actions: actions + [.cancel()])
             }
-            .accessibilityIdentifier("settings.resetConfirm.destructive")
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Clears cookies, caches, website data and history. Bookmarks are kept.")
-        }
-        .alert("Clear Cache?", isPresented: $confirmClearCache) {
-            Button("Clear") {
-                Task {
-                    await DataCleaner.clearCache()
-                    onClearCache()
-                    status = String(localized: "Cache cleared. Sites keep your sign-ins.")
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text(
-                "Removes the copies of pages and files sites saved to load faster, then reloads the page. Cookies and what sites stored stay, so you stay signed in."
-            )
-        }
-        .alert(
-            Text("Remove \(removingPhone?.displayName ?? "")?"),
-            isPresented: Binding(get: { removingPhone != nil }, set: { if !$0 { removingPhone = nil } }),
-            presenting: removingPhone
-        ) { phone in
-            Button("Remove", role: .destructive) {
-                PhoneRemote.shared.removePhone(phone.id)
-                phoneStatus = String(localized: "\(phone.displayName) removed. The other phones stay paired.")
-            }
-            .accessibilityIdentifier("settings.pairedPhone.removeConfirm.destructive")
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("To connect again, this phone must scan the code on the TV.")
-        }
-        .confirmationDialog(
-            Text(choosingPhone?.displayName ?? ""),
-            isPresented: Binding(get: { choosingPhone != nil }, set: { if !$0 { choosingPhone = nil } }),
-            presenting: choosingPhone
-        ) { phone in
-            // The next question waits until this one is gone, or SwiftUI shows neither.
-            Button("Rename") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { renamingPhone = phone }
-            }
-            .accessibilityIdentifier("settings.pairedPhone.rename")
-            if phone.sharesWithoutAsking(at: Date()) != nil {
-                Button("Ask Again") { PhoneRemote.shared.askAgain(phone.id) }
-                    .accessibilityIdentifier("settings.pairedPhone.askAgain")
-            }
-            Button("Remove", role: .destructive) {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { removingPhone = phone }
-            }
-            .accessibilityIdentifier("settings.pairedPhone.remove.destructive")
-            Button("Cancel", role: .cancel) {}
         }
         .sheet(item: $renamingPhone) { phone in
             RenamePhoneView(phone: phone) { renamingPhone = nil }

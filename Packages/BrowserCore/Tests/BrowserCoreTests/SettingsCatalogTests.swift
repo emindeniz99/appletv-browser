@@ -23,10 +23,11 @@ import Testing
         return Set(text.matches(of: key).compactMap { $0.output[1].substring.map(String.init) })
     }
 
-    /// The Settings screen's rows: `accessibilityIdentifier("settings.<row>")`, without the
-    /// `.destructive` the UI tests key on and without an interpolated profile id.
+    /// The Settings screen's rows: `accessibilityIdentifier("settings.<row>")`, and a dialog
+    /// button's `identifier: "settings.<row>"` (`TVDialog.Action`), without the `.destructive` the
+    /// UI tests key on and without an interpolated profile id.
     private static func screenRows() throws -> Set<String> {
-        let row = try Regex(#"accessibilityIdentifier\("settings\.([A-Za-z]+)"#)
+        let row = try Regex(#"(?:accessibilityIdentifier\(|identifier: )"settings\.([A-Za-z]+)"#)
         var rows = Set<String>()
         for file in [
             "UI/SettingsView.swift", "UI/AdBlockingView.swift", "Profiles/ProfilesSection.swift",

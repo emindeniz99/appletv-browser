@@ -60,22 +60,31 @@ struct AdBlockingView: View {
             }
         }
         .navigationTitle("Ad Blocking")
-        .alert("Add a List by Address", isPresented: $addingList) {
-            TextField("https://example.com/filters.txt", text: $listAddress)
-                .keyboardType(.URL)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-            TextField("Name", text: $listName)
-            Button("Add") { addList() }
-            Button("Cancel", role: .cancel) {}
+        .tvDialog(isPresented: $addingList) {
+            TVDialog(
+                title: String(localized: "Add a List by Address"),
+                fields: [
+                    TVDialog.Field(
+                        placeholder: String(localized: "https://example.com/filters.txt"), text: listAddress,
+                        isLiteral: true, keyboard: .URL, identifier: "adBlocking.addList.address"),
+                    TVDialog.Field(
+                        placeholder: String(localized: "Name"), text: listName, identifier: "adBlocking.addList.name"),
+                ],
+                actions: [
+                    .init(String(localized: "Add"), identifier: "adBlocking.addList.add") { values in
+                        listAddress = values.first ?? ""
+                        listName = values.dropFirst().first ?? ""
+                        addList()
+                    },
+                    .cancel(),
+                ])
         }
-        .alert(
-            "The list was not added",
-            isPresented: Binding(get: { listRefusal != nil }, set: { if !$0 { listRefusal = nil } })
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(listRefusal?.localizedDescription ?? "")
+        .tvDialog(isPresented: Binding(get: { listRefusal != nil }, set: { if !$0 { listRefusal = nil } })) {
+            listRefusal.map { refusal in
+                TVDialog(
+                    title: String(localized: "The list was not added"), message: refusal.localizedDescription,
+                    actions: [.cancel(String(localized: "OK"))])
+            }
         }
     }
 
