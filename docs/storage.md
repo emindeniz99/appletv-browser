@@ -1353,20 +1353,44 @@ In the simulator the same folder is under
 
 ## iCloud and Top Shelf
 
-The Top Shelf's favourites, its Continue Watching and their tiles live in
-the App Group `group.<bundle id>` (`ShelfStore` in BrowserCore): the keys
-`shelf.favorites` and `shelf.watching` in the group's suite and the tile
-images in its `Shelf` folder. Continue Watching is the start page's row,
-at most 10 videos, newest first, each with the page's title and address
-and how much was watched, in whole percent (`ShelfWatching`), so the
-player's 10 s saves rewrite it about once per percent, not on every save.
-Its tiles are the favourites' style, one per site, since the app keeps no
-picture of a page by its address (`PageSnapshots` are per tab). Only the
-active profile's are written, and only when it is not Guest and has no PIN;
-switching to Guest or a PIN profile, or setting a PIN on the open profile,
-clears both (`ShelfFavorites.mayShow`). The group needs an explicit App ID,
-so on a device the Top Shelf works only with your own `APP_BUNDLE_ID`
-([README](../README.md#names)).
+The Top Shelf's favourites, its Continue Watching, the layout chosen and
+their pictures live in the App Group `group.<bundle id>` (`ShelfStore` in
+BrowserCore): the keys `shelf.favorites`, `shelf.watching` and `shelf.layout`
+in the group's suite and the pictures in its `Shelf` folder. Continue
+Watching is the start page's row, at most 10 videos, newest first, each
+with the page's title and address, its length and how much was watched, in
+whole percent (`ShelfWatching`), so the player's 10 s saves rewrite it
+about once per percent, not on every save.
+
+Settings > Top Shelf (owner, 2026-11-12) picks the layout; one function,
+`ShelfContent.make`, decides what shows, and the app and the extension
+both call it:
+
+| Setting | Something to continue | Nothing to continue |
+| --- | --- | --- |
+| Automatic (default) | the carousel of the videos | the rows (favourites only) |
+| Rows | Continue Watching in 16:9 tiles with a progress bar, then the favourites in square tiles | the favourites' row |
+| Carousel | the carousel of the videos | the carousel of the favourites |
+
+Guest and a profile with a PIN show tvOS's default picture in every layout.
+
+The app draws only the pictures the layout shows and deletes the rest: a
+16:9 tile per video and a 400 × 400 tile per favourite (the site's colour,
+its icon small in the middle) for the rows; a 1920 × 1080 JPEG per item for
+the carousel, with the title, the site and, for a video, a progress bar and
+the minutes left drawn in, since the carousel's actions style draws only its
+Play and More Info buttons. A video's picture is its page's snapshot when an
+open normal tab has the page in its history (`ShelfSnapshot`, the visit seen
+last; never a private tab's), else the site's tile. tvOS keeps a shelf
+picture by its file name and did not read a file drawn again under the same
+name, so the names carry what the picture shows and a drawing version. Seen
+in the simulator: 11 pictures for 10 favourites and one video took 1.2 MB.
+
+Only the active profile's are written, and only when it is not Guest and
+has no PIN; switching to Guest or a PIN profile, or setting a PIN on the
+open profile, clears all of it (`ShelfFavorites.mayShow`). The group needs
+an explicit App ID, so on a device the Top Shelf works only with your own
+`APP_BUNDLE_ID` ([README](../README.md#names)).
 
 The iCloud bookmark sync never ran under the old wildcard profile and is
 gone (`960adbc`). It needs an iCloud container (`iCloud.<bundle id>`),
