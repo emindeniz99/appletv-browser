@@ -2,13 +2,16 @@
 //  TopShelfPublisher.swift
 //  Browser
 //
-//  Keeps the Top Shelf in step with your favourites: renders a tile for each one into the
-//  App Group shared with the Top Shelf extension (`ShelfStore`) and tells tvOS the shelf changed.
-//  Only the active profile's, and only when `ShelfFavorites.mayShow` allows it; otherwise the
-//  shelf is cleared (`ProfileContext.updateTopShelf`).
+//  Keeps the Top Shelf in step with Continue Watching and your favourites: renders a tile for each
+//  into the App Group shared with the Top Shelf extension (`ShelfStore`) and tells tvOS the shelf
+//  changed. Only the active profile's, and only when `ShelfFavorites.mayShow` allows it; otherwise
+//  the shelf is cleared (`ProfileContext.updateTopShelf`). Continue Watching comes from the
+//  profile's store, which keeps positions for normal tabs only, so a private tab's video never
+//  reaches the shelf.
 //
 
 import BrowserCore
+import BrowserStore
 import Observation
 import SwiftUI
 import TVServices
@@ -19,20 +22,33 @@ final class TopShelfPublisher {
 
     private var observation: Task<Void, Never>?
     private var publishTask: Task<Void, Never>?
+    /// The store whose position changes the shelf follows, to stop following it.
+    private weak var watchedStore: BrowserStore?
     private let maxItems = 12
+    /// The favourites to show; nil until they are first read, so nothing is published before.
+    private var favorites: [ShelfFavorites.Item]?
+    private var watching: [ShelfWatching.Item] = []
 
-    /// Publishes the favourites a second after it starts, and again after every change once they
-    /// have been still for a second.
-    func start(library: LibraryStore) {
-        observation?.cancel()
+    /// Publishes the shelf a second after it starts, and again after every change to the
+    /// favourites or to Continue Watching once they have been still for a second.
+    func start(library: LibraryStore, store: BrowserStore) {
+        stop()
+        watchedStore = store
+        watching = Self.watching(in: store)
+        store.onPositionsChange = { [weak self, weak store] in
+            guard let self, let store else { return }
+            let items = Self.watching(in: store)
+            guard items != watching else { return }
+            watching = items
+            publishSoon()
+        }
         observation = Task { [weak self, maxItems] in
-            var last: [ShelfFavorites.Item]?
             let favorites = Observations {
                 library.favorites.prefix(maxItems).map { ShelfFavorites.Item(title: $0.title, url: $0.url) }
             }
-            for await items in favorites where items != last {
-                last = items
-                self?.publish(items)
+            for await items in favorites where items != self?.favorites {
+                self?.favorites = items
+                self?.publishSoon()
             }
         }
     }
@@ -40,39 +56,68 @@ final class TopShelfPublisher {
     /// Guest, or a profile with a PIN: nothing of it reaches the Top Shelf, and what another
     /// profile published goes too, so the shelf shows tvOS's empty state.
     func clear() {
-        observation?.cancel()
-        observation = nil
-        publishTask?.cancel()
-        publishTask = nil
+        stop()
         ShelfStore.group()?.clear()
         TVTopShelfContentProvider.topShelfContentDidChange()
     }
 
-    private func publish(_ items: [ShelfFavorites.Item]) {
+    private func stop() {
+        observation?.cancel()
+        observation = nil
+        publishTask?.cancel()
+        publishTask = nil
+        watchedStore?.onPositionsChange = {}
+        watchedStore = nil
+        favorites = nil
+        watching = []
+    }
+
+    private static func watching(in store: BrowserStore) -> [ShelfWatching.Item] {
+        ShelfWatching.items(from: store.continueWatching(limit: ShelfWatching.maxItems))
+    }
+
+    private func publishSoon() {
+        guard let favorites else { return }
+        let watching = self.watching
         publishTask?.cancel()
         publishTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
-            guard !Task.isCancelled else { return }
-            guard let store = ShelfStore.group() else { return }
+            guard !Task.isCancelled, let store = ShelfStore.group() else { return }
             let folder = store.folder
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            var published: [ShelfFavorites.Item] = []
-            for var item in items {
-                let name = Self.fileName(for: item.url)
-                let file = folder.appendingPathComponent(name)
-                if !FileManager.default.fileExists(atPath: file.path) {
-                    let icon = await FaviconStore.shared.image(for: item.url, allowsNetwork: true)
-                    guard !Task.isCancelled else { return }
-                    if let png = self?.renderTile(for: item.url, icon: icon) { try? png.write(to: file) }
-                }
-                if FileManager.default.fileExists(atPath: file.path) { item.image = name }
-                published.append(item)
+            var shownFavorites: [ShelfFavorites.Item] = []
+            for var item in favorites {
+                item.image = await self?.tile(
+                    named: Self.fileName(for: item.url.normalizedForComparison), url: item.url, in: folder)
+                guard !Task.isCancelled else { return }
+                shownFavorites.append(item)
             }
-            guard !Task.isCancelled else { return }
-            Self.removeUnused(in: folder, keeping: Set(published.compactMap(\.image)))
-            store.save(ShelfFavorites(items: published))
+            // One tile per site: the app keeps no picture of a page by its address.
+            var shownWatching: [ShelfWatching.Item] = []
+            for var item in watching {
+                let site = "site:" + URLResolver.displayHost(item.url)
+                item.image = await self?.tile(named: Self.fileName(for: site), url: item.url, in: folder)
+                guard !Task.isCancelled else { return }
+                shownWatching.append(item)
+            }
+            let used = Set(shownFavorites.compactMap(\.image) + shownWatching.compactMap(\.image))
+            Self.removeUnused(in: folder, keeping: used)
+            store.save(ShelfFavorites(items: shownFavorites))
+            store.save(ShelfWatching(items: shownWatching))
             TVTopShelfContentProvider.topShelfContentDidChange()
         }
+    }
+
+    /// The tile `name` in `folder` for the site of `url`, rendered when it is not there yet; nil
+    /// when it could not be made.
+    private func tile(named name: String, url: URL, in folder: URL) async -> String? {
+        let file = folder.appendingPathComponent(name)
+        if !FileManager.default.fileExists(atPath: file.path) {
+            let icon = await FaviconStore.shared.image(for: url, allowsNetwork: true)
+            guard !Task.isCancelled else { return nil }
+            if let png = renderTile(for: url, icon: icon) { try? png.write(to: file) }
+        }
+        return FileManager.default.fileExists(atPath: file.path) ? name : nil
     }
 
     private func renderTile(for url: URL, icon: UIImage?) -> Data? {
@@ -81,9 +126,9 @@ final class TopShelfPublisher {
         return renderer.uiImage?.pngData()
     }
 
-    /// Stable per site, so tiles are only rendered once.
-    private static func fileName(for url: URL) -> String {
-        let hash = url.normalizedForComparison.unicodeScalars.reduce(UInt64(5381)) {
+    /// Stable per key, so tiles are only rendered once.
+    private static func fileName(for key: String) -> String {
+        let hash = key.unicodeScalars.reduce(UInt64(5381)) {
             ($0 << 5) &+ $0 &+ UInt64($1.value)
         }
         return String(hash, radix: 16) + ".png"
