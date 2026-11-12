@@ -3,6 +3,19 @@
 Mockups for the owner to try and choose from, and designs for features
 before they are built. Neither is the product.
 
+- [`../../DESIGN.md`](../../DESIGN.md): the design rules and tokens for
+  every screen (agreed with the owner 2026-11-12, not built), and
+  [`2026-11-12-safari-for-tvos.md`](2026-11-12-safari-for-tvos.md): why,
+  what was rejected, the owner's answers and each stage's files and risks
+  (ROADMAP Next 6 has the stages).
+- [`2026-11-12-safari-for-tvos-concept.html`](2026-11-12-safari-for-tvos-concept.html):
+  the proposed screens as drawings, ten 1920 × 1080 mockups in inline
+  SVG with made-up `.example` sites and no Apple artwork. One
+  self-contained file, light and dark; open it in a browser. It is
+  generated: edit
+  [`2026-11-12-safari-for-tvos-concept/gen.py`](2026-11-12-safari-for-tvos-concept/gen.py)
+  and run
+  `python3 -I docs/design/2026-11-12-safari-for-tvos-concept/gen.py docs/design/2026-11-12-safari-for-tvos-concept.html`.
 - [`profiles.md`](profiles.md): browser profiles (ROADMAP Next 10).
 - [`open-on-tv.md`](open-on-tv.md): the "Open on TV" Shortcut (ROADMAP
   Later).
