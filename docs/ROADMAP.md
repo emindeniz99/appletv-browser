@@ -410,8 +410,6 @@ Decided by the owner on 2026-11-12, being built:
 - **More on the Top Shelf.** Continue Watching with each video's progress
   (`TVTopShelfSectionedItem.playbackProgress`) in a section above the
   favourites, under the same PIN and Guest rule.
-- **Picture in Picture** for videos in the native player: keep watching in
-  a corner while browsing another page.
 
 **Report the two scriptlet escape bugs to AdGuard's SafariConverterLib**
 (owner, 2026-11-08). Both are fixed only in our vendored copy
