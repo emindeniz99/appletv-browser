@@ -793,7 +793,7 @@ extension ProfileBackup {
         return CustomBlocklists(lists: lists)
     }
 
-    private static func isDigest(_ text: String) -> Bool { text.count == 64 && text.allSatisfy(\.isHexDigit) }
+    static func isDigest(_ text: String) -> Bool { text.count == 64 && text.allSatisfy(\.isHexDigit) }
 
     /// Whether a script's files are all there and each matches its record's digest: `.ok`, or
     /// `.noCode` when its own file or one it needs is missing (the record comes back without code),
@@ -823,7 +823,7 @@ extension ProfileBackup {
     }
 
     /// Whether the records fit the add-ons' share together, as the libraries count it.
-    private static func addOnsFit(_ scripts: [InstalledUserscript], _ extensions: [InstalledExtension]) -> Bool {
+    static func addOnsFit(_ scripts: [InstalledUserscript], _ extensions: [InstalledExtension]) -> Bool {
         let encoder = JSONEncoder()
         let share = DefaultsBudget.addOns
         guard let mine = try? encoder.encode(scripts), let theirs = try? encoder.encode(extensions) else {
@@ -903,7 +903,7 @@ extension ProfileBackup {
     }
 
     /// A file's name as a record keeps it: one line, at most `UserscriptEdit.maxFileName` characters.
-    private static func cleanFileName(_ name: String) -> String {
+    static func cleanFileName(_ name: String) -> String {
         String(
             name.filter { !$0.isNewline && $0.unicodeScalars.allSatisfy { $0.value >= 32 } }
                 .prefix(UserscriptEdit.maxFileName))
