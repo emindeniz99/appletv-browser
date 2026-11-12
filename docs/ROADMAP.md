@@ -394,6 +394,21 @@ an iCloud container, `iCloud.<bundle id>`, not added yet:
 
 - iCloud sync of favorites and history. The store's models already avoid
   unique attributes and give every property a default, as CloudKit needs.
+  Everything the app keeps in iCloud goes under one top-level name of its
+  own (a CloudKit zone, a key prefix), so another app given the same App
+  ID later does not clash with it (owner, 2026-11-12). Development builds
+  reach CloudKit's development environment; no App Store Connect record is
+  needed for that.
+
+Asked of the owner on 2026-11-12, open:
+
+- **Clear the HSTS hosts and HTTP/3 hints** with Clear Cookies & Website
+  Data. WebKit's public data types leave them out, so only deleting the
+  profile removes them today ([`privacy.md`](privacy.md)); clearing them
+  needs WebKit's private data types.
+- **More on the Top Shelf.** Continue Watching with each video's progress
+  (`TVTopShelfSectionedItem.playbackProgress`) in a section above the
+  favourites, under the same PIN and Guest rule.
 
 **Report the two scriptlet escape bugs to AdGuard's SafariConverterLib**
 (owner, 2026-11-08). Both are fixed only in our vendored copy
