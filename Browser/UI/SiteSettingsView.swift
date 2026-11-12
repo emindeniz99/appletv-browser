@@ -117,29 +117,39 @@ struct SiteSettingsForm: View {
         .navigationDestination(isPresented: $showRequestAs) {
             ChoiceList(title: "Request As", selection: preference(\.requestAs), choices: requestAsChoices)
         }
-        .alert("Clear data for \(site)?", isPresented: $confirmClear) {
-            Button("Clear", role: .destructive, action: clearData)
-                .accessibilityIdentifier("site.clearDataConfirm.destructive")
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            if isPrivate {
-                Text("Removes the cookies and data this site keeps in your private tabs.")
-            } else {
-                Text("Removes this site's cookies, caches and stored data. You'll be signed out of it.")
-            }
+        .tvDialog(isPresented: $confirmClear) {
+            TVDialog(
+                title: String(localized: "Clear data for \(site)?"),
+                message: isPrivate
+                    ? String(localized: "Removes the cookies and data this site keeps in your private tabs.")
+                    : String(
+                        localized: "Removes this site's cookies, caches and stored data. You'll be signed out of it."
+                    ),
+                actions: [
+                    .init(
+                        String(localized: "Clear"), role: .destructive, identifier: "site.clearDataConfirm.destructive",
+                        handler: clearData),
+                    .cancel(),
+                ])
         }
-        .alert("Reset \(site)?", isPresented: $confirmReset) {
-            Button("Reset", role: .destructive, action: reset)
-                .accessibilityIdentifier("site.resetConfirm.destructive")
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            if isPrivate {
-                Text(
-                    "Your changes for this site in private tabs are forgotten, and it follows its normal settings again."
-                )
-            } else {
-                Text("Every setting for this site goes back to Default, and its hidden elements show again.")
-            }
+        .tvDialog(isPresented: $confirmReset) {
+            TVDialog(
+                title: String(localized: "Reset \(site)?"),
+                message: isPrivate
+                    ? String(
+                        localized:
+                            "Your changes for this site in private tabs are forgotten, and it follows its normal settings again."
+                    )
+                    : String(
+                        localized:
+                            "Every setting for this site goes back to Default, and its hidden elements show again."
+                    ),
+                actions: [
+                    .init(
+                        String(localized: "Reset"), role: .destructive, identifier: "site.resetConfirm.destructive",
+                        handler: reset),
+                    .cancel(),
+                ])
         }
     }
 

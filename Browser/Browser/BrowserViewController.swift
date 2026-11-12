@@ -2254,16 +2254,14 @@ final class BrowserViewController: UIViewController {
 
     private func presentSelect(options: [String], selected: Int, in tab: BrowserTab) {
         guard !options.isEmpty else { return }
-        let sheet = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
-        for (index, option) in options.enumerated() {
-            let title = index == selected ? "✓  \(option)" : option
-            sheet.addAction(
-                UIAlertAction(title: title, style: .default) { [weak tab] _ in
-                    tab?.runPointer(PageScripts.selectOption(index))
-                })
+        // The options are the page's words: no identifiers, so a phone does not list them while a
+        // private tab is on screen (TVDialog.Action).
+        let choices = options.enumerated().map { index, option in
+            TVDialog.Action(index == selected ? "✓  \(option)" : option) { [weak tab] in
+                tab?.runPointer(PageScripts.selectOption(index))
+            }
         }
-        sheet.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
-        present(sheet, animated: true)
+        present(TVDialog(isList: true, actions: choices + [.cancel()]))
     }
 
     // MARK: Menu & panels
@@ -2424,7 +2422,9 @@ final class BrowserViewController: UIViewController {
 
     /// Opens a site from outside the browser (a Top Shelf favourite, `appletvbrowser://open`): in
     /// the current tab if it's a normal tab showing the start page, otherwise in a new normal tab.
-    func open(_ url: URL) {
+    /// With `resume` (a Top Shelf video's Play) its video plays once the page has loaded, from
+    /// where it stopped, as from the start page's Continue Watching.
+    func open(_ url: URL, resume: Bool = false) {
         // A userscript or an extension from outside (the phone, a deep link) goes straight to the
         // install sheet, without a tab that would be left empty.
         if UserscriptAddress.isInstallable(url) || ExtensionAddress.opensInstallSheet(url) {
@@ -2433,12 +2433,18 @@ final class BrowserViewController: UIViewController {
         }
         let load = { [weak self] in
             guard let self else { return }
+            let tab: BrowserTab
             if TestMode.privateTabs {
-                self.tabManager.newTab(url: url, isPrivate: true)
-            } else if let tab = self.currentTab, tab.isStartPage, !tab.isPrivate {
-                tab.load(url)
+                tab = self.tabManager.newTab(url: url, isPrivate: true)
+            } else if let current = self.currentTab, current.isStartPage, !current.isPrivate {
+                current.load(url)
+                tab = current
             } else {
-                self.tabManager.newTab(url: url)
+                tab = self.tabManager.newTab(url: url)
+            }
+            if resume {
+                self.resumeTab = tab
+                self.resumeTabStartedLoading = false
             }
         }
         if presentedViewController != nil { dismiss(animated: false, completion: load) } else { load() }
@@ -3257,14 +3263,15 @@ final class BrowserViewController: UIViewController {
                     localized:
                         "\(selection.label)\n\(selection.selector)\n\nIt will stay hidden on \(site) and its subdomains, also after a reload. Settings > Userscripts lists it."
                 )
-            let alert = UIAlertController(
-                title: String(localized: "Hide This Element?"), message: message, preferredStyle: .alert)
-            alert.addAction(
-                UIAlertAction(title: String(localized: "Hide"), style: .default) { [weak self] _ in
-                    self?.hidePickedElement(selection, site: site, in: tab)
-                })
-            alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
-            self.present(alert, animated: true)
+            self.present(
+                TVDialog(
+                    title: String(localized: "Hide This Element?"), message: message,
+                    actions: [
+                        .init(String(localized: "Hide"), identifier: "hideElement.hide") { [weak self] in
+                            self?.hidePickedElement(selection, site: site, in: tab)
+                        },
+                        .cancel(),
+                    ]))
         }
     }
 
@@ -3287,15 +3294,14 @@ final class BrowserViewController: UIViewController {
 
     private func presentEngineUnavailableAlert() {
         Diagnostics.log(.engine, "Web engine unavailable: \(WebKitRuntime.unavailableReason)")
-        let alert = UIAlertController(
-            title: String(localized: "Web Engine Unavailable"),
-            message: String(
-                localized:
-                    "This version of tvOS doesn't include the WebKit engine this browser relies on. Please check for an app update."
-            ),
-            preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
-        present(alert, animated: true)
+        present(
+            TVDialog(
+                title: String(localized: "Web Engine Unavailable"),
+                message: String(
+                    localized:
+                        "This version of tvOS doesn't include the WebKit engine this browser relies on. Please check for an app update."
+                ),
+                actions: [.init(String(localized: "OK"))]))
     }
 }
 
@@ -3326,16 +3332,17 @@ extension BrowserViewController: BrowserTabDelegate {
             answer.reply(nil)
             return
         }
-        let alert = UIAlertController(
-            title: String(localized: "Let \(script) Reach \(host)?"),
-            message: String(
-                localized:
-                    "The userscript wants to send requests to \(host), which it does not name. From a normal tab they carry your cookies for that site. Your answer is kept for this script."
-            ), preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: String(localized: "Allow"), style: .default) { _ in answer.reply(true) })
-        alert.addAction(
-            UIAlertAction(title: String(localized: "Don't Allow"), style: .cancel) { _ in answer.reply(false) })
-        present(alert, animated: true)
+        present(
+            TVDialog(
+                title: String(localized: "Let \(script) Reach \(host)?"),
+                message: String(
+                    localized:
+                        "The userscript wants to send requests to \(host), which it does not name. From a normal tab they carry your cookies for that site. Your answer is kept for this script."
+                ),
+                actions: [
+                    .init(String(localized: "Allow"), identifier: "connect.allow") { answer.reply(true) },
+                    .cancel(String(localized: "Don't Allow")) { answer.reply(false) },
+                ]))
     }
 
     func tabDidBlockPopup(_ tab: BrowserTab) {
@@ -3345,7 +3352,7 @@ extension BrowserViewController: BrowserTabDelegate {
 
     func tabIsShown(_ tab: BrowserTab) -> Bool { tab === currentTab }
 
-    /// Shows a page's `alert`, `confirm` or `prompt` as a native alert titled with the host of
+    /// Shows a page's `alert`, `confirm` or `prompt` as the app's alert titled with the host of
     /// the frame that opened it. A tab in the background, or a page while anything else is on
     /// screen, gets no dialog: it is dismissed at once (`confirm` false, `prompt` null). The
     /// alert's buttons hold `answer`, so an alert that goes away unanswered still replies.
@@ -3357,35 +3364,28 @@ extension BrowserViewController: BrowserTabDelegate {
             answer.reply(.dismissed)
             return
         }
-        let alert = UIAlertController(
-            title: host ?? String(localized: "This Page"), message: dialog.message, preferredStyle: .alert)
+        // OK and Cancel are the app's words and carry identifiers; the title and the message are
+        // the page's and carry none, so a phone sees them only while no private tab is on screen.
+        let ok = TVDialog.Action(String(localized: "OK"), identifier: "pageDialog.ok") {
+            answer.reply(.accepted(text: nil))
+        }
+        let cancel = TVDialog.Action.cancel { answer.reply(.dismissed) }
+        var shown = TVDialog(title: host ?? String(localized: "This Page"), message: dialog.message, actions: [ok])
         switch dialog {
         case .alert:
-            alert.addAction(
-                UIAlertAction(title: String(localized: "OK"), style: .default) { _ in
-                    answer.reply(.accepted(text: nil))
-                })
+            break
         case .confirm:
-            alert.addAction(
-                UIAlertAction(title: String(localized: "OK"), style: .default) { _ in
-                    answer.reply(.accepted(text: nil))
-                })
-            alert.addAction(
-                UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in
-                    answer.reply(.dismissed)
-                })
+            shown.actions = [ok, cancel]
         case .prompt(_, let defaultText):
-            alert.addTextField { $0.text = defaultText }
-            alert.addAction(
-                UIAlertAction(title: String(localized: "OK"), style: .default) { [weak alert] _ in
-                    answer.reply(.accepted(text: alert?.textFields?.first?.text))
-                })
-            alert.addAction(
-                UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in
-                    answer.reply(.dismissed)
-                })
+            shown.fields = [TVDialog.Field(placeholder: "", text: defaultText ?? "")]
+            shown.actions = [
+                TVDialog.Action(String(localized: "OK"), identifier: "pageDialog.ok") { values in
+                    answer.reply(.accepted(text: values.first))
+                },
+                cancel,
+            ]
         }
-        present(alert, animated: true)
+        present(shown)
     }
 
     func tabDidUpdate(_ tab: BrowserTab) {
@@ -3600,16 +3600,16 @@ extension BrowserViewController: BrowserTabDelegate {
             return
         }
         let engine = settings.searchEngine
-        let alert = UIAlertController(
-            title: String(localized: "Search for “\(text)” instead?"), message: failed, preferredStyle: .alert)
-        let search = UIAlertAction(title: String(localized: "Search \(engine.name)"), style: .default) {
-            [weak tab] _ in
-            tab?.load(engine.searchURL(for: text))
-        }
-        alert.addAction(search)
-        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
-        alert.preferredAction = search
-        present(alert, animated: true)
+        present(
+            TVDialog(
+                title: String(localized: "Search for “\(text)” instead?"), message: failed,
+                actions: [
+                    .init(String(localized: "Search \(engine.name)"), identifier: "searchInstead.search") {
+                        [weak tab] in
+                        tab?.load(engine.searchURL(for: text))
+                    },
+                    .cancel(),
+                ], preferred: 0))
     }
 
     /// HTTPS-Only refused an http page that has no https: say so, and offer it over http once.
@@ -3620,19 +3620,21 @@ extension BrowserViewController: BrowserTabDelegate {
             toast.show(String(localized: "\(host) has no secure connection. HTTPS-Only stopped it."), duration: 3)
             return
         }
-        let alert = UIAlertController(
-            title: String(localized: "\(host) has no secure connection"),
-            message: String(
-                localized:
-                    "HTTPS-Only is on in Settings, so the page did not open. Over HTTP, what you send and see on it can be read and changed on the way."
-            ),
-            preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
-        alert.addAction(
-            UIAlertAction(title: String(localized: "Open over HTTP Once"), style: .destructive) { [weak tab] _ in
-                tab?.openOverHTTPOnce(url)
-            })
-        present(alert, animated: true)
+        present(
+            TVDialog(
+                title: String(localized: "\(host) has no secure connection"),
+                message: String(
+                    localized:
+                        "HTTPS-Only is on in Settings, so the page did not open. Over HTTP, what you send and see on it can be read and changed on the way."
+                ),
+                actions: [
+                    .cancel(),
+                    .init(
+                        String(localized: "Open over HTTP Once"), role: .destructive, identifier: "httpsOnly.openOnce"
+                    ) { [weak tab] in
+                        tab?.openOverHTTPOnce(url)
+                    },
+                ]))
     }
 
     func tab(_ tab: BrowserTab, showsNotice message: String) {

@@ -11,11 +11,11 @@
 // from the panel's list of the TV's buttons; turns it off and on; edits its code (saved without the
 // sheet) and sees the new code run; saves an edit that adds a @connect host and cancels the sheet it
 // opens; sets the site's CSS and sees it at once; hides the element on the TV (This Site > Hide an
-// Element through agent access, the alert's Hide with the remote's keys through `axe`) and
+// Element through agent access, the dialog's Hide from the phone's list of the TV's controls) and
 // unhides it from the panel; then puts everything back. Panel rows are found by ids and data attributes; the TV's
 // own button is found by its word, Install, as the sheet in the simulator's English names it.
 
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -38,8 +38,8 @@ async function freePort(): Promise<number> {
   });
 }
 
-export async function checkAddOns({ page, watcher, check, root, work, sim }: {
-  page: LibraryPage; watcher: LibraryWatcher; root: string; work: string; sim: string;
+export async function checkAddOns({ page, watcher, check, root, work }: {
+  page: LibraryPage; watcher: LibraryWatcher; root: string; work: string;
   check: (name: string, ok: boolean, detail?: string | number) => void;
 }): Promise<void> {
   // The test server, its log in a file the checks read.
@@ -224,29 +224,12 @@ export async function checkAddOns({ page, watcher, check, root, work, sim }: {
       watcher.send({ t: 'c' });
       asked = await agent({ t: 'ui' }, (text) => /Hide This Element/.test(text));
     }
-    // The alert's Hide. The phone's screen list lists it, but `accessibilityActivate` does not run a
-    // UIKit alert action (docs/testing.md), so the remote's keys press it, as e2e.mts does for
-    // Delete Profile: arrows until focus is on Hide, then Select.
-    const axe = (key: string) => execFileSync('axe', ['key', key, '--udid', sim], { stdio: 'ignore' });
-    const onHide = (text: string) => /^focus: .*"Hide" @/m.test(text);
-    let focus = '';
-    const read = async () => {
-      const answer = watcher.next((m: Message) => m.t === 'ui', 8000);
-      watcher.send({ t: 'ui' });
-      focus = String((await answer)?.text ?? '');
-    };
-    await read();
-    for (const key of ['80', '82', '79', '81', '80', '82']) {
-      if (onHide(focus)) break;
-      axe(key);
-      await sleep(400);
-      await read();
-    }
-    for (let i = 0; i < 3 && /Hide This Element/.test(focus); i++) {
-      axe('40');
-      await sleep(600);
-      await read();
-    }
+    // The dialog's Hide, pressed from the phone's list of the TV's controls (`ctl`), as the
+    // panel's Pointer tab does (docs/bugs/2026-11-10-phone-alert-buttons-do-nothing.md).
+    const hide = () => (watcher.state?.screen?.sections ?? []).flatMap((s) => s.controls).findIndex((c) => c.l === 'Hide');
+    const listedHide = await watcher.until(() => hide() >= 0, 5000);
+    const screenID = watcher.state?.screen?.id;
+    if (listedHide && screenID !== undefined) watcher.send({ t: 'ctl', id: screenID, i: hide() });
     const hidden = await shows('hidden=true');
     const withHidden = await until(list, (l) => (l.sites.find((s) => s.site === 'localhost')?.hidden.length ?? 0) > 0);
     const rule = withHidden.sites.find((s) => s.site === 'localhost')?.hidden[0];

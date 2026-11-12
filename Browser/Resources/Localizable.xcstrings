@@ -1612,6 +1612,27 @@
         }
       }
     },
+    "Automatic" : {
+      "comment" : "Top Shelf setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otomatik"
+          }
+        }
+      }
+    },
+    "Automatic shows a large carousel while there is a video to continue, and rows of your favorites otherwise. Profiles with a PIN and Guest show nothing there." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otomatik, devam edilecek bir video varken büyük bir karusel, yoksa favorilerinizi satırlar halinde gösterir. PIN'li profiller ve Misafir orada hiçbir şey göstermez."
+          }
+        }
+      }
+    },
     "Autoplay" : {
       "localizations" : {
         "tr" : {
@@ -2022,6 +2043,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Altyazılar (işitme engelliler için)"
+          }
+        }
+      }
+    },
+    "Carousel" : {
+      "comment" : "Top Shelf setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Karusel"
           }
         }
       }
@@ -6377,6 +6409,17 @@
         }
       }
     },
+    "Rows" : {
+      "comment" : "Top Shelf setting",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Satırlar"
+          }
+        }
+      }
+    },
     "Rule" : {
       "localizations" : {
         "tr" : {
@@ -8102,6 +8145,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En Üst"
+          }
+        }
+      }
+    },
+    "Top Shelf" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Üst Raf"
           }
         }
       }

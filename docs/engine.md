@@ -138,7 +138,7 @@ shows. It wraps one `WKWebView` and gives `BrowserTab` a small Swift API:
   (`CrashRecovery` in BrowserCore). Before this, every crash reloaded, so a
   page that crashed while loading reloaded forever.
 - `alert`, `confirm` and `prompt` arrive through the three `WKUIDelegate`
-  panel methods and show as native alerts titled with the host of the
+  panel methods and show as the app's alerts (`TVDialog`) titled with the host of the
   frame that called them, so an ad in a frame cannot pass for the page.
   A tab in the background, or a page while a menu, prompt or the player
   is on screen, gets none: the call returns at once (`confirm` false,
@@ -1231,9 +1231,9 @@ Private tabs use one shared `nonPersistentDataStore`
 
 Clear Cookies & Website Data removes every data type from the persistent store
 through `WKWebsiteDataStore`, empties the site icon cache and resets the app's
-own sessions. Every type means `allWebsiteDataTypes` and three private
-ones, the HSTS hosts, the HTTP/3 hints and tracking prevention's records,
-each only when this WebKit has it
+own sessions. Every type means `allWebsiteDataTypes` and four private
+ones, the HSTS hosts, the HTTP/3 hints, tracking prevention's records and
+Private Click Measurement's, each only when this WebKit has it
 ([`privacy.md`](privacy.md#what-stays-on-the-tv); Clear Site Data takes
 them too). It leaves the private store alone. The app keeps no copy of
 cookies in `UserDefaults`.

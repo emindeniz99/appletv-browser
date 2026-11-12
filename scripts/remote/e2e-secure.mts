@@ -688,7 +688,7 @@ timing.section('secure transport');
       timing.section('Settings on the phone');
       await checkSettings({ page, watcher, check, origin: loaderOrigin });
       timing.section('Add-ons on the phone');
-      await checkAddOns({ page, watcher, check, root, work, sim: sim! });
+      await checkAddOns({ page, watcher, check, root, work });
       timing.section('My Filters on the phone');
       await checkFilters({ page, watcher, check });
       timing.section('subtitles from the phone');

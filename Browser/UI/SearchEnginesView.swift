@@ -78,26 +78,34 @@ struct SearchEnginesView: View {
             }
         }
         .navigationTitle("Search Engines")
-        .confirmationDialog(
-            Text(choosing?.name ?? ""),
-            isPresented: Binding(get: { choosing != nil }, set: { if !$0 { choosing = nil } }),
-            presenting: choosing
-        ) { engine in
-            if engine.id != settings.searchEngines.defaultID {
-                Button("Make Default") { settings.searchEngine = engine }
-            }
-            // The sheet waits until the dialog is gone, or SwiftUI shows neither.
-            Button(engine.isBuiltIn ? "Change Keyword…" : "Edit…") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { editing = .edit(engine) }
-            }
-            if !engine.isBuiltIn {
-                Button("Delete", role: .destructive) {
-                    report(
-                        settings.searchEngines.delete(id: engine.id), done: String(localized: "\(engine.name) deleted.")
-                    )
+        .tvDialog(isPresented: Binding(get: { choosing != nil }, set: { if !$0 { choosing = nil } })) {
+            choosing.map { engine in
+                var actions: [TVDialog.Action] = []
+                if engine.id != settings.searchEngines.defaultID {
+                    actions.append(
+                        .init(String(localized: "Make Default"), identifier: "searchEngines.makeDefault") {
+                            settings.searchEngine = engine
+                        })
                 }
+                // The dialog has gone when an action runs, so the sheet can come at once.
+                actions.append(
+                    .init(
+                        engine.isBuiltIn ? String(localized: "Change Keyword…") : String(localized: "Edit…"),
+                        identifier: "searchEngines.edit"
+                    ) { editing = .edit(engine) })
+                if !engine.isBuiltIn {
+                    actions.append(
+                        .init(
+                            String(localized: "Delete"), role: .destructive,
+                            identifier: "searchEngines.delete.destructive"
+                        ) {
+                            report(
+                                settings.searchEngines.delete(id: engine.id),
+                                done: String(localized: "\(engine.name) deleted."))
+                        })
+                }
+                return TVDialog(title: engine.name, isList: true, actions: actions + [.cancel()])
             }
-            Button("Cancel", role: .cancel) {}
         }
         .sheet(item: $editing) { edit in
             EngineEditView(edit: edit) { name, template, keyword in

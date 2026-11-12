@@ -67,20 +67,36 @@ struct MyFiltersView: View {
             }
         }
         .navigationTitle("My Filters")
-        .alert(editing == lines.count ? "Add Rule" : "Edit Rule", isPresented: isEditing) {
-            TextField("Rule", text: $draft)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-            Button("Save") { save() }
-            if let editing, editing < lines.count {
-                Button("Delete Rule", role: .destructive) { replace(editing, with: nil) }
+        .tvDialog(isPresented: isEditing) {
+            editing.map { editing in
+                var actions: [TVDialog.Action] = [
+                    .init(String(localized: "Save"), identifier: "myFilters.rule.save") { values in
+                        draft = values.first ?? ""
+                        save()
+                    }
+                ]
+                if editing < lines.count {
+                    actions.append(
+                        .init(
+                            String(localized: "Delete Rule"), role: .destructive,
+                            identifier: "myFilters.rule.delete.destructive"
+                        ) { replace(editing, with: nil) })
+                }
+                return TVDialog(
+                    title: editing == lines.count ? String(localized: "Add Rule") : String(localized: "Edit Rule"),
+                    fields: [
+                        TVDialog.Field(
+                            placeholder: String(localized: "Rule"), text: draft, isLiteral: true,
+                            identifier: "myFilters.rule.text")
+                    ],
+                    actions: actions + [.cancel()])
             }
-            Button("Cancel", role: .cancel) {}
         }
-        .alert("The rules are too long to keep", isPresented: $refused) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("A longer set of rules belongs in a list added by address.")
+        .tvDialog(isPresented: $refused) {
+            TVDialog(
+                title: String(localized: "The rules are too long to keep"),
+                message: String(localized: "A longer set of rules belongs in a list added by address."),
+                actions: [.cancel(String(localized: "OK"))])
         }
     }
 

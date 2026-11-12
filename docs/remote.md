@@ -1631,7 +1631,8 @@ menu with the media playing.
   then close the tab, show the start page and at last let tvOS leave the
   app; the phone's never leaves the app (owner, 2026-11-07). On the start
   page it goes back to the page the start page covers, and does nothing on
-  a new tab. On other screens it closes one level: an alert's Cancel, a
+  a new tab. On other screens it closes one level: a dialog's Cancel (a
+  dialog without one, such as a page's `alert`, just closes), a
   pushed page (Settings' lists), a panel through its own dismiss (This
   Site still reloads the page for a change that needs it), else the screen
   on top. Over the native player it closes the player.
@@ -1662,14 +1663,14 @@ subclass sent to the focused item reached nothing: SwiftUI's focus items
 are not responders (`UIKitFocusableViewResponderItem`), and the press went
 up the hosting view's chain unhandled (simulator, 2026-11-07). VoiceOver's
 escape (`accessibilityPerformEscape`) from the focused control up its
-containers was not taken either, so Back pops a `UINavigationController`,
-presses an alert's cancel action, or calls the dismiss each
-`PanelContainer` registers (`PanelDismissals`).
+containers was not taken either, so Back answers a dialog's Cancel
+(`TVDialogHost.cancel`), pops a `UINavigationController`, or calls the
+dismiss each `PanelContainer` registers (`PanelDismissals`).
 
 ## The screen list
 
 On a screen without the pointer (the menu, the start page, a panel, the tab
-grid, the search screen, an alert) Pointer mode shows the screen's
+grid, the search screen, a dialog) Pointer mode shows the screen's
 controls instead of the trackpad, and a tap presses one (option A, owner,
 2026-11-07). The TV reads the screen the way agent access does
 (`AgentInspector.capture`) and sends `screen`: an `id` and sections, each
@@ -1690,11 +1691,28 @@ does not (owner, 2026-11-08). SwiftUI's `role: .destructive` reaches no accessib
 so the app marks these itself: their accessibility identifier ends with
 `.destructive` (`AgentSnapshot.destructiveSuffix`), next to the `tvOnly.`
 prefix. A page cannot set an identifier. Give every new button that
-deletes data the suffix. An alert's buttons are UIKit's, and the
-identifier a SwiftUI alert's button sets never reaches them ("Delete
-Kids?" listed its Delete without `x`); the alert keeps each action's
-style, so the TV marks the buttons of its destructive actions
-`alert.destructive` (`AgentSnapshot.markAlertDestructive`).
+deletes data the suffix. A dialog's destructive button gets it even
+without an identifier of its own (`TVDialog.Action`).
+
+The app's alerts and lists to choose from (Delete Profile, Hide This
+Element?, a page's `alert`, `confirm` and `prompt`, a page's `<select>`,
+Sign In, Clear Cache and the rest) are `TVDialog`, drawn in SwiftUI. tvOS's
+own alert (`UIAlertController`, which SwiftUI's `.alert` and
+`.confirmationDialog` present too on tvOS) listed its buttons, but a tap
+pressed nothing: `accessibilityActivate` never runs an alert action, and
+UIKit has no public way to run one
+([bug](bugs/2026-11-10-phone-alert-buttons-do-nothing.md)). A dialog's
+buttons are SwiftUI buttons, so a tap presses them. They sit where tvOS
+put them, with the same focus at the start and Menu as Cancel
+(`DialogLayout` in BrowserCore). `mise run lint:alerts` fails on a new
+system alert in the app. A button whose title is the page's words (a
+`<select>`'s options) has no identifier, so a phone does not list it while
+a private tab is on screen; OK and Cancel do. The questions only the Siri
+Remote may answer ("Allow a new phone?", "Allow Trusted Rules?") are
+SwiftUI views of their own whose buttons' identifiers start with
+`tvOnly.`, so no phone lists them. An alert a system framework shows (none
+is known) is still marked `alert.destructive`
+(`AgentSnapshot.markAlertDestructive`) and closed by the phone's Back.
 
 The TV pushes the list; the phone never asks. It reads the screen again
 when focus moves (`UIFocusSystem.didUpdateNotification`), when a remote

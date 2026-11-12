@@ -2,9 +2,10 @@
 //  ShelfFavorites.swift
 //  BrowserCore
 //
-//  What the Apple TV Top Shelf shows: Continue Watching above the favourites (owner, 2026-11-12).
-//  The app writes both, with a rendered tile image for each, into the App Group it shares with
-//  its Top Shelf extension; the extension reads them (`ShelfSection`). The group is
+//  What the Apple TV Top Shelf shows: Continue Watching and the favourites (owner, 2026-11-12),
+//  as rows or as a carousel (`ShelfLayout`). The app writes both, with a rendered image for each,
+//  into the App Group it shares with its Top Shelf extension; the extension reads them
+//  (`ShelfSection`, `ShelfCarouselItem`). The group is
 //  `group.<app bundle id>`, which both targets' Info.plist carry as `WBAppGroup`, so no name is
 //  written in code (README.md, Names).
 //
@@ -15,13 +16,16 @@ public struct ShelfFavorites: Codable, Equatable, Sendable {
     public struct Item: Codable, Equatable, Sendable {
         public var title: String
         public var url: URL
-        /// File name of the tile image in the store's folder.
+        /// File name of the square tile in the store's folder, for the rows.
         public var image: String?
+        /// File name of the large picture in the store's folder, for the carousel.
+        public var artwork: String?
 
-        public init(title: String, url: URL, image: String? = nil) {
+        public init(title: String, url: URL, image: String? = nil, artwork: String? = nil) {
             self.title = title
             self.url = url
             self.image = image
+            self.artwork = artwork
         }
     }
 
@@ -46,14 +50,23 @@ public struct ShelfWatching: Codable, Equatable, Sendable {
         public var url: URL
         /// How much was watched, from 0 to 1 in whole percent; nil when the length is unknown.
         public var progress: Double?
-        /// File name of the tile image in the store's folder.
+        /// The video's length in seconds, nil when unknown; the carousel shows it.
+        public var duration: Double?
+        /// File name of the 16:9 tile in the store's folder, for the rows.
         public var image: String?
+        /// File name of the large picture in the store's folder, for the carousel.
+        public var artwork: String?
 
-        public init(title: String, url: URL, progress: Double?, image: String? = nil) {
+        public init(
+            title: String, url: URL, progress: Double?, duration: Double? = nil, image: String? = nil,
+            artwork: String? = nil
+        ) {
             self.title = title
             self.url = url
             self.progress = progress
+            self.duration = duration
             self.image = image
+            self.artwork = artwork
         }
     }
 
@@ -71,16 +84,32 @@ public struct ShelfWatching: Codable, Equatable, Sendable {
         entries.prefix(maxItems).map { entry in
             let progress = entry.duration > 0 ? (entry.progress * 100).rounded() / 100 : nil
             let title = entry.title.isEmpty ? URLResolver.displayHost(entry.page) : entry.title
-            return Item(title: title, url: entry.page, progress: progress)
+            return Item(
+                title: title, url: entry.page, progress: progress, duration: entry.duration > 0 ? entry.duration : nil)
         }
     }
 }
 
-/// One section of the Top Shelf as the extension builds it: Continue Watching first, then the
-/// favourites, each only when it has an item.
+/// One section of the Top Shelf's rows as the extension builds it: Continue Watching first, then
+/// the favourites, each only when it has an item.
 public struct ShelfSection: Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
         case continueWatching, favorites
+
+        /// The tiles' shape (owner, 2026-11-12): videos wide, with their progress bar; sites
+        /// square, their icon small in the middle, so they read as app icons rather than the big
+        /// 16:9 buttons they were.
+        public var shape: Shape {
+            switch self {
+            case .continueWatching: .hdtv
+            case .favorites: .square
+            }
+        }
+    }
+
+    /// `TVTopShelfSectionedItem.ImageShape`, which this library cannot see.
+    public enum Shape: Equatable, Sendable {
+        case square, poster, hdtv
     }
 
     public struct Item: Equatable, Sendable {
@@ -89,8 +118,11 @@ public struct ShelfSection: Equatable, Sendable {
         public var title: String
         /// The tile image's file name in the store's folder.
         public var image: String?
-        /// Opens the page in the app (`ShelfLink`).
+        /// Opens the page in the app (`ShelfLink`): selecting the tile.
         public var link: URL?
+        /// Play/Pause on the tile: a video's page opens and its video plays from where it
+        /// stopped; a site opens as with `link`.
+        public var playLink: URL?
         /// For `playbackProgress`; nil shows no bar.
         public var progress: Double?
     }
@@ -102,12 +134,13 @@ public struct ShelfSection: Equatable, Sendable {
         let watched = (watching?.items ?? []).enumerated().map { index, item in
             Item(
                 identifier: "watch-\(index)-\(item.url.absoluteString)", title: item.title, image: item.image,
-                link: ShelfLink.openLink(for: item.url), progress: item.progress)
+                link: ShelfLink.openLink(for: item.url), playLink: ShelfLink.openLink(for: item.url, resume: true),
+                progress: item.progress)
         }
         let favorite = (favorites?.items ?? []).enumerated().map { index, item in
             Item(
                 identifier: "\(index)-\(item.url.absoluteString)", title: item.title, image: item.image,
-                link: ShelfLink.openLink(for: item.url), progress: nil)
+                link: ShelfLink.openLink(for: item.url), playLink: ShelfLink.openLink(for: item.url), progress: nil)
         }
         return [ShelfSection(kind: .continueWatching, items: watched), ShelfSection(kind: .favorites, items: favorite)]
             .filter { !$0.items.isEmpty }
@@ -132,6 +165,7 @@ public struct ShelfStore {
 
     static let key = "shelf.favorites"
     static let watchingKey = "shelf.watching"
+    static let layoutKey = "shelf.layout"
 
     public init(defaults: UserDefaults, folder: URL) {
         self.defaults = defaults
@@ -168,15 +202,26 @@ public struct ShelfStore {
         defaults.set(data, forKey: Self.watchingKey)
     }
 
-    /// What the extension shows, from what the app last saved.
-    public func sections() -> [ShelfSection] {
-        ShelfSection.sections(favorites: load(), watching: loadWatching())
+    /// The layout chosen in Settings > Top Shelf; Automatic when none was saved.
+    public func loadLayout() -> ShelfLayout {
+        defaults.string(forKey: Self.layoutKey).flatMap(ShelfLayout.init(rawValue:)) ?? .automatic
     }
 
-    /// Removes both lists and every tile image, so the shelf shows its empty state.
+    public func save(_ layout: ShelfLayout) {
+        defaults.set(layout.rawValue, forKey: Self.layoutKey)
+    }
+
+    /// What the extension shows, from what the app last saved. Whatever is in the group may be
+    /// shown: the app clears it for Guest and a profile with a PIN.
+    public func content() -> ShelfContent {
+        ShelfContent.make(layout: loadLayout(), mayShow: true, favorites: load(), watching: loadWatching())
+    }
+
+    /// Removes both lists, the layout and every image, so the shelf shows its empty state.
     public func clear() {
         defaults.removeObject(forKey: Self.key)
         defaults.removeObject(forKey: Self.watchingKey)
+        defaults.removeObject(forKey: Self.layoutKey)
         try? FileManager.default.removeItem(at: folder)
     }
 }
