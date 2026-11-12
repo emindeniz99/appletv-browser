@@ -888,8 +888,8 @@ each visit ([Measured](#measured)).
   newest pages of that merge: one LZFSE blob under `hot` in the hot suite,
   `<bundle id>.p.<id>.hot`, whose cap is 64 KB (`hot` has 56 KB of it,
   `top` 4 KB). A visit rewrites this suite only. LZFSE rather than LZMA:
-  250 rows take about 1 ms to encode, against 6 ms with LZMA, and about a
-  third of their JSON ([Measured](#measured)).
+  250 pages take 1.1 ms to encode with their JSON, where LZMA alone takes
+  6 ms, and 28% of their JSON ([Measured](#measured)).
 - **`top`** in the hot suite is Frequently Visited as of the last merge: the
   12 most visited pages, one per host, absolute counts, LZFSE.
 
@@ -925,11 +925,12 @@ in order and without gaps.
 - **Cut short.** A kill after the cold write and before the last hot write
   leaves hot with `c` rows that cold also holds, at the same sequence. The
   next reading of cold drops them, and the counts are what the merge wrote;
-  read twice, they are the same. Hot then still holds 250 pages, so the
-  next hot write merges again. A kill before the cold write leaves cold as
-  it was and hot with `c` rows that win over it.
+  read twice, they are the same. Hot then still holds 250 pages: the next
+  hot write merges again, or, once cold has been read, writes only the
+  pages above cold's and the 50 copies. A kill before the cold write
+  leaves cold as it was and hot with `c` rows that win over it.
 - **Launch.** Only hot and `top` are decoded at open, on the main actor
-  (about a millisecond for 250 pages). Cold's bytes come with the churn
+  (1.9 ms for 250 pages, 0.5 ms for 50 in the simulator). Cold's bytes come with the churn
   suite but are not decoded. When the hot suite holds no history and cold
   is there (data written before hot existed), cold is decoded at open in
   the background as all of history was before, and a history query made
@@ -1087,7 +1088,8 @@ ask to delete, and it never runs for damaged data, which is handled as in
 
 `StoreBenchmark` (`-WBStoreBenchmark YES` in the app, `StoreBenchmarkTests`
 with `STORE_BENCHMARK=1`) encodes and decodes history at its cap of 5,000
-pages, then writes two made-up profiles and reads back each suite's size.
+pages and hot at its merge point of 250, then writes two made-up profiles,
+reads back each suite's size, opens them again and merges 200 new pages.
 Its words, hosts and numbered paths compress worse than real history (real
 pages compressed somewhat better in the coordinator's measurement of
 2026-11-10). Measured on 2026-11-12 in the tvOS 27.2 simulator (a Debug
@@ -1102,20 +1104,46 @@ of five runs:
 | of that, the JSON alone | 10 ms | 10 ms |
 | Decode | 43 ms | 47 ms |
 
+Hot at its merge point, 250 pages, 36 KB of JSON (0.5 ms to encode), on
+2026-11-12, simulator and Mac alike within 0.1 ms except where shown:
+
+| Codec | Stored | Compress |
+| --- | ---: | ---: |
+| none | 36.0 KB | 0 |
+| LZ4 | 15.9 KB | 0.05 ms |
+| LZFSE (chosen) | 10.0 KB | 0.3 ms |
+| LZMA | 8.2 KB | 6.3 ms (Mac 5.2) |
+
+LZFSE takes 1.1 ms with the JSON, and decoding hot as an open does (rows
+made ready for search) 1.9 ms (Mac 2.2). LZ4 is 0.25 ms faster and half as
+large again; LZFSE keeps more room under hot's 56 KB for long addresses,
+and was already a `CompactBlob` codec.
+
 | Profile | realistic | heavy |
 | --- | --- | --- |
 | Made of | 2,000 pages, 12 tabs with up to 8 pages behind each, 60 videos, 2 subtitle files, 300 bookmarks, 20 KB of add-on values | 5,000 pages, 60 tabs with up to 30 pages behind each, 500 videos, 20 subtitle files, 3,000 bookmarks, 300 KB of add-on values |
-| Churn suite as a plist | 93 KB: history 54, subtitles 32, tabs 5, positions 3, delays 2 | 225 KB: history 127, subtitles 47 (3 of the 20 files), tabs 26, positions 18, delays 9 |
+| Churn suite as a plist | 98 KB: history 54, subtitles 32, tabs 5, positions 3, delays 2 | 224 KB: history 127, subtitles 47 (3 of the 20 files), tabs 26, positions 18, delays 9 |
+| Hot suite after a merge (50 pages) | 4 KB: hot 3, top 1 | 4 KB: hot 3, top 1 |
 | Add-on data suite | 5 KB | 54 KB |
 | Keep suite, the bookmarks alone | 9 KB | 74 KB |
 | Written (simulator) | 130 ms | 1,106 ms |
-| Reopened, then history (simulator) | 13 ms, 19 ms more | 13 ms, 47 ms more |
+| Reopened, then history (simulator, before hot) | 13 ms, 19 ms more | 13 ms, 47 ms more |
+| Reopened with hot alone, then all history (simulator) | 5.6 ms, 20.7 ms more | 12.8 ms, 46.6 ms more |
+| A merge of 200 new pages, cold read (simulator) | 76 ms | 176 ms |
+| Tabs, positions: one encode (simulator) | 2.4 ms, 2.7 ms | 18.2 ms, 21.0 ms |
 
 - LZMA is almost all of an encode. Before hot and cold, every history
   write encoded the whole list two seconds after a visit: on the simulator
   that was 192 ms at the cap, and the TV may be about three times slower.
-  Now a visit encodes hot, and the whole list is encoded at a merge, once
-  per about 200 new pages ([History: hot and cold](#history-hot-and-cold)).
+  Now a visit encodes hot, about 1 ms, and the whole list is encoded at a
+  merge, once per about 200 new pages, off the main actor
+  ([History: hot and cold](#history-hot-and-cold)). A launch no longer
+  decodes cold: the heavy profile opened in 12.8 ms, and reading every page
+  later took 46.6 ms more, in the background.
+- The tabs and the video positions are encoded whole two seconds after
+  each change, as history was: 18 and 21 ms at the heavy profile (60 tabs
+  with their Back and Forward lists, 500 positions), 2 to 3 ms at the
+  realistic one. They stay as they are (owner's call).
 - The shares hold the heavy profile: its history took 127 of 220 KB and
   its tabs 26 of 120 KB. Real Back and Forward lists are larger than the
   benchmark's (a tab with about fifty pages behind it took some 25 KB,
