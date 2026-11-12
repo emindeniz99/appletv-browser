@@ -221,17 +221,41 @@ enum WebsiteData {
         privateStore = nil
     }
 
+    /// Every type of website data this WebKit can remove: its public list and, where it has them,
+    /// the private types for the HSTS hosts and the HTTP/3 hints (`WebKitRuntime.privateDataTypes`).
+    private static func everyType(_ storeClass: WebKitWebsiteDataStore.Type) -> Set<String> {
+        storeClass.allWebsiteDataTypes().union(WebKitRuntime.privateDataTypes)
+    }
+
     /// Removes every kind of website data (cookies, caches, local storage, IndexedDB, service
-    /// workers) from the persistent store. The private store is left to its tabs: it was never
-    /// on disk and goes with the last private tab.
+    /// workers, the HSTS hosts and HTTP/3 hints) from the persistent store. The private store is
+    /// left to its tabs: it was never on disk and goes with the last private tab.
     static func clearAll() async {
         guard let storeClass = WebKitRuntime.websiteDataStore, let store = persistentStore else { return }
+        let types = everyType(storeClass)
+        let before = await privateRecordCount(in: store)
         await withCheckedContinuation { continuation in
-            store.removeData(ofTypes: storeClass.allWebsiteDataTypes(), modifiedSince: .distantPast) {
+            store.removeData(ofTypes: types, modifiedSince: .distantPast) {
                 continuation.resume()
             }
         }
+        if let before, let after = await privateRecordCount(in: store) {
+            Diagnostics.log(.storage, "Cleared HSTS hosts and HTTP/3 hints: \(before) sites before, \(after) after")
+        }
         forgetTabSessionStorage()
+    }
+
+    /// How many sites have HSTS hosts or HTTP/3 hints in `store`, for the log line that shows the
+    /// clear reached them (a count, no site). Nil when this WebKit cannot list records or has
+    /// neither private type.
+    private static func privateRecordCount(in store: WebKitWebsiteDataStore) async -> Int? {
+        let types = WebKitRuntime.privateDataTypes
+        guard !types.isEmpty, WebKitRuntime.canClearSiteData,
+            let records = (store as AnyObject) as? WebKitWebsiteDataRecords
+        else { return nil }
+        return await withCheckedContinuation { continuation in
+            records.fetchDataRecords(ofTypes: types) { continuation.resume(returning: $0.count) }
+        }
     }
 
     /// Settings > Clear Cache: only WebKit's caches (`WebsiteCaches`) from the persistent store.
@@ -255,7 +279,7 @@ enum WebsiteData {
     }
 
     /// This Site > Clear Site Data: removes every kind of data (cookies, caches, local storage,
-    /// IndexedDB, service workers) that WebKit keeps for `site`, its parent domain and its
+    /// IndexedDB, service workers, the HSTS hosts and HTTP/3 hints) that WebKit keeps for `site`, its parent domain and its
     /// subdomains (`SiteDataMatch`), from the persistent store, or from the private store for a
     /// private tab, never the other. Returns how many of WebKit's records went; nil when this
     /// WebKit cannot list them or there is no such store.
@@ -264,7 +288,7 @@ enum WebsiteData {
             let store = isPrivate ? privateStore : persistentStore,
             let records = (store as AnyObject) as? WebKitWebsiteDataRecords
         else { return nil }
-        let types = storeClass.allWebsiteDataTypes()
+        let types = everyType(storeClass)
         if !isPrivate { forgetTabSessionStorage() }
         return await withCheckedContinuation { continuation in
             records.fetchDataRecords(ofTypes: types) { all in
