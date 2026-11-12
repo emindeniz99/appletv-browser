@@ -1231,9 +1231,9 @@ Private tabs use one shared `nonPersistentDataStore`
 
 Clear Cookies & Website Data removes every data type from the persistent store
 through `WKWebsiteDataStore`, empties the site icon cache and resets the app's
-own sessions. Every type means `allWebsiteDataTypes` and three private
-ones, the HSTS hosts, the HTTP/3 hints and tracking prevention's records,
-each only when this WebKit has it
+own sessions. Every type means `allWebsiteDataTypes` and four private
+ones, the HSTS hosts, the HTTP/3 hints, tracking prevention's records and
+Private Click Measurement's, each only when this WebKit has it
 ([`privacy.md`](privacy.md#what-stays-on-the-tv); Clear Site Data takes
 them too). It leaves the private store alone. The app keeps no copy of
 cookies in `UserDefaults`.
