@@ -120,6 +120,7 @@ In this table "keep", "churn", "add-on data" and "device" are the suites of
 | Each profile's PIN verifier and its count of wrong PINs | the Keychain, this device only (see [The PIN verifier](#the-pin-verifier)) |
 | The phone remote's paired phones, 8 at most: the name, system and browser, Home Screen or not, the last home-network address, when it was paired and last seen, the transport it last used, and until when its shared links open without asking | device, `remote.pairedPhones`, 3 KB share |
 | Each paired phone's credential for the phone remote, and the TV's certificate | the Keychain, this device only ([`remote.md`](remote.md#pairing)); the one-time code's secret is kept in memory only |
+| A copy of each profile's keep data (settings, bookmarks, website settings, block lists, add-on records), profiles with a PIN left out | the TV user's iCloud key-value store, under `webbrowser.` ([iCloud](#icloud)); what the copy last agreed on and Sync with iCloud in the device's suite (`icloud.state`, `icloud.sync`) |
 
 | Fine to lose | Where |
 | --- | --- |

@@ -291,9 +291,10 @@ An explicit App ID is set with `APP_BUNDLE_ID` in `Config/Local.xcconfig`
 ([README](../README.md#names)); the Top Shelf child and the App Group follow
 it, so Top Shelf now works on a device with an own id
 ([done entry](roadmap/done/2026-11-12-explicit-app-id.md)). Still waiting
-for it: iCloud sync (`iCloud.<bundle id>`, Later, below), and saved passwords
-from iCloud Keychain on sign-in pages (device checklist 18: Associated
-Domains).
+for it: saved passwords from iCloud Keychain on sign-in pages (device
+checklist 18: Associated Domains). iCloud sync of the keep data uses the
+key-value store, which needs no container
+([done entry](roadmap/done/2026-11-12-icloud-kv.md)).
 
 Postponed by the owner (2026-11-07), to come back to after the steps above:
 
@@ -389,16 +390,15 @@ Moved here by the owner on 2026-11-08, after the phone remote in React:
   compatibility list ([`userscript-compat.md`](userscript-compat.md)) on
   the Apple TV, not only in the simulator.
 
-Needs an explicit App ID (with an own `APP_BUNDLE_ID` since 2026-11-12) and
-an iCloud container, `iCloud.<bundle id>`, not added yet:
-
-- iCloud sync of favorites and history. The store's models already avoid
-  unique attributes and give every property a default, as CloudKit needs.
-  Everything the app keeps in iCloud goes under one top-level name of its
-  own (a CloudKit zone, a key prefix), so another app given the same App
-  ID later does not clash with it (owner, 2026-11-12). Development builds
-  reach CloudKit's development environment; no App Store Connect record is
-  needed for that.
+iCloud sync of the keep data (settings, bookmarks and favourites, website
+settings, block lists, add-on records) through the iCloud key-value store:
+built on 2026-11-12 ([done entry](roadmap/done/2026-11-12-icloud-kv.md),
+[`storage.md`](storage.md#icloud)). Everything the app keeps in iCloud goes
+under one top-level name of its own, the key prefix `webbrowser.`, so
+another app given the same App ID later does not clash with it (owner,
+2026-11-12). History, tabs, positions and add-on code and data stay on the
+TV (owner, same day). Left: the check on two TVs and a reinstall (device
+checklist 64).
 
 **Report the two scriptlet escape bugs to AdGuard's SafariConverterLib**
 (owner, 2026-11-08). Both are fixed only in our vendored copy
