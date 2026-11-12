@@ -3,6 +3,11 @@
 Mockups for the owner to try and choose from, and designs for features
 before they are built. Neither is the product.
 
+- [`../../DESIGN.md`](../../DESIGN.md): the design rules and tokens for
+  every screen (proposed 2026-11-12, not built), and
+  [`2026-11-12-safari-for-tvos.md`](2026-11-12-safari-for-tvos.md): why,
+  what was rejected, the owner's open questions and the staged plan
+  (ROADMAP Next 6).
 - [`profiles.md`](profiles.md): browser profiles (ROADMAP Next 10).
 - [`open-on-tv.md`](open-on-tv.md): the "Open on TV" Shortcut (ROADMAP
   Later).

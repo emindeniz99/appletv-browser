@@ -232,6 +232,14 @@ Apple TV and pushed before the next starts. Open bugs
 6. **Design pass.** Review every screen against the tvOS guidelines:
    focus states (the start page's search field is too faint), Liquid
    Glass from system components only, motion and spacing.
+   *Designed, not built (2026-11-12, branch `docs/design-safari`; the
+   owner reviews it first):* the app as the browser Apple would ship on
+   Apple TV, after Safari on visionOS and iPadOS: a floating glass
+   toolbar and a sidebar in place of the Play/Pause menu, shelves for
+   the start page and the tabs, one panel style. Rules and tokens:
+   [`DESIGN.md`](../DESIGN.md). Reasons, open questions and the seven
+   stages (tokens first, the toolbar last):
+   [`design/2026-11-12-safari-for-tvos.md`](design/2026-11-12-safari-for-tvos.md#the-plan).
 7. **Ultrawide output.** On the owner's 3440 x 1440 monitor some sites
     did not fill the screen and left empty bands at the edges. With the
     TV switched back from the 1080p development format to the monitor's
