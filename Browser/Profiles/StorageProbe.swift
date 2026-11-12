@@ -121,12 +121,10 @@ enum StorageProbe {
             ] {
                 observers.append(
                     NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
-                        MainActor.assumeIsolated {
-                            let at = Int(milliseconds(since: started) / 1000)
-                            first?.set("\(what) \(at) s after the start", forKey: "left")
-                            first?.synchronize()
-                            log("kill: the app \(what), \(at) s after the start")
-                        }
+                        let at = Int((ContinuousClock.now - started).components.seconds)
+                        first?.set("\(what) \(at) s after the start", forKey: "left")
+                        first?.synchronize()
+                        Task { @MainActor in log("kill: the app \(what), \(at) s after the start") }
                     })
             }
             defer { for observer in observers { NotificationCenter.default.removeObserver(observer) } }
