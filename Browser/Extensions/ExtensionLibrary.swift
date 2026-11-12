@@ -358,13 +358,15 @@ final class ExtensionLibrary {
         save()
     }
 
-    /// Extensions a restore wrote with their files, waiting for the TV's Install.
-    var heldExtensions: [InstalledExtension] { extensions.filter { $0.held != nil } }
+    /// Held extensions whose file is here, waiting for the TV's Install: a restore's, or one from
+    /// iCloud once its file was fetched again (docs/storage.md, Add-ons from iCloud).
+    var heldExtensions: [InstalledExtension] { extensions.filter { $0.held != nil && hasFile($0) } }
 
-    /// Install on the TV: each held extension gets the switch the backup had.
-    func releaseHeld() {
-        guard !heldExtensions.isEmpty else { return }
-        extensions = extensions.map(RestoredAddOns.release)
+    /// Install on the TV: each extension the question listed gets the switch the backup or the
+    /// other TV had. Only those: a file that arrived while the question was up was not shown.
+    func releaseHeld(_ ids: Set<String>) {
+        guard extensions.contains(where: { ids.contains($0.id) && $0.held != nil }) else { return }
+        extensions = extensions.map { ids.contains($0.id) ? RestoredAddOns.release($0) : $0 }
         save()
     }
 }
