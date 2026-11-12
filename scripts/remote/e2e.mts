@@ -927,37 +927,25 @@ if (sim && !quick) {
   await p.until((x) => x.profile?.id === 'default', 15000);
   await actOn({ t: 'ui' }, (text) => topScreen(text) === 'screen: BrowserViewController', 5000);
   const deleting = await openEdit(testProfile);
-  let pressed: Message = { t: 'ui', text: '' };
   let alert = false;
-  let focused = '';
+  let pressed = 'not pressed';
   if (deleting) {
-    pressed = await actOn({ t: 'press', id: 'profiles.edit.delete.destructive' },
-      (text) => topScreen(text).includes('AlertController'));
-    // The alert's Delete: a SwiftUI alert button's own identifier never reaches UIKit's alert,
-    // so the TV marks it destructive by the action's style (AgentSnapshot.alertDestructive).
+    await actOn({ t: 'press', id: 'profiles.edit.delete.destructive' }, (text) => topScreen(text).includes('TVDialogHost'));
+    // The dialog's Delete, listed in red by its identifier's `.destructive`, pressed from the
+    // phone's list as any other control (docs/bugs/2026-11-10-phone-alert-buttons-do-nothing.md).
     alert = !!(await p.until(() => listed().some((c) => c.l === 'Delete' && c.x === true), 5000));
-    // `accessibilityActivate` does not run a UIKit alert action (agent press: "could not
-    // activate"), so the remote's own keys press it: focus starts on Cancel, Delete is right of it.
-    // The alert counts as on screen while it still animates in, and a key sent then is dropped:
-    // Right was lost, so Select pressed Cancel (3 of 3 runs once the waits became conditions,
-    // docs/bugs/2026-11-08-e2e-profile-delete-alert.md). So Right until focus is on Delete, then
-    // Select, again while the alert is still up (the simulator dropped a Select now and then).
-    const onDelete = (text: string) => /^focus: .*"Delete" @/m.test(text);
-    focused = (await askOn({ t: 'ui' })).text;
-    for (let i = 0; i < 6 && !onDelete(focused); i++) {
-      axe('79');
-      focused = (await actOn({ t: 'ui' }, onDelete, 1000)).text;
-    }
-    for (let i = 0; i < 4 && onDelete(focused); i++) {
-      axe('40');
-      pressed = await actOn({ t: 'ui' }, (text) => !topScreen(text).includes('AlertController'), 1500);
-      if (!topScreen(pressed.text).includes('AlertController')) break;
+    const screen = p.state?.screen;
+    const index = listed().findIndex((c) => c.l === 'Delete' && c.x === true);
+    if (screen && index >= 0) {
+      const refused = p.next((m) => m.t === 'notice', 3000);
+      p.send({ t: 'ctl', id: screen.id, i: index });
+      pressed = (await refused)?.code ?? 'pressed';
     }
   }
   s = await p.until((x) => !(x.profiles || []).some((entry) => entry.id === testProfile), 15000);
-  check('the test profile is deleted again, from an alert whose Delete the phone sees as destructive', !!s && alert,
-    `edit ${deleting}, alert x ${alert}, ${focused.split('\n').find((line) => line.startsWith('focus:')) ?? 'focus: ?'}, `
-      + `${pressed.text.split('\n')[0]}, ${JSON.stringify(p.state?.profiles?.map((entry) => entry.id))}`);
+  check('the test profile is deleted again, from the phone\'s list of its dialog, where Delete shows as destructive',
+    !!s && alert,
+    `edit ${deleting}, dialog x ${alert}, ${pressed}, ${JSON.stringify(p.state?.profiles?.map((entry) => entry.id))}`);
   await backToPage();
   p.close();
 } else if (!quick) {
