@@ -378,6 +378,31 @@ settings are stored as they are without a PIN
   the panel's memory until the fourth, go to the TV once over the
   encrypted session, and are forgotten.
 
+## iCloud
+
+With Settings > iCloud > Sync with iCloud on (the default), each
+profile's settings, bookmarks, website settings, block list choices, My
+Filters and add-on records go to the iCloud key-value store of the Apple
+TV user the app runs as, so the person's other Apple TVs get them
+([`storage.md`](storage.md#icloud)). That is the user's own account, and
+the copy leaves the TV only through Apple's iCloud service; the app talks
+to no server of its own for it.
+
+- Never sent: history, open tabs, video positions, add-on code and what
+  add-ons store, cookies and website data, PINs, paired phones, the
+  diagnostics log, Guest and private tabs.
+- A profile with a PIN sends nothing, and setting a PIN removes what it
+  sent: its PIN stays on this TV, so on another TV the profile would
+  arrive unlocked.
+- Apple's header says the store keeps values unencrypted on the device's
+  disk. Whether iCloud keeps them end-to-end encrypted is not stated for
+  the key-value store; treat them like the backup file, readable by
+  someone with the account.
+- Add-on records from iCloud are code installs: nothing runs until the TV
+  says Install, as for a restore.
+- Off stops the copy and leaves what is in iCloud; Remove from iCloud
+  deletes it, after asking.
+
 ## Block All Cookies
 
 Settings > Privacy > Block All Cookies (off by default) sets WebKit's
