@@ -1573,8 +1573,13 @@ final class BrowserTab: NSObject, Identifiable, BrowserWebViewDelegate {
         settings.sitePreferences(for: page, isPrivate: isPrivate)
     }
 
+    /// Counts the documents the tab has committed, so a video's owner can tell that its page has
+    /// gone (`NativePlayerSession.Event.ownerNavigated`).
+    @ObservationIgnored private(set) var documentCount = 0
+
     /// A new document: what the old one loaded no longer belongs to the tab.
     func webViewDidCommitLoad(_ webView: BrowserWebView) {
+        documentCount += 1
         // Reflow zoom goes on before the new document's first layout, so a page of a zoomed site
         // never lays out at the old site's width first (CSS zoom waits for the load as before).
         if webView.zoomStyle == .reflow, !isReaderActive {

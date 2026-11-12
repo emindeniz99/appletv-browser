@@ -155,6 +155,29 @@ public enum PageFunctions {
               Object.defineProperty(vp, 'webkitSupportsFullscreen', {get: function() { return true; }, configurable: true});
               Object.defineProperty(vp, 'webkitDisplayingFullscreen', {get: function() { return !!this.__wbNative; }, configurable: true});
             } catch (err) {}
+            // WebKit's own Picture in Picture would play the video in a second AVKit layer the
+            // browser knows nothing of: no suspension, no saved position, no end on a PIN lock or
+            // with its private tab. Picture in Picture is the native player's alone
+            // (docs/engine.md, Picture in Picture), so the page is told it has none.
+            var realSupports = vp.webkitSupportsPresentationMode, realSet = vp.webkitSetPresentationMode;
+            if (realSupports) {
+              vp.webkitSupportsPresentationMode = function(mode) {
+                return mode === 'picture-in-picture' ? false : realSupports.apply(this, arguments);
+              };
+            }
+            if (realSet) {
+              vp.webkitSetPresentationMode = function(mode) {
+                if (mode !== 'picture-in-picture') { return realSet.apply(this, arguments); }
+              };
+            }
+            if (vp.requestPictureInPicture) {
+              vp.requestPictureInPicture = function() {
+                return Promise.reject(new DOMException('Picture in Picture is not available', 'NotSupportedError'));
+              };
+            }
+          }
+          if (dp && 'pictureInPictureEnabled' in dp) {
+            try { Object.defineProperty(dp, 'pictureInPictureEnabled', {get: function() { return false; }, configurable: true}); } catch (err) {}
           }
           function requestFull(el) {
             var v = find(el);

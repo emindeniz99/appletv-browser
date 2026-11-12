@@ -3167,11 +3167,133 @@ again with the new one, so the server answers with the mobile page; going
 back or forward, reloading and requests with a body change the agent
 without a restart.
 
-Picture in Picture is allowed on the player (`allowsPictureInPicturePlayback`,
-audio session `.playback` with `.moviePlayback`, `audio` background mode in
-Info.plist). The 27.2 simulator reports
-`AVPictureInPictureController.isPictureInPictureSupported()` as false and the
-transport bar shows no Picture in Picture button, so it has not started yet.
+### Picture in Picture
+
+Decided by the owner on 2026-11-12: a video in the native player can move
+to a corner of the screen while the viewer browses another page or tab
+under it. It plays on from where it was, comes back full screen at the same
+position, and closing it ends the session as Menu does.
+
+What tvOS gives an app, read from the tvOS 27.2 SDK's AVKit headers and
+Apple's documentation ("Adopting Picture in Picture in a standard player";
+"Control what's playing on Apple TV", support.apple.com/HT210525):
+
+- `AVPlayerViewController` has had Picture in Picture on tvOS since tvOS 14
+  (`allowsPictureInPicturePlayback`, on in the player, and the delegate's
+  will start, did start, failed, will stop, did stop and restore calls), so
+  the app's tvOS 26 floor and the 27.2 SDK offer the same API. It needs the
+  audio session's `.playback` category, which the player sets before it
+  opens (`.moviePlayback` mode), and `audio` in `UIBackgroundModes`; both
+  were in place.
+- The viewer starts it from the player's transport bar (rest a finger on
+  the clickpad, then the Picture in Picture button). While the small window
+  plays, the TV button shows its options: move it to the next corner, Full
+  Screen, and close; the small window's own transport bar has swap and
+  close. All of it is the system's. The SDK has no call that starts Picture
+  in Picture from a player view controller or brings it back full screen;
+  `AVPictureInPictureController` has `stopPictureInPicture`, but only for a
+  controller the app makes around its own player layer, which
+  `AVPlayerViewController` does not hand out.
+- The 27.2 simulator answers `isPictureInPictureSupported()` with false and
+  its transport bar has no Picture in Picture button (2026-11-12: Subtitles,
+  Subtitle Delay, speed and audio only). Nothing below can be seen there.
+  Each player logs `Native player: Picture in Picture supported` (or not),
+  so the TV's log shows which it is.
+
+How the browser handles it:
+
+- **One session, two places.** `NativePlayerSession` (BrowserCore) says
+  whether the player is full screen or in Picture in Picture and when the
+  session ends. AVKit dismisses the full-screen player as the small window
+  starts; the will-start call comes first, so that dismissal does not end
+  the session: the player is not paused, its 10-second position
+  checkpoints go on, the page's media stays suspended, and Now Playing
+  stays AVKit's. Full Screen presents the same player again, without
+  animation as Apple asks, over whatever tab is shown; a menu or panel over
+  the page is closed first, and a profile that locked meanwhile gets
+  nothing back. Closing the small window ends the session: the position is
+  saved for a normal tab (`PlaybackResume.closing`), the page's media is
+  resumed and its video moves to the player's time, as after Menu. The log
+  says `Picture in Picture started`, `… back full screen`, `… closed` and
+  `… failed to start` with the error's domain and code.
+- **The page that owned the video.** While another tab is shown, the owner
+  tab is a background tab as any other. Shown again with the same page, its
+  media stays suspended for the player until the session ends, so the
+  page's own copy of the video cannot play beside the small window. When the
+  owner tab commits another document (a link, the address bar, a script),
+  the video plays on, the new page's media is no longer held, and the end of
+  the session saves the position but hands nothing back: the video it would
+  move is gone (`BrowserTab.documentCount`). A change of address within the
+  document (`pushState`) is not a new document; the hand-back ladder finds
+  a replaced video there as before.
+- **Closing the owner tab.** A normal tab's video plays on: the player needs
+  nothing from the page, and the position is saved when the small window
+  closes. A private tab's video ends with its tab (next point).
+- **Private tabs.** Picture in Picture is allowed and saves nothing, like
+  the private tab's full-screen player: no resume key, so no checkpoint, no
+  position and no Continue Watching (`NativePlayerSession.savesPosition`);
+  Now Playing and the phone see "Private Tab"; the subtitle delay and a
+  phone's subtitle file stay in `PrivateSession`. Closing the private tab
+  ends the small window: the private session may end with that tab, and
+  the player would otherwise keep writing its choices into a session that
+  has gone, and keep a private video on screen after the viewer closed the
+  tab it came from. The app switcher's card is covered while a private
+  tab's video plays, wherever it plays (`PrivacyCover`).
+- **Profiles.** A profile switch ends the session wherever the player is
+  (`leaveProfile`). A profile with a PIN that locks again on the app's
+  return (Lock After, or the TV's sleep with Ask at Launch) ends it before
+  the picker comes up: whoever unlocked the profile may have left. While
+  the app is away the small window plays on over the Home Screen and other
+  apps, and the lock is checked only on return, as for the pages.
+- **Ending it from the browser** (the lock, a closed private tab, another
+  video): AVKit has no stop call for it either. The player stops and saves
+  as a close does, then `AVPlayerViewController.player` is set to nil,
+  which leaves the small window nothing to show. Whether tvOS then closes
+  it at once is for the TV to show (device checklist 14a). The log says
+  `Native player ended by the browser: profileLocked, in Picture in
+  Picture` (or `ownerTabClosed`, `anotherVideo`, `profileSwitched`).
+- **Another video.** Play Video, a held Play/Pause or a page's full-screen
+  request while the small window plays ends that session (its position
+  saved, its page given the time back) and opens the new video full
+  screen. tvOS can show two videos, one full screen and one small, and swap
+  them, but the browser keeps one player; two would be a feature of its own.
+- **A held Play/Pause** over a page while the small window plays opens the
+  menu, as over playing page media. Whether the tap and the hold reach the
+  app at all while the small window's player is the one playing is for the
+  TV to show ([`remote-controls.md`](remote-controls.md#while-picture-in-picture-plays)).
+- **Page full screen.** A player opened over an element full screen (a
+  page's request with Native Player) ends the page's full screen when its
+  video goes into the small window, so the browser is usable under it.
+- **WebKit's own Picture in Picture** is never reached. The video script
+  answers `webkitSupportsPresentationMode('picture-in-picture')` with false
+  and ignores `webkitSetPresentationMode('picture-in-picture')`; where a
+  WebKit has the standard API, `requestPictureInPicture` rejects and
+  `document.pictureInPictureEnabled` is false. WebKit's small window would
+  be a second AVKit player the browser knows nothing about: no media
+  suspension, no saved position, no end on a lock or with a private tab. In
+  the 27.2 simulator WebKit has `webkitSetPresentationMode` but answers
+  false for Picture in Picture by itself, and has no
+  `requestPictureInPicture` or `pictureInPictureEnabled`; the device was
+  not checked. `FullScreenRequestScriptTests.pagePictureInPicture` checks
+  the script.
+- **Subtitles.** The page's subtitles are a view in the player's content
+  overlay, which the small window does not carry, so they do not show
+  there; they are back with Full Screen, at the same delay. A stream's own
+  text tracks are AVKit's.
+- **Page sound under the small window** is not handled: a page on screen
+  that starts sound plays it beside the small window's. The player's audio
+  session is not mixable, and WebKit's own session may interrupt it, as
+  the trials in
+  [`2026-11-08-control-center-no-audio.md`](bugs/2026-11-08-control-center-no-audio.md)
+  saw for the app's session; then the small window pauses. Which happens is
+  for the TV to show.
+
+`NativePlayerSessionTests` covers the rules: Picture in Picture keeps the
+session and its position, Full Screen brings the same session back,
+closing ends it once, a PIN lock and a profile switch end it, a private
+tab's video saves no position and ends with its tab, a normal one plays
+on, another document in the owner tab drops the hand-back and frees its
+media, and another video replaces it.
 
 ## Page full screen
 

@@ -95,6 +95,11 @@ final class BrowserViewController: UIViewController {
     /// Whether the native player's tab is private. Kept apart from the tab: the tab may close
     /// while Picture in Picture plays on.
     private var isNativePlayerPrivate = false
+    /// The tab whose page the native player's video came from, and the document it showed then
+    /// (`BrowserTab.documentCount`): closing it, or another document in it, may end the session or
+    /// its hand-back (`NativePlayerSession`).
+    private weak var nativePlayerTab: BrowserTab?
+    private var nativePlayerDocument = 0
     /// The tab whose page shows a video enlarged to fill the screen (a `blob:` source the native
     /// player cannot open). Back puts it back.
     private weak var inPageVideoTab: BrowserTab?
@@ -351,6 +356,10 @@ final class BrowserViewController: UIViewController {
         view.addGestureRecognizer(playPauseHold)
 
         tabManager.tabDelegate = self
+        tabManager.onClose = { [weak self] tab in
+            guard let self, tab === self.nativePlayerTab else { return }
+            self.nativePlayer?.handle(.ownerTabClosed)
+        }
         observe(
             { [tabManager] in tabManager.selectedID },
             onChange: { [weak self] _ in self?.displaySelectedTab() })
@@ -1119,8 +1128,10 @@ final class BrowserViewController: UIViewController {
         presentMenu()
     }
 
-    /// Media plays in the page on screen or a tab behind it (Keep Playing).
+    /// Media plays in the page on screen or a tab behind it (Keep Playing), or a video plays in
+    /// Picture in Picture.
     private var isMediaPlaying: Bool {
+        if nativePlayer?.isPlayingInPictureInPicture == true { return true }
         guard let playing = mediaTab else { return false }
         return playing.playsAudio || playing.media.keepsScreenAwake
     }
@@ -2887,7 +2898,8 @@ final class BrowserViewController: UIViewController {
     ) async {
         // A session whose player left the screen without ending it would block every later one.
         nativePlayer?.finishIfClosed()
-        guard tab === currentTab, presentedViewController == nil, nativePlayer == nil else {
+        // A video in Picture in Picture gives way to this one, below; a full-screen one is on screen.
+        guard tab === currentTab, presentedViewController == nil, nativePlayer?.isInPictureInPicture ?? true else {
             Diagnostics.log(.video, "Play Video skipped: the tab changed or something is on screen")
             return
         }
@@ -2978,8 +2990,10 @@ final class BrowserViewController: UIViewController {
                 },
                 cues: track.inlineTimeline)
         }
-        // A normal tab remembers where each video stopped; a private tab neither reads nor writes it.
-        let resumeKey = tab.isPrivate ? nil : PlaybackResume.key(pageURL: pageURL, videoURL: url)
+        // A normal tab remembers where each video stopped; a private tab neither reads nor writes it,
+        // in Picture in Picture too.
+        let playerSession = NativePlayerSession(isPrivate: tab.isPrivate)
+        let resumeKey = playerSession.savesPosition ? PlaybackResume.key(pageURL: pageURL, videoURL: url) : nil
         let resumeTime = PlaybackResume.resumeTime(
             saved: resumeKey.flatMap { BrowserStore.shared.playbackPosition(forKey: $0) },
             pageStart: video?.startTime ?? 0, duration: video?.duration)
@@ -3008,7 +3022,12 @@ final class BrowserViewController: UIViewController {
             rate: PlaybackSpeed.startRate(pageRate: video?.rate ?? 1),
             subtitleDelay: subtitleDelay ?? 0,
             subtitleFile: delayKey.flatMap { RememberedSubtitles.file(forKey: $0, isPrivate: isPrivate) })
-        guard tab === currentTab, presentedViewController == nil, nativePlayer == nil else { return }
+        guard tab === currentTab, presentedViewController == nil, nativePlayer?.isInPictureInPicture ?? true else {
+            return
+        }
+        // The browser keeps one player: the small window's video stops, its position saved, and
+        // its page gets the time back.
+        nativePlayer?.handle(.anotherVideo)
         if let video {
             await tab.pauseVideo(video, in: frame)
         } else {
@@ -3036,13 +3055,27 @@ final class BrowserViewController: UIViewController {
             "Native player audio session: \(session.category.rawValue), \(session.mode.rawValue), options \(session.categoryOptions.rawValue)\(session.isOtherAudioPlaying ? ", other audio playing" : "")"
         )
         let hidesNowPlaying = settings.hidesNowPlaying
-        let player = NativeVideoPlayer(source: source, hidesNowPlaying: hidesNowPlaying)
+        let player = NativeVideoPlayer(source: source, session: playerSession, hidesNowPlaying: hidesNowPlaying)
+        // Full Screen from the small window. A menu or panel over the page gives way, as the
+        // viewer asked for the video; a locked profile gets nothing back (the lock ended it).
         player.restoreUserInterface = { [weak self] controller, completion in
-            guard let self, self.presentedViewController == nil else {
+            guard let self, !ProfileLockState.isLocked else {
                 completion(false)
                 return
             }
-            self.present(controller, animated: true) { completion(true) }
+            guard self.presentedViewController != nil else {
+                self.present(controller, animated: false) { completion(true) }
+                return
+            }
+            self.dismiss(animated: false) {
+                self.present(controller, animated: false) { completion(true) }
+            }
+        }
+        // A player over an element full screen: the browser comes back usable under the small
+        // window, so the page leaves its full screen as the video goes.
+        player.onPictureInPictureChange = { [weak self, weak tab] isInPictureInPicture in
+            if isInPictureInPicture, pageGoesFullscreen { tab?.webView?.exitFullscreen() }
+            self?.updateMedia()
         }
         if let delayKey {
             player.onSubtitleDelayChange = { delay in
@@ -3067,7 +3100,8 @@ final class BrowserViewController: UIViewController {
             self?.updateMedia()
             if pageGoesFullscreen { tab?.webView?.exitFullscreen() }
             if let resumeKey { Self.rememberPosition(ending, forKey: resumeKey, page: pageURL, title: title) }
-            guard let tab, let video else { return }
+            // A page that showed another document since, or closed, has no video to take it.
+            guard let tab, let video, ending.handsBack else { return }
             let rate = PlaybackSpeed.handbackRate(selected: ending.rate, started: source.rate)
             // A live stream's time in the player means nothing in the page: the ladder sends the
             // page's stream to its live edge instead (`HandbackReattach`).
@@ -3081,6 +3115,8 @@ final class BrowserViewController: UIViewController {
         }
         nativePlayer = player
         isNativePlayerPrivate = tab.isPrivate
+        nativePlayerTab = tab
+        nativePlayerDocument = tab.documentCount
         updateMedia()
         // The site and the page's image only reach Now Playing; with it hidden nothing is fetched.
         if !tab.isPrivate, !hidesNowPlaying {
@@ -3400,6 +3436,12 @@ extension BrowserViewController: BrowserTabDelegate {
     }
 
     func tabMediaDidChange(_ tab: BrowserTab) {
+        // A new document in the tab the native player's video came from: the video plays on, and
+        // the new page's media is its own again (`NativePlayerSession.holdsOwnerMedia`).
+        if tab === nativePlayerTab, tab.documentCount != nativePlayerDocument, let player = nativePlayer {
+            player.handle(.ownerNavigated)
+            if !player.holdsOwnerMedia { tab.suspendMedia(false, for: .nativePlayer) }
+        }
         guard tab === currentTab || tab.playsBehind else { return }
         updateMedia()
     }
