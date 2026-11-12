@@ -122,6 +122,17 @@ Record the tvOS build (Settings > General > About) with every result.
     stopped logging within 5 s with no crash report and no "ended while in
     front" line at the next launch, so the app had left the front; the
     rerun, with the TV checked on and idle, lived.
+    *Result (2026-11-12, dd70852, with `-WBStorageKillProbeSuites`):* ten
+    suites lived three runs out of three, 30 suites (13.1 MB) and 100
+    suites (43.8 MB) lived 60 s each, with no warning, no crash report and
+    no JetsamEvent. The stop in the first run did not come back, and the
+    probe now logs when the app leaves the front, so a repeat will say.
+    The app's memory footprint went from 13 MB to 36–46 MB with ten
+    suites, 37 MB with 30 and 73–83 MB with 100: the suites' values stay
+    in the app's memory once read or written, so room in UserDefaults
+    costs memory as well. Apple documents about 500 KB of local storage
+    for a tvOS app; the system enforces it per suite only, which a later
+    tvOS may change.
 10d. **History, tabs, positions and add-ons survive a purge.** With a few
     pages in history, a video position on Continue Watching, three tabs and
     a userscript and an extension installed, wait 5 s, then purge: a real one as in 8, or, with the owner's go-ahead,
