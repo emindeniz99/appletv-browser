@@ -2,12 +2,14 @@
 //  PrivateWebsiteDataTypes.swift
 //  BrowserCore
 //
-//  Clear Cookies & Website Data and Clear Site Data: two kinds of data WebKit's public list
-//  (`allWebsiteDataTypes`) leaves out, although both tell which sites were visited (owner,
-//  2026-11-12): the hosts that sent HSTS and the HTTP/3 hints (`Alt-Svc`). WebKit removes them
-//  under private names (WKWebsiteDataRecordPrivate.h in WebKit's open source), exported from
-//  WebKit as string constants whose value is their own name (`__WKWebsiteDataTypeHSTSCache` in the
-//  iPhoneOS27.2 SDK's WebKit.tbd; the tvOS SDK has no WebKit stubs).
+//  Clear Cookies & Website Data and Clear Site Data: three kinds of data WebKit's public list
+//  (`allWebsiteDataTypes`) leaves out, although each tells which sites were visited (owner,
+//  2026-11-12): the hosts that sent HSTS, the HTTP/3 hints (`Alt-Svc`) and tracking prevention's
+//  records (a site's last user interaction and the third parties it loaded, the
+//  ResourceLoadStatistics database). WebKit removes them under private names
+//  (WKWebsiteDataRecordPrivate.h in WebKit's open source), exported from WebKit as string
+//  constants whose value is their own name (`__WKWebsiteDataTypeHSTSCache` in the iPhoneOS27.2
+//  SDK's WebKit.tbd; the tvOS SDK has no WebKit stubs).
 //
 //  A private name may go in any tvOS release, and the owner's rule is that the clear must never
 //  crash for it. So a name is used only when WebKit still exports its constant and, where WebKit
@@ -22,7 +24,16 @@ public enum PrivateWebsiteDataTypes {
     public static let wanted: [(name: String, holds: String)] = [
         ("_WKWebsiteDataTypeHSTSCache", "HSTS hosts"),
         ("_WKWebsiteDataTypeAlternativeServices", "HTTP/3 hints"),
+        ("_WKWebsiteDataTypeResourceLoadStatistics", "tracking prevention records"),
     ]
+
+    /// What the wanted types hold, for a log line: "HSTS hosts, HTTP/3 hints and tracking
+    /// prevention records".
+    public static var held: String {
+        let names = wanted.map(\.holds)
+        guard let last = names.last, names.count > 1 else { return names.joined() }
+        return names.dropLast().joined(separator: ", ") + " and " + last
+    }
 
     public struct Resolution: Equatable, Sendable {
         /// The names this WebKit takes, to add to `allWebsiteDataTypes`.
