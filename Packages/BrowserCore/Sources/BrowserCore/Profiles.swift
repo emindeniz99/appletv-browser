@@ -257,6 +257,9 @@ public struct ProfilePaths: Sendable, Equatable {
     /// The churn suite: history, the tab session, video positions, subtitle delays and files.
     public func churnSuiteName(bundleID: String) -> String { suiteName(bundleID: bundleID) + ".churn" }
 
+    /// The hot suite: history's pages visited since the last merge, written a second after a visit.
+    public func hotSuiteName(bundleID: String) -> String { suiteName(bundleID: bundleID) + ".hot" }
+
     /// The add-on data suite: what userscripts and extensions store.
     public func addOnDataSuiteName(bundleID: String) -> String { suiteName(bundleID: bundleID) + ".addondata" }
 

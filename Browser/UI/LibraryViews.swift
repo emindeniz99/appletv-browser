@@ -281,8 +281,12 @@ struct HistoryView: View {
     /// The newest visits shown; history has no count limit, so the panel shows a page at a time.
     @State private var entries: [HistoryEntry] = []
     @State private var limit = Self.pageSize
+    /// The rows that read the rest of history when they appear: from the 40th, or the last one when
+    /// fewer are in memory (docs/storage.md, History: hot and cold).
+    @State private var readAllIDs: Set<UUID> = []
 
     private static let pageSize = 300
+    private static let readAllFrom = 40
 
     var body: some View {
         PanelContainer(title: "History", dismiss: dismiss) {
@@ -306,6 +310,11 @@ struct HistoryView: View {
                                     onOpen(entry.url)
                                 } label: {
                                     row(entry)
+                                }
+                                .onAppear {
+                                    if readAllIDs.contains(entry.id), !library.isAllHistoryLoaded {
+                                        library.loadAllHistory()
+                                    }
                                 }
                                 .contextMenu {
                                     Button(role: .destructive) {
@@ -337,6 +346,7 @@ struct HistoryView: View {
 
     private func reload() {
         entries = library.history(limit: limit)
+        readAllIDs = Set(entries.dropFirst(min(Self.readAllFrom, max(0, entries.count - 1))).map(\.id))
     }
 
     private func row(_ entry: HistoryEntry) -> some View {

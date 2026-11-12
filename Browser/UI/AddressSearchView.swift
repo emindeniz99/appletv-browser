@@ -149,6 +149,8 @@ struct AddressSearchResults: View {
         }
         .task(id: query.text) { await loadSuggestions(for: query.text) }
         .onChange(of: query.text, initial: true) { local = library.matches(for: trimmed) }
+        // A search reads the rest of history; its matches come in when it has arrived.
+        .onChange(of: library.historyRevision) { local = library.matches(for: trimmed) }
     }
 
     private var trimmed: String { query.text.trimmingCharacters(in: .whitespacesAndNewlines) }

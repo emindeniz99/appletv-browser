@@ -5,7 +5,8 @@
 //  Bookmarks, favourites and history. Bookmarks live in the profile's keep suite as rows
 //  (`BookmarkRows`), inside their share of it (docs/storage.md, The keep suite's shares); a write
 //  the suite refuses puts the list back to what is stored. History lives in the store's churn
-//  suite (BrowserStore), at most 5,000 pages.
+//  and hot suites (BrowserStore), at most 5,000 pages; until something needs more, only hot's
+//  newest pages are in memory (docs/storage.md, History: hot and cold).
 //
 
 import BrowserCore
@@ -79,6 +80,9 @@ final class LibraryStore {
         // History loads in the background; the start page shows Frequently Visited once it has.
         if store.isHistoryLoaded { topSites = store.topSites(limit: Self.topSiteCount) }
         store.whenHistoryLoaded { [weak self] in self?.historyChanged() }
+        // The rest of history arrives when something reads it: the views showing part of it fetch
+        // again, and Frequently Visited is counted from every page.
+        store.whenAllHistoryLoaded { [weak self] in self?.historyChanged() }
         defaults.removeObject(forKey: Keys.removedBookmarksModified)
         defaults.removeObject(forKey: Keys.removedHistory)
         if !defaults.bool(forKey: Keys.seeded) {
@@ -267,16 +271,26 @@ final class LibraryStore {
         historyChanged()
     }
 
-    /// The newest `limit` visits, for the History panel.
+    /// The newest `limit` visits, for the History panel: those in memory, hot's newest until the
+    /// rest is read (`loadAllHistory`).
     func history(limit: Int) -> [HistoryEntry] {
         store.recentHistory(limit: limit)
     }
 
+    /// Whether every page is in memory; until then the History panel shows hot's newest.
+    var isAllHistoryLoaded: Bool { store.isAllHistoryLoaded }
+
+    /// Reads the rest of history in the background (the History panel scrolled down); the panel
+    /// fetches again through `historyRevision` when it arrives.
+    func loadAllHistory() {
+        store.loadAllHistory(reason: "History panel")
+    }
+
     // MARK: History from the phone (PhoneLibrary)
 
-    /// One page of history, searched by the store.
-    func historyPage(matching query: String, offset: Int, limit: Int) -> [HistoryEntry] {
-        store.historyPage(matching: query, offset: offset, limit: limit)
+    /// One page of history, searched by the store, given to `reply` once every page is in.
+    func historyPage(matching query: String, offset: Int, limit: Int, reply: @escaping ([HistoryEntry]) -> Void) {
+        store.historyPage(matching: query, offset: offset, limit: limit, reply: reply)
     }
 
     func historyEntry(_ id: UUID) -> HistoryEntry? { store.visit(id: id) }

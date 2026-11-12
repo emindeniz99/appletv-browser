@@ -34,6 +34,25 @@ public enum ChurnList: String, CaseIterable, Sendable {
     public static let cap = 450 * 1024
 }
 
+/// The keys of history's hot suite (docs/storage.md, History: hot and cold): the pages visited
+/// since the last merge with copies of the newest, and Frequently Visited as of that merge.
+public enum HotList: String, CaseIterable, Sendable {
+    case hot, top
+
+    /// The bytes each may take as stored: together 60 KB of the suite's 64 KB.
+    public var share: Int {
+        switch self {
+        case .hot: 56 * 1024
+        case .top: 4 * 1024
+        }
+    }
+
+    public static let cap = 64 * 1024
+    /// Fast rather than small: a visit writes hot a second later, at about a millisecond for 250
+    /// pages (docs/storage.md, Measured).
+    static let codec = CompactBlob.Codec.lzfse
+}
+
 /// One page of history.
 struct VisitRow: Codable, Sendable, Equatable {
     /// The address as visited last.
@@ -41,8 +60,11 @@ struct VisitRow: Codable, Sendable, Equatable {
     var t: String
     /// The last visit, `StoredTime` seconds: shown, and what "since a moment" deletes by.
     var d: Int
-    /// Visits counted.
+    /// Visits counted: the page's whole count, or with `delta` the visits since the last merge.
     var c: Int
+    /// True when `c` counts only the visits since the last merge of a page that may also be in
+    /// cold, whose count was not known (stored as `p` in place of `c`); reading cold adds them.
+    var delta = false
     /// `lastVisitSequence`: the profile's visit counter at this page's last visit. Newest and
     /// oldest go by it, never by the clock.
     var s: Int
@@ -54,7 +76,7 @@ struct VisitRow: Codable, Sendable, Equatable {
     /// Title and address folded for search (case and diacritics), made when either changes.
     var folded = ""
 
-    private enum CodingKeys: String, CodingKey { case u, t, d, c, s }
+    private enum CodingKeys: String, CodingKey { case u, t, d, c, p, s }
 
     init(address: String, title: String, seconds: Int, count: Int, sequence: Int) {
         u = address
@@ -70,7 +92,18 @@ struct VisitRow: Codable, Sendable, Equatable {
         u = try container.decode(String.self, forKey: .u)
         t = try container.decodeIfPresent(String.self, forKey: .t) ?? ""
         d = try container.decode(Int.self, forKey: .d)
-        c = try container.decodeIfPresent(Int.self, forKey: .c) ?? 1
+        // `c` is a whole count and `p` the visits since the merge; a row with both is not ours.
+        switch (
+            try container.decodeIfPresent(Int.self, forKey: .c), try container.decodeIfPresent(Int.self, forKey: .p)
+        ) {
+        case (.some, .some):
+            throw DecodingError.dataCorruptedError(forKey: .p, in: container, debugDescription: "both c and p")
+        case (nil, .some(let visits)):
+            c = visits
+            delta = true
+        case (let count, nil):
+            c = count ?? 1
+        }
         s = try container.decode(Int.self, forKey: .s)
         refresh()
     }
@@ -80,7 +113,7 @@ struct VisitRow: Codable, Sendable, Equatable {
         try container.encode(u, forKey: .u)
         if !t.isEmpty { try container.encode(t, forKey: .t) }
         try container.encode(d, forKey: .d)
-        try container.encode(c, forKey: .c)
+        try container.encode(c, forKey: delta ? .p : .c)
         try container.encode(s, forKey: .s)
     }
 

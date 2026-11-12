@@ -4,8 +4,9 @@
 //
 //  The data that grows with use (docs/storage.md, The churn suite and The add-on data suite):
 //  history, the full tab session, where videos stopped, their subtitle delays and the subtitle
-//  files sent from the phone, in the profile's churn suite; and what userscripts and extensions
-//  store, in its add-on data suite. Each list is an array of plain structs in memory, and every
+//  files sent from the phone, in the profile's churn suite, history's newest pages in its hot suite
+//  (BrowserStore+History.swift); and what userscripts and extensions store, in its add-on data
+//  suite. Each list is an array of plain structs in memory, and every
 //  query is a filter or a sort over it: a TV browser keeps at most 5,000 pages of history.
 //
 //  - Each list is one `StoredList` blob under its own key, with a fixed share of its suite.
@@ -32,13 +33,16 @@ import Synchronization
         case repaired([String])
     }
 
-    /// The two suites a profile's store writes.
+    /// The three suites a profile's store writes.
     public struct Suites: Sendable, Equatable {
         public let churn: String
+        /// History's hot blob and Frequently Visited as of the last merge.
+        public let hot: String
         public let addOnData: String
 
-        public init(churn: String, addOnData: String) {
+        public init(churn: String, hot: String, addOnData: String) {
             self.churn = churn
+            self.hot = hot
             self.addOnData = addOnData
         }
     }
@@ -55,20 +59,57 @@ import Synchronization
         return foundBlobs ? .opened : .created
     }
 
-    /// Called with a message when a write fails, is refused, or a list is trimmed; the app writes
-    /// it to its diagnostics log.
+    /// Called with a message when a write fails, is refused, or a list is trimmed, and when history
+    /// reads cold or merges; the app writes it to its diagnostics log.
     public var onError: (String) -> Void = { _ in }
 
     /// Seconds without a change before dirty lists are written.
     var quiet: TimeInterval = 2
 
+    /// Writes the churn suite, and the hot suite through `hot` (one queue, so a merge's writes
+    /// keep their order).
     let churn: StoreWriter?
+    let hot: StoreSuite?
     let addOnData: StoreWriter?
 
-    // The lists. History is in ascending `lastVisitSequence`; positions, delays and subtitle files
-    // in the order they were last changed, oldest first.
+    // History (BrowserStore+History.swift).
+    /// Every page once cold is read, else hot's; ascending `lastVisitSequence`.
     var visits: [VisitRow] = []
     var nextSequence = 1
+    /// Cold's blob, until it is decoded.
+    var coldBlob: Data?
+    /// Cold was read this run, or there was none: `visits` holds every page.
+    var coldLoaded = false
+    /// The largest sequence in cold as last read or written; the rows above it are hot's own.
+    var coldThrough = 0
+    var coldLoad: PendingCold?
+    var coldHandlers: [() -> Void] = []
+    /// Hot held no readable history, so cold is decoded at open and history queries wait for it.
+    var coldAtOpen = false
+    /// How many times cold was decoded this run (tests: a launch decodes none).
+    var coldDecodes = 0
+    /// Frequently Visited as of the last merge (`top`).
+    var savedTop: [VisitRow] = []
+    var dirtyHot: Set<HotList> = []
+    var hotItem: DispatchWorkItem?
+    /// Seconds without a change before hot is written.
+    var hotQuiet: TimeInterval = 1
+    /// Hot merges into cold once it holds this many pages, keeping a fifth of it as copies
+    /// (`-WBHistoryMergeAt` in the app lowers it to try a merge).
+    public var mergeAt = 250 {
+        didSet { keepAfterMerge = max(1, mergeAt / 5) }
+    }
+    var keepAfterMerge = 50
+    var mergeRequested = false
+    /// Each cold write in flight: its generation to the largest sequence it holds.
+    var mergeMarks: [Int: Int] = [:]
+    var committedCold = Int.min
+    var mergeStart: ContinuousClock.Instant?
+    /// Tests: a merge ends after its cold write, as a kill there would end it.
+    var stopsAfterColdWrite = false
+
+    // The other lists: positions, delays and subtitle files in the order they were last changed,
+    // oldest first.
     var tabRows: [TabRow] = []
     var positions: [PositionRow] = []
     var delays: [DelayRow] = []
@@ -78,22 +119,26 @@ import Synchronization
     /// Owners' blobs not yet read (an owner is read at its first use).
     private var addOnBlobs: [String: Data] = [:]
 
-    private var generations: [String: Int] = [:]
-    private var dirtyChurn: Set<ChurnList> = []
+    var generations: [String: Int] = [:]
+    var dirtyChurn: Set<ChurnList> = []
     private var dirtyOwners: Set<String> = []
     /// Keys whose stored blob did not read, with why: kept as they are, never written this run.
-    private(set) var readOnly: [String: String] = [:]
+    var readOnly: [String: String] = [:]
     private var flushItem: DispatchWorkItem?
-    private(set) var loadLines: [String] = []
-    private var skipped: [String] = []
-    private var foundBlobs = false
-    private var pendingHistory: (group: DispatchGroup, load: HistoryLoad)?
-    private var historyHandlers: [() -> Void] = []
+    var loadLines: [String] = []
+    var skipped: [String] = []
+    var foundBlobs = false
 
-    private init(churn: StoreSuite?, addOnData: StoreSuite?) {
+    private init(churn: StoreSuite?, hot: StoreSuite?, addOnData: StoreSuite?) {
         self.churn = churn.map(StoreWriter.init)
+        self.hot = hot
         self.addOnData = addOnData.map(StoreWriter.init)
-        if let churn { load(churn.domain()) }
+        if let churn {
+            let historyBlob = load(churn.domain())
+            openHistory(hot: hot?.domain() ?? [:], cold: historyBlob)
+        } else {
+            coldLoaded = true
+        }
         if let addOnData {
             addOnBlobs = addOnData.domain().compactMapValues { $0 as? Data }
             foundBlobs = foundBlobs || !addOnBlobs.isEmpty
@@ -108,6 +153,7 @@ import Synchronization
         openStores[suites.churn]?.value?.flush()
         let store = BrowserStore(
             churn: StoreSuite(name: suites.churn, cap: ChurnList.cap),
+            hot: StoreSuite(name: suites.hot, cap: HotList.cap),
             addOnData: StoreSuite(name: suites.addOnData, cap: addOnDataCap))
         openStores[suites.churn] = WeakStore(value: store)
         return store
@@ -127,10 +173,11 @@ import Synchronization
     }
 
     /// A store that keeps nothing (Guest, tests).
-    public static func inMemory() -> BrowserStore { BrowserStore(churn: nil, addOnData: nil) }
+    public static func inMemory() -> BrowserStore { BrowserStore(churn: nil, hot: nil, addOnData: nil) }
 
-    /// Drops every write the store on `churn` has not made yet, and every later one, and waits for
-    /// the one in flight: before a profile's suites are deleted, so no write brings them back.
+    /// Drops every write the store on `churn` has not made yet, hot's included, and every later
+    /// one, and waits for the one in flight: before a profile's suites are deleted, so no write
+    /// brings them back.
     public static func cancelWrites(churnSuite churn: String) {
         openStores[churn]?.value?.cancelWrites()
     }
@@ -138,6 +185,10 @@ import Synchronization
     public func cancelWrites() {
         flushItem?.cancel()
         flushItem = nil
+        hotItem?.cancel()
+        hotItem = nil
+        dirtyHot.removeAll()
+        mergeMarks.removeAll()
         dirtyChurn.removeAll()
         dirtyOwners.removeAll()
         churn?.cancel()
@@ -151,13 +202,18 @@ import Synchronization
     }
 
     /// Bytes the store's suites take, as the size guard projects them.
-    public var storedBytes: Int { (churn?.suite.ledger.total ?? 0) + (addOnData?.suite.ledger.total ?? 0) }
+    public var storedBytes: Int {
+        (churn?.suite.ledger.total ?? 0) + (hot?.ledger.total ?? 0) + (addOnData?.suite.ledger.total ?? 0)
+    }
 
     /// Each list's stored bytes, by its key.
     public var storedSizes: [String: Int] {
         var sizes: [String: Int] = [:]
         for list in ChurnList.allCases {
             if let bytes = churn?.suite.ledger.bytes(forKey: list.rawValue) { sizes[list.rawValue] = bytes }
+        }
+        for list in HotList.allCases {
+            if let bytes = hot?.ledger.bytes(forKey: list.rawValue) { sizes[list.rawValue] = bytes }
         }
         if let ledger = addOnData?.suite.ledger {
             for owner in Set(addOnBlobs.keys).union(addOnValues.keys) {
@@ -169,7 +225,8 @@ import Synchronization
 
     // MARK: Loading
 
-    private func load(_ domain: [String: Any]) {
+    /// Reads every churn list but history, whose cold blob it returns undecoded.
+    private func load(_ domain: [String: Any]) -> Data? {
         var historyBlob: Data?
         for list in ChurnList.allCases {
             guard let blob = domain[list.rawValue] as? Data else { continue }
@@ -186,15 +243,7 @@ import Synchronization
             }
             loadLines.append(Self.line(list.rawValue, rows: count(list), bytes: blob.count, since: start))
         }
-        guard let historyBlob else { return }
-        let load = HistoryLoad()
-        let group = DispatchGroup()
-        group.enter()
-        DispatchQueue.global(qos: .userInitiated).async {
-            load.run(historyBlob)
-            group.leave()
-        }
-        pendingHistory = (group, load)
+        return historyBlob
     }
 
     private func count(_ list: ChurnList) -> Int {
@@ -219,7 +268,7 @@ import Synchronization
         }
     }
 
-    private func markReadOnly(_ key: String, _ failure: LoadFailure) {
+    func markReadOnly(_ key: String, _ failure: LoadFailure) {
         readOnly[key] = failure.description
         skipped.append("\(key) (\(failure.description))")
     }
@@ -256,8 +305,8 @@ import Synchronization
         }
     }
 
-    /// History's decode, run off the main actor.
-    private final class HistoryLoad: Sendable {
+    /// Cold history's decode, run off the main actor.
+    final class HistoryLoad: Sendable {
         private let result = Mutex<(Result<StoredList<VisitRow>, LoadFailure>, bytes: Int, ms: Double)?>(nil)
 
         func run(_ blob: Data) {
@@ -270,44 +319,6 @@ import Synchronization
         func take() -> (Result<StoredList<VisitRow>, LoadFailure>, bytes: Int, ms: Double)? {
             result.withLock { $0 }
         }
-    }
-
-    /// Waits for the history load if it still runs, and takes its rows.
-    func finishHistory() {
-        guard let pending = pendingHistory else { return }
-        pendingHistory = nil
-        pending.group.wait()
-        guard let (result, bytes, ms) = pending.load.take() else { return }
-        switch result {
-        case .success(let list):
-            visits = Self.mergedVisits(list.r)
-            nextSequence = (visits.last?.s ?? 0) + 1
-            if list.dropped > 0 { loadLines.append("history: \(list.dropped) rows did not read") }
-        case .failure(let failure):
-            markReadOnly(ChurnList.history.rawValue, failure)
-        }
-        loadLines.append("history \(visits.count) rows, \((bytes + 1023) / 1024) KB, " + String(format: "%.1f ms", ms))
-    }
-
-    /// Whether history has finished loading; until then a history query waits for it.
-    public var isHistoryLoaded: Bool { pendingHistory == nil }
-
-    /// Runs `body` once history has loaded: at once if it has, else when its decode finishes,
-    /// without blocking. The start page fetches Frequently Visited again then.
-    public func whenHistoryLoaded(_ body: @escaping () -> Void) {
-        guard let pending = pendingHistory else { return body() }
-        historyHandlers.append(body)
-        guard historyHandlers.count == 1 else { return }
-        pending.group.notify(queue: .main) {
-            Task { @MainActor [weak self] in self?.historyDecoded() }
-        }
-    }
-
-    private func historyDecoded() {
-        finishHistory()
-        let handlers = historyHandlers
-        historyHandlers.removeAll()
-        for handler in handlers { handler() }
     }
 
     // MARK: Merging duplicates at load
@@ -326,6 +337,7 @@ import Synchronization
             var kept = merged[index].s >= row.s ? merged[index] : row
             kept.c = merged[index].c + row.c
             kept.d = max(merged[index].d, row.d)
+            kept.delta = merged[index].delta && row.delta
             merged[index] = kept
         }
         return merged.sorted { $0.s < $1.s }
@@ -350,6 +362,8 @@ import Synchronization
     /// changes in memory only.
     func changed(_ list: ChurnList) {
         guard churn != nil, readOnly[list.rawValue] == nil else { return }
+        // Cold is written whole, so never before it was read: the pages only in it would go.
+        guard list != .history || coldLoaded else { return }
         generations[list.rawValue, default: 0] += 1
         dirtyChurn.insert(list)
         schedule()
@@ -362,7 +376,7 @@ import Synchronization
         schedule()
     }
 
-    private func schedule(after delay: TimeInterval? = nil) {
+    func schedule(after delay: TimeInterval? = nil) {
         flushItem?.cancel()
         // Held strongly: a store let go with changes still waiting writes them first.
         let item = DispatchWorkItem { self.writeDirty(wait: false) }
@@ -381,40 +395,69 @@ import Synchronization
         addOnData?.wait()
     }
 
-    var hasUnwrittenChanges: Bool { !dirtyChurn.isEmpty || !dirtyOwners.isEmpty }
+    var hasUnwrittenChanges: Bool { !dirtyChurn.isEmpty || !dirtyOwners.isEmpty || !dirtyHot.isEmpty }
 
     private func writeDirty(wait: Bool) {
         flushItem?.cancel()
         flushItem = nil
+        hotItem?.cancel()
+        hotItem = nil
         var jobs: [(StoreWriter, StoreWriter.Job)] = []
         if let churn {
-            for list in dirtyChurn { jobs.append((churn, job(for: list))) }
+            // A merge first: its hot write, then cold, which waits for it.
+            if dirtyChurn.contains(.history) { jobs += mergeJobs().map { (churn, $0) } }
+            for list in dirtyChurn where list != .history { jobs.append((churn, job(for: list))) }
+            for list in dirtyHot.sorted(by: { $0.rawValue < $1.rawValue }) { jobs.append((churn, hotJob(list))) }
         }
         if let addOnData {
             for owner in dirtyOwners { jobs.append((addOnData, job(forOwner: owner))) }
         }
         dirtyChurn.removeAll()
+        dirtyHot.removeAll()
         dirtyOwners.removeAll()
-        for (writer, job) in jobs {
-            if wait {
-                handle(job.key, writer.runNow(job))
-            } else {
-                writer.submit(job) { key, _, outcome in
-                    Task { @MainActor [weak self] in self?.handle(key, outcome) }
-                }
+        for (writer, job) in jobs { perform(job, on: writer, wait: wait) }
+        mergeIfHotIsFull()
+    }
+
+    /// Writes what changed in the hot suite, a second after the last change.
+    func writeHot(wait: Bool) {
+        hotItem?.cancel()
+        hotItem = nil
+        guard let churn else { return }
+        let jobs = dirtyHot.sorted { $0.rawValue < $1.rawValue }.map(hotJob)
+        dirtyHot.removeAll()
+        for job in jobs { perform(job, on: churn, wait: wait) }
+        mergeIfHotIsFull()
+    }
+
+    func perform(_ job: StoreWriter.Job, on writer: StoreWriter, wait: Bool) {
+        if wait {
+            handle(job.key, job.generation, writer.runNow(job))
+        } else {
+            writer.submit(job) { [weak self] key, generation, outcome in
+                Task { @MainActor in self?.handle(key, generation, outcome) }
             }
         }
     }
 
-    private func handle(_ key: String, _ outcome: StoreWriter.Outcome) {
+    private func handle(_ key: String, _ generation: Int, _ outcome: StoreWriter.Outcome) {
+        if key == ChurnList.history.rawValue { return coldWritten(generation, outcome) }
         switch outcome {
-        case .written, .removed, .skipped:
+        case .written(let bytes):
+            // Long addresses fill hot before its page count does.
+            if key == HotList.hot.rawValue, bytes > HotList.hot.share / 2 { requestMerge() }
+        case .removed, .skipped:
             break
         case .overShare(let bytes):
-            guard let list = ChurnList(rawValue: key) else { return }
-            trim(list, storedBytes: bytes)
+            if let list = ChurnList(rawValue: key) {
+                trim(list, storedBytes: bytes)
+            } else {
+                onError("Store: \(key) (\(bytes / 1024) KB) is past its share; not written")
+            }
         case .refused(let bytes):
             onError("Store: the \(key) blob (\(bytes / 1024) KB) was refused; its suite would pass its cap")
+        case .waiting:
+            onError("Store: \(key) was not written; the write it waits for had not landed")
         case .failed(let error):
             onError("Store could not encode \(key): \(error)")
         }
@@ -422,7 +465,7 @@ import Synchronization
 
     /// `list` would take `storedBytes`, past its share: its oldest rows go, about as many as the
     /// excess needs and a tenth more, and it is written again.
-    private func trim(_ list: ChurnList, storedBytes: Int) {
+    func trim(_ list: ChurnList, storedBytes: Int) {
         let excess = storedBytes - list.share
         let count: Int
         switch list {
@@ -451,7 +494,7 @@ import Synchronization
         return min(count, max(1, Int((Double(excess) / Double(bytes) * Double(count) * 1.1).rounded(.up))))
     }
 
-    private func job(for list: ChurnList) -> StoreWriter.Job {
+    func job(for list: ChurnList) -> StoreWriter.Job {
         let key = list.rawValue
         let generation = generations[key, default: 0]
         let share = list.share
@@ -472,11 +515,12 @@ import Synchronization
 
     /// A job that writes `rows` whole, or reports them past `share`.
     nonisolated static func rowsJob<Row: Codable & Sendable>(
-        _ key: String, _ generation: Int, _ share: Int, _ rows: [Row]
+        _ key: String, _ generation: Int, _ share: Int, _ rows: [Row], codec: CompactBlob.Codec = .lzma,
+        suite: StoreSuite? = nil, after: (key: String, generation: Int)? = nil
     ) -> StoreWriter.Job {
-        StoreWriter.Job(key: key, generation: generation) {
+        StoreWriter.Job(key: key, generation: generation, suite: suite, after: after) {
             guard !rows.isEmpty else { return .blob(nil) }
-            let blob = CompactBlob.encode(try StoredList.json(rows, version: ChurnList.version), codec: .lzma, key: key)
+            let blob = CompactBlob.encode(try StoredList.json(rows, version: ChurnList.version), codec: codec, key: key)
             return blob.count > share ? .overShare(bytes: blob.count) : .blob(blob)
         }
     }
@@ -556,120 +600,8 @@ import Synchronization
         return Double(elapsed.components.seconds) * 1000 + Double(elapsed.components.attoseconds) / 1e15
     }
 
-    private static func line(_ name: String, rows: Int, bytes: Int, since start: ContinuousClock.Instant) -> String {
+    static func line(_ name: String, rows: Int, bytes: Int, since start: ContinuousClock.Instant) -> String {
         "\(name) \(rows) rows, \((bytes + 1023) / 1024) KB, " + String(format: "%.1f ms", milliseconds(since: start))
-    }
-
-    // MARK: History
-
-    /// Counts a visit to `url`; one row per page however often it is visited, and the page becomes
-    /// the newest whatever the clock says.
-    public func recordVisit(title: String, url: URL, at date: Date = Date()) {
-        finishHistory()
-        let key = url.normalizedForComparison
-        var row: VisitRow
-        if let index = visits.lastIndex(where: { $0.key == key }) {
-            row = visits.remove(at: index)
-            row.u = url.absoluteString
-            if !title.isEmpty { row.t = title }
-            row.d = StoredTime.seconds(date)
-            row.c += 1
-            row.s = nextSequence
-            row.refresh()
-        } else {
-            row = VisitRow(
-                address: url.absoluteString, title: title, seconds: StoredTime.seconds(date), count: 1,
-                sequence: nextSequence)
-        }
-        nextSequence += 1
-        visits.append(row)
-        if visits.count > Self.maxHistoryPages { visits.removeFirst(visits.count - Self.maxHistoryPages) }
-        changed(.history)
-    }
-
-    /// Sets the title of the page `url`, when there is one and the title differs. Returns true when
-    /// it changed. A page whose title arrives after its load finished gets it here (`HistoryTitle`
-    /// in BrowserCore decides when).
-    @discardableResult
-    public func updateTitle(_ title: String, for url: URL) -> Bool {
-        finishHistory()
-        let key = url.normalizedForComparison
-        guard !title.isEmpty, let index = visits.lastIndex(where: { $0.key == key }), visits[index].t != title else {
-            return false
-        }
-        visits[index].t = title
-        visits[index].refresh()
-        changed(.history)
-        return true
-    }
-
-    public func removeVisit(id: UUID) {
-        finishHistory()
-        guard let index = visits.firstIndex(where: { $0.id == id }) else { return }
-        visits.remove(at: index)
-        changed(.history)
-    }
-
-    /// Clears every visit, every video position, every subtitle delay and every subtitle file from
-    /// the phone: where a video stopped, that its subtitles were moved, or which film a subtitle
-    /// file is for, tells what was watched. Asked for by the user, it also removes a blob of these
-    /// that did not read.
-    public func clearHistory() {
-        finishHistory()
-        visits.removeAll()
-        positions.removeAll()
-        delays.removeAll()
-        subtitleRows.removeAll()
-        for list in [ChurnList.history, .positions, .delays, .subtitles] {
-            readOnly[list.rawValue] = nil
-            changed(list)
-        }
-    }
-
-    public func historyCount() -> Int {
-        finishHistory()
-        return visits.count
-    }
-
-    /// The newest `limit` pages, from `offset`.
-    public func recentHistory(limit: Int, offset: Int = 0) -> [HistoryEntry] {
-        finishHistory()
-        return visits.reversed().dropFirst(offset).prefix(limit).compactMap(\.entry)
-    }
-
-    /// The newest `limit` pages whose title or address contains `query`, ignoring case and
-    /// diacritics, after the first `offset` that match.
-    public func historyMatches(_ query: String, limit: Int, offset: Int = 0) -> [HistoryEntry] {
-        let query = query.trimmingCharacters(in: .whitespaces)
-        guard !query.isEmpty else { return recentHistory(limit: limit, offset: offset) }
-        finishHistory()
-        let folded = VisitRow.fold(query)
-        var skipped = 0
-        var entries: [HistoryEntry] = []
-        for row in visits.reversed() where row.folded.contains(folded) {
-            if skipped < offset {
-                skipped += 1
-                continue
-            }
-            guard let entry = row.entry else { continue }
-            entries.append(entry)
-            if entries.count >= limit { break }
-        }
-        return entries
-    }
-
-    /// The most visited pages, one per host, for "Frequently Visited": of the `scanLimit` most
-    /// visited, newest first among equals.
-    public func topSites(limit: Int, scanLimit: Int = 2_000) -> [HistoryEntry] {
-        finishHistory()
-        let ranked = visits.indices.sorted { (visits[$0].c, visits[$0].s) > (visits[$1].c, visits[$1].s) }
-        var seenHosts = Set<String>()
-        var sites: [HistoryEntry] = []
-        for index in ranked.prefix(scanLimit) where sites.count < limit {
-            guard let entry = visits[index].entry else { continue }
-            if seenHosts.insert(entry.url.host ?? entry.url.absoluteString).inserted { sites.append(entry) }
-        }
-        return sites
     }
 
     // MARK: Video positions
