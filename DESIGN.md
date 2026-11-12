@@ -429,6 +429,9 @@ Rules:
   the pattern.
 - **Never glass in the content layer.** Cards, rows, tiles and backdrops
   are solid.
+- **The tint is for web pages.** Over a page of any colour the glass
+  takes `chrome-tint` so white labels read. Over the app's own dark
+  screens (the start page) the glass is the system's, untinted.
 - **Dim what is behind.** A menu or the sidebar over a page puts
   `scrim-modal` on the page. Glass over a start-page background image
   gets `scrim-media` (35%) on the image, Apple's figure for the clear
