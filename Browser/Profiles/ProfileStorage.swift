@@ -124,6 +124,8 @@ final class ProfileStorage {
     var userscriptsFolder: URL? { caches(paths.cachesUserscripts, directory: true) }
     var extensionsFolder: URL? { caches(paths.cachesExtensions, directory: true) }
     var extensionRuleListsFolder: URL? { caches(paths.cachesExtensionRuleLists, directory: true) }
+    /// The profile's WebKit store's own folder, which holds every other folder of the store.
+    var webKitFolder: URL? { caches(paths.cachesWebKit, directory: true) }
     /// WebKit's localStorage, IndexedDB and service worker folders.
     var siteDataFolder: URL? { caches(paths.cachesSiteData, directory: true) }
     /// WebKit's HTTP cache and its Cache API.
@@ -198,53 +200,42 @@ final class ProfileStorage {
         }
     }
 
-    /// The data places of builds before profiles, and the feasibility probe's folders and cookie
-    /// file (`ProfilePaths.oldCachesFolders`): nothing uses them now. Runs at launch, before any
-    /// store is made, so WebKit has none of them open; once the folders are gone a later launch
-    /// finds nothing to do. The old cookie copy in the Keychain goes too.
+    /// What earlier layouts left (`LayoutSweep`: their folders, WebKit's default store's folders,
+    /// old profile suites, the old Keychain cookie copy), once per layout version. Runs at launch,
+    /// before any store is made, so WebKit has none of them open. The log names what went, and a
+    /// later launch that finds one of them again names it as back instead of deleting it: only the
+    /// running build can have made it (docs/bugs/2026-11-12-profiles-share-webkit-folders.md).
     static func removeOldLayout() {
         startEmptyAfterFormatChange()
-        let fileManager = FileManager.default
-        var removed = 0
-        for relative in ProfilePaths.oldCachesFolders {
-            guard let url = caches?.appending(path: relative), fileManager.fileExists(atPath: url.path) else {
-                continue
-            }
-            if (try? fileManager.removeItem(at: url)) != nil { removed += 1 }
+        guard let caches, let library else { return }
+        let recorded = UserDefaults.standard.integer(forKey: LayoutSweep.versionKey)
+        let preferences = library.appending(path: "Preferences", directoryHint: .isDirectory)
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: preferences.path)) ?? []
+        // Only the profile suites this layout does not name are read: the others are large.
+        let suites = files.map { ($0 as NSString).deletingPathExtension }.filter {
+            $0.hasPrefix(bundleID + ".p.") && !ProfilePaths.isCurrentSuite($0, bundleID: bundleID)
+                && UserDefaults.standard.persistentDomain(forName: $0)?.isEmpty == false
         }
-        for relative in ProfilePaths.oldLibraryFiles {
-            guard let url = library?.appending(path: relative), fileManager.fileExists(atPath: url.path) else {
-                continue
-            }
-            if (try? fileManager.removeItem(at: url)) != nil { removed += 1 }
+        let outcome = LayoutSweep.run(
+            recorded: recorded, bundleID: bundleID, caches: caches, library: library, suites: suites,
+            removeSuite: { UserDefaults.standard.removePersistentDomain(forName: $0) },
+            removeKeychainCopy: {
+                let oldCopy =
+                    [
+                        kSecClass: kSecClassGenericPassword,
+                        kSecAttrService: ProfilePaths.oldCookieBackupService(bundleID: bundleID),
+                    ] as CFDictionary
+                return SecItemDelete(oldCopy) == errSecSuccess
+            })
+        if recorded < LayoutSweep.version {
+            UserDefaults.standard.set(LayoutSweep.version, forKey: LayoutSweep.versionKey)
         }
-        // The SQLite store each profile kept in Caches before the compact store: not read
-        // (owner, 2026-11-10).
-        let profiles = caches?.appending(path: "Profiles", directoryHint: .isDirectory)
-        for id in (profiles.flatMap { try? fileManager.contentsOfDirectory(atPath: $0.path) }) ?? [] {
-            guard let url = caches?.appending(path: ProfilePaths(id: id).cachesOldStoreFolder),
-                fileManager.fileExists(atPath: url.path)
-            else { continue }
-            if (try? fileManager.removeItem(at: url)) != nil { removed += 1 }
+        if !outcome.removed.isEmpty {
+            Diagnostics.log(.storage, "Removed what earlier layouts left: \(outcome.removed.joined(separator: ", "))")
         }
-        // Each profile's own suite of the builds before its preferences moved into its store
-        // (owner, 2026-11-10: not read); the suites of this layout stay.
-        let preferences = library?.appending(path: "Preferences", directoryHint: .isDirectory)
-        for file in (preferences.flatMap { try? fileManager.contentsOfDirectory(atPath: $0.path) }) ?? [] {
-            let suite = (file as NSString).deletingPathExtension
-            guard suite.hasPrefix(bundleID + ".p."), !ProfilePaths.isCurrentSuite(suite, bundleID: bundleID),
-                UserDefaults.standard.persistentDomain(forName: suite)?.isEmpty == false
-            else { continue }
-            UserDefaults.standard.removePersistentDomain(forName: suite)
-            removed += 1
+        if !outcome.back.isEmpty {
+            Diagnostics.log(.storage, "Back after the clean-up: \(outcome.back.joined(separator: ", "))")
         }
-        let oldCopy =
-            [
-                kSecClass: kSecClassGenericPassword,
-                kSecAttrService: ProfilePaths.oldCookieBackupService(bundleID: bundleID),
-            ] as CFDictionary
-        if SecItemDelete(oldCopy) == errSecSuccess { removed += 1 }
-        if removed > 0 { Diagnostics.log(.storage, "Removed \(removed) places of earlier layouts") }
     }
 
     /// The probe's identifier store (research note), through WebKit. Only once a profile's store

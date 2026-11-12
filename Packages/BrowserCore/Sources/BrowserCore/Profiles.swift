@@ -292,9 +292,9 @@ public struct ProfilePaths: Sendable, Equatable {
         (0..<count).map { "\(suiteName(bundleID: bundleID)).addons\($0)" }
     }
 
-    /// Whether `suite` is one this layout keeps for some profile: the launch's sweep of earlier
-    /// layouts (`ProfileStorage.removeOldLayout`) removes every other `<bundle id>.p.` suite, so a
-    /// new suite that is not named here is deleted at every launch. `.store` suites are the
+    /// Whether `suite` is one this layout keeps for some profile: the sweep of earlier layouts
+    /// (`LayoutSweep`) removes every other `<bundle id>.p.` suite, so a new suite that is not named
+    /// here is deleted by the next sweep (and logged as back by every launch after it). `.store` suites are the
     /// SwiftData store's, which the format change removes on its own.
     public static func isCurrentSuite(_ suite: String, bundleID: String) -> Bool {
         guard suite.hasPrefix(bundleID + ".p.") else { return false }
@@ -305,12 +305,16 @@ public struct ProfilePaths: Sendable, Equatable {
     /// not read (owner, 2026-11-10).
     public var cachesOldStoreFolder: String { cachesFolder + "/Store" }
 
+    /// The folder of the profile's WebKit store (`initWithDirectory:`): every folder WebKit keeps
+    /// for it lies in here, the cookie file apart (`StoreFolders`).
+    public var cachesWebKit: String { cachesFolder + "/WebKit" }
+
     /// localStorage, IndexedDB and service workers (`WebsiteData` in the app).
-    public var cachesSiteData: String { cachesFolder + "/WebKit/WebsiteData" }
+    public var cachesSiteData: String { cachesWebKit + "/WebsiteData" }
 
     /// WebKit's HTTP cache and Cache API for the store.
-    public var cachesNetworkCache: String { cachesFolder + "/WebKit/NetworkCache" }
-    public var cachesCacheStorage: String { cachesFolder + "/WebKit/CacheStorage" }
+    public var cachesNetworkCache: String { cachesWebKit + "/NetworkCache" }
+    public var cachesCacheStorage: String { cachesWebKit + "/CacheStorage" }
 
     /// The store's own cookie file. Without one, a configured store shares WebKit's default
     /// cookie storage with every other store (measured, research note), so a profile store is
@@ -342,15 +346,6 @@ public struct ProfilePaths: Sendable, Equatable {
     /// What it removes from Library: the cookie file.
     public var libraryDeletion: [String] { isDefault ? [] : [libraryCookieFile] }
 
-    /// The places builds before profiles kept their data under Caches, and the feasibility
-    /// probe's leftovers (research note: `WebKit/Profiles/cfgA`, `cfgB`, `libC`). Nothing uses
-    /// them now; a launch removes them once, before any store is made, so none is open.
-    public static let oldCachesFolders = [
-        "WebKit/WebsiteData", "WebKit/NetworkCache", "WebKit/CacheStorage", "WebKit/Profiles", "Store", "AddOns",
-        "ExtensionRuleLists",
-    ]
-    /// The probe's cookie file in Library.
-    public static let oldLibraryFiles = ["Cookies/probe-libC.binarycookies"]
     /// The probe's identifier store, removed through WebKit once WebKit lists it.
     public static let probeIdentifierStore = "6F1D2C3B-4A59-4E6F-8A7B-9C0D1E2F3A4B"
     /// The cookie copy of builds before profiles.

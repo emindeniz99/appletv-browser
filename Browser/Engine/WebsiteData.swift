@@ -5,8 +5,9 @@
 //  Where pages keep cookies, caches and site storage. Normal web views share one persistent
 //  store. On the Apple TV, WebKit's default store keeps localStorage and IndexedDB in memory
 //  only: no Library/WebKit folder appears, and a site's data is gone after a relaunch (tvOS
-//  27.2, 2026-11-07; the simulator writes it to disk). So the persistent store is made with the
-//  private `_WKWebsiteDataStoreConfiguration`, its site storage in Caches/WebKit/WebsiteData.
+//  27.2, 2026-11-07; the simulator writes it to disk). So each profile's persistent store is made
+//  with the private `_WKWebsiteDataStoreConfiguration`, every folder of it in the profile's
+//  Caches/Profiles/<id>/WebKit.
 //  Library does not work: with the folders set there, WebKit wrote nothing and the data was
 //  gone after a relaunch, as with the content rule list store (ContentBlocker). In Caches the
 //  data survived a kill and relaunch; tvOS may still empty Caches. Cookies stay where WebKit
@@ -67,14 +68,16 @@ enum WebsiteData {
 
     /// Each profile's store: its own folders and its own cookie file (`ProfileStorage`). Without
     /// the cookie file a configured store would use WebKit's default cookie storage, shared by
-    /// every store (measured), so none is made without it. Only when this WebKit lacks the
-    /// private configuration does the default profile fall back to WebKit's default store (pages
-    /// still load; site storage may not survive a relaunch); other profiles then fail closed.
+    /// every store (measured), so none is made without it; nor with any other folder outside the
+    /// profile's (`StoreFolders`). Only when this WebKit lacks the private configuration does the
+    /// default profile fall back to WebKit's default store (pages still load; site storage may
+    /// not survive a relaunch); other profiles then fail closed.
     private static func makePersistentStore(for storage: ProfileStorage) -> WebKitWebsiteDataStore? {
         guard !storage.isGuest, let storeClass = WebKitRuntime.websiteDataStore else { return nil }
         guard WebKitRuntime.canMakeProfileStores,
             let (configurationClass, customStore) = WebKitRuntime.websiteDataStoreConfiguration,
-            let data = storage.siteDataFolder, let networkCache = storage.networkCacheFolder,
+            let base = storage.webKitFolder, let data = storage.siteDataFolder,
+            let networkCache = storage.networkCacheFolder,
             let cacheStorage = storage.cacheStorageFolder, let cookieFile = storage.cookieFile
         else {
             guard storage.isDefault else {
@@ -84,7 +87,11 @@ enum WebsiteData {
             Diagnostics.log(.storage, "Using WebKit's default data store: site storage may not survive a relaunch")
             return storeClass.defaultDataStore()
         }
-        let configuration = configurationClass.init()
+        // Every folder in the profile's: with the plain `init` the HSTS hosts, HTTP/3 hints and
+        // tracking prevention's records went to WebKit's default folders, shared by every
+        // profile (docs/bugs/2026-11-12-profiles-share-webkit-folders.md). The folders set below
+        // keep the places earlier builds used.
+        let configuration = configurationClass.init(directory: base)
         configuration.setGeneralStorageDirectory(data.appending(path: "Default", directoryHint: .isDirectory))
         configuration.setWebStorageDirectory(data.appending(path: "LocalStorage", directoryHint: .isDirectory))
         configuration.setIndexedDBDatabaseDirectory(data.appending(path: "IndexedDB", directoryHint: .isDirectory))
@@ -96,12 +103,34 @@ enum WebsiteData {
         try? FileManager.default.createDirectory(
             at: cookieFile.deletingLastPathComponent(), withIntermediateDirectories: true)
         cookies.setCookieStorageFile(cookieFile)
+        let strays = StoreFolders.strays(folders(of: configuration), base: base, cookieFile: cookieFile)
+        guard strays.isEmpty else {
+            Diagnostics.log(
+                .storage,
+                "A profile's store would share \(strays.joined(separator: ", ")) with other profiles; its normal tabs stay closed"
+            )
+            return nil
+        }
         let store = customStore.init(configuration: configuration)
         guard let store = store as? WebKitWebsiteDataStore, store.isPersistent else {
             Diagnostics.log(.storage, "The configured data store is not persistent; normal tabs stay closed")
             return nil
         }
         return store
+    }
+
+    /// The folders and the cookie file `configuration` names, by getter (`StoreFolders`), those
+    /// this WebKit has.
+    private static func folders(of configuration: WebKitWebsiteDataStoreConfiguration) -> [String: URL] {
+        var folders: [String: URL] = [:]
+        for getter in StoreFolders.getters + [StoreFolders.cookieFileGetter] {
+            let selector = NSSelectorFromString(getter)
+            guard configuration.responds(to: selector),
+                let url = configuration.perform(selector)?.takeUnretainedValue() as? URL
+            else { continue }
+            folders[getter] = url
+        }
+        return folders
     }
 
     /// Deleting profile `id` (`ProfileRemoval`), which is not the active one: its store is made

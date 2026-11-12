@@ -119,11 +119,12 @@ final class ExtensionPageController: UIViewController, WebKitScriptMessageHandle
             let userScriptClass = WebKitRuntime.userScript
         else { return }
         let configuration = configurationClass.init()
-        if let setStore = configuration.setWebsiteDataStore,
+        // A store of its own in memory, never WebKit's default one, which a configuration without
+        // a store would use.
+        guard let setStore = configuration.setWebsiteDataStore,
             let store = WebKitRuntime.websiteDataStore?.nonPersistentDataStore?()
-        {
-            setStore(store)
-        }
+        else { return }
+        setStore(store)
         let schemeHandler = ExtensionSchemeHandler(background: extensionID)
         self.schemeHandler = schemeHandler
         ((configuration as AnyObject) as? WebKitURLSchemeHandlers)?.setURLSchemeHandler(

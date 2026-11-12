@@ -1187,18 +1187,32 @@ Normal tabs share one persistent store, `WebsiteData.persistentStore`. On
 the Apple TV (tvOS 27.2) WebKit's default store kept localStorage and
 IndexedDB in memory only: no `Library/WebKit` folder appeared, and test page
 `/storage` found both empty after a kill and relaunch, even a minute after
-writing them. Cookies survived. So the app makes the store with the private
-`_WKWebsiteDataStoreConfiguration` and `-[WKWebsiteDataStore
-_initWithConfiguration:]`, its site storage in `Caches/WebKit/WebsiteData`
+writing them. Cookies survived. So the app makes each profile's store with
+the private `-[_WKWebsiteDataStoreConfiguration initWithDirectory:]` on
+`Caches/Profiles/<id>/WebKit` and `-[WKWebsiteDataStore
+_initWithConfiguration:]`, its site storage in `WebKit/WebsiteData` there
 (general storage in `Default`, the old LocalStorage, IndexedDB and service
 worker folders beside it) and its HTTP and Cache API caches in
-`Caches/WebKit`. With those folders under `Library/WebKit/WebsiteData`
+`WebKit/NetworkCache` and `WebKit/CacheStorage`. `initWithDirectory:` puts
+every other folder WebKit keeps for a store (HSTS hosts, HTTP/3 hints,
+tracking prevention's database, media keys, the media device id salts…)
+in that folder too. The plain `init` gives each of them WebKit's default
+folder, the same for every store, and creates those folders: until
+2026-11-12 every profile shared its HSTS hosts and HTTP/3 hints that way
+([`bugs/2026-11-12-profiles-share-webkit-folders.md`](bugs/2026-11-12-profiles-share-webkit-folders.md)).
+Before the store is made, the app reads each folder back from the
+configuration and makes no store with one outside the profile's folder
+(`StoreFolders` in BrowserCore); the profile's normal tabs then stay
+closed. With those folders under `Library/WebKit/WebsiteData`
 WebKit wrote nothing and the data was gone after a relaunch; in Caches the
 probe read both values back after a kill 2 s after writing them. Cookies
 stay in `Library/Cookies`, where WebKit keeps them for the app: a signed-in
 test site stayed signed in across a relaunch with the new store. Without the
-private API, normal tabs use the default store and a `storage` line says so.
-The cookie backup and Clear Cookies & Website Data use the same store.
+private API, the default profile's normal tabs use the default store and a
+`storage` line says so; other profiles' normal tabs stay closed. A normal
+tab never falls back to the default store on its own: with no store for its
+profile it gets no web view. The cookie backup and Clear Cookies & Website
+Data use the same store.
 
 Private tabs use one shared `nonPersistentDataStore`
 (`Browser/Engine/WebsiteData.swift`, from our own earlier tvOS browser work):

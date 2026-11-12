@@ -130,9 +130,10 @@ final class BrowserWebView: UIView {
     /// `mainFrameScript` runs at document start in every main frame and `allFramesScript` in
     /// every frame; the main frame posts to `window.webkit.messageHandlers[messageName]` and any
     /// frame to `[videoMessageName]`. `clientScripts` run in every frame in the default client
-    /// world; without content worlds they do not run. Returns nil when WebKit cannot be loaded,
-    /// and, for a private view, when it cannot get a non-persistent data store: a private page
-    /// never falls back to the persistent one.
+    /// world; without content worlds they do not run. Returns nil when WebKit cannot be loaded;
+    /// for a private view, when it cannot get a non-persistent data store (a private page never
+    /// falls back to the persistent one); and for a normal view, when the profile has no store of
+    /// its own (Guest, or a WebKit that cannot keep profiles apart).
     init?(
         userAgent: String?, mainFrameScript: String, allFramesScript: String, messageName: String,
         videoMessageName: String, clientScripts: [ClientScript], isPrivate: Bool
@@ -147,7 +148,11 @@ final class BrowserWebView: UIView {
             else { return nil }
             setStore(store)
             guard !configuration.websiteDataStore.isPersistent else { return nil }
-        } else if let setStore = configuration.setWebsiteDataStore, let store = WebsiteData.persistentStore {
+        } else {
+            // Only the profile's own store: a configuration left without one would load the page
+            // through WebKit's default store, which no profile owns.
+            guard let setStore = configuration.setWebsiteDataStore, let store = WebsiteData.persistentStore
+            else { return nil }
             setStore(store)
         }
         // Extensions' web-accessible resources (`wbext:`); the handler serves nothing else to a tab.
