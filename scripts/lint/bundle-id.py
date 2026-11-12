@@ -7,7 +7,10 @@ Info.plist (`WBAppGroup`). A literal copy of the default works until someone bui
 id, and then a suite, a Keychain item, a launch or the Top Shelf silently uses the wrong one
 (2026-11-12, the move to an explicit App ID). The default is read from Signing.xcconfig, so this
 file does not name it either. It also checks that the app embeds the Top Shelf extension: the move
-to a wildcard profile (7df2dc0) stopped embedding it, and nothing noticed for six days.
+to a wildcard profile (7df2dc0) stopped embedding it, and nothing noticed for six days. And that
+the app, and only the app, carries the iCloud key-value store's identifier, written with the build
+setting (docs/storage.md, iCloud): a literal would point a build with another id at someone
+else's store, and a missing one makes the iCloud copy silently do nothing.
 
     python -I scripts/lint/bundle-id.py      (mise run lint:bundle-id)
 """
@@ -28,6 +31,9 @@ ALLOWED = {
     "docs/roadmap/done/2026-11-12-explicit-app-id.md",
 }
 GROUP = "group.$(APP_BUNDLE_ID)"
+KVSTORE_KEY = "com.apple.developer.ubiquity-kvstore-identifier"
+KVSTORE = "$(TeamIdentifierPrefix)$(APP_BUNDLE_ID)"
+APP_ENTITLEMENTS = "Browser/Resources/Browser.entitlements"
 ENTITLEMENTS = ("Browser/Resources/Browser.entitlements", "TopShelf/TopShelf.entitlements")
 INFO_PLISTS = ("Browser/Resources/Info.plist", "TopShelf/Info.plist")
 PROJECT = "Browser.xcodeproj/project.pbxproj"
@@ -68,6 +74,12 @@ def group_findings(root: pathlib.Path) -> list[str]:
         users = plistlib.loads((root / name).read_bytes()).get("com.apple.developer.user-management")
         if users != ["runs-as-current-user"]:
             found.append(f"{name}: user-management is {users!r}, expected ['runs-as-current-user']")
+    for name in ENTITLEMENTS:
+        kvstore = plistlib.loads((root / name).read_bytes()).get(KVSTORE_KEY)
+        if name == APP_ENTITLEMENTS and kvstore != KVSTORE:
+            found.append(f"{name}: {KVSTORE_KEY} is {kvstore!r}, expected {KVSTORE!r}")
+        if name != APP_ENTITLEMENTS and kvstore is not None:
+            found.append(f"{name}: {KVSTORE_KEY} is set; only the app uses iCloud")
     for name in INFO_PLISTS:
         value = plistlib.loads((root / name).read_bytes()).get("WBAppGroup")
         if value != GROUP:
