@@ -23,7 +23,8 @@ import Testing
     func privatePlayer() {
         // Picture in Picture keeps the player while a normal tab is shown.
         #expect(PrivacyCover.isNeeded(screen(player: true, privateTabs: true)))
-        // The private tab may be closed while Picture in Picture still plays its video.
+        // No private tab left while the player still has a private video: closing the tab ends
+        // Picture in Picture (NativePlayerSession), but the cover must not rest on that.
         #expect(PrivacyCover.isNeeded(screen(player: true)))
     }
 

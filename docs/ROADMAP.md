@@ -400,11 +400,6 @@ an iCloud container, `iCloud.<bundle id>`, not added yet:
   reach CloudKit's development environment; no App Store Connect record is
   needed for that.
 
-Decided by the owner on 2026-11-12, being built:
-
-- **Picture in Picture** for videos in the native player: keep watching in
-  a corner while browsing another page.
-
 **Report the two scriptlet escape bugs to AdGuard's SafariConverterLib**
 (owner, 2026-11-08). Both are fixed only in our vendored copy
 ([`2026-11-08-scriptlet-backslash.md`](bugs/2026-11-08-scriptlet-backslash.md),

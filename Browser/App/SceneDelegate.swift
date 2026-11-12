@@ -105,11 +105,15 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         ProfileLockState.isLocked = true
         Diagnostics.log(
             .storage, "Profile \(Profiles.shared.number(of: profile.id)) locked after \(Int(awayWall)) s away")
+        // A video in Picture in Picture ends with the lock: whoever unlocked the profile may have
+        // left (`NativePlayerSession.Event.profileLocked`). A full-screen one ends as it is dismissed.
         if browser.presentedViewController != nil {
             browser.dismiss(animated: false) {
+                browser.nativePlayer?.handle(.profileLocked)
                 browser.presentProfilePicker(.locked(active: profile.id), animated: false)
             }
         } else {
+            browser.nativePlayer?.handle(.profileLocked)
             browser.presentProfilePicker(.locked(active: profile.id), animated: false)
         }
     }

@@ -5,7 +5,8 @@
 //  Plays a page's video in AVPlayerViewController. WebKit's own video full screen fails on
 //  tvOS, so the browser reads the video's source and position from the page, pauses it, plays
 //  the source here with the system transport bar (scrubbing, skip, info panel, Picture in
-//  Picture), and gives the position back to the page when the player closes. The page's
+//  Picture), and gives the position back to the page when the player closes. In Picture in
+//  Picture the session goes on with the full-screen player dismissed (`NativePlayerSession`). The page's
 //  WebVTT subtitles are drawn over the video in the user's system caption style, with a
 //  Subtitles menu in the transport bar.
 //
@@ -66,6 +67,8 @@ final class NativeVideoPlayer: NSObject {
         var isLive = false
         /// The player was playing when it closed.
         var wasPlaying = false
+        /// The page video still exists to take the time back (`NativePlayerSession.handsBack`).
+        var handsBack = true
     }
 
     /// One subtitle track: a WebVTT file to fetch, cues the page already had, or a file from the
@@ -80,8 +83,13 @@ final class NativeVideoPlayer: NSObject {
     let controller = AVPlayerViewController()
     private let player: AVPlayer
     private var statusObservation: NSKeyValueObservation?
-    private var isInPictureInPicture = false
+    /// Full screen or in Picture in Picture, and whether the session has ended.
+    private var session: NativePlayerSession
+    /// `finish` ran: the session stopped and was reported.
     private var hasFinished = false
+    /// The title the player shows (only "Private Tab" for a private tab), for the phone remote's
+    /// Now Playing: in Picture in Picture the shown tab may be another one.
+    let title: String
     private var timeObserver: Any?
     private var subtitles: [Subtitles]
     private var selectedSubtitles: Int?
@@ -105,6 +113,8 @@ final class NativeVideoPlayer: NSObject {
     private static let subtitleSession = URLSession(configuration: .browserEphemeral)
     /// Presents the player again when Picture in Picture hands it back.
     var restoreUserInterface: ((AVPlayerViewController, @escaping (Bool) -> Void) -> Void)?
+    /// Called with true once the video is in Picture in Picture, false once it is back full screen.
+    var onPictureInPictureChange: ((Bool) -> Void)?
     /// Called once, when the player is closed for good.
     var onFinish: ((Ending) -> Void)?
     /// Called with the new delay each time the viewer changes it in the Subtitle Delay menu.
@@ -127,7 +137,7 @@ final class NativeVideoPlayer: NSObject {
     /// docs/bugs/2026-11-08-kvc-now-playing-crash.md), so
     /// the item carries only a neutral title, the app's name, and no site or picture
     /// (docs/privacy.md, Now Playing, says what still shows).
-    init(source: Source, hidesNowPlaying: Bool = false) {
+    init(source: Source, session: NativePlayerSession, hidesNowPlaying: Bool = false) {
         var options: [String: Any] = [:]
         if !source.headers.isEmpty {
             // Not a documented key, but AVFoundation has honoured it since iOS 7; without it
@@ -150,6 +160,8 @@ final class NativeVideoPlayer: NSObject {
         }
         subtitleDelay = SubtitleDelay.clamped(source.subtitleDelay)
         sourceURL = source.url
+        self.session = session
+        self.title = source.title
         super.init()
 
         controller.player = player
@@ -226,6 +238,10 @@ final class NativeVideoPlayer: NSObject {
     /// The player is on screen: a failure that came while it was animating in shows now.
     func playerDidAppear() {
         if let failure = failures.playerAppeared() { showFailure(failure) }
+        Diagnostics.log(
+            .video,
+            "Native player: Picture in Picture \(AVPictureInPictureController.isPictureInPictureSupported() ? "supported" : "not supported on this device")"
+        )
         let matching = controller.view.window?.avDisplayManager.isDisplayCriteriaMatchingEnabled
         Diagnostics.log(
             .video,
@@ -315,14 +331,46 @@ final class NativeVideoPlayer: NSObject {
     /// (docs/bugs/2026-11-08-play-video-after-dismiss.md). The presenter calls this after any
     /// dismissal.
     func finishIfClosed() {
-        guard controller.presentingViewController == nil, !isInPictureInPicture else { return }
+        guard controller.presentingViewController == nil, session.playerDismissed() else { return }
         finish()
+    }
+
+    /// The video plays in the small window.
+    var isInPictureInPicture: Bool { session.isInPictureInPicture }
+
+    /// The video plays in the small window and is not paused.
+    var isPlayingInPictureInPicture: Bool { session.isInPictureInPicture && player.rate != 0 }
+
+    /// The owner tab's media stays suspended for this video (`NativePlayerSession.holdsOwnerMedia`).
+    var holdsOwnerMedia: Bool { session.holdsOwnerMedia }
+
+    /// Something around the player happened (`NativePlayerSession.Event`). When it ends the
+    /// session, the player stops and reports where, as a close does, wherever it is: full screen
+    /// it is dismissed, in Picture in Picture the small window is taken down. Returns whether it
+    /// ended.
+    @discardableResult
+    func handle(_ event: NativePlayerSession.Event) -> Bool {
+        let wasInPictureInPicture = session.isInPictureInPicture
+        guard session.handle(event) else { return false }
+        Diagnostics.log(
+            .video,
+            "Native player ended by the browser: \(event)\(wasInPictureInPicture ? ", in Picture in Picture" : "")")
+        finish()
+        if controller.presentingViewController != nil {
+            controller.presentingViewController?.dismiss(animated: false)
+        } else if wasInPictureInPicture {
+            // AVKit gives an app no call to stop Picture in Picture from a player view controller;
+            // without its player the small window has nothing to show and closes (device
+            // checklist 14a).
+            controller.player = nil
+        }
+        return true
     }
 
     /// A profile switch: the session ends wherever the player is, Picture in Picture included,
     /// and reports where it stopped, as a close does.
     func end() {
-        finish()
+        handle(.profileSwitched)
     }
 
     /// Closes the session: stops playback and reports where it stopped. Safe to call twice.
@@ -338,6 +386,7 @@ final class NativeVideoPlayer: NSObject {
         captionStyleObserver = nil
         if let failureObserver { NotificationCenter.default.removeObserver(failureObserver) }
         failureObserver = nil
+        _ = session.end()
         let time = player.currentTime().seconds
         let duration = player.currentItem?.duration.seconds
         let isLive = player.currentItem.map { $0.status == .readyToPlay && $0.duration.isIndefinite } ?? false
@@ -350,9 +399,11 @@ final class NativeVideoPlayer: NSObject {
             Ending(
                 time: time, duration: knownDuration,
                 handbackTime: NativePlayback.handbackTime(nativeTime: time, duration: duration),
-                rate: controller.selectedSpeed?.rate ?? player.defaultRate, isLive: isLive, wasPlaying: wasPlaying))
+                rate: controller.selectedSpeed?.rate ?? player.defaultRate, isLive: isLive, wasPlaying: wasPlaying,
+                handsBack: session.handsBack))
         onFinish = nil
         restoreUserInterface = nil
+        onPictureInPictureChange = nil
     }
 }
 
@@ -670,7 +721,7 @@ extension NativeVideoPlayer: AVPlayerViewControllerDelegate {
     /// Menu dismisses the player. While Picture in Picture runs, the dismissal is only the
     /// full-screen view going away; the session ends when the small window closes.
     func playerViewControllerDidEndDismissalTransition(_ playerViewController: AVPlayerViewController) {
-        if !isInPictureInPicture { finish() }
+        if session.playerDismissed() { finish() }
     }
 
     func playerViewController(
@@ -686,14 +737,37 @@ extension NativeVideoPlayer: AVPlayerViewControllerDelegate {
         true
     }
 
+    /// Set before AVKit dismisses the full-screen player, so that dismissal keeps the session.
     func playerViewControllerWillStartPictureInPicture(_ playerViewController: AVPlayerViewController) {
-        isInPictureInPicture = true
+        session.pictureInPictureWillStart()
+    }
+
+    func playerViewControllerDidStartPictureInPicture(_ playerViewController: AVPlayerViewController) {
+        guard session.isInPictureInPicture else { return }
+        Diagnostics.log(.video, "Picture in Picture started")
+        onPictureInPictureChange?(true)
+    }
+
+    func playerViewController(
+        _ playerViewController: AVPlayerViewController, failedToStartPictureInPictureWithError error: any Error
+    ) {
+        let nsError = error as NSError
+        Diagnostics.log(.video, "Picture in Picture failed to start: \(nsError.domain) \(nsError.code)")
+        if session.pictureInPictureFailed(playerIsPresented: playerViewController.presentingViewController != nil) {
+            finish()
+        }
     }
 
     func playerViewControllerDidStopPictureInPicture(_ playerViewController: AVPlayerViewController) {
-        isInPictureInPicture = false
-        // Closed from the small window rather than brought back full screen.
-        if playerViewController.presentingViewController == nil { finish() }
+        let isPresented = playerViewController.presentingViewController != nil
+        // Closed from the small window ends the session; Full Screen brought the player back.
+        if session.pictureInPictureDidStop(playerIsPresented: isPresented) {
+            Diagnostics.log(.video, "Picture in Picture closed")
+            finish()
+        } else if isPresented, !hasFinished {
+            Diagnostics.log(.video, "Picture in Picture back full screen")
+            onPictureInPictureChange?(false)
+        }
     }
 
     func playerViewController(

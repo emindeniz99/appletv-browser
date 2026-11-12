@@ -1214,8 +1214,10 @@ final class PhoneRemote {
 
     private func currentMedia(_ browser: BrowserViewController) -> RemoteState.Media? {
         if let player = browser.nativePlayer?.controller.player, let item = player.currentItem {
+            // The player's own title: in Picture in Picture the shown tab may be another one, a
+            // private one included ("Private Tab" for a private tab's video).
             var media = RemoteState.Media(
-                title: browser.currentTab?.displayTitle, playing: player.rate != 0,
+                title: browser.nativePlayer?.title, playing: player.rate != 0,
                 time: player.currentTime().seconds.isFinite ? player.currentTime().seconds : 0,
                 duration: item.duration.seconds, rate: Double(player.rate == 0 ? player.defaultRate : player.rate),
                 native: true)

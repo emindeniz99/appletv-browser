@@ -51,6 +51,9 @@ final class TabManager {
     /// Its share; smaller after tvOS warned that the defaults outgrew their limit.
     @ObservationIgnored private var fallbackShare = DefaultsBudget.fallbackSession
 
+    /// Called with each tab as it closes (not for a profile switch, which ends everything).
+    @ObservationIgnored var onClose: ((BrowserTab) -> Void)?
+
     @ObservationIgnored weak var tabDelegate: BrowserTabDelegate? {
         didSet { for tab in tabs { tab.delegate = tabDelegate } }
     }
@@ -211,6 +214,7 @@ final class TabManager {
         guard let index = tabs.firstIndex(where: { $0 === tab }) else { return }
         let wasSelected = tab.id == selectedID
         remember(tab)
+        onClose?(tab)
         // A reopened tab starts a new history, so its snapshots have nothing to show.
         ProfileStorage.current.pageSnapshots.remove(tab: tab.id)
         tab.stop()
@@ -233,6 +237,7 @@ final class TabManager {
     func closeAll() {
         tabs.reversed().forEach(remember)
         for tab in tabs {
+            onClose?(tab)
             ProfileStorage.current.pageSnapshots.remove(tab: tab.id)
             tab.stop()
             tab.webView?.removeFromSuperview()

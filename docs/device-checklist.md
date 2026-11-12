@@ -158,9 +158,33 @@ Record the tvOS build (Settings > General > About) with every result.
 13. **Touch-surface scrubbing.** In the native player, swipe and click on
     the Siri Remote's touch surface to scrub; the position moves and the
     page gets the new time back.
-14. **Picture in Picture.** The transport bar shows a Picture in Picture
-    button (the simulator showed none); start it, go back to the page,
-    then end it: the page video takes the time back.
+14. **Picture in Picture.** In a normal tab, page 1 (`/video`): Play
+    Video, let it play to about 0:10, rest a finger on the clickpad and
+    choose the Picture in Picture button. The video goes to a corner and
+    keeps playing; the page is under it with the pointer. Open another tab
+    and a page in it: the small window plays on. Press the TV button and
+    choose Full Screen: the player comes back where the small window was,
+    not at 0:10. Choose Picture in Picture again, press the TV button and
+    choose Close: the small window goes; back on page 1's tab, its video
+    stands at the player's time, paused. The log has `Native player:
+    Picture in Picture supported`, `Picture in Picture started`, `… back
+    full screen` and `… closed`. Also note what a Play/Pause press and a
+    held Play/Pause do on a page while the small window plays (does the
+    small window pause, does the menu open?), and whether the TV goes to
+    the screen saver while only the small window plays.
+14a. **Picture in Picture ended by the browser.** Use a profile with a PIN
+    and Lock After at 5 minutes. Start the small window as in 14, press the
+    TV button to go Home (the small window stays over the Home Screen),
+    wait 6 minutes, open the app again: the picker is up and the small
+    window is gone, not just paused. The log says `Native player ended by
+    the browser: profileLocked, in Picture in Picture`. Then in a private
+    tab: start the small window, show another tab, close the private tab
+    from All Tabs: the small window goes (`ownerTabClosed`). In a normal
+    tab, the same close leaves it playing. Put Lock After back.
+14b. **Picture in Picture beside page sound.** With the small window
+    playing, open `/audio?autoplay=1` in another tab: note whether both
+    play, or the small window pauses (an audio session interruption would
+    log `Audio session interrupted: began`).
 15. **Subtitle size at TV distance.** Page 1 from the couch: the subtitle
     lines read comfortably and sit above the transport bar.
 16. **In-page video.** Page 3 fills the screen and Back returns; page 4

@@ -102,7 +102,11 @@ import Testing
         context.evaluateScript(
             """
             var real = [], posted = [];
-            var vp = {webkitEnterFullscreen: function() { real.push('enter'); }};
+            var vp = {
+              webkitEnterFullscreen: function() { real.push('enter'); },
+              webkitSupportsPresentationMode: function(mode) { return true; },
+              webkitSetPresentationMode: function(mode) { real.push('mode:' + mode); }
+            };
             var ep = {};
             if (\(elementFullScreen)) {
               ep.requestFullscreen = function() { real.push('request:' + this.name); return 'promise'; };
@@ -163,6 +167,21 @@ import Testing
         #expect(requests == [.video])
         #expect(FullScreenPlayer.site.opensNativePlayer(for: .video))
         #expect(try value(context, "video.webkitSupportsFullscreen").toBool())
+    }
+
+    @Test("WebKit's own Picture in Picture is never reached: the native player's is the only one")
+    func pagePictureInPicture() throws {
+        // A second AVKit layer from WebKit would escape the media suspension, the saved position,
+        // the PIN lock and the private tab's end (NativePlayerSession).
+        let context = try context(elementFullScreen: true)
+        #expect(try !value(context, "video.webkitSupportsPresentationMode('picture-in-picture')").toBool())
+        #expect(try value(context, "video.webkitSupportsPresentationMode('inline')").toBool())
+        _ = try value(context, "video.webkitSetPresentationMode('picture-in-picture');")
+        #expect(try value(context, "real.length").toInt32() == 0)
+        // Leaving a mode still works.
+        _ = try value(context, "video.webkitSetPresentationMode('inline');")
+        #expect(try value(context, "real.join()").toString() == "mode:inline")
+        #expect(try posted(context).isEmpty)
     }
 
     @Test("A request with no video still makes the element full screen, and posts nothing")

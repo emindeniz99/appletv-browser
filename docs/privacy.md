@@ -331,6 +331,10 @@ a kill and relaunch.
 - A profile with a PIN is covered in the app switcher whatever is on screen
   (`PrivacyCover`), and its pages stay behind the picker until the right
   PIN after Lock After.
+- A video in Picture in Picture ends when its profile locks again or
+  another profile opens; its position is saved for a normal tab, as when the
+  player closes. While the app is away the small window plays on over other
+  apps; the lock is checked when the app comes back.
 - **Guest** writes nothing: its settings are the app's defaults in memory,
   its store is in memory, and every tab is private, with the non-persistent
   data store private tabs use. It has no favourites, no history, no
@@ -433,6 +437,11 @@ turns purple), the menu header, its start page and its card.
   Continue Watching row. A video in a private tab never resumes from a position a normal
   tab saved. A subtitle delay chosen there stays in memory
   (`PrivateSession.subtitleDelays`) and goes with the last private tab.
+- Its video can go into Picture in Picture and saves nothing there either:
+  no position, no checkpoint, "Private Tab" in Now Playing. Closing the
+  private tab closes the small window, so the video never outlives the tab
+  it came from or the private session
+  ([`engine.md`](engine.md#picture-in-picture)).
 - It sends no suggestions and fetches no icons or manifests; a favourite
   made from a private tab gets its large icon at the site's next visit
   in a normal tab.
