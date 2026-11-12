@@ -12,6 +12,7 @@
 set -euo pipefail
 
 udid=${WB_ATV_UDID:?set WB_ATV_UDID to the Apple TV UDID}
+bundle=$("$(dirname "$0")/../bundle-id.sh")
 since="" pattern="" timeout=150
 while [ $# -gt 0 ]; do
     case $1 in
@@ -35,7 +36,7 @@ deadline=$((SECONDS + timeout))
 while :; do
     rm -rf "$dir/diag"
     xcrun devicectl device copy from --device "$udid" \
-        --domain-type appDataContainer --domain-identifier local.appletvbrowser \
+        --domain-type appDataContainer --domain-identifier "$bundle" \
         --source Library/Caches/Diagnostics --destination "$dir/diag" >/dev/null
     out=$(awk -v t="$cutoff" 't == "" || substr($1, 1, 16) >= t' "$dir/diag/wb.log")
     if [ -z "$pattern" ] || grep -q -E -- "$pattern" <<<"$out"; then

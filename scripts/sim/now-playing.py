@@ -14,6 +14,7 @@ Standard library only; run with /usr/bin/python3 -I.
 """
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -21,7 +22,9 @@ import time
 from collections import Counter
 from datetime import datetime
 
-BUNDLE = "local.appletvbrowser"
+# The app's bundle id as this checkout builds it (scripts/bundle-id.sh; README.md, Names).
+BUNDLE = subprocess.run([os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bundle-id.sh")],
+                        capture_output=True, text=True, check=True).stdout.strip()
 
 
 # A player as mediaremoted names it: a WebKit process for a page's media (the GPU process, or the

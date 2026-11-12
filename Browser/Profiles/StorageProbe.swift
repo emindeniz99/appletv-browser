@@ -187,7 +187,7 @@ enum StorageProbe {
         Task {
             try? await Task.sleep(for: .seconds(5))
             log("benchmark: start")
-            for line in StoreBenchmark.run(prefix: "local.appletvbrowser.probe.bench") { log("benchmark " + line) }
+            for line in StoreBenchmark.run(prefix: bundle + ".probe.bench") { log("benchmark " + line) }
             log("benchmark: done; its suites are deleted")
         }
     }

@@ -287,9 +287,13 @@ Apple TV and pushed before the next starts. Open bugs
          profile into another (branch `feat/phone-profiles`,
          [done entry](roadmap/done/2026-11-10-phone-profiles.md)).
 
-Need an explicit App ID (the app signs with a wildcard profile): Top Shelf
-and iCloud sync (Later, below), and saved passwords from iCloud Keychain on
-sign-in pages (device checklist 18: Associated Domains).
+An explicit App ID is set with `APP_BUNDLE_ID` in `Config/Local.xcconfig`
+([README](../README.md#names)); the Top Shelf child and the App Group follow
+it, so Top Shelf now works on a device with an own id
+([done entry](roadmap/done/2026-11-12-explicit-app-id.md)). Still waiting
+for it: iCloud sync (`iCloud.<bundle id>`, Later, below), and saved passwords
+from iCloud Keychain on sign-in pages (device checklist 18: Associated
+Domains).
 
 Postponed by the owner (2026-11-07), to come back to after the steps above:
 
@@ -385,10 +389,9 @@ Moved here by the owner on 2026-11-08, after the phone remote in React:
   compatibility list ([`userscript-compat.md`](userscript-compat.md)) on
   the Apple TV, not only in the simulator.
 
-Both need an explicit App ID; the app signs with a wildcard profile
-(owner, 2026-11-06):
+Needs an explicit App ID (with an own `APP_BUNDLE_ID` since 2026-11-12) and
+an iCloud container, `iCloud.<bundle id>`, not added yet:
 
-- Top Shelf (needs an App Group).
 - iCloud sync of favorites and history. The store's models already avoid
   unique attributes and give every property a default, as CloudKit needs.
 

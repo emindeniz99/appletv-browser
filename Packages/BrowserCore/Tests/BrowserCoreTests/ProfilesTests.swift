@@ -175,7 +175,7 @@ import Testing
     /// deleted at each launch, with the pages visited since the last merge, until it was named here.
     @Test("The clean-up of the old layout keeps every suite this layout names, for every profile")
     func currentSuitesKept() {
-        let bundleID = "local.appletvbrowser"
+        let bundleID = "example.app"
         for id in [Profile.defaultID, "0000000a"] {
             let paths = ProfilePaths(id: id)
             let suites =

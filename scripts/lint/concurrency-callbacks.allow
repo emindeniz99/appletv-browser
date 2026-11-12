@@ -99,7 +99,7 @@ Browser/Profiles/StorageProbe.swift | assume-isolated | ) { _ in MainActor.assum
 Browser/Profiles/StorageProbe.swift | assume-isolated | ) { _ in MainActor.assumeIsolated { warnings += 1 } }
 # Guest's in-memory defaults: init(suiteName:) fails only for the app's own bundle id or
 # NSGlobalDomain, and this suite name is neither.
-Browser/Profiles/ProfileStorage.swift | force-unwrap | super.init(suiteName: "local.appletvbrowser.volatile")!
+Browser/Profiles/ProfileStorage.swift | force-unwrap | super.init(suiteName: (Bundle.main.bundleIdentifier ?? "Browser") + ".volatile")!
 
 # --- view-window: the browser's view's window ---
 

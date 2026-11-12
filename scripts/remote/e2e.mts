@@ -35,12 +35,13 @@ import type { AddressInfo } from 'node:net';
 import { b64url, Channel, closeCode, enrol, findPort, pairingKeys, ports, PROTOCOL, raw as rawRequest, sleep, usePortBase, type Message, type State } from './channel.mts';
 import { simulatorPortBase } from '../sim/ports.mts';
 import { Timing } from './timing.mts';
+import { bundleID } from '../bundle-id.mts';
 
 const args: Record<string, string | true> = Object.fromEntries(process.argv.slice(2).reduce<[string, string | true][]>((pairs, arg, i, all) => {
   if (arg.startsWith('--')) pairs.push([arg.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
   return pairs;
 }, []));
-const bundle = 'local.appletvbrowser';
+const bundle = bundleID;
 const tvHost = String(args.host || '127.0.0.1');
 const sim = args.sim === undefined ? undefined : String(args.sim);
 const device = args.device === undefined ? undefined : String(args.device);

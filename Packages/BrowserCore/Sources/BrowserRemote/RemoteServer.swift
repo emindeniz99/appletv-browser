@@ -106,7 +106,7 @@ public final class RemoteServer: @unchecked Sendable {
         }
     }
 
-    private let queue = DispatchQueue(label: "local.appletvbrowser.remote")
+    private let queue = DispatchQueue(label: "BrowserRemote.server")
     private let ports: [UInt16]
     private let files: [PanelFile: [UInt8]]
     private let allowedHosts: @Sendable (UInt16) -> Set<String>

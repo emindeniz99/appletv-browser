@@ -59,7 +59,7 @@ public final class KeepDefaults: UserDefaults {
     public init?(suite: String, cap: Int = KeepDefaults.defaultCap, copyFile: URL?) {
         self.suite = suite
         self.copyFile = copyFile
-        copyQueue = DispatchQueue(label: "local.appletvbrowser.keep-copy", qos: .utility)
+        copyQueue = DispatchQueue(label: "BrowserStore.keep-copy", qos: .utility)
         let domain = UserDefaults.standard.persistentDomain(forName: suite) ?? [:]
         ledger = SuiteLedger(cap: cap, domain: domain)
         guard let writer = UserDefaults(suiteName: suite) else { return nil }

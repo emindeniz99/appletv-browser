@@ -26,7 +26,7 @@ enum AddOnCopy {
     static let userscripts = "u"
     static let extensions = "e"
 
-    private static let queue = DispatchQueue(label: "local.appletvbrowser.addon-copy", qos: .utility)
+    private static let queue = DispatchQueue(label: "Browser.addon-copy", qos: .utility)
     private static var pending: DispatchWorkItem?
     private static var lastCachesOnly: Set<String> = []
 

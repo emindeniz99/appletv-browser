@@ -9,7 +9,7 @@ nothing playing for the app.
 
 Since 2026-11-07 WebKit alone publishes the page's media to Now Playing
 ([`engine.md`](../engine.md#page-media)), from its GPU process, as a player
-under the app (`com.apple.WebKit.GPU/local.appletvbrowser`). WebKit's
+under the app (`com.apple.WebKit.GPU/<bundle id>`). WebKit's
 source (`MediaElementSession::computeNowPlayingInfo`, main branch) sets
 `allowsNowPlayingControlsVisibility = !page->isVisibleAndActive()`, and
 `MediaSessionManagerCocoa` turns it into MediaRemote's client visibility:
@@ -66,7 +66,7 @@ A trial to compare on the TV, built and off by default:
   separate switch.
 
 In the simulator with both on, `/audio?autoplay=1`: `mediaremoted` made
-the app's own player (`local.appletvbrowser`, the app's pid) the active
+the app's own player (`<bundle id>`, the app's pid) the active
 player path with `playbackState = Playing`, and TVSystemUIService and
 PineBoard asked it for its queue. Whether Control Center then shows a
 tile, and whether the hardware Play/Pause still pauses the page in front

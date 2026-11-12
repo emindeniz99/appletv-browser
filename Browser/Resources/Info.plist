@@ -73,6 +73,8 @@
 	</array>
 	<key>UIUserInterfaceStyle</key>
 	<string>Dark</string>
+	<key>WBAppGroup</key>
+	<string>group.$(APP_BUNDLE_ID)</string>
 	<key>WBOpenOnTVShortcutURL</key>
 	<string>$(OPEN_ON_TV_SHORTCUT_URL)</string>
 	<key>WBRemoteLoaderURL</key>

@@ -26,7 +26,7 @@ Build with the Xcode named in `.xcode-version` (27.2, tvOS 27.2 SDK).
    blocks offline from the first launch. See
    [`docs/testing.md`](docs/testing.md#block-lists).
 3. Open `Browser.xcodeproj`, or build it with `xcodebuild` as below. The
-   project uses synchronized folders for `Browser/`, `Shared/` and `TopShelf/`,
+   project uses synchronized folders for `Browser/`, `TopShelf/` and `BrowserUITests/`,
    so a file added to one of them is in the build without editing the project.
 4. Pair the Apple TV with Xcode (Window > Devices and Simulators), then build
    and install:
@@ -42,7 +42,7 @@ xcrun devicectl device install app --device <apple-tv-udid> <path/to/Browser.app
 Without the TV, run it in a tvOS 27.2 simulator: build with
 `-destination 'platform=tvOS Simulator,id=<sim-udid>'`, then
 `xcrun simctl install <sim-udid> <path/to/Browser.app>` and
-`xcrun simctl launch <sim-udid> local.appletvbrowser`. A link opens in the app
+`xcrun simctl launch <sim-udid> "$(scripts/bundle-id.sh)"`. A link opens in the app
 with `xcrun simctl openurl <sim-udid> "appletvbrowser://open?url=<encoded-url>"`.
 
 ## Toolchain
@@ -85,8 +85,24 @@ simulator or the TV.
 
 - The name shown on the TV is `APP_DISPLAY_NAME` in `Config/App.xcconfig`.
   Change it there; nothing else repeats it.
-- The bundle id is `APP_BUNDLE_ID` in `Config/Signing.xcconfig`
-  (`local.appletvbrowser`). You can override it in `Config/Local.xcconfig`.
+- The bundle id is `APP_BUNDLE_ID`. The default, `local.appletvbrowser` in
+  `Config/Signing.xcconfig`, is for the simulator. A build for the Apple TV
+  needs an id of your own: copy `Config/Local.xcconfig.example` to
+  `Config/Local.xcconfig` (git ignores it) and set your team and
+  `APP_BUNDLE_ID = <your.id>` there.
+- Everything else follows it: the Top Shelf extension is `<your.id>.topshelf`
+  and the App Group the two share is `group.<your.id>` (both targets'
+  entitlements, and `WBAppGroup` in both Info.plists). Code takes the id from
+  the running bundle; scripts take it from `scripts/bundle-id.sh`, which reads
+  the two xcconfig files. `mise run lint` fails on any other file that names
+  the default.
+- Top Shelf needs the App Group, and an App Group needs an explicit App ID,
+  so it works on a device only with your own id. The first Release build for
+  the device with automatic signing and `-allowProvisioningUpdates` (the
+  build in `scripts/device/install.sh`) registers the App ID, its Top Shelf
+  child and the App Group with your team. `scripts/xcodebuild.sh` refuses
+  `-allowProvisioningUpdates` with the default id, so the default is never
+  registered by accident.
 
 ## Strings
 
@@ -100,8 +116,8 @@ Log lines for the diagnostics log stay English.
 ## Formatting
 
 `.swift-format` (4-space indent, 120 columns) matches the existing code. Format
-with `xcrun swift-format format --in-place --recursive Browser Shared TopShelf Packages scripts`
-and check with `xcrun swift-format lint --recursive Browser Shared TopShelf Packages scripts`,
+with `xcrun swift-format format --in-place --recursive Browser TopShelf Packages scripts`
+and check with `xcrun swift-format lint --recursive Browser TopShelf Packages scripts`,
 which prints nothing today. `mise run lint` runs it with `--strict`, together
 with the concurrency lint below and `bun check` over the TypeScript scripts,
 and fails on any finding.
@@ -122,7 +138,7 @@ written). Settings > About shows its size and clears it. Copy it off the TV:
 
 ```bash
 xcrun devicectl device copy from --device <apple-tv-udid> \
-  --domain-type appDataContainer --domain-identifier local.appletvbrowser \
+  --domain-type appDataContainer --domain-identifier "$(scripts/bundle-id.sh)" \
   --source Library/Caches/Diagnostics --destination ./wb-diagnostics
 ```
 

@@ -11,7 +11,7 @@
 //    keep playing in the background (`UIBackgroundModes` audio).
 //
 //  Now Playing belongs to WebKit. Its GPU process publishes the page's media to MediaRemote
-//  itself, as a player of its own under the app ("com.apple.WebKit.GPU/local.appletvbrowser"),
+//  itself, as a player of its own under the app ("com.apple.WebKit.GPU/<bundle id>"),
 //  with the page's Media Session metadata and actions, the real playback state, and the remote's
 //  commands going straight to the element (that is why a held Play/Pause pauses a playing page
 //  video). The app published a second player beside it until 2026-11-07, which MediaRemote

@@ -62,7 +62,7 @@ final class StoreWriter: Sendable {
     }
 
     let suite: StoreSuite
-    private let queue = DispatchQueue(label: "local.appletvbrowser.store.writer", qos: .utility)
+    private let queue = DispatchQueue(label: "BrowserStore.writer", qos: .utility)
 
     private struct State {
         var written: [String: Int] = [:]
