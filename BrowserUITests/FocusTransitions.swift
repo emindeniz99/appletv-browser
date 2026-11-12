@@ -59,6 +59,20 @@ nonisolated final class FocusTransitions: XCTestCase {
         expectFocus(app, on: "start.search", "the new start page after Close All")
     }
 
+    /// A fresh profile opens on the Remote Controls Guide, whose first row says Play/Pause opens
+    /// the menu. Over the guide that press did nothing, so the first press a new user tried was
+    /// lost (owner, 2026-11-12): it now closes the guide and opens the menu, as if the guide were
+    /// not there.
+    @MainActor
+    func testPlayPauseOnTheControlsGuideOpensTheMenu() {
+        let app = launch(page: nil, hints: true)
+        let start = app.buttons["controlsGuide.start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10), "a fresh profile opens on the Remote Controls Guide")
+        XCUIRemote.shared.press(.playPause)
+        expectFocus(app, on: "menu.address", "the menu, after Play/Pause on the guide")
+        XCTAssertFalse(start.exists, "the guide closed under the menu")
+    }
+
     @MainActor
     func testPlayPauseClosesTabCard() {
         let app = launch(page: "/find")
@@ -1157,15 +1171,17 @@ nonisolated final class FocusTransitions: XCTestCase {
         ProcessInfo.processInfo.environment["WB_SERVER"] ?? "http://127.0.0.1:8200"
     }
 
-    /// Launches the app afresh: one tab, no hints, and `page` from the test server if given.
+    /// Launches the app afresh: one tab, no hints (with `hints`, the Remote Controls Guide a fresh
+    /// profile opens on), and `page` from the test server if given.
     /// TEST_RUNNER_WB_LAUNCH_ARGS adds arguments (space-separated), TEST_RUNNER_WB_APP_ENV
     /// environment variables (`NAME=value`, space-separated; scripts/sanitizers.sh).
     @MainActor
-    private func launch(page: String?, arguments: [String] = []) -> XCUIApplication {
+    private func launch(page: String?, hints: Bool = false, arguments: [String] = []) -> XCUIApplication {
         if page != nil { expectServer() }
         let app = XCUIApplication()
         app.launchArguments =
-            ["-settings.showHints", "NO", "-settings.restoreTabs", "NO"] + PhoneClient.portArguments + arguments
+            ["-settings.showHints", hints ? "YES" : "NO", "-settings.restoreTabs", "NO"] + PhoneClient.portArguments
+            + arguments
         if let page { app.launchArguments += ["-WBOpenURL", server + page] }
         let extra = ProcessInfo.processInfo.environment["WB_LAUNCH_ARGS"] ?? ""
         app.launchArguments += extra.split(separator: " ").map(String.init)

@@ -1084,6 +1084,9 @@ final class PhoneRemote {
             // player a hold answers busy: the player keeps Play/Pause, as with the Siri Remote.
             if browser.presentedViewController == nil {
                 if button == .menu { browser.handlePlayPause() } else { browser.openMenuKeepingMedia() }
+            } else if button == .menu, browser.isShowingControlsGuide {
+                // As the Siri Remote's Play/Pause: the guide closes and the menu opens.
+                browser.handlePlayPause()
             } else if let menu = browser.menuController, PhoneScreen.top(of: browser) === menu {
                 browser.dismiss(animated: true)
             } else if button == .menuHold, browser.presentedViewController === browser.nativePlayer?.controller {
