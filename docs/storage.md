@@ -245,7 +245,7 @@ profile's store to the Keychain:
   is `<bundle id>.cookie-backup`, starts with `<bundle id>.cookie-backup.`,
   or is `<bundle id>.profile-pin`
   (`CookieBackup.servicesFromEarlierInstall`, tested never to match the
-  phone remote's `local.appletvbrowser.phone-remote`). It sets the marker
+  phone remote's `<bundle id>.phone-remote`). It sets the marker
   only after that, and the restore runs after it, so a reinstall never
   signs back in and never inherits a PIN (`CookieBackup.launchBackup` in
   BrowserCore). Bookmarks and settings stay in `UserDefaults` only. The
@@ -1182,19 +1182,27 @@ Read it from the Apple TV with the TV paired to the Mac:
 
 ```bash
 xcrun devicectl device copy from --device <apple-tv-udid> \
-  --domain-type appDataContainer --domain-identifier local.appletvbrowser \
+  --domain-type appDataContainer --domain-identifier "$(scripts/bundle-id.sh)" \
   --source Library/Caches/Diagnostics --destination ./wb-diagnostics
 ```
 
 In the simulator the same folder is under
-`$(xcrun simctl get_app_container <sim-udid> local.appletvbrowser data)`.
+`$(xcrun simctl get_app_container <sim-udid> "$(scripts/bundle-id.sh)" data)`.
 
 ## iCloud and Top Shelf
 
-The app signs with a wildcard development profile, which has no iCloud
-entitlement and no App Group, so the iCloud bookmark sync never ran. It is
-gone (`960adbc`). iCloud sync and the Top Shelf come back only after we
-register an explicit App ID.
+The Top Shelf's favourites and tiles live in the App Group
+`group.<bundle id>` (`ShelfStore` in BrowserCore): the key `shelf.favorites`
+in the group's suite and the tile images in its `Shelf` folder. Only the
+active profile's are written, and only when it is not Guest and has no PIN;
+switching to Guest or a PIN profile, or setting a PIN on the open profile,
+clears both (`ShelfFavorites.mayShow`). The group needs an explicit App ID,
+so on a device the Top Shelf works only with your own `APP_BUNDLE_ID`
+([README](../README.md#names)).
+
+The iCloud bookmark sync never ran under the old wildcard profile and is
+gone (`960adbc`). It needs an iCloud container (`iCloud.<bundle id>`),
+which is not added yet.
 
 ## What still needs the Apple TV
 

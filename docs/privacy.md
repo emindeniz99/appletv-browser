@@ -207,7 +207,7 @@ in memory.
 | What userscripts and extensions stored | the store, 256 KB each at most | deleting the script or extension |
 | Per-site CSS and hidden elements (site and selector) | `UserDefaults`, at most 3 KB | deleting the rule in Settings > Userscripts |
 | Recently Closed (normal tabs only) | memory, for this session | Clear History, Reset Everything, Clear History On Exit, quitting the app |
-| Top Shelf tiles | the app group folder (unused until Top Shelf has an App ID) | removing the favourite |
+| Top Shelf favourites and tiles (the active profile's first 12 favourites: title, address, a rendered tile) | the App Group (`group.<bundle id>`), shown on the Home Screen to anyone; never for Guest or a profile with a PIN | removing the favourite; switching to Guest or a PIN profile, or setting a PIN on the open profile, clears it all |
 
 The frame probe (`-WBFrameProbe YES`, a developer launch argument; nothing
 in the app turns it on) adds lines to the same log for every frame of a
