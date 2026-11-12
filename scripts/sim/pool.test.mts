@@ -103,15 +103,15 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
   test("release refuses another task's simulator and leaves its app installed", async () => {
     const mac = fakeMac(lockDir);
     const udid = await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
-    mac.sims[0].apps.push('local.appletvbrowser');
+    mac.sims[0].apps.push('org.example.tv');
     expect(() => new Pool('second-agent-task', mac.tools).release(udid)).toThrow(/not claimed with your DEVLOCK_TOKEN/);
-    expect(mac.sims[0]).toMatchObject({ state: 'Booted', apps: ['local.appletvbrowser'] });
+    expect(mac.sims[0]).toMatchObject({ state: 'Booted', apps: ['org.example.tv'] });
   });
 
   test('release removes the apps and shuts the simulator down, and the next task gets it clean', async () => {
     const mac = fakeMac(lockDir);
     const udid = await new Pool('first-agent-task', mac.tools).claim('ios', 'one');
-    mac.sims[0].apps.push('local.appletvbrowser');
+    mac.sims[0].apps.push('org.example.tv');
     new Pool('first-agent-task', mac.tools).release(udid);
     expect(mac.sims[0]).toMatchObject({ state: 'Shutdown', apps: [] });
     expect(mac.calls).toContain(`keychain ${udid} reset`);
@@ -121,7 +121,7 @@ describe.skipIf(!hasDevlock)('simulator pool', () => {
   test('a claim cleans a simulator whose last holder never released it', async () => {
     const mac = fakeMac(lockDir);
     await new Pool('first-agent-task', mac.tools).claim('tv', 'one');
-    mac.sims[0].apps.push('local.appletvbrowser');
+    mac.sims[0].apps.push('org.example.tv');
     // The holder's session ended: its slot is gone once devlock clears it (forced here).
     spawnSync('devlock', ['release', 'sim-WB-Pool-tv1', '--force'], { env: { ...process.env, DEVLOCK_DIR: lockDir } });
     await new Pool('second-agent-task', mac.tools).claim('tv', 'two');

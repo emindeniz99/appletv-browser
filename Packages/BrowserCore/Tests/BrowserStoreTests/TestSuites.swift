@@ -6,7 +6,7 @@ final class TestSuites {
     let suites: BrowserStore.Suites
 
     init(_ name: String = "BrowserStoreTests") {
-        let base = "local.appletvbrowser.tests.\(name).\(UUID().uuidString)"
+        let base = "BrowserTests.\(name).\(UUID().uuidString)"
         suites = BrowserStore.Suites(churn: base + ".churn", addOnData: base + ".addondata")
     }
 

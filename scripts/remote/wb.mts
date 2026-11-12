@@ -31,8 +31,9 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { b64url, Channel, findPort, pairingKeys, ports, sleep, type Message } from './channel.mts';
 import { portArgs } from '../sim/ports.mts';
+import { bundleID } from '../bundle-id.mts';
 
-const bundle = 'local.appletvbrowser';
+const bundle = bundleID;
 const configPath = process.env.WB_AGENT_REMOTE || join(homedir(), '.config/wb-browser/agent-remote.json');
 const [command, ...rest] = process.argv.slice(2);
 // Launch arguments for the app after a bare `--` (testing.md's -WBPageProbe and the like).

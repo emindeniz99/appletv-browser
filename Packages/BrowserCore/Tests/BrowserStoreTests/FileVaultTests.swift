@@ -11,7 +11,7 @@ import Testing
     private final class Places {
         let folder = FileManager.default.temporaryDirectory.appending(path: "FileVaultTests-\(UUID().uuidString)")
         let shelf = StoreShelf(
-            suiteNames: (0..<10).map { "local.appletvbrowser.tests.vault.\(UUID().uuidString).addons\($0)" })
+            suiteNames: (0..<10).map { "BrowserTests.vault.\(UUID().uuidString).addons\($0)" })
         var scripts: URL { folder.appending(path: "Userscripts") }
         var extensions: URL { folder.appending(path: "Extensions") }
         func vault(share: Int = 3 * 1024 * 1024) -> FileVault {

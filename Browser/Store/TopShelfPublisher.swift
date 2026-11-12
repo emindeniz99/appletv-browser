@@ -3,7 +3,7 @@
 //  Browser
 //
 //  Keeps the Top Shelf in step with your favourites: renders a tile for each one into the
-//  shared app group and tells tvOS the shelf changed.
+//  App Group shared with the Top Shelf extension (`ShelfStore`) and tells tvOS the shelf changed.
 //
 
 import BrowserCore
@@ -48,7 +48,8 @@ final class TopShelfPublisher {
         publishTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled else { return }
-            guard let folder = ShelfFavorites.imageFolder else { return }
+            guard let store = ShelfStore.group() else { return }
+            let folder = store.folder
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             var published: [ShelfFavorites.Item] = []
             for var item in items {
@@ -64,7 +65,7 @@ final class TopShelfPublisher {
             }
             guard !Task.isCancelled else { return }
             Self.removeUnused(in: folder, keeping: Set(published.compactMap(\.image)))
-            ShelfFavorites(items: published).save()
+            store.save(ShelfFavorites(items: published))
             TVTopShelfContentProvider.topShelfContentDidChange()
         }
     }

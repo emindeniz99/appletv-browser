@@ -39,7 +39,8 @@ final class ProfileStorage {
         return keep
     }()
 
-    static let bundleID = Bundle.main.bundleIdentifier ?? "local.appletvbrowser"
+    /// The running app's, so every suite and Keychain service follows `APP_BUNDLE_ID` (README.md, Names).
+    static let bundleID = Bundle.main.bundleIdentifier ?? "Browser"
 
     let id: String
     let paths: ProfilePaths
@@ -280,7 +281,7 @@ nonisolated final class VolatileDefaults: UserDefaults {
 
     init() {
         // A suite name no code writes; nothing goes to it, every method below stays in memory.
-        super.init(suiteName: "local.appletvbrowser.volatile")!
+        super.init(suiteName: (Bundle.main.bundleIdentifier ?? "Browser") + ".volatile")!
     }
 
     override func object(forKey defaultName: String) -> Any? {

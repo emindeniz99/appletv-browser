@@ -1,6 +1,9 @@
 // Signing defaults that anyone can build with.
-// Put your own team (and, if you like, bundle id) in Config/Local.xcconfig,
-// which git ignores. Start from Config/Local.xcconfig.example.
+// Put your own team and bundle id in Config/Local.xcconfig, which git ignores. Start from
+// Config/Local.xcconfig.example. The default id is for the simulator: a build for the Apple TV
+// needs an id of your own (README.md, Names), and scripts/xcodebuild.sh refuses to register this
+// one. Everything else follows APP_BUNDLE_ID: the Top Shelf extension ($(APP_BUNDLE_ID).topshelf),
+// the App Group (group.$(APP_BUNDLE_ID)), and every UserDefaults suite and Keychain service.
 
 APP_BUNDLE_ID = local.appletvbrowser
 DEVELOPMENT_TEAM =

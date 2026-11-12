@@ -196,12 +196,12 @@ import Testing
 
     @Test("A reinstall deletes every profile's cookie copy and every PIN")
     func reinstallFindsEveryProfile() {
-        let bundle = "local.appletvbrowser"
+        let bundle = "org.example.tv"
         let services = [
-            "local.appletvbrowser.cookie-backup",
-            "local.appletvbrowser.cookie-backup.0a1b2c3d",
-            "local.appletvbrowser.cookie-backup.ffffffff",
-            "local.appletvbrowser.profile-pin",
+            "org.example.tv.cookie-backup",
+            "org.example.tv.cookie-backup.0a1b2c3d",
+            "org.example.tv.cookie-backup.ffffffff",
+            "org.example.tv.profile-pin",
         ]
         let found = CookieBackup.servicesFromEarlierInstall(services, bundleID: bundle)
         #expect(found == Set(services))
@@ -212,10 +212,9 @@ import Testing
 
     @Test("A reinstall never deletes the phone remote's pairing or anything else that only looks alike")
     func reinstallLeavesOthersAlone() {
-        for bundle in ["local.appletvbrowser", "com.example.browser"] {
+        for bundle in ["org.example.tv", "com.example.browser"] {
             let unrelated = [
                 // PairingKeychain in Browser/Remote/PhoneRemote.swift: the paired phones' credentials.
-                "local.appletvbrowser.phone-remote",
                 "\(bundle).phone-remote",
                 "\(bundle).cookie-backups",
                 "\(bundle).cookie-backup-old",

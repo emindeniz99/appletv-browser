@@ -21,7 +21,7 @@ nonisolated enum Diagnostics {
     static let folder: URL? = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
         .appending(path: "Diagnostics", directoryHint: .isDirectory)
 
-    private static let queue = DispatchQueue(label: "local.appletvbrowser.diagnostics", qos: .utility)
+    private static let queue = DispatchQueue(label: "Browser.diagnostics", qos: .utility)
 
     private static var current: URL? { folder?.appending(path: "wb.log") }
     private static var previous: URL? { folder?.appending(path: "wb.1.log") }

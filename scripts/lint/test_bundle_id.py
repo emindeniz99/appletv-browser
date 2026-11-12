@@ -1,0 +1,63 @@
+"""Tests for bundle-id.py: a copy of the default bundle id, or an App Group not derived from
+APP_BUNDLE_ID, must fail the lint, or a build with your own id quietly uses the wrong suite,
+Keychain item or Top Shelf group."""
+
+import importlib.util
+import pathlib
+import plistlib
+import tempfile
+import unittest
+
+spec = importlib.util.spec_from_file_location("bundle_id", pathlib.Path(__file__).with_name("bundle-id.py"))
+bundle_id = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(bundle_id)
+
+DEFAULT = "org.example.default"
+
+
+def checkout(group: str = bundle_id.GROUP) -> pathlib.Path:
+    root = pathlib.Path(tempfile.mkdtemp())
+    (root / "Config").mkdir()
+    (root / bundle_id.SIGNING).write_text(f"// defaults\nAPP_BUNDLE_ID = {DEFAULT}\nDEVELOPMENT_TEAM =\n")
+    for name in bundle_id.ENTITLEMENTS:
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_bytes(plistlib.dumps({"com.apple.security.application-groups": [group]}))
+    for name in bundle_id.INFO_PLISTS:
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_bytes(plistlib.dumps({"WBAppGroup": group}))
+    return root
+
+
+class LiteralTests(unittest.TestCase):
+    def test_reads_the_default_from_the_signing_config(self):
+        self.assertEqual(bundle_id.default_id(checkout()), DEFAULT)
+
+    def test_a_literal_in_code_is_a_finding(self):
+        root = checkout()
+        (root / "Code.swift").write_text(f'let suite = "{DEFAULT}.volatile"\n')
+        findings = bundle_id.literal_findings(root, ["Code.swift", bundle_id.SIGNING])
+        self.assertEqual(len(findings), 1)
+        self.assertTrue(findings[0].startswith("Code.swift:1:"))
+
+    def test_the_signing_config_and_the_docs_that_explain_the_default_may_name_it(self):
+        root = checkout()
+        (root / "README.md").write_text(f"The default is `{DEFAULT}`.\n")
+        self.assertEqual(bundle_id.literal_findings(root, ["README.md", bundle_id.SIGNING]), [])
+
+    def test_a_derived_name_is_not_a_finding(self):
+        root = checkout()
+        (root / "Code.swift").write_text('let suite = (Bundle.main.bundleIdentifier ?? "") + ".volatile"\n')
+        self.assertEqual(bundle_id.literal_findings(root, ["Code.swift"]), [])
+
+
+class GroupTests(unittest.TestCase):
+    def test_the_derived_group_passes(self):
+        self.assertEqual(bundle_id.group_findings(checkout()), [])
+
+    def test_a_written_out_group_fails_in_every_file(self):
+        findings = bundle_id.group_findings(checkout(group=f"group.{DEFAULT}"))
+        self.assertEqual(len(findings), len(bundle_id.ENTITLEMENTS) + len(bundle_id.INFO_PLISTS))
+
+
+if __name__ == "__main__":
+    unittest.main()

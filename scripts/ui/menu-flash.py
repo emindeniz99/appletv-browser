@@ -27,7 +27,9 @@ import sys
 import time
 import urllib.request
 
-BUNDLE = "local.appletvbrowser"
+# The app's bundle id as this checkout builds it (scripts/bundle-id.sh; README.md, Names).
+BUNDLE = subprocess.run([os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bundle-id.sh")],
+                        capture_output=True, text=True, check=True).stdout.strip()
 # axe keycodes for the Siri Remote (docs/testing.md).
 SELECT_PLAY, RIGHT, LEFT, DOWN, UP = 44, 79, 80, 81, 82
 # Frames are scaled to 480 x 270, 4 points a pixel.

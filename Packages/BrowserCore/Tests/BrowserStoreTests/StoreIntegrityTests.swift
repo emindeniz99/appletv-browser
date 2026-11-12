@@ -290,7 +290,7 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
 
     @Test("An older encode never lands over a newer one, whatever order the writer meets them in")
     func generationsOrderWrites() throws {
-        let name = "local.appletvbrowser.tests.writer.\(UUID().uuidString)"
+        let name = "BrowserTests.writer.\(UUID().uuidString)"
         defer { UserDefaults.standard.removePersistentDomain(forName: name) }
         let writer = StoreWriter(suite: try #require(StoreSuite(name: name, cap: ChurnList.cap)))
         let newer = Data("newer".utf8)
@@ -433,7 +433,7 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
 @MainActor @Suite struct StoreBenchmarkTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["STORE_BENCHMARK"] == "1"))
     func benchmark() {
-        for line in StoreBenchmark.run(prefix: "local.appletvbrowser.tests.bench.\(UUID().uuidString)") {
+        for line in StoreBenchmark.run(prefix: "BrowserTests.bench.\(UUID().uuidString)") {
             print("benchmark " + line)
         }
     }

@@ -1398,7 +1398,7 @@ extension PairedPhone.Transport {
 /// item "phones", a JSON object of base64url credentials by phone id, "after first unlock, this
 /// device only". The code is never stored; builds before the one-time code kept it in "pairing".
 private enum PairingKeychain {
-    private static let service = "local.appletvbrowser.phone-remote"
+    private static let service = ProfileStorage.bundleID + ".phone-remote"
 
     private static func read(_ account: String) -> Data? {
         let query: [String: Any] = [

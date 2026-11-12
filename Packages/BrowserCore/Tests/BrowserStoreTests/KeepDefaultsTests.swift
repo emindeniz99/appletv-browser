@@ -9,7 +9,7 @@ import Testing
 /// never be written over by the empty list a feature starts with.
 @Suite(.serialized) struct KeepDefaultsTests {
     private final class Place {
-        let suite = "local.appletvbrowser.tests.keep.\(UUID().uuidString)"
+        let suite = "BrowserTests.keep.\(UUID().uuidString)"
         let copy = FileManager.default.temporaryDirectory.appending(path: "keep-\(UUID().uuidString).plist")
 
         func open(cap: Int = KeepDefaults.defaultCap, copy: Bool = true) throws -> KeepDefaults {

@@ -98,7 +98,7 @@ nonisolated final class Monkey: XCTestCase {
         let server = environment["WB_SERVER"] ?? "http://127.0.0.1:8200"
         print("WB-MONKEY-SEED \(seed) seconds \(seconds)")
 
-        let app = XCUIApplication(bundleIdentifier: "local.appletvbrowser")
+        let app = XCUIApplication(bundleIdentifier: AppBundle.id)
         if environment["WB_MONKEY_ATTACH"] == "1" {
             app.activate()
         } else {

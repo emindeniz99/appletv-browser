@@ -9,6 +9,20 @@
 set -u
 root=$(cd "$(dirname "$0")/.." && pwd)
 cas=${WB_WORK_ROOT:-$root/build}/xcode-cas
+# Automatic signing registers the bundle id, its Top Shelf child and its App Group with the
+# signing team. The repository's default id is for the simulator, never for registering: a device
+# build needs APP_BUNDLE_ID in Config/Local.xcconfig (README.md, Names).
+for arg in "$@"; do
+    if [ "$arg" = -allowProvisioningUpdates ]; then
+        id=$("$root/scripts/bundle-id.sh") || exit 1
+        default=$(sed -n -E 's/^APP_BUNDLE_ID[[:space:]]*=[[:space:]]*([^[:space:]]+).*/\1/p' "$root/Config/Signing.xcconfig")
+        if [ "$id" = "$default" ]; then
+            echo "error: -allowProvisioningUpdates with the default bundle id $id would register it with" >&2
+            echo "       your team; set APP_BUNDLE_ID in Config/Local.xcconfig (README.md, Names)" >&2
+            exit 1
+        fi
+    fi
+done
 xcodebuild -xcconfig "$root/Config/CompileCache.xcconfig" COMPILATION_CACHE_CAS_PATH="$cas" "$@"
 status=$?
 if [ -d "$cas/builtin" ]; then

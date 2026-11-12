@@ -20,6 +20,7 @@
 # native-tests for each test run, and kills what a run leaves behind.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
+bundle=$("$root/scripts/bundle-id.sh")
 udid=${1:?usage: scripts/sanitizers.sh <sim-udid> [thread|address|undefined] [seconds]}
 sanitizer=${2:-thread}
 seconds=${3:-300}
@@ -75,7 +76,7 @@ curl -s -o /dev/null "http://127.0.0.1:$port/find" || {
 xctestrun=$(ls -t "$derived"/Build/Products/*.xctestrun | head -1)
 # A fresh install: the monkey leaves per-site choices behind (Dark Pages on for the test server's
 # host failed testThisSiteChoicesAndReset), and FocusTransitions expects the defaults.
-xcrun simctl uninstall "$udid" local.appletvbrowser
+xcrun simctl uninstall "$udid" "$bundle"
 xcrun simctl install "$udid" "$derived/Build/Products/Debug-appletvsimulator/Browser.app"
 TEST_RUNNER_WB_SERVER="http://127.0.0.1:$port" TEST_RUNNER_WB_APP_ENV="$app_env" \
     lock native-tests "sanitizers: $sanitizer FocusTransitions" 1200 -- \
@@ -83,7 +84,7 @@ TEST_RUNNER_WB_SERVER="http://127.0.0.1:$port" TEST_RUNNER_WB_APP_ENV="$app_env"
     -only-testing:BrowserUITests/FocusTransitions -resultBundlePath "$out/focus.xcresult" \
     >"$out/focus.log" 2>&1 || status=1
 grep -E "Executed [0-9]+ tests|error: -\[" "$out/focus.log" | tail -20 || true
-xcrun simctl terminate "$udid" local.appletvbrowser 2>/dev/null || true
+xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
 
 if [ "$sanitizer" != undefined ]; then
     echo "== BrowserCore tests"
