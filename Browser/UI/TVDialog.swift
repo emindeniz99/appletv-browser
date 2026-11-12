@@ -236,15 +236,19 @@ struct TVDialogView: View {
             if index < dialog.fields.count - 1 { focus = .field(index + 1) }
         }
         .focused($focus, equals: .field(index))
+        // The phone lists a field by its label, never its value (`RemoteScreen.listing`).
+        .accessibilityLabel(spec.placeholder)
         .accessibilityIdentifier(spec.identifier ?? "dialog.field")
     }
 
     @ViewBuilder
     private var buttons: some View {
         if layout.isHorizontal {
+            // Side by side buttons keep one height when a title wraps.
             HStack(spacing: 24) {
                 ForEach(layout.order, id: \.self, content: button)
             }
+            .fixedSize(horizontal: false, vertical: true)
         } else if dialog.isList, dialog.actions.count > 6 {
             // A page's long <select>: focus scrolls the list.
             ScrollView {
@@ -273,7 +277,7 @@ struct TVDialogView: View {
             Text(verbatim: action.title)
                 .font(.system(size: 29, weight: index == dialog.preferred ? .semibold : .medium))
                 .lineLimit(2)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: layout.isHorizontal ? .infinity : nil)
         }
         .focused($focus, equals: .button(index))
         .accessibilityIdentifier(action.accessibilityID ?? "")
