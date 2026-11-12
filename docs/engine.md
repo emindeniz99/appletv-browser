@@ -3178,6 +3178,17 @@ to a corner of the screen while the viewer browses another page or tab
 under it. It plays on from where it was, comes back full screen at the same
 position, and closing it ends the session as Menu does.
 
+The owner's decisions on how it behaves (2026-11-12), each described in the
+points below:
+
+- Closing the owning tab ends Picture in Picture for a private tab; a
+  normal tab's video keeps playing.
+- A new video replaces the one in Picture in Picture.
+- A menu or panel over the page closes when the video swaps back to full
+  screen.
+- A PIN lock is checked when the app comes back, so a PIN profile's video
+  keeps playing in the small window over the Home Screen until then.
+
 What tvOS gives an app, read from the tvOS 27.2 SDK's AVKit headers and
 Apple's documentation ("Adopting Picture in Picture in a standard player";
 "Control what's playing on Apple TV", support.apple.com/HT210525):
