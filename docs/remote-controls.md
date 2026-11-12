@@ -105,6 +105,29 @@ video; the menu's context slot offers Play Video either way. Whether
 tvOS also sends the hold's press-down to the media as a tap, pausing it,
 is unchecked on the TV (the simulator delivers every press to the app).
 
+### While Picture in Picture plays
+
+The native player's video can play in a corner while the browser is used
+under it ([`engine.md`](engine.md#picture-in-picture)). None of this was
+seen: the tvOS 27.2 simulator has no Picture in Picture. What the system
+does comes from Apple's guide
+([support.apple.com/HT210525](https://support.apple.com/HT210525)).
+
+| Input | What happens |
+| --- | --- |
+| Native player: rest a finger, then the Picture in Picture button | System (AVKit): the video moves to a corner, the browser comes back under it |
+| Select, arrows, swipes, Back | As in the context under the small window (page, menu, panels); the small window takes none of them |
+| **TV button** | System: the small window's options, Move (next corner), Full Screen, Close. Full Screen presents the player again at its position, closing a menu or panel first; Close ends the session as Menu does in the player |
+| TV button held, double | System, as always (Control Center, App Switcher) |
+| **Play/Pause press** | Expected: tvOS gives it to the small window's player, which pauses or plays, as it does with a page's playing media; the menu opens only when the press reaches the app. Unverified |
+| **Play/Pause hold** | Opens the menu, the small window playing on (`isMediaPlaying`), when the press reaches the app. Unverified on the TV |
+| Menu > Play Video, a page's full-screen button | The small window's video stops (position saved, handed back) and the new video opens full screen |
+| Phone: play, pause, skip, seek, Now Playing | Act on the small window's video (`browser.nativePlayer`); the title is the player's own, "Private Tab" for a private tab's video |
+| Phone: Back, Home | As on the screen under the small window; neither closes it |
+
+The browser ends the small window by itself on a PIN lock, a profile
+switch, and when its private tab closes.
+
 ### Other inputs
 
 - **Keyboard** (Bluetooth): ⌘L search, ⌘T new tab, ⌘W close tab, ⌘R
