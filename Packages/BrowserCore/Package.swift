@@ -1,9 +1,9 @@
 // swift-tools-version: 6.2
 // BrowserCore: logic shared by the app and the Top Shelf extension, on Foundation (and CoreImage for
 // the page's QR code), and the Public Suffix List (swift-psl) to tell sites apart.
-// BrowserStore: the app's SwiftData store for what grows with use (history, the full tab session),
-// kept compressed in UserDefaults; a separate library so the Top Shelf extension does not link
-// SwiftData.
+// BrowserStore: what the app keeps in UserDefaults (docs/storage.md, Files): the keep suite behind
+// the UserDefaults interface, and the store of what grows with use (history, the full tab session,
+// what add-ons store) as plain structs in memory, written as compressed JSON; plain Foundation.
 // BrowserBlocking: AdGuard's filter list converter and advanced-rule engine (SafariConverterLib,
 // vendored in Vendor/SafariConverterLib), for the app and the block list builder; a separate
 // library so the Top Shelf extension does not link them. Read

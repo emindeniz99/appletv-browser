@@ -2,27 +2,19 @@
 //  StoreShelf.swift
 //  BrowserStore
 //
-//  Where a profile's store keeps its blobs: `suiteCount` UserDefaults suites of its own, each held
-//  under `suiteCapacity` of blobs. tvOS warns at 512 KB and ends the app at 1 MB per suite (the
-//  simulator, 2026-11-10: two suites of 600 KB lived, one of 1.2 MB was ended; docs/storage.md), so
-//  spreading the blobs over several suites lets one profile's store pass what a single suite holds.
-//  `StoreBudget` decides how much the store may take in all; if the TV shows the 1 MB counts for
-//  the whole app, its `appWide` rule holds every suite of the app under one total.
+//  Where the copy of a profile's add-on code keeps its blobs (`FileVault`): several UserDefaults
+//  suites of its own, each held under `suiteCapacity` by the size guard (`SuiteSize`). tvOS warns
+//  at 512 KB and ends the app at 1 MB per suite (the simulator, 2026-11-10: two suites of 600 KB
+//  lived, one of 1.2 MB was ended; docs/storage.md), so spreading the blobs over several suites
+//  lets the copy hold more than one suite does.
 //
 
 import Foundation
 import Synchronization
 
 public final class StoreShelf: Sendable {
-    /// Suites per profile store.
-    public static let suiteCount = 4
-    /// Blob bytes a suite takes before the next blob goes to another: under the 512 KB warning,
-    /// with room for the plist's own overhead.
+    /// What a suite may take, as `SuiteSize` projects it, before the next blob goes to another.
     public static let suiteCapacity = 450 * 1024
-    /// A single blob larger than a suite's capacity still goes into an empty suite up to this;
-    /// past it, it is not written at all (the budget trims before that).
-    public static let blobLimit = 800 * 1024
-
     public let suiteNames: [String]
 
     private struct State {
@@ -91,11 +83,9 @@ public final class StoreShelf: Sendable {
             let size = Self.storedSize(name, blob)
             var used = Array(repeating: 0, count: suiteNames.count)
             for (key, suite) in state.placement where key != name { used[suite] += state.sizes[key] ?? 0 }
+            for index in used.indices { used[index] += SuiteSize.perFile }
             let order = (old.map { [$0] } ?? []) + suiteNames.indices.filter { $0 != old }
-            let fits =
-                order.first { used[$0] + size <= Self.suiteCapacity }
-                ?? order.first { used[$0] == 0 && size <= Self.blobLimit }
-            guard let fits else { return nil }
+            guard let fits = order.first(where: { used[$0] + size <= Self.suiteCapacity }) else { return nil }
             state.placement[name] = fits
             state.sizes[name] = size
             return (old, fits)
@@ -114,54 +104,6 @@ public final class StoreShelf: Sendable {
         state.withLock { $0 = State() }
     }
 
-    /// A blob's bytes in a binary plist: the data, its key, and a few bytes of offsets and markers.
-    static func storedSize(_ key: String, _ data: Data) -> Int { data.count + key.utf8.count + 16 }
-
-    /// The bytes a suite takes as a binary plist, the way the size limit is understood to count it.
-    public static func measuredBytes(ofSuite name: String) -> Int {
-        guard let domain = UserDefaults.standard.persistentDomain(forName: name), !domain.isEmpty else { return 0 }
-        return (try? PropertyListSerialization.data(fromPropertyList: domain, format: .binary, options: 0).count) ?? 0
-    }
-}
-
-/// How much a profile's store may keep.
-public struct StoreBudget: Sendable {
-    public enum Rule: Sendable, Equatable {
-        /// tvOS counts its limits per suite (the simulator, 2026-11-10): the store may fill its
-        /// own suites.
-        case perSuite
-        /// tvOS counts the 1 MB for the whole app: every suite of the app, the store's of every
-        /// profile included, stays under `appWideTotal`, and the stores share what the rest leave
-        /// in proportion to what each holds.
-        case appWide
-    }
-
-    public static let appWideTotal = 900 * 1024
-
-    public var rule: Rule
-    /// For `appWide`: the bytes of every suite of the app except this store's (`rest`), and of that
-    /// the other profiles' stores (`otherStores`), measured as they are stored.
-    public var measureOthers: @Sendable () -> (rest: Int, otherStores: Int)
-
-    public init(rule: Rule, measureOthers: @escaping @Sendable () -> (rest: Int, otherStores: Int) = { (0, 0) }) {
-        self.rule = rule
-        self.measureOthers = measureOthers
-    }
-
-    public static let perSuite = StoreBudget(rule: .perSuite)
-
-    /// What the store may keep when it would hold `own` bytes.
-    public func allowance(own: Int) -> Int {
-        switch rule {
-        case .perSuite:
-            return StoreShelf.suiteCount * StoreShelf.suiteCapacity
-        case .appWide:
-            let others = measureOthers()
-            let fixed = max(0, others.rest - others.otherStores)
-            let room = max(0, Self.appWideTotal - fixed)
-            guard own + others.otherStores > room else { return room - others.otherStores }
-            // Over: each store gets the room in proportion to what it holds.
-            return Int(Double(room) * Double(own) / Double(max(1, own + others.otherStores)))
-        }
-    }
+    /// A blob's bytes in a binary plist, as the size guard counts them.
+    static func storedSize(_ key: String, _ data: Data) -> Int { SuiteSize.entry(key: key, dataBytes: data.count) }
 }

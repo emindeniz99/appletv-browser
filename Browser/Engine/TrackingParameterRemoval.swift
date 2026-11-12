@@ -9,6 +9,7 @@
 //
 
 import BrowserCore
+import BrowserStore
 import Foundation
 
 enum TrackingParameterRemoval {
@@ -52,9 +53,9 @@ enum TrackingParameterRemoval {
     private(set) static var keptSites = storedKeptSites()
 
     private static func storedKeptSites() -> TrackingParameterSites {
-        CompactJSON.decode(
-            TrackingParameterSites.self, from: ProfileStorage.current.defaults.data(forKey: keptSitesKey))
-            ?? TrackingParameterSites()
+        ProfileStorage.current.defaults.storedList(forKey: keptSitesKey) {
+            ListJSON.decode(TrackingParameterSites.self, from: $0)
+        } ?? TrackingParameterSites()
     }
 
     /// Another profile is active: its own list.
@@ -67,7 +68,7 @@ enum TrackingParameterRemoval {
             return
         }
         keptSites.set(!on, for: url)
-        ProfileStorage.current.defaults.set(CompactJSON.encode(keptSites), forKey: keptSitesKey)
+        ProfileStorage.current.defaults.set(ListJSON.encode(keptSites), forKey: keptSitesKey)
     }
 
     /// Clear History: the list names sites the user visited.

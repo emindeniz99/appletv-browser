@@ -2,9 +2,10 @@
 //  LibraryStore.swift
 //  Browser
 //
-//  Bookmarks, favourites and history. Bookmarks must survive, so they stay in UserDefaults as
-//  compact JSON, inside their share of the defaults budget. History may be lost, has no count
-//  limit, and lives in the store in Caches (BrowserStore); nothing here holds all of it.
+//  Bookmarks, favourites and history. Bookmarks live in the profile's keep suite as rows
+//  (`BookmarkRows`), inside their share of it (docs/storage.md, The keep suite's shares); a write
+//  the suite refuses puts the list back to what is stored. History lives in the store's churn
+//  suite (BrowserStore), at most 5,000 pages.
 //
 
 import BrowserCore
@@ -25,7 +26,7 @@ struct Bookmark: Codable, Identifiable, Hashable, LibraryBookmark {
     /// What the tile shows: the site's short name when its manifest gives one, else the title.
     var tileTitle: String { icon?.name ?? title }
 
-    /// As the suite keeps it (`BookmarkColumns`).
+    /// As the keep suite keeps it (`BookmarkRows`).
     var stored: BackupBookmark {
         BackupBookmark(id: id, title: title, url: url, isFavorite: isFavorite, dateAdded: dateAdded, icon: icon)
     }
@@ -57,6 +58,8 @@ final class LibraryStore {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let store: BrowserStore
     @ObservationIgnored private var saveWorkItem: DispatchWorkItem?
+    /// The bookmarks as last written: what a refused write goes back to.
+    @ObservationIgnored private var stored: [Bookmark] = []
 
     private enum Keys {
         static let bookmarks = "library.bookmarks"
@@ -70,7 +73,9 @@ final class LibraryStore {
     init(defaults: UserDefaults, store: BrowserStore) {
         self.defaults = defaults
         self.store = store
-        bookmarks = (BookmarkColumns.decode(defaults.data(forKey: Keys.bookmarks)) ?? []).map(Bookmark.init)
+        // A list this build cannot read stays as it is, read-only for the run (`storedList`).
+        bookmarks = (defaults.storedList(forKey: Keys.bookmarks, decode: BookmarkRows.decode) ?? []).map(Bookmark.init)
+        stored = bookmarks
         // History loads in the background; the start page shows Frequently Visited once it has.
         if store.isHistoryLoaded { topSites = store.topSites(limit: Self.topSiteCount) }
         store.whenHistoryLoaded { [weak self] in self?.historyChanged() }
@@ -332,17 +337,27 @@ final class LibraryStore {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0, execute: item)
     }
 
-    func saveNow() {
+    /// Writes the bookmarks now. False when the keep suite refused them (its cap, or a stored list
+    /// this build cannot read): the list then goes back to what is stored, and the suite's
+    /// `writeRefused` makes the TV say it could not save.
+    @discardableResult
+    func saveNow() -> Bool {
         saveWorkItem?.cancel()
         saveWorkItem = nil
         // Bookmarks are written whole: a new one is refused at the budget (`toggleBookmark`),
         // and none the user saved is ever dropped, even from a list an older build let grow.
         // History is saved by the store as it changes.
-        if let data = BookmarkColumns.encode(bookmarks.map(\.stored)) { defaults.set(data, forKey: Keys.bookmarks) }
+        guard let data = BookmarkRows.encode(bookmarks.map(\.stored)), defaults.trySet(data, forKey: Keys.bookmarks)
+        else {
+            bookmarks = stored
+            return false
+        }
+        stored = bookmarks
         // Icon files of removed favourites, or replaced icons, go with them.
         FavoriteIconStore.shared.prune(keeping: Set(bookmarks.compactMap(\.icon?.file)))
         // Siri listens for favourites' names (`FavoriteEntity`) and must learn changed ones.
         BrowserShortcuts.updateAppShortcutParameters()
+        return true
     }
 
     private static func decode<T: Decodable>(_ type: T.Type, from data: Data?) -> T? {

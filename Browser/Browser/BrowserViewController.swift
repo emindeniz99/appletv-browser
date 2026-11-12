@@ -406,6 +406,14 @@ final class BrowserViewController: UIViewController {
         NotificationCenter.default.addObserver(
             forName: UserDefaults.sizeLimitExceededNotification, object: nil, queue: .main
         ) { [weak self] _ in MainActor.assumeIsolated { self?.defaultsPassedSizeLimit() } }
+        // A keep suite refused a write (docs/storage.md, The keep suite): what changed was undone
+        // where it changed; the TV says so.
+        NotificationCenter.default.addObserver(forName: KeepDefaults.writeRefused, object: nil, queue: .main) {
+            [weak self] note in
+            let key = note.userInfo?["key"] as? String ?? ""
+            let reason = note.userInfo?["reason"] as? String ?? ""
+            MainActor.assumeIsolated { self?.keepWriteRefused(key: key, reason: reason) }
+        }
         // The pointer means nothing to someone who cannot see it: VoiceOver gets link mode.
         NotificationCenter.default.addObserver(
             forName: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil, queue: .main
@@ -532,6 +540,14 @@ final class BrowserViewController: UIViewController {
     /// tvOS warned that the app's defaults passed 512 KB (it ends the app at 1 MB). Log what takes
     /// the room, and drop the least valuable data there: the fallback tabs, a copy of what the store
     /// holds, go down to the selected tab.
+    private func keepWriteRefused(key: String, reason: String) {
+        Diagnostics.log(.storage, "Couldn't save \(key): \(reason)")
+        toast.show(
+            key == "library.bookmarks"
+                ? String(localized: "Couldn't save the bookmarks") : String(localized: "Couldn't save the setting"),
+            duration: 3)
+    }
+
     private func defaultsPassedSizeLimit() {
         // The probe's own warnings are its measurement, not a reason to cut the owner's tabs.
         guard !StorageProbe.isRunning else { return }

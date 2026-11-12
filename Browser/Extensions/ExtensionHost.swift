@@ -288,7 +288,13 @@ enum ExtensionHost {
                 BrowserStore.shared.removeScriptValue(forKey: stored, owner: owner)
                 return true
             }
-            return BrowserStore.shared.setScriptValue(value, forKey: stored, owner: owner)
+            guard BrowserStore.shared.setScriptValue(value, forKey: stored, owner: owner) else {
+                // Over its own budget or the add-on data suite's: refused, nothing of ours trimmed.
+                let name = ExtensionLibrary.shared.record(id)?.name ?? id
+                Diagnostics.log(.engine, "Extension \(name): a stored value over its budget was not kept")
+                return false
+            }
+            return true
         }
         switch action {
         case "set":
