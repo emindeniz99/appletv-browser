@@ -2,11 +2,12 @@
 //  PrivateWebsiteDataTypes.swift
 //  BrowserCore
 //
-//  Clear Cookies & Website Data and Clear Site Data: three kinds of data WebKit's public list
+//  Clear Cookies & Website Data and Clear Site Data: four kinds of data WebKit's public list
 //  (`allWebsiteDataTypes`) leaves out, although each tells which sites were visited (owner,
-//  2026-11-12): the hosts that sent HSTS, the HTTP/3 hints (`Alt-Svc`) and tracking prevention's
+//  2026-11-12): the hosts that sent HSTS, the HTTP/3 hints (`Alt-Svc`), tracking prevention's
 //  records (a site's last user interaction and the third parties it loaded, the
-//  ResourceLoadStatistics database). WebKit removes them under private names
+//  ResourceLoadStatistics database) and Private Click Measurement's (an ad clicked on one site
+//  and the site it led to, `pcm.db` next to that database). WebKit removes them under private names
 //  (WKWebsiteDataRecordPrivate.h in WebKit's open source), exported from WebKit as string
 //  constants whose value is their own name (`__WKWebsiteDataTypeHSTSCache` in the iPhoneOS27.2
 //  SDK's WebKit.tbd; the tvOS SDK has no WebKit stubs).
@@ -25,10 +26,11 @@ public enum PrivateWebsiteDataTypes {
         ("_WKWebsiteDataTypeHSTSCache", "HSTS hosts"),
         ("_WKWebsiteDataTypeAlternativeServices", "HTTP/3 hints"),
         ("_WKWebsiteDataTypeResourceLoadStatistics", "tracking prevention records"),
+        ("_WKWebsiteDataTypePrivateClickMeasurements", "ad click measurements"),
     ]
 
-    /// What the wanted types hold, for a log line: "HSTS hosts, HTTP/3 hints and tracking
-    /// prevention records".
+    /// What the wanted types hold, for a log line: "HSTS hosts, HTTP/3 hints, tracking
+    /// prevention records and ad click measurements".
     public static var held: String {
         let names = wanted.map(\.holds)
         guard let last = names.last, names.count > 1 else { return names.joined() }

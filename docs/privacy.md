@@ -201,7 +201,7 @@ which is the install sheet again ([`storage.md`](storage.md#backup)).
 | What | Where | Cleared by |
 | --- | --- | --- |
 | Cookies, cache, local storage, IndexedDB of normal tabs | The profile's persistent store: cookies in `Library/Cookies/<id>.binarycookies`, site storage in `Caches/Profiles/<id>/WebKit/WebsiteData`, the HTTP cache in `Caches/Profiles/<id>/WebKit/NetworkCache` ([`storage.md`](storage.md)) | Clear Cookies & Website Data; the caches alone by Clear Cache, which keeps cookies and site storage; deleting the profile; tvOS may empty Caches |
-| The hosts that sent HSTS, HTTP/3 hints, tracking prevention's records of normal tabs | The profile's store, in `Caches/Profiles/<id>/WebKit` (until 2026-11-12 in WebKit's default folders, shared by every profile: [`bugs/2026-11-12-profiles-share-webkit-folders.md`](bugs/2026-11-12-profiles-share-webkit-folders.md)) | Clear Cookies & Website Data (and Reset Everything through it), and Clear Site Data for one site, through WebKit's private data types (`PrivateWebsiteDataTypes`); a tvOS whose WebKit lacks one keeps it and the log says so in a `storage` line. Also deleting the profile; tvOS may empty Caches |
+| The hosts that sent HSTS, HTTP/3 hints, tracking prevention's and Private Click Measurement's records of normal tabs | The profile's store, in `Caches/Profiles/<id>/WebKit` (until 2026-11-12 in WebKit's default folders, shared by every profile: [`bugs/2026-11-12-profiles-share-webkit-folders.md`](bugs/2026-11-12-profiles-share-webkit-folders.md)) | Clear Cookies & Website Data (and Reset Everything through it), and Clear Site Data for one site, through WebKit's private data types (`PrivateWebsiteDataTypes`); a tvOS whose WebKit lacks one keeps it and the log says so in a `storage` line. Also deleting the profile; tvOS may empty Caches |
 | Sites with ad blocking turned off (the blocked count in the menu's header) | `UserDefaults`, at most 200 sites | Clear History and Reset Everything |
 | This Site's choices made in a private tab (zoom, Request As, Dark Pages, the reading choices, Pointer Mode, Autoplay, Pop-ups, JavaScript, Strict Security, Referrer, the three switches, hidden elements), and the menu's Dark and Pause Blocking there | memory only (`PrivateSession`) | closing the last private tab, Reset This Site in a private tab, quitting the app. Never written to disk or the log |
 | Sites with Answer Cookie Banners or Remove Tracking Parameters turned off (This Site in the menu's header) | `UserDefaults`, at most 100 sites each | Clear History and Reset Everything |
@@ -286,14 +286,16 @@ Clear Cookies & Website Data also resets the ephemeral sessions and deletes
 what older Webby builds left: the shared session's cookies and cache, its
 `HSTS.plist` host list, and Webby's `BrowserCache` folder.
 
-The hosts that sent HSTS, the HTTP/3 hints (`Alt-Svc`) a site sent and
+The hosts that sent HSTS, the HTTP/3 hints (`Alt-Svc`) a site sent,
 tracking prevention's records (each site's last user interaction and the
-third parties it loaded, `ResourceLoadStatistics/observations.db`) are not
-among WebKit's public data types, yet each tells which sites were visited.
-Clear Cookies & Website Data and Clear Site Data add WebKit's private names
-for them, `_WKWebsiteDataTypeHSTSCache`,
-`_WKWebsiteDataTypeAlternativeServices` and
-`_WKWebsiteDataTypeResourceLoadStatistics` (`PrivateWebsiteDataTypes` in
+third parties it loaded, `ResourceLoadStatistics/observations.db`) and
+Private Click Measurement's (an ad clicked on one site and the site it led
+to, `ResourceLoadStatistics/pcm.db`) are not among WebKit's public data
+types, yet each tells which sites were visited. Clear Cookies & Website
+Data and Clear Site Data add WebKit's private names for them,
+`_WKWebsiteDataTypeHSTSCache`, `_WKWebsiteDataTypeAlternativeServices`,
+`_WKWebsiteDataTypeResourceLoadStatistics` and
+`_WKWebsiteDataTypePrivateClickMeasurements` (`PrivateWebsiteDataTypes` in
 BrowserCore). Each is used only when WebKit exports its constant
 (`dlsym`) and, when WebKit answers the private
 `_allWebsiteDataTypesIncludingPrivate`, lists it. A type that fails
@@ -307,10 +309,12 @@ Website Data removes that one's entry. Tracking prevention's records go
 with the site's other data because they name it as visited. The cost is
 small: tracking prevention forgets that you used the site, which matters
 only where another site embeds it, and its cookies are gone anyway.
-Clearing empties the tables of `observations.db` and leaves
-the file, which WebKit keeps open (measured in the tvOS 27.2 simulator,
-2026-11-12). Clear Cache leaves all three, since they are not there to
-load pages faster. Deleting a profile removes its whole WebKit folder,
+Private Click Measurement's go with the site for the same reason: Clear
+Site Data removes each ad click whose source or destination is the site,
+and leaves the clicks between other sites. Clearing empties the tables
+of `observations.db` and `pcm.db` and leaves the files, which WebKit keeps
+open (measured in the tvOS 27.2 simulator, 2026-11-12). Clear Cache leaves
+all four, since they are not there to load pages faster. Deleting a profile removes its whole WebKit folder,
 these with it.
 
 ## Profiles and Guest
