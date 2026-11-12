@@ -4,6 +4,8 @@
 //
 //  Keeps the Top Shelf in step with your favourites: renders a tile for each one into the
 //  App Group shared with the Top Shelf extension (`ShelfStore`) and tells tvOS the shelf changed.
+//  Only the active profile's, and only when `ShelfFavorites.mayShow` allows it; otherwise the
+//  shelf is cleared (`ProfileContext.updateTopShelf`).
 //
 
 import BrowserCore
@@ -35,12 +37,15 @@ final class TopShelfPublisher {
         }
     }
 
-    /// Guest, or a profile with a PIN: nothing of it reaches the Top Shelf; what the last other
-    /// profile published stays.
-    func stop() {
+    /// Guest, or a profile with a PIN: nothing of it reaches the Top Shelf, and what another
+    /// profile published goes too, so the shelf shows tvOS's empty state.
+    func clear() {
         observation?.cancel()
         observation = nil
         publishTask?.cancel()
+        publishTask = nil
+        ShelfStore.group()?.clear()
+        TVTopShelfContentProvider.topShelfContentDidChange()
     }
 
     private func publish(_ items: [ShelfFavorites.Item]) {

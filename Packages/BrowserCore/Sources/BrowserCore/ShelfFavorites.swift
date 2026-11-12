@@ -27,6 +27,12 @@ public struct ShelfFavorites: Codable, Equatable, Sendable {
     public var items: [Item]
 
     public init(items: [Item]) { self.items = items }
+
+    /// Whether the active profile's favourites may reach the Top Shelf (owner, 2026-11-12): not
+    /// Guest's, and never a profile's with a PIN, since the PIN is there to keep children out and
+    /// the shelf shows on the Home Screen to anyone. When this is false the shelf is cleared,
+    /// not left showing what another profile published.
+    public static func mayShow(isGuest: Bool, hasPIN: Bool) -> Bool { !isGuest && !hasPIN }
 }
 
 /// The App Group named in a bundle's Info.plist (`WBAppGroup = group.$(APP_BUNDLE_ID)`).
@@ -70,5 +76,11 @@ public struct ShelfStore {
     public func save(_ favorites: ShelfFavorites) {
         guard let data = try? JSONEncoder().encode(favorites) else { return }
         defaults.set(data, forKey: Self.key)
+    }
+
+    /// Removes the list and every tile image, so the shelf shows its empty state.
+    public func clear() {
+        defaults.removeObject(forKey: Self.key)
+        try? FileManager.default.removeItem(at: folder)
     }
 }

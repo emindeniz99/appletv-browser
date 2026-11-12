@@ -127,6 +127,9 @@ final class Profiles {
         // The open profile's phones: a new PIN locks every session, a removed one frees them.
         if id == activeID { PhoneRemote.shared.updateSessionLocks(relock: hasPIN) }
         PhoneRemote.shared.profilePINChanged(id)
+        // A new PIN takes the profile's favourites off the Top Shelf at once; a removed one
+        // puts them back.
+        ProfileContext.pinChanged(for: id)
     }
 
     /// Deletes profile `id`, which is not the active one (the caller switches away first), in

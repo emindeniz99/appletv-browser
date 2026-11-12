@@ -66,10 +66,28 @@ final class ProfileContext {
         BlocklistLibrary.shared.reloadForProfile()
         Profiles.shared.didActivate(id)
         ExtensionHost.startBackgroundsAfterLaunch()
-        if storage.isGuest || Profiles.shared.active?.hasPIN == true {
-            TopShelfPublisher.shared.stop()
+        isActivated = true
+        current.updateTopShelf()
+    }
+
+    /// Whether `activate` has run; before it, the launch is still choosing the profile.
+    private static var isActivated = false
+
+    /// The Top Shelf follows the active profile: its favourites, or nothing for Guest and a profile
+    /// with a PIN (`ShelfFavorites.mayShow`). Runs at every switch and when the active profile's
+    /// PIN is set or removed.
+    private func updateTopShelf() {
+        if ShelfFavorites.mayShow(isGuest: isGuest, hasPIN: Profiles.shared.active?.hasPIN == true) {
+            TopShelfPublisher.shared.start(library: library)
         } else {
-            TopShelfPublisher.shared.start(library: current.library)
+            TopShelfPublisher.shared.clear()
         }
+    }
+
+    /// Profile `id` gained or lost its PIN (`Profiles.setHasPIN`). Before the launch has activated a
+    /// profile, `activate` does this itself.
+    static func pinChanged(for id: String) {
+        guard isActivated, id == current.id else { return }
+        current.updateTopShelf()
     }
 }
