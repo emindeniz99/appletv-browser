@@ -120,6 +120,7 @@ In this table "keep", "churn", "add-on data" and "device" are the suites of
 | Each profile's PIN verifier and its count of wrong PINs | the Keychain, this device only (see [The PIN verifier](#the-pin-verifier)) |
 | The phone remote's paired phones, 8 at most: the name, system and browser, Home Screen or not, the last home-network address, when it was paired and last seen, the transport it last used, and until when its shared links open without asking | device, `remote.pairedPhones`, 3 KB share |
 | Each paired phone's credential for the phone remote, and the TV's certificate | the Keychain, this device only ([`remote.md`](remote.md#pairing)); the one-time code's secret is kept in memory only |
+| A copy of each profile's keep data (settings, bookmarks, website settings, block lists, add-on records), profiles with a PIN left out | the TV user's iCloud key-value store, under `webbrowser.` ([iCloud](#icloud)); what the copy last agreed on and Sync with iCloud in the device's suite (`icloud.state`, `icloud.sync`) |
 
 | Fine to lose | Where |
 | --- | --- |
@@ -1351,7 +1352,7 @@ xcrun devicectl device copy from --device <apple-tv-udid> \
 In the simulator the same folder is under
 `$(xcrun simctl get_app_container <sim-udid> "$(scripts/bundle-id.sh)" data)`.
 
-## iCloud and Top Shelf
+## Top Shelf
 
 The Top Shelf's favourites, its Continue Watching, the layout chosen and
 their pictures live in the App Group `group.<bundle id>` (`ShelfStore` in
@@ -1392,9 +1393,207 @@ open profile, clears all of it (`ShelfFavorites.mayShow`). The group needs
 an explicit App ID, so on a device the Top Shelf works only with your own
 `APP_BUNDLE_ID` ([README](../README.md#names)).
 
-The iCloud bookmark sync never ran under the old wildcard profile and is
-gone (`960adbc`). It needs an iCloud container (`iCloud.<bundle id>`),
-which is not added yet.
+## iCloud
+
+Since 2026-11-12 the app keeps a copy of each profile's keep data in the
+TV user's iCloud key-value store (`NSUbiquitousKeyValueStore`), so a second
+Apple TV, or this one after a reinstall, gets the profile back (owner,
+2026-11-12). It is a copy for convenience, never the only copy: the keep
+suite stays the one the app reads and writes, and the app works the same
+with iCloud off, signed out or full. The key-value store, not CloudKit: it
+needs no container and no schema, and a profile's keep data is small. The
+rules are `ICloudSync` in BrowserCore; `ICloudService` in the app is the
+store, the profiles and the timing. The bookmark sync of Webby's builds
+never ran under the old wildcard profile and was removed (`960adbc`).
+
+### What goes
+
+Each profile has six keys. Every key starts with `webbrowser.`, the app's
+one top-level name, so another app given the same App ID later cannot
+clash with it (ROADMAP); the app never reads or writes a key outside it.
+
+| Unit | Key | Holds |
+| --- | --- | --- |
+| Profile | `webbrowser.p.<id>` | its name and picture |
+| Settings | `webbrowser.p.<id>.settings` | the settings a backup carries (`BackupSettings.rules`) that differ from the defaults, the search engines among them |
+| Block lists | `….blockLists` | which lists are on or off, My Filters, the lists added by address |
+| Website settings | `….website` | per-site zoom, This Site's choices, the sites with ad blocking off, cookie banners off and tracking parameters kept |
+| Add-ons | `….addOns` | the userscript and extension records (name, version, address or file name, SHA-256 digests, switches) and the per-site CSS and hidden elements |
+| Bookmarks | `….bookmarks` | bookmarks and favourites as the keep suite's rows (`BookmarkRows`), icon records included; the icon images stay in Caches |
+
+Never in iCloud: history, tabs (the fallback tabs too), video positions,
+subtitle delays and files, add-on code, what add-ons store, cookies and
+site data, PINs, paired phones and everything else of the device's suite
+(the profiles' order, Ask at Launch, Lock After), Guest and private tabs.
+Guest has no id the keys accept, and what a private tab chose lives in
+`PrivateSession`, which has no encoded form. Each unit is read through the
+backup's allowlist (`ProfileBackup.contents`), never a suite whole, and a
+test plants other keys in a profile and finds none of them in iCloud. A
+profile with a PIN sends nothing (see PINs below).
+
+### Limits and the budget
+
+Apple's limits, from `NSUbiquitousKeyValueStore.h` in the tvOS 27.2 SDK:
+1,024 keys, values 1 MB in all and 1 MB each, a key 128 UTF-16 characters
+(the archived design guide's "64 bytes" is older), and keys do not count
+toward the 1 MB. A write past the quota is not stored, and the store says
+so later with `NSUbiquitousKeyValueStoreQuotaViolationChange`. The header
+also says values are kept unencrypted on disk. Not verified: whether the
+values count against the user's iCloud storage (the archived guide says
+keys do) and what happens when that storage is full; Apple's documents say
+nothing about either.
+
+The app holds itself to 900 KB and 1,000 keys under its name
+(`ICloudBudget`), counting every value there, other TVs' profiles
+included, so a count on Apple's side a little different from ours never
+reaches the quota. A profile's units are a few KB except the bookmarks:
+1,500 real bookmarks take about 50 KB as stored, 10,000 up to the keep
+share's 328 KB. Five profiles at the keep suite's 436 KB could not fit, so
+units go in a fixed order: the default profile first, then the others in
+the list's order; within a profile, the profile record, settings, block
+lists, website settings, add-ons, then bookmarks. A unit that would pass
+the budget is not written, and its copy in iCloud, if there is one, stays
+as it was, out of date. Settings > iCloud names each unit left out ("No
+room in iCloud for Bookmarks of profile 2"), and the log says it once per
+change (`iCloud: no room for profile 2 bookmarks (230 KB, 880 of 900 KB
+in use)`).
+
+### The format
+
+A value is a `CompactBlob` (LZMA), with its key in the CRC32 as every keep
+blob has ([Blobs](#blobs)). Inside is JSON: `v` (1), `t` (when it was
+written, seconds since 1970), `d` (the SHA-256 of `c`) and `c`, the unit in
+the shapes the keep suite and a backup use. A value is checked as a keep
+blob is ([Missing, damaged, newer](#missing-damaged-newer)): one whose
+header, length, checksum or JSON does not read is damaged, and one with a
+blob version, codec or `v` this build does not know is newer. Either is
+left in iCloud as it is, never written over and never applied; the log
+says it once and Settings > iCloud lists it. Rows are read one by one, so
+a row another build wrote differently is dropped and counted, not its
+unit.
+
+### Changes in both directions
+
+For each key the app remembers, in the device's suite (`icloud.state`),
+the digest of this TV's unit and of iCloud's when the two were last the
+same, and when this TV's last changed. A pass compares the three:
+
+- **Only this TV changed it:** it is written to iCloud. A pass runs 3
+  seconds after the last keep write.
+- **Only iCloud changed it:** it is applied as a restore's Replace of that
+  section, with every check and budget of a restore
+  ([Backup](#backup)).
+- **Both changed:** the later change wins, by iCloud's `t` against when
+  this TV changed it, and the other is lost. The store itself keeps the
+  last value written to a key; this carries the same rule to a change that
+  waits to be applied.
+- **First contact** (nothing remembered: a new TV, a reinstall, a profile
+  new here, sync turned on again, another iCloud account): a restore's
+  Merge, then the merged unit is written back. Joining loses nothing on
+  either side: bookmarks are kept by address, per-site entries by site,
+  add-ons by id; for settings and the profile's name iCloud's value wins.
+
+The unit is the last-writer-wins unit, so a change on two TVs to the same
+unit at about the same time keeps only one TV's whole unit: two TVs that
+each add a bookmark in the same minute keep one of the two. A per-site
+zoom on one TV and a bookmark on the other are both kept.
+
+**When an incoming change lands.** In a profile that is not open: at once,
+written while it stays closed, as a copy into a closed profile is
+([Copying a profile](#copying-a-profile)). In the open profile: at its next
+opening (a launch, a switch, the app opened again after tvOS ended it),
+before anything of it is read. Settings > iCloud says what is waiting and
+has Apply Now, which leaves the profile and opens it again as a restore
+does (tabs saved and back, private tabs closed). The open profile's first
+contact does that at once, since nothing of it was synced yet: on a new
+TV, the profile fills in when iCloud's first download arrives
+(`NSUbiquitousKeyValueStoreInitialSyncChange`).
+
+### Profiles on another TV
+
+The default profile's id is `default` everywhere, so the default profiles
+of two TVs are one profile. A profile record in iCloud whose id this TV
+lacks becomes a profile here, with its id, name and picture, while the list
+has room (four besides the default); without room it waits, and Settings
+says how many wait. A name already used here gets " 2". Two TVs that each
+made a "Kids" profile get both, since their ids differ. The profiles'
+order, Ask at Launch and Lock After stay on each TV.
+
+Deleting a profile on a TV removes its keys from iCloud. Another TV that
+has it keeps it with its data, marks it Only on This TV and stops copying
+it, so it does not come back to the first TV; the log says so. Turning
+Sync with iCloud off and on copies it again.
+
+**PINs.** A profile with a PIN sends and takes nothing, and setting a PIN
+on a profile removes its keys from iCloud. Its verifier stays in this TV's
+Keychain, this device only ([The PIN verifier](#the-pin-verifier)), so on
+another TV the profile would arrive with no lock: anyone there could open
+it, or set a PIN of their own and keep it. Arriving locked with no
+verifier would leave it locked for good, since a profile marked locked
+whose verifier does not read refuses every PIN. So the safer rule, and the
+one `privacy.md` asks for (a PIN keeps one person's profile from another),
+is that it never leaves the TV. A profile record that says it has a PIN is
+never made into a profile. Removing the PIN starts the copy again, as a
+first contact.
+
+### Add-ons from iCloud
+
+Only the records travel. An arriving record is a code install, so it is
+held as a restored add-on is: switched off, with the other TV's switch
+kept beside it, until the TV's Restored Add-ons question is answered
+Install ([Backup](#backup), `RestoredAddOns`); nothing runs before. Its
+code is not here, so Settings marks it Needs Reinstalling at first. When
+the profile opens, an add-on with an install address is fetched again
+(`AddOnRefetch`, as after a purge): the files go in only when every
+SHA-256 matches the record, and an answer that differs shows the install
+sheet. Once its code is in, the Restored Add-ons question lists it. An
+add-on with no address (a file picked on the phone, or code written or
+edited there) cannot be fetched: it stays held and Needs Reinstalling, and
+the person sends the file from the phone again or deletes it.
+
+- A record already here with the same digests keeps its code, its stored
+  values and its state; only its switches follow iCloud (one held here
+  stays held).
+- A record whose digests changed (updated on the other TV) loses its old
+  code here, is held, and is fetched and asked about as a new one. What it
+  stored stays.
+- A record gone from iCloud's list is removed here with its code and what
+  it stored, as Delete does. At first contact nothing is removed.
+- Built-in scripts take their switches, as a restore's Replace does.
+
+### Each TV user, off, and unavailable
+
+The store belongs to the iCloud account of the TV user the app runs as.
+With `runs-as-current-user` each user gets "a separate set of data" for
+iCloud (Apple's entitlement page); that page does not name the key-value
+store, so this is an inference until two users are tried on the TV
+(device checklist 64). An account change
+(`NSUbiquitousKeyValueStoreAccountChange`) forgets what was remembered, so
+the next pass is a first contact with the new account's values.
+
+**Sync with iCloud** in Settings > iCloud is on by default and is the
+device's (`icloud.sync` in the device's suite). The owner asked for sync,
+and what goes is the user's own data into the user's own account. Off
+reads and writes nothing, leaves the values in iCloud, and forgets what was
+remembered, so turning it on again is a first contact. **Remove from
+iCloud** (it asks first) deletes every key under `webbrowser.`, other TVs'
+profiles included, and turns sync off here; other TVs mark their profiles
+Only on This TV and keep their data. The app deletes a value in iCloud
+only for that, a profile deleted and a PIN set.
+
+No iCloud account for the TV user (`ubiquityIdentityToken` is nil), or a
+build without the entitlement (`synchronize()` says false): nothing is read
+or written, the log says it once per run, and Settings says iCloud is not
+available. Nothing else changes.
+
+**Signing.** The app's entitlements carry
+`com.apple.developer.ubiquity-kvstore-identifier` =
+`$(TeamIdentifierPrefix)$(APP_BUNDLE_ID)`, the form Xcode writes for
+Key-value storage; the Top Shelf extension does not use iCloud and has
+none. `mise run lint:bundle-id` fails when the app lacks it or names an id
+other than the build setting. The App ID needs the iCloud capability,
+which a Release device build with automatic signing and
+`-allowProvisioningUpdates` adds ([README](../README.md#names)).
 
 ## What still needs the Apple TV
 

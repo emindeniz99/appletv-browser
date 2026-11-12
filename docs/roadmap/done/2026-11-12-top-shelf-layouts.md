@@ -4,7 +4,7 @@ Asked for by the owner on 2026-11-12, after seeing the first Top Shelf on
 the TV: the 16:9 favourites read as "huge buttons"; sites should be small
 and Continue Watching big, with both layouts kept and chosen from the state.
 Branch `feat/top-shelf-layouts`. Described in
-[`storage.md`](../../storage.md#icloud-and-top-shelf).
+[`storage.md`](../../storage.md#top-shelf).
 
 - **One decision.** `ShelfContent.make` (BrowserCore) takes Settings > Top
   Shelf (Automatic, Rows, Carousel), the PIN and Guest rule and whether there

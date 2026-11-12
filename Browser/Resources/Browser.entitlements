@@ -6,6 +6,8 @@
 	<array>
 		<string>runs-as-current-user</string>
 	</array>
+	<key>com.apple.developer.ubiquity-kvstore-identifier</key>
+	<string>$(TeamIdentifierPrefix)$(APP_BUNDLE_ID)</string>
 	<key>com.apple.security.application-groups</key>
 	<array>
 		<string>group.$(APP_BUNDLE_ID)</string>

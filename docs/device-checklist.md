@@ -565,6 +565,25 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     the favourites become the carousel. Automatic with nothing to continue:
     the favourites' row. The text on the carousel's pictures is readable on
     the TV, and on a white page the progress bar shows.
+64. **iCloud on two TVs, and after a reinstall.** Needs a build with your
+    own `APP_BUNDLE_ID`, the iCloud capability on its App ID, and an iCloud
+    account on the TV user ([`storage.md`](storage.md#icloud)). Settings >
+    iCloud: Sync with iCloud is on, with no line saying iCloud isn't
+    available. Add a test favourite (an `.example` page), change a setting
+    and turn a block list off. On a second Apple TV with the same Apple
+    Account (or this TV after deleting the app and installing it again): at
+    launch, or within a minute, the favourite, the setting and the list
+    arrive, and the log says `iCloud: profile 1 bookmarks from iCloud`. A
+    profile without a PIN made on the first TV appears on the second; a
+    profile with a PIN does not. A userscript installed from an address on
+    the first TV arrives on the second switched off; the Restored Add-ons
+    question asks once its code is fetched, and nothing of it runs before
+    Install. Change the test favourite on the first TV while the second is
+    open: the second's Settings > iCloud says Waiting, and Apply Changes
+    from iCloud brings it in. Remove the test favourite and put the setting
+    and the list back afterwards, on either TV. On a TV with a second TV
+    user, switch user: that user's profiles get nothing of the first
+    user's iCloud copy.
 
 ## Results
 

@@ -15,7 +15,9 @@ spec.loader.exec_module(bundle_id)
 DEFAULT = "org.example.default"
 
 
-def checkout(group: str = bundle_id.GROUP, per_user: bool = True) -> pathlib.Path:
+def checkout(
+    group: str = bundle_id.GROUP, per_user: bool = True, kvstore: str | None = bundle_id.KVSTORE, shelf_kvstore: bool = False
+) -> pathlib.Path:
     root = pathlib.Path(tempfile.mkdtemp())
     (root / "Config").mkdir()
     (root / bundle_id.SIGNING).write_text(f"// defaults\nAPP_BUNDLE_ID = {DEFAULT}\nDEVELOPMENT_TEAM =\n")
@@ -24,6 +26,10 @@ def checkout(group: str = bundle_id.GROUP, per_user: bool = True) -> pathlib.Pat
         entitlements: dict = {"com.apple.security.application-groups": [group]}
         if per_user:
             entitlements["com.apple.developer.user-management"] = ["runs-as-current-user"]
+        if (name == bundle_id.APP_ENTITLEMENTS and kvstore is not None) or (
+            name != bundle_id.APP_ENTITLEMENTS and shelf_kvstore
+        ):
+            entitlements[bundle_id.KVSTORE_KEY] = kvstore or bundle_id.KVSTORE
         (root / name).write_bytes(plistlib.dumps(entitlements))
     for name in bundle_id.INFO_PLISTS:
         (root / name).parent.mkdir(parents=True, exist_ok=True)
@@ -67,6 +73,27 @@ class GroupTests(unittest.TestCase):
         findings = bundle_id.group_findings(checkout(per_user=False))
         self.assertEqual(len(findings), len(bundle_id.ENTITLEMENTS))
         self.assertTrue(all("user-management" in finding for finding in findings))
+
+
+class KeyValueStoreTests(unittest.TestCase):
+    def test_this_repository_passes(self):
+        self.assertEqual(bundle_id.group_findings(bundle_id.ROOT), [])
+
+    def test_an_app_without_the_identifier_fails(self):
+        # Without it the iCloud copy does nothing, and nothing says so but one log line.
+        findings = bundle_id.group_findings(checkout(kvstore=None))
+        self.assertEqual(len(findings), 1)
+        self.assertIn(bundle_id.KVSTORE_KEY, findings[0])
+
+    def test_a_written_out_identifier_fails(self):
+        # A build with another id would read and write the store of the id written here.
+        findings = bundle_id.group_findings(checkout(kvstore=f"ABCDE12345.{DEFAULT}"))
+        self.assertEqual(len(findings), 1)
+
+    def test_the_extension_carries_none(self):
+        findings = bundle_id.group_findings(checkout(shelf_kvstore=True))
+        self.assertEqual(len(findings), 1)
+        self.assertIn("only the app", findings[0])
 
 
 class EmbedTests(unittest.TestCase):

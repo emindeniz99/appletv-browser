@@ -426,13 +426,16 @@ final class UserscriptLibrary {
         save()
     }
 
-    /// Scripts a restore wrote with their code, waiting for the TV's Install.
-    var heldScripts: [InstalledUserscript] { scripts.filter { $0.held != nil } }
+    /// Held scripts whose code is here, waiting for the TV's Install: a restore's, or one from
+    /// iCloud once its code was fetched again. A held record without its code is not asked about
+    /// until the code comes (docs/storage.md, Add-ons from iCloud).
+    var heldScripts: [InstalledUserscript] { scripts.filter { $0.held != nil && hasFiles($0) } }
 
-    /// Install on the TV: each held script gets the switch the backup had.
-    func releaseHeld() {
-        guard !heldScripts.isEmpty else { return }
-        scripts = scripts.map(RestoredAddOns.release)
+    /// Install on the TV: each script the question listed gets the switch the backup or the
+    /// other TV had. Only those: code that arrived while the question was up was not shown.
+    func releaseHeld(_ ids: Set<String>) {
+        guard scripts.contains(where: { ids.contains($0.id) && $0.held != nil }) else { return }
+        scripts = scripts.map { ids.contains($0.id) ? RestoredAddOns.release($0) : $0 }
         save()
     }
 

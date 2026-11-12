@@ -283,6 +283,23 @@
         }
       }
     },
+    "%@ of %@" : {
+      "comment" : "A unit of a profile in iCloud",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of %2$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@: %1$@"
+          }
+        }
+      }
+    },
     "%@ offers no suggestions, so nothing is sent while you type." : {
       "localizations" : {
         "tr" : {
@@ -1260,6 +1277,17 @@
         }
       }
     },
+    "Add-ons" : {
+      "comment" : "A profile's unit in iCloud",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklentiler ve Betikler"
+          }
+        }
+      }
+    },
     "Added by Address" : {
       "comment" : "Block list kind",
       "localizations" : {
@@ -1534,6 +1562,16 @@
         }
       }
     },
+    "Apply Changes from iCloud" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud'daki Değişiklikleri Uygula"
+          }
+        }
+      }
+    },
     "Arrow Buttons" : {
       "localizations" : {
         "tr" : {
@@ -1737,6 +1775,17 @@
         }
       }
     },
+    "Block Lists" : {
+      "comment" : "A profile's unit in iCloud",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Engelleme Listeleri"
+          }
+        }
+      }
+    },
     "Block pauses audio and video the site starts by itself; what you click still plays." : {
       "localizations" : {
         "tr" : {
@@ -1883,6 +1932,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En Alt"
+          }
+        }
+      }
+    },
+    "Brought in from iCloud" : {
+      "comment" : "Toast after iCloud's data filled the open profile",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud'dan alındı"
           }
         }
       }
@@ -2857,6 +2917,16 @@
         }
       }
     },
+    "Deletes this app's copy in iCloud for every profile. This Apple TV keeps its data." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu uygulamanın iCloud'daki kopyasını her profil için siler. Bu Apple TV verilerini saklar."
+          }
+        }
+      }
+    },
     "Deleting it also deletes what it stored." : {
       "localizations" : {
         "tr" : {
@@ -3010,6 +3080,16 @@
         }
       }
     },
+    "Each profile's settings, bookmarks, website settings, block lists and add-ons, in your iCloud for your other Apple TVs. History, tabs and add-on code stay here." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Her profilin ayarları, yer imleri, web sitesi ayarları, engelleme listeleri ve eklentileri, diğer Apple TV'leriniz için iCloud'unuzda. Geçmiş, sekmeler ve eklenti kodu burada kalır."
+          }
+        }
+      }
+    },
     "Earlier" : {
       "localizations" : {
         "tr" : {
@@ -3087,6 +3167,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Metin Girin"
+          }
+        }
+      }
+    },
+    "Every profile's copy in iCloud is deleted, also the ones other Apple TVs put there. The data on each Apple TV stays." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Her profilin iCloud'daki kopyası silinir, diğer Apple TV'lerin koyduklarıyla birlikte. Her Apple TV'deki veriler kalır."
           }
         }
       }
@@ -4521,6 +4611,17 @@
         }
       }
     },
+    "Name and Picture" : {
+      "comment" : "A profile's unit in iCloud",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ad ve Resim"
+          }
+        }
+      }
+    },
     "Names no sites" : {
       "localizations" : {
         "tr" : {
@@ -4733,6 +4834,16 @@
         }
       }
     },
+    "No room in iCloud for: %@." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud'da yer yok: %@."
+          }
+        }
+      }
+    },
     "No site can set a cookie, so sign-ins stop working." : {
       "localizations" : {
         "tr" : {
@@ -4821,6 +4932,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dönüştürülmedi"
+          }
+        }
+      }
+    },
+    "Not copied, it can't be read: %@." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okunamadığı için kopyalanmadı: %@."
           }
         }
       }
@@ -4996,6 +5117,16 @@
         }
       }
     },
+    "Off: nothing is copied. What is in iCloud stays there." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kapalı: hiçbir şey kopyalanmaz. iCloud'dakiler orada kalır."
+          }
+        }
+      }
+    },
     "Older" : {
       "localizations" : {
         "tr" : {
@@ -5052,6 +5183,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yalnızca Önbellekte"
+          }
+        }
+      }
+    },
+    "Only on this Apple TV, removed from iCloud elsewhere: %@." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca bu Apple TV'de, başka yerde iCloud'dan kaldırıldı: %@."
           }
         }
       }
@@ -5234,6 +5375,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paylaşılan bağlantıları %@ saatine kadar sormadan açar"
+          }
+        }
+      }
+    },
+    "Opens this profile again with what changed on another Apple TV." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu profili başka bir Apple TV'de değişenlerle yeniden açar."
           }
         }
       }
@@ -5769,6 +5920,26 @@
         }
       }
     },
+    "Profiles in iCloud with no room on this Apple TV: %lld." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud'da olup bu Apple TV'de yeri olmayan profiller: %lld."
+          }
+        }
+      }
+    },
+    "Profiles with a PIN are never copied." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PIN kodlu profiller hiçbir zaman kopyalanmaz."
+          }
+        }
+      }
+    },
     "Protected connection" : {
       "comment" : "How a paired phone connected last",
       "localizations" : {
@@ -5988,6 +6159,37 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Başlangıç Sayfasından Kaldır"
+          }
+        }
+      }
+    },
+    "Remove from iCloud" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud'dan Kaldır"
+          }
+        }
+      }
+    },
+    "Remove from iCloud?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud'dan Kaldırılsın mı?"
+          }
+        }
+      }
+    },
+    "Removed %lld items from iCloud. Sync with iCloud is off." : {
+      "comment" : "After Remove from iCloud",
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud'dan %lld öğe kaldırıldı. iCloud ile Eşzamanla kapalı."
           }
         }
       }
@@ -7091,6 +7293,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mod Geçişi"
+          }
+        }
+      }
+    },
+    "Sync with iCloud" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud ile Eşzamanla"
           }
         }
       }
@@ -8238,6 +8450,16 @@
         }
       }
     },
+    "Waiting for this profile's next opening: %@." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu profilin bir sonraki açılışını bekliyor: %@."
+          }
+        }
+      }
+    },
     "Waiting to be converted" : {
       "localizations" : {
         "tr" : {
@@ -8593,6 +8815,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "https://example.com/filters.txt"
+          }
+        }
+      }
+    },
+    "iCloud" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud"
+          }
+        }
+      }
+    },
+    "iCloud isn't available to this build of the app." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud uygulamanın bu sürümünde kullanılamıyor."
+          }
+        }
+      }
+    },
+    "iCloud isn't available: no iCloud account is signed in for this Apple TV user. Everything works on this Apple TV alone." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud kullanılamıyor: bu Apple TV kullanıcısı için oturum açılmış bir iCloud hesabı yok. Her şey yalnızca bu Apple TV'de çalışır."
+          }
+        }
+      }
+    },
+    "iCloud refused a change: this app's space there is full." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud bir değişikliği reddetti: bu uygulamanın oradaki alanı dolu."
           }
         }
       }

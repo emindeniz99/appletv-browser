@@ -103,6 +103,12 @@ simulator or the TV.
   child and the App Group with your team. `scripts/xcodebuild.sh` refuses
   `-allowProvisioningUpdates` with the default id, so the default is never
   registered by accident.
+- The app also carries the iCloud key-value store's entitlement
+  (`$(TeamIdentifierPrefix)$(APP_BUNDLE_ID)`), so the App ID needs the iCloud
+  capability with Key-value storage. The same build adds it when Xcode has
+  your account; without it the build stops with "doesn't include the iCloud
+  capability". Then build once in Xcode, or turn on iCloud for the App ID
+  at developer.apple.com ([`storage.md`](docs/storage.md#icloud)).
 
 ## Strings
 

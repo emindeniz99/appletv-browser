@@ -29,6 +29,9 @@ public final class KeepDefaults: UserDefaults {
     /// Posted (on the writing thread) when a write was refused; `userInfo` has `key`, `suite` and
     /// `reason`.
     public static let writeRefused = Notification.Name("KeepDefaults.writeRefused")
+    /// Posted (on the writing thread) after a value was written or removed; `userInfo` has `key`
+    /// and `suite`. The iCloud copy follows the keep suites through it (docs/storage.md, iCloud).
+    public static let didSave = Notification.Name("KeepDefaults.didSave")
     /// The suite's cap (docs/storage.md, Files).
     public static let defaultCap = 450 * 1024
 
@@ -180,6 +183,7 @@ public final class KeepDefaults: UserDefaults {
             state.withLock { _ = $0.opened.removeValue(forKey: key) }
             writer.removeObject(forKey: key)
             copySoon()
+            saved(key)
             return true
         }
         var stored = value
@@ -193,7 +197,12 @@ public final class KeepDefaults: UserDefaults {
         if let json = value as? Data { state.withLock { $0.opened[key] = json } }
         writer.set(stored, forKey: key)
         copySoon()
+        saved(key)
         return true
+    }
+
+    private func saved(_ key: String) {
+        NotificationCenter.default.post(name: Self.didSave, object: self, userInfo: ["key": key, "suite": suite])
     }
 
     /// A feature found the stored list under `key` unreadable (a newer list format, JSON of
