@@ -21,6 +21,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         if let url = connectionOptions.urlContexts.first?.url {
             ProfileSwitch.pendingTarget = ShelfLink.target(of: url)
         }
+        // The iCloud copy's observers, before the first profile opens and takes iCloud's changes.
+        ICloudService.shared.start()
         switch Profiles.shared.launchChoice() {
         case .open(let id):
             // Only a profile without a PIN, or the one a test launch names (`ProfileLaunch`).
@@ -75,6 +77,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func sceneWillEnterForeground(_ scene: UIScene) {
         Diagnostics.runInFront(build: SettingsView.version)
         lockIfAwayLong()
+        ICloudService.shared.cameToFront()
     }
 
     /// When the app went to the background, by the wall clock and by the system's uptime, which
