@@ -87,12 +87,20 @@ Record the tvOS build (Settings > General > About) with every result.
     time.
 10b. **The storage probe.** Launch with `-WBStorageProbe YES` from the Mac
     (`xcrun devicectl device process launch --device <apple-tv-udid>
-    local.appletvbrowser -WBStorageProbe YES`), wait 30 s, copy the log and
+    local.appletvbrowser -- -WBStorageProbe YES`; without the `--`,
+    devicectl reads the app's flags as its own and prints its usage), wait
+    30 s, copy the log and
     record every `STORAGE PROBE` line: where the UserDefaults warning came
     (the simulator: per suite, at 512 KB written), how many Keychain items
     of 64 KB, 256 KB and 1 MB went in (the simulator: 4 MB of each, no
     failure), and the UserDefaults and Keychain times per size. The probe
     takes about 10 s in the simulator and must end with `done`.
+    *Result (2026-11-12, cf920ea, tvOS 27.2):* done in 12 s. The warning
+    counts per suite: two suites of 400 KB gave none, one suite warned
+    first at 512 KB written. The Keychain took 4 MB at 64 KB, 256 KB and
+    1 MB items with no failure. UserDefaults writes of 16 to 400 KB took
+    0.5 to 0.7 ms on average (1.0 ms at most), reads 0.1 ms; Keychain adds
+    1.0 to 3.9 ms on average (17.9 ms at most), reads 0.5 to 1.6 ms.
 10c. **The 1 MB kill.** Launch with `-WBStorageKillProbe YES` (two suites of
     600 KB). Alive 60 s later (`kill: lived 60 s`) means the kill counts
     per suite, provided the control, `-WBStorageKillProbe one` (one suite
@@ -104,6 +112,16 @@ Record the tvOS build (Settings > General > About) with every result.
     warning. If the TV kills the two-suite run, the suites' caps are wrong
     for it, and the layout must change before anything else
     ([`storage.md`](storage.md#files)).
+    *Result (2026-11-12, cf920ea, tvOS 27.2):* the kill counts per suite.
+    Two suites of 600 KB lived 60 s, with the warning repeating. The
+    control, one suite of 1.2 MB, was killed while writing it (SIGABRT in
+    `__CFPREFERENCES_HAS_DETECTED_THIS_APP_TRYING_TO_STORE_TOO_MUCH_DATA__`,
+    crash report 08:38:07 local), and the next launch found and deleted
+    its suites. Ten suites of 448 KB (4.5 MB) lived 60 s with no warning,
+    so there is no cap on the whole app up to 4.5 MB. The first `many` run
+    stopped logging within 5 s with no crash report and no "ended while in
+    front" line at the next launch, so the app had left the front; the
+    rerun, with the TV checked on and idle, lived.
 10d. **History, tabs, positions and add-ons survive a purge.** With a few
     pages in history, a video position on Continue Watching, three tabs and
     a userscript and an extension installed, wait 5 s, then purge: a real one as in 8, or, with the owner's go-ahead,
