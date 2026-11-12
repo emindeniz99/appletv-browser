@@ -95,7 +95,6 @@ rounded:
   md: 16px
   lg: 28px
   xl: 40px
-  dialog: 56px
   full: 9999px
 spacing:
   xs: 4px
@@ -120,11 +119,6 @@ spacing:
   sidebar-panel-width: 490px
   list-column: 1160px
   menu-width: 560px
-  dialog-width: 600px
-  dialog-padding: 44px
-  dialog-button-gap: 24px
-  dialog-stack-gap: 16px
-  dialog-list-height: 640px
   row-height: 66px
   col-2: 860px
   col-3: 560px
@@ -247,25 +241,6 @@ components:
     rounded: "{rounded.full}"
   destructive-action:
     textColor: "{colors.destructive}"
-  dialog:
-    backgroundColor: "{colors.chrome-opaque}"
-    textColor: "{colors.primary}"
-    rounded: "{rounded.dialog}"
-    width: "{spacing.dialog-width}"
-    padding: "{spacing.dialog-padding}"
-  dialog-title:
-    textColor: "{colors.primary}"
-    typography: "{typography.headline}"
-  dialog-message:
-    textColor: "{colors.secondary}"
-    typography: "{typography.body}"
-  dialog-button:
-    textColor: "{colors.primary}"
-    typography: "{typography.body}"
-    height: "{spacing.row-height}"
-  dialog-button-destructive:
-    textColor: "{colors.destructive}"
-    typography: "{typography.body}"
 ---
 
 # Web Browser for Apple TV: design
@@ -327,7 +302,7 @@ colours.
 | `chrome-tint`, `chrome-tint-private` | black 60%, grey 72% | The tint given to the system's glass over a page |
 | `chrome-opaque` | `#1C1C1E` | Chrome under Reduce Transparency |
 | `field-well` | black 28% | The address field's inset inside the toolbar |
-| `scrim-media`, `scrim-modal` | black 35%, 45% | Dimming behind glass over a bright page; behind the sidebar, menus and dialogs |
+| `scrim-media`, `scrim-modal` | black 35%, 45% | Dimming behind glass over a bright page; behind the sidebar and menus |
 | `destructive`, `warning`, `favorite`, `positive` | system red, orange, yellow, green (dark) | Their meaning only, always with a word or a glyph |
 | `accent-*` | ten colours | The one the profile chose; `tertiary` is the default, Ocean |
 | `monogram-*` | eight colours and a grey | A site tile without an icon |
@@ -432,17 +407,15 @@ Three layers, back to front:
    cards and rows. Solid colours only.
 2. **Chrome**: the toolbar, the reading pill, the sidebar, menus, toasts,
    the Find bar. The system's glass, tinted with `chrome-tint`.
-3. **Dialogs and the system**: the app's dialogs, then what tvOS draws
-   itself (the keyboard, AVKit's player).
+3. **System**: alerts, the keyboard, AVKit's player. Drawn by tvOS.
 
 Rules:
 
 - **Glass comes from the system.** First choice: a system component that
-  brings its own glass (`Menu`, `contextMenu`, the search screen, AVKit).
-  Second choice, where tvOS has no component or the phone remote cannot
-  press the system's one (the toolbar, the reading pill, the sidebar
-  panel, toasts, dialogs): the system's material through `glassEffect`,
-  `UIGlassEffect` or a SwiftUI `Material`.
+  brings its own glass (alerts, `Menu`, `contextMenu`, the search screen,
+  AVKit). Second choice, where tvOS has no component (the toolbar, the
+  reading pill, the sidebar panel, toasts): the system's material through
+  `glassEffect` or `UIGlassEffect`.
   Never a hand-painted blur, gradient or highlight that imitates glass.
   This second choice is this project's stated exception to the Stack
   contract's "system components only", because tvOS has no window toolbar
@@ -456,8 +429,8 @@ Rules:
   the pattern.
 - **Never glass in the content layer.** Cards, rows, tiles and backdrops
   are solid.
-- **Dim what is behind.** A menu, the sidebar or a dialog puts
-  `scrim-modal` on what is under it. Glass over a start-page background image
+- **Dim what is behind.** A menu or the sidebar over a page puts
+  `scrim-modal` on the page. Glass over a start-page background image
   gets `scrim-media` (35%) on the image, Apple's figure for the clear
   glass over bright media.
 - **Depth is focus.** The only things that rise are the focused item
@@ -473,7 +446,6 @@ tvOS corner numbers, so the scale below is ours, derived from that rule.
 | Token | Value | Use |
 | --- | --- | --- |
 | `full` | capsule | The toolbar (90 high → 45), every control in it (66 → 33, 45 − 12 padding), the address field, the buttons inside it (54 → 27, 33 − 6), the reading pill, toasts |
-| `dialog` | 56 | A dialog's card, the shape `TVDialog` has today |
 | `xl` | 40 | The sidebar panel and glass menus |
 | `lg` | 28 | Rows inside them (40 − 12 padding) |
 | `md` | 16 | Page cards and text cells |
@@ -481,8 +453,8 @@ tvOS corner numbers, so the scale below is ours, derived from that rule.
 | icon | size × 0.24 | A site icon, continuous corners (the value the app already uses) |
 
 The radii in use today (40, 24, 28, 22, 18, 14, 56, 8, 4, 3, and 30, 26,
-18, 17, 12 in UIKit) collapse to these. System rows and the keyboard keep
-the system's shapes.
+18, 17, 12 in UIKit) collapse to these. System rows, alerts and the
+keyboard keep the system's shapes.
 
 ## Components
 
@@ -567,7 +539,8 @@ replaces This Site's quick row and the menu's PAGE and THIS SITE rows.
 - **Use the system `Menu` only if it can hold the Zoom row and the phone
   remote can press its items; otherwise one panel on the system's
   glass.** Stage 5 probes both. The same test applies to every held-Select
-  menu (`contextMenu`): the system alert failed it.
+  menu (`contextMenu`): a system alert needed a private trigger to pass
+  it.
 
 ### The sidebar
 
@@ -718,7 +691,7 @@ Where focus starts, and where it returns:
 | The search screen opens | The keyboard |
 | A panel opens | Its first row; a list of choices opens on the chosen one |
 | Any layer closes | The control that opened it; if that is gone, its neighbour; else the address |
-| A dialog opens | Its text field; else the preferred button; else the first ordinary one; else Cancel. With a destructive button: Cancel |
+| An alert opens | Where tvOS puts it: the preferred button, and Cancel when the other button is destructive |
 
 ### The remote
 
@@ -775,40 +748,26 @@ opens the chrome.
 
 ### Dialogs, toasts, errors
 
-**Dialogs are the app's own `TVDialog`, never a system alert.** On tvOS
-SwiftUI's `.alert` and `.confirmationDialog` present a UIKit alert, and
-the phone remote cannot press its buttons
-(docs/bugs/2026-11-10-phone-alert-buttons-do-nothing.md). `lint:alerts`
-keeps system alerts out of `Browser/`. The dialog stands in for the
-system alert, so it keeps the alert's size and order and nobody has to
-learn it:
-
-- **A card on a dimmed screen.** `scrim-modal` over whatever is under it,
-  which stays visible. The card is 600 pt wide with 44 pt padding and a
-  56 pt corner, centred, on the system's regular material
-  (`chrome-opaque` under Reduce Transparency).
-- **Title in Headline, message in Body `secondary`**, leading aligned,
-  the message at most twelve lines. A page's `alert`, `confirm` and
-  `prompt` name the site in the title.
-- **Text fields come before the buttons** and take focus first.
-- **Two buttons sit side by side, Cancel on the left**, 24 pt apart and
-  one height. Three or more, or a list to choose from, stack 16 pt apart
-  with Cancel last; a list longer than six scrolls inside 640 pt.
-- **Focus starts on the preferred button**, else the first ordinary one,
-  else Cancel. A destructive button never starts with focus, so a stray
-  Select deletes nothing.
-- **Buttons are the system's**, Body, the preferred one semibold. A
-  destructive one has the destructive role and `destructive` colour.
-- **Menu answers Cancel.** A dialog with only OK ignores Menu. The action
-  runs after the dialog has closed.
+- **Dialogs are tvOS's own alerts** (`UIAlertController`, SwiftUI's
+  `.alert` and `.confirmationDialog`): the system's look, order, focus
+  and Menu handling, with nothing styled by the app (owner, 2026-11-12).
+  A page's `alert`, `confirm` and `prompt` name the site in the title. A
+  destructive button has the destructive role, and focus starts away from
+  it.
+- **The phone remote must be able to press them.** By itself a phone
+  press does nothing on a system alert
+  (docs/bugs/2026-11-10-phone-alert-buttons-do-nothing.md). A private
+  trigger, checked at run time, runs the pressed button's action; it is
+  being built on another branch.
+- **`TVDialog` is the fallback only.** Where the trigger is missing at run
+  time, the app shows its own SwiftUI dialog, which copies the alert's
+  size and order (`DialogLayout` in BrowserCore). This file does not
+  design it: it imitates a system component, and its numbers stay in
+  `Browser/UI/TVDialog.swift`, the one listed exception to the
+  no-literals lint.
 - **A question only the person at the TV may answer** ("Allow a new
   phone?", trusted rules) keeps `tvOnly.` identifiers, so no phone lists
-  or presses its buttons. It looks like any other dialog.
-
-The order, the first focus and Menu are `DialogLayout` in BrowserCore,
-with tests; this section only fixes the look. Today's card uses fixed 38
-and 29 pt fonts; stage 1 moves it to the text styles and tokens.
-
+  or presses its buttons.
 - **Toasts** are one glass capsule, bottom centre, Callout, 2.5 s, one at
   a time. They report a mode change or a result; they never ask.
 - **The Find bar** is a glass capsule at the bottom: the term, the match
@@ -893,8 +852,10 @@ Not built yet; this is the contract stage 1 implements.
   `cornerRadius:` literals outside the token module.
 - A change that needs a new colour, size or radius edits this file in the
   same commit.
-- Copies: none planned. The phone remote's panel (HTML) has its own
-  design and is not covered here.
+- Copies: `Browser/UI/TVDialog.swift` keeps its own numbers, because it
+  imitates the system alert and is shown only when the alert cannot be
+  used. The phone remote's panel (HTML) has its own design and is not
+  covered here.
 
 Linter: `@google/design.md` has not been run on this file; the repo does
 not have it installed. The front matter adds two groups the spec may not
@@ -906,15 +867,15 @@ linter and records its version, date and warnings here.
 - Do keep the page full screen and bring chrome only on request.
 - Do put every control in its fixed place, and dim it when it does not
   apply.
-- Do take glass, focus effects, menus, the keyboard and the player from
-  the system, and dialogs from `TVDialog`.
+- Do take glass, focus effects, alerts, menus, the keyboard and the
+  player from the system.
 - Do use text styles, the safe area and the column widths.
 - Do say a state in words as well as colour.
 - Don't cover the page with a full-screen control panel.
 - Don't draw glass yourself, put glass on glass, or put glass on content.
 - Don't use the accent or a white fill for anything but its one meaning.
 - Don't hide a control until it is hovered or focused.
-- Don't present a system alert, or any system menu the phone remote
-  cannot press.
+- Don't style a dialog yourself; `TVDialog` is a fallback, not a design.
+- Don't rely on a system menu the phone remote cannot press.
 - Don't show engine internals outside Settings > Advanced.
 - Don't use the name Safari, its icon, or Apple's screenshots.

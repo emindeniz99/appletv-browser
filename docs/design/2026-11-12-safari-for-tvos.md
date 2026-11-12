@@ -58,7 +58,7 @@ today's app it fixes.
 | 14 | Apple's tvOS text styles, nothing under 23 pt, text styles in code | The published sizes; tvOS 27's Larger Text and Apple's example of shelves going from six to four columns [T5, T6] | Fixed sizes from 18 to 140 pt; much 18 to 22 pt text |
 | 15 | Dark only | The TV app is dark (**inference**: it does not follow Light appearance). One appearance to verify | Already dark only; now stated |
 | 16 | Tokens in one module, with a parity test | The Stack design contract | `Theme` holds three things; the backdrop is duplicated; literals in most views |
-| 17 | Dialogs are the app's `TVDialog`, drawn to the system alert's size and order, with tokens | Not from the research: the phone remote cannot press a system alert's buttons (docs/bugs/2026-11-10-phone-alert-buttons-do-nothing.md), so branch `fix/phone-alert-buttons` replaced all 25 alerts and `lint:alerts` forbids new ones. The first draft of this design said "system alerts only" and was corrected | The card has fixed 38 and 29 pt fonts and its own scrim value |
+| 17 | Dialogs are tvOS's own alerts, unstyled; the app's `TVDialog` is only the fallback | The owner's choice (2026-11-12): the exact system look. The phone remote cannot press a system alert by itself (docs/bugs/2026-11-10-phone-alert-buttons-do-nothing.md), so another branch adds a private trigger, checked at run time, and keeps `TVDialog` for when it is missing. This design changed twice on the day: system alerts, then `TVDialog`, then system alerts again | Nothing to restyle |
 
 ## What each of today's 46 menu buttons becomes
 
@@ -165,12 +165,15 @@ menu and a six-row sidebar.
   Back remain.
 - **The system `Menu` for the page menu.** Whether a tvOS `Menu` can
   hold a three-part Zoom row is unchecked. Stage 5 probes it.
-- **System menus and the phone remote.** The phone could not press a
-  system alert's buttons. Nobody has checked whether it can press the
-  items of a `contextMenu` or a `Menu`, which the app uses today for held
-  Select and this design uses for the toolbar's held menus and Share. If
-  it cannot, those become the app's own glass menu, as alerts became
-  `TVDialog`. Check before stage 4.
+- **System menus and the phone remote.** The phone cannot press a
+  system alert's buttons without a private trigger. Nobody has checked
+  whether it can press the items of a `contextMenu` or a `Menu`, which
+  the app uses today for held Select and this design uses for the
+  toolbar's held menus and Share. If it cannot, they need the same
+  trigger or become the app's own glass menu. Check before stage 4.
+- **The alert trigger** is private API on another branch. This design
+  only assumes it lands; if it does not, dialogs are `TVDialog` and need
+  tokens after all.
 - **Larger Text.** The research says tvOS 27 has it and gives Apple's
   six-to-four example; how SwiftUI reports the size on tvOS is unchecked
   here.
@@ -198,8 +201,7 @@ points here.
   `SectionHeader`, `PrivatePill`, `SiteTile`, `FaviconView`),
   `Browser/Browser/CursorView.swift` (`ChromeGlass`, the HUD, the toast,
   the pointer and ring sizes), `Browser/UI/PageEntryViewController.swift`
-  (its copy of the backdrop), `Browser/UI/TVDialog.swift` (its fonts, corner, padding and
-  scrim), `Browser/UI/TabHistoryView.swift` and
+  (its copy of the backdrop), `Browser/UI/TabHistoryView.swift` and
   `Browser/Profiles/PinPadView.swift` (stray literals), then every view's
   `.system(size:)`.
 - **New checks.** A lint script in `scripts/lint/` that fails on colour,
