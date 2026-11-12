@@ -78,7 +78,7 @@ final class ProfileContext {
     /// the active profile's PIN is set or removed.
     private func updateTopShelf() {
         if ShelfFavorites.mayShow(isGuest: isGuest, hasPIN: Profiles.shared.active?.hasPIN == true) {
-            TopShelfPublisher.shared.start(library: library, store: store)
+            TopShelfPublisher.shared.start(library: library, store: store, settings: settings)
         } else {
             TopShelfPublisher.shared.clear()
         }

@@ -133,6 +133,15 @@ enum SettingsDescription {
             return choice(
                 id, String(localized: "Accent Color"), s, \.accentTheme,
                 AccentTheme.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
+        case .topShelf:
+            var item = choice(
+                id, String(localized: "Top Shelf"), s, \.topShelf,
+                ShelfLayout.allCases.map { ($0.localizedName, $0) }, wire: \.rawValue)
+            item.about = String(
+                localized:
+                    "Automatic shows a large carousel while there is a video to continue, and rows of your favorites otherwise. Profiles with a PIN and Guest show nothing there."
+            )
+            return item
         case .minimumFontSize:
             var item = choice(
                 id, String(localized: "Minimum Font Size"), s, \.minimumFontSize,

@@ -71,6 +71,7 @@ public enum BackupSettings {
         "settings.userAgent": .choice(UserAgentMode.allCases.map(\.rawValue)),
         "settings.homePage": .text(BookmarkFile.maxURL),
         "settings.accentTheme": .choice(AccentTheme.allCases.map(\.rawValue)),
+        "settings.topShelf": .choice(ShelfLayout.allCases.map(\.rawValue)),
         "settings.searchSuggestions": .flag,
         "settings.blockAds": .flag,
         "settings.restoreTabs": .flag,

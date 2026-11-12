@@ -49,7 +49,7 @@ import Testing
 
         #expect(store.load() == nil)
         #expect(store.loadWatching() == nil, "what the profile watched must not stay on the Home Screen")
-        #expect(store.sections().isEmpty)
+        #expect(store.content() == .empty)
         #expect(!FileManager.default.fileExists(atPath: tile.path))
         #expect(!FileManager.default.fileExists(atPath: store.folder.path))
         store.clear()  // Clearing an empty shelf (a second PIN switch) is fine.
@@ -126,7 +126,11 @@ import Testing
         defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
         store.save(watching)
         #expect(store.loadWatching() == watching)
-        #expect(store.sections().first?.items.first?.title == "Film")
+        guard case .carousel(let items) = store.content() else {
+            Issue.record("Automatic shows a carousel while something is to continue")
+            return
+        }
+        #expect(items.first?.title == "Film")
     }
 
     @Test("A bundle without WBAppGroup has no shelf store, rather than one in a made-up group")

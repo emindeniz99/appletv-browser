@@ -2424,7 +2424,9 @@ final class BrowserViewController: UIViewController {
 
     /// Opens a site from outside the browser (a Top Shelf favourite, `appletvbrowser://open`): in
     /// the current tab if it's a normal tab showing the start page, otherwise in a new normal tab.
-    func open(_ url: URL) {
+    /// With `resume` (a Top Shelf video's Play) its video plays once the page has loaded, from
+    /// where it stopped, as from the start page's Continue Watching.
+    func open(_ url: URL, resume: Bool = false) {
         // A userscript or an extension from outside (the phone, a deep link) goes straight to the
         // install sheet, without a tab that would be left empty.
         if UserscriptAddress.isInstallable(url) || ExtensionAddress.opensInstallSheet(url) {
@@ -2433,12 +2435,18 @@ final class BrowserViewController: UIViewController {
         }
         let load = { [weak self] in
             guard let self else { return }
+            let tab: BrowserTab
             if TestMode.privateTabs {
-                self.tabManager.newTab(url: url, isPrivate: true)
-            } else if let tab = self.currentTab, tab.isStartPage, !tab.isPrivate {
-                tab.load(url)
+                tab = self.tabManager.newTab(url: url, isPrivate: true)
+            } else if let current = self.currentTab, current.isStartPage, !current.isPrivate {
+                current.load(url)
+                tab = current
             } else {
-                self.tabManager.newTab(url: url)
+                tab = self.tabManager.newTab(url: url)
+            }
+            if resume {
+                self.resumeTab = tab
+                self.resumeTabStartedLoading = false
             }
         }
         if presentedViewController != nil { dismiss(animated: false, completion: load) } else { load() }

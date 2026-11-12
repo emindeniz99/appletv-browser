@@ -20,6 +20,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         // A link that came with the launch waits for the profile (`ProfileSwitch.pendingTarget`).
         if let url = connectionOptions.urlContexts.first?.url {
             ProfileSwitch.pendingTarget = ShelfLink.target(of: url)
+            ProfileSwitch.pendingResume = ShelfLink.resumes(url)
         }
         switch Profiles.shared.launchChoice() {
         case .open(let id):
@@ -132,8 +133,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let browser = window?.rootViewController as? BrowserViewController, !ProfileLockState.isLocked
         else {
             ProfileSwitch.pendingTarget = target
+            ProfileSwitch.pendingResume = ShelfLink.resumes(url)
             return
         }
-        browser.open(target)
+        browser.open(target, resume: ShelfLink.resumes(url))
     }
 }
