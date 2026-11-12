@@ -63,6 +63,11 @@ def group_findings(root: pathlib.Path) -> list[str]:
         groups = plistlib.loads((root / name).read_bytes()).get("com.apple.security.application-groups")
         if groups != [GROUP]:
             found.append(f"{name}: application-groups is {groups!r}, expected [{GROUP!r}]")
+        # Each Apple TV user gets their own data (owner, 2026-11-12), in the app and the extension
+        # alike, or the two read different containers. A signing change dropped it once, silently.
+        users = plistlib.loads((root / name).read_bytes()).get("com.apple.developer.user-management")
+        if users != ["runs-as-current-user"]:
+            found.append(f"{name}: user-management is {users!r}, expected ['runs-as-current-user']")
     for name in INFO_PLISTS:
         value = plistlib.loads((root / name).read_bytes()).get("WBAppGroup")
         if value != GROUP:

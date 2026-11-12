@@ -33,6 +33,16 @@ door feature code uses (so encryption can be added there later). Guest
 writes nothing: its settings and lists live in memory, its store is in
 memory and its tabs are private.
 
+Each Apple TV user has their own copy of all of it (owner, 2026-11-12):
+the app and the Top Shelf extension carry
+`com.apple.developer.user-management: runs-as-current-user`, so tvOS gives
+each person on the TV their own container, suites, Keychain items and App
+Group, and restarts the app when the TV switches user. The app's profiles
+live inside each TV user's copy. A wildcard profile cannot carry the
+entitlement, so it needs an explicit App ID (README, Names), and
+`mise run lint:bundle-id` fails when either target lacks it. Turning it on
+or off moves the app to another container, so the data seems gone.
+
 Device-wide, in the device's suite (`<bundle id>.device`): the profiles
 list (`profiles.list`, `profiles.last`, `profiles.askAtLaunch`,
 `profiles.lockAfter`, `profiles.pendingDelete`), the paired phones' details

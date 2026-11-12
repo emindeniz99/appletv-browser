@@ -64,7 +64,7 @@ description = "The project file is in the order Xcode writes it, so opening Xcod
 run = "python -I scripts/lint/pbxproj-order.py"
 
 [tasks."lint:bundle-id"]
-description = "No file names the default bundle id; the App Group is group.$(APP_BUNDLE_ID) in both targets (scripts/lint/bundle-id.py)"
+description = "No file names the default bundle id; the App Group is group.$(APP_BUNDLE_ID) and each Apple TV user has their own data in both targets (scripts/lint/bundle-id.py)"
 run = "python -I scripts/lint/bundle-id.py"
 
 [tasks."lint:docs"]

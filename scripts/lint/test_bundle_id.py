@@ -15,13 +15,16 @@ spec.loader.exec_module(bundle_id)
 DEFAULT = "org.example.default"
 
 
-def checkout(group: str = bundle_id.GROUP) -> pathlib.Path:
+def checkout(group: str = bundle_id.GROUP, per_user: bool = True) -> pathlib.Path:
     root = pathlib.Path(tempfile.mkdtemp())
     (root / "Config").mkdir()
     (root / bundle_id.SIGNING).write_text(f"// defaults\nAPP_BUNDLE_ID = {DEFAULT}\nDEVELOPMENT_TEAM =\n")
     for name in bundle_id.ENTITLEMENTS:
         (root / name).parent.mkdir(parents=True, exist_ok=True)
-        (root / name).write_bytes(plistlib.dumps({"com.apple.security.application-groups": [group]}))
+        entitlements: dict = {"com.apple.security.application-groups": [group]}
+        if per_user:
+            entitlements["com.apple.developer.user-management"] = ["runs-as-current-user"]
+        (root / name).write_bytes(plistlib.dumps(entitlements))
     for name in bundle_id.INFO_PLISTS:
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_bytes(plistlib.dumps({"WBAppGroup": group}))
@@ -57,6 +60,13 @@ class GroupTests(unittest.TestCase):
     def test_a_written_out_group_fails_in_every_file(self):
         findings = bundle_id.group_findings(checkout(group=f"group.{DEFAULT}"))
         self.assertEqual(len(findings), len(bundle_id.ENTITLEMENTS) + len(bundle_id.INFO_PLISTS))
+
+    def test_a_target_without_per_user_data_fails(self):
+        # The wildcard-profile move dropped it from both targets without a word (2026-11-06); the
+        # app and the extension must agree, or they read different users' containers.
+        findings = bundle_id.group_findings(checkout(per_user=False))
+        self.assertEqual(len(findings), len(bundle_id.ENTITLEMENTS))
+        self.assertTrue(all("user-management" in finding for finding in findings))
 
 
 class EmbedTests(unittest.TestCase):
