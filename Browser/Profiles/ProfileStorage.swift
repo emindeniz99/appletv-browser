@@ -231,8 +231,7 @@ final class ProfileStorage {
         let preferences = library?.appending(path: "Preferences", directoryHint: .isDirectory)
         for file in (preferences.flatMap { try? fileManager.contentsOfDirectory(atPath: $0.path) }) ?? [] {
             let suite = (file as NSString).deletingPathExtension
-            let kept = [".store", ".addons", ".keep", ".churn", ".addondata"]
-            guard suite.hasPrefix(bundleID + ".p."), !kept.contains(where: suite.contains),
+            guard suite.hasPrefix(bundleID + ".p."), !ProfilePaths.isCurrentSuite(suite, bundleID: bundleID),
                 UserDefaults.standard.persistentDomain(forName: suite)?.isEmpty == false
             else { continue }
             UserDefaults.standard.removePersistentDomain(forName: suite)

@@ -292,6 +292,15 @@ public struct ProfilePaths: Sendable, Equatable {
         (0..<count).map { "\(suiteName(bundleID: bundleID)).addons\($0)" }
     }
 
+    /// Whether `suite` is one this layout keeps for some profile: the launch's sweep of earlier
+    /// layouts (`ProfileStorage.removeOldLayout`) removes every other `<bundle id>.p.` suite, so a
+    /// new suite that is not named here is deleted at every launch. `.store` suites are the
+    /// SwiftData store's, which the format change removes on its own.
+    public static func isCurrentSuite(_ suite: String, bundleID: String) -> Bool {
+        guard suite.hasPrefix(bundleID + ".p.") else { return false }
+        return [".keep", ".churn", ".hot", ".addondata", ".addons", ".store"].contains { suite.contains($0) }
+    }
+
     /// Where the SwiftData store of builds before the compact storage lived; deleted at launch,
     /// not read (owner, 2026-11-10).
     public var cachesOldStoreFolder: String { cachesFolder + "/Store" }
