@@ -37,8 +37,19 @@ and after removing and adding the list again, Allow gave `trusted=ran`,
 still there after a relaunch with no question. An unanswered question
 closed by a deep link came back at the next launch.
 
-Not checked: the Restored Add-ons question by hand (unit tests only), the
-full `e2e` and `e2e-secure`, and the Apple TV.
+After merging main at `d205538` (explicit App ID, per-TV-user data,
+hot and cold history), in a pool simulator: the full `e2e` (93 of 93) and
+`e2e-secure` (187 of 187). Then the restore question by hand: one
+userscript installed through the install sheet ran on its page; a backup
+of the add-ons from the phone channel, restored with Replace, raised
+"Install Restored Add-ons?". Until it was answered the script did not run
+on its page, and the phone's switch could not turn it on. Not Now closed
+it until the next launch, Install made the script run again, and Don't
+Install on a second restore removed it. That check found a bug: Not Now
+showed the question again at once, since every answer asks for the next
+question; Not Now now holds until the profile opens again.
+
+Not checked: the Apple TV.
 
 Commits: `8dc6d8f`, `b772db8` (docs), `583128b` (the guide), `545a09a`
-(the two questions).
+(the two questions), the merge of main, and the Not Now fix.
