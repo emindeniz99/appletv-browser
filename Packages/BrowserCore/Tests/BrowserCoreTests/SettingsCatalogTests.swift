@@ -28,7 +28,10 @@ import Testing
     private static func screenRows() throws -> Set<String> {
         let row = try Regex(#"accessibilityIdentifier\("settings\.([A-Za-z]+)"#)
         var rows = Set<String>()
-        for file in ["UI/SettingsView.swift", "UI/AdBlockingView.swift", "Profiles/ProfilesSection.swift"] {
+        for file in [
+            "UI/SettingsView.swift", "UI/AdBlockingView.swift", "Profiles/ProfilesSection.swift",
+            "UI/ICloudSection.swift",
+        ] {
             rows.formUnion(try source(file).matches(of: row).compactMap { $0.output[1].substring.map(String.init) })
         }
         return rows

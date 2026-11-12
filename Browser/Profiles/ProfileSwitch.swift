@@ -58,6 +58,9 @@ enum ProfileSwitch {
     /// (a launch, or the picker at launch). With `locked` the locked picker is over its pages from
     /// the first frame, its own card focused, as after Lock After: they never show before the PIN.
     static func show(_ id: String, in window: UIWindow, locked: Bool) {
+        // iCloud's changes for the profile land before anything of it is read (docs/storage.md,
+        // iCloud): its libraries are made from what is written here.
+        ICloudService.shared.opening(id)
         // Before the browser is made, so the phone remote it attaches to sends nothing of it.
         ProfileLockState.isLocked = locked
         ProfileContext.activate(id)

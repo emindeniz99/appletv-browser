@@ -138,6 +138,9 @@ public enum SettingsCatalog {
         "addProfile": "Profiles, their PINs and locks: TV only.",
         "askAtLaunch": "Profiles, their PINs and locks: TV only.",
         "lockAfter": "Profiles, their PINs and locks: TV only.",
+        "iCloudSync": "The device's iCloud copy of every profile: TV only.",
+        "iCloudApply": "Opens the profile again on the TV: TV only.",
+        "iCloudRemove": "Destructive, and for every profile: TV only.",
     ]
 
     /// The ids of the settings in `section`, in the Settings screen's order.

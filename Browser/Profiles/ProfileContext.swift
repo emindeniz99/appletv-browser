@@ -71,7 +71,7 @@ final class ProfileContext {
     }
 
     /// Whether `activate` has run; before it, the launch is still choosing the profile.
-    private static var isActivated = false
+    private(set) static var isActivated = false
 
     /// The Top Shelf follows the active profile: its Continue Watching and favourites, or nothing
     /// for Guest and a profile with a PIN (`ShelfFavorites.mayShow`). Runs at every switch and when
