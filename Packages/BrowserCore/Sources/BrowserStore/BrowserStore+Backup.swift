@@ -5,39 +5,50 @@
 //  The store's part of a profile backup (docs/storage.md, Backup): every page of history, every
 //  video position and subtitle delay out, and a restore's additions in, tabs included: a restore
 //  writes the session the profile opens next. Script values go through `scriptValues` and
-//  `setScriptValue`, as they always do.
+//  `setScriptValue`, as they always do. A restore's writes are handed to the writer at once, so
+//  they land even when the store is let go right after (a copy into a closed profile).
 //
 
 import BrowserCore
 import Foundation
-import SwiftData
 
 extension BrowserStore {
     /// Every page of history, newest first.
     public func allHistory() -> [BackupVisit] {
-        let descriptor = FetchDescriptor<VisitRecord>(sortBy: [SortDescriptor(\.lastVisited, order: .reverse)])
-        return ((try? context.fetch(descriptor)) ?? []).compactMap { record in
-            URL(string: record.address).map {
-                BackupVisit(
-                    url: $0, title: record.title, lastVisited: record.lastVisited, visitCount: record.visitCount)
+        finishHistory()
+        return visits.reversed().compactMap { row in
+            URL(string: row.u).map {
+                BackupVisit(url: $0, title: row.t, lastVisited: StoredTime.date(row.d), visitCount: row.c)
             }
         }
     }
 
-    /// A restore's history: every visit first goes when `write.clear` (the video positions stay:
-    /// they are a section of their own), then the visits are added. A page already here keeps its
-    /// record; the plan leaves those out, and this checks again.
+    /// A restore's history: every page first goes when `write.clear` (the video positions stay:
+    /// they are a section of their own), then the pages are added. A page already here keeps its
+    /// row; the plan leaves those out, and this checks again. A backup lists its pages newest first
+    /// and has no visit sequence, so the added pages keep that order and go below the pages here,
+    /// and the whole history is numbered again from 1.
     public func restoreHistory(_ write: StoreWrite<BackupVisit>) {
-        if write.clear { try? context.delete(model: VisitRecord.self) }
-        let here = Set(((try? context.fetch(FetchDescriptor<VisitRecord>())) ?? []).map(\.key))
-        for visit in write.add where !here.contains(visit.url.normalizedForComparison) {
-            context.insert(
-                VisitRecord(
-                    number: nextVisitNumber(), key: visit.url.normalizedForComparison,
-                    address: visit.url.absoluteString,
-                    title: visit.title, lastVisited: visit.lastVisited, visitCount: visit.visitCount))
+        finishHistory()
+        if write.clear { visits.removeAll() }
+        var keys = Set(visits.map(\.key))
+        var added: [VisitRow] = []
+        for visit in write.add {
+            let row = VisitRow(
+                address: visit.url.absoluteString, title: visit.title, seconds: StoredTime.seconds(visit.lastVisited),
+                count: visit.visitCount, sequence: 0)
+            guard keys.insert(row.key).inserted else { continue }
+            added.append(row)
         }
-        saveForBackup("restored history")
+        visits = (added.reversed() + visits).enumerated().map { number, row in
+            var row = row
+            row.s = number + 1
+            return row
+        }
+        if visits.count > Self.maxHistoryPages { visits.removeFirst(visits.count - Self.maxHistoryPages) }
+        nextSequence = (visits.last?.s ?? 0) + 1
+        changed(.history)
+        flush()
     }
 
     /// A restore's tabs, into the saved session: after the tabs there are, or in place of them.
@@ -56,55 +67,50 @@ extension BrowserStore {
         }
         guard !tabs.isEmpty else { return }
         saveSession(SavedSession(tabs: tabs, selected: selected ?? tabs.first?.id))
+        flush()
     }
 
     /// Every video position, newest first.
     public func allPlaybackPositions() -> [BackupVideoPosition] {
-        let descriptor = FetchDescriptor<ResumeRecord>(sortBy: [SortDescriptor(\.updated, order: .reverse)])
-        return ((try? context.fetch(descriptor)) ?? []).map {
+        positions.reversed().map {
             BackupVideoPosition(
-                key: $0.key, position: $0.position, updated: $0.updated, page: $0.pageAddress, title: $0.title,
-                duration: $0.duration)
+                key: $0.k, position: $0.p, updated: StoredTime.date($0.u), page: $0.a, title: $0.t, duration: $0.d)
         }
     }
 
     /// Every subtitle delay, newest first.
     public func allSubtitleDelays() -> [BackupSubtitleDelay] {
-        let descriptor = FetchDescriptor<SubtitleDelayRecord>(sortBy: [SortDescriptor(\.updated, order: .reverse)])
-        return ((try? context.fetch(descriptor)) ?? []).map {
-            BackupSubtitleDelay(key: $0.key, delay: $0.delay, updated: $0.updated)
-        }
+        delays.reversed().map { BackupSubtitleDelay(key: $0.k, delay: $0.d, updated: StoredTime.date($0.u)) }
     }
 
     /// A restore's video positions and subtitle delays, within their 500 each: the plan has
-    /// counted the room, and a key already here keeps its record.
+    /// counted the room, and a key already here keeps its row.
     public func restoreVideo(_ write: VideoWrite) {
         if write.clear {
-            try? context.delete(model: ResumeRecord.self)
-            try? context.delete(model: SubtitleDelayRecord.self)
+            positions.removeAll()
+            delays.removeAll()
         }
-        let positions = Set(((try? context.fetch(FetchDescriptor<ResumeRecord>())) ?? []).map(\.key))
-        for item in write.positions where !positions.contains(item.key) {
-            let record = ResumeRecord(key: item.key, position: item.position, updated: item.updated)
-            record.pageAddress = item.page
-            record.title = item.title
-            record.duration = item.duration
-            context.insert(record)
+        let positionKeys = Set(positions.map(\.k))
+        var newPositions = write.positions.filter { !positionKeys.contains($0.key) }.map { item in
+            var row = PositionRow(key: item.key, position: item.position, seconds: StoredTime.seconds(item.updated))
+            row.a = item.page
+            row.t = item.title
+            row.d = item.duration
+            return row
         }
-        let delays = Set(((try? context.fetch(FetchDescriptor<SubtitleDelayRecord>())) ?? []).map(\.key))
-        for item in write.subtitleDelays where !delays.contains(item.key) {
-            context.insert(
-                SubtitleDelayRecord(key: item.key, delay: SubtitleDelay.clamped(item.delay), updated: item.updated))
+        newPositions = Self.newestByKey(newPositions, \.k)
+        positions = (newPositions + positions).sorted { $0.u < $1.u }
+        if positions.count > PlaybackResume.maxEntries {
+            positions.removeFirst(positions.count - PlaybackResume.maxEntries)
         }
-        saveForBackup("restored video positions")
-    }
-
-    private func saveForBackup(_ what: String) {
-        do {
-            try save()
-        } catch {
-            context.rollback()
-            onError("Store could not save \(what): \(error)")
+        let delayKeys = Set(delays.map(\.k))
+        let newDelays = write.subtitleDelays.filter { !delayKeys.contains($0.key) && $0.delay != 0 }.map {
+            DelayRow(k: $0.key, d: SubtitleDelay.clamped($0.delay), u: StoredTime.seconds($0.updated))
         }
+        delays = (Self.newestByKey(newDelays, \.k) + delays).sorted { $0.u < $1.u }
+        if delays.count > SubtitleDelay.maxEntries { delays.removeFirst(delays.count - SubtitleDelay.maxEntries) }
+        changed(.positions)
+        changed(.delays)
+        flush()
     }
 }

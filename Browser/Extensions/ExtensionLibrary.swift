@@ -71,7 +71,7 @@ final class ExtensionLibrary {
         self.defaults = defaults
         self.folder = folder
         extensions =
-            defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode([InstalledExtension].self, from: $0) }
+            defaults.storedList(forKey: Self.key) { try? JSONDecoder().decode([InstalledExtension].self, from: $0) }
             ?? []
     }
 
@@ -253,6 +253,8 @@ final class ExtensionLibrary {
 
     enum InstallError: Error {
         case full
+        /// It has no address to fetch it from again, and the add-on copy has no room for it.
+        case noCopyRoom
         case files(String)
     }
 
@@ -268,6 +270,10 @@ final class ExtensionLibrary {
             isEnabled: existing?.isEnabled ?? true, runsInPrivateTabs: existing?.runsInPrivateTabs ?? false,
             fileName: prepared.fileName.map { String($0.prefix(UserscriptEdit.maxFileName)) })
         guard hasRoom(for: record) else { throw InstallError.full }
+        // From a file picked on the phone, the copy in UserDefaults is all there is after a purge.
+        guard record.canBeFetchedAgain || AddOnCopy.fits(extension: id, data: prepared.data) else {
+            throw InstallError.noCopyRoom
+        }
         guard let url = file(for: id) else { throw InstallError.files("no Caches folder") }
         do {
             try FileManager.default.createDirectory(
@@ -295,6 +301,29 @@ final class ExtensionLibrary {
         // registered scripts, rules) must not wait for a content script's first message.
         if let loaded = load(id), loaded.manifest.background != .none { _ = ExtensionHost.background(for: loaded) }
         return record
+    }
+
+    /// Whether the extension's file is in Caches (a purge takes it).
+    func hasFile(_ record: InstalledExtension) -> Bool {
+        file(for: record.id).map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+    }
+
+    /// Puts back the file of `record`, which a purge took, from `data`, fetched again from its
+    /// address: only when it matches the record's digest. The record, its switches and its stored
+    /// data stay as they are. False changes nothing; the caller shows the sheet.
+    func restoreFile(_ record: InstalledExtension, data: Data) -> Bool {
+        guard RuleListIdentifier.sha256(data) == record.sha256, let url = file(for: record.id) else { return false }
+        do {
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: url, options: .atomic)
+        } catch {
+            return false
+        }
+        loaded[record.id] = nil
+        broken.remove(record.id)
+        NotificationCenter.default.post(name: .addOnsDidChange, object: nil)
+        return true
     }
 
     func remove(_ id: String) {

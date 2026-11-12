@@ -4,10 +4,10 @@
 //
 //  UserDefaults is one of the two stores tvOS promises to keep (the Keychain is the other). On
 //  tvOS it posts NSUserDefaultsSizeLimitExceededNotification at 512 KB and the system ends the
-//  app at 1 MB, so what must survive a purge is kept there inside a 400 KB budget, and what can
-//  be lost (history, the full tab session) lives in the store in Caches. Bookmarks, per-site
-//  zoom and a few fallback tabs each get a share; a bookmark past its share is refused, a zoom
-//  replaces the oldest, the fallback tabs are trimmed, so the settings always fit.
+//  app at 1 MB, so the keep suite, which holds what the user chose, is capped at 450 KB
+//  (docs/storage.md, Files), and these are the fixed shares of its lists (and of the device's).
+//  A bookmark past its share is refused, a zoom replaces the oldest, the fallback tabs are
+//  trimmed, so the settings always fit.
 //
 
 import Foundation
@@ -21,10 +21,10 @@ public enum DefaultsBudget {
     /// 16 KB until 3 KB of it went to `pairedPhones`, and 13 KB until 3 KB went to `searchEngines`.
     public static let settingsRoom = 10 * 1024
 
-    /// Bookmarks, newest first, stored as compressed columns (`BookmarkColumns`) and counted as
-    /// stored (`CompactJSON.measuredSize`). 1,500 real ones took 40.7 KB (2026-11-10), so the
-    /// 10,000 the count allows take about 270 KB; addresses and titles that do not compress fill
-    /// the bytes first.
+    /// Bookmarks, newest first, stored as rows (`BookmarkRows`) the keep suite seals with LZMA,
+    /// and counted as stored (`ListJSON.measuredSize`). 1,500 real ones took 40.7 KB as columns
+    /// (2026-11-10) and rows take 12 to 24% more; addresses and titles that do not compress fill
+    /// the bytes before the count.
     public static let bookmarks = Share(
         maxItems: 10_000, maxBytes: 328 * 1024, maxItemBytes: 2 * 1024, compressed: true)
     /// The tabs kept in case tvOS empties Caches (`FallbackSession`): the selected tab and the
@@ -104,12 +104,12 @@ public enum DefaultsBudget {
         /// Most items written.
         public let maxItems: Int
         /// Most bytes the items take as a JSON array, or with `compressed` as stored
-        /// (`CompactJSON.measuredSize`).
+        /// (`ListJSON.measuredSize`).
         public let maxBytes: Int
         /// An item larger than this, as JSON, is left out: it would push out many ordinary ones.
         public let maxItemBytes: Int
-        /// The items are stored compressed (bookmarks, `BookmarkColumns`), so the share counts
-        /// their compressed size, compressing the whole list for each check.
+        /// The share counts the items as stored, compressed (bookmarks, `BookmarkRows`),
+        /// compressing the whole list for each check.
         public let compressed: Bool
 
         public init(maxItems: Int, maxBytes: Int, maxItemBytes: Int, compressed: Bool = false) {
@@ -126,7 +126,7 @@ public enum DefaultsBudget {
         let encoder = JSONEncoder()
         guard items.count < share.maxItems, let size = try? encoder.encode(item).count, size <= share.maxItemBytes
         else { return false }
-        if share.compressed { return CompactJSON.measuredSize([item] + items) <= share.maxBytes }
+        if share.compressed { return ListJSON.measuredSize([item] + items) <= share.maxBytes }
         guard let current = try? encoder.encode(items).count else { return false }
         return current + size + (items.isEmpty ? 0 : 1) <= share.maxBytes
     }
@@ -162,7 +162,7 @@ public enum DefaultsBudget {
         var high = passing.count
         while low < high {
             let middle = (low + high + 1) / 2
-            if CompactJSON.measuredSize(base + passing.prefix(middle).map { candidates[$0] }) <= share.maxBytes {
+            if ListJSON.measuredSize(base + passing.prefix(middle).map { candidates[$0] }) <= share.maxBytes {
                 low = middle
             } else {
                 high = middle - 1

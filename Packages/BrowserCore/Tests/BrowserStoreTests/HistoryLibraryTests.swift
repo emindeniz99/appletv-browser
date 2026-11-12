@@ -40,16 +40,6 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
             ])
     }
 
-    @Test("The page query filters, sorts and pages in the database")
-    func pageQueryIsBounded() {
-        let plain = BrowserStore.historyPageDescriptor(matching: " ", offset: 50, limit: 51)
-        #expect(plain.fetchOffset == 50 && plain.fetchLimit == 51 && plain.predicate == nil)
-        let searched = BrowserStore.historyPageDescriptor(matching: "news", offset: 100, limit: 51)
-        #expect(searched.fetchOffset == 100 && searched.fetchLimit == 51)
-        #expect(searched.predicate != nil, "a search must filter in the database, not in Swift")
-        #expect(searched.sortBy == [SortDescriptor<VisitRecord>(\.lastVisited, order: .reverse)])
-    }
-
     @Test("Deleting chosen entries takes those and their video positions; others stay")
     func deleteChosen() {
         let store = store(4)
@@ -96,17 +86,17 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
     /// The figure the report quotes; the duration is printed, not asserted (it depends on the machine).
     @Test("With 5,000 visits a page of 50, its next page and a search answer from a store read afresh")
     func fiveThousand() throws {
-        let folder = TestShelf()
-        let filling = BrowserStore.open(shelf: folder.store)
-        for n in 0..<5_000 {
-            let url = page(n, host: "site\(n % 25).example")
-            filling.context.insert(
-                VisitRecord(
-                    number: n + 1, key: url.normalizedForComparison, address: url.absoluteString,
-                    title: "Article number \(n) about something", lastVisited: start + Double(n), visitCount: 1))
+        let folder = TestSuites()
+        let filling = BrowserStore.open(suites: folder.suites)
+        filling.visits = (0..<5_000).map { n in
+            VisitRow(
+                address: page(n, host: "site\(n % 25).example").absoluteString,
+                title: "Article number \(n) about something", seconds: StoredTime.seconds(start) + n, count: 1,
+                sequence: n + 1)
         }
-        try filling.save()
-        let store = BrowserStore.open(shelf: folder.store)
+        filling.changed(.history)
+        filling.flush()
+        let store = BrowserStore.open(suites: folder.suites)
         let clock = ContinuousClock()
         var first: [HistoryEntry] = []
         var deep: [HistoryEntry] = []

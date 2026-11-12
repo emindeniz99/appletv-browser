@@ -82,8 +82,10 @@ import Testing
 
     @Test("A file survives reopening the store file, its Turkish letters intact")
     func survivesReopening() {
-        let folder = TestShelf()
-        BrowserStore.open(shelf: folder.store).setSubtitleFile(entry("Film.tr.srt", bytes: 3), forKey: "a")
-        #expect(BrowserStore.open(shelf: folder.store).subtitleFile(forKey: "a") == entry("Film.tr.srt", bytes: 3))
+        let folder = TestSuites()
+        let first = BrowserStore.open(suites: folder.suites)
+        first.setSubtitleFile(entry("Film.tr.srt", bytes: 3), forKey: "a")
+        first.flush()
+        #expect(BrowserStore.open(suites: folder.suites).subtitleFile(forKey: "a") == entry("Film.tr.srt", bytes: 3))
     }
 }

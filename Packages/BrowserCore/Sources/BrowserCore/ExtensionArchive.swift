@@ -187,9 +187,20 @@ public enum CRC32 {
         return value
     }
 
-    public static func checksum(_ data: Data) -> UInt32 {
-        var crc: UInt32 = 0xFFFF_FFFF
-        for byte in data { crc = table[Int((crc ^ UInt32(byte)) & 0xFF)] ^ (crc >> 8) }
-        return crc ^ 0xFFFF_FFFF
+    public static func checksum(_ data: Data) -> UInt32 { finish(update(start, data)) }
+
+    /// The running value before any byte; `update` with each part, then `finish`.
+    public static let start: UInt32 = 0xFFFF_FFFF
+
+    public static func update(_ crc: UInt32, _ data: Data) -> UInt32 {
+        data.withUnsafeBytes { bytes in
+            table.withUnsafeBufferPointer { table in
+                var crc = crc
+                for byte in bytes { crc = table[Int((crc ^ UInt32(byte)) & 0xFF)] ^ (crc >> 8) }
+                return crc
+            }
+        }
     }
+
+    public static func finish(_ crc: UInt32) -> UInt32 { crc ^ 0xFFFF_FFFF }
 }

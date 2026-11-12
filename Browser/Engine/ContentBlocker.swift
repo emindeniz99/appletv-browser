@@ -21,6 +21,7 @@
 //
 
 import BrowserCore
+import BrowserStore
 import Foundation
 import UIKit
 
@@ -90,7 +91,9 @@ enum ContentBlocker {
     private(set) static var offSites = storedOffSites()
 
     private static func storedOffSites() -> BlockingOffSites {
-        CompactJSON.decode(BlockingOffSites.self, from: ProfileStorage.current.defaults.data(forKey: offSitesKey))
+        ProfileStorage.current.defaults.storedList(forKey: offSitesKey) {
+            ListJSON.decode(BlockingOffSites.self, from: $0)
+        }
             ?? BlockingOffSites()
     }
 
@@ -108,7 +111,7 @@ enum ContentBlocker {
             PrivateSession.choices.set(.blocking, off: !on, for: url)
         } else {
             offSites.set(!on, for: url)
-            ProfileStorage.current.defaults.set(CompactJSON.encode(offSites), forKey: offSitesKey)
+            ProfileStorage.current.defaults.set(ListJSON.encode(offSites), forKey: offSitesKey)
         }
         NotificationCenter.default.post(name: .contentBlockerDidChange, object: nil)
     }

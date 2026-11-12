@@ -90,7 +90,7 @@ final class UserscriptLibrary {
         self.defaults = defaults
         self.folder = folder
         let stored =
-            defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode([InstalledUserscript].self, from: $0) }
+            defaults.storedList(forKey: Self.key) { try? JSONDecoder().decode([InstalledUserscript].self, from: $0) }
             ?? []
         var list = stored.filter { record in
             !record.isBuiltIn || BuiltInUserscript.all.contains { $0.id == record.id }
@@ -264,6 +264,8 @@ final class UserscriptLibrary {
 
     enum InstallError: Error {
         case full
+        /// It has no address to fetch it from again, and the add-on copy has no room for it.
+        case noCopyRoom
         case files(String)
     }
 
@@ -292,27 +294,12 @@ final class UserscriptLibrary {
             runsInPrivateTabs: existing?.runsInPrivateTabs ?? false, fileName: provenance.fileName,
             edited: provenance.edited)
         guard hasRoom(for: record) else { throw InstallError.full }
-        guard let folder = directory(for: id) else { throw InstallError.files("no Caches folder") }
-        let files = FileManager.default
-        let staging = folder.deletingLastPathComponent().appending(path: id + ".new", directoryHint: .isDirectory)
-        do {
-            try? files.removeItem(at: staging)
-            try files.createDirectory(at: staging, withIntermediateDirectories: true)
-            try Data(prepared.source.utf8).write(to: staging.appending(path: "script.user.js"))
-            for (index, file) in prepared.requires.enumerated() {
-                try file.data.write(to: staging.appending(path: "require-\(index).js"))
-            }
-            for (index, resource) in prepared.resources.enumerated() {
-                try resource.file.data.write(to: staging.appending(path: "resource-\(index)"))
-            }
-            if let manifest { try manifest.write(to: staging.appending(path: "resources.json")) }
-            try? files.removeItem(at: folder)
-            try files.moveItem(at: staging, to: folder)
-        } catch {
-            try? files.removeItem(at: staging)
-            Diagnostics.log(.storage, "Saving an add-on's files failed: \(error)")
-            throw InstallError.files(String(describing: error))
+        let contents = Self.files(of: prepared, manifest: manifest)
+        // With no address, the copy in UserDefaults is all there is after a purge.
+        guard record.canBeFetchedAgain || AddOnCopy.fits(userscript: id, files: contents.map(\.data)) else {
+            throw InstallError.noCopyRoom
         }
+        try write(contents, id: id)
         loaded[id] = nil
         broken.remove(id)
         scripts.removeAll { $0.id == id }
@@ -322,6 +309,58 @@ final class UserscriptLibrary {
         save()
         Diagnostics.log(.engine, "Userscript \(record.name) \(record.version) installed (\(record.totalBytes) bytes)")
         return record
+    }
+
+    /// The files of a script as its folder holds them.
+    private static func files(of prepared: PreparedUserscript, manifest: Data?) -> [(name: String, data: Data)] {
+        var files = [(name: "script.user.js", data: Data(prepared.source.utf8))]
+        for (index, file) in prepared.requires.enumerated() { files.append(("require-\(index).js", file.data)) }
+        for (index, resource) in prepared.resources.enumerated() {
+            files.append(("resource-\(index)", resource.file.data))
+        }
+        if let manifest { files.append(("resources.json", manifest)) }
+        return files
+    }
+
+    /// Writes a script's folder whole: into a staging folder first, which then takes its place.
+    private func write(_ contents: [(name: String, data: Data)], id: String) throws {
+        guard let folder = directory(for: id) else { throw InstallError.files("no Caches folder") }
+        let files = FileManager.default
+        let staging = folder.deletingLastPathComponent().appending(path: id + ".new", directoryHint: .isDirectory)
+        do {
+            try? files.removeItem(at: staging)
+            try files.createDirectory(at: staging, withIntermediateDirectories: true)
+            for file in contents { try file.data.write(to: staging.appending(path: file.name)) }
+            try? files.removeItem(at: folder)
+            try files.moveItem(at: staging, to: folder)
+        } catch {
+            try? files.removeItem(at: staging)
+            Diagnostics.log(.storage, "Saving an add-on's files failed: \(error)")
+            throw InstallError.files(String(describing: error))
+        }
+    }
+
+    /// Whether the script's own file is in Caches (a purge takes it).
+    func hasFiles(_ record: InstalledUserscript) -> Bool {
+        guard let url = directory(for: record.id)?.appending(path: "script.user.js") else { return false }
+        return FileManager.default.fileExists(atPath: url.path)
+    }
+
+    /// Puts back the files of `record`, which a purge took, from `prepared`, fetched again from its
+    /// address: only when the script, each `@require` and the `@resource` list match the record's
+    /// digests (docs/storage.md, Add-on code). False changes nothing; the caller shows the sheet.
+    func restoreFiles(_ record: InstalledUserscript, from prepared: PreparedUserscript) -> Bool {
+        let pins = prepared.resources.map { PinnedResource(name: $0.name, file: $0.file.pin, mimeType: $0.mimeType) }
+        let manifest = pins.isEmpty ? nil : try? JSONEncoder().encode(pins)
+        guard RuleListIdentifier.sha256(Data(prepared.source.utf8)) == record.sha256,
+            prepared.requires.map(\.pin) == record.requires,
+            manifest.map(RuleListIdentifier.sha256) == record.resourcesSHA256,
+            (try? write(Self.files(of: prepared, manifest: manifest), id: record.id)) != nil
+        else { return false }
+        loaded[record.id] = nil
+        broken.remove(record.id)
+        NotificationCenter.default.post(name: .addOnsDidChange, object: nil)
+        return true
     }
 
     /// Saves code edited on the phone whose permissions are those already approved
@@ -340,6 +379,14 @@ final class UserscriptLibrary {
         record.bytes = source.utf8.count
         record.edited = InstalledUserscript.provenance(of: .edit, replacing: record).edited
         guard hasRoom(for: record) else { throw InstallError.full }
+        // Edited code is not at its address any more: the copy in UserDefaults must hold it.
+        let others =
+            (try? FileManager.default.contentsOfDirectory(
+                at: file.deletingLastPathComponent(), includingPropertiesForKeys: nil)) ?? []
+        let rest = others.filter { $0.lastPathComponent != "script.user.js" }.compactMap { try? Data(contentsOf: $0) }
+        guard record.canBeFetchedAgain || AddOnCopy.fits(userscript: id, files: [Data(source.utf8)] + rest) else {
+            throw InstallError.noCopyRoom
+        }
         do {
             try Data(source.utf8).write(to: file, options: .atomic)
         } catch {

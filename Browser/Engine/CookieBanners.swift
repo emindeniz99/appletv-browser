@@ -13,6 +13,7 @@
 //
 
 import BrowserCore
+import BrowserStore
 import Foundation
 
 enum CookieBanners {
@@ -64,7 +65,9 @@ enum CookieBanners {
     private(set) static var offSites = storedOffSites()
 
     private static func storedOffSites() -> CookieBannerOffSites {
-        CompactJSON.decode(CookieBannerOffSites.self, from: ProfileStorage.current.defaults.data(forKey: offSitesKey))
+        ProfileStorage.current.defaults.storedList(forKey: offSitesKey) {
+            ListJSON.decode(CookieBannerOffSites.self, from: $0)
+        }
             ?? CookieBannerOffSites()
     }
 
@@ -89,7 +92,7 @@ enum CookieBanners {
             return
         }
         offSites.set(!on, for: url)
-        ProfileStorage.current.defaults.set(CompactJSON.encode(offSites), forKey: offSitesKey)
+        ProfileStorage.current.defaults.set(ListJSON.encode(offSites), forKey: offSitesKey)
     }
 
     /// Clear History: the list names sites the user visited.

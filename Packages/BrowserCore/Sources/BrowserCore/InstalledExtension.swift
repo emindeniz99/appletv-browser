@@ -275,3 +275,9 @@ public struct ExtensionMessage: Sendable {
         }
     }
 }
+
+extension InstalledExtension {
+    /// Whether its file can be fetched again from where it came: installed from an address, not
+    /// from a file picked on the phone (docs/storage.md, Add-on code).
+    public var canBeFetchedAgain: Bool { !sourceURL.isEmpty && fileName == nil }
+}

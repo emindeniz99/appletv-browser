@@ -157,8 +157,12 @@ import Testing
                 dateAdded: Date(timeIntervalSinceReferenceDate: 784_000_000 + Double($0 * 3_600)))
         }
         #expect(DefaultsBudget.fits(marks, in: DefaultsBudget.bookmarks))
-        let measured = CompactJSON.measuredSize(marks)
-        let stored = try #require(BookmarkColumns.encode(marks)).count
+        let measured = ListJSON.measuredSize(marks)
+        // As the keep suite stores it: the rows sealed with LZMA (the key changes only the checksum).
+        let stored = CompactBlob.encode(
+            try #require(BookmarkRows.encode(marks)), codec: .lzma, key: "library.bookmarks"
+        )
+        .count
         print(
             "10,000 typical bookmarks: \(stored / 1024) KB stored of the share's \(DefaultsBudget.bookmarks.maxBytes / 1024) KB"
         )
@@ -172,7 +176,7 @@ import Testing
         }
         let (marks, added) = DefaultsBudget.appending(candidates, to: [], in: DefaultsBudget.bookmarks)
         #expect(added.count == DefaultsBudget.bookmarks.maxItems)
-        #expect(CompactJSON.measuredSize(marks) <= DefaultsBudget.bookmarks.maxBytes)
+        #expect(ListJSON.measuredSize(marks) <= DefaultsBudget.bookmarks.maxBytes)
         #expect(!DefaultsBudget.canAdd(mark(0), to: marks, in: DefaultsBudget.bookmarks))
     }
 
@@ -183,7 +187,7 @@ import Testing
         }
         let (marks, added) = DefaultsBudget.appending(candidates, to: [], in: DefaultsBudget.bookmarks)
         #expect(added.count < candidates.count && !added.isEmpty)
-        #expect(CompactJSON.measuredSize(marks) <= DefaultsBudget.bookmarks.maxBytes)
+        #expect(ListJSON.measuredSize(marks) <= DefaultsBudget.bookmarks.maxBytes)
         let next = candidates[added.count]
         #expect(!DefaultsBudget.canAdd(next, to: marks, in: DefaultsBudget.bookmarks), "the next one is refused")
     }

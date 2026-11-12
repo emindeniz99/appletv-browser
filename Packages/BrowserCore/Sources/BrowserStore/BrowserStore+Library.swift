@@ -3,91 +3,80 @@
 //  BrowserStore
 //
 //  History for the phone's Library (docs/remote.md, The Library on the phone): one page at a
-//  time, searched by the database, and the deletes that take part of it: chosen entries, every
-//  entry of a site, or every page visited since a moment (`HistoryClearRange` in BrowserCore).
-//  Where a video stopped, its subtitle delay and its subtitle file tell what was watched, so a
-//  delete takes them for the same pages or the same time, as Clear History takes them with
-//  everything.
+//  time, searched as the address bar searches, and the deletes that take part of it: chosen
+//  entries, every entry of a site, or every page visited since a moment (`HistoryClearRange` in
+//  BrowserCore). Where a video stopped, its subtitle delay and its subtitle file tell what was
+//  watched, so a delete takes them for the same pages or the same time, as Clear History takes
+//  them with everything.
 //
 
 import BrowserCore
 import Foundation
-import SwiftData
 
 extension BrowserStore {
-    /// The newest `limit` visits from `offset`, of all history or of those whose title or address
-    /// contains `query` (case and diacritics ignored). The data store filters, sorts and stops.
+    /// The newest `limit` pages from `offset`, of all history or of those whose title or address
+    /// contains `query` (case and diacritics ignored).
     public func historyPage(matching query: String, offset: Int, limit: Int) -> [HistoryEntry] {
-        entries(Self.historyPageDescriptor(matching: query, offset: offset, limit: limit))
+        historyMatches(query, limit: limit, offset: offset)
     }
 
-    /// The query behind `historyPage`; tests read it to check the store pages in the data store.
-    static func historyPageDescriptor(matching query: String, offset: Int, limit: Int) -> FetchDescriptor<VisitRecord> {
-        let query = query.trimmingCharacters(in: .whitespaces)
-        var descriptor =
-            query.isEmpty
-            ? Self.recentHistoryDescriptor(limit: limit, offset: offset)
-            : Self.historyMatchesDescriptor(query, limit: limit)
-        descriptor.fetchOffset = offset
-        return descriptor
-    }
-
-    /// The visit with this id, or nil when it is gone.
+    /// The page with this id, or nil when it is gone.
     public func visit(id: UUID) -> HistoryEntry? {
-        guard let number = VisitID.number(id) else { return nil }
-        var descriptor = FetchDescriptor<VisitRecord>(predicate: #Predicate { $0.number == number })
-        descriptor.fetchLimit = 1
-        return entries(descriptor).first
+        finishHistory()
+        return visits.last { $0.id == id }?.entry
     }
 
-    /// Deletes the visits with these ids, and the video positions and subtitle delays of their
-    /// pages. Returns how many visits went.
+    /// Deletes the pages with these ids, and the video positions, subtitle delays and subtitle
+    /// files of their pages. Returns how many pages went.
     @discardableResult
     public func removeVisits(ids: [UUID]) -> Int {
-        guard !ids.isEmpty else { return 0 }
-        let wanted = Set(ids.compactMap(VisitID.number))
-        let predicate = #Predicate<VisitRecord> { wanted.contains($0.number) }
-        let records = (try? context.fetch(FetchDescriptor(predicate: predicate))) ?? []
-        let pages = Set(records.compactMap { URL(string: $0.address).map(Self.watchedPage) })
-        for record in records { context.delete(record) }
+        finishHistory()
+        let wanted = Set(ids)
+        guard !wanted.isEmpty else { return 0 }
+        let doomed = visits.filter { wanted.contains($0.id) }
+        guard !doomed.isEmpty else { return 0 }
+        let pages = Set(doomed.compactMap { URL(string: $0.u).map(Self.watchedPage) })
+        visits.removeAll { wanted.contains($0.id) }
+        changed(.history)
         removeWatched { pages.contains($0) }
-        saveOrReport("removed visits")
-        return records.count
+        return doomed.count
     }
 
-    /// Delete All from This Site: every visit to `site` or its subdomains (`HistorySite`), with
-    /// its pages' video positions and subtitle delays. The query narrows it to the addresses that
-    /// contain the site's name; the site's own rule decides. Returns how many visits went.
+    /// Delete All from This Site: every page of `site` or its subdomains (`HistorySite`), with its
+    /// pages' video positions, subtitle delays and subtitle files. Returns how many pages went.
     @discardableResult
     public func removeVisits(onSite site: String) -> Int {
+        finishHistory()
         let site = site.lowercased()
         guard !site.isEmpty else { return 0 }
-        var descriptor = FetchDescriptor<VisitRecord>(
-            predicate: #Predicate { $0.address.localizedStandardContains(site) })
-        descriptor.propertiesToFetch = [\.address, \.key]
-        let records = ((try? context.fetch(descriptor)) ?? []).filter {
-            URL(string: $0.address).map { HistorySite.contains($0, site: site) } ?? false
-        }
-        for record in records { context.delete(record) }
+        let before = visits.count
+        visits.removeAll { URL(string: $0.u).map { HistorySite.contains($0, site: site) } ?? false }
+        let removed = before - visits.count
+        if removed > 0 { changed(.history) }
         removeWatched { page in
             URL(string: "https://" + page).map { HistorySite.contains($0, site: site) } ?? false
         }
-        saveOrReport("removed a site's visits")
-        return records.count
+        return removed
     }
 
     /// Every page last visited at `start` or later, and the video positions, subtitle delays and
-    /// subtitle files saved since then. Returns how many visits went.
+    /// subtitle files saved since then. Returns how many pages went.
     @discardableResult
     public func removeVisits(since start: Date) -> Int {
-        let visits = FetchDescriptor<VisitRecord>(predicate: #Predicate { $0.lastVisited >= start })
-        let count = (try? context.fetchCount(visits)) ?? 0
-        try? context.delete(model: VisitRecord.self, where: #Predicate { $0.lastVisited >= start })
-        try? context.delete(model: ResumeRecord.self, where: #Predicate { $0.updated >= start })
-        try? context.delete(model: SubtitleDelayRecord.self, where: #Predicate { $0.updated >= start })
-        try? context.delete(model: SubtitleFileRecord.self, where: #Predicate { $0.updated >= start })
-        saveOrReport("cleared recent history")
-        return count
+        finishHistory()
+        func since(_ seconds: Int) -> Bool { StoredTime.date(seconds) >= start }
+        let before = visits.count
+        visits.removeAll { since($0.d) }
+        let removed = before - visits.count
+        if removed > 0 { changed(.history) }
+        let counts = (positions.count, delays.count, subtitleRows.count)
+        positions.removeAll { since($0.u) }
+        delays.removeAll { since($0.u) }
+        subtitleRows.removeAll { since($0.u) }
+        if positions.count != counts.0 { changed(.positions) }
+        if delays.count != counts.1 { changed(.delays) }
+        if subtitleRows.count != counts.2 { changed(.subtitles) }
+        return removed
     }
 
     /// A page as the first line of `PlaybackResume.key` names it: without its fragment, then
@@ -100,22 +89,16 @@ extension BrowserStore {
         return (components.url ?? url).normalizedForComparison
     }
 
-    /// Deletes the video positions, subtitle delays and subtitle files whose page (`watchedPage`, the
-    /// first line of `PlaybackResume.key`) `matches`. Each is capped (500, 500 and 20), so reading
-    /// their keys is bounded.
+    /// Deletes the video positions, subtitle delays and subtitle files whose page (`watchedPage`,
+    /// the first line of `PlaybackResume.key`) `matches`.
     private func removeWatched(_ matches: (String) -> Bool) {
         func page(_ key: String) -> String { String(key.prefix { $0 != "\n" }) }
-        for record in (try? context.fetch(FetchDescriptor<ResumeRecord>())) ?? [] where matches(page(record.key)) {
-            context.delete(record)
-        }
-        for record in (try? context.fetch(FetchDescriptor<SubtitleDelayRecord>())) ?? []
-        where matches(page(record.key)) {
-            context.delete(record)
-        }
-        var keys = FetchDescriptor<SubtitleFileRecord>()
-        keys.propertiesToFetch = [\.key]
-        for record in (try? context.fetch(keys)) ?? [] where matches(page(record.key)) {
-            context.delete(record)
-        }
+        let counts = (positions.count, delays.count, subtitleRows.count)
+        positions.removeAll { matches(page($0.k)) }
+        delays.removeAll { matches(page($0.k)) }
+        subtitleRows.removeAll { matches(page($0.k)) }
+        if positions.count != counts.0 { changed(.positions) }
+        if delays.count != counts.1 { changed(.delays) }
+        if subtitleRows.count != counts.2 { changed(.subtitles) }
     }
 }

@@ -268,6 +268,11 @@ struct UserscriptInstallView: View {
             done(try UserscriptLibrary.shared.install(prepared))
         } catch UserscriptLibrary.InstallError.full {
             installError = String(localized: "There's no room for another script. Delete one first.")
+        } catch UserscriptLibrary.InstallError.noCopyRoom {
+            installError = String(
+                localized:
+                    "This script has no address to fetch it from again, and the TV has no room to keep a safe copy. Delete a script or an extension first."
+            )
         } catch {
             installError = String(localized: "The script couldn't be saved.")
         }

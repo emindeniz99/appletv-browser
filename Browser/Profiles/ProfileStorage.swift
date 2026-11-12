@@ -9,10 +9,11 @@
 //  wrapping what it hands out), not every feature. What WebKit writes (cookies, site storage,
 //  caches) it writes itself, from the folders named here.
 //
-//  Device-wide data (the profiles list, the phone remote's pairing, the fetched block lists, the
-//  install marker) lives in `ProfileStorage.device`, the standard suite. Every profile, the
-//  default one included, has the same layout (`ProfilePaths`): the app is unreleased, and the
-//  owner chose a clean layout over keeping the data of builds before profiles (2026-11-08).
+//  Device-wide data (the profiles list, the phone remote's pairing, the fetched block lists'
+//  state) lives in `ProfileStorage.device`, the device's keep suite; the install marker and the
+//  store format number in the standard suite. Every profile, the default one included, has the
+//  same layout (`ProfilePaths`, docs/storage.md, Files): the app is unreleased, and the owner
+//  chose a clean layout over keeping the data of earlier builds (2026-11-08, 2026-11-12).
 //
 
 import BrowserCore
@@ -26,28 +27,43 @@ final class ProfileStorage {
     /// until then the default profile's.
     private(set) static var current = ProfileStorage(id: Profile.defaultID)
 
-    /// The device's store: the profiles list and its switches, the phone remote's switches and
-    /// paired phones, the block lists' fetch state, as `PreferenceRecord`s (docs/storage.md,
-    /// Preferences). Opened at the first read, which is the launch's first.
-    static let deviceStore = BrowserStore.shared(
-        shelf: StoreShelf(
-            suiteNames: ProfilePaths.deviceStoreSuiteNames(bundleID: bundleID, count: StoreShelf.suiteCount)))
-
-    /// Device-wide data: never a profile's.
-    static var device: UserDefaults { deviceStore.defaults }
+    /// Device-wide data, never a profile's: the profiles list and its switches, the phone
+    /// remote's switches and paired phones, the block lists' fetch state, in the device's keep
+    /// suite (docs/storage.md, Files). Opened at the first read, which is the launch's first,
+    /// after `removeOldLayout`.
+    static let device: UserDefaults = {
+        let copy = caches?.appending(path: ProfilePaths.cachesDeviceKeepCopy)
+        let suite = ProfilePaths.deviceSuiteName(bundleID: bundleID)
+        guard let keep = KeepDefaults(suite: suite, copyFile: copy) else { return VolatileDefaults() }
+        for finding in keep.findings { Diagnostics.log(.storage, "Device: \(finding)") }
+        return keep
+    }()
 
     static let bundleID = Bundle.main.bundleIdentifier ?? "local.appletvbrowser"
 
     let id: String
     let paths: ProfilePaths
-    /// The profile's store: history, tabs, videos, add-on values, and its preferences. Memory for
-    /// Guest.
+    /// The profile's store: history, tabs, videos and add-on values, in its churn and add-on data
+    /// suites. Memory for Guest.
     private(set) lazy var store: BrowserStore = BrowserStore.opened(for: self)
 
-    /// The profile's settings, bookmarks, per-site lists and installed add-ons' records: the
-    /// store's preferences (`StoreDefaults`), memory for Guest. Made with the store, so a read
-    /// always finds what the store holds.
-    private(set) lazy var defaults: UserDefaults = isGuest ? VolatileDefaults() : store.defaults
+    /// The profile's settings, bookmarks, per-site lists and installed add-ons' records: its keep
+    /// suite (`KeepDefaults`), memory for Guest. One instance per suite for the run, so every
+    /// writer counts against the same cap.
+    private(set) lazy var defaults: UserDefaults = Self.keepDefaults(for: self)
+
+    private static var keepSuites: [String: KeepDefaults] = [:]
+
+    private static func keepDefaults(for storage: ProfileStorage) -> UserDefaults {
+        guard !storage.isGuest else { return VolatileDefaults() }
+        let suite = storage.paths.keepSuiteName(bundleID: bundleID)
+        if let open = keepSuites[suite] { return open }
+        let copy = storage.caches(storage.paths.cachesKeepCopy, directory: false)
+        guard let keep = KeepDefaults(suite: suite, copyFile: copy) else { return VolatileDefaults() }
+        for finding in keep.findings { Diagnostics.log(.storage, finding) }
+        keepSuites[suite] = keep
+        return keep
+    }
 
     var isGuest: Bool { id == Profile.guestID }
     var isDefault: Bool { id == Profile.defaultID }
@@ -68,11 +84,13 @@ final class ProfileStorage {
         return Self.caches?.appending(path: relative, directoryHint: directory ? .isDirectory : .notDirectory)
     }
 
-    /// The store's suites (history, the tab session, video positions, subtitle delays and files,
-    /// script storage); nil for Guest, whose store is memory only.
-    var storeShelf: StoreShelf? {
+    /// The store's suites (history, the tab session, video positions, subtitle delays and files;
+    /// what add-ons store); nil for Guest, whose store is memory only.
+    var storeSuites: BrowserStore.Suites? {
         guard !isGuest else { return nil }
-        return StoreShelf(suiteNames: paths.storeSuiteNames(bundleID: Self.bundleID, count: StoreShelf.suiteCount))
+        return BrowserStore.Suites(
+            churn: paths.churnSuiteName(bundleID: Self.bundleID),
+            addOnData: paths.addOnDataSuiteName(bundleID: Self.bundleID))
     }
     /// The copy of the add-on code in UserDefaults (`FileVault`, docs/storage.md, Add-on code); nil
     /// for Guest, which installs nothing.
@@ -98,6 +116,8 @@ final class ProfileStorage {
             Diagnostics.log(.storage, "\(failed.count) add-on files did not read back from UserDefaults")
         }
         AddOnCopy.syncSoon(self)
+        // What the copy could not hold came from an address: fetched again from it.
+        AddOnRefetch.runOnce(self)
     }
 
     var userscriptsFolder: URL? { caches(paths.cachesUserscripts, directory: true) }
@@ -120,11 +140,15 @@ final class ProfileStorage {
     var cookieBackupService: String? { isGuest ? nil : paths.cookieBackupService(bundleID: Self.bundleID) }
 
     /// Removes everything the app wrote for profile `id` outside WebKit's open store: its folders
-    /// and files (`ProfilePaths.cachesDeletion`, `libraryDeletion`) and its suite. Only for a
-    /// profile whose store is closed (`ProfileRemoval`).
+    /// and files (`ProfilePaths.cachesDeletion`, `libraryDeletion`) and its suites. Only for a
+    /// profile whose store is closed (`ProfileRemoval`). Its store's pending writes are cancelled
+    /// first, so none brings a suite back.
     static func deleteFiles(of id: String) {
         let paths = ProfilePaths(id: id)
         guard !paths.isDefault, ProfileList.isValidID(id) else { return }
+        BrowserStore.cancelWrites(churnSuite: paths.churnSuiteName(bundleID: bundleID))
+        let keepSuite = paths.keepSuiteName(bundleID: bundleID)
+        keepSuites.removeValue(forKey: keepSuite)?.removeAll()
         let fileManager = FileManager.default
         for relative in paths.cachesDeletion {
             guard let url = caches?.appending(path: relative) else { continue }
@@ -134,11 +158,42 @@ final class ProfileStorage {
             guard let url = library?.appending(path: relative) else { continue }
             try? fileManager.removeItem(at: url)
         }
-        UserDefaults.standard.removePersistentDomain(forName: paths.suiteName(bundleID: bundleID))
-        for suite in paths.storeSuiteNames(bundleID: bundleID, count: StoreShelf.suiteCount)
-            + paths.addOnSuiteNames(bundleID: bundleID, count: AddOnCopy.suiteCount)
-        {
+        for suite in [
+            paths.suiteName(bundleID: bundleID), keepSuite, paths.churnSuiteName(bundleID: bundleID),
+            paths.addOnDataSuiteName(bundleID: bundleID),
+        ] + paths.addOnSuiteNames(bundleID: bundleID, count: AddOnCopy.suiteCount) {
             UserDefaults.standard.removePersistentDomain(forName: suite)
+        }
+    }
+
+    /// The store format this build writes (docs/storage.md, Format change), in the standard suite.
+    static let storeFormatKey = "storage.format"
+    static let storeFormat = 2
+
+    /// Once, when the standard suite says an older format (the SwiftData builds wrote none): the
+    /// SwiftData store's suites go, unread, and the app starts empty (owner, 2026-11-12: no
+    /// migration). Damaged data never comes here; a newer format is left alone.
+    static func startEmptyAfterFormatChange() {
+        let found = UserDefaults.standard.integer(forKey: storeFormatKey)
+        guard found < storeFormat else { return }
+        var removed = 0
+        let preferences = library?.appending(path: "Preferences", directoryHint: .isDirectory)
+        let files = (preferences.flatMap { try? FileManager.default.contentsOfDirectory(atPath: $0.path) }) ?? []
+        let suites = Set(files.map { ($0 as NSString).deletingPathExtension })
+        var old = ProfilePaths.swiftDataDeviceSuiteNames(bundleID: bundleID)
+        for suite in suites where suite.hasPrefix(bundleID + ".p.") {
+            // `<bundle id>.p.<id>.store<n>`: the profile's id is what lies between.
+            let id = suite.dropFirst((bundleID + ".p.").count).split(separator: ".").first.map(String.init) ?? ""
+            old += ProfilePaths(id: id).swiftDataSuiteNames(bundleID: bundleID)
+        }
+        for suite in Set(old) where suites.contains(suite) {
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+            removed += 1
+        }
+        UserDefaults.standard.set(storeFormat, forKey: storeFormatKey)
+        if removed > 0 {
+            Diagnostics.log(
+                .storage, "Storage format changed, starting empty: removed \(removed) suites of the SwiftData store")
         }
     }
 
@@ -147,6 +202,7 @@ final class ProfileStorage {
     /// store is made, so WebKit has none of them open; once the folders are gone a later launch
     /// finds nothing to do. The old cookie copy in the Keychain goes too.
     static func removeOldLayout() {
+        startEmptyAfterFormatChange()
         let fileManager = FileManager.default
         var removed = 0
         for relative in ProfilePaths.oldCachesFolders {
@@ -171,11 +227,12 @@ final class ProfileStorage {
             if (try? fileManager.removeItem(at: url)) != nil { removed += 1 }
         }
         // Each profile's own suite of the builds before its preferences moved into its store
-        // (owner, 2026-11-10: not read); the store's and add-on copy's suites stay.
+        // (owner, 2026-11-10: not read); the suites of this layout stay.
         let preferences = library?.appending(path: "Preferences", directoryHint: .isDirectory)
         for file in (preferences.flatMap { try? fileManager.contentsOfDirectory(atPath: $0.path) }) ?? [] {
             let suite = (file as NSString).deletingPathExtension
-            guard suite.hasPrefix(bundleID + ".p."), !suite.contains(".store"), !suite.contains(".addons"),
+            let kept = [".store", ".addons", ".keep", ".churn", ".addondata"]
+            guard suite.hasPrefix(bundleID + ".p."), !kept.contains(where: suite.contains),
                 UserDefaults.standard.persistentDomain(forName: suite)?.isEmpty == false
             else { continue }
             UserDefaults.standard.removePersistentDomain(forName: suite)

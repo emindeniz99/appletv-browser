@@ -193,6 +193,11 @@ struct ExtensionInstallView: View {
         } catch ExtensionLibrary.InstallError.full {
             installError = String(
                 localized: "There's no room for another extension. Delete a script or an extension first.")
+        } catch ExtensionLibrary.InstallError.noCopyRoom {
+            installError = String(
+                localized:
+                    "This extension came from a file, and the TV has no room to keep a safe copy of it. Delete a script or an extension first, or install it from an address."
+            )
         } catch {
             installError = String(localized: "The extension couldn't be saved.")
         }

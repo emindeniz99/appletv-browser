@@ -283,7 +283,7 @@ extension ProfileBackup {
         -> BackupContents
     {
         func stored<T: Decodable>(_ key: String, _ type: T.Type) -> T? {
-            CompactJSON.decode(T.self, from: source.storedValue(forKey: key) as? Data)
+            ListJSON.decode(T.self, from: source.storedValue(forKey: key) as? Data)
         }
         var contents = BackupContents()
         if sections.contains(.settings) {
@@ -296,7 +296,7 @@ extension ProfileBackup {
             contents.settings = settings
         }
         if sections.contains(.bookmarks) {
-            contents.bookmarks = BookmarkColumns.decode(source.storedValue(forKey: BackupKeys.bookmarks) as? Data) ?? []
+            contents.bookmarks = BookmarkRows.decode(source.storedValue(forKey: BackupKeys.bookmarks) as? Data) ?? []
         }
         if sections.contains(.website) {
             contents.website = BackupWebsite(
@@ -1204,11 +1204,11 @@ extension ProfileBackup {
             }
         }
         if let bookmarks = plan.bookmarks {
-            sink.setStoredValue(BookmarkColumns.encode(bookmarks), forKey: BackupKeys.bookmarks)
+            sink.setStoredValue(BookmarkRows.encode(bookmarks), forKey: BackupKeys.bookmarks)
         }
         // The per-site lists are kept compressed, as the app writes them.
         func setCompact(_ value: some Encodable, _ key: String) {
-            sink.setStoredValue(CompactJSON.encode(value), forKey: key)
+            sink.setStoredValue(ListJSON.encode(value), forKey: key)
         }
         if let website = plan.website {
             setCompact(SiteZooms(entries: website.zooms), BackupKeys.siteZooms)

@@ -234,9 +234,10 @@ public struct ProfileList: Sendable, Equatable {
 
 /// Where a profile's data lives. Every profile, the default one included, has the same layout
 /// named after its id (owner, 2026-11-08: the app is unreleased, so the data of builds before
-/// profiles was not kept in place): a UserDefaults suite, one folder under `Library/Caches` for
-/// everything that may be lost, and a cookie file. Paths are relative: `caches…` to
-/// `Library/Caches`, `library…` to `Library`.
+/// profiles was not kept in place): three UserDefaults suites split by role (docs/storage.md,
+/// Files), the add-on copy's suites, one folder under `Library/Caches` for everything that may be
+/// lost, and a cookie file. Paths are relative: `caches…` to `Library/Caches`, `library…` to
+/// `Library`.
 public struct ProfilePaths: Sendable, Equatable {
     public let id: String
 
@@ -245,27 +246,45 @@ public struct ProfilePaths: Sendable, Equatable {
     /// The default profile is never deleted (Reset Everything covers it).
     public var isDefault: Bool { id == Profile.defaultID }
 
-    /// The UserDefaults suite: settings, bookmarks, per-site lists, block list choices,
-    /// installed add-ons' records, fallback tabs.
+    /// The stem the profile's suites are named after. Builds before the keep suite kept the
+    /// settings in a suite of exactly this name; it is deleted at launch.
     public func suiteName(bundleID: String) -> String { "\(bundleID).p.\(id)" }
+
+    /// The keep suite: settings, bookmarks, per-site lists, block list choices, installed
+    /// add-ons' records, fallback tabs. Written rarely, never trimmed.
+    public func keepSuiteName(bundleID: String) -> String { suiteName(bundleID: bundleID) + ".keep" }
+
+    /// The churn suite: history, the tab session, video positions, subtitle delays and files.
+    public func churnSuiteName(bundleID: String) -> String { suiteName(bundleID: bundleID) + ".churn" }
+
+    /// The add-on data suite: what userscripts and extensions store.
+    public func addOnDataSuiteName(bundleID: String) -> String { suiteName(bundleID: bundleID) + ".addondata" }
+
+    /// The keep suite's last good copy (docs/storage.md, Last good copy).
+    public var cachesKeepCopy: String { cachesFolder + "/keep-copy.plist" }
+
+    /// The device's suite: the profiles list, the phone remote's switches and paired phones, the
+    /// block lists' fetch state.
+    public static func deviceSuiteName(bundleID: String) -> String { "\(bundleID).device" }
+
+    /// The device suite's last good copy.
+    public static let cachesDeviceKeepCopy = "Device/keep-copy.plist"
 
     /// Everything of the profile under Caches, which tvOS may empty.
     public var cachesFolder: String { "Profiles/\(id)" }
 
-    /// The store's suites (history, the tab session, video positions, subtitle delays and files,
-    /// script storage), `StoreShelf.suiteCount` of them beside the profile's own: each holds its
-    /// share of compressed blobs, so the store can pass what one suite may hold (docs/storage.md).
-    public func storeSuiteNames(bundleID: String, count: Int) -> [String] {
-        (0..<count).map { "\(suiteName(bundleID: bundleID)).store\($0)" }
+    /// The suites of the SwiftData store of builds before 2026-11-12, deleted once at the format
+    /// change (docs/storage.md, Format change), not read.
+    public func swiftDataSuiteNames(bundleID: String) -> [String] {
+        (0..<4).map { "\(suiteName(bundleID: bundleID)).store\($0)" }
     }
 
-    /// The device's store (the profiles list, the phone remote's switches and paired phones, the
-    /// block lists' fetch state): suites of its own, as a profile's store has.
-    public static func deviceStoreSuiteNames(bundleID: String, count: Int) -> [String] {
-        (0..<count).map { "\(bundleID).device.store\($0)" }
+    /// The device's suites of the SwiftData store, deleted with the profiles'.
+    public static func swiftDataDeviceSuiteNames(bundleID: String) -> [String] {
+        (0..<4).map { "\(bundleID).device.store\($0)" }
     }
 
-    /// The suites of the copy of the profile's add-on code (`FileVault`), beside the store's.
+    /// The suites of the copy of the profile's add-on code (`FileVault`).
     public func addOnSuiteNames(bundleID: String, count: Int) -> [String] {
         (0..<count).map { "\(suiteName(bundleID: bundleID)).addons\($0)" }
     }

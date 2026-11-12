@@ -118,7 +118,7 @@ final class BlocklistLibrary {
         // 2026-11-08). The device's state starts again; the bundled lists are the floor.
         device.removeObject(forKey: Self.choicesKey)
         state =
-            device.data(forKey: Self.stateKey).flatMap { try? JSONDecoder().decode(BlocklistState.self, from: $0) }
+            device.storedList(forKey: Self.stateKey) { try? JSONDecoder().decode(BlocklistState.self, from: $0) }
             ?? BlocklistState()
         manifest = bundle.url(forResource: "blocklist-manifest", withExtension: "json")
             .flatMap { try? Data(contentsOf: $0) }
@@ -191,7 +191,7 @@ final class BlocklistLibrary {
 
     /// A profile's choices, from its suite.
     private static func choices(in defaults: UserDefaults) -> BlocklistChoices {
-        defaults.data(forKey: choicesKey).flatMap { try? JSONDecoder().decode(BlocklistChoices.self, from: $0) }
+        defaults.storedList(forKey: choicesKey) { try? JSONDecoder().decode(BlocklistChoices.self, from: $0) }
             ?? BlocklistChoices()
     }
 
@@ -199,7 +199,7 @@ final class BlocklistLibrary {
     /// (each checked as an add checks it) and My Filters.
     static func profile(in defaults: UserDefaults) -> ProfileBlocklists {
         func read<T: Decodable>(_ key: String, _ type: T.Type) -> T? {
-            defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
+            defaults.storedList(forKey: key) { try? JSONDecoder().decode(T.self, from: $0) }
         }
         return ProfileBlocklists(
             choices: choices(in: defaults), custom: read(CustomBlocklists.key, CustomBlocklists.self) ?? .init(),
@@ -213,10 +213,10 @@ final class BlocklistLibrary {
     /// the list, and leaves nothing.
     private func otherProfiles() -> [ProfileBlocklists] {
         Profiles.shared.list.profiles.filter { $0.id != ProfileStorage.current.id }.compactMap { profile in
-            // Read from its store's preference blobs without opening the store.
-            guard let shelf = ProfileStorage(id: profile.id).storeShelf else { return nil }
+            // Read from its keep suite's stored values without opening it.
+            let suite = ProfilePaths(id: profile.id).keepSuiteName(bundleID: ProfileStorage.bundleID)
             let values = VolatileDefaults()
-            for (key, value) in BrowserStore.preferences(in: shelf) { values.set(value, forKey: key) }
+            for (key, value) in KeepDefaults.storedValues(inSuite: suite) { values.set(value, forKey: key) }
             return Self.profile(in: values)
         }
     }

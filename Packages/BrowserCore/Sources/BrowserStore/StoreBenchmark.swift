@@ -2,201 +2,160 @@
 //  StoreBenchmark.swift
 //  BrowserStore
 //
-//  Sizes and times of the compact store for a made-up profile, at 1x (10,000 pages of history,
-//  50 tabs, 300 video positions and delays) and larger, against the SQLite store it replaced with
-//  the same data: what `-WBStoreBenchmark YES` logs on the simulator and the TV, and what
-//  `StoreBenchmarkTests` prints. The data is synthetic (words, a pool of hosts, numbered paths),
-//  so its sizes are an estimate; real addresses and titles compressed somewhat better in the
-//  coordinator's measurement on 2026-11-10 (docs/storage.md).
+//  Sizes and times of the plain store for made-up profiles: what `-WBStoreBenchmark YES` logs on
+//  the simulator and the TV, and what `StoreBenchmarkTests` prints (docs/storage.md, Measured).
+//  History at its cap of 5,000 pages is encoded and decoded on its own, then a realistic and a
+//  heavy profile are written and each suite's size read back. The data is synthetic (words, a pool
+//  of hosts, numbered paths), so its sizes are an estimate: real addresses and titles compressed
+//  somewhat better in the coordinator's measurement on 2026-11-10.
 //
 
 import BrowserCore
 import Foundation
-import SwiftData
 
 @MainActor public enum StoreBenchmark {
-    /// A line per measurement, in order. `shelf` must be throwaway suites; they are emptied
-    /// before and after. `sqliteFolder`, when given, also fills and opens a SQLite store there.
-    public static func run(scale: Int, shelf: StoreShelf, sqliteFolder: URL? = nil) -> [String] {
-        var lines: [String] = []
-        shelf.removeAll()
-        defer { shelf.removeAll() }
-        let visits = 10_000 * scale
-        let tabs = 50 * scale
-        let videos = 300 * scale
-        var generator = Generator(seed: UInt64(scale))
-        let clock = ContinuousClock()
+    /// A made-up profile.
+    public struct Profile: Sendable {
+        public var name: String
+        public var bookmarks: Int
+        public var pages: Int
+        public var tabs: Int
+        /// Pages behind each tab in its Back and Forward list, at most.
+        public var tabDepth: Int
+        public var videos: Int
+        public var subtitleFiles: Int
+        /// Bytes of add-on values, as JSON text.
+        public var addOnBytes: Int
 
-        // Fill and write.
-        let filling = BrowserStore.open(shelf: shelf)
-        let fillTime = clock.measure { fill(filling, visits: visits, tabs: tabs, videos: videos, with: &generator) }
-        let writeTime = clock.measure { filling.flush() }
-        let sizes = shelf.sizes
-        func kilobytes(_ match: (String) -> Bool) -> Int {
-            (sizes.filter { match($0.key) }.values.reduce(0, +) + 1023) / 1024
-        }
-        lines.append(
-            "\(scale)x: \(visits) pages, \(tabs) tabs, \(videos) positions and delays; filled in \(ms(fillTime)), "
-                + "encoded and written in \(ms(writeTime))")
-        lines.append(
-            "\(scale)x stored: \(kilobytes { _ in true }) KB in all; history \(kilobytes { $0.hasPrefix("visits.") }) KB "
-                + "in \(sizes.keys.filter { $0.hasPrefix("visits.") }.count) segments, tabs \(kilobytes { $0 == "tabs" }) KB, "
-                + "positions \(kilobytes { $0 == "positions" }) KB, delays \(kilobytes { $0 == "delays" }) KB")
-        lines.append(
-            "\(scale)x one new visit: \(ms(clock.measure { oneVisit(filling, &generator) })) to record and write")
+        public static let realistic = Profile(
+            name: "realistic", bookmarks: 300, pages: 2_000, tabs: 12, tabDepth: 8, videos: 60, subtitleFiles: 2,
+            addOnBytes: 20 * 1024)
+        public static let heavy = Profile(
+            name: "heavy", bookmarks: 3_000, pages: 5_000, tabs: 60, tabDepth: 30, videos: 500, subtitleFiles: 20,
+            addOnBytes: 300 * 1024)
+    }
 
-        // Codecs for the tab session.
-        let session = filling.backend.table(for: Schema.entityName(for: TabRecord.self))
-        if let plan = TabCodec().plans(for: session, blobs: [TabCodec.blob], limits: StoreLimits(session: .max)).first,
-            let payload = try? plan.encode()
-        {
-            for codec in [CompactBlob.Codec.lzma, .lzfse] {
-                var blob = Data()
-                let encode = clock.measure { blob = CompactBlob.encode(payload, codec: codec) }
-                let decode = clock.measure { _ = try? CompactBlob.decode(blob) }
-                lines.append(
-                    "\(scale)x tabs with \(codec): \(payload.count / 1024) KB raw, \(blob.count / 1024) KB stored, "
-                        + "compress \(ms(encode)), decompress \(ms(decode))")
-            }
-        }
-
-        // Open again, as a launch would.
-        var reopened: BrowserStore?
-        let openTime = clock.measure { reopened = BrowserStore.open(shelf: shelf) }
-        let historyTime = clock.measure { reopened?.backend.finishHistory() }
-        let queryTime = clock.measure { queries(reopened) }
-        lines.append(
-            "\(scale)x launch: open and decode all but history \(ms(openTime)), history \(ms(historyTime)) more, "
-                + "first queries \(ms(queryTime)); \(reopened?.loadReport ?? "")")
-        reopened = nil
-
-        if let sqliteFolder {
-            lines.append(contentsOf: sqlite(scale: scale, folder: sqliteFolder))
-        }
+    /// A line per measurement, in order. `prefix` names throwaway suites, emptied before and after.
+    public static func run(prefix: String, profiles: [Profile] = [.realistic, .heavy]) -> [String] {
+        var lines = historyTimes()
+        for profile in profiles { lines.append(contentsOf: sizes(profile, prefix: prefix)) }
         return lines
     }
 
-    private static func fill(
-        _ store: BrowserStore, visits: Int, tabs: Int, videos: Int, with generator: inout Generator
-    ) {
+    /// Encoding and decoding history at its cap, five times each, the median.
+    static func historyTimes() -> [String] {
+        var generator = Generator(seed: 1)
+        let rows = (0..<BrowserStore.maxHistoryPages).map { n in
+            VisitRow(
+                address: generator.page().absoluteString, title: generator.title(), seconds: 800_000_000 + n * 97,
+                count: 1 + generator.next(9), sequence: n + 1)
+        }
+        var json = Data()
+        var blob = Data()
+        let encode = median {
+            json = (try? StoredList.json(rows, version: ChurnList.version)) ?? Data()
+            blob = CompactBlob.encode(json, codec: .lzma, key: ChurnList.history.rawValue)
+        }
+        let jsonOnly = median { _ = try? StoredList.json(rows, version: ChurnList.version) }
+        var decoded = 0
+        let decode = median {
+            if case .success(let list) = BrowserStore.decode(blob, key: ChurnList.history.rawValue, as: VisitRow.self) {
+                decoded = list.r.count
+            }
+        }
+        return [
+            "history \(rows.count) pages: \(json.count / 1024) KB of JSON, \(blob.count / 1024) KB stored; "
+                + "encode \(ms(encode)) (JSON alone \(ms(jsonOnly))), decode \(ms(decode)) (\(decoded) rows)"
+        ]
+    }
+
+    /// Fills a profile into throwaway suites, writes it, and reads back each suite's size.
+    static func sizes(_ profile: Profile, prefix: String) -> [String] {
+        let suites = BrowserStore.Suites(churn: prefix + ".churn", addOnData: prefix + ".addondata")
+        let keepName = prefix + ".keep"
+        func clear() {
+            for name in [suites.churn, suites.addOnData, keepName] {
+                UserDefaults.standard.removePersistentDomain(forName: name)
+            }
+        }
+        clear()
+        defer { clear() }
+        var generator = Generator(seed: 2)
+        let store = BrowserStore.open(suites: suites)
         let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
-        for n in 0..<visits {
-            let url = generator.page()
-            store.context.insert(
-                VisitRecord(
-                    number: n + 1, key: url.normalizedForComparison, address: url.absoluteString,
-                    title: generator.title(), lastVisited: start + Double(n * 97), visitCount: 1 + generator.next(9)))
+        let fill = ContinuousClock().measure {
+            for n in 0..<profile.pages {
+                store.recordVisit(title: generator.title(), url: generator.page(), at: start + Double(n * 97))
+            }
+            var tabs: [SavedSession.Tab] = []
+            for n in 0..<profile.tabs {
+                let pages = (0..<(1 + generator.next(profile.tabDepth))).map { _ in generator.page().absoluteString }
+                let state = try? NSKeyedArchiver.archivedData(withRootObject: pages, requiringSecureCoding: true)
+                let webKit = "8625.2.8.13.1 Version 27.2 (Build 24K150)"
+                tabs.append(
+                    SavedSession.Tab(
+                        id: UUID(), url: generator.page(), title: generator.title(), opened: n,
+                        history: state.map { TabHistory(state: $0, webKit: webKit) }))
+            }
+            store.saveSession(SavedSession(tabs: tabs, selected: tabs.last?.id))
+            for n in 0..<profile.videos {
+                let page = generator.page()
+                let key = page.normalizedForComparison + "\nvideo.example/\(n).mp4"
+                store.setPlaybackPosition(
+                    Double(generator.next(7200)), forKey: key, page: page, title: generator.title(), duration: 7200,
+                    at: start + Double(n))
+                store.setSubtitleDelay(0.5, forKey: key, at: start + Double(n))
+            }
+            for n in 0..<profile.subtitleFiles {
+                let cues = (0..<1_200).map { index in
+                    SubtitleCue(
+                        start: Double(index) * 4, end: Double(index) * 4 + 3,
+                        text: (0..<(4 + generator.next(8))).map { _ in generator.word() }.joined(separator: " "))
+                }
+                store.setSubtitleFile(SubtitleFile.Entry(name: "film-\(n).srt", cues: cues), forKey: "film-\(n)")
+            }
+            var written = 0
+            var owner = 0
+            var key = 0
+            while written < profile.addOnBytes, owner < 40 {
+                let value = "{\"settings\":\"" + (0..<200).map { _ in generator.word() }.joined(separator: " ") + "\"}"
+                key += 1
+                if store.setScriptValue(value, forKey: "k\(key)", owner: "extension:bench\(owner)") {
+                    written += value.utf8.count
+                } else {
+                    owner += 1
+                }
+            }
         }
-        try? store.save()
-        var saved: [SavedSession.Tab] = []
-        for n in 0..<tabs {
-            let url = generator.page()
-            let pages = (0..<(1 + generator.next(20))).map { _ in generator.page().absoluteString }
-            let state = try? NSKeyedArchiver.archivedData(withRootObject: pages, requiringSecureCoding: true)
-            saved.append(
-                SavedSession.Tab(
-                    id: UUID(), url: url, title: generator.title(), opened: n,
-                    history: state.map { TabHistory(state: $0, webKit: "8625.2.8.13.1 Version 27.2 (Build 24K150)") }))
+        let write = ContinuousClock().measure { store.flush() }
+        let marks = (0..<profile.bookmarks).map { n in
+            BackupBookmark(
+                id: BookmarkID.uuid(n + 1), title: generator.title(), url: generator.page(), isFavorite: n < 12,
+                dateAdded: start + Double(n))
         }
-        store.saveSession(SavedSession(tabs: saved, selected: saved.last?.id))
-        for n in 0..<videos {
-            let page = generator.page()
-            let key = page.absoluteString + "\n" + "video.example/\(n).mp4"
-            store.context.insert(
-                {
-                    let record = ResumeRecord(
-                        key: key, position: Double(generator.next(7200)), updated: start + Double(n))
-                    record.pageAddress = page.absoluteString
-                    record.title = generator.title()
-                    record.duration = 7200
-                    return record
-                }())
-            store.context.insert(SubtitleDelayRecord(key: key, delay: 0.5, updated: start + Double(n)))
-        }
-        try? store.save()
+        let keep = KeepDefaults(suite: keepName, copyFile: nil)
+        let bookmarksSaved = keep?.save(BookmarkRows.encode(marks), forKey: "library.bookmarks") ?? false
+        var reopened: BrowserStore?
+        let open = ContinuousClock().measure { reopened = BrowserStore.open(suites: suites) }
+        let history = ContinuousClock().measure { _ = reopened?.historyCount() }
+        func kilobytes(_ name: String) -> Int { (StoreSuite.measuredBytes(ofSuite: name) + 1023) / 1024 }
+        let lists = store.storedSizes.filter { ChurnList(rawValue: $0.key) != nil }.sorted { $0.key < $1.key }
+            .map { "\($0.key) \(($0.value + 1023) / 1024) KB" }.joined(separator: ", ")
+        return [
+            "\(profile.name): \(store.historyCount()) pages, \(profile.tabs) tabs, \(store.playbackPositionCount()) "
+                + "positions, \(store.subtitleFileCount()) subtitle files, \(profile.bookmarks) bookmarks; "
+                + "filled in \(ms(fill)), written in \(ms(write))",
+            "\(profile.name) suites as plists: churn \(kilobytes(suites.churn)) KB (\(lists)), add-on data "
+                + "\(kilobytes(suites.addOnData)) KB, keep with the bookmarks alone \(kilobytes(keepName)) KB"
+                + (bookmarksSaved ? "" : " (bookmarks refused)"),
+            "\(profile.name) reopened in \(ms(open)), history \(ms(history)) more; \(reopened?.loadReport ?? "")",
+        ]
     }
 
-    private static func oneVisit(_ store: BrowserStore, _ generator: inout Generator) {
-        store.recordVisit(title: generator.title(), url: generator.page())
-        store.flush()
-    }
-
-    /// What a launch asks of the store first: the session, Frequently Visited, Continue Watching.
-    private static func queries(_ store: BrowserStore?) {
-        _ = store?.session()
-        _ = store?.topSites(limit: 12)
-        _ = store?.continueWatching(limit: 10)
-        _ = store?.historyMatches("page", limit: 8)
-    }
-
-    /// The same data in the SQLite store of builds before this one, for the launch before and after.
-    private static func sqlite(scale: Int, folder: URL) -> [String] {
+    private static func median(_ body: () -> Void) -> Duration {
         let clock = ContinuousClock()
-        let url = folder.appending(path: "benchmark-\(scale).store")
-        let files = FileManager.default
-        defer { for suffix in ["", "-wal", "-shm"] { try? files.removeItem(atPath: url.path + suffix) } }
-        try? files.createDirectory(at: folder, withIntermediateDirectories: true)
-        do {
-            let configuration = ModelConfiguration(schema: BrowserStore.schema, url: url, cloudKitDatabase: .none)
-            let container = try ModelContainer(for: BrowserStore.schema, configurations: configuration)
-            let context = ModelContext(container)
-            var generator = Generator(seed: UInt64(scale))
-            fill(sqliteSink: context, visits: 10_000 * scale, tabs: 50 * scale, videos: 300 * scale, with: &generator)
-            try context.save()
-            let bytes = ["", "-wal"].reduce(0) {
-                $0 + ((try? files.attributesOfItem(atPath: url.path + $1)[.size] as? Int) ?? 0)
-            }
-            var second: ModelContainer?
-            let open = clock.measure {
-                second = try? ModelContainer(for: BrowserStore.schema, configurations: configuration)
-                _ = try? second.map { try ModelContext($0).fetchCount(FetchDescriptor<TabRecord>()) }
-            }
-            let queries = clock.measure {
-                guard let second else { return }
-                let context = ModelContext(second)
-                _ = try? context.fetch(FetchDescriptor<TabRecord>(sortBy: [SortDescriptor(\.position)]))
-                var top = FetchDescriptor<VisitRecord>(sortBy: [
-                    SortDescriptor(\.visitCount, order: .reverse), SortDescriptor(\.lastVisited, order: .reverse),
-                ])
-                top.fetchLimit = 200
-                _ = try? context.fetch(top)
-            }
-            return [
-                "\(scale)x SQLite store (before): \(bytes / 1024) KB file, open \(ms(open)), first queries \(ms(queries))"
-            ]
-        } catch {
-            return ["\(scale)x SQLite store (before) did not open: \(error)"]
-        }
-    }
-
-    private static func fill(
-        sqliteSink context: ModelContext, visits: Int, tabs: Int, videos: Int, with generator: inout Generator
-    ) {
-        let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
-        for n in 0..<visits {
-            let url = generator.page()
-            context.insert(
-                VisitRecord(
-                    number: n + 1, key: url.normalizedForComparison, address: url.absoluteString,
-                    title: generator.title(), lastVisited: start + Double(n * 97), visitCount: 1 + generator.next(9)))
-        }
-        for n in 0..<tabs {
-            let record = TabRecord(id: UUID())
-            record.address = generator.page().absoluteString
-            record.title = generator.title()
-            record.position = n
-            let pages = (0..<(1 + generator.next(20))).map { _ in generator.page().absoluteString }
-            record.historyState = try? NSKeyedArchiver.archivedData(withRootObject: pages, requiringSecureCoding: true)
-            context.insert(record)
-        }
-        for n in 0..<videos {
-            let page = generator.page()
-            let record = ResumeRecord(
-                key: page.absoluteString + "\nvideo.example/\(n).mp4", position: 60, updated: start)
-            record.pageAddress = page.absoluteString
-            record.title = generator.title()
-            context.insert(record)
-        }
+        let times = (0..<5).map { _ in clock.measure(body) }.sorted()
+        return times[2]
     }
 
     private static func ms(_ duration: Duration) -> String {

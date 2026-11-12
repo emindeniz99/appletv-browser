@@ -173,3 +173,10 @@ public enum UserscriptAddress {
         return nil
     }
 }
+
+extension InstalledUserscript {
+    /// Whether its code can be fetched again from where it came: installed from an address and not
+    /// edited since. One that cannot (written or edited on the phone, from a file) has only the
+    /// copy in UserDefaults after a purge (docs/storage.md, Add-on code).
+    public var canBeFetchedAgain: Bool { !isBuiltIn && sourceURL != nil && edited != true }
+}

@@ -989,7 +989,7 @@ a profile switch drops it (`import-gone`).
   `duplicates` and is not added. New bookmarks go after the others, in
   the file's order.
 - They are added while the bookmarks fit their share of the defaults
-  budget, 1,500 and 328 KB ([`storage.md`](storage.md#userdefaults-budget));
+  budget, 1,500 and 328 KB ([`storage.md`](storage.md#the-keep-suites-shares));
   the rest count as `full` and the panel says "Skipped, storage full".
   Nothing saved is changed or dropped.
 
@@ -1423,7 +1423,7 @@ the TV's Site opens the page for the site on screen (dimmed over a private
 tab, whose site the phone does not get). A site's hand-written rules
 become one style sheet when it is saved from the phone
 (`SiteStyleRules.setCSS`). The site rules keep their 3 KB share
-([`storage.md`](storage.md#userdefaults-budget)), so one site's CSS holds
+([`storage.md`](storage.md#the-keep-suites-shares)), so one site's CSS holds
 about 400 bytes; past that the TV answers `site-css-full` and keeps the
 old sheet. A change applies at once to every open tab on that site and its
 subdomains, private ones included (the saved rules apply there too), by

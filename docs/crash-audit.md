@@ -55,7 +55,7 @@ its type is `@Sendable` (then it is not main-actor code and must hop itself).
 | `TopShelf/ContentProvider.swift` | TVServices | Safe: `nonisolated` class | |
 | `Browser/Store/Diagnostics.swift` | its own serial queue | Safe: `nonisolated` enum | |
 | `Task.detached` in CookieBanners, TrackingParameterRemoval, BlocklistLibrary | the global executor | Safe: nonisolated closures, `Sendable` results | |
-| Keychain (`CookieVault`, `PairingKeychain`), SwiftData (`BrowserStore`, `@MainActor`, main context only), `AVAudioSession` (no notifications observed), memory warnings (`didReceiveMemoryWarning`) | synchronous, main thread | Safe | |
+| Keychain (`CookieVault`, `PairingKeychain`), the store (`BrowserStore`, `@MainActor`; its writer queue gets copies of the rows, `StoreWriter`), `AVAudioSession` (no notifications observed), memory warnings (`didReceiveMemoryWarning`) | synchronous, main thread | Safe | |
 
 Not used anywhere, so not at risk today: `AVAssetResourceLoader`,
 `NWPathMonitor`, URLSession completion handlers, `WKHTTPCookieStoreObserver`,
@@ -76,7 +76,7 @@ is listed too.
 | `MainActor.assumeIsolated` | 16 | 15 run only on the main thread (main-queue observers, main run loop timers, WebKit KVO, `RemoteServer`'s main-queue delivery); 1 changed (`1de2f42`), now behind `Thread.isMainThread` |
 | `@unchecked Sendable` | 6 | Safe: immutable after init (`AdvancedRulesEngine`, `CookieBannerRules`, `TrackingParameters`), one serial queue (`RemoteServer`, its `Client`), WebKit's main-thread completions (`MainThreadValue`) |
 | `nonisolated(unsafe)`, `@preconcurrency import`, `unowned`, `as!` | 0 | |
-| `try!` | 1 | Safe: an in-memory SwiftData store with a fixed schema (`BrowserStore.inMemory`) |
+| `try!` | 0 | The one there was went with the SwiftData store (2026-11-12) |
 | `fatalError` | 8 | Safe: all in `required init?(coder:)` marked unavailable; the lint skips that idiom |
 | `precondition` | 1 | Safe: `SecretBox`'s fixed nonce and key lengths, set by its callers |
 | force unwraps | 11 | Safe: literal URLs, `allCases.firstIndex(of:)`, a key set two lines above, a value behind `== nil ||`, a fixed-length random secret, a non-zero port |

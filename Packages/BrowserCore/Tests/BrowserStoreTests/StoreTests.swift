@@ -14,40 +14,11 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
 
     @Test("A store with no blobs opens empty")
     func missingStoreIsCreated() {
-        let folder = TestShelf()
-        let store = BrowserStore.open(shelf: folder.store)
+        let folder = TestSuites()
+        let store = BrowserStore.open(suites: folder.suites)
         #expect(store.opening == .created)
         #expect(store.session() == nil)
         #expect(store.historyCount() == 0)
-    }
-
-    @Test("A damaged blob is skipped and named, the others open, and the next write replaces it")
-    func damagedBlobIsSkipped() throws {
-        let folder = TestShelf()
-        let first = BrowserStore.open(shelf: folder.store)
-        first.recordVisit(title: "Lost", url: page(1))
-        first.setSubtitleDelay(1.5, forKey: "film")
-        first.flush()
-        // Damage the history segment: a flipped byte fails its checksum.
-        let suite = UserDefaults(suiteName: folder.store.suiteNames[0])!
-        var blob = try #require(suite.data(forKey: "visits.0"))
-        blob[blob.count - 1] ^= 0xFF
-        suite.set(blob, forKey: "visits.0")
-
-        let store = BrowserStore.open(shelf: folder.store)
-        guard case .repaired(let skipped) = store.opening else {
-            Issue.record("expected .repaired, got \(store.opening)")
-            return
-        }
-        #expect(skipped.count == 1 && skipped[0].hasPrefix("visits.0"))
-        #expect(store.historyCount() == 0)
-        #expect(store.subtitleDelay(forKey: "film") == 1.5, "the other blobs still read")
-        store.recordVisit(title: "Kept", url: page(2))
-        store.flush()
-
-        let reopened = BrowserStore.open(shelf: folder.store)
-        #expect(reopened.opening == .opened)
-        #expect(reopened.recentHistory(limit: 10).map(\.title) == ["Kept"])
     }
 }
 
@@ -112,73 +83,47 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         #expect(store.session()?.tabs == [tab])
     }
 
-    @Test("The history queries filter, sort and stop in the store, so a large history is never loaded whole")
-    func historyQueriesAreBounded() {
-        let newestFirst = [SortDescriptor<VisitRecord>(\.lastVisited, order: .reverse)]
-
-        let recent = BrowserStore.recentHistoryDescriptor(limit: 8, offset: 16)
-        #expect(recent.fetchLimit == 8)
-        #expect(recent.fetchOffset == 16)
-        #expect(recent.sortBy == newestFirst)
-
-        let matches = BrowserStore.historyMatchesDescriptor("number", limit: 8)
-        #expect(matches.fetchLimit == 8)
-        #expect(matches.predicate != nil, "matching must filter in the database, not in Swift")
-        #expect(matches.sortBy == newestFirst)
-
-        let top = BrowserStore.topSitesDescriptor()
-        #expect(top.fetchLimit == BrowserStore.topSitesPage)
-        #expect(
-            top.sortBy == [
-                SortDescriptor<VisitRecord>(\.visitCount, order: .reverse),
-                SortDescriptor<VisitRecord>(\.lastVisited, order: .reverse),
-            ])
-    }
-
-    /// Correctness at size. How fast it is depends on the machine, so nothing here asserts a duration;
-    /// `historyQueriesAreBounded` asserts the fact that keeps it fast.
-    @Test("With 20,000 visits, address-bar matching and Frequently Visited return the right pages")
+    /// Correctness at the cap. How fast it is depends on the machine, so nothing here asserts a duration.
+    @Test("With 5,000 pages, address-bar matching and Frequently Visited return the right pages after a reopen")
     func largeHistoryAnswersCorrectly() throws {
-        let folder = TestShelf()
-        let filling = BrowserStore.open(shelf: folder.store)
-        let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
-        for n in 0..<20_000 {
-            filling.context.insert(
-                VisitRecord(
-                    number: n + 1, key: "example\(n % 40).com/articles/\(n)",
-                    address: page(n, host: "example\(n % 40).com").absoluteString,
-                    title: "Article number \(n) about something", lastVisited: start + Double(n), visitCount: 1 + n % 7)
-            )
+        let folder = TestSuites()
+        let filling = BrowserStore.open(suites: folder.suites)
+        filling.visits = (0..<BrowserStore.maxHistoryPages).map { n in
+            VisitRow(
+                address: page(n, host: "example\(n % 40).com").absoluteString,
+                title: "Article number \(n) about something", seconds: 800_000_000 + n, count: 1 + n % 7,
+                sequence: n + 1)
         }
-        try filling.save()
+        filling.changed(.history)
+        filling.flush()
 
         // A fresh launch: nothing is cached in memory.
-        let store = BrowserStore.open(shelf: folder.store)
-        #expect(store.historyCount() == 20_000)
+        let store = BrowserStore.open(suites: folder.suites)
+        #expect(store.historyCount() == 5_000)
         let clock = ContinuousClock()
         var matches: [HistoryEntry] = []
         var none: [HistoryEntry] = []
         var sites: [HistoryEntry] = []
         var recent: [HistoryEntry] = []
         let elapsed = [
-            clock.measure { matches = store.historyMatches("number 1999", limit: 8) },
+            clock.measure { matches = store.historyMatches("number 499", limit: 8) },
             clock.measure { none = store.historyMatches("no such page", limit: 8) },
             clock.measure { sites = store.topSites(limit: 12) },
             clock.measure { recent = store.recentHistory(limit: 8) },
         ]
-        print("large history (match, none, topSites, recent): \(elapsed)")
+        print("history of 5,000 (match, none, topSites, recent): \(elapsed)")
         #expect(matches.count == 8)
-        #expect(matches.first?.title == "Article number 19999 about something")
+        #expect(matches.first?.title == "Article number 4999 about something")
         #expect(none.isEmpty)
         #expect(sites.count == 12)
         #expect(Set(sites.compactMap(\.url.host)).count == 12, "one page per host")
         #expect(sites.allSatisfy { $0.visitCount == 7 })
         #expect(recent.count == 8)
-        #expect(recent.first?.title == "Article number 19999 about something")
+        #expect(recent.first?.title == "Article number 4999 about something")
     }
 }
 
-/// The full session moved to the store, which has no size budget, so every tab comes back, however many.
+/// Every normal tab is saved, however many: the session in memory has no count limit.
 @MainActor @Suite struct SessionStoreTests {
 
     private func session(_ count: Int, selected: Int) -> SavedSession {
@@ -398,10 +343,12 @@ private func page(_ n: Int, host: String = "example.com") -> URL {
         #expect(store.subtitleDelayCount() == 0)
     }
 
-    @Test("A delay survives reopening the store file")
+    @Test("A delay survives reopening the store")
     func survivesReopening() {
-        let folder = TestShelf()
-        BrowserStore.open(shelf: folder.store).setSubtitleDelay(-2, forKey: "a")
-        #expect(BrowserStore.open(shelf: folder.store).subtitleDelay(forKey: "a") == -2)
+        let folder = TestSuites()
+        let first = BrowserStore.open(suites: folder.suites)
+        first.setSubtitleDelay(-2, forKey: "a")
+        first.flush()
+        #expect(BrowserStore.open(suites: folder.suites).subtitleDelay(forKey: "a") == -2)
     }
 }

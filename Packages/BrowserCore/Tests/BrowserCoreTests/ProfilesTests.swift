@@ -122,12 +122,15 @@ import Testing
             #expect(
                 paths.libraryCookieFile == "Cookies/\(id).binarycookies", "a profile store always has its own cookies")
             #expect(paths.cookieBackupService(bundleID: "local.app") == "local.app.cookie-backup.\(id)")
-            #expect(
-                paths.storeSuiteNames(bundleID: "local.app", count: 2) == [
-                    "local.app.p.\(id).store0", "local.app.p.\(id).store1",
-                ], "the store's suites are named after the profile's own")
+            // Three suites split by how often they are written (docs/storage.md, Files), named after the
+            // profile, so deleting a profile finds them all.
+            #expect(paths.keepSuiteName(bundleID: "local.app") == "local.app.p.\(id).keep")
+            #expect(paths.churnSuiteName(bundleID: "local.app") == "local.app.p.\(id).churn")
+            #expect(paths.addOnDataSuiteName(bundleID: "local.app") == "local.app.p.\(id).addondata")
+            #expect(paths.swiftDataSuiteNames(bundleID: "local.app").first == "local.app.p.\(id).store0")
             for path in [
-                paths.cachesOldStoreFolder, paths.cachesSiteData, paths.cachesNetworkCache, paths.cachesCacheStorage,
+                paths.cachesOldStoreFolder, paths.cachesKeepCopy, paths.cachesSiteData, paths.cachesNetworkCache,
+                paths.cachesCacheStorage,
                 paths.cachesUserscripts, paths.cachesExtensions, paths.cachesExtensionRuleLists,
                 paths.cachesTabSnapshots,
             ] {

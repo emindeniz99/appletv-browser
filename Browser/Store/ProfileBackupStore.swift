@@ -3,10 +3,10 @@
 //  Browser
 //
 //  The active profile's places as a backup reads them and a restore writes them (`BackupSource`,
-//  `BackupSink` in BrowserCore; docs/storage.md, Backup): its suite, its add-on folders in Caches
-//  and its store. BrowserCore decides what is asked for; this only answers. A value is read from
-//  the suite's own domain (`persistentDomain`), so a registered default or a launch argument never
-//  passes for something the profile chose.
+//  `BackupSink` in BrowserCore; docs/storage.md, Backup): its keep suite, its add-on folders in
+//  Caches and its store. BrowserCore decides what is asked for; this only answers. A value is read
+//  from the suite's own domain (`KeepDefaults.ownValue`), so a registered default or a launch
+//  argument never passes for something the profile chose.
 //
 //  A restore writes while nothing of the profile is open (`ProfileSwitch.reopen`): the libraries,
 //  lists and settings that hold the profile in memory are made again from what is written here.
@@ -36,8 +36,8 @@ import Foundation
     // MARK: Reading
 
     func storedValue(forKey key: String) -> Any? {
-        // The stored value alone, never a registered default or a launch argument.
-        (context.storage.defaults as? StoreDefaults)?.ownValue(forKey: key)
+        // The stored value alone, never a registered default or a launch argument; a list opened.
+        (context.storage.defaults as? KeepDefaults)?.ownValue(forKey: key)
     }
 
     func addOnFile(_ path: String) -> Data? {

@@ -2,17 +2,20 @@
 //  CompactBlob.swift
 //  BrowserCore
 //
-//  The one format the app keeps its larger data in UserDefaults with (docs/storage.md, Compact
-//  storage): a 16-byte header, then the payload compressed. tvOS keeps only UserDefaults and the
-//  Keychain, and a suite warns at 512 KB and ends the app at 1 MB, so lists that grow (history,
-//  the tab session, bookmarks) are written as columns of JSON (`ColumnPayload`) and compressed.
+//  The one format the app keeps its lists in UserDefaults with (docs/storage.md, Blobs): a
+//  16-byte header, then the payload compressed. tvOS keeps only UserDefaults and the Keychain,
+//  and a suite warns at 512 KB and ends the app at 1 MB, so each list is JSON (`StoredList`)
+//  compressed with Apple's LZMA.
 //
 //  Header, little-endian: the magic `WBSB`, the format version (1), the codec (`Codec`), two
-//  reserved bytes, the payload's length before compression, and its CRC32 (IEEE, as zlib's).
-//  Apple's LZMA writes a standard .xz stream, so a pulled blob reads with `tail -c +17 blob | xz -d`.
-//  A blob whose header, length or checksum does not match is refused, never half read.
+//  reserved bytes, the payload's length before compression, and a CRC32 (IEEE, as zlib's) over
+//  the blob's key, a zero byte and the payload, so a blob written under another key fails its
+//  check. Apple's LZMA writes a standard .xz stream, so a pulled blob reads with
+//  `tail -c +17 blob | xz -d`. A blob whose header, length or checksum does not match is refused,
+//  never half read.
 //
 
+import Compression
 import Foundation
 
 public enum CompactBlob {
@@ -29,15 +32,34 @@ public enum CompactBlob {
         case tooShort, wrongMagic
         case newerVersion(UInt8)
         case unknownCodec(UInt8)
+        /// The header gives a length past `maxPayloadBytes`; nothing was allocated for it.
+        case tooLong(Int)
         case notDecompressed, wrongLength, wrongChecksum
+
+        /// A blob a newer build may have written (a format version or codec this build does not
+        /// know): it may be fine, so it is kept and never written over.
+        public var mayBeNewer: Bool {
+            switch self {
+            case .newerVersion, .unknownCodec: true
+            default: false
+            }
+        }
     }
 
     public static let headerBytes = 16
+    /// The most a payload may take before compression. A history of 5,000 pages takes about 1 MB
+    /// of JSON, so this leaves room for any list the app keeps while refusing a damaged length
+    /// before a buffer is made for it.
+    public static let maxPayloadBytes = 32 * 1024 * 1024
     static let magic: [UInt8] = Array("WBSB".utf8)
     static let version: UInt8 = 1
 
-    /// `payload`, compressed with `codec`, after the header.
-    public static func encode(_ payload: Data, codec: Codec) -> Data {
+    /// Whether `data` starts like a blob (it may still fail its checks).
+    public static func isBlob(_ data: Data) -> Bool { data.starts(with: magic) }
+
+    /// `payload`, compressed with `codec`, after the header. `key` is the name the blob is stored
+    /// under; it goes into the checksum, so `decode` with another key refuses the blob.
+    public static func encode(_ payload: Data, codec: Codec, key: String? = nil) -> Data {
         var body = payload
         var used = codec
         // A payload compression does not shrink (a few hundred bytes: an .xz stream alone takes
@@ -53,33 +75,61 @@ public enum CompactBlob {
         blob.append(contentsOf: magic)
         blob.append(contentsOf: [version, used.rawValue, 0, 0])
         blob.append(littleEndian: UInt32(truncatingIfNeeded: payload.count))
-        blob.append(littleEndian: CRC32.checksum(payload))
+        blob.append(littleEndian: checksum(payload, key: key))
         blob.append(body)
         return blob
     }
 
-    /// The payload of a blob `encode` made, checked against its length and checksum.
-    public static func decode(_ blob: Data) throws(Failure) -> Data {
+    /// The payload of a blob `encode` made under `key`, checked against its length and checksum.
+    public static func decode(_ blob: Data, key: String? = nil) throws(Failure) -> Data {
         let bytes = [UInt8](blob.prefix(headerBytes))
         guard bytes.count == headerBytes else { throw .tooShort }
         guard Array(bytes[0..<4]) == magic else { throw .wrongMagic }
         guard bytes[4] <= version else { throw .newerVersion(bytes[4]) }
         guard let codec = Codec(rawValue: bytes[5]) else { throw .unknownCodec(bytes[5]) }
         let length = Int(UInt32(littleEndian: bytes, at: 8))
-        let checksum = UInt32(littleEndian: bytes, at: 12)
-        let body = blob.dropFirst(headerBytes)
+        guard length <= maxPayloadBytes else { throw .tooLong(length) }
+        let stored = UInt32(littleEndian: bytes, at: 12)
+        let body = Data(blob.dropFirst(headerBytes))
         let payload: Data
-        if codec == .none {
-            payload = Data(body)
-        } else {
-            guard let data = try? (Data(body) as NSData).decompressed(using: codec.algorithm) as Data else {
-                throw .notDecompressed
-            }
-            payload = data
+        switch codec {
+        case .none: payload = body
+        case .lzma: payload = try decompress(body, length: length, algorithm: COMPRESSION_LZMA)
+        case .lzfse: payload = try decompress(body, length: length, algorithm: COMPRESSION_LZFSE)
         }
         guard payload.count == length else { throw .wrongLength }
-        guard CRC32.checksum(payload) == checksum else { throw .wrongChecksum }
+        guard checksum(payload, key: key) == stored else { throw .wrongChecksum }
         return payload
+    }
+
+    /// The payload, decompressed into a buffer of the header's length and one byte more: a stream
+    /// that fills the extra byte holds more than its header says.
+    private static func decompress(_ body: Data, length: Int, algorithm: compression_algorithm) throws(Failure)
+        -> Data
+    {
+        guard length > 0 else { return Data() }
+        var output = Data(count: length + 1)
+        let written = output.withUnsafeMutableBytes { out -> Int in
+            body.withUnsafeBytes { input -> Int in
+                guard let destination = out.bindMemory(to: UInt8.self).baseAddress,
+                    let source = input.bindMemory(to: UInt8.self).baseAddress
+                else { return 0 }
+                return compression_decode_buffer(destination, length + 1, source, body.count, nil, algorithm)
+            }
+        }
+        guard written > 0 else { throw .notDecompressed }
+        output.count = written
+        return output
+    }
+
+    /// CRC32 over the key's UTF-8 bytes and a zero byte when there is a key, then the payload.
+    static func checksum(_ payload: Data, key: String?) -> UInt32 {
+        var crc = CRC32.start
+        if let key {
+            crc = CRC32.update(crc, Data(key.utf8))
+            crc = CRC32.update(crc, Data([0]))
+        }
+        return CRC32.finish(CRC32.update(crc, payload))
     }
 }
 
@@ -92,71 +142,10 @@ extension CompactBlob.Codec {
     }
 }
 
-/// A payload of columns: a `Codable` struct of arrays as JSON (keys sorted, no escaped slashes), then the
-/// binary values the struct points at by index (a tab's WebKit state, a subtitle file's cues),
-/// which as base64 in the JSON would take a third more. Layout: the JSON's length (4 bytes,
-/// little-endian), the JSON, each attachment's length (4 bytes each), the attachments.
-public enum ColumnPayload {
-    public static func encode<Columns: Encodable>(_ columns: Columns, attachments: [Data] = []) throws -> Data {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.withoutEscapingSlashes, .sortedKeys]
-        let json = try encoder.encode(columns)
-        var data = Data(capacity: 8 + json.count + attachments.reduce(4 * attachments.count) { $0 + $1.count })
-        data.append(littleEndian: UInt32(json.count))
-        data.append(json)
-        data.append(littleEndian: UInt32(attachments.count))
-        for attachment in attachments { data.append(littleEndian: UInt32(attachment.count)) }
-        for attachment in attachments { data.append(attachment) }
-        return data
-    }
-
-    public static func decode<Columns: Decodable>(_ type: Columns.Type, from data: Data) throws -> (Columns, [Data]) {
-        let bytes = [UInt8](data)
-        var offset = 0
-        func next() throws -> Int {
-            guard offset + 4 <= bytes.count else { throw CompactBlob.Failure.tooShort }
-            defer { offset += 4 }
-            return Int(UInt32(littleEndian: bytes, at: offset))
-        }
-        let jsonLength = try next()
-        guard offset + jsonLength <= bytes.count else { throw CompactBlob.Failure.tooShort }
-        let columns = try JSONDecoder().decode(Columns.self, from: data.subdata(in: offset..<offset + jsonLength))
-        offset += jsonLength
-        let count = try next()
-        let lengths = try (0..<count).map { _ in try next() }
-        var attachments: [Data] = []
-        attachments.reserveCapacity(count)
-        for length in lengths {
-            guard offset + length <= bytes.count else { throw CompactBlob.Failure.tooShort }
-            attachments.append(data.subdata(in: offset..<offset + length))
-            offset += length
-        }
-        return (columns, attachments)
-    }
-}
-
-/// Helpers the column structs share: numbers as differences from the one before (dates in whole
-/// seconds), addresses split into a table of their scheme and host and the rest.
-public enum Columns {
-    /// Each value minus the one before it; the first as it is.
-    public static func deltas(_ values: [Int]) -> [Int] {
-        var previous = 0
-        return values.map { value in
-            defer { previous = value }
-            return value &- previous
-        }
-    }
-
-    public static func undeltas(_ deltas: [Int]) -> [Int] {
-        var running = 0
-        return deltas.map { delta in
-            running = running &+ delta
-            return running
-        }
-    }
-
-    /// A date as whole seconds since 2001, rounded up: a date read back is never earlier than the
-    /// one written, so a delete of "everything since" a moment never misses a page.
+/// Dates as the stored rows keep them: whole seconds since 2001, rounded up, so a date read back
+/// is never earlier than the one written and a delete of "everything since" a moment never misses
+/// a page.
+public enum StoredTime {
     public static func seconds(_ date: Date) -> Int {
         let interval = date.timeIntervalSinceReferenceDate
         guard interval.isFinite else { return interval < 0 ? Int(Int32.min) : Int(Int32.max) }
@@ -164,52 +153,6 @@ public enum Columns {
     }
 
     public static func date(_ seconds: Int) -> Date { Date(timeIntervalSinceReferenceDate: TimeInterval(seconds)) }
-
-    /// Addresses as a table of their beginnings (scheme and host, `https://example.com`), an index
-    /// into it per address, and the rest (`/path?query`). An address without `://` is all rest
-    /// under the empty beginning.
-    public struct Addresses: Codable, Equatable, Sendable {
-        /// The beginnings, each once.
-        public var h: [String] = []
-        /// Per address, its beginning's index in `h`.
-        public var i: [Int] = []
-        /// Per address, what follows its beginning.
-        public var r: [String] = []
-
-        public init() {}
-
-        public init(_ addresses: [String]) {
-            var index: [String: Int] = [:]
-            i.reserveCapacity(addresses.count)
-            r.reserveCapacity(addresses.count)
-            for address in addresses {
-                let (head, rest) = Self.split(address)
-                let number: Int
-                if let known = index[head] {
-                    number = known
-                } else {
-                    number = h.count
-                    index[head] = number
-                    h.append(head)
-                }
-                i.append(number)
-                r.append(rest)
-            }
-        }
-
-        public var addresses: [String] {
-            zip(i, r).map { number, rest in (h.indices.contains(number) ? h[number] : "") + rest }
-        }
-
-        public var count: Int { r.count }
-
-        static func split(_ address: String) -> (String, String) {
-            guard let scheme = address.range(of: "://") else { return ("", address) }
-            let rest = address[scheme.upperBound...]
-            let end = rest.firstIndex { $0 == "/" || $0 == "?" || $0 == "#" } ?? rest.endIndex
-            return (String(address[..<end]), String(address[end...]))
-        }
-    }
 }
 
 extension Data {
@@ -224,35 +167,33 @@ extension UInt32 {
     }
 }
 
-/// A value kept in UserDefaults as compressed JSON (`CompactBlob`, LZMA): the per-site lists. A
-/// read also takes plain JSON, which a test or an older build may have written.
-public enum CompactJSON {
+/// A list a feature keeps in a keep suite, as JSON. The keep suite seals it (`KeepDefaults` in
+/// BrowserStore), so the feature reads and writes plain JSON.
+public enum ListJSON {
     public static func encode<Value: Encodable>(_ value: Value) -> Data? {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.withoutEscapingSlashes, .sortedKeys]
-        return (try? encoder.encode(value)).map { CompactBlob.encode($0, codec: .lzma) }
+        return try? encoder.encode(value)
     }
 
     public static func decode<Value: Decodable>(_ type: Value.Type, from data: Data?) -> Value? {
         guard let data else { return nil }
-        return try? JSONDecoder().decode(Value.self, from: payload(of: data))
+        return try? JSONDecoder().decode(Value.self, from: data)
     }
 
-    /// The JSON inside a blob, or `data` itself when it is not one.
-    public static func payload(of data: Data) -> Data {
-        guard data.starts(with: CompactBlob.magic) else { return data }
-        return (try? CompactBlob.decode(data)) ?? Data()
-    }
-
-    /// The bytes `items` take as stored: how `DefaultsBudget` measures a compressed share. Items
-    /// with a bookmark's fields (the app's `Bookmark`, `BackupBookmark`) are measured as
-    /// `BookmarkColumns` writes them; anything else as its JSON array compressed with LZMA.
+    /// The bytes `items` take as stored, sealed with LZMA: how `DefaultsBudget` measures a
+    /// compressed share. Items with a bookmark's fields (the app's `Bookmark`, `BackupBookmark`)
+    /// are measured as `BookmarkRows` writes them; anything else as its JSON array.
     public static func measuredSize<Item: Encodable>(_ items: [Item]) -> Int {
-        if let marks = items as? [BackupBookmark] { return BookmarkColumns.encode(marks)?.count ?? Int.max }
+        if let marks = items as? [BackupBookmark] { return sealedSize(BookmarkRows.encode(marks)) }
         guard let json = try? JSONEncoder().encode(items) else { return Int.max }
         if let marks = try? JSONDecoder().decode([BackupBookmark].self, from: json) {
-            return BookmarkColumns.encode(marks)?.count ?? Int.max
+            return sealedSize(BookmarkRows.encode(marks))
         }
-        return CompactBlob.encode(json, codec: .lzma).count
+        return sealedSize(json)
+    }
+
+    private static func sealedSize(_ json: Data?) -> Int {
+        json.map { CompactBlob.encode($0, codec: .lzma).count } ?? Int.max
     }
 }

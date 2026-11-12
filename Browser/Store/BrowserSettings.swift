@@ -4,6 +4,7 @@
 //
 
 import BrowserCore
+import BrowserStore
 import Foundation
 import Observation
 
@@ -171,13 +172,13 @@ final class BrowserSettings {
     /// Zoom chosen for each site (keyed by display host), applied whenever that site loads. Kept
     /// to its share of the defaults budget (`SiteZooms`).
     private(set) var siteZooms: SiteZooms {
-        didSet { defaults.set(CompactJSON.encode(siteZooms), forKey: Keys.siteZooms) }
+        didSet { defaults.set(ListJSON.encode(siteZooms), forKey: Keys.siteZooms) }
     }
 
     /// This Site's other choices (request as, Dark, reading, pointer mode, autoplay, pop-ups, JavaScript),
     /// kept to their share of the defaults budget (`SitePreferenceList`).
     private(set) var sitePreferences: SitePreferenceList {
-        didSet { defaults.set(CompactJSON.encode(sitePreferences), forKey: Keys.sitePreferences) }
+        didSet { defaults.set(ListJSON.encode(sitePreferences), forKey: Keys.sitePreferences) }
     }
 
     private enum Keys {
@@ -230,7 +231,11 @@ final class BrowserSettings {
         static let legacySiteZooms = "settings.siteZooms"
     }
 
-    init(defaults: UserDefaults, device: UserDefaults = ProfileStorage.device) {
+    convenience init(defaults: UserDefaults, device: UserDefaults = ProfileStorage.device) {
+        self.init(defaults: defaults, device: device, watches: true)
+    }
+
+    private init(defaults: UserDefaults, device: UserDefaults, watches: Bool) {
         self.defaults = defaults
         self.device = device
         device.register(defaults: [Keys.phoneRemote: false, Keys.askBeforeSharedLinks: false])
@@ -319,19 +324,97 @@ final class BrowserSettings {
             FullScreenPlayer(rawValue: defaults.string(forKey: Keys.fullScreenPlayer) ?? "") ?? .native
         clickThroughLayers = defaults.bool(forKey: Keys.clickThroughLayers)
         defaults.removeObject(forKey: Keys.removedICloudSync)
+        // A list this build cannot read stays as it is, read-only for the run (`storedList`).
         sitePreferences =
-            CompactJSON.decode(SitePreferenceList.self, from: defaults.data(forKey: Keys.sitePreferences))
+            defaults.storedList(forKey: Keys.sitePreferences) { ListJSON.decode(SitePreferenceList.self, from: $0) }
             ?? SitePreferenceList()
-        if let stored = CompactJSON.decode(SiteZooms.self, from: defaults.data(forKey: Keys.siteZooms)) {
+        if let stored = defaults.storedList(
+            forKey: Keys.siteZooms, decode: { ListJSON.decode(SiteZooms.self, from: $0) })
+        {
             siteZooms = stored
         } else if let legacy = defaults.dictionary(forKey: Keys.legacySiteZooms) as? [String: Double] {
             // An initializer's assignment does not run didSet, so the moved list is written here.
             siteZooms = SiteZooms(legacy: legacy)
-            defaults.set(CompactJSON.encode(siteZooms), forKey: Keys.siteZooms)
+            defaults.set(ListJSON.encode(siteZooms), forKey: Keys.siteZooms)
         } else {
             siteZooms = SiteZooms()
         }
         defaults.removeObject(forKey: Keys.legacySiteZooms)
+        // The keep suite refused a write (its cap, or a list this build cannot read): the change
+        // is undone here, and BrowserViewController says so.
+        guard watches else { return }
+        refusalObserver = NotificationCenter.default.addObserver(
+            forName: KeepDefaults.writeRefused, object: nil, queue: .main
+        ) { [weak self] note in
+            let suite = (note.object as AnyObject?).map(ObjectIdentifier.init)
+            MainActor.assumeIsolated {
+                guard let self, suite == ObjectIdentifier(self.defaults) || suite == ObjectIdentifier(self.device)
+                else { return }
+                self.revertToStored()
+            }
+        }
+    }
+
+    @ObservationIgnored private var refusalObserver: (any NSObjectProtocol)?
+    @ObservationIgnored private var reverting = false
+
+    /// Every setting back to what its suite holds: a refused write never leaves a choice on
+    /// screen that would be gone at the next launch. Settings the suite still holds are
+    /// assigned their own value, which writes nothing new.
+    func revertToStored() {
+        guard !reverting else { return }
+        reverting = true
+        defer { reverting = false }
+        let stored = BrowserSettings(stored: defaults, device: device)
+        func take<Value: Equatable>(_ path: ReferenceWritableKeyPath<BrowserSettings, Value>) {
+            if self[keyPath: path] != stored[keyPath: path] { self[keyPath: path] = stored[keyPath: path] }
+        }
+        take(\.searchEngines)
+        take(\.userAgentMode)
+        take(\.homePage)
+        take(\.accentTheme)
+        take(\.searchSuggestions)
+        take(\.blockAds)
+        take(\.restoreTabs)
+        take(\.httpsOnly)
+        take(\.globalPrivacyControl)
+        take(\.clearHistoryOnExit)
+        take(\.openPopupsInNewTab)
+        take(\.cursorSpeed)
+        take(\.scrollSpeed)
+        take(\.edgeScrolling)
+        take(\.snapToLinks)
+        take(\.modeSwitch)
+        take(\.arrowButtons)
+        take(\.touchSurface)
+        take(\.defaultZoom)
+        take(\.fitNarrowPages)
+        take(\.showHints)
+        take(\.darkPages)
+        take(\.minimumFontSize)
+        take(\.textSize)
+        take(\.boldText)
+        take(\.hideStickyBars)
+        take(\.phoneRemote)
+        take(\.phoneRemoteNetwork)
+        take(\.askBeforeSharedLinks)
+        take(\.pageMargins)
+        take(\.tabSwitchMedia)
+        take(\.fullScreenPlayer)
+        take(\.clickThroughLayers)
+        take(\.answerCookieBanners)
+        take(\.blockAllCookies)
+        take(\.hideNowPlaying)
+        take(\.trustedClicks)
+        take(\.pageHover)
+        take(\.siteZooms)
+        take(\.sitePreferences)
+    }
+
+    /// The settings as `defaults` holds them, for `revertToStored` to compare with: it watches
+    /// nothing.
+    private convenience init(stored defaults: UserDefaults, device: UserDefaults) {
+        self.init(defaults: defaults, device: device, watches: false)
     }
 
     /// The zoom a page of `url` loads at: the site's, else Default Page Zoom. In a private tab a

@@ -26,7 +26,9 @@ import Testing
             VideoWrite(clear: false, positions: store.allPlaybackPositions(), subtitleDelays: store.allSubtitleDelays())
         )
         #expect(other.allHistory() == store.allHistory())
-        #expect(other.allHistory().first?.visitCount == 2, "the count travels, not one visit per entry")
+        // "Two" was visited last, with a clock that said earlier: newest goes by the visit, not the date.
+        #expect(other.allHistory().map(\.title) == ["Two", "One"])
+        #expect(other.allHistory().last?.visitCount == 2, "the count travels, not one visit per entry")
         #expect(other.allPlaybackPositions() == store.allPlaybackPositions())
         #expect(other.allSubtitleDelays() == store.allSubtitleDelays())
         #expect(other.continueWatching(limit: 10).map(\.title) == ["Film"], "Continue Watching shows it again")
