@@ -909,7 +909,7 @@ password, no spaces, at most 300 characters (`SearchTemplate.refusal`).
 Each refusal has its sentence on the TV and its notice on the phone.
 `SearchEngine`'s raw values stay as they were: they are what Search Engine
 stored, and still store for a built-in default. Storage and its budget:
-[`storage.md`](storage.md#userdefaults-budget).
+[`storage.md`](storage.md#the-keep-suites-shares).
 
 ### Page zoom
 
@@ -1173,7 +1173,7 @@ stored in `Caches/FavoriteIcons` under its hash. Every bookmark on that
 origin keeps the file name, the manifest's `theme_color` (drawn behind an
 icon with transparent parts) and its short name (else its name), which the
 tile shows instead of the page title; budget and sizes in
-[`storage.md`](storage.md#userdefaults-budget). Nothing changes when the
+[`storage.md`](storage.md#the-keep-suites-shares). Nothing changes when the
 site has neither a manifest icon nor a touch icon. A private tab never
 reads or fetches any of it. In the simulator, favouriting `/manifest`
 fetched the manifest and its 512-pixel "any" icon (not the 192 maskable
@@ -1819,7 +1819,7 @@ one text in the lists' syntax, comments and blank lines kept. Network
 rules, `##` hiding, `#@#` and `@@` exceptions, `$important`, and
 scriptlets in either syntax (`##+js(…)`, `#%#//scriptlet(…)`) all work.
 The text is a profile's (`MyFilters`, `blocking.myFilters` in its suite,
-30 KB of text; [`storage.md`](storage.md#userdefaults-budget)), with one
+30 KB of text; [`storage.md`](storage.md#the-keep-suites-shares)), with one
 switch for all of it.
 
 A save keeps the text and converts it with the lists' converter and
@@ -2742,7 +2742,7 @@ own AVPlayerViewController
   event, and lost it with the event alone.
 - A video opened again from its start (the page at less than 5 s) starts
   where the player last stopped in it, if that was saved (see
-  [`storage.md`](storage.md#the-store)). The position is saved
+  [`storage.md`](storage.md#the-churn-suite)). The position is saved
   when the player closes and every 10 s while it plays, and the key leaves
   out the source's query and host within its site, so a signed or
   rotating address still matches (on the TV, `/video?signed=1`: played
@@ -2913,7 +2913,7 @@ own AVPlayerViewController
     plays again the file is back as its track and shown, ahead of the
     page's own starting choice. Clear History, Clear History On Exit and
     the Library's history deletes take it with the positions
-    ([`storage.md`](storage.md#the-store)). Remove on the phone
+    ([`storage.md`](storage.md#the-churn-suite)). Remove on the phone
     takes it out of the player and forgets it.
   - The site's own player gets no file. A `<track>` (or `addTextTrack`)
     added to the playing video shows only where the site's player draws

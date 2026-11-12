@@ -101,9 +101,9 @@ Record the tvOS build (Settings > General > About) with every result.
     and the last heartbeat, and the suites are gone. Then `-WBStorageKillProbe
     many` (ten suites of 448 KB, 4.5 MB in all): alive 60 s later means no
     cap on the whole app up to 4.5 MB while each suite stays under the
-    warning. If the TV kills the two-suite run, the store's per-suite
-    budget is wrong for it: launch with `-WBStoreBudgetAppWide YES` until
-    the default changes ([`storage.md`](storage.md#the-store)).
+    warning. If the TV kills the two-suite run, the suites' caps are wrong
+    for it, and the layout must change before anything else
+    ([`storage.md`](storage.md#files)).
 10d. **History, tabs, positions and add-ons survive a purge.** With a few
     pages in history, a video position on Continue Watching, three tabs and
     a userscript and an extension installed, wait 5 s, then purge: a real one as in 8, or, with the owner's go-ahead,
