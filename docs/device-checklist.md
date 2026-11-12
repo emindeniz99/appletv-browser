@@ -114,7 +114,7 @@ Record the tvOS build (Settings > General > About) with every result.
     add-on files from UserDefaults`.
 10e. **The store's times on the TV.** Copy the log after a normal launch and
     record its `Store opened in <n> ms, history in <n> ms` line. Then
-    launch with `-WBStoreBenchmark 1,8` while nobody uses the TV (the
+    launch with `-WBStoreBenchmark YES` while nobody uses the TV (the
     screen does not answer for a while), wait 2 minutes, and record its
     `benchmark` lines against the Mac's in [`storage.md`](storage.md#measured).
 

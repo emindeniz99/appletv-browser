@@ -990,7 +990,47 @@ ask to delete, and it never runs for damaged data, which is handled as in
 
 ### Measured
 
-Filled in from `StoreBenchmark` once the store is built.
+`StoreBenchmark` (`-WBStoreBenchmark YES` in the app, `StoreBenchmarkTests`
+with `STORE_BENCHMARK=1`) encodes and decodes history at its cap of 5,000
+pages, then writes two made-up profiles and reads back each suite's size.
+Its words, hosts and numbered paths compress worse than real history (real
+pages compressed somewhat better in the coordinator's measurement of
+2026-11-10). Measured on 2026-11-12 in the tvOS 27.2 simulator (a Debug
+build of the app) and on the Mac (a Debug build of the tests); the median
+of five runs:
+
+| History, 5,000 pages | Simulator | Mac |
+| --- | ---: | ---: |
+| JSON | 705 KB | 705 KB |
+| Stored, LZMA | 130 KB | 130 KB |
+| Encode: JSON, then LZMA | 192 ms | 163 ms |
+| of that, the JSON alone | 10 ms | 10 ms |
+| Decode | 43 ms | 47 ms |
+
+| Profile | realistic | heavy |
+| --- | --- | --- |
+| Made of | 2,000 pages, 12 tabs with up to 8 pages behind each, 60 videos, 2 subtitle files, 300 bookmarks, 20 KB of add-on values | 5,000 pages, 60 tabs with up to 30 pages behind each, 500 videos, 20 subtitle files, 3,000 bookmarks, 300 KB of add-on values |
+| Churn suite as a plist | 93 KB: history 54, subtitles 32, tabs 5, positions 3, delays 2 | 225 KB: history 127, subtitles 47 (3 of the 20 files), tabs 26, positions 18, delays 9 |
+| Add-on data suite | 5 KB | 54 KB |
+| Keep suite, the bookmarks alone | 9 KB | 74 KB |
+| Written (simulator) | 130 ms | 1,106 ms |
+| Reopened, then history (simulator) | 13 ms, 19 ms more | 13 ms, 47 ms more |
+
+- LZMA is almost all of an encode. Every history write encodes the whole
+  list, two seconds after a visit, off the main actor: on the simulator
+  that is 192 ms at the cap. The TV may be about three times slower, so
+  about 0.6 s, past the 300 ms at which history would be cut into
+  chunks. It ships as one blob, as the owner asked; whether to cut it is the
+  owner's call once the TV's own figure is in (device checklist 10e).
+- The shares hold the heavy profile: its history took 127 of 220 KB and
+  its tabs 26 of 120 KB. Real Back and Forward lists are larger than the
+  benchmark's (a tab with about fifty pages behind it took some 25 KB,
+  [Tab history](#tab-history)), which is what the tabs' share is for.
+  Subtitle files from the phone fill their 48 KB with two or three films.
+- 10,000 typical bookmarks took 227 KB as rows sealed with LZMA, of the
+  share's 328 KB (`DefaultsBudgetTests`); as columns they took 204 KB.
+- Over 5,000 pages, a search that matches nothing took 11 ms and
+  Frequently Visited 32 ms in the Debug build of the tests on the Mac.
 
 ### Tab history
 
