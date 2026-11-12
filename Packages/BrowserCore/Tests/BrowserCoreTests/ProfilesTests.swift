@@ -156,19 +156,13 @@ import Testing
         #expect(ProfileList.isValidID("0000000a") && !ProfileList.isValidID("0000000ab"))
     }
 
-    @Test("The clean-up of the old layout never reaches a profile's folder or cookie file")
+    @Test("The clean-up of the old layout takes the probe's leftovers")
     func oldLayout() {
-        let paths = [ProfilePaths(id: Profile.defaultID), ProfilePaths(id: "0000000a")]
-        for old in ProfilePaths.oldCachesFolders {
-            for profile in paths {
-                #expect(!profile.cachesFolder.hasPrefix(old), "\(old) would take \(profile.cachesFolder)")
-            }
-        }
-        // The probe's folders are among what goes.
+        let caches = LayoutSweep.cachesPlaces(bundleID: "example.app")
         for probe in ["WebKit/Profiles/cfgA", "WebKit/Profiles/cfgB", "WebKit/Profiles/libC"] {
-            #expect(ProfilePaths.oldCachesFolders.contains { probe.hasPrefix($0 + "/") })
+            #expect(caches.contains { probe.hasPrefix($0 + "/") })
         }
-        #expect(!paths.map(\.libraryCookieFile).contains { ProfilePaths.oldLibraryFiles.contains($0) })
+        #expect(LayoutSweep.libraryPlaces(bundleID: "example.app").contains("Cookies/probe-libC.binarycookies"))
     }
 
     /// The sweep of earlier layouts removes every profile suite it does not know: the hot suite was

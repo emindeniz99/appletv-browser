@@ -52,14 +52,28 @@ in the standard suite ([Files](#files)). The compiled block lists, catalogs
 and fetched lists in Caches are shared by every profile
 ([`engine.md`](engine.md#block-lists-and-profiles)).
 
-At launch, before any store is made, the app removes the places of builds
-before profiles (`Caches/WebKit/WebsiteData`, `Caches/Store`,
-`Caches/AddOns`, `Caches/ExtensionRuleLists`, the profiles probe's
-`Caches/WebKit/Profiles` and `Library/Cookies/probe-libC.binarycookies`),
+Once per layout version, at launch before any store is made, the app
+removes what earlier layouts left (`LayoutSweep` in BrowserCore): the
+places of builds before profiles (`Caches/WebKit`, which also held the
+profiles probe's folders, `Caches/Store`, `Caches/AddOns`,
+`Caches/ExtensionRuleLists` and `Library/Cookies/probe-libC.binarycookies`),
+WebKit's default store's folders that every profile's store made and
+partly shared before 2026-11-12 (`Caches/WebKit` on the TV,
+`Caches/<bundle id>/WebKit` in the simulator, `Library/WebKit/WebsiteData`
+and `Library/WebKit/<bundle id>`;
+[`bugs/2026-11-12-profiles-share-webkit-folders.md`](bugs/2026-11-12-profiles-share-webkit-folders.md)),
 each profile's SQLite store of the builds before the compact store
-(`Caches/Profiles/<id>/Store`, not read: owner, 2026-11-10), the suites of
-the SwiftData store ([Format change](#format-change)) and the old Keychain
-cookie copy. Their old keys in the standard suite stay, unread. The probe's
+(`Caches/Profiles/<id>/Store`, not read: owner, 2026-11-10), each
+profile's suites of earlier layouts, the suites of the SwiftData store
+([Format change](#format-change)) and the old Keychain cookie copy. Their
+old keys in the standard suite stay, unread. The layout version is
+`storage.layout` in the standard suite, now 1; a build that adds a place
+to the sweep raises it, so the sweep runs once more. The log line names
+what went (`Removed what earlier layouts left: Caches/WebKit,
+Caches/Profiles/0000000a/Store, suite .p.0000000a, the Keychain cookie
+copy`; the bundle id written as `<bundle id>`, never a site). A later launch that finds one of those places again
+does not delete it but logs `Back after the clean-up: <places>`, since
+only something in the running build can have made it. The probe's
 identifier store goes through WebKit, only once a profile's store exists
 and only when WebKit lists it.
 
@@ -141,7 +155,8 @@ after signing in to a local test site that sets a 30-day cookie and writes
 | Lists fetched on the TV, raw (`!#include` files are fetched again at each conversion) | `Library/Caches/Blocklists/lists/<list id>.txt` | yes |
 | Groups converted on the TV, for any profile: JSON, advanced rules and their index | `Library/Caches/Blocklists/groups/<identifier>.json`, `<identifier>.advanced.txt`, `groups-<converter format>.json` | yes |
 | The advanced-rule engine, one for each set of groups a profile uses: its rules, its index and their SHA-256; `<key>` is a digest of the groups' advanced rules' digests | `Library/Caches/Blocklists/advanced/rules-<key>.bin`, `index-<key>.bin`, `engine-<key>.json` (a few MB each) | yes |
-| WebKit's HTTP cache, Cache API, HTTP/3 hints | `Library/Caches/<bundle id>/WebKit/` (`NetworkCache`, `CacheStorage`, `AlternativeServices`) | yes |
+| WebKit's HTTP cache, Cache API | `Library/Caches/Profiles/<id>/WebKit/NetworkCache`, `.../CacheStorage` | yes |
+| WebKit's HSTS hosts, HTTP/3 hints, tracking prevention's database, media keys and the other folders WebKit keeps for a store | `Library/Caches/Profiles/<id>/WebKit/HSTS`, `AlternativeServices`, `ResourceLoadStatistics`, `MediaKeys`, `DeviceIdHashSalts`, … (`initWithDirectory:`; before 2026-11-12 WebKit's default folders, shared by every profile) | yes |
 | WebKit's shader cache | `Library/Caches/com.apple.WebKit.GPU/` | yes |
 | Site icons | `Library/Caches/Favicons/` | yes |
 | Favourites' large icons (from the site's manifest or touch icon), one PNG per distinct icon, at most 256 pixels | `Library/Caches/FavoriteIcons/<16 hex digits of its SHA-256>.png` | yes |
@@ -1349,7 +1364,7 @@ Items 6 to 10e of [`device-checklist.md`](device-checklist.md) cover these.
 - Whether the TV counts the 1 MB kill per suite as the simulator does,
   which the suites' caps rely on, and what the store's load, encode and
   write take there (items 10b to 10e).
-- Whether tvOS 27 empties `Library/Caches/WebKit/WebsiteData` the same way,
+- Whether tvOS 27 empties `Library/Caches/Profiles/<id>/WebKit` the same way,
   taking sites' local storage and IndexedDB with it.
 - Whether Keychain items outlive deleting the app on the Apple TV, as they
   did in the simulator.

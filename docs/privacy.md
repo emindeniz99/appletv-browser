@@ -182,7 +182,8 @@ in memory.
 
 | What | Where | Cleared by |
 | --- | --- | --- |
-| Cookies, cache, local storage, IndexedDB of normal tabs | The app's persistent store: cookies in `Library/Cookies`, site storage in `Caches/WebKit/WebsiteData`, the HTTP cache in `Caches/WebKit` ([`storage.md`](storage.md)) | Clear Cookies & Website Data; the caches alone by Clear Cache, which keeps cookies and site storage; tvOS may empty Caches |
+| Cookies, cache, local storage, IndexedDB of normal tabs | The profile's persistent store: cookies in `Library/Cookies/<id>.binarycookies`, site storage in `Caches/Profiles/<id>/WebKit/WebsiteData`, the HTTP cache in `Caches/Profiles/<id>/WebKit/NetworkCache` ([`storage.md`](storage.md)) | Clear Cookies & Website Data; the caches alone by Clear Cache, which keeps cookies and site storage; deleting the profile; tvOS may empty Caches |
+| The hosts that sent HSTS, HTTP/3 hints, tracking prevention's records of normal tabs | The profile's store, in `Caches/Profiles/<id>/WebKit` (until 2026-11-12 in WebKit's default folders, shared by every profile: [`bugs/2026-11-12-profiles-share-webkit-folders.md`](bugs/2026-11-12-profiles-share-webkit-folders.md)) | deleting the profile; tvOS may empty Caches. Clear Cookies & Website Data does not reach them: they are not among WebKit's public data types (from the headers, not measured) |
 | Sites with ad blocking turned off (the blocked count in the menu's header) | `UserDefaults`, at most 200 sites | Clear History and Reset Everything |
 | This Site's choices made in a private tab (zoom, Request As, Dark Pages, the reading choices, Pointer Mode, Autoplay, Pop-ups, JavaScript, Strict Security, Referrer, the three switches, hidden elements), and the menu's Dark and Pause Blocking there | memory only (`PrivateSession`) | closing the last private tab, Reset This Site in a private tab, quitting the app. Never written to disk or the log |
 | Sites with Answer Cookie Banners or Remove Tracking Parameters turned off (This Site in the menu's header) | `UserDefaults`, at most 100 sites each | Clear History and Reset Everything |
@@ -279,7 +280,9 @@ Each profile's sign-ins, site storage, history, bookmarks, tabs, settings,
 per-site choices, block list choices, userscripts and extensions are its
 own ([`storage.md`](storage.md#profiles)): every profile's WebKit store has
 its own cookie file, since a store without one shares WebKit's default
-cookies with every other store (measured, research note). A UI test
+cookies with every other store (measured, research note), and every other
+folder of the store lies in the profile's own folder, which the app checks
+before it makes the store ([`engine.md`](engine.md#website-data)). A UI test
 (`ProfileTests.testProfilesKeepSiteDataApart`) writes a cookie,
 localStorage and IndexedDB in one profile and checks that another profile
 and the default one see none of it, and that the first sees all of it after

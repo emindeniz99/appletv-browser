@@ -745,7 +745,10 @@ enum WebKitRuntime {
 /// WebKit's open source): where a persistent store keeps each kind of data. `init` makes a
 /// persistent configuration.
 @objc protocol WebKitWebsiteDataStoreConfiguration: NSObjectProtocol {
-    @objc(init) init()
+    /// Every folder of the store in `directory`. Never the plain `init`: it gives each folder not
+    /// set afterwards WebKit's default, the same for every store, and creates those folders
+    /// (docs/bugs/2026-11-12-profiles-share-webkit-folders.md).
+    @objc(initWithDirectory:) init(directory: URL)
     @objc(isPersistent) var isPersistent: Bool { get }
     /// localStorage, IndexedDB and the Cache API, one folder per origin (WebKit's "general storage").
     @objc(setGeneralStorageDirectory:) func setGeneralStorageDirectory(_ url: URL?)
