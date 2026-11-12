@@ -38,7 +38,8 @@ File names in the cells are short:
   recognizers still see its presses, the Select ones are off.
 - **Tabs grid**: All Tabs (`TabSwitcherView`).
 - **Panels**: This Site, Settings, Bookmarks, History, QR Code, Phone
-  Remote, Help, all in `PanelContainer`.
+  Remote, Help and the Remote Controls Guide (which a profile's first
+  launch opens over the browser), all in `PanelContainer`.
 - **Search**: the search screen (`UISearchController` with the system
   keyboard). The text prompt for a page's field (`PageEntryViewController`)
   behaves the same for Back.
@@ -65,7 +66,7 @@ outside a page are worked out from the single press, not watched.
 | **Back press** | Go back, else close the tab when there are others, else the start page (BVC:890); stops the picker (BVC:878). Acts when the button goes down | Cursor mode (BVC:890) | Drop (BVC:890) | Closes the menu (Menu:88) | Back to the tab's page if it has one, else tvOS leaves the app (BVC:890) | Closes it (Comp:283) | Closes it (Comp:283, Set:40) | Results to keyboard, else closes (Search:82); the prompt closes (Prompt:94) | AVKit: hides the controls, then closes the player | Puts the video back in the page; ends a page's element full screen (BVC:890) |
 | **Back double** | Two Backs: each acts at once | Two Backs | Two Backs | Closes the menu, then Back on the page | Two Backs | Closes, then Back underneath | Closes, then Back underneath | Two Backs | AVKit | Two Backs |
 | **Back hold** | System: goes to the Home Screen ([Apple](https://support.apple.com/102337)); the press-down Back runs first | System | System | System | System | System | System | System | System | System |
-| **Play/Pause press** | Menu (BVC:778) | Menu (BVC:778) | Menu; drops the grab (BVC:783) | Closes the menu (Menu:89) | Menu (BVC:778). Continue Watching card: removes it (CW:33); whether the menu also opens is unverified | Closes the focused card (Lib:69) | Tab History: opens the focused page in a new tab and switches to it (`TabHistoryView`). Free in the others | Free (unverified what the system keyboard does) | AVKit: play or pause | Menu |
+| **Play/Pause press** | Menu (BVC:778) | Menu (BVC:778) | Menu; drops the grab (BVC:783) | Closes the menu (Menu:89) | Menu (BVC:778). Continue Watching card: removes it (CW:33); whether the menu also opens is unverified | Closes the focused card (Lib:69) | Tab History: opens the focused page in a new tab and switches to it (`TabHistoryView`). Remote Controls Guide: closes it and opens the menu, as if it were not there (owner, 2026-11-12; `handlePlayPause`). Free in the others | Free (unverified what the system keyboard does) | AVKit: play or pause | Menu |
 | **Play/Pause double** | Menu, then closes it (free) | Same | Same | Closes the menu, then opens it again | Menu, then closes it | Closes two cards | Free | Free | AVKit | Same as Cursor |
 | **Play/Pause hold** | While page media plays: opens the menu, the media playing on under it. Otherwise plays the video under the pointer in the native player (`handlePlayPauseHold`) | While media plays: the menu. Otherwise plays the page's main video | Drops, then as Cursor | Unverified (SwiftUI's command) | While a tab plays behind it (Keep Playing): the menu. Otherwise free | Unverified | Free | Free | AVKit | As Cursor |
 | **Arrow press** | Touch Surface > Move Pointer (default): jumps what scrolls under the pointer, as in Scroll mode (`ArrowPress`, owner 2026-11-08: the thumb already moves the pointer). Clicks Only: an 18-point pointer step (Arrow Buttons > Move Pointer) or a page jump (Scroll Page). Link mode: moves the ring that way, or jumps the page when nothing is near (`LinkNavigation`) | Jumps what scrolls under the anchor: a panel by 0.6 of its height (half its width sideways), else the page by 0.6 screen up or down, half a screen sideways (`jumpScroll`) | Moves the grab one step | Moves focus | Moves focus | Moves focus | Moves focus; Left and Right step a choice in Settings (Set:271) and This Site (Site:91) | Moves on the keyboard | AVKit: Left and Right skip back or ahead | As Cursor |
@@ -126,7 +127,7 @@ screen's controls instead, and a tap presses one (PScreen:136).
 | Phone input | Page (any mode) | Menu | Start page | Tabs grid | Panels | Search | Native player |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Back** | As the remote's Back up to the tab's first page (stops the picker, puts an enlarged video back, Cursor mode, drop, go back), then nothing: never closes the tab or leaves the app (BVC:947, Phone:297) | Closes the menu (PScreen:181) | Back to the tab's page if it has one, else nothing | Closes it | One level: an alert's Cancel, a pushed page, else the panel through its own dismiss (PScreen:181) | Closes it | Closes the player |
-| **Menu** | Opens the menu (Play/Pause without the double-press wait) | Closes the menu | Opens the menu | Nothing | Nothing | Nothing | Nothing |
+| **Menu** | Opens the menu (Play/Pause without the double-press wait) | Closes the menu | Opens the menu | Nothing | Remote Controls Guide: closes it and opens the menu, as the remote's Play/Pause. Nothing in the others | Nothing | Nothing |
 | **Home** | Home page or start page, as the menu's Home | Closes the menu, then Home | Home | Closes it, then Home | Closes it, then Home | Closes it, then Home | Refused (`busy`) |
 | **Select** | As the remote's Select press (BVC:739) | Activates the focused button (PScreen:166) | Activates the focused item | Opens the focused tab | Activates the focused row | A focused result row (unverified); the keyboard's keys are not listed, so with focus there it answers `nothing-focused`: use the Type tab | Activates the player's focused control (unverified); Now Playing drives the player |
 | **List tap** | No list | Presses that button | Presses that item | Opens that tab | Presses that row | Presses that row | No list |
@@ -144,7 +145,8 @@ Ranked by how natural each would be for a new action:
 
 1. **Play/Pause in a panel** (This Site, Settings, Bookmarks, History).
    Free in panels but Tab History, where it opens the focused page in a
-   new tab (owner, 2026-11-09). In Bookmarks and History it could do what it
+   new tab (owner, 2026-11-09), and the Remote Controls Guide, where it
+   opens the menu (owner, 2026-11-12). In Bookmarks and History it could do what it
    does in the tabs grid: remove the focused item.
 2. **Arrow hold in Scroll mode.** A held arrow jumps once and then nothing;
    it could keep scrolling while held, as the clickpad's edges do in tvOS's

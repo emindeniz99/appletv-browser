@@ -69,6 +69,10 @@ final class BlocklistLibrary {
     /// failed group is picked again at every refresh until it converts, so this is current.
     /// Memory only: the diagnostics log keeps the history.
     private(set) var conversionFailures: [String: ConversionFailure] = [:]
+    /// How many `trusted-` scriptlet rules each list added by address lost at its last conversion
+    /// here, or has in its cached text (BlocklistLibrary+Filters.swift): what the TV asks about.
+    /// Memory only; the answers live with the lists.
+    @ObservationIgnored var trustedRuleCounts: [String: Int] = [:]
 
     enum Activity: Equatable {
         case fetching(String)
@@ -174,6 +178,7 @@ final class BlocklistLibrary {
         custom = profile.custom
         mine = profile.mine
         myFiltersFailure = nil
+        countTrustedRulesInCache()
         rebuildLists()
         hasProfile = true
         apply()
@@ -612,6 +617,7 @@ final class BlocklistLibrary {
                 let replaced = { (old: GroupSource) in
                     converted.contains {
                         $0.group == old.group && $0.listIDs == old.listIDs && $0.prunedAgainst == old.prunedAgainst
+                            && $0.trustedLists == old.trustedLists
                     }
                 }
                 try UpdatedGroups.save(current.filter { !replaced($0) } + converted, in: folder)
@@ -675,7 +681,7 @@ final class BlocklistLibrary {
         let covered =
             raws.contains { $0.list.group == HostPruning.group }
             ? await coveredHosts(by: group.prunedAgainst, listsFolder: listsFolder) : []
-        let text = try await GroupConversion.text(raws, covered: covered) { url in
+        let (text, dropped) = try await GroupConversion.prepare(raws, covered: covered) { url in
             switch await self.fetch(url, maxBytes: BlocklistRefresh.maxListBytes, allowsHTTP: allowsHTTP) {
             case .ok(let body, _, _):
                 guard let text = String(data: body, encoding: .utf8) else { throw FetchFailure("not UTF-8") }
@@ -684,6 +690,7 @@ final class BlocklistLibrary {
             case .failed(let reason): throw FetchFailure(reason)
             }
         }
+        if allowsHTTP { noteTrustedRules(in: group, dropped: dropped) }
         Diagnostics.log(
             .storage,
             "Converting block list group \(group.name): lists \(group.listIDs.joined(separator: ", ")); "
@@ -716,7 +723,7 @@ final class BlocklistLibrary {
         let source = GroupSource(
             group: group.name, listIDs: group.listIDs, sha256: RuleListIdentifier.sha256(data), rules: result.rules,
             origin: .updated, advancedSHA256: advanced.isEmpty ? nil : RuleListIdentifier.sha256(advanced),
-            prunedAgainst: group.prunedAgainst)
+            prunedAgainst: group.prunedAgainst, trustedLists: group.trustedLists)
         do {
             try FileManager.default.createDirectory(
                 at: folder.appending(path: "groups", directoryHint: .isDirectory), withIntermediateDirectories: true)
@@ -846,6 +853,9 @@ enum UpdatedGroups {
         /// a hosts group matches no wanted one (it is pruned against the other groups) and is
         /// converted again.
         var prunedAgainst: [String]?
+        /// The custom group's lists whose trusted rules were kept (`BlocklistGroup.trustedLists`);
+        /// nil for none.
+        var trustedLists: [String]?
         /// My Filters' group only: the exceptions it hands the others, in `exceptions-<digest>.json`.
         var exceptions: ExceptionTail?
     }
@@ -872,7 +882,7 @@ enum UpdatedGroups {
             GroupSource(
                 group: $0.group, listIDs: $0.listIDs, sha256: $0.sha256, rules: $0.rules, origin: .updated,
                 advancedSHA256: $0.advancedSHA256,
-                prunedAgainst: $0.prunedAgainst ?? [], exceptions: $0.exceptions)
+                prunedAgainst: $0.prunedAgainst ?? [], trustedLists: $0.trustedLists ?? [], exceptions: $0.exceptions)
         }
     }
 
@@ -883,7 +893,8 @@ enum UpdatedGroups {
         let stored = sources.map {
             Stored(
                 group: $0.group, listIDs: $0.listIDs, sha256: $0.sha256, rules: $0.rules,
-                advancedSHA256: $0.advancedSHA256, prunedAgainst: $0.prunedAgainst, exceptions: $0.exceptions)
+                advancedSHA256: $0.advancedSHA256, prunedAgainst: $0.prunedAgainst,
+                trustedLists: $0.trustedLists.isEmpty ? nil : $0.trustedLists, exceptions: $0.exceptions)
         }
         try JSONEncoder().encode(stored).write(to: groups.appending(path: index), options: .atomic)
         let keep = Set(

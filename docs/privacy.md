@@ -104,8 +104,12 @@ checked on the Apple TV or on a household iPhone.
 
 The advanced rules do put code into pages. For each page the app injects
 the scriptlets its lists name for that site (code from AdGuard's scriptlet
-library, with the list supplying only arguments; `trusted-` scriptlets only
-from uBlock Origin's own lists and AdGuard's fully trusted ones), and CSS.
+library, with the list supplying only arguments; `trusted-` scriptlets,
+which click buttons, set cookies and change page code for you, only from
+uBlock Origin's own lists, AdGuard's fully trusted ones, My Filters, and a
+list added by address once you answered Allow to the TV's question about
+it, which asks once per list and keeps the answer with the list:
+[`engine.md`](engine.md#trusted-rules-from-a-list-added-by-address)), and CSS.
 Some scriptlets wrap the page's own `fetch` or `XMLHttpRequest` to cut ads
 out of the responses, or set the page's own cookies and storage as the rule
 says; none sends anything elsewhere (`google-ima3-dai`, which would, is left
@@ -132,6 +136,20 @@ add-ons' names, versions, the host or file name they came from, and the
 site rules saved for normal tabs; never the hosts a script was allowed to
 reach, what add-ons store, or a private tab's site or the rules it keeps
 in memory.
+
+A restore from a backup or a copy from another profile brings
+userscripts and extensions back with their code, and none of it runs
+until the TV says yes (owner, 2026-11-12). Each one the restore wrote is
+kept switched off and waiting; when the profile opens, the TV lists them,
+each with what it runs on, and only Install switches them on as the
+backup had them. Don't Install removes them with what they store; Back
+leaves them waiting until the profile opens again. It is the install
+sheet's kind of question: a paired phone lists its buttons, as it lists
+the sheet's (`installSheet.*`). While one waits its
+switch cannot be turned on, from the TV or the phone. Built-in scripts are
+the app's own code, so a restore takes their switches as before, and an
+add-on whose code the file did not carry comes back as Needs Reinstalling,
+which is the install sheet again ([`storage.md`](storage.md#backup)).
 
 - Private tabs run no userscript or extension until you turn it on for that
   script or extension. What one stores from a private tab stays in memory

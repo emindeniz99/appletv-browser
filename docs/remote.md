@@ -1187,7 +1187,10 @@ sections into Kids and opens it again. Its private tabs close.") and sends
 shows "Restored from a backup", and answers `{"t":"restore","op":"done",
 "id","mode","sections":[{"id","report"}]}`, which the sheet lists. A
 preview waits ten minutes, and a profile switch drops it
-(`restore-gone`).
+(`restore-gone`). Userscripts and extensions restored with their code then
+wait for the TV's Restored Add-ons question, as any code install waits for
+the install sheet; the phone lists its buttons as it lists the sheet's
+([`privacy.md`](privacy.md#userscripts-and-extensions)).
 
 Opening the same profile again is not a switch to another person: the
 phone that restored stays unlocked, as every unlocked session does, where
@@ -1314,7 +1317,10 @@ address and a name. `{"t":"filters","op":"add","url","name"}` (512 and
 `CustomBlocklists.Refusal`; a test holds the two lists together);
 `{"t":"filters","op":"list","id","value"}` turns one on or off and
 `{"t":"filters","op":"remove","id"}` removes it. The same lists are in the
-Settings page's block lists, under Added by Address.
+Settings page's block lists, under Added by Address. A list with `trusted-`
+scriptlets is asked about on the TV, never on the phone, and while that
+question is open the phone's commands answer `busy`
+([`engine.md`](engine.md#trusted-rules-from-a-list-added-by-address)).
 
 **Quick add.** The This Site sheet's Add Rule for This Site opens My
 Filters with `<site>##` on a new line at the end of the box, the cursor

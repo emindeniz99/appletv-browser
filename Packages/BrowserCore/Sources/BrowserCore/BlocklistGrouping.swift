@@ -26,15 +26,22 @@ public struct BlocklistGroup: Equatable, Sendable {
     /// against other lists make other JSON, so a profile with another list off elsewhere needs
     /// its own hosts group.
     public var prunedAgainst: [String]
+    /// For the group of lists added by address, those whose `trusted-` scriptlets the profile
+    /// allowed (`CustomBlocklist.trustedRules`), in the group's order; empty for every other group.
+    /// Part of what the group is, as `prunedAgainst` is: the same lists with other answers make
+    /// other advanced rules, so a profile that did not allow them gets a group of its own.
+    public var trustedLists: [String]
 
     public init(
-        name: String, listIDs: [String], estimatedRules: Int, isOverLimit: Bool = false, prunedAgainst: [String] = []
+        name: String, listIDs: [String], estimatedRules: Int, isOverLimit: Bool = false, prunedAgainst: [String] = [],
+        trustedLists: [String] = []
     ) {
         self.name = name
         self.listIDs = listIDs
         self.estimatedRules = estimatedRules
         self.isOverLimit = isOverLimit
         self.prunedAgainst = prunedAgainst
+        self.trustedLists = trustedLists
     }
 }
 

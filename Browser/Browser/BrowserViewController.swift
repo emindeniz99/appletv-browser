@@ -64,6 +64,8 @@ final class BrowserViewController: UIViewController {
     /// The install sheet's controller while it is presented (`presentInstallSheet`). Anything
     /// that dismisses it (a deep link, the menu) ends it, so a stale flag cannot block the next.
     private weak var installSheet: UIViewController?
+    /// The Remote Controls Guide while it is presented (`presentControlsGuide`).
+    private weak var controlsGuide: UIViewController?
     private var isShowingInstallSheet: Bool { installSheet?.presentingViewController != nil }
     /// The last install sheet's address and when it closed.
     private var lastInstallRequest: (url: URL, closed: Date)?
@@ -437,11 +439,14 @@ final class BrowserViewController: UIViewController {
         super.viewDidAppear(animated)
         if !BrowserWebView.isEngineAvailable {
             presentEngineUnavailableAlert()
+        } else if TVQuestions.shared.ask(in: self) {
+            // Code waiting for the TV's yes comes first (restored add-ons, trusted rules); the
+            // guide, if due, waits for the profile's next launch.
         } else if settings.showHints, !ProfileContext.current.isGuest, !ProfileLockState.isLocked {
             // Not over the locked picker: the guide waits for the profile's next launch.
             // Guest's settings start from the defaults every time: it would open on the guide.
             settings.showHints = false
-            presentPanel(ControlsGuideView(dismiss: { [weak self] in self?.dismiss(animated: true) }))
+            presentControlsGuide()
         }
     }
 
@@ -1023,11 +1028,35 @@ final class BrowserViewController: UIViewController {
         }
     }
 
-    /// Also what agent access's `key playpause` calls (`AgentInspector`).
+    /// Also what agent access's `key playpause` and the phone's Menu call (`AgentInspector`,
+    /// `PhoneRemote`). Over the Remote Controls Guide it closes the guide and opens the menu, as if
+    /// the guide were not there (owner, 2026-11-12): a fresh profile opens on the guide, and before
+    /// this Play/Pause did nothing until it was closed.
     @objc func handlePlayPause() {
+        if isShowingControlsGuide {
+            PressLog.note("Play/Pause tap: closes the controls guide, then menu")
+            cancelGrab()
+            dismiss(animated: true) { [weak self] in self?.presentMenu() }
+            return
+        }
         PressLog.note("Play/Pause tap: \(presentedViewController == nil ? "menu" : "screen open, nothing")")
         cancelGrab()
         if presentedViewController == nil { presentMenu() }
+    }
+
+    /// The Remote Controls Guide is on top, with nothing over it.
+    var isShowingControlsGuide: Bool {
+        guard let guide = controlsGuide else { return false }
+        return presentedViewController === guide && guide.presentedViewController == nil
+    }
+
+    /// The Remote Controls Guide: at a profile's first launch, from Settings and from the menu.
+    /// The guide's own Play/Pause comes back here (`ControlsGuideView.openMenu`).
+    private func presentControlsGuide() {
+        controlsGuide = presentPanel(
+            ControlsGuideView(
+                dismiss: { [weak self] in self?.dismiss(animated: true) },
+                openMenu: { [weak self] in self?.handlePlayPause() }))
     }
 
     /// A held Select on a page with nothing to drag: pointer, then link mode, then Clicks Only,
@@ -2503,10 +2532,7 @@ final class BrowserViewController: UIViewController {
                     },
                     onClearHistory: { [weak self] in self?.clearHistory() },
                     onShowControls: { [weak self] in
-                        self?.dismiss(animated: true) {
-                            self?.presentPanel(
-                                ControlsGuideView(dismiss: { [weak self] in self?.dismiss(animated: true) }))
-                        }
+                        self?.dismiss(animated: true) { self?.presentControlsGuide() }
                     },
                     dismiss: { [weak self] in
                         // Website Settings may have changed a site's agent or Dark Pages.
@@ -2571,7 +2597,7 @@ final class BrowserViewController: UIViewController {
             let newTab = tabManager.newTab(url: settings.homePageURL, select: true, after: tab, isPrivate: true)
             if newTab.url == nil { presentSearch() }
         case .controls:
-            presentPanel(ControlsGuideView(dismiss: { [weak self] in self?.dismiss(animated: true) }))
+            presentControlsGuide()
         case .toggleSiteBlocking:
             // In a private tab the choice is for private tabs only, until they are closed.
             guard let url = tab.url, let site = BlockingOffSites.site(of: url) else { return }

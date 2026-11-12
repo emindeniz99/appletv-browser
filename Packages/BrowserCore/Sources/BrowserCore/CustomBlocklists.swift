@@ -6,7 +6,9 @@
 //  profile (`blocking.customLists` in the profile's suite, `DefaultsBudget.customBlocklists`).
 //  Each becomes a `Blocklist` of the `custom` kind, so it is fetched, refreshed, checked and
 //  converted on the TV as a catalog list is, with the same failure handling, in a group of its
-//  own (`BlocklistGrouping.customGroup`). Its scriptlets are not trusted (`ScriptletTrust`).
+//  own (`BlocklistGrouping.customGroup`). Its `trusted-` scriptlets run only once the TV asked
+//  and the answer, kept with the list (`trustedRules`), was Allow (docs/engine.md, Trusted rules
+//  from a list added by address); until then they are dropped (`ScriptletTrust`).
 //
 
 import Foundation
@@ -16,17 +18,23 @@ public struct CustomBlocklist: Codable, Equatable, Sendable {
     public var url: URL
     public var name: String
     public var isEnabled: Bool
+    /// The TV's answer to "Allow Trusted Rules?" for this list in this profile: true for Allow,
+    /// false for Don't Allow, nil until it was asked. It stays through the list's updates, whatever
+    /// its trusted rules become (owner, 2026-11-12), and goes with the list when it is removed.
+    public var trustedRules: Bool?
 
-    public init(url: URL, name: String, isEnabled: Bool = true) {
+    public init(url: URL, name: String, isEnabled: Bool = true, trustedRules: Bool? = nil) {
         self.url = url
         self.name = name
         self.isEnabled = isEnabled
+        self.trustedRules = trustedRules
     }
 
     private enum CodingKeys: String, CodingKey {
         case url = "u"
         case name = "n"
         case isEnabled = "on"
+        case trustedRules = "t"
     }
 
     /// What every custom list's id starts with.
@@ -40,7 +48,9 @@ public struct CustomBlocklist: Codable, Equatable, Sendable {
         idPrefix + RuleListIdentifier.sha256(Data(url.absoluteString.utf8)).prefix(12)
     }
 
-    /// The list as the block list code sees it: never on by default, never trusted.
+    /// The list as the block list code sees it: never on by default, and not trusted as a catalog
+    /// list is. Whether its trusted rules run is the profile's answer, which its group carries
+    /// (`BlocklistGroup.trustedLists`), since the same list is one on the device for every profile.
     public var blocklist: Blocklist {
         Blocklist(id: id, title: name, url: url, kind: .custom, isDefault: false, isTrusted: false)
     }
@@ -90,6 +100,16 @@ public struct CustomBlocklists: Codable, Equatable, Sendable {
     }
 
     public var enabledIDs: Set<String> { Set(lists.filter(\.isEnabled).map(\.id)) }
+
+    /// The lists whose trusted rules the TV's answer allowed.
+    public var trustedIDs: Set<String> { Set(lists.filter { $0.trustedRules == true }.map(\.id)) }
+
+    /// Keeps the TV's answer about a list's trusted rules.
+    public mutating func setTrustedRules(_ allowed: Bool, id: String) -> Refusal? {
+        guard let index = lists.firstIndex(where: { $0.id == id }) else { return .gone }
+        lists[index].trustedRules = allowed
+        return nil
+    }
 
     /// The address the owner typed, checked: trimmed, http or https, a host, no credentials.
     public static func address(_ text: String) -> Result<URL, Refusal> {
@@ -158,9 +178,16 @@ public struct CustomBlocklists: Codable, Equatable, Sendable {
         return nil
     }
 
-    /// Whether the lists fit their share as the app writes them.
+    /// Whether the lists fit their share as the app writes them, each measured with an answer
+    /// about its trusted rules: answering later must never push the lists past the share, where a
+    /// load would drop the last ones (`valid`).
     public func fits(_ share: DefaultsBudget.Share = DefaultsBudget.customBlocklists) -> Bool {
-        DefaultsBudget.fits(lists, in: share) && lists.count <= Self.maxLists
+        let answered = lists.map { list in
+            var list = list
+            list.trustedRules = list.trustedRules ?? false
+            return list
+        }
+        return DefaultsBudget.fits(answered, in: share) && lists.count <= Self.maxLists
     }
 
     /// The lists a load or a restore keeps: each one whose address and name pass the checks an
@@ -210,8 +237,15 @@ public struct ProfileBlocklists: Equatable, Sendable {
     /// The groups this profile's lists make (`BlocklistGrouping`), My Filters' last: its
     /// exceptions are also appended after every other group's rules (`ExceptionTail`). `rules`
     /// gives a list's expected rule count; `mineRules` My Filters' converted count.
+    /// A group of lists added by address names those whose trusted rules this profile allowed
+    /// (`BlocklistGroup.trustedLists`), so profiles with other answers get other JSON.
     public func groups(from lists: [Blocklist], rules: (Blocklist) -> Int, mineRules: Int = 0) -> [BlocklistGroup] {
-        BlocklistGrouping.groups(for: lists.filter(isEnabled).map { ($0, rules($0)) })
-            + [mine.group(estimatedRules: mineRules)].compactMap { $0 }
+        let trusted = custom.trustedIDs
+        return BlocklistGrouping.groups(for: lists.filter(isEnabled).map { ($0, rules($0)) }).map { group in
+            guard BlocklistGrouping.isCustom(group.name) else { return group }
+            var group = group
+            group.trustedLists = group.listIDs.filter(trusted.contains)
+            return group
+        } + [mine.group(estimatedRules: mineRules)].compactMap { $0 }
     }
 }

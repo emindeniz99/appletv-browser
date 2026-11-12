@@ -812,6 +812,8 @@ private struct ColorDot: View {
 
 struct ControlsGuideView: View {
     let dismiss: () -> Void
+    /// Play/Pause over the guide: it closes and the menu opens, as if the guide were not there.
+    let openMenu: () -> Void
 
     private let rows: [(String, LocalizedStringKey, LocalizedStringKey)] = [
         ("hand.draw.fill", "Swipe", "Move the pointer — or scroll the page in Scroll mode"),
@@ -852,12 +854,14 @@ struct ControlsGuideView: View {
                     Spacer()
                     Button("Start Browsing", action: dismiss)
                         .font(.system(size: 32, weight: .semibold))
+                        .accessibilityIdentifier("controlsGuide.start")
                     Spacer()
                 }
                 .padding(.bottom, 60)
             }
             .padding(.top, 20)
         }
+        .onPlayPauseCommand(perform: openMenu)
     }
 }
 

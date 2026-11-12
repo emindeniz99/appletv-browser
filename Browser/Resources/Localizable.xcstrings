@@ -59,6 +59,22 @@
         }
       }
     },
+    "%@ %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@ · %3$@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ · %3$@"
+          }
+        }
+      }
+    },
     "%@ Suggestions" : {
       "localizations" : {
         "tr" : {
@@ -81,6 +97,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ eklendi. Anahtar sözcüğü %2$@."
+          }
+        }
+      }
+    },
+    "%@ and %lld more" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ and %2$lld more"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ve %2$lld tane daha"
           }
         }
       }
@@ -1314,6 +1346,16 @@
         }
       }
     },
+    "Allow Trusted Rules?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güvenilir Kurallara İzin Verilsin mi?"
+          }
+        }
+      }
+    },
     "Allow a new phone?" : {
       "localizations" : {
         "tr" : {
@@ -1350,6 +1392,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sayfanın tamamını kaplayıp reklam açmak için tıklamaları yakalayan görünmez bir katman, tıklamaları alttaki sayfaya geçirir. İletişim kutuları, oynatıcılar ve düğmesi olan her şey olduğu gibi kalır."
+          }
+        }
+      }
+    },
+    "And %lld more" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ve %lld tane daha"
           }
         }
       }
@@ -2838,6 +2890,16 @@
         }
       }
     },
+    "Don't Install" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurma"
+          }
+        }
+      }
+    },
     "Done" : {
       "localizations" : {
         "tr" : {
@@ -2997,6 +3059,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ hariç"
+          }
+        }
+      }
+    },
+    "Extension" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eklenti"
           }
         }
       }
@@ -3823,6 +3895,16 @@
         }
       }
     },
+    "Install Restored Add-ons?" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geri Yüklenen Eklentiler Kurulsun mu?"
+          }
+        }
+      }
+    },
     "Install Update" : {
       "localizations" : {
         "tr" : {
@@ -4228,6 +4310,16 @@
         }
       }
     },
+    "May reach %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erişebileceği yerler: %@"
+          }
+        }
+      }
+    },
     "Measuring…" : {
       "localizations" : {
         "tr" : {
@@ -4367,6 +4459,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ad"
+          }
+        }
+      }
+    },
+    "Names no sites" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiçbir site belirtmiyor"
           }
         }
       }
@@ -4631,6 +4733,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Normal"
+          }
+        }
+      }
+    },
+    "Not Now" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şimdi Değil"
           }
         }
       }
@@ -6077,6 +6189,16 @@
         }
       }
     },
+    "Runs on %@" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çalıştığı yerler: %@"
+          }
+        }
+      }
+    },
     "SHA-256" : {
       "localizations" : {
         "tr" : {
@@ -7056,6 +7178,16 @@
         }
       }
     },
+    "The answer is kept with the list. To change it, remove the list and add it again." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yanıt listeyle birlikte saklanır. Değiştirmek için listeyi kaldırıp yeniden ekleyin."
+          }
+        }
+      }
+    },
     "The certificate of %@ has expired, or the date on this Apple TV is wrong." : {
       "localizations" : {
         "tr" : {
@@ -7252,6 +7384,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kumanda başlatılamadı. Daha sonra yeniden deneyin."
+          }
+        }
+      }
+    },
+    "The restore brought back this code. None of it has run on this TV. Install turns each one on as the backup had it; Don't Install removes it with what it stored." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geri yükleme bu kodu geri getirdi. Hiçbiri bu TV'de çalışmadı. Kur, her birini yedekteki gibi açar; Kurma, onu sakladıklarıyla birlikte kaldırır."
           }
         }
       }
@@ -7756,6 +7898,16 @@
         }
       }
     },
+    "Trusted rules in this list: %lld. They act on pages for you: they can click buttons, set cookies and change a page's code, on the sites the list names. Its other rules work either way." : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu listedeki güvenilir kurallar: %lld. Sizin yerinize sayfalarda işlem yaparlar: listenin belirttiği sitelerde düğmelere tıklayabilir, çerez ayarlayabilir ve sayfanın kodunu değiştirebilirler. Listenin diğer kuralları her durumda çalışır."
+          }
+        }
+      }
+    },
     "Turn Off" : {
       "localizations" : {
         "tr" : {
@@ -7922,6 +8074,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kullanıcı Adı veya E-posta"
+          }
+        }
+      }
+    },
+    "Userscript" : {
+      "localizations" : {
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kullanıcı betiği"
           }
         }
       }

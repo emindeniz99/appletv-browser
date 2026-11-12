@@ -342,6 +342,11 @@ final class ExtensionLibrary {
 
     func setEnabled(_ on: Bool, for id: String) {
         guard let index = extensions.firstIndex(where: { $0.id == id }) else { return }
+        // Restored code waits for the TV's Install (`RestoredAddOns`), whoever turns it on.
+        guard RestoredAddOns.allowsSwitch(to: on, held: extensions[index].held) else {
+            Diagnostics.log(.storage, "A restored extension was not turned on: it waits for the TV's Install")
+            return
+        }
         extensions[index].isEnabled = on
         if !on { ExtensionHost.stopBackground(id) }
         save()
@@ -350,6 +355,16 @@ final class ExtensionLibrary {
     func setRunsInPrivateTabs(_ on: Bool, for id: String) {
         guard let index = extensions.firstIndex(where: { $0.id == id }) else { return }
         extensions[index].runsInPrivateTabs = on
+        save()
+    }
+
+    /// Extensions a restore wrote with their files, waiting for the TV's Install.
+    var heldExtensions: [InstalledExtension] { extensions.filter { $0.held != nil } }
+
+    /// Install on the TV: each held extension gets the switch the backup had.
+    func releaseHeld() {
+        guard !heldExtensions.isEmpty else { return }
+        extensions = extensions.map(RestoredAddOns.release)
         save()
     }
 }

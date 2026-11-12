@@ -733,6 +733,20 @@ holds, and what Merge and Replace would do; nothing is written yet.
   back as its record alone, which Settings marks Needs Reinstalling. Ids
   and file names are checked before they become paths, so a record cannot
   point a write outside the add-on folders.
+- Restored code waits for the TV (owner, 2026-11-12;
+  [`privacy.md`](privacy.md#userscripts-and-extensions)). Each userscript
+  and extension the restore writes with its code gets its record written
+  switched off, with the file's switch kept beside it (`held`), and runs
+  nowhere until the TV's Restored Add-ons question is answered Install
+  (`RestoredAddOns`). Don't Install removes them as Delete does. While one
+  is held its switch refuses to turn on. Built-in scripts (the app's own
+  code) take their switches from the file as before; an add-on written
+  without its code is Needs Reinstalling, which only the install sheet
+  brings back.
+- A list added by address never brings the TV's answer about its trusted
+  rules ([`engine.md`](engine.md#trusted-rules-from-a-list-added-by-address)):
+  a list keeps the answer it has in the profile, and one new to the
+  profile is asked about again.
 - The report counts per section what was added, changed, removed and kept,
   and what was skipped and why (not valid here, no room, code that does
   not match, a block list this build does not have).
@@ -750,7 +764,8 @@ each list added by address through an add's (`CustomBlocklists.valid`).
 Merge keeps the profile's rules and switch and adds each line of the
 file's it lacks while they fit, and the lists it lacks; Replace takes the
 file's. A file made before these had no such fields, and a restore of it
-leaves them alone. Add-ons apply from the next page load. The saved tabs come back even with On Launch set to
+leaves them alone. Add-ons apply from the next page load, restored code
+once the TV said Install. The saved tabs come back even with On Launch set to
 Home Page. The TV shows "Restored from a backup".
 
 ### Copying a profile

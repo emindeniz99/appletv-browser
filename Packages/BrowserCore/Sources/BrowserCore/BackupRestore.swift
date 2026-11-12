@@ -785,6 +785,11 @@ extension ProfileBackup {
             report.added += 1
         }
         if replace { report.removed += current.filter { list in !lists.contains { $0.id == list.id } }.count }
+        // The TV's answer about a list's trusted rules never comes from a file: a list keeps the
+        // one it has here, and a list new to the profile is asked about again.
+        for index in lists.indices {
+            lists[index].trustedRules = current.first { $0.id == lists[index].id }?.trustedRules
+        }
         return CustomBlocklists(lists: lists)
     }
 
@@ -973,6 +978,13 @@ extension ProfileBackup {
             }
             record.sourceURL = record.sourceURL.flatMap { BookmarkFile.webURL($0)?.absoluteString }
             record.fileName = record.fileName.map(cleanFileName)
+            // Its code waits for the TV's Install; a record without its code cannot run anyway,
+            // and only the install sheet brings the code back.
+            if code == .ok {
+                record = RestoredAddOns.hold(record)
+            } else {
+                record.held = nil
+            }
             guard addOnsFit(scripts + [record], extensions) else {
                 report.skip(.full)
                 continue
@@ -1002,6 +1014,11 @@ extension ProfileBackup {
             if let data = item.file, RuleListIdentifier.sha256(data) != record.sha256 {
                 report.skip(.digest)
                 continue
+            }
+            if item.file != nil {
+                record = RestoredAddOns.hold(record)
+            } else {
+                record.held = nil
             }
             guard addOnsFit(scripts, extensions + [record]) else {
                 report.skip(.full)

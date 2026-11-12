@@ -186,6 +186,8 @@ public struct GroupSource: Equatable, Sendable {
     public var advancedSHA256: String?
     /// The lists a hosts group was pruned against (`BlocklistGroup.prunedAgainst`).
     public var prunedAgainst: [String]
+    /// The lists whose trusted rules were kept (`BlocklistGroup.trustedLists`).
+    public var trustedLists: [String]
     /// My Filters' exceptions, appended to this JSON when it compiles (`ExceptionTail.apply`).
     /// Never stored with a group: the plan adds it for the profile whose rules they are.
     public var tail: ExceptionTail?
@@ -194,7 +196,8 @@ public struct GroupSource: Equatable, Sendable {
 
     public init(
         group: String, listIDs: [String], sha256: String, rules: Int, origin: Origin, advancedSHA256: String? = nil,
-        prunedAgainst: [String] = [], tail: ExceptionTail? = nil, exceptions: ExceptionTail? = nil
+        prunedAgainst: [String] = [], trustedLists: [String] = [], tail: ExceptionTail? = nil,
+        exceptions: ExceptionTail? = nil
     ) {
         self.group = group
         self.listIDs = listIDs
@@ -203,6 +206,7 @@ public struct GroupSource: Equatable, Sendable {
         self.origin = origin
         self.advancedSHA256 = advancedSHA256
         self.prunedAgainst = prunedAgainst
+        self.trustedLists = trustedLists
         self.tail = tail
         self.exceptions = exceptions
     }
@@ -219,10 +223,11 @@ public struct GroupSource: Equatable, Sendable {
     public var baseIdentifier: String { RuleListIdentifier.make(group: group, digest: sha256) }
 
     /// Whether this JSON was made from exactly what `group` is: its name, its lists and, for the
-    /// hosts group, the lists it was pruned against. Profiles whose groups match the same source
-    /// share its compiled list.
+    /// hosts group, the lists it was pruned against, for the custom group the lists whose trusted
+    /// rules it kept. Profiles whose groups match the same source share its compiled list.
     public func matches(_ group: BlocklistGroup) -> Bool {
         self.group == group.name && listIDs == group.listIDs && prunedAgainst == group.prunedAgainst
+            && trustedLists == group.trustedLists
     }
 }
 
@@ -269,7 +274,12 @@ public enum BlocklistPlan {
         let exact = (updated + bundled).contains { $0.matches(group) }
         let waiting = group.listIDs.filter(unconverted.contains)
         let reasons =
-            (exact ? [] : ["no JSON made from exactly its lists" + (group.prunedAgainst.isEmpty ? "" : " and pruning")])
+            (exact
+                ? []
+                : [
+                    "no JSON made from exactly its lists" + (group.prunedAgainst.isEmpty ? "" : " and pruning")
+                        + (group.trustedLists.isEmpty ? "" : " and trusted rules")
+                ])
             + (waiting.isEmpty ? [] : ["new text in \(waiting.joined(separator: ", "))"])
         return reasons.isEmpty ? nil : reasons.joined(separator: "; ")
     }

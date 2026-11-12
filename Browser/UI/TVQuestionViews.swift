@@ -1,0 +1,151 @@
+//
+//  TVQuestionViews.swift
+//  Browser
+//
+//  Two questions the TV asks before code that came from elsewhere acts on pages (owner,
+//  2026-11-12), shown by `TVQuestions`:
+//
+//  - "Allow Trusted Rules?" for a list added by address with `trusted-` scriptlets
+//    (docs/engine.md, Trusted rules from a list added by address). Only the Siri Remote answers it,
+//    as "Allow a new phone?": its buttons' identifiers start with `tvOnly.`, so no phone lists them,
+//    and while it is open the app refuses the phones' commands (`PhoneRemote.perform`). Don't Allow
+//    holds focus at the start; Menu answers Don't Allow.
+//  - "Install Restored Add-ons?" for userscripts and extensions a restore wrote with their code
+//    (docs/privacy.md, Userscripts and extensions). It is the install sheet's kind of question, so a
+//    paired phone lists its buttons as it lists the sheet's. Not Now holds focus at the start, since
+//    both other answers change something; Menu is Not Now.
+//
+//  SwiftUI, not UIAlertController: an alert's buttons do nothing when pressed from the phone
+//  (docs/bugs/2026-11-10-phone-alert-buttons-do-nothing.md), and these follow the TV's other
+//  questions (`PhoneApprovalView`, `SharePromptView`).
+//
+
+import BrowserCore
+import SwiftUI
+
+struct TrustedRulesQuestionView: View {
+    let list: CustomBlocklist
+    let rules: Int
+    let answer: (Bool) -> Void
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.6).ignoresSafeArea()
+            VStack(spacing: 30) {
+                Text("Allow Trusted Rules?")
+                    .font(.system(size: 48, weight: .bold))
+                Text(list.name)
+                    .font(.system(size: 40, weight: .bold))
+                    .lineLimit(1)
+                Text(list.url.absoluteString)
+                    .font(.system(size: 26))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Text(
+                    "Trusted rules in this list: \(rules). They act on pages for you: they can click buttons, set cookies and change a page's code, on the sites the list names. Its other rules work either way."
+                )
+                .font(.system(size: 30))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                Text("The answer is kept with the list. To change it, remove the list and add it again.")
+                    .font(.system(size: 26))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 40) {
+                    Button("Don't Allow") { answer(false) }
+                        .accessibilityIdentifier("tvOnly.trustedRules.deny")
+                    Button("Allow") { answer(true) }
+                        .accessibilityIdentifier("tvOnly.trustedRules.allow")
+                }
+                .font(.system(size: 32, weight: .semibold))
+            }
+            .padding(60)
+            .frame(maxWidth: 1300)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 40, style: .continuous))
+        }
+        .onExitCommand { answer(false) }
+    }
+}
+
+/// One add-on in "Install Restored Add-ons?": what it is and where it runs.
+struct RestoredAddOnRow: Identifiable {
+    let id: String
+    let name: String
+    let version: String
+    let isExtension: Bool
+    /// The patterns it runs on (a userscript) or the hosts it may reach (an extension); empty
+    /// for every website (a userscript with no patterns).
+    let patterns: [String]
+}
+
+enum RestoredAddOnsAnswer {
+    case install, discard, later
+}
+
+struct RestoredAddOnsQuestionView: View {
+    let addOns: [RestoredAddOnRow]
+    let answer: (RestoredAddOnsAnswer) -> Void
+
+    private static let shownPatterns = 3
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.6).ignoresSafeArea()
+            VStack(spacing: 30) {
+                Text("Install Restored Add-ons?")
+                    .font(.system(size: 48, weight: .bold))
+                Text(
+                    "The restore brought back this code. None of it has run on this TV. Install turns each one on as the backup had it; Don't Install removes it with what it stored."
+                )
+                .font(.system(size: 30))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 18) {
+                    ForEach(addOns.prefix(6)) { addOn in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(
+                                "\(addOn.name) \(addOn.version) · \(addOn.isExtension ? String(localized: "Extension") : String(localized: "Userscript"))"
+                            )
+                            .font(.system(size: 30, weight: .semibold))
+                            .lineLimit(1)
+                            Text(placeLine(addOn))
+                                .font(.system(size: 24))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
+                    }
+                    if addOns.count > 6 {
+                        Text("And \(addOns.count - 6) more").font(.system(size: 26)).foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 40) {
+                    Button("Not Now") { answer(.later) }
+                        .accessibilityIdentifier("restoredAddOns.later")
+                    Button("Install") { answer(.install) }
+                        .accessibilityIdentifier("restoredAddOns.install")
+                    Button("Don't Install", role: .destructive) { answer(.discard) }
+                        .accessibilityIdentifier("restoredAddOns.discard.destructive")
+                }
+                .font(.system(size: 32, weight: .semibold))
+            }
+            .padding(60)
+            .frame(maxWidth: 1400)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 40, style: .continuous))
+        }
+        .onExitCommand { answer(.later) }
+    }
+
+    private func placeLine(_ addOn: RestoredAddOnRow) -> String {
+        if addOn.patterns.isEmpty {
+            return addOn.isExtension ? String(localized: "Names no sites") : String(localized: "Every website")
+        }
+        let shown = addOn.patterns.prefix(Self.shownPatterns).joined(separator: ", ")
+        let more = addOn.patterns.count - Self.shownPatterns
+        let list = more > 0 ? String(localized: "\(shown) and \(more) more") : shown
+        return addOn.isExtension ? String(localized: "May reach \(list)") : String(localized: "Runs on \(list)")
+    }
+}

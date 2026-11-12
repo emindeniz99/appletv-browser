@@ -1274,7 +1274,9 @@ matching ignores the party options and cancelled uBlock Unbreak's
 `||ads.pinterest.com^$3p` with the `||ads.pinterest.com^$badfilter` meant
 for Peter Lowe's rule (audit finding 15), and `ScriptletTrust` drops `trusted-` scriptlets from every list its
 publisher does not vouch for (uBlock Origin's own lists and AdGuard's
-lists of full trust are vouched for). Conversion runs on a thread with a
+lists of full trust are vouched for; a list added by address is, once the
+TV's question was answered Allow,
+[below](#trusted-rules-from-a-list-added-by-address)). Conversion runs on a thread with a
 64 MB stack, since the engine's tries recurse once per character.
 
 `ConverterInput.hidingRule` also routes the hiding rules WebKit cannot
@@ -1900,17 +1902,62 @@ password is refused: lists are fetched without credentials, and one in
 the address would sit in the settings and their backups. So is one a
 catalog already has (that list has its own switch).
 
-Each becomes a `Blocklist` of the `custom` kind, never trusted (its
-`trusted-` scriptlets are dropped) and on only in the profile that added
-it, and from there it is a catalog list: fetched, refreshed by its own `!
-Expires:` line, checked (size, not HTML, has rules) and converted on the
-TV with the same failure handling ([Refreshing](#refreshing)). Plain HTTP
+Each becomes a `Blocklist` of the `custom` kind, on only in the profile
+that added it, and from there it is a catalog list: fetched, refreshed by
+its own `! Expires:` line, checked (size, not HTML, has rules) and
+converted on the TV with the same failure handling
+([Refreshing](#refreshing)). Its `trusted-` scriptlets run only after the
+TV asked ([below](#trusted-rules-from-a-list-added-by-address)). Plain HTTP
 is allowed for these lists and their includes only. They form a group of
 their own, `custom`, with uBlock Unbreak as every group, so adding one
 converts only that group; the hosts group is not pruned against them, so
 the bundled hosts group still matches. The same address in two profiles is
 one list on the device. Settings shows when each was fetched, or what
 stopped it (`customListProblem`), and holding Select on one offers Remove.
+
+#### Trusted rules from a list added by address
+
+`trusted-` scriptlets act on pages for the user: `trusted-click-element`
+clicks a button, `trusted-set-cookie` sets a cookie, `trusted-set-constant`
+sets any value, and `trusted-replace-fetch-response` and the other
+`trusted-replace-*` change what a page's code gets. They run from the
+built-in lists whose publishers vouch for them and from My Filters; a
+catalog list its publisher does not vouch for never runs them
+(`ScriptletTrust`). A list added by address runs them only after the TV
+asked (owner, 2026-11-12):
+
+- When the custom group converts and a list in it has trusted rules
+  (counted after its includes are fetched), and the profile has no answer
+  for that list yet, the TV asks once: "Allow Trusted Rules?", with the
+  list's name and address, how many rules, and what they can do (click
+  buttons, set cookies, change page code, on the sites the list names).
+  Don't Allow holds focus at the start; Back answers Don't Allow. The
+  question is the TV's alone, as "Allow a new phone?" is: its buttons'
+  identifiers start with `tvOnly.`, so no phone lists them, and while it is
+  open the phones' commands answer `busy`. A list added from the phone is
+  asked about on the TV in the same way, never on the phone.
+- Until Allow, the list's trusted rules are dropped before conversion, and
+  the log says how many ("Block list custom-…: 3 trusted scriptlet rules
+  left out, not allowed on this TV").
+- The answer is kept with the list, in the profile's record
+  (`CustomBlocklist.trustedRules`, key `t`, true or false, absent until
+  asked) in the keep suite. Allow converts the custom group again with the
+  rules in; Don't Allow changes nothing. An update of the list keeps the
+  answer, whatever its trusted rules become: the owner allowed the list,
+  not one version of it ("if the user wants it, allow it"). To answer
+  again, remove the list and add it again.
+- The answer is the profile's, while the list's text and its converted
+  group are the device's. So a custom group names its lists whose trusted
+  rules are allowed (`BlocklistGroup.trustedLists`, kept with the
+  converted group in its index), and two profiles with the same list and
+  different answers get two converted groups.
+- A restore or a profile copy never brings an answer in: a list keeps the
+  answer it has in the profile, and a list new to it is asked about again
+  ([`storage.md`](storage.md#backup)).
+- The question waits while the profile is locked behind its picker. If the
+  app quits with it open, the next time the profile opens the app counts
+  the trusted rules in the cached text of each list with no answer
+  (`Caches/Blocklists/lists`, without its includes) and asks again.
 
 ### The counter
 
