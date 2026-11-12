@@ -25,6 +25,10 @@ final class TVQuestions {
     /// asked again at the next chance.
     var isAskingTVOnly: Bool { shownIsTVOnly && shown?.presentingViewController != nil }
     private var observing = false
+    /// The browser the restored add-ons were answered Not Now in. A profile's browser is made anew
+    /// each time the profile opens, so they are asked about again then, and not before: the ask
+    /// that follows every answer showed the question again at once.
+    private weak var laterIn: BrowserViewController?
 
     private init() {}
 
@@ -53,7 +57,7 @@ final class TVQuestions {
         }
         let scripts = UserscriptLibrary.shared.heldScripts
         let extensions = ExtensionLibrary.shared.heldExtensions
-        guard !scripts.isEmpty || !extensions.isEmpty else { return false }
+        guard !scripts.isEmpty || !extensions.isEmpty, laterIn !== browser else { return false }
         let rows =
             scripts.map { record in
                 let metadata = UserscriptLibrary.shared.load(record)?.metadata
@@ -68,7 +72,8 @@ final class TVQuestions {
             }
         let profile = ProfileContext.current.id
         present(
-            RestoredAddOnsQuestionView(addOns: rows) { [weak self] answer in
+            RestoredAddOnsQuestionView(addOns: rows) { [weak self, weak browser] answer in
+                if answer == .later { self?.laterIn = browser }
                 self?.close {
                     guard ProfileContext.current.id == profile else { return }
                     Self.answerRestored(answer)
