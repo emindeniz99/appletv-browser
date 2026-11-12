@@ -145,22 +145,21 @@ switch, and when its private tab closes.
 ### The phone's buttons
 
 The phone has no arrows: on screens without the pointer it lists the
-screen's controls instead, and a tap presses one (PScreen:136). Alerts and
-lists to choose from are the app's own dialogs (`TVDialog`), so their
-buttons are listed and pressed like the rest; before 2026-11-12 a tap on a
-system alert's button did nothing
-([bug](bugs/2026-11-10-phone-alert-buttons-do-nothing.md)). On the Siri
-Remote a dialog behaves as tvOS's alert did: two buttons side by side with
-Cancel on the left, more stacked with Cancel last, Menu as Cancel (an
-alert with only OK ignores Menu), and focus on the preferred or first
-ordinary button, else Cancel.
+screen's controls instead, and a tap presses one (PScreen:143). Alerts and
+lists to choose from are tvOS's own alerts, as in Safari, and the phone
+lists and presses their buttons like the rest: the TV chooses the action
+through UIKit's private path (`SystemAlertPress`; before 2026-11-12 a tap
+on one did nothing, [bug](bugs/2026-11-10-phone-alert-buttons-do-nothing.md)).
+On a tvOS without that path the phone says "Answer on the TV". The phone's
+Back chooses an alert's Cancel (a page's `alert`, with only OK, closes),
+and its Select the focused button.
 
 | Phone input | Page (any mode) | Menu | Start page | Tabs grid | Panels | Search | Native player |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **Back** | As the remote's Back up to the tab's first page (stops the picker, puts an enlarged video back, Cursor mode, drop, go back), then nothing: never closes the tab or leaves the app (BVC:947, Phone:297) | Closes the menu (PScreen:181) | Back to the tab's page if it has one, else nothing | Closes it | One level: a dialog's Cancel, a pushed page, else the panel through its own dismiss (PScreen:181) | Closes it | Closes the player |
+| **Back** | As the remote's Back up to the tab's first page (stops the picker, puts an enlarged video back, Cursor mode, drop, go back), then nothing: never closes the tab or leaves the app (BVC:947, Phone:297) | Closes the menu (PScreen:186) | Back to the tab's page if it has one, else nothing | Closes it | One level: an alert's Cancel, a pushed page, else the panel through its own dismiss (PScreen:186) | Closes it | Closes the player |
 | **Menu** | Opens the menu (Play/Pause without the double-press wait) | Closes the menu | Opens the menu | Nothing | Remote Controls Guide: closes it and opens the menu, as the remote's Play/Pause. Nothing in the others | Nothing | Nothing |
 | **Home** | Home page or start page, as the menu's Home | Closes the menu, then Home | Home | Closes it, then Home | Closes it, then Home | Closes it, then Home | Refused (`busy`) |
-| **Select** | As the remote's Select press (BVC:739) | Activates the focused button (PScreen:166) | Activates the focused item | Opens the focused tab | Activates the focused row | A focused result row (unverified); the keyboard's keys are not listed, so with focus there it answers `nothing-focused`: use the Type tab | Activates the player's focused control (unverified); Now Playing drives the player |
+| **Select** | As the remote's Select press (BVC:739) | Activates the focused button (PScreen:174) | Activates the focused item | Opens the focused tab | Activates the focused row | A focused result row (unverified); the keyboard's keys are not listed, so with focus there it answers `nothing-focused`: use the Type tab | Activates the player's focused control (unverified); Now Playing drives the player |
 | **List tap** | No list | Presses that button | Presses that item | Opens that tab | Presses that row | Presses that row | No list |
 
 ### Quick search by voice

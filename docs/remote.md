@@ -26,7 +26,8 @@ script into `Panel/app.js` and `app.css`; [The panel](#the-panel)), and
 `PhonePage.swift` for This Site on the phone, `PhoneScreen.swift` for the screen list
 and the remote's buttons on screens without the pointer, and
 `AgentInspector.swift` for agent access (below), which the screen list
-reads the screen with.
+reads the screen with, and `SystemAlertPress.swift` for a press on a
+system alert's button ([The screen list](#the-screen-list)).
 
 ## When the server runs
 
@@ -1631,8 +1632,8 @@ menu with the media playing.
   then close the tab, show the start page and at last let tvOS leave the
   app; the phone's never leaves the app (owner, 2026-11-07). On the start
   page it goes back to the page the start page covers, and does nothing on
-  a new tab. On other screens it closes one level: a dialog's Cancel (a
-  dialog without one, such as a page's `alert`, just closes), a
+  a new tab. On other screens it closes one level: an alert's Cancel (a
+  page's `alert`, with only OK, closes with it), a
   pushed page (Settings' lists), a panel through its own dismiss (This
   Site still reloads the page for a change that needs it), else the screen
   on top. Over the native player it closes the player.
@@ -1663,8 +1664,8 @@ subclass sent to the focused item reached nothing: SwiftUI's focus items
 are not responders (`UIKitFocusableViewResponderItem`), and the press went
 up the hosting view's chain unhandled (simulator, 2026-11-07). VoiceOver's
 escape (`accessibilityPerformEscape`) from the focused control up its
-containers was not taken either, so Back answers a dialog's Cancel
-(`TVDialogHost.cancel`), pops a `UINavigationController`, or calls the
+containers was not taken either, so Back chooses an alert's Cancel
+(`SystemAlertPress.backAction`), pops a `UINavigationController`, or calls the
 dismiss each `PanelContainer` registers (`PanelDismissals`).
 
 ## The screen list
@@ -1691,28 +1692,50 @@ does not (owner, 2026-11-08). SwiftUI's `role: .destructive` reaches no accessib
 so the app marks these itself: their accessibility identifier ends with
 `.destructive` (`AgentSnapshot.destructiveSuffix`), next to the `tvOnly.`
 prefix. A page cannot set an identifier. Give every new button that
-deletes data the suffix. A dialog's destructive button gets it even
-without an identifier of its own (`TVDialog.Action`).
+deletes data the suffix. A system alert's destructive button gets it from
+its action's style (below).
 
 The app's alerts and lists to choose from (Delete Profile, Hide This
 Element?, a page's `alert`, `confirm` and `prompt`, a page's `<select>`,
-Sign In, Clear Cache and the rest) are `TVDialog`, drawn in SwiftUI. tvOS's
-own alert (`UIAlertController`, which SwiftUI's `.alert` and
-`.confirmationDialog` present too on tvOS) listed its buttons, but a tap
-pressed nothing: `accessibilityActivate` never runs an alert action, and
-UIKit has no public way to run one
-([bug](bugs/2026-11-10-phone-alert-buttons-do-nothing.md)). A dialog's
-buttons are SwiftUI buttons, so a tap presses them. They sit where tvOS
-put them, with the same focus at the start and Menu as Cancel
-(`DialogLayout` in BrowserCore). `mise run lint:alerts` fails on a new
-system alert in the app. A button whose title is the page's words (a
-`<select>`'s options) has no identifier, so a phone does not list it while
-a private tab is on screen; OK and Cancel do. The questions only the Siri
-Remote may answer ("Allow a new phone?", "Allow Trusted Rules?") are
-SwiftUI views of their own whose buttons' identifiers start with
-`tvOnly.`, so no phone lists them. An alert a system framework shows (none
-is known) is still marked `alert.destructive`
-(`AgentSnapshot.markAlertDestructive`) and closed by the phone's Back.
+Sign In, Clear Cache and the rest) are tvOS's own alerts, which look and
+behave exactly as Safari's (owner, 2026-11-12): `UIAlertController`, and
+SwiftUI's `.alert` and `.confirmationDialog`, which present one on tvOS
+(`PlatformAlertController`). The phone lists their buttons, and a tap
+chooses the button's action through a private UIKit method,
+`-[UIAlertController _dismissAnimated:triggeringAction:]`, the one a press
+on the TV goes through: the alert closes, then the action's handler runs
+(`SystemAlertTrigger` in BrowserRemote, `SystemAlertPress` in the app).
+`accessibilityActivate`, which presses every other control, does nothing on
+an alert's buttons, and UIKit has no public way to run an action
+([bug](bugs/2026-11-10-phone-alert-buttons-do-nothing.md)). Measured in the
+tvOS 27.2 simulator (2026-11-12): a page's `confirm` (OK, Cancel, Back,
+Select), `alert` (OK, Back), `prompt` (the text typed on the TV's keyboard
+reached the page), a `<select>`, a SwiftUI confirmation dialog (its
+button's action ran and its binding turned false, so it opened again) and
+Clear Cache. The method is reached by selector after two checks, that the
+alert answers it and that it still takes a `BOOL` and an object; on a tvOS
+where either fails nothing is called, the phone shows "Answer on the TV"
+(notice `answer-on-tv`), and the diagnostics log names what was missing
+once. `TVDialog` (`Browser/UI/TVDialog.swift`, with `DialogLayout` in
+BrowserCore) is a SwiftUI alert of the app's own that the phone presses
+without any private call; it was every dialog on 2026-11-12 and stays, unused,
+as the fallback design for such a tvOS.
+
+The list knows an alert's button by its title: each gets an identifier made
+from it (`alert.change-keyword`; a destructive one ends with `.destructive`,
+shown in red; `AgentSnapshot.identifyAlertButtons`), since the identifier a
+SwiftUI alert's button sets never reaches UIKit's view. A tap on the alert's
+text field opens the TV's keyboard. A `<select>`'s options are the page's
+words, so the app marks that alert (`SystemAlertPress.markPageWords`) and
+its options get no identifier: a phone does not list them while a private
+tab is on screen; Cancel it does. The questions only the Siri Remote may
+answer ("Allow a new phone?", "Allow Trusted Rules?") are SwiftUI views of
+their own whose buttons' identifiers start with `tvOnly.`, so no phone
+lists them; as system alerts they would lose that. `mise run lint:alerts`
+(`scripts/lint/alerts.py`) fails on a system alert in a file with `tvOnly.`
+identifiers, and on an alert action whose title is not the app's own words
+(a localized string or a plain literal) in a function without
+`markPageWords`.
 
 The TV pushes the list; the phone never asks. It reads the screen again
 when focus moves (`UIFocusSystem.didUpdateNotification`), when a remote
