@@ -522,6 +522,15 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     (or Guest), go Home: the shelf shows the app's default picture, no
     favourite. Back in the profile without a PIN, its tiles return. Set a
     PIN on that profile while it is open, go Home: the tiles are gone.
+    **Continue Watching** (remove the PIN first): in a normal tab, play a
+    video in the native player past its first minute and close the player
+    before the end; go Home. Above the favourites a Continue Watching
+    section shows the page's title on its site's tile, with a progress bar
+    near where it stopped. Selecting it opens that page in the app. Play a
+    video in a private tab and go Home: nothing new appears. Remove from
+    Continue Watching on the start page (or Clear History), go Home: the
+    video is gone from the shelf. Switch to a PIN profile or Guest: no
+    Continue Watching either.
 
 ## Results
 

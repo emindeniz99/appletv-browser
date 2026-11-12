@@ -1353,9 +1353,15 @@ In the simulator the same folder is under
 
 ## iCloud and Top Shelf
 
-The Top Shelf's favourites and tiles live in the App Group
-`group.<bundle id>` (`ShelfStore` in BrowserCore): the key `shelf.favorites`
-in the group's suite and the tile images in its `Shelf` folder. Only the
+The Top Shelf's favourites, its Continue Watching and their tiles live in
+the App Group `group.<bundle id>` (`ShelfStore` in BrowserCore): the keys
+`shelf.favorites` and `shelf.watching` in the group's suite and the tile
+images in its `Shelf` folder. Continue Watching is the start page's row,
+at most 10 videos, newest first, each with the page's title and address
+and how much was watched, in whole percent (`ShelfWatching`), so the
+player's 10 s saves rewrite it about once per percent, not on every save.
+Its tiles are the favourites' style, one per site, since the app keeps no
+picture of a page by its address (`PageSnapshots` are per tab). Only the
 active profile's are written, and only when it is not Guest and has no PIN;
 switching to Guest or a PIN profile, or setting a PIN on the open profile,
 clears both (`ShelfFavorites.mayShow`). The group needs an explicit App ID,
