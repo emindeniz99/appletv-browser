@@ -441,8 +441,16 @@ updating to match; nothing here is built.
   pointer is at its top; check on the TV before shipping.
 - **No Home button,** on the condition that the search screen shows
   Favorites before anything is typed.
-- **Links mode is the default** way to use a page; the pointer is the
-  fallback.
+- **Smart focus is the default** way to use a page (a refined Links mode,
+  owner 2026-11-13): a swipe moves focus to the next link in that
+  direction, and when there is none on screen that way the page scrolls;
+  Select clicks. No mode is shown for this. The pointer and Clicks Only stay
+  available but are entered on purpose and rarely: from the page menu and
+  held Select, remembered per site (the existing per-site Pointer Mode).
+  Scroll mode folds into smart focus. The details (what held Select does,
+  long text without links, custom video players, overlays, iframes) are
+  settled by a trial on the owner's own sites on the TV; the current modes
+  stay in the code until then.
 - **Untinted system glass first;** a tint only if contrast measured on the
   TV fails. One capsule or three glass groups: compare both on the TV.
 - **Left at the leading edge opens the sidebar:** to try in stage 7.
