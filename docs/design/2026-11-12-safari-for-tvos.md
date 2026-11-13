@@ -470,6 +470,19 @@ updating to match; nothing here is built.
   apart, Close All and Reopen Closed. Play/Pause there returns to the page;
   a tab closes from held Select. This replaces the 2026-11-12 answer that
   Play/Pause closes the focused tab.
+- **Research: a Vision fallback for smart focus.** Smart focus works from
+  the page's own structure first (links, buttons, form fields, elements
+  that act as buttons, video). Only when a page offers nothing clickable
+  where the owner points (a canvas, a player drawn as one picture) does the
+  app take a screenshot and use Apple's Vision framework, on the TV, to find
+  text and button-like areas and offer them as focus targets. Nothing leaves
+  the TV. Apple's own on-device language model (FoundationModels) is marked
+  unavailable on tvOS in the 27.2 SDK, and a large vision-language model does
+  not fit the Apple TV; a small Core ML model of our own is the step after
+  Vision, if Vision alone is not enough.
+- **Research: Translate.** The Translation framework is in the tvOS 27.2 SDK
+  and not marked unavailable, so "no translation API on tvOS" may be wrong.
+  Test it on the TV; if it works, Translate joins the page menu.
 - **iCloud sync deletes everywhere:** deleting a profile on one Apple TV
   deletes it on every Apple TV that syncs, and the confirmation says so
   ("This deletes the profile on all your Apple TVs"). Today the other TVs
