@@ -417,3 +417,50 @@ In this repository: the Stack design contract's rules as quoted in
 [`TARGET.md`](../TARGET.md) (Liquid Glass placement);
 [`remote-controls.md`](../remote-controls.md);
 [`engine.md`](../engine.md#the-menu).
+
+## Decisions of 2026-11-13, not yet worked into DESIGN.md or the concept page
+
+The owner settled these after a second round with the design agent and an
+independent review. DESIGN.md, the stages and the concept page still need
+updating to match; nothing here is built.
+
+- **Play/Pause cycles:** page, then the toolbar (focus on the address), then
+  the sidebar (the toolbar stays), then back to the page. Back closes one
+  step at a time.
+- **Reading pill:** shows when the site changes and while a page loads, then
+  hides. It carries the word Private in a private tab and never shows over a
+  playing video. No scroll-direction logic.
+- **Back on a tab's first page:** closes the tab only if another tab opened
+  it, and returns there; otherwise it shows the toolbar. Only a second,
+  consecutive Back then leaves the app; if Play/Pause or Up raised the
+  toolbar, Back collapses it. A New Tab counts as opened by the tab you were
+  on until it loads a page. Which tab opened which is not kept across a
+  relaunch.
+- **No idle collapse** of the expanded toolbar (the 10 s timer is dropped).
+- **Up past the top** shows the toolbar only when the scroller under the
+  pointer is at its top; check on the TV before shipping.
+- **No Home button,** on the condition that the search screen shows
+  Favorites before anything is typed.
+- **Links mode is the default** way to use a page; the pointer is the
+  fallback.
+- **Untinted system glass first;** a tint only if contrast measured on the
+  TV fails. One capsule or three glass groups: compare both on the TV.
+- **Left at the leading edge opens the sidebar:** to try in stage 7.
+- **Light and Dark:** follow the system's appearance from stage 1; tokens get
+  light and dark values.
+- **Tabs in the sidebar:** the sidebar lists the open tabs. Top to bottom:
+  profile; a segmented switch "N Tabs | Private N" (the same control as the
+  All Tabs header, built so tab groups can join it later); New Tab; the tab
+  rows (favicon and one-line title, a trailing glyph only for sound or
+  loading); Bookmarks, History and Settings pinned at the bottom. Private
+  titles never show on the normal side. Focus lands on the current tab. The
+  sidebar is wide (about a third of the screen); the narrow one is compared
+  on the TV. The focused tab's saved picture shows large behind the sidebar.
+  Held Select on a row: Close Tab, Close Other Tabs, Move, Add Bookmark,
+  Show All Tabs. One tab order for the list and the grid.
+- **All Tabs (the grid of page pictures) stays,** for telling similar tabs
+  apart, Close All and Reopen Closed. Play/Pause there returns to the page;
+  a tab closes from held Select. This replaces the 2026-11-12 answer that
+  Play/Pause closes the focused tab.
+- **Still open:** whether a profile deleted on one TV stays on the others in
+  iCloud sync (today it stays, marked "only on this TV").
