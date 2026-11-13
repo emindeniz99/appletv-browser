@@ -462,5 +462,9 @@ updating to match; nothing here is built.
   apart, Close All and Reopen Closed. Play/Pause there returns to the page;
   a tab closes from held Select. This replaces the 2026-11-12 answer that
   Play/Pause closes the focused tab.
-- **Still open:** whether a profile deleted on one TV stays on the others in
-  iCloud sync (today it stays, marked "only on this TV").
+- **iCloud sync deletes everywhere:** deleting a profile on one Apple TV
+  deletes it on every Apple TV that syncs, and the confirmation says so
+  ("This deletes the profile on all your Apple TVs"). Today the other TVs
+  keep it, marked "only on this TV"; that changes. Profiles with a PIN do
+  not sync, so this never touches them. Settings > iCloud keeps its switch
+  per TV and its separate, confirmed Remove from iCloud.
