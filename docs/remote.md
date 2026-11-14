@@ -1111,7 +1111,7 @@ question.
   to 45 ms, and a search that matches nothing in 4 to 6 ms: the time is
   in sending 50 entries, not in finding them.
 
-**Websites.** Every site of Settings > Website Settings
+**Websites.** Every site of Settings > General > Website Settings
 (`WebsiteSettings.items()`, the TV's own model): per-site zoom, This
 Site's choices, ad blocking off, cookie banners not answered, tracking
 parameters kept, and the hidden elements and site CSS. Each row says what
@@ -1601,7 +1601,7 @@ and the reader follows the viewer's place back through each such line.
 The sheet the status pill's aA opens (the Page tab before the React
 panel) shows the page on screen: its site, Zoom Out, the zoom
 level (a tap sets it back to Default) and Zoom In, Fit to Width, Set as Home
-Page (as Settings > Set Current Page as Home Page; dimmed over a private
+Page (as Settings > Search > Set Current Page as Home Page; dimmed over a private
 tab), This Site's
 choices in This Site's order (Block Ads and Trackers, Dark Pages, Request
 As; Page: Pointer Mode, Pop-ups, Autoplay; Reading: Minimum Font Size,

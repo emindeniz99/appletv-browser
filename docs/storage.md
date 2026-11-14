@@ -635,7 +635,7 @@ phone credentials and the cookie copy.
 - **Caches only, fetched again.** An add-on downloaded from an install
   address may stay in Caches only when it does not fit: the log says
   `Add-on <name> (<KB>) is larger than the add-ons' share in UserDefaults;
-  it stays in Caches only`, and Settings > Userscripts and Settings >
+  it stays in Caches only`, and Settings > General > Userscripts and Settings >
   Extensions mark it Only in Cache. When a purge takes it, the profile's
   first opening fetches it again from its address (`AddOnRefetch`), the
   script with its `@require` and `@resource` files. It is installed
@@ -1400,7 +1400,7 @@ with the page's title and address, its length and how much was watched, in
 whole percent (`ShelfWatching`), so the player's 10 s saves rewrite it
 about once per percent, not on every save.
 
-Settings > Top Shelf (owner, 2026-11-12) picks the layout; one function,
+Settings > Appearance > Top Shelf (owner, 2026-11-12) picks the layout; one function,
 `ShelfContent.make`, decides what shows, and the app and the extension
 both call it:
 

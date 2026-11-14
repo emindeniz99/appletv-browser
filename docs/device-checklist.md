@@ -435,7 +435,7 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     progress bar change colour), Block Ads & Trackers off and on again
     (Settings > Advanced shows the lists compiling) and one block list
     on (it converts or compiles on the TV). Put every value back.
-49. **Search engines and keywords on the TV.** Settings > Search Engines
+49. **Search engines and keywords on the TV.** Settings > Search > Search Engines
     with the Siri Remote: add YouTube from Add a Well-Known Engine, then
     in the address bar type `yt cats` with the on-screen keyboard and with
     dictation: the first row says "Search YouTube for “cats”" and opens
@@ -556,7 +556,7 @@ Results from 2026-11-07 (Release build, tvOS 27.2) follow each item.
     Continue Watching on the start page (or Clear History), go Home: the
     video is gone from the shelf. Switch to a PIN profile or Guest: no
     Continue Watching either.
-    **Layouts** (Settings > Top Shelf, 2026-11-12): with a video to continue
+    **Layouts** (Settings > Appearance > Top Shelf, 2026-11-12): with a video to continue
     and Automatic, go Home: a full-width carousel shows the page's picture
     with its title, site, a progress bar and the minutes left; swipe up:
     Play opens the page and the video plays on from where it stopped, More

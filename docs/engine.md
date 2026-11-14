@@ -93,7 +93,7 @@ with the selector spelled out:
 | `WebKitWebView` | `WKWebView` | create, load, history, KVO state, `customUserAgent`, `evaluateJavaScript` (also in one frame), `takeSnapshot`, `scrollView` |
 | `WebKitWebViewPageColors` | `WKWebView`'s `themeColor`, `underPageBackgroundColor` (iOS 15) | the site's colour in the menu's header and the status capsule |
 | `WebKitWebpageSecurityRestriction`, `WebKitWebpageReferrer` | `WKWebpagePreferences`' `securityRestrictionMode` (iOS 26.4), `overrideReferrer` (iOS 27) | This Site's Strict Security and Referrer, per navigation |
-| `WebKitHTTPCookiePolicy` | `-[WKHTTPCookieStore setCookiePolicy:completionHandler:]` (iOS 17) | Settings > Block All Cookies |
+| `WebKitHTTPCookiePolicy` | `-[WKHTTPCookieStore setCookiePolicy:completionHandler:]` (iOS 17) | Settings > Privacy > Block All Cookies |
 | `WebKitWebViewConfiguration` | `WKWebViewConfiguration` | content controller, data store, inline media, autoplay |
 | `WebKitUserContentController` | `WKUserContentController` | user scripts, script message handler, content rule lists |
 | `WebKitUserScript` | `WKUserScript` | scripts at document start |
@@ -237,7 +237,7 @@ remote input against every screen, with the free slots.
   (owner, 2026-11-08): each press jumps what scrolls under the pointer, a
   panel first, then the page, the same jump as Scroll mode's (`jumpScroll`).
   With Clicks Only they are the only way to move the pointer and move it
-  while Settings > Arrow Buttons is Move Pointer (the default): 18 points at once, and held past 0.25 s a glide from
+  while Settings > Siri Remote > Arrow Buttons is Move Pointer (the default): 18 points at once, and held past 0.25 s a glide from
   320 points per second, gaining 1,500 per second, up to 1,500. A held arrow
   crosses a 1920-point screen in about 1.9 s; Cursor Speed scales it. Every
   new press starts over from a step. A keyboard's two arrows together glide
@@ -513,7 +513,7 @@ menu, Play Video and the app leaving the screen drop the grab; so does a page
 that no longer holds it. Holding anywhere else switches to Scroll mode, as
 before.
 
-Settings > Switch Modes With > Double Click makes a double click cycle Cursor,
+Settings > Siri Remote > Switch Modes With > Double Click makes a double click cycle Cursor,
 Scroll and Drag (which grabs whatever is under the pointer), and holding
 Select does nothing. Each single click then waits until a second one is
 ruled out, and the page gets no `dblclick`.
@@ -982,7 +982,7 @@ Launch through Page Margins to Default Page Zoom, Right set 110%.
 
 ### Search engines and keywords
 
-Settings > Search Engines (owner, 2026-11-10; ROADMAP step 11, item 5)
+Settings > Search > Search Engines (owner, 2026-11-10; ROADMAP step 11, item 5)
 lists the built-in engines and the user's own (`SearchEngines` in
 BrowserCore). Any of them can be the default, which Search Engine above it
 chooses. A press on an engine offers Make Default, Change Keyword… (a
@@ -1202,7 +1202,7 @@ What each does:
     loaded and opened more, and `/popups` reached 221 tabs in 7 s in the
     simulator; in the background a tab makes no web view until it is
     shown, and the same page made 8 tabs in 10 s. AdGuard Popup Blocker
-    keeps its own switch (Settings > Userscripts).
+    keeps its own switch (Settings > General > Userscripts).
   - JavaScript: On or Off, through `WKWebpagePreferences.allowsContentJavaScript`
     for each navigation (`webView:decidePolicyForNavigationAction:preferences:decisionHandler:`,
     which WebKit calls instead of the plain one when the delegate has it;
@@ -2381,7 +2381,7 @@ For extensions that are mostly content scripts. Install from a `.crx` or
 (`https://clients2.google.com/service/update2/crx?response=redirect&…`;
 the sheet opens like a userscript's, and the extension keeps that address,
 not the temporary `.crx` one it redirects to), or a `.crx`, `.xpi` or
-`.zip` address in Settings > Extensions, or from the phone's Add-ons page
+`.zip` address in Settings > General > Extensions, or from the phone's Add-ons page
 by address or as a file of up to 32 MB (`ExtensionArchive.maxFileBytes`,
 the same limit as a download). One from a file has no address: its id
 comes from its manifest's name (`ExtensionID.forFile`), so a newer file of
@@ -2635,7 +2635,7 @@ Proved with Dark Reader 4.9.135, the unchanged Chrome MV2 release: in the
 simulator and on the Apple TV it installed (850 KB, 2 content scripts, a
 background page, `alarms`/`storage`/`tabs` working, `fontSettings` doing
 nothing) and turned `/article` and the test pages dark. Its popup opens
-from Settings > Extensions with the page's host, and choosing Light there
+from Settings > General > Extensions with the page's host, and choosing Light there
 with the pointer turned the open `/article` light at once (simulator,
 2026-11-08; the popup reaches its background by `runtime.sendMessage`; it
 has no options page). Not provided for it: its keyboard shortcuts. Since
@@ -2663,7 +2663,7 @@ generated (four digits in a row, hashes, `css-`/`sc-` prefixes), else
 `UserDefaults`), applies to the site and its subdomains in normal and
 private tabs, and is injected as `selector { display: none !important; }`
 from the next load and at once on the page. This Site shows the count and
-Show Hidden Elements Again; Settings > Userscripts lists every rule, and
+Show Hidden Elements Again; Settings > General > Userscripts lists every rule, and
 the phone's Add-ons page lists them by site with Unhide and Unhide All,
 beside the site's CSS ([`remote.md`](remote.md#add-ons-on-the-phone)). A
 change from the phone reaches open pages of the site at once: the style
