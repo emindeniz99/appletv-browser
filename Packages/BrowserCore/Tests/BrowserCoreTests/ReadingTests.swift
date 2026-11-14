@@ -48,7 +48,8 @@ import Testing
     @Test("A site with every reading choice still fits one record of its share, with one-letter keys")
     func recordSize() throws {
         let record = SitePreferences(
-            site: "a-rather-long-subdomain.example-news-site.com", requestAs: .desktop, dark: true, pointer: .scroll,
+            site: "a-rather-long-subdomain.example-news-site.com", requestAs: .desktop, dark: true,
+            pointer: .smartFocus,
             autoplay: false, popups: .block, javaScript: false, minimumFontSize: 24, textSize: 200, boldText: true,
             hideStickyBars: true)
         let data = try JSONEncoder().encode(record)

@@ -2,8 +2,9 @@
 //  SiteSwitches.swift
 //  BrowserCore
 //
-//  The menu's THIS SITE buttons step a site's choice one press at a time (owner, 2026-11-08).
-//  They write the same record as This Site (`SitePreferences`): nil is Default.
+//  The menu's THIS SITE buttons step a site's choice one press at a time (owner, 2026-11-08),
+//  and the page menu's Request Desktop Website and Pointer Mode set one (2026-11-14). They write
+//  the same record as Website Settings (`SitePreferences`): nil is Default.
 //
 
 import Foundation
@@ -39,6 +40,24 @@ public enum SiteSwitches {
     /// JavaScript: On (nil) or Off (false).
     public static func toggled(javaScript: Bool?) -> Bool? {
         javaScript == false ? nil : false
+    }
+
+    /// The page menu's Request Desktop Website: switches the site between the desktop agent and
+    /// the one it gets otherwise. `requestAs` is the site's own choice, `fallback` what Default
+    /// gives. Turning it off goes back to Default, unless Default is the desktop agent too; then
+    /// the site asks as an Apple TV, the browser's own agent. A choice equal to Default is stored
+    /// as Default.
+    public static func toggled(requestDesktop requestAs: UserAgentMode?, fallback: UserAgentMode) -> UserAgentMode? {
+        let isDesktop = (requestAs ?? fallback) == .desktop
+        let next: UserAgentMode = isDesktop ? (fallback == .desktop ? .appleTV : fallback) : .desktop
+        return next == fallback ? nil : next
+    }
+
+    /// Pointer Mode in the page menu: `choice` for the site, or Default when Default already gives
+    /// it (`fallback`, Touch Surface or a parent site's choice), so the site follows Settings
+    /// again. Lighting the mode the site has already is how a choice is undone.
+    public static func chosen(pointer choice: SitePointerMode, fallback: SitePointerMode) -> SitePointerMode? {
+        choice == fallback ? nil : choice
     }
 
     /// Site's Player: switches the site to the player it does not get now. `fullScreen` is the

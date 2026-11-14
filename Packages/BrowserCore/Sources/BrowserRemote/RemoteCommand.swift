@@ -376,7 +376,7 @@ public enum SiteSetting: String, Sendable, CaseIterable {
         switch self {
         case .requestAs: ["appleTV", "iPhone", "iPad", "desktop"]
         case .dark: ["on", "off"]
-        case .pointer: ["cursor", "scroll"]
+        case .pointer: ["smartFocus", "cursor", "clicksOnly"]
         case .autoplay: ["block"]
         case .popups: ["block", "allow"]
         case .javaScript: ["off"]

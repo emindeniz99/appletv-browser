@@ -46,3 +46,82 @@ import Testing
         #expect(UserAgentMode.iPad.toggledMobile == .desktop)
     }
 }
+
+/// The page menu (DESIGN.md, The page menu): eleven rows in a fixed order, Zoom first. Rows 1 to 3,
+/// 8 and 9 adjust the page and keep the menu open; the rest go somewhere and close it.
+@Suite struct PageMenuTests {
+    @Test("Eleven rows, Zoom first, in the design's order")
+    func order() {
+        #expect(
+            PageMenuRow.allCases == [
+                .zoom, .reader, .dark, .hideItems, .clearOverlays, .find, .topAndBottom, .blockAds, .requestDesktop,
+                .pointerMode, .websiteSettings,
+            ])
+        #expect(PageMenuRow.zoom.actions() == [.zoomOut, .zoomReset, .zoomIn])
+        #expect(PageMenuRow.topAndBottom.actions() == [.scrollToTop, .scrollToBottom])
+    }
+
+    @Test("The rows that adjust keep the menu open; every other row closes it")
+    func behaviour() {
+        let staysOpen: Set<PageMenuRow> = [.zoom, .reader, .dark, .blockAds, .requestDesktop]
+        for row in PageMenuRow.allCases {
+            for action in row.actions() + row.actions(hasHiddenItems: true) {
+                #expect(
+                    action.menuBehavior.keepsMenuOpen == staysOpen.contains(row),
+                    "\(action) on \(row) must \(staysOpen.contains(row) ? "keep the menu open" : "close the menu")")
+            }
+        }
+    }
+
+    @Test("Hide Distracting Items becomes Show Hidden Items once the site has some")
+    func hiddenItems() {
+        #expect(PageMenuRow.hideItems.actions(hasHiddenItems: false) == [.hideItems])
+        #expect(PageMenuRow.hideItems.actions(hasHiddenItems: true) == [.showHiddenItems])
+        #expect(PageMenu.row(of: .showHiddenItems) == .hideItems)
+    }
+
+    @Test("Pointer Mode offers Smart Focus, Pointer and Clicks Only, and nothing else")
+    func pointerMode() {
+        #expect(
+            PageMenuRow.pointerMode.actions() == [
+                .sitePointerMode(.smartFocus), .sitePointerMode(.pointer), .sitePointerMode(.clicksOnly),
+            ])
+        #expect(PageMenu.row(of: .sitePointerMode(.clicksOnly)) == .pointerMode)
+    }
+
+    @Test("The menu opens on Zoom, and only the page menu's buttons have a row")
+    func focusAndRows() {
+        #expect(PageMenu.row(of: PageMenu.initialFocus) == .zoom)
+        #expect(PageMenu.row(of: .home) == nil)
+        #expect(PageMenu.row(of: .toggleMode) == nil)
+        #expect(PageMenu.row(of: .siteSettings) == .websiteSettings)
+    }
+}
+
+/// The Zoom row shows the level the page is drawn at. An automatic fit is for one load and is not
+/// the site's zoom, so the row must not read "Default (175%)" over a page drawn at 100%.
+@Suite struct PageZoomLevelTests {
+    @Test("A fitted page shows its own level, and Select can put it back to Default")
+    func fitted() {
+        let level = PageZoomLevel.of(page: 1.0, site: nil, defaultZoom: 1.75)
+        #expect(level == PageZoomLevel(zoom: 1.0, kind: .fitted))
+        #expect(level.percent == 100)
+        #expect(level.canReset)
+        // Fit Narrow Pages grows a page: fitted too.
+        #expect(PageZoomLevel.of(page: 2.0, site: nil, defaultZoom: 1.75).kind == .fitted)
+    }
+
+    @Test("Default Page Zoom with no zoom of the site's is Default, and Select has nothing to reset")
+    func standard() {
+        let level = PageZoomLevel.of(page: 1.75, site: nil, defaultZoom: 1.75)
+        #expect(level.kind == .standard)
+        #expect(!level.canReset)
+    }
+
+    @Test("A zoom the owner set is the site's, even when it equals Default Page Zoom")
+    func site() {
+        #expect(PageZoomLevel.of(page: 1.75, site: 1.75, defaultZoom: 1.75).kind == .site)
+        #expect(PageZoomLevel.of(page: 1.5, site: 1.5, defaultZoom: 1.75) == PageZoomLevel(zoom: 1.5, kind: .site))
+        #expect(PageZoomLevel.of(page: 1.5, site: 1.5, defaultZoom: 1.75).canReset)
+    }
+}

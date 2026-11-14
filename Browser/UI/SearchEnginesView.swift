@@ -77,7 +77,7 @@ struct SearchEnginesView: View {
                 }
             }
         }
-        .panelPage("Search Engines")
+        .panelPage("Search Engines", picture: .symbol("magnifyingglass"))
         .confirmationDialog(
             Text(choosing?.name ?? ""),
             isPresented: Binding(get: { choosing != nil }, set: { if !$0 { choosing = nil } }),
@@ -218,7 +218,8 @@ private struct EngineEditView: View {
             .panelPage(
                 builtIn != nil
                     ? String(localized: "Change Keyword")
-                    : name.isEmpty ? String(localized: "Add Search Engine") : name)
+                    : name.isEmpty ? String(localized: "Add Search Engine") : name,
+                picture: .symbol("magnifyingglass"))
         }
         .onAppear {
             if case .edit(let engine) = edit {

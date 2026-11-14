@@ -249,7 +249,7 @@ struct ExtensionsView: View {
                 )
             }
         }
-        .panelPage("Extensions")
+        .panelPage("Extensions", picture: .symbol("puzzlepiece.extension.fill"))
     }
 
     private var installURL: URL? {
@@ -268,7 +268,7 @@ private struct ExtensionInstallPage: View {
 
     var body: some View {
         ExtensionInstallView(url: url) { _ in dismiss() }
-            .panelPage("Install Extension")
+            .panelPage("Install Extension", picture: .symbol("puzzlepiece.extension.fill"))
     }
 }
 
@@ -322,7 +322,7 @@ private struct ExtensionDetailView: View {
                     Text("Deleting it also deletes what it stored. Updates are only fetched when you install it again.")
                 }
             }
-            .panelPage(item.name)
+            .panelPage(item.name, picture: .symbol("puzzlepiece.extension.fill"))
         }
     }
 }

@@ -1,0 +1,418 @@
+//
+//  PageMenuView.swift
+//  Browser
+//
+//  The page menu (DESIGN.md, The page menu; design stage 5): one glass menu, 560 points wide, under
+//  where the toolbar's address field starts, with what can be changed about the page and its site.
+//  Eleven rows in a fixed order, Zoom first (`PageMenuRow`). An adjustment (Zoom, Reader, Dark,
+//  Block Ads, Request Desktop Website) keeps the menu open with focus on it; the other rows close
+//  it (`MenuBehavior`). It opens on Zoom, or on the button last adjusted on this page in the last
+//  five minutes (`MenuFocusMemory`). Pointer Mode opens its three choices in place, as a system
+//  submenu does; Back goes back to the rows.
+//
+//  It is not tvOS's own `Menu`: that cannot open on a chosen row, and its probe in the tvOS 27.2
+//  simulator is written down in docs/engine.md (The page menu).
+//
+
+import BrowserCore
+import SwiftUI
+
+/// What the page menu shows, read again after every adjustment.
+struct PageMenuState {
+    /// The page's site, as the per-site choices store it.
+    var site: String
+    var isPrivate: Bool
+    /// The level the page is drawn at, which an automatic fit may have set (`PageZoomLevel`).
+    var zoom: PageZoomLevel
+    var isReaderActive: Bool
+    var isDark: Bool
+    /// The site has hidden elements: the row offers to show them again.
+    var hasHiddenItems: Bool
+    /// The page is in a web view the picker can point into.
+    var canHideItems: Bool
+    var blockedCount: Int
+    /// Blocking on this site, or nil where it does not apply (blocking off or unsupported).
+    var siteBlocking: Bool?
+    var requestsDesktop: Bool
+    /// The Pointer Mode the site's pages get: its own, else what Default gives.
+    var pointer: SitePointerMode
+}
+
+@Observable
+final class PageMenuModel {
+    var state: PageMenuState
+    /// Where focus starts (`MenuFocusMemory`).
+    let initialFocus: BrowserAction
+
+    init(state: PageMenuState, initialFocus: BrowserAction) {
+        self.state = state
+        self.initialFocus = initialFocus
+    }
+}
+
+/// What can hold focus in the page menu: a button, or Pointer Mode's row, which opens its choices.
+enum PageMenuFocus: Hashable {
+    case action(BrowserAction)
+    case pointerMode
+}
+
+struct PageMenuView: View {
+    let model: PageMenuModel
+    let onAction: (BrowserAction) -> Void
+    let onDismiss: () -> Void
+
+    @FocusState private var focus: PageMenuFocus?
+    /// Pointer Mode's three choices are open beside the menu, as a system submenu opens.
+    @State private var showsPointerChoices = false
+    /// Where Pointer Mode's row is on screen (the menu's offset included), for its choices to
+    /// open beside it.
+    @State private var pointerRowFrame: CGRect = .zero
+    /// The choices' height, to keep them above the safe area's bottom.
+    @State private var choicesHeight: Double = 0
+    /// This menu's place in `PanelDismissals`.
+    @State private var dismissalID = UUID()
+
+    private var state: PageMenuState { model.state }
+
+    /// Under the leading end of the toolbar's address field (DESIGN.md, The toolbar): the
+    /// toolbar is centred, and the field comes after its padding and the navigation group.
+    static let origin = CGPoint(
+        x: (SpacingToken.canvasWidth.value - SpacingToken.toolbarWidth.value) / 2 + SpacingToken.md.value + 3
+            * SpacingToken.control.value + 2 * SpacingToken.md.value + SpacingToken.groupGap.value,
+        y: SpacingToken.safeTop.value + SpacingToken.toolbarHeight.value + SpacingToken.sm.value)
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            // The page stays in view; nothing dims it, as under a system menu.
+            Color.clear
+            VStack(alignment: .leading, spacing: 0) { rows }
+                // Behind its open choices the menu stays as it is but takes no focus, as a
+                // system menu behind its submenu does.
+                .disabled(showsPointerChoices)
+                .environment(\.pageMenuBehindSubmenu, showsPointerChoices)
+                .modifier(PageMenuPlatter(isPrivate: state.isPrivate, width: SpacingToken.menuWidth.value))
+                .offset(x: Self.origin.x, y: Self.origin.y)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(state.isPrivate ? Text("Page Menu, Private") : Text("Page Menu"))
+            if showsPointerChoices {
+                VStack(alignment: .leading, spacing: 0) { pointerChoices }
+                    .focusSection()
+                    .modifier(PageMenuPlatter(isPrivate: state.isPrivate, width: SpacingToken.col4.value))
+                    // Over the menu's trailing edge, level with the row that opened it.
+                    .offset(
+                        x: Self.origin.x + SpacingToken.menuWidth.value - SpacingToken.lg.value,
+                        y: min(
+                            pointerRowFrame.minY - SpacingToken.md.value,
+                            SpacingToken.canvasHeight.value - SpacingToken.safeTop.value - choicesHeight)
+                    )
+                    .onGeometryChange(for: Double.self) {
+                        $0.size.height
+                    } action: {
+                        choicesHeight = $0
+                    }
+                    .transition(.opacity)
+            }
+        }
+        .coordinateSpace(.named(Self.space))
+        .ignoresSafeArea()
+        .onExitCommand(perform: back)
+        .onPlayPauseCommand(perform: onDismiss)
+        .onAppear {
+            focus = .action(startFocus)
+            // The phone's Back goes back one level too, as the remote's does (`PhoneScreen.back`).
+            PanelDismissals.add(dismissalID, back)
+        }
+        .onDisappear { PanelDismissals.remove(dismissalID) }
+        // A list of choices opens on the chosen one, and Back returns to the row that opened it.
+        .onChange(of: showsPointerChoices) { _, shown in
+            focus = shown ? .action(.sitePointerMode(state.pointer)) : .pointerMode
+        }
+    }
+
+    private static let space = "pageMenu"
+
+    /// Back: from Pointer Mode's choices to the rows, else closes the menu.
+    private func back() {
+        if showsPointerChoices {
+            withAnimation(.easeOut(duration: 0.15)) { showsPointerChoices = false }
+        } else {
+            onDismiss()
+        }
+    }
+
+    /// The remembered button, or Zoom's larger when it is the level and the level is dimmed
+    /// (back at Default, nothing to reset).
+    private var startFocus: BrowserAction {
+        model.initialFocus == .zoomReset && !state.zoom.canReset ? PageMenu.initialFocus : model.initialFocus
+    }
+
+    // MARK: Rows
+
+    @ViewBuilder private var rows: some View {
+        zoomRow
+        divider
+        row(
+            .reader, state.isReaderActive ? "Hide Reader" : "Show Reader", "doc.plaintext",
+            isOn: state.isReaderActive)
+        row(.toggleDarkPages, "Dark", "moon", isOn: state.isDark)
+        if state.hasHiddenItems {
+            row(.showHiddenItems, "Show Hidden Items", "eye", isEnabled: state.canHideItems)
+        } else {
+            row(.hideItems, "Hide Distracting Items", "eye.slash", isEnabled: state.canHideItems)
+        }
+        row(.clearOverlays, "Clear Overlays", "square.3.layers.3d.down.right.slash")
+        divider
+        row(.find, "Find on Page", "text.magnifyingglass")
+        topAndBottomRow
+        divider
+        row(
+            .toggleSiteBlocking, "Block Ads on This Site", "shield.lefthalf.filled", isOn: state.siteBlocking == true,
+            subtitle: state.siteBlocking == nil ? nil : String(localized: "\(state.blockedCount) blocked"),
+            isEnabled: state.siteBlocking != nil)
+        row(.siteRequestDesktop, "Request Desktop Website", "desktopcomputer", isOn: state.requestsDesktop)
+        pointerModeRow
+        divider
+        row(.siteSettings, "Website Settings", "gearshape", disclosure: true)
+    }
+
+    /// Smaller, the level, larger. Select on the level goes back to Default Page Zoom; it says
+    /// whether the level is the site's, Default or this page's fit.
+    private var zoomRow: some View {
+        HStack(spacing: SpacingToken.sm.value) {
+            zoomButton(.zoomOut, "textformat.size.smaller", label: "Smaller")
+            // At Default there is nothing to reset: the level is a label then, not a dimmed
+            // button, since Default is what the owner sees most and must read clearly.
+            if state.zoom.canReset {
+                Button {
+                    onAction(.zoomReset)
+                } label: {
+                    zoomLevel
+                }
+                .buttonStyle(PageMenuRowStyle())
+                .focused($focus, equals: .action(.zoomReset))
+                .accessibilityLabel("Page Zoom")
+                .accessibilityValue(Text(verbatim: percent + ", ") + Text(zoomKind))
+                .accessibilityHint("Goes back to Default Page Zoom")
+                .accessibilityIdentifier("page.zoomReset")
+            } else {
+                zoomLevel
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Page Zoom")
+                    .accessibilityValue(Text(verbatim: percent + ", ") + Text(zoomKind))
+                    .accessibilityIdentifier("page.zoomReset")
+            }
+            zoomButton(.zoomIn, "textformat.size.larger", label: "Larger")
+        }
+        .focusSection()
+    }
+
+    /// The level in `primary` and what it is in `secondary`, focusable or not.
+    private var zoomLevel: some View {
+        VStack(spacing: 0) {
+            Text(percent).font(.body).monospacedDigit()
+            Text(zoomKind).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, minHeight: SpacingToken.rowHeight.value)
+    }
+
+    private var percent: String { String(localized: "\(state.zoom.percent)%") }
+
+    private var zoomKind: LocalizedStringKey {
+        switch state.zoom.kind {
+        case .site: "This Site"
+        case .standard: "Default"
+        case .fitted: "Fitted"
+        }
+    }
+
+    private func zoomButton(_ action: BrowserAction, _ systemImage: String, label: LocalizedStringKey) -> some View {
+        let step = action == .zoomIn ? 1 : -1
+        return Button {
+            onAction(action)
+        } label: {
+            Image(systemName: systemImage)
+                .font(.title3)
+                .frame(width: 120, height: SpacingToken.rowHeight.value)
+        }
+        .buttonStyle(PageMenuRowStyle())
+        .disabled(ZoomSteps.step(from: state.zoom.zoom, direction: step) == nil)
+        .focused($focus, equals: .action(action))
+        .accessibilityLabel(label)
+        .accessibilityIdentifier("page.\(action.identifier)")
+    }
+
+    private var topAndBottomRow: some View {
+        HStack(spacing: SpacingToken.sm.value) {
+            halfRow(.scrollToTop, "Top", "arrow.up.to.line")
+            halfRow(.scrollToBottom, "Bottom", "arrow.down.to.line")
+        }
+        .focusSection()
+    }
+
+    private func halfRow(_ action: BrowserAction, _ title: LocalizedStringKey, _ systemImage: String) -> some View {
+        Button {
+            onAction(action)
+        } label: {
+            Label(title, systemImage: systemImage)
+                .font(.body)
+                .frame(maxWidth: .infinity, minHeight: SpacingToken.rowHeight.value)
+        }
+        .buttonStyle(PageMenuRowStyle())
+        .focused($focus, equals: .action(action))
+        .accessibilityIdentifier("page.\(action.identifier)")
+    }
+
+    private var pointerModeRow: some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.15)) { showsPointerChoices = true }
+        } label: {
+            rowLabel("Pointer Mode", "cursorarrow.rays", value: state.pointer.localizedName, disclosure: true)
+        }
+        .buttonStyle(PageMenuRowStyle(isOpen: showsPointerChoices))
+        .onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .named(Self.space))
+        } action: {
+            pointerRowFrame = $0
+        }
+        .focused($focus, equals: .pointerMode)
+        .accessibilityValue(Text(verbatim: state.pointer.localizedName))
+        .accessibilityIdentifier("page.pointerMode")
+    }
+
+    /// Smart Focus, Pointer and Clicks Only, the site's one checked. Choosing one closes the menu.
+    @ViewBuilder private var pointerChoices: some View {
+        ForEach(SitePointerMode.allCases, id: \.self) { mode in
+            row(
+                .sitePointerMode(mode), LocalizedStringKey(mode.localizedName), mode.systemImage,
+                isOn: mode == state.pointer)
+        }
+        Text(
+            state.isPrivate
+                ? "For this site, in private tabs until they are closed." : "For this site. Hold Select for one page."
+        )
+        .font(.caption2)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, SpacingToken.md.value)
+        .padding(.top, SpacingToken.sm.value)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func row(
+        _ action: BrowserAction, _ title: LocalizedStringKey, _ systemImage: String, isOn: Bool? = nil,
+        subtitle: String? = nil, isEnabled: Bool = true, disclosure: Bool = false
+    ) -> some View {
+        Button {
+            onAction(action)
+        } label: {
+            rowLabel(title, systemImage, isOn: isOn, subtitle: subtitle, disclosure: disclosure)
+        }
+        .buttonStyle(PageMenuRowStyle())
+        .disabled(!isEnabled)
+        .focused($focus, equals: .action(action))
+        .accessibilityValue(
+            subtitle.map { Text(verbatim: $0) } ?? isOn.map { $0 ? Text("On") : Text("Off") } ?? Text(verbatim: "")
+        )
+        .accessibilityAddTraits(isOn == true ? .isSelected : [])
+        .accessibilityIdentifier("page.\(action.identifier)")
+    }
+
+    private func rowLabel(
+        _ title: LocalizedStringKey, _ systemImage: String, isOn: Bool? = nil, value: String? = nil,
+        subtitle: String? = nil, disclosure: Bool = false
+    ) -> some View {
+        // As tvOS 27's own menus draw a row: a checkmark column, the symbol, the name, and a
+        // chevron for a row that opens more (probe, docs/engine.md, The page menu).
+        HStack(spacing: SpacingToken.md.value) {
+            Image(systemName: "checkmark")
+                .font(.callout.weight(.semibold))
+                .opacity(isOn == true ? 1 : 0)
+                .frame(width: 28)
+                .accessibilityHidden(true)
+            Image(systemName: systemImage)
+                .font(.body)
+                .frame(width: 40)
+                .accessibilityHidden(true)
+            // A count goes under the name, as a system menu's subtitle: beside it, a long name
+            // (Turkish) was cut short.
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(.body).lineLimit(1).minimumScaleFactor(0.8)
+                if let subtitle {
+                    Text(verbatim: subtitle).font(.caption2).opacity(0.6).lineLimit(1)
+                }
+            }
+            Spacer(minLength: SpacingToken.sm.value)
+            if let value {
+                Text(verbatim: value).font(.caption).opacity(0.6).lineLimit(1)
+            }
+            if disclosure {
+                Image(systemName: "chevron.forward").font(.callout).accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, SpacingToken.md.value)
+        .frame(minHeight: SpacingToken.rowHeight.value)
+    }
+
+    private var divider: some View {
+        Rectangle()
+            .fill(Theme.color(.hairline))
+            .frame(height: 1)
+            .padding(.horizontal, SpacingToken.lg.value)
+            .padding(.vertical, SpacingToken.sm.value / 2)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A row of the page menu, drawn as tvOS 27's menus draw theirs (probe, docs/engine.md): nothing
+/// behind it until it has focus, then a white capsule with dark content, and the system's press;
+/// the row whose choices are open beside the menu keeps a grey capsule. Rows sit on the menu's
+/// glass and draw none of their own (DESIGN.md: no glass on glass).
+struct PageMenuRowStyle: ButtonStyle {
+    /// The row's choices are open beside the menu.
+    var isOpen = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        RowBody(configuration: configuration, isOpen: isOpen)
+    }
+
+    private struct RowBody: View {
+        let configuration: ButtonStyleConfiguration
+        let isOpen: Bool
+        @Environment(\.isFocused) private var isFocused
+        @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.pageMenuBehindSubmenu) private var isBehindSubmenu
+
+        var body: some View {
+            configuration.label
+                .foregroundStyle(isFocused ? Theme.color(.labelOnFocus) : Theme.color(.primary))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    Capsule().fill(Color.white).opacity(isFocused ? 1 : 0)
+                    Capsule().fill(Theme.color(.hairlineContrast)).opacity(isOpen && !isFocused ? 0.4 : 0)
+                }
+                .scaleEffect(configuration.isPressed ? 0.97 : 1)
+                // Behind an open submenu the rows take no focus but keep their look.
+                .opacity(isEnabled || isBehindSubmenu ? 1 : FocusToken.disabledOpacity.value)
+                .animation(.easeOut(duration: 0.12), value: isFocused)
+                .contentShape(Capsule())
+        }
+    }
+}
+
+/// The menu's platter: the system's glass, tinted as the toolbar is (grey in a private tab).
+private struct PageMenuPlatter: ViewModifier {
+    let isPrivate: Bool
+    let width: Double
+
+    func body(content: Content) -> some View {
+        content
+            .padding(SpacingToken.md.value)
+            .frame(width: width, alignment: .leading)
+            .glassEffect(
+                .regular.tint(Theme.color(isPrivate ? .chromeTintPrivate : .chromeTint)), in: RadiusToken.xl.shape)
+    }
+}
+
+extension EnvironmentValues {
+    /// The page menu's rows are behind an open submenu.
+    @Entry var pageMenuBehindSubmenu = false
+}

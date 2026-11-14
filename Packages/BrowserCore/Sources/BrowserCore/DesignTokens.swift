@@ -184,7 +184,7 @@ public enum ColorToken: String, CaseIterable, Sendable {
 /// (`.font(.body)`, `UIFont.preferredFont(forTextStyle:)`), never a fixed size, so tvOS 27's Larger
 /// Text reaches them; this table is what those styles must come to at the default size.
 public enum TextStyleToken: String, CaseIterable, Sendable {
-    case title1, title2, title3, headline, subtitle1, callout, body, caption1, caption2
+    case title1, title2, title2Bold, title3, headline, subtitle1, callout, body, caption1, caption2
 
     public static let fontFamily = "SF Pro"
 
@@ -195,6 +195,7 @@ public enum TextStyleToken: String, CaseIterable, Sendable {
         switch self {
         case .title1: 76
         case .title2: 57
+        case .title2Bold: 57
         case .title3: 48
         case .headline: 38
         case .subtitle1: 38
@@ -210,6 +211,7 @@ public enum TextStyleToken: String, CaseIterable, Sendable {
         switch self {
         case .title1: 96
         case .title2: 66
+        case .title2Bold: 66
         case .title3: 56
         case .headline: 46
         case .subtitle1: 46
@@ -220,8 +222,14 @@ public enum TextStyleToken: String, CaseIterable, Sendable {
         }
     }
 
-    /// CSS weight: 400 Regular, 500 Medium.
-    public var weight: Int { self == .subtitle1 ? 400 : 500 }
+    /// CSS weight: 400 Regular, 500 Medium, 700 Bold.
+    public var weight: Int {
+        switch self {
+        case .subtitle1: 400
+        case .title2Bold: 700
+        default: 500
+        }
+    }
 
     /// Nothing is smaller than Caption 2 (DESIGN.md, Typography).
     public static var smallestSize: Double { caption2.size }
@@ -257,6 +265,8 @@ public enum SpacingToken: String, CaseIterable, Sendable {
     case readingPillHeight, sidebarWidth, sidebarPanelWidth, sidebarWidthNarrow, sidebarPanelWidthNarrow
     case toolbarWidthBesideSidebar, addressWidthMin, faviconRow, readingPillProgress
     case listColumn, menuWidth, rowHeight
+    case settingsListWidth, settingsListTop, settingsPicture, settingsPictureTop, settingsSymbol, settingsAvatar
+    case settingsExplanation
     case col2, col3, col4, col5, col6, col7, col8, col9
 
     public var designName: String { BrowserCore.designName(rawValue) }
@@ -292,6 +302,13 @@ public enum SpacingToken: String, CaseIterable, Sendable {
         case .listColumn: 1160
         case .menuWidth: 560
         case .rowHeight: 66
+        case .settingsListWidth: 780
+        case .settingsListTop: 188
+        case .settingsPicture: 540
+        case .settingsPictureTop: 237
+        case .settingsSymbol: 200
+        case .settingsAvatar: 320
+        case .settingsExplanation: 820
         case .col2: 860
         case .col3: 560
         case .col4: 410

@@ -383,6 +383,7 @@ struct DestructiveLabel: View {
     }
 
     @Environment(\.isFocused) private var isFocused
+    @Environment(\.panelExplanation) private var explanation
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: CGFloat(SpacingToken.md.value)) {
@@ -390,7 +391,7 @@ struct DestructiveLabel: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CGFloat(SpacingToken.xs.value)) {
                 Text(title)
-                if isFocused, let about {
+                if isFocused, explanation == nil, let about {
                     Text(about)
                         .font(.caption)
                         .fixedSize(horizontal: false, vertical: true)
@@ -399,6 +400,7 @@ struct DestructiveLabel: View {
             }
         }
         .foregroundStyle(Theme.color(.destructive))
+        .publishesExplanation(about, isFocused: isFocused)
     }
 }
 
@@ -476,16 +478,21 @@ extension EnvironmentValues {
     @Entry var drawsPanelPages = false
 }
 
-/// `panelPage`'s body: the panel's header in Settings, the system's title elsewhere.
+/// `panelPage`'s body: the list panel's layout in Settings and Website Settings, the system's
+/// title elsewhere.
 private struct PanelPage<Content: View>: View {
     let title: Text
-    let width: PanelWidth
+    let picture: PanelPicture?
     let content: Content
     @Environment(\.drawsPanelPages) private var drawsPanelPages
+    /// The page that pushed this one, for a page with no picture of its own.
+    @Environment(\.panelPicture) private var parentPicture
 
     var body: some View {
         if drawsPanelPages {
-            PanelLayout(title: title, width: width, accessory: { EmptyView() }, content: { content })
+            let shown = picture ?? parentPicture ?? .symbol("globe")
+            ListPanelLayout(title: title, picture: shown) { content }
+                .environment(\.panelPicture, shown)
                 .navigationTitle(title)
                 .toolbar(.hidden, for: .navigationBar)
         } else {
@@ -495,22 +502,250 @@ private struct PanelPage<Content: View>: View {
 }
 
 extension View {
-    /// A page inside a panel's navigation (Settings and what it pushes): the panel's header and
-    /// insets in place of the system's navigation bar, the list in the 1160 pt column. What Back
-    /// does is not decided here: the navigation pops a pushed page, and only the panel's first
-    /// page closes the panel (`SettingsView`).
-    func panelPage(_ title: Text, width: PanelWidth = .list) -> some View {
-        PanelPage(title: title, width: width, content: self)
+    /// A page inside a panel's navigation (Settings and what it pushes, Website Settings): the
+    /// list panel's layout (DESIGN.md, Panels and Settings), with `picture` on the leading half,
+    /// or the picture of the page that pushed it. What Back does is not decided here: the
+    /// navigation pops a pushed page, and only the panel's first page closes the panel
+    /// (`SettingsView`).
+    func panelPage(_ title: Text, picture: PanelPicture? = nil) -> some View {
+        PanelPage(title: title, picture: picture, content: self)
     }
 
-    func panelPage(_ title: LocalizedStringKey, width: PanelWidth = .list) -> some View {
-        panelPage(Text(title), width: width)
+    func panelPage(_ title: LocalizedStringKey, picture: PanelPicture? = nil) -> some View {
+        panelPage(Text(title), picture: picture)
     }
 
     /// A title that is not translated: a site, a script's or a profile's name.
     @_disfavoredOverload
-    func panelPage<S: StringProtocol>(_ title: S, width: PanelWidth = .list) -> some View {
-        panelPage(Text(title), width: width)
+    func panelPage<S: StringProtocol>(_ title: S, picture: PanelPicture? = nil) -> some View {
+        panelPage(Text(title), picture: picture)
+    }
+}
+
+/// What a list panel shows on its leading half (DESIGN.md, Panels and Settings).
+enum PanelPicture: Equatable {
+    /// One SF Symbol on the plate: a Settings page.
+    case symbol(String)
+    /// Website Settings: the site's tile icon on the plate and its host under it.
+    case site(URL)
+    /// The profile editor: the avatar, on no plate, and the name under it.
+    case profile(ProfileAvatar, name: String)
+}
+
+extension EnvironmentValues {
+    /// The picture of the list panel page this view is on, which a page it pushes keeps when it
+    /// has none of its own.
+    @Entry var panelPicture: PanelPicture? = nil
+    /// Where a list panel shows the focused row's explanation; nil outside one, where a row shows
+    /// it under its title as before.
+    @Entry var panelExplanation: PanelExplanation? = nil
+}
+
+/// The focused row's explanation in a list panel, shown under the picture. A row with one sets it
+/// when it gains focus and clears it when it loses focus, so a row with none leaves it empty.
+@Observable
+final class PanelExplanation {
+    private(set) var text: LocalizedStringKey?
+    /// Counts the changes, for the cross-fade (`LocalizedStringKey` cannot be hashed).
+    private(set) var revision = 0
+    private var owner: UUID?
+
+    func show(_ text: LocalizedStringKey?, for row: UUID) {
+        owner = row
+        guard text != self.text else { return }
+        self.text = text
+        revision += 1
+    }
+
+    func hide(for row: UUID) {
+        guard owner == row else { return }
+        owner = nil
+        guard text != nil else { return }
+        text = nil
+        revision += 1
+    }
+}
+
+/// Publishes a row's explanation to its list panel while the row has focus. Outside a list panel
+/// it reports false, and the row draws the explanation itself.
+private struct PublishesExplanation: ViewModifier {
+    let text: LocalizedStringKey?
+    let isFocused: Bool
+    @Environment(\.panelExplanation) private var explanation
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: isFocused, initial: true) { _, focused in
+                guard let explanation else { return }
+                if focused { explanation.show(text, for: id) } else { explanation.hide(for: id) }
+            }
+            .onDisappear { explanation?.hide(for: id) }
+    }
+}
+
+extension View {
+    /// See `PublishesExplanation`.
+    func publishesExplanation(_ text: LocalizedStringKey?, isFocused: Bool) -> some View {
+        modifier(PublishesExplanation(text: text, isFocused: isFocused))
+    }
+}
+
+/// The list panel layout (DESIGN.md, Panels and Settings; owner, 2026-11-14), after tvOS's own
+/// Settings: the title centred on the safe area's top edge, a 780 pt list on the trailing half
+/// from 188 pt down, and on the leading half a picture with the focused row's explanation under
+/// it. The positions are tvOS 27.2's own, measured on the 1920 x 1080 canvas, so they are laid out
+/// on the screen, not inside the safe area. Only the list scrolls; nothing on the leading half
+/// takes focus.
+struct ListPanelLayout<Content: View>: View {
+    let title: Text
+    let picture: PanelPicture
+    @ViewBuilder var content: () -> Content
+
+    @State private var explanation = PanelExplanation()
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The leading half's centre: halfway between the screen's edge and the list.
+    private static var leadingCentre: Double { SpacingToken.settingsListLeading / 2 }
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Color.clear
+            title
+                .font(.title2.bold())
+                .foregroundStyle(Theme.color(.secondary))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .padding(.top, SpacingToken.safeTop.value)
+                .accessibilityAddTraits(.isHeader)
+            // At the accessibility text sizes the picture goes and the explanation starts at
+            // the list's top (DESIGN.md, Accessibility).
+            let showsPicture = !typeSize.isAccessibilitySize
+            if showsPicture {
+                PanelPictureView(picture: picture)
+                    .frame(width: SpacingToken.settingsPicture.value)
+                    .offset(
+                        x: Self.leadingCentre - SpacingToken.settingsPicture.value / 2,
+                        y: SpacingToken.settingsPictureTop.value)
+            }
+            explanationText
+                .frame(width: SpacingToken.settingsExplanation.value, alignment: .top)
+                .offset(
+                    x: Self.leadingCentre - SpacingToken.settingsExplanation.value / 2,
+                    y: showsPicture ? explanationTop : SpacingToken.settingsListTop.value)
+            content()
+                .environment(\.panelExplanation, explanation)
+                // tvOS's own Settings sets its row labels at about 38 pt (Headline); the
+                // system's Form rows are 31 pt otherwise.
+                .font(.headline)
+                // A focused row grows about 4 pt past the list on every side; the list must not
+                // cut it.
+                .scrollClipDisabled()
+                .frame(width: SpacingToken.settingsListWidth.value)
+                .frame(maxHeight: .infinity, alignment: .top)
+                // Every list panel's rows are a Form, which keeps 35 pt above its first row on
+                // tvOS 27.2 (a List keeps none; `contentMargins` does not remove it). Less that,
+                // the first row starts at the token's 188 pt, as in tvOS's own Settings.
+                .padding(.top, SpacingToken.settingsListTop.value - 35)
+                .offset(x: SpacingToken.settingsListLeading)
+                // The leading half holds nothing that takes focus, so Left from the list stays.
+                .focusSection()
+        }
+        .ignoresSafeArea()
+    }
+
+    /// Under the picture, a gutter apart; the site's host and the profile's name sit between.
+    private var explanationTop: Double {
+        SpacingToken.settingsPictureTop.value + SpacingToken.settingsPicture.value + SpacingToken.gutter.value
+            + (picture.hasCaption ? PanelPictureView.captionHeight : 0)
+    }
+
+    private var explanationText: some View {
+        ZStack(alignment: .top) {
+            if let text = explanation.text {
+                Text(text)
+                    .font(.body)
+                    .foregroundStyle(Theme.color(.secondary))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(5)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity)
+                    .id(explanation.revision)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: explanation.revision)
+        // VoiceOver reads the explanation as the row's hint (`aboutHint`).
+        .accessibilityHidden(true)
+    }
+}
+
+extension SpacingToken {
+    /// Where a list panel's list starts: the safe area's trailing edge less the list's width.
+    static var settingsListLeading: Double {
+        canvasWidth.value - safeSide.value - settingsListWidth.value
+    }
+}
+
+extension PanelPicture {
+    /// The site's host under the picture's square (a profile's name sits inside it).
+    var hasCaption: Bool {
+        switch self {
+        case .symbol, .profile: false
+        case .site: true
+        }
+    }
+}
+
+/// A list panel's picture: a symbol or a site's icon on the plate, or a profile's avatar.
+struct PanelPictureView: View {
+    let picture: PanelPicture
+
+    /// The caption's line, in Callout, and the space above it.
+    static let captionHeight = SpacingToken.gutter.value + 46
+
+    private var size: Double { SpacingToken.settingsPicture.value }
+
+    var body: some View {
+        VStack(spacing: SpacingToken.gutter.value) {
+            switch picture {
+            case .symbol(let name):
+                plate {
+                    Image(systemName: name)
+                        // Icon art drawn to its plate (design-tokens.allow).
+                        .font(.system(size: SpacingToken.settingsSymbol.value))
+                        .foregroundStyle(Theme.color(.secondary))
+                }
+            case .site(let url):
+                // The site tile's icon at the plate's size: the large icon, or the monogram;
+                // never a small icon enlarged.
+                FaviconView(url: url, size: size, allowsNetwork: false)
+                caption(Text(verbatim: URLResolver.displayHost(url)))
+            case .profile(let avatar, let name):
+                // The avatar where the plate's middle would be, and its name a gutter under it,
+                // inside the picture's square.
+                VStack(spacing: SpacingToken.gutter.value) {
+                    ProfileAvatarView(avatar: avatar, size: SpacingToken.settingsAvatar.value)
+                    caption(Text(verbatim: name))
+                }
+                .padding(.top, (size - SpacingToken.settingsAvatar.value) / 2)
+                .frame(height: size, alignment: .top)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func plate(@ViewBuilder _ content: () -> some View) -> some View {
+        ZStack {
+            Theme.iconShape(size).fill(Theme.color(.surfaceRaised))
+            content()
+        }
+        .frame(width: size, height: size)
+    }
+
+    private func caption(_ text: Text) -> some View {
+        text.font(.callout).foregroundStyle(Theme.color(.primary)).lineLimit(1).truncationMode(.middle)
     }
 }
 

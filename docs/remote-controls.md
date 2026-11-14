@@ -34,6 +34,11 @@ File names in the cells are short:
   Play/Pause hold (0.6 s, BVC:187). Hide an Element's picker takes Back and
   Up/Down first (BVC:876).
 - **Menu**: the Play/Pause menu (`BrowserMenuView`).
+- **Page menu**: the page's and its site's choices (`PageMenuView`, since
+  stage 5), opened by the menu's This Site until stage 6 moves it to the
+  toolbar. It is a menu, so in the table it behaves as the Menu column:
+  arrows move focus, Select activates, Play/Pause closes it. Back closes
+  it, or from Pointer Mode's three choices goes back to the rows first.
 - **Start page**: SwiftUI over the page; the browser's Play/Pause
   recognizers still see its presses, the Select ones are off.
 - **Error screen**: the same cover for a page that could not load or
@@ -42,9 +47,13 @@ File names in the cells are short:
   address, if the tab has one; else it goes back or closes the tab as on a
   first page. Play/Pause opens the menu, as on the start page.
 - **Tabs grid**: All Tabs (`TabSwitcherView`).
-- **Panels**: This Site, Settings, Bookmarks, History, QR Code, Phone
+- **Panels**: Website Settings (This Site), Settings, Bookmarks, History, QR Code, Phone
   Remote, Help and the Remote Controls Guide (which a profile's first
   launch opens over the browser), all in `PanelContainer`.
+  Settings, its pages, Website Settings and the profile editor are list
+  panels (DESIGN.md, Panels and Settings): only the list on the trailing
+  half takes focus, and Left from it goes nowhere. Back pops a pushed
+  page; only a panel's first page closes it.
 - **Search**: the search screen (`UISearchController` with the system
   keyboard). The text prompt for a page's field (`PageEntryViewController`)
   behaves the same for Back.

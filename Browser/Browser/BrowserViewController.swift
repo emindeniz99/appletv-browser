@@ -705,6 +705,7 @@ final class BrowserViewController: UIViewController {
             observedTab = tab
             cancelGrab()
             clearLinkFocus()
+            refreshSitePointer()
             inPageVideoTab?.webView?.reachesScreenEdges = false
             inPageVideoTab = nil
             tabObservation?.cancel()
@@ -1105,23 +1106,34 @@ final class BrowserViewController: UIViewController {
         let now = ModeCycle.current(isScrolling: mode == .scroll, surface: surfaceStep)
         switch now.next(voiceOver: voiceOver) {
         case .pointer:
-            settings.touchSurface = .movePointer
+            setSurface(.movePointer)
             setMode(.cursor, announce: false)
-            toast.show(String(localized: "Touch Surface: \(settings.touchSurface.localizedName)"))
+            toast.show(String(localized: "Touch Surface: \(TouchSurface.movePointer.localizedName)"))
         case .links:
             if mode == .drag { endGrab() }
             // VoiceOver is in link mode whatever the setting says; the setting stays the user's.
-            if !voiceOver { settings.touchSurface = .links }
+            if !voiceOver { setSurface(.links) }
             setMode(.cursor, announce: false)
             applyLinkMode()
             toast.show(String(localized: "Touch Surface: \(TouchSurface.links.localizedName)"))
         case .clicksOnly:
             if mode == .drag { endGrab() }
-            settings.touchSurface = .clicksOnly
+            setSurface(.clicksOnly)
             setMode(.cursor, announce: false)
-            toast.show(String(localized: "Touch Surface: \(settings.touchSurface.localizedName)"))
+            toast.show(String(localized: "Touch Surface: \(TouchSurface.clicksOnly.localizedName)"))
         case .scroll:
             setMode(.scroll)
+        }
+    }
+
+    /// The held-Select cycle's step: on a page whose site has a Pointer Mode, for this page only
+    /// (the site keeps its choice, DESIGN.md); elsewhere Settings > Touch Surface, as before.
+    private func setSurface(_ surface: TouchSurface) {
+        if pageSurface != nil {
+            pageSurface = surface
+            applyLinkMode()
+        } else {
+            settings.touchSurface = surface
         }
     }
 
@@ -1387,8 +1399,12 @@ final class BrowserViewController: UIViewController {
     /// Where Touch Surface puts the page in the held-Select cycle; link mode while VoiceOver runs,
     /// whatever the setting says.
     private var surfaceStep: ModeCycle {
-        UIAccessibility.isVoiceOverRunning ? .links : settings.touchSurface.cycleStep
+        UIAccessibility.isVoiceOverRunning ? .links : (pageSurface ?? settings.touchSurface).cycleStep
     }
+
+    /// The Touch Surface the page on screen uses instead of the setting: its site's Pointer Mode
+    /// (`refreshSitePointer`), or what a held Select switched this page to while it had one.
+    private var pageSurface: TouchSurface?
 
     /// Link mode: the pointer is hidden and the arrows and swipes move the ring
     /// (`LinkNavigation`). Scroll and Drag mode are not link mode, whatever Touch Surface says.
@@ -2309,8 +2325,7 @@ final class BrowserViewController: UIViewController {
         PressLog.note("Menu opens")
         guard let tab = currentTab else { return }
         tab.captureSnapshot()
-        let model = MenuModel(
-            state: menuState(for: tab), initialFocus: menuFocusMemory.focus(tab: tab.id, page: tab.url, at: Date()))
+        let model = MenuModel(state: menuState(for: tab))
         let menu = BrowserMenuView(
             model: model,
             loadContext: { [weak tab] in
@@ -2356,8 +2371,7 @@ final class BrowserViewController: UIViewController {
     /// A menu button was pressed. An adjustment runs with the menu kept open, which then shows its
     /// result with focus where it was; anything else closes the menu first (`MenuBehavior`).
     private func menuPressed(_ action: BrowserAction) {
-        guard let tab = currentTab else { return }
-        menuFocusMemory.press(action, tab: tab.id, page: tab.url, at: Date())
+        guard currentTab != nil else { return }
         if action.menuBehavior.keepsMenuOpen, menuController != nil {
             run(action)
             refreshMenu()
@@ -2366,25 +2380,95 @@ final class BrowserViewController: UIViewController {
         }
     }
 
-    /// The open menu shows the current tab as it is now.
+    /// The open menu, or the open page menu, shows the current tab as it is now.
     func refreshMenu() {
-        guard let model = menuModel, menuController?.presentingViewController != nil, let tab = currentTab else {
-            return
+        guard let tab = currentTab else { return }
+        if let model = menuModel, menuController?.presentingViewController != nil {
+            model.state = menuState(for: tab)
         }
-        model.state = menuState(for: tab)
+        if let model = pageMenuModel, pageMenuController?.presentingViewController != nil {
+            model.state = pageMenuState(for: tab)
+        }
+    }
+
+    // MARK: The page menu
+
+    /// The page menu (DESIGN.md, The page menu): over the page, on Zoom or on the row last
+    /// adjusted on this page (`MenuFocusMemory`). Until stage 6 the menu's This Site opens it.
+    private func presentPageMenu() {
+        guard let tab = currentTab, !tab.isStartPage, BlockingOffSites.site(of: tab.url) != nil else { return }
+        let model = PageMenuModel(
+            state: pageMenuState(for: tab),
+            initialFocus: menuFocusMemory.focus(tab: tab.id, page: tab.url, at: Date()))
+        let menu = PageMenuView(
+            model: model,
+            onAction: { [weak self] action in self?.pageMenuPressed(action) },
+            onDismiss: { [weak self] in self?.dismiss(animated: true) })
+        pageMenuModel = model
+        pageMenuController = presentPanel(menu, animated: true)
+    }
+
+    /// What the page menu shows for `tab`, read again after each adjustment.
+    private func pageMenuState(for tab: BrowserTab) -> PageMenuState {
+        let model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate)
+        let fallbackAgent = model?.inherited.userAgent(settings: settings.userAgentMode, for: tab.url)
+        let agent = model?.preferences.requestAs ?? fallbackAgent ?? settings.userAgentMode
+        return PageMenuState(
+            site: model?.site ?? "",
+            isPrivate: tab.isPrivate,
+            zoom: PageZoomLevel.of(
+                page: tab.zoom, site: settings.siteZoom(for: tab.url, isPrivate: tab.isPrivate),
+                defaultZoom: settings.defaultZoom),
+            isReaderActive: tab.isReaderActive,
+            isDark: settings.isDarkPages(for: tab.url, isPrivate: tab.isPrivate),
+            hasHiddenItems: (model?.hiddenCount ?? 0) > 0,
+            canHideItems: tab.webView != nil,
+            blockedCount: tab.blockedCount,
+            siteBlocking: !ContentBlocker.isEnabled || !ContentBlocker.isSupported
+                ? nil : !ContentBlocker.isBlockingOff(for: tab.url, isPrivate: tab.isPrivate),
+            requestsDesktop: agent == .desktop,
+            pointer: model?.pointer ?? settings.touchSurface.pointerMode)
+    }
+
+    /// A page menu button was pressed: an adjustment runs with the menu kept open, which then
+    /// shows its result with focus where it was; anything else closes the menu first.
+    private func pageMenuPressed(_ action: BrowserAction) {
+        guard let tab = currentTab else { return }
+        menuFocusMemory.press(action, tab: tab.id, page: tab.url, at: Date())
+        if action.menuBehavior.keepsMenuOpen, pageMenuController?.presentingViewController != nil {
+            run(action)
+            refreshMenu()
+        } else {
+            dismiss(animated: true) { [weak self] in self?.run(action) }
+        }
+    }
+
+    /// The page menu's model while it is on screen.
+    private weak var pageMenuModel: PageMenuModel?
+    /// The page menu while it is on screen.
+    private(set) weak var pageMenuController: UIViewController?
+
+    /// The page menu's Pointer Mode: the site's choice, through Website Settings' model, so a
+    /// private tab's stays in `PrivateSession`. It applies to the page on screen at once.
+    private func chooseSitePointer(_ mode: SitePointerMode, in tab: BrowserTab) {
+        guard var model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate) else { return }
+        model.set(\.pointer, to: SiteSwitches.chosen(pointer: mode, fallback: model.pointerFallback))
+        refreshSitePointer()
+        toast.show(String(localized: "Pointer Mode: \(mode.localizedName)"))
     }
 
     /// The menu's model while it is on screen.
     private weak var menuModel: MenuModel?
-    /// Where the menu puts focus when it opens again (owner, 2026-11-08).
+    /// Where the page menu puts focus when it opens again (owner, 2026-11-08; narrowed to the
+    /// page menu, 2026-11-14).
     private var menuFocusMemory = MenuFocusMemory()
     /// A change made from the open menu that needs the page reloaded: done when the menu closes,
     /// as This Site does, so the page does not reload under the menu.
     private var reloadAfterMenu: (tab: BrowserTab, url: URL?)?
 
-    /// Reloads the page now, or when the menu closes if it is open.
+    /// Reloads the page now, or when the menu or the page menu closes if one is open.
     private func reloadForSiteChange(_ tab: BrowserTab) {
-        if menuController?.presentingViewController != nil {
+        if menuController?.presentingViewController != nil || pageMenuController?.presentingViewController != nil {
             reloadAfterMenu = (tab, tab.url)
         } else {
             applySiteSettings(to: tab, reload: true)
@@ -2693,6 +2777,7 @@ final class BrowserViewController: UIViewController {
                     self?.dismiss(animated: true) { self?.startElementPicker() }
                 },
                 applyZoom: { [weak tab] zoom in tab?.applyZoom(zoom) },
+                pageZoom: { [weak tab] in tab?.zoom },
                 scriptCommands: tab.webView.map(UserscriptHost.commands(in:)) ?? [],
                 runScriptCommand: { [weak self, weak tab] command in
                     self?.dismiss(animated: true) {
@@ -2706,7 +2791,7 @@ final class BrowserViewController: UIViewController {
                     }
                 })
             presentPanel(
-                SiteSettingsView(
+                WebsiteSettingsPanel(
                     site: site, url: url, isPrivate: tab.isPrivate, page: page,
                     dismiss: { [weak self, weak tab] changed in
                         self?.dismiss(animated: true) { self?.applySiteSettings(to: tab, reload: changed) }
@@ -2723,8 +2808,20 @@ final class BrowserViewController: UIViewController {
             SendToPhone.run(in: self, tab: tab)
         case .profiles:
             presentProfilePicker(.overPage(active: ProfileContext.current.id))
-        case .siteRequestAs, .sitePopups, .siteAutoplay, .siteJavaScript, .siteFullScreen:
+        case .siteRequestAs, .sitePopups, .siteAutoplay, .siteJavaScript, .siteFullScreen, .siteRequestDesktop:
             stepSiteSwitch(action, in: tab)
+        case .pageMenu:
+            presentPageMenu()
+        case .hideItems:
+            startElementPicker()
+        case .showHiddenItems:
+            guard var model = SiteSettingsModel(page: tab.url, isPrivate: tab.isPrivate), model.hiddenCount > 0 else {
+                return
+            }
+            model.showHiddenElements()
+            reloadForSiteChange(tab)
+        case .sitePointerMode(let mode):
+            chooseSitePointer(mode, in: tab)
         case .tabHistory:
             // The menu's Tab History, a held Select on its Back or Forward, and the phone's held
             // Back (`RemoteCommand.Button.tabHistory`, `PhoneRemote.press`).
@@ -2761,6 +2858,11 @@ final class BrowserViewController: UIViewController {
             let fallback = model.inherited.userAgent(settings: settings.userAgentMode, for: tab.url)
             reloads = model.set(
                 \.requestAs, to: SiteSwitches.next(requestAs: model.preferences.requestAs, fallback: fallback))
+        case .siteRequestDesktop:
+            let fallback = model.inherited.userAgent(settings: settings.userAgentMode, for: tab.url)
+            reloads = model.set(
+                \.requestAs,
+                to: SiteSwitches.toggled(requestDesktop: model.preferences.requestAs, fallback: fallback))
         case .sitePopups:
             model.set(\.popups, to: SiteSwitches.next(popups: model.preferences.popups))
             reloads = false
@@ -2823,6 +2925,8 @@ final class BrowserViewController: UIViewController {
     /// when `reload` says a change needs it and the new agent did not already reload it.
     func applySiteSettings(to tab: BrowserTab?, reload: Bool) {
         for other in tabManager.tabs where other !== tab { other.applySiteSettings() }
+        // A Pointer Mode changed on the phone or in Website Settings applies at once.
+        if tab === currentTab { refreshSitePointer() }
         guard let tab else { return }
         if !tab.applySiteSettings(), reload {
             tab.resetBlockedCount()
@@ -3483,13 +3587,26 @@ extension BrowserViewController: BrowserTabDelegate {
         Task { await startNativePlayback(of: video, in: tab, frame: frame, trigger: .pageFullScreen) }
     }
 
-    /// This Site > Pointer Mode: a page of a site with a mode of its own opens in it. Drag mode
-    /// is left alone: something is held.
+    /// A page of another site: its Pointer Mode, or Touch Surface without one, applies.
     func tabDidOpenSite(_ tab: BrowserTab) {
-        guard tab === currentTab, mode != .drag,
-            let pointer = settings.sitePreferences(for: tab.url, isPrivate: tab.isPrivate).pointer
-        else { return }
-        setMode(pointer == .scroll ? .scroll : .cursor)
+        guard tab === currentTab else { return }
+        refreshSitePointer()
+    }
+
+    /// Reads the current page's site Pointer Mode again (`pageSurface`). A site with a mode of
+    /// its own also ends Scroll mode, as its pages open in that mode; Drag mode is left alone,
+    /// something is held.
+    func refreshSitePointer() {
+        let tab = currentTab
+        let pointer = tab.flatMap { settings.sitePreferences(for: $0.url, isPrivate: $0.isPrivate).pointer }
+        let surface = pointer.map(TouchSurface.init)
+        let changed = surface != pageSurface
+        pageSurface = surface
+        if surface != nil, mode == .scroll {
+            setMode(.cursor, announce: false)
+        } else if changed {
+            applyLinkMode()
+        }
     }
 
     func tabMediaDidChange(_ tab: BrowserTab) {

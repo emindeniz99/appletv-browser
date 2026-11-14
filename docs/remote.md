@@ -1599,7 +1599,8 @@ and the reader follows the viewer's place back through each such line.
 ## This Site on the phone
 
 The sheet the status pill's aA opens (the Page tab before the React
-panel) shows the page on screen: its site, Zoom Out, the zoom
+panel), titled Website Settings as the TV's panel is since stage 5 (This
+Site before), shows the page on screen: its site, Zoom Out, the zoom
 level (a tap sets it back to Default) and Zoom In, Fit to Width, Set as Home
 Page (as Settings > Search > Set Current Page as Home Page; dimmed over a private
 tab), This Site's
@@ -1612,7 +1613,11 @@ and Reset This Site (owner, 2026-11-07; the reading rows since
 reload, as This Site's do. The TV sends the allowed values of the two
 numbers (Minimum Font Size, Text Size) in each setting's `choices`, so the
 panel holds no list of them; a command with a number the TV does not offer
-is refused (`dimmed`).
+is refused (`dimmed`). Pointer Mode offers Smart Focus, Pointer and Clicks
+Only (the wire values `smartFocus`, `cursor` and `clicksOnly`), the page
+menu's three, and its Default names what Settings > Siri Remote > Touch
+Surface, or a parent site, gives; it applies to the page on screen at once
+(2026-11-14; Cursor and Scroll before).
 Nothing changes until you pick a choice or press a button; the panel asks
 before Clear Site Data and Reset. There is no pinch zoom: the owner expects
 to pinch by accident while scrolling with two fingers.

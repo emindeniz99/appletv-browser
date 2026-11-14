@@ -8,3 +8,7 @@
 Browser/UI/Components.swift | .font(.system(size: size * 0.48, weight: .semibold))
 Browser/Profiles/ProfilePicker.swift | .font(.system(size: size * 0.42, weight: .semibold))
 Browser/Profiles/ProfilePicker.swift | .font(.system(size: size * 0.42, weight: .semibold))
+
+# Icon art: a list panel's picture is one SF Symbol drawn at the size of its plate
+# (`settings-symbol`), part of the picture, not text that Larger Text should grow.
+Browser/UI/Components.swift | .font(.system(size: SpacingToken.settingsSymbol.value))

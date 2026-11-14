@@ -286,10 +286,11 @@ Apple TV and pushed before the next starts. Open bugs
    engine's suggestions, and a private look. First: check that the phone
    remote can press a held menu's items.
 6e. **Design stage 5: This Site becomes the page menu and Website
-   Settings.** Not started. One eleven-row menu with Zoom first and
-   Pointer Mode for the site, and the rest of This Site as a panel in the
-   stage 2 style. Translate joins the menu if the Translation framework
-   works on the TV.
+   Settings.** In progress. One eleven-row menu with Zoom first and
+   Pointer Mode for the site (part A, branch `feat/design-stage5`), and
+   the rest of This Site as a panel in the stage 2 style (part B, after
+   stage 2). No Translate: the Translation framework is unavailable to
+   tvOS apps (DESIGN.md, The page menu).
 6f. **Design stage 6: the toolbar and the sidebar replace the menu.** Not
    started. Four branches. The toolbar: raised by Play/Pause, and by a
    fresh swipe up once the page is already at its top; the reading pill
