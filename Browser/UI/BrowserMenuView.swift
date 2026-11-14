@@ -139,17 +139,17 @@ struct BrowserMenuView: View {
             if state.isPrivate { PrivatePill() }
             HStack(alignment: .center, spacing: 24) {
                 Image(systemName: state.url?.scheme == "https" ? "lock.fill" : "globe")
-                    .font(.system(size: 26, weight: .semibold))
+                    .font(.caption)
                     .foregroundStyle(headerSecondary)
                     .accessibilityLabel(state.url?.scheme == "https" ? "Secure" : "Not Secure")
                 VStack(alignment: .leading, spacing: 2) {
                     Text(state.isStartPage ? String(localized: "Start Page") : state.title)
-                        .font(.system(size: 30, weight: .bold))
+                        .font(.callout)
                         .foregroundStyle(headerPrimary)
                         .lineLimit(1)
                     if let host = state.url.map(URLResolver.displayHost) {
                         Text(host)
-                            .font(.system(size: 22))
+                            .font(.caption2)
                             .foregroundStyle(headerSecondary)
                             .lineLimit(1)
                     }
@@ -161,7 +161,7 @@ struct BrowserMenuView: View {
                 // The site's colour behind its title and address, with text chosen to read on it
                 // (`SiteColor.foreground`). A private tab keeps its purple, so it never gets one.
                 if let siteTint {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous).fill(siteTint.color)
+                    RadiusToken.lg.shape.fill(siteTint.color)
                 }
             }
             Spacer(minLength: 20)
@@ -241,7 +241,7 @@ struct BrowserMenuView: View {
             onAction(.siteSettings)
         } label: {
             Label("This Site", systemImage: "slider.horizontal.3")
-                .font(.system(size: 22, weight: .semibold))
+                .font(.caption2)
         }
         .buttonStyle(.glass)
         .disabled(state.isStartPage || BlockingOffSites.site(of: state.url) == nil)
@@ -272,7 +272,7 @@ struct BrowserMenuView: View {
                 Color.clear
             }
         }
-        .font(.system(size: 24, weight: .semibold))
+        .font(.caption)
         .frame(width: 290, height: 76)
     }
 
@@ -284,14 +284,14 @@ struct BrowserMenuView: View {
         } label: {
             HStack(spacing: 18) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 28, weight: .semibold))
+                    .font(.body)
                     .accessibilityHidden(true)
                 Text(state.url?.absoluteString ?? String(localized: "Search or enter website"))
-                    .font(.system(size: 28, weight: .medium))
+                    .font(.body)
                     .lineLimit(1)
                 Spacer()
                 Image(systemName: "mic.fill")
-                    .font(.system(size: 26))
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
             }
@@ -315,7 +315,7 @@ struct BrowserMenuView: View {
             VStack(alignment: .leading, spacing: 4) {
                 SectionHeader(title: title)
                 if let detail {
-                    Text(detail).font(.system(size: 20)).foregroundStyle(.secondary)
+                    Text(detail).font(.caption2).foregroundStyle(.secondary)
                 }
             }
             .frame(width: 170, alignment: .leading)
@@ -569,7 +569,7 @@ private struct BlockingLabel: View {
                 Label("\(count) blocked", systemImage: "shield.fill")
             }
         }
-        .font(.system(size: 22, weight: .semibold))
+        .font(.caption2)
     }
 }
 
@@ -592,7 +592,7 @@ private struct TabThumbnail: View {
                         FaviconView(url: url, size: 56, allowsNetwork: !tab.isPrivate)
                     } else {
                         Image(systemName: tab.isPrivate ? "eye.slash.fill" : "house.fill")
-                            .font(.system(size: 40)).foregroundStyle(.secondary)
+                            .font(.title3).foregroundStyle(.secondary)
                             .accessibilityHidden(true)
                     }
                     if tab.isPrivate { Color.purple.opacity(0.35) }
@@ -601,7 +601,7 @@ private struct TabThumbnail: View {
                 .clipped()
                 HStack(spacing: 8) {
                     if tab.isCurrent { Circle().fill(Theme.accent).frame(width: 10, height: 10) }
-                    Text(tab.title).font(.system(size: 18, weight: .semibold)).lineLimit(1)
+                    Text(tab.title).font(.caption2).lineLimit(1)
                 }
                 .padding(.horizontal, 12)
                 .frame(width: Self.width, height: Self.height - 118, alignment: .leading)

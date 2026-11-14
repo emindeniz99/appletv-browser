@@ -24,29 +24,29 @@ struct PhoneRemoteView: View {
                 VStack(alignment: .leading, spacing: 28) {
                     if remote.isOn {
                         Text("Point your phone's camera at the code to use it as a trackpad and keyboard.")
-                            .font(.system(size: 34, weight: .semibold))
+                            .font(.headline)
                         if let address = remote.address {
                             Text(address)
-                                .font(.system(size: 28))
+                                .font(.body)
                                 .foregroundStyle(.secondary)
                         } else if remote.failed {
                             Text("The remote could not start. Try again later.")
-                                .font(.system(size: 28))
+                                .font(.body)
                                 .foregroundStyle(.yellow)
                         } else if remote.network == .shared, remote.secureFailed {
                             Text("The protected connection could not start. Try again later.")
-                                .font(.system(size: 28))
+                                .font(.body)
                                 .foregroundStyle(.yellow)
                         }
                         networkChoice
                         Text(
                             "Anyone who scans this code can control the browser and read the buttons and lists on its screens while the app is open. Private tabs are never shown on the phone."
                         )
-                        .font(.system(size: 24))
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                         if remote.phones > 0 {
                             Label("\(remote.phones) connected", systemImage: "iphone")
-                                .font(.system(size: 26, weight: .semibold))
+                                .font(.caption)
                                 .foregroundStyle(.green)
                         }
                         HStack(spacing: 30) {
@@ -59,20 +59,20 @@ struct PhoneRemoteView: View {
                             Button("Forget All Phones", role: .destructive) { remote.forgetAllPhones() }
                                 .accessibilityIdentifier("phoneRemote.forgetAll.destructive")
                         }
-                        .font(.system(size: 28, weight: .semibold))
+                        .font(.body)
                     } else {
                         Text("Use your phone as a trackpad and keyboard for this browser.")
-                            .font(.system(size: 34, weight: .semibold))
+                            .font(.headline)
                         Text(
                             "The Apple TV serves a page to phones on your network while the app is open. Nothing is installed on the phone."
                         )
-                        .font(.system(size: 26))
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                         HStack(spacing: 30) {
                             Button("Turn On") { remote.setOn(true) }
                             Button("Done", action: dismiss)
                         }
-                        .font(.system(size: 30, weight: .semibold))
+                        .font(.callout)
                     }
                 }
                 .frame(maxWidth: 900, alignment: .leading)
@@ -93,7 +93,7 @@ struct PhoneRemoteView: View {
     private var networkChoice: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("This network:")
-                .font(.system(size: 26, weight: .semibold))
+                .font(.caption)
             ForEach(PhoneRemoteNetwork.allCases, id: \.self) { choice in
                 let selected = remote.network == choice
                 Button {
@@ -104,9 +104,9 @@ struct PhoneRemoteView: View {
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(choice.localizedName)
-                                .font(.system(size: 26, weight: .semibold))
+                                .font(.caption)
                             Text(choice.about)
-                                .font(.system(size: 21))
+                                .font(.caption2)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -120,7 +120,7 @@ struct PhoneRemoteView: View {
             }
             if !PhoneRemote.offersSharedNetwork {
                 Text(PhoneRemoteNetwork.noPublicPage)
-                    .font(.system(size: 21))
+                    .font(.caption2)
                     .foregroundStyle(.secondary)
             }
         }
@@ -136,22 +136,22 @@ struct PhoneRemoteView: View {
                     .frame(width: module * CGFloat(image.width), height: module * CGFloat(image.height))
                     // Three more modules of white, which with the generator's own make the quiet zone.
                     .padding(module * 3)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .background(.white, in: RadiusToken.lg.shape)
                     .accessibilityLabel(Text("Pairing code for the phone remote"))
                 // For a phone that cannot scan: typed into the page, and allowed here.
                 if let shortCode = remote.shortCode {
                     Text("Or type \(shortCode)")
-                        .font(.system(size: 30, weight: .semibold).monospaced())
+                        .font(.callout.monospaced())
                         .accessibilityIdentifier("phoneRemote.shortCode")
                 }
             }
         } else {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
+            RadiusToken.lg.shape
                 .fill(.white.opacity(0.08))
                 .frame(width: 500, height: 500)
                 .overlay {
                     Image(systemName: "iphone.gen3.radiowaves.left.and.right")
-                        .font(.system(size: 120))
+                        .font(.title).imageScale(.large)
                         .foregroundStyle(.secondary)
                 }
                 .accessibilityHidden(true)

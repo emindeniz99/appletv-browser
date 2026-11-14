@@ -5,6 +5,7 @@
 //  Find on Page: a bar along the bottom of the screen, with the page left visible above it.
 //
 
+import BrowserCore
 import SwiftUI
 
 struct FindBarView: View {
@@ -24,7 +25,7 @@ struct FindBarView: View {
             Spacer()
             HStack(spacing: 24) {
                 Image(systemName: "text.magnifyingglass")
-                    .font(.system(size: 30, weight: .semibold))
+                    .font(.callout)
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
                 TextField("Find on Page", text: $text)
@@ -34,7 +35,7 @@ struct FindBarView: View {
                     .onSubmit(search)
                     .frame(width: 720)
                 Text(status)
-                    .font(.system(size: 26, weight: .semibold).monospacedDigit())
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
                     .frame(minWidth: 150)
                 Spacer(minLength: 0)
@@ -59,7 +60,7 @@ struct FindBarView: View {
             // A control bar over the page, so it takes the system's glass, tinted dark enough to
             // read over a bright page. Reduce Transparency makes it opaque.
             .glassEffect(
-                .regular.tint(.black.opacity(0.75)), in: RoundedRectangle(cornerRadius: 40, style: .continuous)
+                .regular.tint(Theme.color(.chromeTint)), in: RadiusToken.xl.shape
             )
             .padding(.horizontal, 80)
             .padding(.bottom, 50)

@@ -11,6 +11,7 @@
 //  them, and while it is open the app refuses the phones' other commands (`PhoneRemote.perform`).
 //
 
+import BrowserCore
 import BrowserRemote
 import SwiftUI
 
@@ -24,14 +25,14 @@ struct SharePromptView: View {
             Color.black.opacity(0.6).ignoresSafeArea()
             VStack(spacing: 30) {
                 Text("Open a link from \(phone)?")
-                    .font(.system(size: 48, weight: .bold))
+                    .font(.title3)
                     .multilineTextAlignment(.center)
                 Text(link.host)
-                    .font(.system(size: 64, weight: .bold))
+                    .font(.title2)
                     .lineLimit(2)
                     .minimumScaleFactor(0.5)
                 Text(link.url.absoluteString)
-                    .font(.system(size: 26))
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -45,11 +46,11 @@ struct SharePromptView: View {
                     Button("Reject and Remove Phone", role: .destructive) { answer(.remove) }
                         .accessibilityIdentifier("tvOnly.share.remove.destructive")
                 }
-                .font(.system(size: 30, weight: .semibold))
+                .font(.callout)
             }
             .padding(60)
             .frame(maxWidth: 1500)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 40, style: .continuous))
+            .background(.regularMaterial, in: RadiusToken.xl.shape)
         }
         .onExitCommand { answer(.reject) }
     }

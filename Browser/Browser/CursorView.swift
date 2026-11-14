@@ -11,7 +11,7 @@ import UIKit
 
 final class CursorView: UIView {
 
-    static let size: CGFloat = 34
+    static let size = CGFloat(PointerToken.discSize.value)
 
     private let disc = UIView()
     private let ring = UIView()
@@ -19,7 +19,8 @@ final class CursorView: UIView {
     private let grabIcon = UIImageView(
         image: UIImage(
             systemName: "arrow.up.and.down.and.arrow.left.and.right",
-            withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .bold)))
+            withConfiguration: UIImage.SymbolConfiguration(
+                pointSize: CGFloat(PointerToken.grabIconSize.value), weight: .bold)))
 
     /// The grab icon on the accent-filled disc: black on a light accent (`AccentTheme.labelIsDark`).
     var grabIconColor: UIColor = .white
@@ -53,12 +54,13 @@ final class CursorView: UIView {
     }
 
     override init(frame: CGRect) {
-        super.init(frame: CGRect(x: 0, y: 0, width: Self.size * 2, height: Self.size * 2))
+        let ringSize = CGFloat(PointerToken.ringSize.value)
+        super.init(frame: CGRect(x: 0, y: 0, width: ringSize, height: ringSize))
         isUserInteractionEnabled = false
 
         ring.frame = bounds
         ring.layer.cornerRadius = bounds.width / 2
-        ring.layer.borderWidth = 3
+        ring.layer.borderWidth = CGFloat(PointerToken.borderWidth.value)
         ring.layer.borderColor = accentColor.cgColor
         ring.alpha = 0
         addSubview(ring)
@@ -66,9 +68,9 @@ final class CursorView: UIView {
         disc.bounds = CGRect(x: 0, y: 0, width: Self.size, height: Self.size)
         disc.center = CGPoint(x: bounds.midX, y: bounds.midY)
         disc.layer.cornerRadius = Self.size / 2
-        disc.backgroundColor = UIColor(white: 0.15, alpha: 0.55)
-        disc.layer.borderColor = UIColor.white.cgColor
-        disc.layer.borderWidth = 3
+        disc.backgroundColor = Theme.uiColor(.pointerDisc)
+        disc.layer.borderColor = Theme.uiColor(.pointerEdge).cgColor
+        disc.layer.borderWidth = CGFloat(PointerToken.borderWidth.value)
         disc.layer.shadowColor = UIColor.black.cgColor
         disc.layer.shadowOpacity = 0.45
         disc.layer.shadowRadius = 8
@@ -119,7 +121,7 @@ final class CursorView: UIView {
             ring.transform = CGAffineTransform(scaleX: 0.9, y: 0.9)
         } else {
             disc.transform = .identity
-            disc.backgroundColor = UIColor(white: 0.15, alpha: 0.55)
+            disc.backgroundColor = Theme.uiColor(.pointerDisc)
             ring.alpha = 0
             ring.transform = CGAffineTransform(scaleX: 0.5, y: 0.5)
         }
@@ -133,7 +135,7 @@ final class CursorView: UIView {
 /// element's name, which UI tests read and VoiceOver can speak.
 final class LinkRingView: UIView {
     /// Room between the element's box and the ring's inner edge.
-    static let padding: CGFloat = 6
+    static let padding = CGFloat(PointerToken.linkRingPadding.value)
 
     private let outline = UIView()
 
@@ -145,8 +147,8 @@ final class LinkRingView: UIView {
         super.init(frame: frame)
         isUserInteractionEnabled = false
         backgroundColor = .clear
-        layer.borderWidth = 6
-        layer.cornerRadius = 12
+        layer.borderWidth = CGFloat(PointerToken.linkRingWidth.value)
+        layer.cornerRadius = CGFloat(PointerToken.linkRingRadius.value)
         layer.borderColor = accentColor.cgColor
         layer.shadowColor = UIColor.black.cgColor
         layer.shadowOpacity = 0.7
@@ -154,9 +156,9 @@ final class LinkRingView: UIView {
         layer.shadowOffset = .zero
         outline.frame = bounds
         outline.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        outline.layer.borderWidth = 1.5
-        outline.layer.cornerRadius = 12
-        outline.layer.borderColor = UIColor.black.withAlphaComponent(0.6).cgColor
+        outline.layer.borderWidth = CGFloat(PointerToken.linkRingOutlineWidth.value)
+        outline.layer.cornerRadius = CGFloat(PointerToken.linkRingRadius.value)
+        outline.layer.borderColor = Theme.uiColor(.linkRingOutline).cgColor
         outline.isUserInteractionEnabled = false
         addSubview(outline)
         isAccessibilityElement = true
@@ -222,7 +224,6 @@ final class StatusHUDView: UIView {
         isUserInteractionEnabled = false
         isAccessibilityElement = true
         accessibilityTraits = .staticText
-        layer.cornerRadius = 30
         layer.cornerCurve = .continuous
         clipsToBounds = true
 
@@ -237,20 +238,20 @@ final class StatusHUDView: UIView {
         addSubview(privateTint)
         privatePill.isHidden = true
 
-        let symbolConfig = UIImage.SymbolConfiguration(pointSize: 22, weight: .semibold)
+        let symbolConfig = UIImage.SymbolConfiguration(textStyle: .caption1)
         lockIcon.preferredSymbolConfiguration = symbolConfig
-        lockIcon.tintColor = .white
+        lockIcon.tintColor = Theme.uiColor(.primary)
         shieldIcon.preferredSymbolConfiguration = symbolConfig
         shieldIcon.image = UIImage(systemName: "shield.fill")
-        shieldIcon.tintColor = .systemGreen
+        shieldIcon.tintColor = Theme.uiColor(.positive)
 
         for label in [hostLabel, blockedLabel, modeLabel] {
-            label.textColor = .white
-            label.font = .systemFont(ofSize: 26, weight: .semibold)
+            label.textColor = Theme.uiColor(.primary)
+            label.font = .preferredFont(forTextStyle: .caption1)
         }
-        modeLabel.textColor = UIColor(white: 1, alpha: 0.7)
-        modeLabel.font = .systemFont(ofSize: 22, weight: .medium)
-        spinner.color = .white
+        modeLabel.textColor = Theme.uiColor(.secondary)
+        modeLabel.font = .preferredFont(forTextStyle: .caption2)
+        spinner.color = Theme.uiColor(.primary)
         spinner.hidesWhenStopped = true
 
         stack.axis = .horizontal
@@ -288,6 +289,12 @@ final class StatusHUDView: UIView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
+    /// A capsule: half its height (DESIGN.md, Shapes, `full`).
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layer.cornerRadius = bounds.height / 2
+    }
+
     /// `blockingOff`: the user turned blocking off for this site, shown as a crossed-out shield.
     /// `siteColor`: the page's colour (`SiteColor.tint`). The capsule's text is white, so it takes
     /// only a colour that white reads on; a private tab stays purple.
@@ -306,11 +313,11 @@ final class StatusHUDView: UIView {
         }
         let secure = url?.scheme == "https"
         lockIcon.image = UIImage(systemName: secure ? "lock.fill" : "globe")
-        lockIcon.tintColor = secure ? .white : UIColor(white: 1, alpha: 0.7)
+        lockIcon.tintColor = Theme.uiColor(secure ? .primary : .secondary)
         hostLabel.text = url.map { URLResolver.displayHost($0) } ?? AppInfo.displayName
         if isLoading { spinner.startAnimating() } else { spinner.stopAnimating() }
         shieldIcon.image = UIImage(systemName: blockingOff ? "shield.slash" : "shield.fill")
-        shieldIcon.tintColor = blockingOff ? UIColor(white: 1, alpha: 0.7) : .systemGreen
+        shieldIcon.tintColor = Theme.uiColor(blockingOff ? .secondary : .positive)
         shieldIcon.isHidden = blocked == 0 && !blockingOff
         blockedLabel.isHidden = blocked == 0 || blockingOff
         blockedLabel.text = "\(blocked)"
@@ -353,16 +360,15 @@ final class PrivatePillView: UIView {
         super.init(frame: frame)
         backgroundColor = .systemPurple
         layer.cornerCurve = .continuous
-        layer.cornerRadius = 18
         let icon = UIImageView(
             image: UIImage(
                 systemName: "eye.slash.fill",
-                withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .bold))
+                withConfiguration: UIImage.SymbolConfiguration(textStyle: .caption2))
         )
-        icon.tintColor = .white
+        icon.tintColor = Theme.uiColor(.primary)
         label.text = String(localized: "Private")
-        label.textColor = .white
-        label.font = .systemFont(ofSize: 22, weight: .bold)
+        label.textColor = Theme.uiColor(.primary)
+        label.font = .preferredFont(forTextStyle: .caption2)
         let row = UIStackView(arrangedSubviews: [icon, label])
         row.spacing = 8
         row.alignment = .center
@@ -379,6 +385,11 @@ final class PrivatePillView: UIView {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layer.cornerRadius = bounds.height / 2
+    }
 }
 
 /// Transient centered message ("Scroll mode", "Bookmarked", …).
@@ -391,13 +402,12 @@ final class ToastView: UIView {
         super.init(frame: frame)
         isUserInteractionEnabled = false
         alpha = 0
-        layer.cornerRadius = 26
         layer.cornerCurve = .continuous
         clipsToBounds = true
         blur.translatesAutoresizingMaskIntoConstraints = false
         label.translatesAutoresizingMaskIntoConstraints = false
-        label.textColor = .white
-        label.font = .systemFont(ofSize: 30, weight: .semibold)
+        label.textColor = Theme.uiColor(.primary)
+        label.font = .preferredFont(forTextStyle: .callout)
         label.textAlignment = .center
         label.numberOfLines = 0
         addSubview(blur)
@@ -416,6 +426,11 @@ final class ToastView: UIView {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layer.cornerRadius = bounds.height / 2
+    }
 
     func show(_ text: String, duration: TimeInterval = 1.6) {
         label.text = text
@@ -443,7 +458,7 @@ final class ToastView: UIView {
 enum ChromeGlass {
     static func effect() -> UIVisualEffect {
         let glass = UIGlassEffect(style: .regular)
-        glass.tintColor = UIColor(white: 0, alpha: 0.75)
+        glass.tintColor = Theme.uiColor(.chromeTint)
         return glass
     }
 }

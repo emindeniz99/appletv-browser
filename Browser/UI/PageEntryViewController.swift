@@ -49,16 +49,14 @@ final class PageEntryViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        // A content panel, so it is solid like Settings and the other panels (PanelBackground):
+        // A content panel, so it is solid like Settings and the other panels (PanelBackground, which is `Theme.backdrop`):
         // the page does not show through, whatever it is or whichever accessibility setting.
-        let backdrop = PanelBackdropView(frame: view.bounds)
-        backdrop.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.addSubview(backdrop)
+        view.backgroundColor = Theme.uiColor(.neutral)
 
         let titleLabel = UILabel()
         titleLabel.text = heading
-        titleLabel.font = .systemFont(ofSize: 48, weight: .bold)
-        titleLabel.textColor = .white
+        titleLabel.font = .preferredFont(forTextStyle: .title3)
+        titleLabel.textColor = Theme.uiColor(.primary)
         titleLabel.textAlignment = .center
         titleLabel.numberOfLines = 2
 
@@ -132,13 +130,13 @@ final class PageEntryViewController: UIViewController {
         let icon = UIImageView(
             image: UIImage(
                 systemName: secure ? "lock.fill" : "exclamationmark.triangle.fill",
-                withConfiguration: UIImage.SymbolConfiguration(pointSize: 26, weight: .semibold)))
-        icon.tintColor = secure ? .white : .systemYellow
+                withConfiguration: UIImage.SymbolConfiguration(textStyle: .callout)))
+        icon.tintColor = secure ? Theme.uiColor(.primary) : Theme.uiColor(.warning)
         let label = UILabel()
         let host = AutoFillSite.displayHost(of: site) ?? String(localized: "Unknown site")
         label.text = secure ? host : String(localized: "\(host) — Not Secure")
-        label.font = .systemFont(ofSize: 32, weight: .semibold)
-        label.textColor = secure ? UIColor(white: 1, alpha: 0.85) : .systemYellow
+        label.font = .preferredFont(forTextStyle: .callout)
+        label.textColor = secure ? Theme.uiColor(.primary) : Theme.uiColor(.warning)
         label.lineBreakMode = .byTruncatingHead
         let row = UIStackView(arrangedSubviews: [icon, label])
         row.spacing = 14
@@ -163,7 +161,7 @@ final class PageEntryViewController: UIViewController {
             textField.autocapitalizationType = .none
             textField.autocorrectionType = .no
         }
-        textField.font = .systemFont(ofSize: 34)
+        textField.font = .preferredFont(forTextStyle: .headline)
         return textField
     }
 
@@ -173,25 +171,6 @@ final class PageEntryViewController: UIViewController {
         button.addAction(UIAction { _ in action() }, for: .primaryActionTriggered)
         return button
     }
-}
-
-/// The gradient of `Theme.backdrop`, for panels built in UIKit.
-final class PanelBackdropView: UIView {
-    override class var layerClass: AnyClass { CAGradientLayer.self }
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        guard let gradient = layer as? CAGradientLayer else { return }
-        gradient.colors = [
-            UIColor(red: 0.05, green: 0.06, blue: 0.11, alpha: 1).cgColor,
-            UIColor(red: 0.02, green: 0.02, blue: 0.04, alpha: 1).cgColor,
-        ]
-        gradient.startPoint = CGPoint(x: 0, y: 0)
-        gradient.endPoint = CGPoint(x: 1, y: 1)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 }
 
 /// A text field that tells the system keyboard which website it belongs to. UIKit's keyboard

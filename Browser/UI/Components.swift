@@ -8,30 +8,52 @@
 import BrowserCore
 import SwiftUI
 
+/// The SwiftUI and UIKit side of `DesignTokens` (BrowserCore): which appearance the app draws, and a
+/// token turned into the framework's colour. Every value comes from DESIGN.md through the module;
+/// `scripts/lint/design-tokens.py` fails on a colour, font size or radius written out anywhere else.
 enum Theme {
+    /// The app is Dark only until stage 7 turns Light on (docs/design/2026-11-12-safari-for-tvos.md).
+    /// This is the one place that will change.
+    static let appearance = DesignAppearance.dark
+
+    static func color(_ token: ColorToken) -> Color { token[appearance].color }
+    static func uiColor(_ token: ColorToken) -> UIColor { token[appearance].uiColor }
+
     /// The accent the user picked in Settings. Reading it in a view's body subscribes the view to
     /// changes, so a new theme repaints every open screen.
     static var accent: Color { BrowserSettings.shared.accentTheme.color }
-    static let backdrop = LinearGradient(
-        colors: [Color(red: 0.05, green: 0.06, blue: 0.11), Color(red: 0.02, green: 0.02, blue: 0.04)],
-        startPoint: .topLeading, endPoint: .bottomTrailing)
+
+    /// The backdrop of every native screen: one solid colour, as DESIGN.md's content layer is.
+    static var backdrop: Color { color(.neutral) }
 
     /// Deterministic colour for a site monogram.
     static func color(for seed: String) -> Color {
-        let palette: [Color] = [
-            Color(red: 0.95, green: 0.33, blue: 0.31), Color(red: 1.0, green: 0.62, blue: 0.2),
-            Color(red: 0.2, green: 0.78, blue: 0.45), Color(red: 0.16, green: 0.65, blue: 0.95),
-            Color(red: 0.55, green: 0.42, blue: 0.98), Color(red: 0.93, green: 0.36, blue: 0.68),
-            Color(red: 0.1, green: 0.74, blue: 0.74), Color(red: 0.98, green: 0.78, blue: 0.2),
-        ]
         let hash = seed.unicodeScalars.reduce(5381) { ($0 << 5) &+ $0 &+ Int($1.value) }
-        return palette[abs(hash) % palette.count]
+        return color(ColorToken.monograms[abs(hash) % ColorToken.monograms.count])
+    }
+
+    /// A site icon's corner for its size (DESIGN.md, Shapes).
+    static func iconCorner(_ size: CGFloat) -> CGFloat { size * RadiusToken.iconRatio }
+}
+
+extension DesignColor {
+    var color: Color {
+        Color(.sRGB, red: components.red, green: components.green, blue: components.blue, opacity: alpha)
+    }
+    var uiColor: UIColor {
+        UIColor(red: components.red, green: components.green, blue: components.blue, alpha: alpha)
     }
 }
 
+extension RadiusToken {
+    var radius: CGFloat { CGFloat(value) }
+    /// The rounded rectangle of this radius, with continuous corners as everywhere in the app.
+    var shape: RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
+}
+
 extension AccentTheme {
-    var color: Color { Color(red: rgb.red, green: rgb.green, blue: rgb.blue) }
-    var uiColor: UIColor { UIColor(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1) }
+    var color: Color { color(in: Theme.appearance).color }
+    var uiColor: UIColor { color(in: Theme.appearance).uiColor }
 
     /// `name` from the catalog: BrowserCore has no resources of its own.
     var localizedName: String {
@@ -50,7 +72,7 @@ extension AccentTheme {
     }
 
     /// What a label drawn on the accent is: black on the light accents (`labelIsDark`).
-    var labelColor: Color { labelIsDark ? .black : .white }
+    var labelColor: Color { labelIsDark(in: Theme.appearance) ? .black : .white }
 }
 
 extension UserAgentMode {
@@ -97,28 +119,29 @@ struct FaviconView: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+            RoundedRectangle(cornerRadius: Theme.iconCorner(size), style: .continuous)
                 .fill(Theme.color(for: host).gradient)
             Text(String(host.first ?? "W").uppercased())
+                // Icon art: the letter scales with its tile, so it is not a text size.
                 .font(.system(size: size * 0.48, weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
             if let largeIcon {
                 // Drawn for a home screen: edge to edge, on the site's colour where it has
                 // transparent parts.
                 ZStack {
-                    RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+                    RoundedRectangle(cornerRadius: Theme.iconCorner(size), style: .continuous)
                         .fill(favoriteIcon?.color.flatMap(SiteColor.init(hex:))?.color ?? .white)
                     Image(uiImage: largeIcon).resizable().interpolation(.high).scaledToFit()
                 }
             } else if let icon {
                 ZStack {
-                    RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).fill(.white)
+                    RoundedRectangle(cornerRadius: Theme.iconCorner(size), style: .continuous).fill(.white)
                     Image(uiImage: icon).resizable().interpolation(.high).scaledToFit().padding(size * 0.18)
                 }
             }
         }
         .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.iconCorner(size), style: .continuous))
         // Always shown next to the site's name, so VoiceOver skips the icon and its monogram.
         .accessibilityHidden(true)
         .task(id: "\(url.absoluteString)|\(favoriteIcon?.file ?? "")") {
@@ -150,7 +173,7 @@ struct SiteTile: View {
                         if let badge {
                             Image(systemName: badge)
                                 .accessibilityLabel("On Start Page")
-                                .font(.system(size: 22, weight: .bold))
+                                .font(.caption2)
                                 .foregroundStyle(.yellow)
                                 .padding(6)
                                 .background(.black.opacity(0.6), in: Circle())
@@ -159,13 +182,14 @@ struct SiteTile: View {
                     }
                 VStack(spacing: 4) {
                     Text(title)
-                        .font(.system(size: 24, weight: .semibold))
+                        .font(.caption)
                         .lineLimit(1)
                     if let subtitle {
                         Text(subtitle)
-                            .font(.system(size: 18))
+                            .font(.caption2)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
+                            .truncationMode(.middle)
                     }
                 }
                 .frame(maxWidth: 200)
@@ -205,7 +229,7 @@ struct ChromeButton: View {
     var body: some View {
         Button(action: action) { buttonLabel }
             .buttonStyle(.chrome(isOn: isOn == true))
-            .buttonBorderShape(.roundedRectangle(radius: 24))
+            .buttonBorderShape(.roundedRectangle(radius: RadiusToken.lg.radius))
             .disabled(!isEnabled)
             .accessibilityLabel(label ?? title)
             .accessibilityValue(
@@ -248,17 +272,17 @@ struct ChromeButtonLabel: View {
         VStack(spacing: 10) {
             Image(systemName: systemImage)
                 .accessibilityHidden(true)
-                .font(.system(size: 38, weight: .semibold))
+                .font(.headline)
                 .foregroundStyle(isFocused ? Color.black : (isOn ? onAccent : tint))
                 .frame(height: 46)
             title
-                .font(.system(size: 20, weight: .semibold))
+                .font(.caption2)
                 .foregroundStyle(isFocused ? Color.black : (isOn ? onAccent : Color.white.opacity(0.85)))
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
         .frame(width: 124, height: 100)
-        .opacity(isEnabled ? 1 : 0.35)
+        .opacity(isEnabled ? 1 : FocusToken.disabledOpacity.value)
         .animation(isFocused ? nil : .easeInOut(duration: 0.35), value: isFocused)
     }
 
@@ -280,7 +304,7 @@ struct PanelBackground: View {
 struct MenuBackdrop: View {
     var body: some View {
         Color.clear
-            .glassEffect(.regular.tint(.black.opacity(0.5)), in: .rect)
+            .glassEffect(.regular.tint(Theme.color(.chromeTint)), in: .rect)
             .ignoresSafeArea()
     }
 }
@@ -320,7 +344,7 @@ struct PanelContainer<Content: View, Accessory: View>: View {
             VStack(alignment: .leading, spacing: 30) {
                 HStack(alignment: .center) {
                     Text(title)
-                        .font(.system(size: 56, weight: .bold))
+                        .font(.title2)
                     Spacer()
                     accessory()
                 }
@@ -361,14 +385,14 @@ extension PanelContainer where Accessory == EmptyView {
 /// "Private" in white on a purple capsule, shown wherever a private tab is on screen (the HUD
 /// draws the same pill in UIKit).
 struct PrivatePill: View {
-    var fontSize: CGFloat = 22
+    var font: Font = .caption2
 
     var body: some View {
         Label("Private", systemImage: "eye.slash.fill")
-            .font(.system(size: fontSize, weight: .bold))
+            .font(font)
             .foregroundStyle(.white)
-            .padding(.horizontal, fontSize * 0.65)
-            .padding(.vertical, fontSize * 0.25)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
             .background(Color.purple, in: Capsule())
             .accessibilityLabel("Private Tab")
     }
@@ -377,11 +401,11 @@ struct PrivatePill: View {
 struct SectionHeader: View {
     let title: LocalizedStringKey
     var body: some View {
+        // Sentence case in Callout and the primary colour (DESIGN.md, Typography): the uppercase,
+        // letter-spaced header is not a tvOS pattern.
         Text(title)
-            .textCase(.uppercase)
-            .font(.system(size: 24, weight: .bold))
-            .tracking(2)
-            .foregroundStyle(.secondary)
+            .font(.callout)
+            .foregroundStyle(Theme.color(.primary))
             // VoiceOver's headings, and the phone remote's sections (`RemoteScreen`). The identifier
             // marks it as the browser's own, so the phone keeps it over a private tab too.
             .accessibilityAddTraits(.isHeader)

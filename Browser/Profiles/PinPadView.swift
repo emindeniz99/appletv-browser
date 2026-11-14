@@ -220,15 +220,15 @@ struct PinPadView: View {
         VStack(spacing: 12) {
             if let title {
                 Text(title)
-                    .font(.system(size: 28, weight: .semibold))
+                    .font(.body)
                     .foregroundStyle(.secondary)
             }
             Text(verbatim: model.profileName)
-                .font(.system(size: 56, weight: .bold))
+                .font(.title2)
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
             Text(prompt)
-                .font(.system(size: 30))
+                .font(.callout)
                 .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
@@ -283,8 +283,8 @@ struct PinPadView: View {
             Group {
                 if let text = messageText(at: context.date) {
                     Text(text)
-                        .font(.system(size: 28, weight: .semibold))
-                        .foregroundStyle(Color(red: 1, green: 0.55, blue: 0.5))
+                        .font(.body)
+                        .foregroundStyle(Theme.color(.destructive))
                         .multilineTextAlignment(.center)
                         .accessibilityIdentifier("pin.message")
                 } else {
@@ -414,7 +414,7 @@ private struct PinKeyLabel<Content: View>: View {
 
     var body: some View {
         content
-            .font(.system(size: 46, weight: .semibold).monospacedDigit())
+            .font(.title3.monospacedDigit())
             .foregroundStyle(isFocused ? Color.black : Color.white)
             .frame(width: 120, height: 120)
             .animation(isFocused ? nil : .easeInOut(duration: 0.35), value: isFocused)

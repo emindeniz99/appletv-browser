@@ -603,7 +603,7 @@ private struct QuickButton: View {
     var body: some View {
         Button(action: action) { label }
             .buttonStyle(.chrome(isOn: isOn == true))
-            .buttonBorderShape(.roundedRectangle(radius: 24))
+            .buttonBorderShape(.roundedRectangle(radius: RadiusToken.lg.radius))
             .disabled(!isEnabled)
             .accessibilityValue(value ?? Text(verbatim: ""))
             .accessibilityAddTraits(isOn == true ? .isSelected : [])

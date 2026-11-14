@@ -33,23 +33,23 @@ struct TrustedRulesQuestionView: View {
             Color.black.opacity(0.6).ignoresSafeArea()
             VStack(spacing: 30) {
                 Text("Allow Trusted Rules?")
-                    .font(.system(size: 48, weight: .bold))
+                    .font(.title3)
                 Text(list.name)
-                    .font(.system(size: 40, weight: .bold))
+                    .font(.title3)
                     .lineLimit(1)
                 Text(list.url.absoluteString)
-                    .font(.system(size: 26))
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Text(
                     "Trusted rules in this list: \(rules). They act on pages for you: they can click buttons, set cookies and change a page's code, on the sites the list names. Its other rules work either way."
                 )
-                .font(.system(size: 30))
+                .font(.callout)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 Text("The answer is kept with the list. To change it, remove the list and add it again.")
-                    .font(.system(size: 26))
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -59,11 +59,11 @@ struct TrustedRulesQuestionView: View {
                     Button("Allow") { answer(true) }
                         .accessibilityIdentifier("tvOnly.trustedRules.allow")
                 }
-                .font(.system(size: 32, weight: .semibold))
+                .font(.callout)
             }
             .padding(60)
             .frame(maxWidth: 1300)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 40, style: .continuous))
+            .background(.regularMaterial, in: RadiusToken.xl.shape)
         }
         .onExitCommand { answer(false) }
     }
@@ -95,11 +95,11 @@ struct RestoredAddOnsQuestionView: View {
             Color.black.opacity(0.6).ignoresSafeArea()
             VStack(spacing: 30) {
                 Text("Install Restored Add-ons?")
-                    .font(.system(size: 48, weight: .bold))
+                    .font(.title3)
                 Text(
                     "The restore brought back this code. None of it has run on this TV. Install turns each one on as the backup had it; Don't Install removes it with what it stored."
                 )
-                .font(.system(size: 30))
+                .font(.callout)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 VStack(alignment: .leading, spacing: 18) {
@@ -108,17 +108,17 @@ struct RestoredAddOnsQuestionView: View {
                             Text(
                                 "\(addOn.name) \(addOn.version) · \(addOn.isExtension ? String(localized: "Extension") : String(localized: "Userscript"))"
                             )
-                            .font(.system(size: 30, weight: .semibold))
+                            .font(.callout)
                             .lineLimit(1)
                             Text(placeLine(addOn))
-                                .font(.system(size: 24))
+                                .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                                 .truncationMode(.tail)
                         }
                     }
                     if addOns.count > 6 {
-                        Text("And \(addOns.count - 6) more").font(.system(size: 26)).foregroundStyle(.secondary)
+                        Text("And \(addOns.count - 6) more").font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -130,11 +130,11 @@ struct RestoredAddOnsQuestionView: View {
                     Button("Don't Install", role: .destructive) { answer(.discard) }
                         .accessibilityIdentifier("restoredAddOns.discard.destructive")
                 }
-                .font(.system(size: 32, weight: .semibold))
+                .font(.callout)
             }
             .padding(60)
             .frame(maxWidth: 1400)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 40, style: .continuous))
+            .background(.regularMaterial, in: RadiusToken.xl.shape)
         }
         .onExitCommand { answer(.later) }
     }

@@ -150,18 +150,18 @@ final class ExtensionPageController: UIViewController, WebKitScriptMessageHandle
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor.black.withAlphaComponent(0.6)
+        view.backgroundColor = Theme.uiColor(.scrimModal)
         surface.frame = view.bounds
         surface.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(surface)
 
-        card.backgroundColor = UIColor(white: 0.12, alpha: 1)
-        card.layer.cornerRadius = 24
+        card.backgroundColor = Theme.uiColor(.surfaceRaised)
+        card.layer.cornerRadius = RadiusToken.lg.radius
         card.clipsToBounds = true
         view.addSubview(card)
         titleLabel.text = "\(name): \(kind.title)"
-        titleLabel.font = .systemFont(ofSize: 30, weight: .semibold)
-        titleLabel.textColor = .white
+        titleLabel.font = .preferredFont(forTextStyle: .callout)
+        titleLabel.textColor = Theme.uiColor(.primary)
         card.addSubview(titleLabel)
         if let engineView {
             engineView.isUserInteractionEnabled = false
@@ -171,8 +171,8 @@ final class ExtensionPageController: UIViewController, WebKitScriptMessageHandle
         view.addSubview(cursor)
         let hint = UILabel()
         hint.text = String(localized: "Menu closes")
-        hint.font = .systemFont(ofSize: 22)
-        hint.textColor = .lightGray
+        hint.font = .preferredFont(forTextStyle: .caption2)
+        hint.textColor = Theme.uiColor(.secondary)
         hint.tag = 1
         card.addSubview(hint)
 
