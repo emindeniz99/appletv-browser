@@ -41,8 +41,7 @@ final class PhoneSubtitles {
             guard let player else {
                 Diagnostics.log(.remote, "A phone sent subtitles with no native player open")
                 browser.toast.show(
-                    String(localized: "To add subtitles from the phone, play the video with Play Video."),
-                    duration: 4)
+                    String(localized: "To add subtitles from the phone, play the video with Play Video."))
                 return failed(id, SubtitleNotice.noPlayer, to: client)
             }
             switch SubtitleFile.read(data) {

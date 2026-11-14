@@ -56,3 +56,32 @@ public struct FocusGuard: Sendable {
         return .recover(log: !isLogged)
     }
 }
+
+/// A layer of the browser that can hold focus (DESIGN.md, Elevation & Depth), back to front: the
+/// page's surface, a native screen over the page (the start page or the error screen), the
+/// toolbar (stage 6a), a screen presented over all of them.
+public enum FocusLayer: Equatable, Sendable {
+    case surface
+    case cover
+    case toolbar
+    case presented
+}
+
+/// What covers the page, for `FocusGuard.layers`.
+public enum FocusCover: Equatable, Sendable {
+    case startPage
+    case errorScreen
+}
+
+extension FocusGuard {
+    /// The layers where focus belongs now, the first being where the guard hands it back. A
+    /// presented screen holds it alone. The expanded toolbar holds it over a page; on the start
+    /// page the toolbar and the shelves share it, and focus goes back to the shelves, where a new
+    /// tab starts. Otherwise the cover, else the surface.
+    public static func layers(isPresenting: Bool, toolbar: ToolbarState, cover: FocusCover?) -> [FocusLayer] {
+        if isPresenting { return [.presented] }
+        if cover == .startPage { return [.cover, .toolbar] }
+        if toolbar.isExpanded { return [.toolbar] }
+        return cover != nil ? [.cover] : [.surface]
+    }
+}

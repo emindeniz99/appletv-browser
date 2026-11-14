@@ -706,17 +706,19 @@ A shelf with nothing in it is not drawn. A private tab shows Favorites only,
 under "Private Browsing" and two lines that say what the tab does not keep. An
 item cut off at the trailing edge of a scrolling row says "this shelf
 scrolls": the rows run to the screen's edge from the safe area's 80 points.
-Until the toolbar replaces the menu (stage 6) the page keeps one search
-field at the top, in the toolbar's place; Play/Pause opens the menu.
+The toolbar stands over the start page, expanded, and the shelves start
+under it ([The toolbar](#the-toolbar)); its address took the place of the
+search field the page had until stage 6a.
 
 **A new tab shows this page, not the search screen,** with focus on the first
 item of the first shelf (design stage 4): the item carries the identifier
 `start.first`, which the focus UI tests and `wb` name; with no shelf, focus is on
-the search field, `start.search`. SwiftUI's `defaultFocus` and
-`prefersDefaultFocus` did not move focus off the search field, which the focus
-engine picks by position at the top; the page asks for the first item once it
-has faded in (`StartPageView`, a task 350 ms after it shows). A private tab's
-new start page works the same.
+the toolbar's address, `toolbar.address`. Until stage 6a the page had its own
+search field at the top, which the focus engine picked by position, so the page
+asked for the first item 350 ms after it showed. With the field gone the toolbar
+lives in its own host, the browser prefers the start page's host and then the
+toolbar's (`preferredFocusEnvironments`), and the page's `defaultFocus` names the
+first item: no timer. A private tab's new start page works the same.
 
 **A site tile** (`SiteTile`, `FaviconView`) is the same on the start page and
 in Bookmarks: the icon at 132 points with the title and the host under it;
@@ -806,8 +808,9 @@ opened from the address or the start page's field, in the order DESIGN.md gives
 
 While a page shows, focus sits on `RemoteSurfaceView`, a clear full-screen
 view over the web view that takes the touches and presses. The start page,
-the error screen, the menu and the panels are SwiftUI in hosting controllers
-on top.
+the error screen, the toolbar, the menu and the panels are SwiftUI in hosting
+controllers on top; the toolbar's is a child of the browser, not presented
+([The toolbar](#the-toolbar)).
 
 After Home in the menu, the start page once showed with nothing highlighted
 and no press moved. In the simulator (UIFocusDebugger from lldb,
@@ -826,18 +829,101 @@ Three things now hold focus where it can be seen:
   it (`RemoteSurfaceView.isCovered`).
 - The cover asks for focus again when its fade-in ends (`setCover`).
 - Twice a second a guard checks where focus is (`FocusGuard`). It belongs
-  inside the screen on top: the newest presented screen, else the start
-  page, else the surface. Focus on nothing, or outside that screen, for
-  0.4 s (longer than the fade) is handed back with a focus request to that
-  screen, and logged once ("Focus was on a covered view; handed back to
-  …"). Nothing is checked while the app is inactive or a screen is being
-  presented or dismissed. With the first two removed, the guard alone
-  recovered every transition in the focus UI tests
+  inside the layer on top (`FocusGuard.layers`, tested): the newest presented
+  screen; else the expanded toolbar over a page; else the start page and its
+  toolbar, which share focus (the guard hands it back to the shelves); else
+  the error screen; else the surface. The pill never takes focus. Focus on
+  nothing, or outside those layers, for 0.4 s (longer than the fade) is handed
+  back with a focus request to the first of them, and logged once ("Focus was
+  on a covered view; handed back to …"). Nothing is checked while the app is
+  inactive or a screen is being presented or dismissed. With the first two
+  removed, the guard alone recovered every transition in the focus UI tests
   ([`testing.md`](testing.md#focus-tests-in-the-simulator)).
+- While the toolbar is raised over a page the surface refuses focus too
+  (`RemoteSurfaceView.isUnderToolbar`): full screen, it would otherwise catch
+  a move meant for the toolbar's next control, and Down, not the focus
+  engine, takes focus back to the page.
+
+### The toolbar
+
+Design stage 6a (DESIGN.md, The toolbar and When the toolbar shows). One
+glass capsule, 1244 × 90 points, centred, its top on the safe area at 60:
+Sidebar, Back, Forward; the address field (720 points, a darker well) with
+the page menu at its leading end, the address (the lock or the warning,
+"Private", the host), the page's offer (Play Video or Send Enter, asked of
+the page each time the toolbar comes up, as the menu's context slot was) and
+Reload, or Stop while loading; Share, New Tab, All Tabs. Icons only; the
+focused control's name shows under the toolbar on a small capsule of the
+same glass (bare white text did not read over a white page). The order, what
+is dimmed and the width are `ToolbarControl` and `ToolbarLayout` in
+BrowserCore, tested there; `ToolbarView` draws them, every control named
+`toolbar.<name>` for the UI tests, `wb` and the phone.
+
+- **Not presented.** It is a hosting controller added to the browser's view
+  under the toasts and the pointer, so a page's media plays on under it and
+  the browser's Play/Pause recognizers still see every press.
+- **When it shows** is `ToolbarMachine` in BrowserCore (`ToolbarState.swift`):
+  hidden, the pill, expanded, expanded with the sidebar; the remote's inputs
+  and the page's changes are its events, each giving the next state and
+  where focus goes. No idle timer. Play/Pause raises it on the address; the
+  next Play/Pause ends the cycle on the page (the sidebar's step comes in
+  6b). Down or Back takes focus back to the page. On the start page it always
+  shows: Down goes into the shelves, and Play/Pause moves focus between the
+  shelves and the address.
+- **Up at the top** raises it only when the page is already at its top: in
+  smart focus an Up (arrow or swipe) that finds nothing above the highlight,
+  when the press or swipe began at the top and no move came before it in the
+  same press; with the pointer an Up arrow whose jump would go up, or in
+  Scroll mode a fresh swipe up of 120 touch points (`UpSwipe`).
+  "The top" is the page's scroll view and every element under the pointer
+  that scrolls up and down (`PageFunctions.scrollAtTop` over the anchor's
+  chain, the lookup a scroll makes, kept for the scrolls after it); in smart
+  focus the pointer sits on the highlight, so it is the highlight's scroller.
+  An Up that scrolls the page to its top stops there, and so does a held Up
+  that walks links to the top. The pointer's own swipe (which moves the
+  pointer) raises nothing.
+- **Back** (`BackPress`, tested): the page's own layers first (the element
+  picker, page full screen, an enlarged video, an error screen over an older
+  page, Scroll and Drag mode); then the raised toolbar collapses; then back a
+  page. On a tab's first page a tab another tab opened closes and that tab
+  shows again; any other tab raises the toolbar, and a Back right after it
+  leaves the app. An empty tab returns to its opener, else closes to the tab
+  used before it, else leaves the app. Which tab opened which
+  (`TabOpeners`, in `TabManager`) is kept in memory only: a link in a new
+  tab and `window.open` keep their opener while the tab stays on its first
+  page, a New Tab only until it loads a page. Before, Back on a first page
+  closed the tab whenever another was open. The phone's Back lowers the
+  toolbar, then stops at the tab's first page as before.
+- **Held Select:** Back and Forward, Tab History; New Tab, New Private Tab and
+  Reopen Closed Tab; All Tabs, Close This Tab, Close Other Tabs and New
+  Private Tab. Each is also an accessibility action, so VoiceOver lists it and
+  the phone presses it.
+- **More,** a separate glass circle after the capsule, opens the old
+  Play/Pause menu until stage 6d removes it. The toolbar collapses first, so
+  closing the menu comes back to the page as before.
+- **Glass.** Tinted as the page menu that hangs from it (`chrome-tint`, the
+  private grey in a private tab) over a page; untinted over the start page,
+  where the dark tint on the dark backdrop left it no visible body.
+
+**The pill** (`ReadingPillView`) replaced the status capsule: a 48-point glass
+capsule, top centre with its top on the safe area (the capsule sat at 36,
+above it), with the lock or the warning, "Private" with the hand symbol in a
+private tab (grey glass, no purple), the host, and a 3-point accent line
+inside it while the page loads; the full-width progress bar at the top of the
+screen went with it. The blocked count and the mode name left it; VoiceOver,
+which reads the pill's sentence on the page's surface, still hears a mode other
+than smart focus ("Pointer mode"), as stage 6c's rule names the default
+nowhere. It shows
+while a page loads and for 4 s (`MotionToken.readingPillVisible`) after the
+load ends or the site changes (another host, or another tab shown), never
+over a playing video (`PageMediaSession.isPlayingVideo`, a muted loop does not
+count) or page full screen, and never over the start page or the error
+screen. It takes the site's colour as the capsule did.
 
 ### The menu
 
-Play/Pause opens the menu over the page, on the system's glass tinted dark,
+Until stage 6d removes it, the toolbar's More opens the menu; before stage
+6a Play/Pause did. The menu opens over the page, on the system's glass tinted dark,
 so the page stays visible. Layout (owner, 2026-11-07, 2026-11-08): no
 row scrolls sideways, no row has more than eight stops, every button has
 a text label, switches are drawn in the accent colour while on, and
@@ -1287,8 +1373,11 @@ Items (Show Hidden Items once the site has some), Clear Overlays, Find on
 Page, Top and Bottom, Block Ads on This Site (with the page's blocked
 count), Request Desktop Website, Pointer Mode and Website Settings
 ([This Site](#this-site)). The rows and their order are `PageMenuRow`
-in BrowserCore; `PageMenuView` draws them. Until stage 6 puts it in the
-toolbar, the menu's This Site opens it (`menu.pageMenu`). Every button
+in BrowserCore; `PageMenuView` draws them. It hangs from the toolbar: the
+page menu control at the address field's leading end opens it
+(`toolbar.pageMenu`), under that end, and Back or a row that closes it returns
+focus there (stage 6a). The old menu's This Site (`menu.pageMenu`) opens it too
+until stage 6d. Every button
 has an identifier, `page.<action>` (`page.zoomIn`,
 `page.sitePointerMode.smartFocus`, `page.pointerMode` for the row that
 opens the three).
@@ -1316,10 +1405,14 @@ opens the three).
   Websites As, Desktop out of the box), off asks as an Apple TV
   (`SiteSwitches.toggled(requestDesktop:fallback:)`).
 - **Pointer Mode** opens Smart Focus, Pointer and Click Only beside the
-  menu, focus on the site's one; Back returns to the row. A choice equal
+  menu, 8 points from its trailing edge (they overlapped it by 24 until stage
+  6a), focus on the site's one; Back returns to the row. A choice equal
   to what Default gives (the profile's Pointer Mode, or a parent site's choice) is
   stored as Default (`SiteSwitches.chosen`). See This Site's Pointer Mode
   below for what it does to a page.
+- **Top and Bottom** share a row, each glyph in the menu's icon column after
+  the checkmark column, as every row's is (a centred label put Top's 15
+  points off it until stage 6a).
 - **In a private tab** every row writes to `PrivateSession`, through
   `SiteSettingsModel`, and the menu's glass is the private grey
   (`chromeTintPrivate`).

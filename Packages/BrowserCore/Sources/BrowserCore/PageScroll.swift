@@ -113,6 +113,20 @@ extension PageFunctions {
         }
         """
 
+    /// `function(chain) -> boolean`: whether every element of `chain` (`scrollChain`) that scrolls
+    /// up and down is at its top, so Up there has nothing left to scroll. Up at the top raises the
+    /// toolbar (DESIGN.md, When the toolbar shows), and "the top" is the scroller under the pointer,
+    /// not only the page: an inner area that can still scroll up must not raise it. Half a pixel
+    /// counts as the top, as `scrollAlong` treats less than half a pixel of room as none.
+    public static let scrollAtTop = """
+        function(chain) {
+          for (var i = 0; i < chain.length; i++) {
+            if (chain[i].y && chain[i].el.scrollTop >= 0.5) { return false; }
+          }
+          return true;
+        }
+        """
+
     /// `function(chain, fx, fy) -> [dx, dy]`: a page jump (an arrow in Scroll Mode, Page Up or
     /// Page Down) as pixels of the top viewport for the first element of `chain` that scrolls on
     /// that axis: `fx` and `fy` are fractions of its box (0.6 is 60% of its height), as they are

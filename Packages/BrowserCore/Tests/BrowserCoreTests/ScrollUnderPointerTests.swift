@@ -291,3 +291,53 @@ private func runScrollScript(_ script: String) throws -> JSValue {
                 == .page, "a path that is not frame indexes never reaches a frame's script")
     }
 }
+
+/// Up at the top raises the toolbar (DESIGN.md, When the toolbar shows), and "the top" is the
+/// scroller under the pointer: a page whose inner area can still scroll up must not raise it.
+@Suite struct ScrollAtTopTests {
+    private func atTop(_ setup: String) throws -> Bool {
+        try runScrollScript(
+            """
+            (function(){
+              \(setup)
+              return (\(PageFunctions.scrollAtTop))((\(PageFunctions.scrollChain))(start, 1));
+            })()
+            """
+        ).toBool()
+    }
+
+    @Test("An inner panel scrolled down is not at the top, though the page is")
+    func innerPanelNotAtTop() throws {
+        #expect(
+            try !atTop(
+                """
+                var p = panel(doc, doc.body, {name: 'panel', scrollTop: 200});
+                var start = node(doc, p, {name: 'item'});
+                """))
+    }
+
+    @Test("Every scroller up the chain must be at its top; one that scrolls only sideways does not count")
+    func wholeChain() throws {
+        #expect(
+            try atTop(
+                """
+                var outer = panel(doc, doc.body, {name: 'outer'});
+                var inner = panel(doc, outer, {name: 'inner', style: {overflowX: 'scroll', overflowY: 'hidden'},
+                                               clientWidth: 200, scrollWidth: 900, scrollLeft: 300});
+                var start = node(doc, inner, {name: 'cell'});
+                """))
+        #expect(
+            try !atTop(
+                """
+                var outer = panel(doc, doc.body, {name: 'outer', scrollTop: 1});
+                var inner = panel(doc, outer, {name: 'inner'});
+                var start = node(doc, inner, {name: 'cell'});
+                """))
+    }
+
+    @Test("Under half a pixel is the top, as the scroll step treats it; nothing to scroll is the top")
+    func roundingAndNothing() throws {
+        #expect(try atTop("var p = panel(doc, doc.body, {scrollTop: 0.4}); var start = node(doc, p, {});"))
+        #expect(try atTop("var start = node(doc, doc.body, {name: 'plain'});"))
+    }
+}

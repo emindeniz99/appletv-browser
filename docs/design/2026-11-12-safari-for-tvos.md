@@ -428,6 +428,20 @@ The large one. Four branches, each merged on its own:
   line and the word Private, never over a playing video. `FocusGuard`
   learns the new order. The old menu stays reachable from a temporary
   More button until 6d.
+  *As built (branch `feat/design-stage6a`), where a rule bent:* the More
+  button is a separate glass circle after the capsule, so the capsule keeps
+  its 1244 points and the page menu's place under the field; the sidebar and
+  Share are drawn dimmed until 6b builds them; the toolbar's glass is tinted
+  over a page, as the page menu that hangs from it is (untinted glass first
+  waits for stage 7's measurement on the TV), and untinted over the start
+  page, where the dark tint on the dark backdrop left it no visible body;
+  the focused control's name sits on a small capsule of the same glass,
+  since bare white text did not read over a white page; the address does
+  not grow with focus, or it would cover the page menu beside it. Up at the
+  top is wired to smart focus's Up (arrow or swipe, nothing above the
+  highlight), the pointer's Up arrow and Scroll mode's swipe; the pointer's
+  own swipe, which moves the pointer, raises nothing. Back on the start page still returns
+  to a page the old menu's Home covered, until 6d.
 - **6b, the sidebar.** The tab list: the switch from stage 4, New Tab,
   the tab rows, the pinned Bookmarks, History and Settings; the profile
   row only from the second profile on; focus on the current tab; the
