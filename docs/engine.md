@@ -1207,48 +1207,48 @@ row and a grey one on the row whose choices are open beside it.
 
 ### This Site
 
-This Site is the full panel of a site's choices: Website Settings in the
-page menu, and More… in the menu's THIS SITE row (the menu's header
-button opened it until stage 5 and opens the page menu now). It holds
-everything that can differ for one site, as Safari's Website Settings
-does (owner, 2026-11-07). The owner
-found the long list hard to scroll (2026-11-08), so it opens on a row of
-seven buttons in the menu's glass style, with focus on the first: Block
-Ads (the site's blocking switch), Dark (the menu's Dark logic: back to
-Default when the result is what the site would get anyway), Request As
-(shows the agent the site gets; Select opens its list, Default
-included), Zoom Out, the zoom (Select goes back to Default) and Zoom In
-(`ZoomSteps.levels`: 25, 33, 50, 67, 75, 80, 90, 100, 110, 120, 125, 150,
-175, 200, 250, 300, 400, 500, 600, 700, 800 and 1000%; the menu's Zoom Out and
-Zoom In, the phone's and Settings' Default Page Zoom use the same list; a
-zoom between two steps goes to the nearest one that way), and Fit to Width. A switch that is on is lit in the accent colour.
-Below it: Page (Go to, Hide an Element, Pointer Mode, Pop-ups, Autoplay),
-Reading (the four reading rows), Privacy & Security (one row; selecting
-it unfolds Answer Cookie Banners, Remove Tracking Parameters, JavaScript,
-Strict Security and Referrer under it, and it says how many differ from
-Default) and Data (Show Hidden Elements Again, Clear Site Data, Reset This
-Site). That is 14 rows instead of 22, and the choices used most need no
-scrolling. The five rows first had a page of their own, but Menu there
-closed the whole panel instead of going back (tvOS 27.2, the focus UI
-test), so they unfold in place; Menu in a choice row's list goes back as
-it should. Rows whose name does not say enough show an "about this
-setting" line while focused, as in Settings. A site is the host without `www.` and covers its subdomains, as
-the per-site switches always have; a subdomain's own choice wins over its
-site's, field by field. Default follows Settings, or a parent site's own
-choice, and the row names what that is ("Default (Off)"). Choice rows step
-with Left and Right like Settings' (`ChoiceStep`); Select opens the list.
-Every control has an identifier (`site.zoom`, `site.requestAs`, …). A
-choice is written at once; the page reloads when the panel closes if one
-needs it, and every open tab takes a new agent or Dark Pages then. The
-quick row's zoom shows the page's own level ("Fitted (100%)" over a page
-the automatic fit lowered), as the page menu's Zoom row does
-([The page menu](#the-page-menu)).
+This Site is the full panel of a site's choices, called Website Settings
+since stage 5: the page menu's last row opens it, and so does More… in
+the menu's THIS SITE row (the menu's header button opened it until stage
+5 and opens the page menu now). It holds everything that can differ for
+one site, as Safari's Website Settings does (owner, 2026-11-07). It is a
+list panel (DESIGN.md, Panels and Settings, 2026-11-14): the title
+centred, the site's icon and host on the leading half, a 780 pt list on
+the trailing half, and the focused row's explanation under the icon
+(`WebsiteSettingsPanel`, its rows `SiteSettingsForm`). Its first rows are
+the site's main choices: Block Ads and Trackers, Dark Pages, Request As,
+Page Zoom and Fit to Width. They were a row of seven glass buttons until
+the page menu took the quick changes; as rows they step with Left and
+Right like the others. Page Zoom's list is Default, named for what the
+page shows ("Default (175%)", or "Fitted (155%)" over a page the
+automatic fit lowered), then `ZoomSteps.levels` (25, 33, 50, 67, 75, 80,
+90, 100, 110, 120, 125, 150, 175, 200, 250, 300, 400, 500, 600, 700, 800
+and 1000%; the menu's Zoom Out and Zoom In, the phone's and Settings'
+Default Page Zoom use the same list), and a zoom of the site's own
+between two levels as itself. Below: Page (Go to, Hide an Element,
+Pointer Mode, Pop-ups, Autoplay), Reading (the four reading rows),
+Privacy & Security (one row; selecting it unfolds Answer Cookie Banners,
+Remove Tracking Parameters, JavaScript, Strict Security and Referrer
+under it, and it says how many differ from Default) and Data (Show
+Hidden Elements Again, Clear Site Data, Reset This Site). The five rows
+first had a page of their own, but Menu there closed the whole panel
+instead of going back (tvOS 27.2, the focus UI test), so they unfold in
+place. Back in a choice row's list goes back one page; only the first
+page closes the panel, as in Settings. A site is the host without `www.`
+and covers its subdomains, as the per-site switches always have; a
+subdomain's own choice wins over its site's, field by field. Default
+follows Settings, or a parent site's own choice, and the row names what
+that is ("Default (Off)"). Choice rows step with Left and Right like
+Settings' (`ChoiceStep`); Select opens the list. Every control has an
+identifier (`site.zoom`, `site.requestAs`, …). A choice is written at
+once; the page reloads when the panel closes if one needs it, and every
+open tab takes a new agent or Dark Pages then.
 
 What each does:
 
-- **Page and the quick row.** Go to and Fit to Width as before. The zoom
-  buttons write the per-site zoom list (exact host, as the menu's Zoom In
-  and Out write it) and zoom the page at once. Request As:
+- **Page and the main choices.** Go to and Fit to Width as before. Page
+  Zoom writes the per-site zoom list (exact host, as the menu's Zoom In
+  and Out write it) and zooms the page at once. Request As:
   Default, Apple TV, iPhone, iPad or Desktop. A site's choice beats
   Settings and the built-in exceptions (`SitePreferences.userAgent`), so
   YouTube can be asked for its desktop page. Dark Pages: Default, On or

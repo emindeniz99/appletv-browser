@@ -47,9 +47,13 @@ File names in the cells are short:
   address, if the tab has one; else it goes back or closes the tab as on a
   first page. Play/Pause opens the menu, as on the start page.
 - **Tabs grid**: All Tabs (`TabSwitcherView`).
-- **Panels**: This Site (Website Settings), Settings, Bookmarks, History, QR Code, Phone
+- **Panels**: Website Settings (This Site), Settings, Bookmarks, History, QR Code, Phone
   Remote, Help and the Remote Controls Guide (which a profile's first
   launch opens over the browser), all in `PanelContainer`.
+  Settings, its pages, Website Settings and the profile editor are list
+  panels (DESIGN.md, Panels and Settings): only the list on the trailing
+  half takes focus, and Left from it goes nowhere. Back pops a pushed
+  page; only a panel's first page closes it.
 - **Search**: the search screen (`UISearchController` with the system
   keyboard). The text prompt for a page's field (`PageEntryViewController`)
   behaves the same for Back.
